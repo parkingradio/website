@@ -5,6 +5,7 @@ import { Admins } from './admins'
 import { Calendrier } from './calendrier'
 import { Rotation } from './rotation'
 import { RotationLegacy } from './rotation-legacy'
+import { Direct } from './direct'
 import { ApplicationPage, ApplicationsPage, NewApplicationPage } from './applications'
 import { ArtistPage, ArtistsPage, NewArtistPage } from './artists'
 import { CollectivePage, NewCollectivePage } from './collectives'
@@ -22,6 +23,7 @@ const pages = {
   Calendrier,
   Rotation,
   RotationLegacy,
+  Direct,
   ApplicationsPage,
   NewApplicationPage,
   ApplicationPage,

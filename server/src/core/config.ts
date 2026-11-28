@@ -90,4 +90,9 @@ export const config = {
   get soundcloudStandIn() {
     return process.env.SOUNDCLOUD_STAND_IN === 'true'
   },
+  // Whether the server uses a stand-in for YouTube, so that nothing reaches it, e.g. in development and in tests (see
+  // "YouTube" in the README): when YOUTUBE_STAND_IN is `true`.
+  get youtubeStandIn() {
+    return process.env.YOUTUBE_STAND_IN === 'true'
+  },
 }

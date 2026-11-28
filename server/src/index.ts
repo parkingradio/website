@@ -19,7 +19,10 @@ import { rotationStore } from './radio/rotation-store.js'
 import { radioSettingsStore } from './radio/settings.js'
 import { trackReads } from './radio/track-reads.js'
 import { youTubeCredentialsStore } from './video/credentials.js'
+import { videoReads } from './video/reads.js'
 import { youtube } from './video/youtube.js'
+import { youTubeStandIn } from './video/youtube-stand-in.js'
+import { youTubeStandInRoutes } from './video/stand-in-routes.js'
 import { artistsStore, privatePhotos } from './artists/store.js'
 import { sizesBackfill, storedImages } from './artists/backfill.js'
 import { collectivesStore } from './collectives/store.js'
@@ -61,7 +64,12 @@ const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log })
 const soundcloud = soundCloudApp(config.soundcloudStandIn ? () => soundCloudStandIn : soundCloudClient, soundCloudCredentialsStore(db))
 const rotation = rotationStore(db)
 const rotationTrackReads = trackReads({ store: rotation, soundcloud, log: app.log })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads]
+// And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the video and the lives.
+const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
+const youtubeCredentials = youTubeCredentialsStore(db)
+const youtubeClient = youtubeStandIn ?? youtube
+const youtubeReads = videoReads({ youtube: youtubeClient, credentials: youtubeCredentials, log: app.log })
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the
@@ -73,6 +81,7 @@ app.addHook('onClose', async () => {
 
 if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
 if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
+if (config.youtubeStandIn) app.log.info('Using the stand-in for YouTube (YOUTUBE_STAND_IN)')
 
 try {
   await migrateDatabase(db)
@@ -93,8 +102,9 @@ await registerRoutes(app, {
   radioSettings: radioSettingsStore(db),
   rotation,
   trackReads: rotationTrackReads,
-  youtube,
-  youtubeCredentials: youTubeCredentialsStore(db),
+  youtube: youtubeClient,
+  youtubeCredentials,
+  videoReads: youtubeReads,
   artists: artistsStore(db),
   collectives: collectivesStore(db),
   photos,
@@ -111,6 +121,9 @@ await registerRoutes(app, {
   discordCredentials: discordCredentialsStore(db),
   oauth: oauthStore(db),
 })
+
+// Apart from the API's routes, so that they're never in its OpenAPI document (see video/stand-in-routes.ts).
+if (youtubeStandIn) await app.register(youTubeStandInRoutes, { standIn: youtubeStandIn, reads: youtubeReads })
 
 const clientDist = path.join(import.meta.dirname, '../../client/dist')
 

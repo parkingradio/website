@@ -11,7 +11,8 @@ import { QUEBEC_OFFSETS } from '../api/formats.js'
 export const INSTRUCTIONS =
   'Parking Radio is an independent non-profit radio. These tools are its admin pages: the artists and collectives it ' +
   "knows of, their applications to play, the sessions at its studio and the sets played during them, the radio's " +
-  "rotation, the YouTube channel the site's video is read from, and the calendars the studio's other occupations, and " +
+  "rotation, the YouTube channel the site's video and lives are read from, and the calendars the studio's other " +
+  'occupations, and ' +
   'the time protected for its sessions, are read from. They act as the admin who connected you, and ' +
   "what you change is saved in their name. Before using an area's tools, read its rules with `read_documentation`. " +
   "The lists the rules name, e.g. `GENRES`, are the values the tools take, and the files they name aren't available " +

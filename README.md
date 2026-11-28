@@ -102,6 +102,19 @@ which only a preview plays when its name ends with `-preview`. It has no playlis
 integration and browser tests use it too. To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's
 credentials on the Configuration page.
 
+### YouTube
+
+`YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
+accepts any credentials in the right format on the Configuration page, and lives are simulated with:
+
+```sh
+curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live
+curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the soonest scheduled live, or a new one
+curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
+```
+
+It must never be set in a deployment, where anyone could then start a live.
+
 ### Several checkouts
 
 To run several checkouts (e.g. git worktrees) side by side, give each one its own ports in its `.env`:

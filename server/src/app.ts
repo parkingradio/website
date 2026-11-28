@@ -40,6 +40,7 @@ import { trackStreams } from './radio/streams.js'
 import type { TrackReads } from './radio/track-reads.js'
 import { sessionsRoutes } from './sessions/routes.js'
 import type { YouTubeCredentialsStore } from './video/credentials.js'
+import type { VideoReads } from './video/reads.js'
 import { videoRoutes } from './video/routes.js'
 import type { YouTube } from './video/youtube.js'
 import type { SessionsStore } from './sessions/store.js'
@@ -72,8 +73,11 @@ export type Dependencies = {
   // The radio's rotation of sets, and the reads of its tracks.
   rotation: RotationStore
   trackReads: TrackReads
+  // YouTube, or its stand-in (see video/youtube-stand-in.ts).
   youtube: YouTube
   youtubeCredentials: YouTubeCredentialsStore
+  // What's read from YouTube, the video and the lives.
+  videoReads: VideoReads
   artists: ArtistsStore
   collectives: CollectivesStore
   // Artists' and collectives' photos, and sessions' flyers.
@@ -113,7 +117,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   const streams = trackStreams()
   await app.register(radioRoutes, { soundcloud: deps.soundcloud, onAir: deps.onAir, settings: deps.radioSettings, streams })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, streams })
-  await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials })
+  await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
   await app.register(artistsRoutes, { store: deps.artists, photos: deps.photos })
   await app.register(collectivesRoutes, { store: deps.collectives, photos: deps.photos })
   await app.register(applicationsRoutes, { store: deps.applications, settings: deps.applicationsSettings, sessions: deps.sessions })

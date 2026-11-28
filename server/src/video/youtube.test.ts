@@ -138,61 +138,155 @@ describe('youtube', () => {
     })
   })
 
-  describe('newestUpload', () => {
+  describe('uploads', () => {
     const upload = (videoId: unknown) => ({ kind: 'youtube#playlistItem', contentDetails: { videoId, videoPublishedAt: '2026-10-01T12:00:00Z' } })
-
-    it('reads the newest video of the uploads, with one request', async () => {
-      youtubeAnswers(() => Response.json({ items: [upload('dQw4w9WgXcQ')] }))
-
-      expect(await youtube.newestUpload(KEY, UPLOADS)).toBe('dQw4w9WgXcQ')
-
-      expect(fetchMock).toHaveBeenCalledOnce()
-      expect(lastUrl().pathname).toBe('/youtube/v3/playlistItems')
-      expect(Object.fromEntries(lastUrl().searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '1' })
-      expect(new Headers(fetchMock.mock.calls[0][1].headers).get('x-goog-api-key')).toBe(KEY)
+    type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string }
+    const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details) => ({
+      kind: 'youtube#video',
+      id,
+      snippet: { title: `Title of ${id}`, liveBroadcastContent },
+      ...(liveStreamingDetails && { liveStreamingDetails }),
     })
 
-    it('is null when the channel has no uploads, whether YouTube answers with none or with a 404', async () => {
-      youtubeAnswers(() => Response.json({ items: [] }))
-      expect(await youtube.newestUpload(KEY, UPLOADS)).toBeNull()
+    // Answers the request for the uploads with `ids`, and the one for their videos with `videos`.
+    function answers(ids: unknown[], videos: unknown[] = []) {
+      fetchMock.mockImplementation(async (url) =>
+        Response.json(new URL(url).pathname.endsWith('/playlistItems') ? { items: ids.map(upload) } : { items: videos }),
+      )
+    }
+
+    const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url))
+
+    it('reads the 20 newest uploads, then their videos, with two requests', async () => {
+      answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('dQw4w9WgXcQ'), video('aBcDeFgHiJk')])
+
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ newest: 'dQw4w9WgXcQ', lives: [], scheduled: [] })
+
+      const [uploads, videos] = urls()
+      expect(uploads.pathname).toBe('/youtube/v3/playlistItems')
+      expect(Object.fromEntries(uploads.searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '20', fields: 'items/contentDetails/videoId' })
+      expect(videos.pathname).toBe('/youtube/v3/videos')
+      expect(Object.fromEntries(videos.searchParams)).toEqual({
+        part: 'snippet,liveStreamingDetails',
+        id: 'dQw4w9WgXcQ,aBcDeFgHiJk',
+        fields: 'items(id,snippet(title,liveBroadcastContent),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
+      })
+      for (const [url, init] of fetchMock.mock.calls) {
+        expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
+        expect(url).not.toContain(KEY)
+      }
+    })
+
+    it('gives the videos that are live, with their titles and when they started, but not those that have ended or are only scheduled', async () => {
+      answers(
+        ['scheduled01', 'liveNow0001', 'endedLive01', 'liveNow0002', 'notStarted1'],
+        [
+          video('scheduled01', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }),
+          video('liveNow0001', 'live', { scheduledStartTime: '2026-10-01T11:00:00Z', actualStartTime: '2026-10-01T11:04:12Z' }),
+          // Marked live, though it has ended, as YouTube may say for a moment.
+          video('endedLive01', 'live', { actualStartTime: '2026-10-01T08:00:00Z', actualEndTime: '2026-10-01T10:00:00Z' }),
+          video('liveNow0002', 'live', { actualStartTime: '2026-10-01T09:30:00.5-04:00' }),
+          video('notStarted1', 'live', {}),
+        ],
+      )
+
+      expect((await youtube.uploads(KEY, UPLOADS)).lives).toEqual([
+        { id: 'liveNow0001', title: 'Title of liveNow0001', startedAt: new Date('2026-10-01T11:04:12Z') },
+        { id: 'liveNow0002', title: 'Title of liveNow0002', startedAt: new Date('2026-10-01T13:30:00.500Z') },
+      ])
+    })
+
+    it('gives the scheduled lives, with when they are scheduled to start, but not those YouTube gives no time for', async () => {
+      answers(
+        ['scheduled01', 'scheduled02', 'scheduled03', 'pastVideo01'],
+        [
+          video('scheduled01', 'upcoming', { scheduledStartTime: '2026-10-03T01:00:00Z' }),
+          video('scheduled02', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }),
+          video('scheduled03', 'upcoming'),
+          video('pastVideo01', 'none', { scheduledStartTime: '2026-09-01T01:00:00Z', actualStartTime: '2026-09-01T01:10:00Z', actualEndTime: '2026-09-01T03:00:00Z' }),
+        ],
+      )
+
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({
+        newest: 'scheduled01',
+        lives: [],
+        scheduled: [
+          { id: 'scheduled01', title: 'Title of scheduled01', scheduledStart: new Date('2026-10-03T01:00:00Z') },
+          { id: 'scheduled02', title: 'Title of scheduled02', scheduledStart: new Date('2026-10-02T01:00:00Z') },
+        ],
+      })
+    })
+
+    it("keeps the newest upload even when YouTube doesn't show its video anymore", async () => {
+      answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('aBcDeFgHiJk')])
+
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ newest: 'dQw4w9WgXcQ', lives: [], scheduled: [] })
+    })
+
+    it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
+      const none = { newest: null, lives: [], scheduled: [] }
+      answers([])
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual(none)
 
       youtubeAnswers(failure(404, 'playlistNotFound', 'The playlist identified with the request\'s <code>playlistId</code> parameter cannot be found.'))
-      expect(await youtube.newestUpload(KEY, UPLOADS)).toBeNull()
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual(none)
+
+      expect(urls().map((url) => url.pathname)).toEqual(['/youtube/v3/playlistItems', '/youtube/v3/playlistItems'])
     })
 
     it('fails, saying so, for any other 404', async () => {
       youtubeAnswers(failure(404, 'notFound', 'Not Found'))
 
-      await expect(youtube.newestUpload(KEY, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 404: Not Found')
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 404: Not Found')
     })
 
     it("fails, saying so, when YouTube's answer isn't JSON", async () => {
       youtubeAnswers(() => new Response('<html>Hello</html>', { status: 200 }))
 
-      await expect(youtube.newestUpload(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: .*JSON/)
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: .*JSON/)
     })
 
     it.each([['too short', 'abc'], ['with characters ids do not have', 'dQw4w9WgX"Q'], ['not a string', 42]])(
-      'fails when the video id is %s',
+      'fails when a video id is %s',
       async (_, videoId) => {
-        youtubeAnswers(() => Response.json({ items: [upload(videoId)] }))
+        answers(['dQw4w9WgXcQ', videoId])
+        await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: /)
 
-        await expect(youtube.newestUpload(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: /)
+        answers(['dQw4w9WgXcQ'], [{ ...video('dQw4w9WgXcQ'), id: videoId }])
+        await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
       },
     )
 
+    it("fails when a live's start isn't a time", async () => {
+      answers(['dQw4w9WgXcQ'], [video('dQw4w9WgXcQ', 'live', { actualStartTime: 'soon' })])
+
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+    })
+
     it("fails like `channel` when the key isn't in its format, YouTube refuses it, or YouTube refuses requests for now", async () => {
       youtubeAnswers(failure(400, 'badRequest', 'API key expired. Please renew the API key.'))
-      await expect(youtube.newestUpload(KEY, UPLOADS)).rejects.toBeInstanceOf(YouTubeKeyRefused)
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toBeInstanceOf(YouTubeKeyRefused)
 
       youtubeAnswers(failure(403, 'quotaExceeded', 'Quota exceeded.'))
-      await expect(youtube.newestUpload(KEY, UPLOADS)).rejects.toThrow('YouTube refuses requests for now: Quota exceeded.')
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow('YouTube refuses requests for now: Quota exceeded.')
 
       fetchMock.mockClear()
-      const failed = youtube.newestUpload('AIza-the\nkey', UPLOADS)
+      const failed = youtube.uploads('AIza-the\nkey', UPLOADS)
       await expect(failed).rejects.toBeInstanceOf(YouTubeKeyRefused)
       await expect(failed).rejects.toThrow(new Error(NOT_AN_API_KEY))
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('is cut short by its signal, besides its timeout', async () => {
+      fetchMock.mockImplementation(
+        (_, init) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+      )
+      const stopping = new AbortController()
+
+      const reading = youtube.uploads(KEY, UPLOADS, stopping.signal)
+      stopping.abort()
+
+      await expect(reading).rejects.toBe(stopping.signal.reason)
     })
   })
 })

@@ -1,0 +1,83 @@
+import { STAND_IN_VIDEOS } from './stand-in-videos.js'
+import { UPLOADS_READ } from './youtube.js'
+import type { Live, ScheduledLive, YouTube } from './youtube.js'
+
+// What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing reaches
+// YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format of, and finds
+// any channel, whose uploads are STAND_IN_VIDEOS. Lives are simulated: they can be scheduled, started and ended (see
+// `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, which goes at the top of the
+// uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory.
+
+export type YouTubeStandIn = YouTube & {
+  // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
+  scheduleLive(): StandInLive
+  // Starts the soonest scheduled live, or else a new one, ending the one under way, if any, and gives its video's id and
+  // title.
+  startLive(): StandInLive
+  // Ends the live under way, and says whether there was one.
+  endLive(): boolean
+}
+
+// A live's video, as the endpoints that simulate lives give it (see stand-in-routes.ts).
+export type StandInLive = { id: string; title: string }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+type Video = { id: string; title?: string; scheduledStart?: Date; startedAt?: Date; ended?: true }
+
+export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
+  const videos: Video[] = STAND_IN_VIDEOS.map((id) => ({ id }))
+  let made = 0
+
+  // A video of its own for a live, at the top of the uploads: its id is 11 characters, as YouTube's are.
+  function newLive(): Video {
+    made += 1
+    const video = { id: `standin${made.toString(36).padStart(4, '0')}`, title: `Stand-in live ${made}` }
+    videos.unshift(video)
+    return video
+  }
+
+  const isScheduled = (video: Video): video is Video & ScheduledLive => video.scheduledStart !== undefined && video.startedAt === undefined
+  const isLive = (video: Video): video is Video & Live => video.startedAt !== undefined && !video.ended
+
+  function endLive() {
+    const live = videos.find(isLive)
+    if (live) live.ended = true
+    return live !== undefined
+  }
+
+  return {
+    async channel(_, channelId) {
+      return { uploadsPlaylistId: `UU${channelId.slice(2)}` }
+    },
+
+    async uploads() {
+      const read = videos.slice(0, UPLOADS_READ)
+      return {
+        newest: read[0]?.id ?? null,
+        lives: read.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
+        scheduled: read.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),
+      }
+    },
+
+    scheduleLive() {
+      const last = Math.max(now().getTime(), ...videos.filter(isScheduled).map((video) => video.scheduledStart.getTime()))
+      const video = newLive()
+      video.scheduledStart = new Date(last + DAY_MS)
+      return { id: video.id, title: video.title! }
+    },
+
+    startLive() {
+      endLive()
+      const scheduled = videos.filter(isScheduled).sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
+      const video = scheduled[0] ?? newLive()
+      video.startedAt = now()
+      // At the top of the uploads, as YouTube puts it when it starts.
+      videos.splice(videos.indexOf(video), 1)
+      videos.unshift(video)
+      return { id: video.id, title: video.title! }
+    },
+
+    endLive,
+  }
+}
