@@ -194,6 +194,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials-admin) | admin | The YouTube channel the server reads the video from, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials-admin) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck-admin) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
+| [`GET /api/admin/video/live`](video.md#get-apiadminvideolive-admin) | admin | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid-admin) | admin | Every artist, or a collective's |
 | [`GET /api/admin/artists/:id`](artists.md#get-apiadminartistsid-admin) | admin | An artist |
 | [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto-admin) | admin | An artist's photo, as it was sent, or one of its sizes |

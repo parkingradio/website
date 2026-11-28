@@ -1083,7 +1083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The YouTube channel the site reads its video from, and why the last read failed, if it did */
+        /** The YouTube channel the site reads its video and lives from, and why the last read failed, if it did */
         get: operations["get_youtube_credentials"];
         /** Entering the YouTube channel and the key it is read with */
         put: {
@@ -1160,6 +1160,23 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/video/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did */
+        get: operations["get_youtube_live"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4895,6 +4912,33 @@ export interface components {
                 error: string | null;
             } | null;
         };
+        VideoLive: {
+            /** @constant */
+            ok: true;
+            credentialsEntered: boolean;
+            /** @description The live, or null when none is detected */
+            live: {
+                id: string;
+                title: string;
+                /**
+                 * Format: date-time
+                 * @description When YouTube says it started
+                 */
+                startedAt: string;
+            } | null;
+            /** @description The scheduled lives, the soonest first */
+            scheduled: {
+                id: string;
+                title: string;
+                /**
+                 * Format: date-time
+                 * @description When it is scheduled to start, as entered on YouTube
+                 */
+                scheduledStart: string;
+            }[];
+            /** @description Why the last read of YouTube failed, or null */
+            error: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -5563,6 +5607,62 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_youtube_live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoLive"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

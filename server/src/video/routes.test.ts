@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
+import type { FastifyBaseLogger } from 'fastify'
 import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
@@ -7,12 +8,17 @@ import { useZodSchemas } from '../api/schemas.js'
 import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { YouTubeCredentials } from './credentials.js'
+import { videoReads } from './reads.js'
+import type { VideoReads } from './reads.js'
 import { videoRoutes } from './routes.js'
+import { youTubeStandInRoutes } from './stand-in-routes.js'
+import { STAND_IN_VIDEOS } from './stand-in-videos.js'
 import { NOT_AN_API_KEY, YouTubeKeyRefused } from './youtube.js'
-import type { YouTube } from './youtube.js'
+import type { Uploads, YouTube } from './youtube.js'
+import { youTubeStandIn } from './youtube-stand-in.js'
 
 const channel = vi.fn<YouTube['channel']>()
-const newestUpload = vi.fn<YouTube['newestUpload']>()
+const uploads = vi.fn<YouTube['uploads']>()
 
 // The credentials, as the database would keep them.
 let entered: YouTubeCredentials | null = null
@@ -33,14 +39,24 @@ const ENTERED: YouTubeCredentials = {
 }
 
 const VIDEO = 'dQw4w9WgXcQ'
-const OTHER_VIDEO = 'aBcDeFgHiJk'
+const newest = (id: string | null): Uploads => ({ newest: id, lives: [], scheduled: [] })
 
-async function buildApp(logs?: string[]) {
+// What the routes of the last app built read from YouTube.
+let reads: VideoReads
+
+// The routes, with what they read from YouTube, which, unlike the server, only reads when it's asked to, or when the
+// credentials are entered. With `standIn`, through the stand-in for YouTube, rather than `channel` and `uploads`.
+async function buildApp({ logs, standIn = false }: { logs?: string[]; standIn?: boolean } = {}) {
   const app = Fastify({ logger: logs ? { stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(videoRoutes, { youtube: { channel, newestUpload }, credentials: { load, save } })
+  const youtubeStandIn = standIn ? youTubeStandIn(() => new Date(NOW)) : null
+  const youtube = youtubeStandIn ?? { channel, uploads }
+  const credentials = { load, save }
+  reads = videoReads({ youtube, credentials, log: app.log as FastifyBaseLogger })
+  await app.register(videoRoutes, { youtube, credentials, reads })
+  if (youtubeStandIn) await app.register(youTubeStandInRoutes, { standIn: youtubeStandIn, reads })
   return app
 }
 
@@ -52,9 +68,15 @@ async function video(app: App) {
 }
 
 const URL = '/api/admin/video/credentials'
+const LIVE_URL = '/api/admin/video/live'
 
 async function credentials(app: App) {
   return (await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })).json()
+}
+
+async function liveNow(app: App) {
+  const response = await app.inject({ method: 'GET', url: LIVE_URL, cookies: await sessionCookies() })
+  return { status: response.statusCode, body: response.json() }
 }
 
 async function send(app: App, method: 'PUT' | 'POST', url: string, body: unknown) {
@@ -75,7 +97,7 @@ describe('video routes', () => {
     vi.setSystemTime(NOW)
     process.env.JWT_SECRET = 'test-secret'
     channel.mockReset().mockResolvedValue({ uploadsPlaylistId: 'UU_other-channel-0123456' })
-    newestUpload.mockReset().mockResolvedValue(VIDEO)
+    uploads.mockReset().mockResolvedValue(newest(VIDEO))
     entered = ENTERED
     load.mockReset().mockImplementation(async () => entered)
     save.mockReset().mockImplementation(async (credentials) => {
@@ -89,15 +111,17 @@ describe('video routes', () => {
   })
 
   describe('GET /api/video', () => {
-    it("gives the channel's newest upload, read with the credentials that were entered", async () => {
+    it("gives the channel's newest upload, read with the credentials that were entered, without asking YouTube again", async () => {
       const app = await buildApp()
 
       expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
-      expect(newestUpload).toHaveBeenCalledExactlyOnceWith('the-key', ENTERED.uploadsPlaylistId)
+      expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
+      expect(uploads).toHaveBeenCalledExactlyOnceWith('the-key', ENTERED.uploadsPlaylistId, expect.any(AbortSignal))
+      expect(load).toHaveBeenCalledOnce()
     })
 
     it('gives no video when the channel has no uploads', async () => {
-      newestUpload.mockResolvedValue(null)
+      uploads.mockResolvedValue(newest(null))
       const app = await buildApp()
 
       expect(await video(app)).toEqual({ status: 200, body: { video: null } })
@@ -108,101 +132,30 @@ describe('video routes', () => {
       const app = await buildApp()
 
       expect(await video(app)).toEqual({ status: 502, body: { ok: false, error: 'The video is unavailable right now' } })
-      expect(newestUpload).not.toHaveBeenCalled()
+      expect(uploads).not.toHaveBeenCalled()
     })
 
     it("responds 502, without YouTube's error, until a read succeeds", async () => {
-      newestUpload.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key not valid.'))
+      uploads.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key not valid.'))
       const app = await buildApp()
 
       expect(await video(app)).toEqual({ status: 502, body: { ok: false, error: 'The video is unavailable right now' } })
 
-      newestUpload.mockResolvedValue(VIDEO)
-      vi.advanceTimersByTime(MINUTE)
+      uploads.mockResolvedValue(newest(VIDEO))
+      await reads.refresh()
       expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
     })
 
-    it('responds 502 when the database fails', async () => {
-      load.mockRejectedValue(new Error('connection refused'))
+    it('responds 502 until the credentials have been loaded', async () => {
+      load.mockRejectedValueOnce(new Error('connection refused'))
       const app = await buildApp()
 
       expect((await video(app)).status).toBe(502)
-    })
-
-    it('reads YouTube at most once a minute, and only when the video is asked for', async () => {
-      const app = await buildApp()
-
-      await Promise.all([video(app), video(app), video(app)])
-      vi.advanceTimersByTime(MINUTE - 1)
-      await video(app)
-      expect(newestUpload).toHaveBeenCalledOnce()
-
-      vi.advanceTimersByTime(10 * MINUTE)
-      newestUpload.mockResolvedValue(OTHER_VIDEO)
-      expect((await video(app)).body).toEqual({ video: { id: OTHER_VIDEO } })
-      expect(newestUpload).toHaveBeenCalledTimes(2)
-    })
-
-    it.each([
-      ["YouTube can't be reached", new Error('YouTube cannot be reached: fetch failed')],
-      ['YouTube refuses the key, e.g. once it was revoked', new YouTubeKeyRefused('YouTube refused this key: API key expired.')],
-      ['YouTube gives a video id that is not one', new Error('Unexpected answer from YouTube to /playlistItems: not a video id')],
-    ])('goes on with the video it read before when %s, and tries again a minute later', async (_, error) => {
-      const app = await buildApp()
-      await video(app)
-
-      vi.advanceTimersByTime(MINUTE)
-      newestUpload.mockRejectedValue(error)
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
-      expect(newestUpload).toHaveBeenCalledTimes(2)
-
-      vi.advanceTimersByTime(MINUTE)
-      newestUpload.mockResolvedValue(OTHER_VIDEO)
-      expect((await video(app)).body).toEqual({ video: { id: OTHER_VIDEO } })
-    })
-
-    it('goes on with the video it read before when the key changes elsewhere, until it reads one with the new key', async () => {
-      const app = await buildApp()
-      await video(app)
-
-      entered = { ...ENTERED, apiKey: 'new-key', updatedAt: new Date(NOW) }
-      newestUpload.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
-      // Right away, rather than a minute after the last read.
-      expect(newestUpload).toHaveBeenLastCalledWith('new-key', ENTERED.uploadsPlaylistId)
-
-      vi.advanceTimersByTime(MINUTE)
-      newestUpload.mockResolvedValue(OTHER_VIDEO)
-      expect((await video(app)).body).toEqual({ video: { id: OTHER_VIDEO } })
-    })
-
-    it('starts over when the channel changes elsewhere', async () => {
-      const app = await buildApp()
-      await video(app)
-
-      entered = { ...ENTERED, channelId: OTHER_CHANNEL_ID, uploadsPlaylistId: 'UU_other-channel-0123456', updatedAt: new Date(NOW) }
-      newestUpload.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
-
-      expect((await video(app)).status).toBe(502)
-      expect(newestUpload).toHaveBeenLastCalledWith('the-key', 'UU_other-channel-0123456')
+      expect((await video(app)).status).toBe(200)
     })
   })
 
-  describe('/api/admin/video/credentials', () => {
-    it.each([
-      ['GET', URL],
-      ['PUT', URL],
-      ['POST', `${URL}/check`],
-    ] as const)('%s %s requires a session', async (method, url) => {
-      const app = await buildApp()
-
-      const response = await app.inject({ method, url, payload: method === 'GET' ? undefined : { channelId: CHANNEL_ID, apiKey: 'key' } })
-
-      expect(response.statusCode).toBe(401)
-      expect(channel).not.toHaveBeenCalled()
-    })
-
+  describe('GET /api/admin/video/credentials', () => {
     it('returns null until the credentials have been entered', async () => {
       entered = null
       const app = await buildApp()
@@ -222,21 +175,43 @@ describe('video routes', () => {
       expect(JSON.stringify(response)).not.toContain('the-key')
     })
 
-    it('reads YouTube too, sharing what GET /api/video reads, and says why the last read failed until one succeeds', async () => {
+    it('says why the last read failed, until one succeeds', async () => {
       const app = await buildApp()
       await video(app)
-      await credentials(app)
-      expect(newestUpload).toHaveBeenCalledOnce()
 
-      vi.advanceTimersByTime(MINUTE)
-      newestUpload.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key expired.'))
+      uploads.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key expired.'))
+      await reads.refresh()
       expect((await credentials(app)).credentials.error).toBe('YouTube refused this key: API key expired.')
       expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
-      expect(newestUpload).toHaveBeenCalledTimes(2)
 
-      vi.advanceTimersByTime(MINUTE)
-      newestUpload.mockResolvedValue(VIDEO)
+      uploads.mockResolvedValue(newest(VIDEO))
+      await reads.refresh()
       expect((await credentials(app)).credentials.error).toBeNull()
+    })
+
+    it("responds 502 until the credentials have been loaded, rather than saying they haven't been entered", async () => {
+      load.mockRejectedValueOnce(new Error('connection refused'))
+      const app = await buildApp()
+
+      const response = await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })
+      expect(response.statusCode).toBe(502)
+      expect(response.json()).toEqual({ ok: false, error: 'The YouTube credentials cannot be loaded right now' })
+    })
+  })
+
+  describe('/api/admin/video/credentials', () => {
+    it.each([
+      ['GET', URL],
+      ['PUT', URL],
+      ['POST', `${URL}/check`],
+      ['GET', LIVE_URL],
+    ] as const)('%s %s requires a session', async (method, url) => {
+      const app = await buildApp()
+
+      const response = await app.inject({ method, url, payload: method === 'GET' ? undefined : { channelId: CHANNEL_ID, apiKey: 'key' } })
+
+      expect(response.statusCode).toBe(401)
+      expect(channel).not.toHaveBeenCalled()
     })
 
     it('saves the credentials, trimmed, with the uploads of the channel, once YouTube accepts the key and finds the channel', async () => {
@@ -260,33 +235,35 @@ describe('video routes', () => {
       })
     })
 
-    it("reads the video right away, and doesn't read it again within the minute", async () => {
+    it('reads YouTube right away through them', async () => {
       entered = null
       const app = await buildApp()
       expect((await video(app)).status).toBe(502)
 
       await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
-      expect(newestUpload).toHaveBeenCalledExactlyOnceWith('new-key', 'UU_other-channel-0123456')
+      expect(uploads).toHaveBeenCalledExactlyOnceWith('new-key', 'UU_other-channel-0123456', expect.any(AbortSignal))
 
       expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
-      expect(newestUpload).toHaveBeenCalledOnce()
+      expect(uploads).toHaveBeenCalledOnce()
     })
 
-    it('says why the read it makes right away failed, though the credentials are saved', async () => {
-      newestUpload.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
+    it('says why the read it makes right away failed, though the credentials are saved, and gives that error from then on', async () => {
       const app = await buildApp()
+      await video(app)
+      uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
 
       const response = await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
 
       expect(response.statusCode).toBe(200)
       expect(response.json().credentials.error).toBe('YouTube cannot be reached: fetch failed')
       expect(save).toHaveBeenCalledOnce()
+      expect((await credentials(app)).credentials).toMatchObject({ channelId: OTHER_CHANNEL_ID, error: 'YouTube cannot be reached: fetch failed' })
     })
 
     it('goes on with the video it read before with a new key for the same channel, and starts over with another channel', async () => {
       const app = await buildApp()
       await video(app)
-      newestUpload.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
+      uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
 
       await put(app, { channelId: CHANNEL_ID, apiKey: 'new-key' })
       expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
@@ -295,46 +272,12 @@ describe('video routes', () => {
       expect((await video(app)).status).toBe(502)
     })
 
-    it("doesn't show what an older read gives once another channel was saved, even if it ends after", async () => {
-      const app = await buildApp()
-      let endOldRead: ((id: string) => void) | undefined
-      newestUpload.mockImplementationOnce(() => new Promise((resolve) => (endOldRead = resolve)))
-      const old = video(app)
-      await vi.waitFor(() => expect(endOldRead).toBeDefined())
-
-      newestUpload.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
-      await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
-      endOldRead!(VIDEO)
-      // The request that started it gets it.
-      expect((await old).body).toEqual({ video: { id: VIDEO } })
-
-      expect((await video(app)).status).toBe(502)
-      expect((await credentials(app)).credentials.error).toBe('YouTube cannot be reached: fetch failed')
-    })
-
-    it('ignores credentials that a request loaded before newer ones were saved', async () => {
-      const app = await buildApp()
-      await video(app)
-      let resolveStale: ((credentials: YouTubeCredentials) => void) | undefined
-      load.mockImplementationOnce(() => new Promise((resolve) => (resolveStale = resolve)))
-      const stale = credentials(app)
-
-      await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
-      await vi.waitFor(() => expect(resolveStale).toBeDefined())
-      resolveStale!(ENTERED)
-
-      expect((await stale).credentials.channelId).toBe(OTHER_CHANNEL_ID)
-      await video(app)
-      expect(newestUpload).toHaveBeenLastCalledWith('new-key', 'UU_other-channel-0123456')
-      expect(newestUpload).toHaveBeenCalledTimes(2)
-    })
-
     it('keeps the key out of the logs and the response when the database fails to save it', async () => {
       const cause = Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' })
       const query = 'insert into "youtube_credentials" ("id", "channel_id", "api_key") values (default, $1, $2)'
       save.mockRejectedValueOnce(new DrizzleQueryError(query, [CHANNEL_ID, 'new-key'], cause))
       const logs: string[] = []
-      const app = await buildApp(logs)
+      const app = await buildApp({ logs })
 
       const response = await put(app, { channelId: CHANNEL_ID, apiKey: 'new-key' })
 
@@ -354,9 +297,8 @@ describe('video routes', () => {
       expect(response.json()).toEqual({ ok: true })
       expect(channel).toHaveBeenCalledExactlyOnceWith('new-key', OTHER_CHANNEL_ID)
       expect(save).not.toHaveBeenCalled()
-      vi.advanceTimersByTime(MINUTE)
-      await video(app)
-      expect(newestUpload).toHaveBeenLastCalledWith('the-key', ENTERED.uploadsPlaylistId)
+      await reads.refresh()
+      expect(uploads).toHaveBeenLastCalledWith('the-key', ENTERED.uploadsPlaylistId, expect.any(AbortSignal))
     })
 
     // Saving them checks them too, the same way.
@@ -392,7 +334,7 @@ describe('video routes', () => {
 
       it("doesn't quote a key that isn't in its format, in the response or in the logs", async () => {
         const logs: string[] = []
-        const app = await buildApp(logs)
+        const app = await buildApp({ logs })
 
         const response = await sendTo(app, { channelId: CHANNEL_ID, apiKey: ' the-secret\nline ' })
 
@@ -434,6 +376,91 @@ describe('video routes', () => {
         expect(response.json()).toEqual({ ok: false, error: 'The credentials cannot be checked with YouTube: YouTube refuses requests for now: Quota exceeded.' })
         expect(save).not.toHaveBeenCalled()
       })
+    })
+  })
+
+  describe('GET /api/admin/video/live', () => {
+    const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z') }
+    const SCHEDULED = { id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date('2026-10-02T01:00:00Z') }
+
+    it('gives the live, with when YouTube says it started, and the scheduled lives', async () => {
+      uploads.mockResolvedValue({ newest: SCHEDULED.id, lives: [LIVE], scheduled: [SCHEDULED] })
+      const app = await buildApp()
+
+      expect(await liveNow(app)).toEqual({
+        status: 200,
+        body: {
+          ok: true,
+          credentialsEntered: true,
+          live: { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00' },
+          scheduled: [{ id: SCHEDULED.id, title: SCHEDULED.title, scheduledStart: '2026-10-01T21:00:00-04:00' }],
+          error: null,
+        },
+      })
+    })
+
+    it('says that none is detected, and why the last read failed, if it did', async () => {
+      uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
+      const app = await buildApp()
+
+      expect((await liveNow(app)).body).toEqual({ ok: true, credentialsEntered: true, live: null, scheduled: [], error: 'YouTube cannot be reached: fetch failed' })
+    })
+
+    it('says that the credentials have not been entered, only once it knows', async () => {
+      load.mockRejectedValueOnce(new Error('connection refused'))
+      entered = null
+      const app = await buildApp()
+
+      expect(await liveNow(app)).toEqual({ status: 502, body: { ok: false, error: 'The YouTube credentials cannot be loaded right now' } })
+      expect((await liveNow(app)).body).toEqual({ ok: true, credentialsEntered: false, live: null, scheduled: [], error: null })
+    })
+  })
+
+  describe('the stand-in for YouTube', () => {
+    const standIn = (app: App, method: 'POST' | 'DELETE', what: 'live' | 'scheduled') =>
+      app.inject({ method, url: `/api/youtube-stand-in/${what}` }).then((response) => ({ status: response.statusCode, body: response.json() }))
+
+    it('has its uploads, newest first, and accepts any credentials', async () => {
+      const app = await buildApp({ standIn: true })
+
+      expect((await video(app)).body).toEqual({ video: { id: STAND_IN_VIDEOS[0] } })
+      expect((await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'any-key' })).statusCode).toBe(200)
+    })
+
+    it('schedules, starts and ends lives, which are seen as soon as it responds', async () => {
+      const app = await buildApp({ standIn: true })
+      await video(app)
+
+      const scheduled = await standIn(app, 'POST', 'scheduled')
+      expect(scheduled).toEqual({ status: 200, body: { ok: true, video: { id: expect.stringMatching(/^[\w-]{11}$/) } } })
+      const { id } = scheduled.body.video
+      expect((await liveNow(app)).body).toMatchObject({
+        live: null,
+        scheduled: [{ id, title: expect.any(String), scheduledStart: inQuebecTime(new Date(NOW + 24 * 60 * MINUTE)) }],
+      })
+      expect((await video(app)).body).toEqual({ video: { id } })
+
+      // The live scheduled soonest is the one that starts.
+      expect(await standIn(app, 'POST', 'live')).toEqual({ status: 200, body: { ok: true, video: { id } } })
+      expect((await liveNow(app)).body).toMatchObject({ live: { id, startedAt: inQuebecTime(new Date(NOW)) }, scheduled: [] })
+
+      expect(await standIn(app, 'DELETE', 'live')).toEqual({ status: 200, body: { ok: true } })
+      expect((await liveNow(app)).body).toMatchObject({ live: null, scheduled: [] })
+      expect((await video(app)).body).toEqual({ video: { id } })
+
+      // Without one, it changes nothing.
+      expect(await standIn(app, 'DELETE', 'live')).toEqual({ status: 200, body: { ok: true } })
+
+      // Without one scheduled, a new one starts.
+      const started = await standIn(app, 'POST', 'live')
+      expect(started.body.video.id).not.toBe(id)
+      expect((await liveNow(app)).body.live).toMatchObject({ id: started.body.video.id })
+    })
+
+    it("doesn't exist without the stand-in", async () => {
+      const app = await buildApp()
+
+      expect((await standIn(app, 'POST', 'live')).status).toBe(404)
     })
   })
 })

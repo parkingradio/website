@@ -249,6 +249,21 @@
   color: #666;
 }
 
+/* The live, on « En direct », as wide as the section. */
+.live-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: none;
+  background: #111;
+}
+
+/* The scheduled lives, on « En direct ». */
+.live-scheduled {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+}
+
 /* A part of a section, e.g. "Connexion Discord" in Configuration's "Chat". */
 .admin-subheading {
   margin: 1.5rem 0 0;

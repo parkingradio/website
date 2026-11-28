@@ -25,8 +25,36 @@ const Channels = z.object({
   items: z.array(z.object({ contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }) })).max(1).optional(),
 })
 
+// How many of the newest uploads are read, for the video and the lives (see "Reading YouTube" in
+// docs/design/server/video.md). Up to 50 cost a single unit, for each of the two requests.
+export const UPLOADS_READ = 20
+
+const VideoId = z.string().regex(YOUTUBE_VIDEO_ID, 'not a video id')
+
 const PlaylistItems = z.object({
-  items: z.array(z.object({ contentDetails: z.object({ videoId: z.string().regex(YOUTUBE_VIDEO_ID, 'not a video id') }) })).optional(),
+  items: z.array(z.object({ contentDetails: z.object({ videoId: VideoId }) })).optional(),
+})
+
+// The fields of the videos that are read, which are all YouTube answers with.
+const VIDEO_FIELDS = 'items(id,snippet(title,liveBroadcastContent),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))'
+
+// Without the videos YouTube doesn't show anymore, e.g. one deleted since the uploads were read.
+const Videos = z.object({
+  items: z
+    .array(
+      z.object({
+        id: VideoId,
+        snippet: z.object({ title: z.string(), liveBroadcastContent: z.string() }),
+        liveStreamingDetails: z
+          .object({
+            scheduledStartTime: z.iso.datetime({ offset: true }).optional(),
+            actualStartTime: z.iso.datetime({ offset: true }).optional(),
+            actualEndTime: z.iso.datetime({ offset: true }).optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
 })
 
 // What Google's APIs answer when they fail: https://cloud.google.com/apis/design/errors.
@@ -51,17 +79,27 @@ class YouTubeStatusError extends Error {
   }
 }
 
+// A video that's live: it has started, and hasn't ended, as YouTube says.
+export type Live = { id: string; title: string; startedAt: Date }
+
+// A live that's scheduled, and hasn't started: when it's scheduled to start, as it was entered on YouTube.
+export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
+
+// What's read of a channel's newest uploads: the id of the newest one, or null when there's none, those that are live, and
+// those that are scheduled.
+export type Uploads = { newest: string | null; lives: Live[]; scheduled: ScheduledLive[] }
+
 export type YouTube = {
   // The id of the channel's uploads playlist, or null when YouTube finds no such channel. Throws a YouTubeKeyRefused when
   // the key isn't in its format or YouTube refuses it, or another error, e.g. when YouTube can't be reached, or refuses
   // requests for now.
   channel(apiKey: string, channelId: string): Promise<{ uploadsPlaylistId: string } | null>
-  // The id of the newest video of an uploads playlist, or null when it has none. Throws like `channel`, and when the video's
-  // id isn't one.
-  newestUpload(apiKey: string, uploadsPlaylistId: string): Promise<string | null>
+  // The UPLOADS_READ newest videos of an uploads playlist. Throws like `channel`, and when a video's id isn't one. `signal`
+  // cuts the requests short, besides their timeout.
+  uploads(apiKey: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
 }
 
-async function get<T>(apiKey: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>): Promise<T> {
+async function get<T>(apiKey: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   if (!apiKey || !API_KEY.test(apiKey)) throw new YouTubeKeyRefused(NOT_AN_API_KEY)
   const redact = (message: string) => message.replaceAll(apiKey, '[key]')
   // Fetch says why it failed in its error's cause, e.g. that www.googleapis.com can't be found, or only with its code,
@@ -76,9 +114,10 @@ async function get<T>(apiKey: string, resource: string, query: Record<string, st
   try {
     response = await fetch(`${API}/${resource}?${new URLSearchParams(query)}`, {
       headers: { 'X-Goog-Api-Key': apiKey, Accept: 'application/json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
   } catch (error) {
+    if (signal?.aborted) throw signal.reason
     throw unreachable(error)
   }
   if (!response.ok) {
@@ -110,15 +149,34 @@ export const youtube: YouTube = {
     return channel ? { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads } : null
   },
 
-  async newestUpload(apiKey, uploadsPlaylistId) {
+  async uploads(apiKey, uploadsPlaylistId, signal) {
+    let ids: string[] = []
     try {
       // Newest first.
-      const { items } = await get(apiKey, 'playlistItems', { part: 'contentDetails', playlistId: uploadsPlaylistId, maxResults: '1' }, PlaylistItems)
-      return items?.[0]?.contentDetails.videoId ?? null
+      // Only what's read of the answers (https://developers.google.com/youtube/v3/getting-started#partial), which costs no
+      // more, rather than every video's description, thumbnails and so on.
+      const query = { part: 'contentDetails', playlistId: uploadsPlaylistId, maxResults: String(UPLOADS_READ), fields: 'items/contentDetails/videoId' }
+      const { items } = await get(apiKey, 'playlistItems', query, PlaylistItems, signal)
+      ids = (items ?? []).map((item) => item.contentDetails.videoId)
     } catch (error) {
       // What YouTube answers for the uploads of a channel that has none.
-      if (error instanceof YouTubeStatusError && error.reason === 'playlistNotFound') return null
-      throw error
+      if (!(error instanceof YouTubeStatusError && error.reason === 'playlistNotFound')) throw error
     }
+    if (ids.length === 0) return { newest: null, lives: [], scheduled: [] }
+
+    const query = { part: 'snippet,liveStreamingDetails', id: ids.join(','), fields: VIDEO_FIELDS }
+    const { items } = await get(apiKey, 'videos', query, Videos, signal)
+    const lives: Live[] = []
+    const scheduled: ScheduledLive[] = []
+    for (const { id, snippet, liveStreamingDetails: details } of items ?? []) {
+      // `liveBroadcastContent` is "upcoming" for a live that's only scheduled, and "none" for any other video, a live that
+      // has ended included.
+      if (snippet.liveBroadcastContent === 'live' && details?.actualStartTime && !details.actualEndTime) {
+        lives.push({ id, title: snippet.title, startedAt: new Date(details.actualStartTime) })
+      } else if (snippet.liveBroadcastContent === 'upcoming' && details?.scheduledStartTime) {
+        scheduled.push({ id, title: snippet.title, scheduledStart: new Date(details.scheduledStartTime) })
+      }
+    }
+    return { newest: ids[0], lives, scheduled }
   },
 }

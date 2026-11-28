@@ -31,12 +31,12 @@ export function YouTubeCredentials() {
             {saved.error && <p className="admin-error">La dernière lecture de YouTube a échoué&nbsp;: {saved.error}</p>}
           </>
         ) : (
-          <p className="admin-placeholder">Aucun identifiant&nbsp;: la page d'accueil ne montre aucune vidéo.</p>
+          <p className="admin-placeholder">Aucun identifiant&nbsp;: la page d'accueil ne montre aucune vidéo, et aucun direct n'est détecté.</p>
         )
       }
     >
       <p>
-        Le site lit la chaîne YouTube de Parking Radio avec une clé de l'API YouTube Data v3, pour choisir la vidéo qu'il montre.
+        Le site lit la chaîne YouTube de Parking Radio avec une clé de l'API YouTube Data v3, pour choisir la vidéo qu'il montre, et savoir si elle est en direct.
         L'ID de la chaîne se trouve dans les{' '}
         <a href="https://www.youtube.com/account_advanced" target="_blank" rel="noreferrer">
           paramètres avancés

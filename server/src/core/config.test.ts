@@ -117,6 +117,17 @@ describe('config', () => {
     })
   })
 
+  describe('youtubeStandIn', () => {
+    it('is on only when YOUTUBE_STAND_IN is true', () => {
+      process.env.YOUTUBE_STAND_IN = 'true'
+      expect(config.youtubeStandIn).toBe(true)
+      process.env.YOUTUBE_STAND_IN = 'false'
+      expect(config.youtubeStandIn).toBe(false)
+      delete process.env.YOUTUBE_STAND_IN
+      expect(config.youtubeStandIn).toBe(false)
+    })
+  })
+
   describe('siteOrigin', () => {
     it('is the deployment when MAIL_DOMAIN is set', () => {
       process.env.MAIL_DOMAIN = 'parking.example.test'
