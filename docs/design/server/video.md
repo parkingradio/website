@@ -29,6 +29,7 @@ title, and when YouTube says it started, which can be before the server detected
 
 The scheduled lives are those of the uploads read that YouTube says are scheduled, and haven't started, each with its
 video's id and title, and when it's scheduled to start: the time entered on YouTube, which a live can start well after.
+Those that YouTube gives no such time for are left out.
 
 The server logs when it starts detecting a live, and when it stops, with the video's id and when YouTube says the live
 started, so that how long lives take to be detected can be checked.
@@ -70,8 +71,8 @@ couldn't be reached since the server started).
 ## `GET /api/admin/video/credentials` (admin)
 
 The YouTube channel the server reads the video and the lives from (see
-[The YouTube credentials](#the-youtube-credentials)), as it last loaded it. Fails with 502 until it has loaded it since
-it started, like [`GET /api/admin/video/live`](#get-apiadminvideolive-admin).
+[The YouTube credentials](#the-youtube-credentials)), as the server last loaded the credentials. Fails with 502 until
+the server has loaded them since it started, like [`GET /api/admin/video/live`](#get-apiadminvideolive-admin).
 
 | Response field | Type | |
 |---|---|---|
@@ -109,6 +110,5 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of YouTube failed, as the credentials' `error` |
 
-Waits for the first read through the credentials entered last while it's under way. Fails with 502 until the server has
-loaded the credentials since it started, e.g. while the database can't be reached, so that it never says they haven't
-been entered when it doesn't know.
+Fails with 502 until the server has loaded the credentials since it started, e.g. while the database can't be reached,
+so that it never says they haven't been entered when it doesn't know.

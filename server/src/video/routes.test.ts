@@ -432,16 +432,16 @@ describe('video routes', () => {
       await video(app)
 
       const scheduled = await standIn(app, 'POST', 'scheduled')
-      expect(scheduled).toEqual({ status: 200, body: { ok: true, video: { id: expect.stringMatching(/^[\w-]{11}$/) } } })
-      const { id } = scheduled.body.video
+      expect(scheduled).toEqual({ status: 200, body: { ok: true, video: { id: expect.stringMatching(/^[\w-]{11}$/), title: expect.any(String) } } })
+      const { id, title } = scheduled.body.video
       expect((await liveNow(app)).body).toMatchObject({
         live: null,
-        scheduled: [{ id, title: expect.any(String), scheduledStart: inQuebecTime(new Date(NOW + 24 * 60 * MINUTE)) }],
+        scheduled: [{ id, title, scheduledStart: inQuebecTime(new Date(NOW + 24 * 60 * MINUTE)) }],
       })
       expect((await video(app)).body).toEqual({ video: { id } })
 
       // The live scheduled soonest is the one that starts.
-      expect(await standIn(app, 'POST', 'live')).toEqual({ status: 200, body: { ok: true, video: { id } } })
+      expect(await standIn(app, 'POST', 'live')).toEqual({ status: 200, body: { ok: true, video: { id, title } } })
       expect((await liveNow(app)).body).toMatchObject({ live: { id, startedAt: inQuebecTime(new Date(NOW)) }, scheduled: [] })
 
       expect(await standIn(app, 'DELETE', 'live')).toEqual({ status: 200, body: { ok: true } })

@@ -4915,10 +4915,13 @@ export interface components {
         VideoLive: {
             /** @constant */
             ok: true;
+            /** @description Whether the YouTube credentials have been entered. Until they are, no live is detected */
             credentialsEntered: boolean;
-            /** @description The live, or null when none is detected */
+            /** @description The live, or null when none is detected, e.g. while no read has succeeded */
             live: {
+                /** @description The video's id on YouTube */
                 id: string;
+                /** @description The video's title on YouTube */
                 title: string;
                 /**
                  * Format: date-time
@@ -4928,11 +4931,13 @@ export interface components {
             } | null;
             /** @description The scheduled lives, the soonest first */
             scheduled: {
+                /** @description The video's id on YouTube */
                 id: string;
+                /** @description The video's title on YouTube */
                 title: string;
                 /**
                  * Format: date-time
-                 * @description When it is scheduled to start, as entered on YouTube
+                 * @description When it is scheduled to start, as entered on YouTube, which it can start well after
                  */
                 scheduledStart: string;
             }[];

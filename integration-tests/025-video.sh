@@ -95,7 +95,7 @@ expect_body_contains "\"live\":null,\"scheduled\":[{\"id\":\"${live}\","
 expect_body_contains '"scheduledStart":"'
 request --request POST "${STAND_IN}/live"
 expect_status 200
-expect_body_contains "{\"ok\":true,\"video\":{\"id\":\"${live}\"}}"
+expect_body_contains "{\"ok\":true,\"video\":{\"id\":\"${live}\",\"title\":\""
 json GET "$LIVE_URL"
 expect_body_contains "\"live\":{\"id\":\"${live}\","
 expect_body_contains '"startedAt":"'

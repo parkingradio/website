@@ -5,9 +5,8 @@ import type { YouTubeCredentials, YouTubeCredentialsStore } from './credentials.
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server reads from YouTube on its own: the video the site shows, and the channel's live and scheduled lives,
-// about every 30 seconds,
-// through the credentials entered last, which it loads before each read, and right away when they're entered (see
-// "Reading YouTube" in docs/design/server/video.md). It keeps what it read in memory.
+// about every 30 seconds, through the credentials entered last, which it loads before each read, and right away when
+// they're entered (see "Reading YouTube" in docs/design/server/video.md). It keeps what it read in memory.
 
 export const READ_INTERVAL_MS = 30 * 1000
 
@@ -84,25 +83,25 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
     return reader
   }
 
-  // Reads YouTube through `read`'s credentials, sharing the read under way, if any.
-  function read(read: Reader): Promise<void> {
-    read.reading ??= (async () => {
+  // Reads YouTube through `through`'s credentials, sharing the read under way, if any.
+  function read(through: Reader): Promise<void> {
+    through.reading ??= (async () => {
       try {
-        const { newest, lives, scheduled } = await youtube.uploads(read.credentials.apiKey, read.credentials.uploadsPlaylistId, stopping.signal)
+        const { newest, lives, scheduled } = await youtube.uploads(through.credentials.apiKey, through.credentials.uploadsPlaylistId, stopping.signal)
         scheduled.sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
-        Object.assign(read, { video: newest === null ? null : { id: newest }, live: latest(lives), scheduled, error: null })
+        Object.assign(through, { video: newest === null ? null : { id: newest }, live: latest(lives), scheduled, error: null })
       } catch (error) {
         if (stopping.signal.aborted) return
         // YouTube's own errors never have the key (see youtube.ts).
         log.error(error, 'Failed to read YouTube')
-        read.error = errorMessage(error)
+        through.error = errorMessage(error)
       } finally {
-        read.reading = null
-        read.read = true
+        through.reading = null
+        through.read = true
       }
-      if (read === reader) report()
+      if (through === reader) report()
     })()
-    return read.reading
+    return through.reading
   }
 
   // Loads the credentials, then reads YouTube through them. When they can't be loaded, it reads through those it has, if
@@ -116,9 +115,10 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
       if (reader) await read(reader)
       return
     }
+    // Credentials can't be removed, so none are only taken in while none are known, rather than from a load that started
+    // before they were entered.
     if (!loaded) {
-      reader = null
-      report()
+      reader ??= null
       return
     }
     const through = !reader || (!sameCredentials(reader.credentials, loaded) && reader.credentials.updatedAt <= loaded.updatedAt) ? readThrough(loaded) : reader
@@ -166,7 +166,7 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
       stopping.abort()
     },
 
-    stopped: async () => {
+    async stopped() {
       await running
       await loading
       if (reader?.reading) await reader.reading

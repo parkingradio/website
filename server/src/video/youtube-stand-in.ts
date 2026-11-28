@@ -6,16 +6,20 @@ import type { Live, ScheduledLive, YouTube } from './youtube.js'
 // YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format of, and finds
 // any channel, whose uploads are STAND_IN_VIDEOS. Lives are simulated: they can be scheduled, started and ended (see
 // `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, which goes at the top of the
-// uploads when it's made, as on YouTube. They're only kept in memory.
+// uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory.
 
 export type YouTubeStandIn = YouTube & {
-  // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id.
-  scheduleLive(): string
-  // Starts the soonest scheduled live, or else a new one, ending the one under way, if any, and gives its video's id.
-  startLive(): string
+  // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
+  scheduleLive(): StandInLive
+  // Starts the soonest scheduled live, or else a new one, ending the one under way, if any, and gives its video's id and
+  // title.
+  startLive(): StandInLive
   // Ends the live under way, and says whether there was one.
   endLive(): boolean
 }
+
+// A live's video, as the endpoints that simulate lives give it (see stand-in-routes.ts).
+export type StandInLive = { id: string; title: string }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -60,7 +64,7 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       const last = Math.max(now().getTime(), ...videos.filter(isScheduled).map((video) => video.scheduledStart.getTime()))
       const video = newLive()
       video.scheduledStart = new Date(last + DAY_MS)
-      return video.id
+      return { id: video.id, title: video.title! }
     },
 
     startLive() {
@@ -68,7 +72,10 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       const scheduled = videos.filter(isScheduled).sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
       const video = scheduled[0] ?? newLive()
       video.startedAt = now()
-      return video.id
+      // At the top of the uploads, as YouTube puts it when it starts.
+      videos.splice(videos.indexOf(video), 1)
+      videos.unshift(video)
+      return { id: video.id, title: video.title! }
     },
 
     endLive,

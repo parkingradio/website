@@ -237,6 +237,22 @@ describe('reading YouTube', () => {
     await reads.stopped()
   })
 
+  it('keeps credentials that were entered while a load that finds none was under way', async () => {
+    const { reads, load } = setUp()
+    let endLoad!: (credentials: YouTubeCredentials | null) => void
+    load.mockImplementationOnce(() => new Promise((resolve) => (endLoad = resolve)))
+    reads.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    await reads.entered(CREDENTIALS)
+    endLoad(null)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, video: { id: 'newestVid01' } })
+
+    reads.stop()
+    await reads.stopped()
+  })
+
   it('reads again when refreshed, with a read that starts after it was asked', async () => {
     const { reads, uploads } = setUp()
     await reads.refresh()

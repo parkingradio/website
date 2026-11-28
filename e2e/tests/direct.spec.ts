@@ -7,12 +7,16 @@ import { test, expect, adminMenu, logIn } from './fixtures.ts'
 // run alongside it. Other tests don't depend on them, e.g. the home page's video, which the browser doesn't load anyway
 // (see `context` in fixtures.ts).
 
-// Has the stand-in schedule, start or end a live, which the server has read once it responds, and gives its video's id.
-async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' | 'live'): Promise<string | undefined> {
+type Video = { id: string; title: string }
+
+// Has the stand-in schedule, start or end a live, which the server has read once it responds, and gives its video.
+async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' | 'live'): Promise<Video | undefined> {
   const response = await page.request[method](`/api/youtube-stand-in/${what}`)
   expect(response.ok()).toBe(true)
-  return ((await response.json()) as { video?: { id: string } }).video?.id
+  return ((await response.json()) as { video?: Video }).video
 }
+
+const watch = ({ id }: Video) => `https://www.youtube.com/watch?v=${id}`
 
 test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', "the YouTube credentials and the stand-in's lives are shared by every test")
@@ -32,16 +36,16 @@ test('« En direct » shows the live the server detects, and the scheduled ones,
   await expect(page.getByRole('heading', { level: 1, name: 'En direct' })).toBeVisible()
   await expect(page.getByText('Aucun direct détecté.')).toBeVisible()
 
-  const scheduled = await standIn(page, 'post', 'scheduled')
+  const scheduled = (await standIn(page, 'post', 'scheduled'))!
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Prochains directs' })).toBeVisible()
-  await expect(page.locator(`.live-scheduled a[href="https://www.youtube.com/watch?v=${scheduled}"]`)).toBeVisible()
+  await expect(page.getByRole('link', { name: scheduled.title, exact: true })).toHaveAttribute('href', watch(scheduled))
 
-  const live = await standIn(page, 'post', 'live')
+  const live = (await standIn(page, 'post', 'live'))!
   await page.reload()
   await expect(page.getByText(/^La chaîne est en direct depuis le /)).toBeVisible()
-  await expect(page.locator(`p > a[href="https://www.youtube.com/watch?v=${live}"]`)).toBeVisible()
-  await expect(page.locator('iframe.live-video')).toHaveAttribute('src', `https://www.youtube.com/embed/${live}?mute=1&rel=0&modestbranding=1`)
+  await expect(page.getByRole('link', { name: live.title, exact: true })).toHaveAttribute('href', watch(live))
+  await expect(page.getByTitle(live.title, { exact: true })).toHaveAttribute('src', `https://www.youtube.com/embed/${live.id}?mute=1&rel=0&modestbranding=1`)
 
   await standIn(page, 'delete', 'live')
   await page.reload()

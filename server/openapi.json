@@ -4771,7 +4771,8 @@
             "const": true
           },
           "credentialsEntered": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the YouTube credentials have been entered. Until they are, no live is detected"
           },
           "live": {
             "anyOf": [
@@ -4779,10 +4780,13 @@
                 "type": "object",
                 "properties": {
                   "id": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$",
+                    "description": "The video's id on YouTube"
                   },
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The video's title on YouTube"
                   },
                   "startedAt": {
                     "type": "string",
@@ -4801,7 +4805,7 @@
                 "type": "null"
               }
             ],
-            "description": "The live, or null when none is detected"
+            "description": "The live, or null when none is detected, e.g. while no read has succeeded"
           },
           "scheduled": {
             "type": "array",
@@ -4809,15 +4813,18 @@
               "type": "object",
               "properties": {
                 "id": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{11}$",
+                  "description": "The video's id on YouTube"
                 },
                 "title": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The video's title on YouTube"
                 },
                 "scheduledStart": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "When it is scheduled to start, as entered on YouTube"
+                  "description": "When it is scheduled to start, as entered on YouTube, which it can start well after"
                 }
               },
               "required": [

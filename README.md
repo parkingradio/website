@@ -116,10 +116,11 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live, if there's one
 ```
 
-Each live has a video of its own, at the top of the uploads, whose made-up id plays nothing. Starting a live ends the one
-under way, if any. What they change is only kept in memory, until the server restarts. The integration and browser tests
-use it too. To read YouTube itself, remove it from `.env`, and enter the channel's id and an API key on the Configuration
-page. It must never be set in a deployment, where anyone could then start a live.
+Each live has a video of its own, whose made-up id plays nothing, at the top of the uploads when it's scheduled, and
+again when it starts, as on YouTube. Starting a live ends the one under way, if any. What they change is only kept in
+memory, until the server restarts. The integration and browser tests use it too. To read YouTube itself, remove it from
+`.env`, and enter the channel's id and an API key on the Configuration page. It must never be set in a deployment, where
+anyone could then start a live.
 
 ### Several checkouts
 

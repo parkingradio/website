@@ -42,7 +42,7 @@ export function Direct() {
     <>
       <h1>En direct</h1>
       {value && !value.credentialsEntered && (
-        <p className="admin-error" role="alert">
+        <p className="admin-placeholder">
           Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la{' '}
           <Link to="/admin/configuration">configuration</Link>.
         </p>

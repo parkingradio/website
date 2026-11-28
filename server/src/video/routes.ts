@@ -10,10 +10,13 @@ import type { YouTube } from './youtube.js'
 
 // The video the site shows, read from YouTube (see docs/design/server/video.md).
 
+const VideoId = z.string().regex(YOUTUBE_VIDEO_ID).meta({ description: "The video's id on YouTube" })
+const VideoTitle = z.string().meta({ description: "The video's title on YouTube" })
+
 // What `GET /api/video` responds. Like `GET /api/radio`, it has no `ok`.
 const Video = z
   .object({
-    video: z.object({ id: z.string().regex(YOUTUBE_VIDEO_ID).meta({ description: "The video's id on YouTube" }) }).nullable(),
+    video: z.object({ id: VideoId }).nullable(),
   })
   .meta({ id: 'Video' })
 
@@ -49,13 +52,19 @@ type VideoCredentials = z.infer<typeof VideoCredentials>
 const VideoLive = z
   .object({
     ok: z.literal(true),
-    credentialsEntered: z.boolean(),
+    credentialsEntered: z.boolean().meta({ description: 'Whether the YouTube credentials have been entered. Until they are, no live is detected' }),
     live: z
-      .object({ id: z.string(), title: z.string(), startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
+      .object({ id: VideoId, title: VideoTitle, startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
       .nullable()
-      .meta({ description: 'The live, or null when none is detected' }),
+      .meta({ description: 'The live, or null when none is detected, e.g. while no read has succeeded' }),
     scheduled: z
-      .array(z.object({ id: z.string(), title: z.string(), scheduledStart: Timestamp.meta({ description: 'When it is scheduled to start, as entered on YouTube' }) }))
+      .array(
+        z.object({
+          id: VideoId,
+          title: VideoTitle,
+          scheduledStart: Timestamp.meta({ description: 'When it is scheduled to start, as entered on YouTube, which it can start well after' }),
+        }),
+      )
       .meta({ description: 'The scheduled lives, the soonest first' }),
     error: ReadError,
   })

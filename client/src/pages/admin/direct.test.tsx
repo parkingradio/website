@@ -85,8 +85,11 @@ describe('En direct', () => {
     answer({ credentialsEntered: false })
     renderPage()
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent("Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la configuration.")
+    expect(await screen.findByText(/^Les directs ne peuvent pas être détectés/)).toHaveTextContent(
+      "Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la configuration.",
+    )
+    // Not an error: a state the page is in until then.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'configuration' })).toHaveAttribute('href', '/admin/configuration')
   })
 
