@@ -63,10 +63,12 @@ describe('Login', () => {
 
     logIn('admin@example.com', 'wrong-password')
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password'))
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password')
+      expect(turnstile.remove).toHaveBeenCalledWith('widget')
+      expect(turnstile.render).toHaveBeenCalledTimes(2)
+    })
     expect(onLogin).not.toHaveBeenCalled()
-    expect(turnstile.remove).toHaveBeenCalledWith('widget')
-    expect(turnstile.render).toHaveBeenCalledTimes(2)
 
     mockFetch({ 'POST /api/auth/login': { ok: true, email: 'admin@example.com' } })
     act(() => turnstile.callbacks!.callback(NEXT_TURNSTILE_TOKEN))
@@ -82,8 +84,10 @@ describe('Login', () => {
 
     logIn('admin@example.com', 'correct-password')
 
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
-    expect(turnstile.render).toHaveBeenCalledTimes(2)
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(turnstile.render).toHaveBeenCalledTimes(2)
+    })
   })
 
   it("doesn't log in until Turnstile vouches for the admin, and says so", async () => {

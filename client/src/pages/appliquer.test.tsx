@@ -351,9 +351,11 @@ describe('Appliquer', () => {
     await fillIn()
     fetchMock.mockImplementationOnce(() => refused('La vérification anti-robot a échoué. Réessayez.'))
     await send()
-    expect(await screen.findByRole('alert')).toHaveTextContent('La vérification anti-robot a échoué. Réessayez.')
-    expect(turnstile.remove).toHaveBeenCalledWith('widget')
-    expect(turnstile.render).toHaveBeenCalledTimes(2)
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('La vérification anti-robot a échoué. Réessayez.')
+      expect(turnstile.remove).toHaveBeenCalledWith('widget')
+      expect(turnstile.render).toHaveBeenCalledTimes(2)
+    })
 
     await send()
     expect(await screen.findByText('Candidature envoyée')).toBeInTheDocument()
@@ -727,9 +729,11 @@ describe('Appliquer', () => {
     // E.g. the proxy in front of the server, refusing a photo that's too large.
     fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('<html>413 Request Entity Too Large</html>', { status: 413 })))
     await send()
-    expect(await screen.findByRole('alert')).toHaveTextContent("La candidature n'a pas pu être envoyée. Réessayez dans un moment.")
-    expect(turnstile.remove).toHaveBeenCalledWith('widget')
-    expect(turnstile.render).toHaveBeenCalledTimes(2)
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent("La candidature n'a pas pu être envoyée. Réessayez dans un moment.")
+      expect(turnstile.remove).toHaveBeenCalledWith('widget')
+      expect(turnstile.render).toHaveBeenCalledTimes(2)
+    })
   })
 
   it("says the application couldn't be sent when the server can't be reached", async () => {
@@ -737,8 +741,10 @@ describe('Appliquer', () => {
     await fillIn()
     fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
     await send()
-    expect(await screen.findByRole('alert')).toHaveTextContent("La candidature n'a pas pu être envoyée. Réessayez dans un moment.")
-    expect(turnstile.render).toHaveBeenCalledTimes(2)
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent("La candidature n'a pas pu être envoyée. Réessayez dans un moment.")
+      expect(turnstile.render).toHaveBeenCalledTimes(2)
+    })
   })
 
   it("takes a photo whose type the browser doesn't know, which the server tells from its contents", async () => {
