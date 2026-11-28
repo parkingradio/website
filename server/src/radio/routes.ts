@@ -360,7 +360,7 @@ export async function radioRoutes(
         summary: "What's on the radio's playlist, which it plays for now, and what comes next",
         tags: ['Radio'],
         querystring: z.object({ upcoming: z.string().regex(/^\d+$/, 'Invalid input: expected a whole number').optional() }),
-        response: { 200: Radio, 502: ApiError, 503: ApiError },
+        response: { 200: Radio, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -372,12 +372,12 @@ export async function radioRoutes(
         ;[{ radio }, saved] = await Promise.all([current(), onAir.load()])
       } catch (error) {
         request.log.error(error, 'Failed to load the radio from the database')
-        return reply.status(502).send(RADIO_UNAVAILABLE)
+        return reply.status(503).send(RADIO_UNAVAILABLE)
       }
       if (!radio) return reply.status(503).send(NO_PLAYLIST)
 
       const { rotation } = radio
-      if (!rotation) return reply.status(502).send(RADIO_UNAVAILABLE)
+      if (!rotation) return reply.status(503).send(RADIO_UNAVAILABLE)
       const { playlistId } = radio.settings
       // When another playlist was chosen, it goes on air from its first track.
       const previous = saved?.playlistId === playlistId ? saved : null
@@ -415,7 +415,7 @@ export async function radioRoutes(
         summary: 'Where to stream a track of the rotation from',
         tags: ['Radio'],
         params: z.object({ id: z.string() }),
-        response: { 200: RadioStream, 404: ApiError, 502: ApiError },
+        response: { 200: RadioStream, 404: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -426,12 +426,12 @@ export async function radioRoutes(
         ;({ radio, entered } = await current())
       } catch (error) {
         request.log.error(error, 'Failed to load the radio from the database')
-        return reply.status(502).send(RADIO_UNAVAILABLE)
+        return reply.status(503).send(RADIO_UNAVAILABLE)
       }
       // Only tracks of the rotation, or that just left it, can be streamed, so that this doesn't hand out any
       // track on SoundCloud.
       if (!radio?.rotation?.tracks.some((track) => track.id === id) && (departed.get(id) ?? 0) <= Date.now()) {
-        if (radio && !radio.rotation) return reply.status(502).send(RADIO_UNAVAILABLE)
+        if (radio && !radio.rotation) return reply.status(503).send(RADIO_UNAVAILABLE)
         return reply.status(404).send(NOT_IN_ROTATION)
       }
       try {
@@ -441,7 +441,7 @@ export async function radioRoutes(
         return { url, expiresAt: new Date(expiresAt).toISOString() }
       } catch (error) {
         request.log.error(error, 'Failed to get a stream from SoundCloud')
-        return reply.status(502).send({ ok: false, error: 'This track cannot be played right now' })
+        return reply.status(503).send({ ok: false, error: 'This track cannot be played right now' })
       }
     },
   )
@@ -466,7 +466,7 @@ export async function radioRoutes(
   // The playlist that `link` leads to, read like the rotation is, or the error to respond with.
   async function readLink(
     link: string,
-  ): Promise<{ entered: EnteredApp; playlist: PlaylistLink; rotation: Rotation } | { status: 400 | 404 | 409 | 502; error: string }> {
+  ): Promise<{ entered: EnteredApp; playlist: PlaylistLink; rotation: Rotation } | { status: 400 | 404 | 409 | 503; error: string }> {
     const normalized = playlistLink(link)
     if (!normalized) return { status: 400, error: 'Not a link to a SoundCloud playlist' }
     const entered = await soundcloudApp.current()
@@ -478,7 +478,7 @@ export async function radioRoutes(
       return { entered, playlist, rotation: await readPlaylist(soundcloud, playlist.id, playlist.secretToken) }
     } catch (error) {
       app.log.error(error, 'Failed to read a playlist from SoundCloud')
-      return { status: 502, error: `The playlist cannot be read from SoundCloud: ${errorMessage(error)}` }
+      return { status: 503, error: `The playlist cannot be read from SoundCloud: ${errorMessage(error)}` }
     }
   }
 
@@ -496,7 +496,7 @@ export async function radioRoutes(
           400: ApiError,
           404: ApiError,
           409: ApiError,
-          502: ApiError,
+          503: ApiError,
         },
       },
     },
@@ -516,7 +516,7 @@ export async function radioRoutes(
         summary: 'Chooses the playlist the rotation is read from',
         tags: ['Radio'],
         body: PlaylistRequest,
-        response: { 200: Ok, 400: ApiError, 404: ApiError, 409: ApiError, 502: ApiError },
+        response: { 200: Ok, 400: ApiError, 404: ApiError, 409: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -566,13 +566,13 @@ export async function radioRoutes(
   // with.
   async function checkedCredentials(
     credentials: SoundCloudCredentials,
-  ): Promise<{ credentials: SoundCloudCredentials; soundcloud: SoundCloudClient } | { status: 400 | 502; error: string }> {
+  ): Promise<{ credentials: SoundCloudCredentials; soundcloud: SoundCloudClient } | { status: 400 | 503; error: string }> {
     const soundcloud = soundcloudApp.newClient(credentials)
     try {
       if (!(await soundcloud.checkCredentials())) return { status: 400, error: 'SoundCloud refused these credentials' }
     } catch (error) {
       app.log.error(error, 'Failed to check SoundCloud credentials')
-      return { status: 502, error: `The credentials cannot be checked with SoundCloud: ${errorMessage(error)}` }
+      return { status: 503, error: `The credentials cannot be checked with SoundCloud: ${errorMessage(error)}` }
     }
     return { credentials, soundcloud }
   }
@@ -585,7 +585,7 @@ export async function radioRoutes(
         summary: 'Whether SoundCloud accepts credentials, without saving them',
         tags: ['Radio'],
         body: CredentialsRequest,
-        response: { 200: Ok, 400: ApiError, 502: ApiError },
+        response: { 200: Ok, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -603,7 +603,7 @@ export async function radioRoutes(
         summary: 'Entering the credentials of the SoundCloud app',
         tags: ['Radio'],
         body: CredentialsRequest,
-        response: { 200: RadioCredentials, 400: ApiError, 502: ApiError },
+        response: { 200: RadioCredentials, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {

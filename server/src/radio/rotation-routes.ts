@@ -201,7 +201,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
         summary: 'Where to stream a set of the rotation of sets from',
         tags: ['Radio'],
         params: z.object({ id: SetId }),
-        response: { 200: SetStream, 404: ApiError, 502: ApiError },
+        response: { 200: SetStream, 404: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -215,7 +215,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
         return { ok: true as const, url, expiresAt: iso(expiresAt) }
       } catch (error) {
         request.log.error(error, 'Failed to get a stream from SoundCloud')
-        return reply.status(502).send({ ok: false, error: 'This set cannot be played right now' })
+        return reply.status(503).send({ ok: false, error: 'This set cannot be played right now' })
       }
     },
   )

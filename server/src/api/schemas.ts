@@ -206,6 +206,13 @@ export function useZodSchemas(app: FastifyInstance) {
     if (route.config?.tool && !TOOL_NAME.test(route.schema?.operationId ?? '')) {
       throw new Error(`${route.method} ${route.url}: a tool's \`operationId\` is its name, e.g. \`update_set_status\``)
     }
+    // In production, Cloudflare replaces the 502s and 504s it gets with its own, which callers can't read: a service the
+    // server relies on failing is a 503 (see Conventions in docs/design/server/README.md). zodRoutes' routes can only
+    // send the statuses they declare, which TypeScript checks.
+    const response = (route.schema?.response ?? {}) as Record<string, unknown>
+    if ('502' in response || '504' in response) {
+      throw new Error(`${route.method} ${route.url}: routes never answer 502 or 504, which Cloudflare replaces: use 503`)
+    }
   })
 }
 

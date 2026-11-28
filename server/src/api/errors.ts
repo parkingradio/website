@@ -53,7 +53,7 @@ export function useApiErrors(app: FastifyInstance, options: ErrorOptions = {}) {
   })
 }
 
-// Logs why requests that fail with a 4xx, or a 5xx other than a 500, e.g. a 502 or a 503 that a route sends, failed: the
+// Logs why requests that fail with a 4xx, or a 5xx other than a 500, e.g. a 503 that a route sends, failed: the
 // message of their `ApiError`, however it's sent, e.g. by a route itself rather than by the error handler (see Logs in
 // docs/design/server/README.md). Errors sent in another format, e.g.
 // OAuth's, are logged where they're sent. Once for the whole app, since its plugins have its hooks.

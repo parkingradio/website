@@ -15,7 +15,7 @@ export const PARSE_MAX_MEMORY_MB = 192
 
 export type ToParse = { text: string; from: Date; to: Date }
 // What the process sends back: the events, or why the read fails, or the type of an error it didn't expect.
-export type ParseResult = { read: { events: CalendarEvent[]; skipped: number } } | { failed: { status: 400 | 502; message: string } } | { unexpected: string }
+export type ParseResult = { read: { events: CalendarEvent[]; skipped: number } } | { failed: { status: 400 | 503; message: string } } | { unexpected: string }
 
 // The process's module, next to this one: JavaScript in the built server, and TypeScript in development and tests, which
 // tsx loads, from wherever it's installed rather than from the current directory.

@@ -181,7 +181,7 @@ Fails with 400 if `upcoming` is given more than once, or isn't a whole number fr
 | `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the set through |
 
 Where to stream a set of the rotation from, for every set that isn't skipped (see [On air](#on-air)). Fails with 404
-(not a set of the rotation, or skipped) or 502 (the stream can't be read right now, e.g. SoundCloud can't be reached).
+(not a set of the rotation, or skipped) or 503 (the stream can't be read right now, e.g. SoundCloud can't be reached).
 
 ## `GET /api/admin/radio/rotation` (admin)
 
@@ -259,9 +259,9 @@ it's in the rotation already.
 | `current` | object | The track on air: `track`, a track, and `startedAt`, when it went on air. It's played from the current time minus `startedAt`, and on air until `startedAt` plus its `durationMs`: ask again then for what's on air next |
 | `upcoming` | list of tracks | The next N tracks of the rotation, all of them by default. They can still change |
 
-Fails with 400 (`upcoming` isn't a whole number), 502 (the database can't be reached, or no rotation has been read
-from the playlist yet, e.g. because SoundCloud can't be reached, the credentials of the SoundCloud app haven't been
-entered yet, or none of its tracks can be played in full) or 503 (no playlist has been chosen yet).
+Fails with 400 (`upcoming` isn't a whole number) or 503 (no playlist has been chosen yet, the database can't be
+reached, or no rotation has been read from the playlist yet, e.g. because SoundCloud can't be reached, the credentials
+of the SoundCloud app haven't been entered yet, or none of its tracks can be played in full).
 
 Since another playlist can be chosen at any time, a client playing a track has to stick with it until it ends, rather
 than switch to whatever `current` says when it asks for other reasons, e.g. to refresh `upcoming`.
@@ -274,7 +274,7 @@ than switch to whatever `current` says when it asks for other reasons, e.g. to r
 | `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the track through |
 
 Only for tracks of the rotation, or tracks that just left it, for as long as they last. Fails with 404 (not a track of
-the rotation) or 502 (the rotation or the stream can't be read right now, e.g. SoundCloud or the database can't be
+the rotation) or 503 (the rotation or the stream can't be read right now, e.g. SoundCloud or the database can't be
 reached).
 
 ## `GET /api/admin/radio` (admin)
@@ -324,7 +324,7 @@ Each of a playlist's tracks is one of:
 | `playlist` | playlist | What the radio would read from it |
 
 Reads the playlist without choosing it. Fails with 400 (not a link to a playlist), 404 (SoundCloud shows no playlist
-there), 409 (the credentials of the SoundCloud app haven't been entered yet) or 502 (SoundCloud can't be reached).
+there), 409 (the credentials of the SoundCloud app haven't been entered yet) or 503 (SoundCloud can't be reached).
 
 ## `POST /api/admin/radio/playlist` (admin)
 
@@ -356,7 +356,7 @@ The SoundCloud app the server reads SoundCloud through (see [The SoundCloud app]
 Asks SoundCloud for a token with the credentials, and only if it gives one, saves them, reads the radio's playlist
 through the newest credentials, if one is chosen, and responds like `GET /api/admin/radio/credentials`, with those
 credentials: its `error` is that of this read, which can fail even though they were saved. Fails with 400 (either one is
-blank or too long, or SoundCloud refuses them) or 502 (SoundCloud can't be reached).
+blank or too long, or SoundCloud refuses them) or 503 (SoundCloud can't be reached).
 
 ## `POST /api/admin/radio/credentials/check` (admin)
 

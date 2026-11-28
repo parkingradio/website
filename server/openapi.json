@@ -4972,7 +4972,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5422,7 +5422,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5475,16 +5475,6 @@
             }
           },
           "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "502": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5564,7 +5554,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5757,7 +5747,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5866,7 +5856,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6003,7 +5993,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6101,7 +6091,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6224,7 +6214,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6551,7 +6541,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6602,7 +6592,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6698,7 +6688,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6749,7 +6739,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6847,7 +6837,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -9991,7 +9981,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -10239,7 +10229,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -11258,7 +11248,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -11503,7 +11493,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -12536,7 +12526,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -12623,7 +12613,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -12766,7 +12756,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -13215,7 +13205,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -13313,7 +13303,7 @@
               }
             }
           },
-          "502": {
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {

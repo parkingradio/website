@@ -480,7 +480,7 @@ Fails with:
 | 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
 | 409 | The session would overlap another one, which is in `session` (see [Rules](#rules)), or one of the sets would fail with 409, with what's in the way, or, when that's another set of the list, its place in `sets`, `otherSetIndex` |
 | 413 | The flyer is larger than 10 MB |
-| 502 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
+| 503 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
 
 Only an error about one of the sets has `setIndex`: that set's place in `sets`, from 0. When it fails, nothing is saved.
 
@@ -543,7 +543,7 @@ Fails with:
 | 400 | A field isn't valid, a performer doesn't exist, the application doesn't exist, isn't one of the performers', or is rejected (see [Applications](#applications)), a link isn't one of those above, or SoundCloud shows no track at `soundcloudTrack` |
 | 404 | There's no such session, which is checked before the track is resolved |
 | 409 | The session is cancelled, which is checked before the track is resolved too, or the set's track or its video is another set's, with what's in the way in `session` and `set` (see [Rules](#rules)). Or `soundcloudTrack` has to be resolved and the credentials of the SoundCloud app haven't been entered yet, with both null |
-| 502 | `soundcloudTrack` has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
+| 503 | `soundcloudTrack` has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
 
 When it fails, nothing is saved.
 

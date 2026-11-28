@@ -291,13 +291,13 @@ describe('GET /api/ra-events', () => {
           data: { promoter: { ...raResponse.data.promoter, upcoming: [{ ...graphqlEvent, contentUrl: 'https://example.com' }] } },
         }),
     ],
-  ])('responds 502 when %s', async (_, raReply) => {
+  ])('responds 503 when %s', async (_, raReply) => {
     fetchMock.mockImplementation(async () => raReply())
     const app = await buildApp()
 
     const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
 
-    expect(response.statusCode).toBe(502)
+    expect(response.statusCode).toBe(503)
     expect(response.json()).toEqual({ ok: false, error: 'Events are unavailable right now' })
   })
 
@@ -334,17 +334,17 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
     const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
 
-    expect(response.statusCode).toBe(502)
+    expect(response.statusCode).toBe(503)
   })
 
   it('waits 2 minutes before asking RA again after a failure, then recovers', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
     const app = await buildApp()
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(502)
+    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(503)
 
     fetchMock.mockResolvedValueOnce(Response.json(raResponse))
     vi.advanceTimersByTime(90 * 1000)
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(502)
+    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(503)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(60 * 1000)
@@ -490,12 +490,12 @@ describe('GET /api/ra-events', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('responds 502 with a time range too when the events can\'t be read from RA', async () => {
+  it('responds 503 with a time range too when the events can\'t be read from RA', async () => {
     fetchMock.mockResolvedValue(new Response('nope', { status: 500 }))
 
     const response = await get('/api/ra-events?from=2026-08-01T00:00-04:00')
 
-    expect(response.statusCode).toBe(502)
+    expect(response.statusCode).toBe(503)
     expect(response.json()).toEqual({ ok: false, error: 'Events are unavailable right now' })
   })
 

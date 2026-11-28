@@ -6,9 +6,9 @@
 # - there are none until one is added
 # - a link that isn't https or webcal, a missing or unknown kind, or fields the endpoint doesn't take, are refused
 #   before the link is read
-# - a link whose server can't be found fails with 502
+# - a link whose server can't be found fails with 503
 # - a feed that's in the database is listed, with its link, and can be renamed without being read, but a new link whose
-#   server can't be found fails with 502, without changing it; its kind changes without reading it; reading every feed
+#   server can't be found fails with 503, without changing it; its kind changes without reading it; reading every feed
 #   again gives it, with why its read failed; and it can be removed
 # - the links are never logged
 # - the calendar gives the sessions of its days, those without a date, the feeds, and available time and sessions
@@ -73,9 +73,9 @@ add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"https://example.com/
 expect_status 400
 expect_body_contains 'Unknown field: `url`'
 
-echo "  a link whose server can't be found fails with 502, and isn't added"
+echo "  a link whose server can't be found fails with 503, and isn't added"
 add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
-expect_status 502
+expect_status 503
 expect_body_contains "The link can't be read"
 request --header "Cookie: ${cookie}" "$URL"
 expect_body_contains '"total":0'
@@ -102,7 +102,7 @@ expect_status 200
 expect_body_contains "\"name\":\"Invités\",\"kind\":\"occupations\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
 expect_body_contains "\"updatedBy\":\"${ADMIN_EMAIL}\""
 change "$FEED" "{\"name\":\"Other\",\"link\":\"https://calendar.invalid/${SECRET}-other.ics\"}"
-expect_status 502
+expect_status 503
 expect_body_contains "The link can't be read"
 request --header "Cookie: ${cookie}" "$URL"
 expect_body_contains "\"name\":\"Invités\",\"kind\":\"occupations\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""

@@ -200,7 +200,7 @@ export async function applyRoutes(app: FastifyInstance, { store, photos, verifyT
         summary: 'A new artist or collective applies, with their profile, their application and maybe a photo',
         tags: ['Applications'],
         multipart: ApplyForm,
-        response: { 200: Ok, 400: ApiError, 409: ApiError, 413: ApiError, 429: ApiError, 502: ApiError },
+        response: { 200: Ok, 400: ApiError, 409: ApiError, 413: ApiError, 429: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -218,7 +218,7 @@ export async function applyRoutes(app: FastifyInstance, { store, photos, verifyT
       // that can't be read is only found after it, though (see `sized`).
       const token = typeof form.fields.turnstileToken === 'string' ? form.fields.turnstileToken : ''
       const turnstile = await checkTurnstile(request, verifyTurnstile, token)
-      if (turnstile === 'unavailable') return reply.status(502).send(TURNSTILE_UNAVAILABLE)
+      if (turnstile === 'unavailable') return reply.status(503).send(TURNSTILE_UNAVAILABLE)
       if (turnstile === 'refused') return reply.status(400).send(TURNSTILE_REFUSED)
       const sizedPhotos = await sized(sent)
       if ('error' in sizedPhotos) return reply.status(400).send(sizedPhotos)

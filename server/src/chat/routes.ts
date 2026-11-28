@@ -76,13 +76,13 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
   )
 
   // The bot's and the channel's names, once the credentials pass, or the error to respond with.
-  async function checked({ botToken, channelId }: z.infer<typeof CredentialsRequest>): Promise<DiscordNames | { status: 400 | 502; error: string }> {
+  async function checked({ botToken, channelId }: z.infer<typeof CredentialsRequest>): Promise<DiscordNames | { status: 400 | 503; error: string }> {
     try {
       return await discord.check(botToken, channelId)
     } catch (error) {
       if (error instanceof DiscordRefused) return { status: 400, error: error.message }
       app.log.error(error, 'Failed to check Discord credentials')
-      return { status: 502, error: `The credentials cannot be checked with Discord: ${errorMessage(error)}` }
+      return { status: 503, error: `The credentials cannot be checked with Discord: ${errorMessage(error)}` }
     }
   }
 
@@ -94,7 +94,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
         summary: "Whether a bot's token and a channel pass the check with Discord, without saving them",
         tags: ['Chat'],
         body: CredentialsRequest,
-        response: { 200: Ok, 400: ApiError, 502: ApiError },
+        response: { 200: Ok, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -112,7 +112,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
         summary: "Entering the Discord bot's token and the channel it reaches",
         tags: ['Chat'],
         body: CredentialsRequest,
-        response: { 200: ChatDiscord, 400: ApiError, 502: ApiError },
+        response: { 200: ChatDiscord, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {

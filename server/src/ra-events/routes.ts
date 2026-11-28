@@ -215,12 +215,12 @@ export async function raEventsRoutes(app: FastifyInstance) {
         summary: `Parking Radio's events on Resident Advisor, upcoming and past: every upcoming one and the ${RECENT_PAST_EVENTS} most recent past ones, or every one that starts in a time range when one is given`,
         tags: ['RA events'],
         querystring: z.object(startRange('events')).refine(...fromBeforeTo),
-        response: { 200: RaEvents, 502: ApiError },
+        response: { 200: RaEvents, 503: ApiError },
       },
     },
     async (request, reply) => {
       const events = await fetchEvents()
-      if (!events) return reply.status(502).send({ ok: false, error: 'Events are unavailable right now' })
+      if (!events) return reply.status(503).send({ ok: false, error: 'Events are unavailable right now' })
       const { from, to } = request.query
       if (!from && !to) return { ...events, past: events.past.slice(0, RECENT_PAST_EVENTS) }
       const inRange = (event: RaEvent) => (!from || Date.parse(event.start) >= from.getTime()) && (!to || Date.parse(event.start) < to.getTime())

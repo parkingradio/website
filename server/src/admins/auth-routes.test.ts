@@ -189,13 +189,13 @@ describe('auth routes', () => {
       expect(verifyPassword).not.toHaveBeenCalled()
     })
 
-    it('returns 502, without looking up the email or checking the password, when Turnstile cannot be reached', async () => {
+    it('returns 503, without looking up the email or checking the password, when Turnstile cannot be reached', async () => {
       verifyTurnstile.mockRejectedValueOnce(new Error('fetch failed'))
       const app = await buildApp()
 
       const response = await login(app, { email: 'admin@example.com', password: 'correct-password' })
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: "The anti-bot check couldn't be done, try again in a few minutes" })
       expect(dbState.selects).toBe(0)
       expect(verifyPassword).not.toHaveBeenCalled()

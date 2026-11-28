@@ -592,11 +592,11 @@ describe('POST /api/applications', () => {
     expect(line.level).toBe(50)
   })
 
-  it('responds 502, without storing anything, when Turnstile cannot be reached', async () => {
+  it('responds 503, without storing anything, when Turnstile cannot be reached', async () => {
     verifyTurnstile.mockRejectedValueOnce(new Error('fetch failed'))
     const app = await buildApp()
     const response = await apply(app)
-    expect(response.statusCode).toBe(502)
+    expect(response.statusCode).toBe(503)
     expect(response.json()).toEqual({ ok: false, error: "La vérification anti-robot n'a pas pu être faite. Réessayez dans quelques minutes." })
     expect(photos.store).not.toHaveBeenCalled()
   })

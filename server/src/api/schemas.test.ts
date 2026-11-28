@@ -94,6 +94,9 @@ describe('zodRoutes', () => {
         (app) =>
           zodRoutes(app).get('/api/admin/thing', { config: { admin: true, tool: { title: 'Voir' } }, schema: { operationId: 'getThing' } }, handler),
       ],
+      // Cloudflare replaces them in production, so callers couldn't read the error.
+      ['never answer 502 or 504', (app) => zodRoutes(app).get('/', { schema: { response: { 200: Ok, 502: ApiError } } }, handler)],
+      ['never answer 502 or 504', (app) => zodRoutes(app).get('/', { schema: { response: { 200: Ok, 504: ApiError } } }, handler)],
     ]
     for (const [error, routes] of refused) {
       await expect(buildApp(routes)).rejects.toThrow(error)

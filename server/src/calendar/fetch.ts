@@ -7,11 +7,11 @@ export const READ_TIMEOUT_MS = 20_000
 export const MAX_REDIRECTS = 5
 export const MAX_BYTES = 10 * 1024 * 1024
 
-// A read that failed: `status` is what adding the feed fails with, 400 when the link doesn't give a calendar, and 502
+// A read that failed: `status` is what adding the feed fails with, 400 when the link doesn't give a calendar, and 503
 // when its server can't be reached, or fails, for now.
 export class FeedReadError extends Error {
   constructor(
-    readonly status: 400 | 502,
+    readonly status: 400 | 503,
     message: string,
   ) {
     super(message)
@@ -25,7 +25,7 @@ export class ReadAborted extends Error {
   }
 }
 
-const unreachable = (reason: string) => new FeedReadError(502, `The link can't be read: its server ${reason}`)
+const unreachable = (reason: string) => new FeedReadError(503, `The link can't be read: its server ${reason}`)
 // The link doesn't give a calendar, e.g. because its server refuses it, or what it gives isn't one.
 export const refused = (reason: string) => new FeedReadError(400, `The link can't be read: ${reason}`)
 

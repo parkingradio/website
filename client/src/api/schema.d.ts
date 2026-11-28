@@ -123,7 +123,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -629,7 +629,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -772,7 +772,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -863,7 +863,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -952,7 +952,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1058,7 +1058,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1150,7 +1150,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1258,7 +1258,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2096,7 +2096,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2926,7 +2926,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3129,7 +3129,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3370,7 +3370,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3461,7 +3461,7 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                502: {
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4995,7 +4995,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5036,15 +5036,6 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5189,7 +5180,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5278,7 +5269,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5620,7 +5611,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5667,7 +5658,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7320,7 +7311,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7876,7 +7867,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8057,7 +8048,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8447,7 +8438,7 @@ export interface operations {
                 };
             };
             /** @description Default Response */
-            502: {
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

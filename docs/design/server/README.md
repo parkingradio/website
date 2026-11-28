@@ -50,6 +50,10 @@ apps connect to through [OAuth](oauth.md), the calendar feed of the public event
   revoke tokens take forms (`application/x-www-form-urlencoded`), and they and the metadata documents under
   `/.well-known` answer without `ok`, with OAuth's errors (`error` and `error_description`), while `/mcp` answers in
   JSON-RPC (see [OAuth](oauth.md) and [MCP server](mcp.md)).
+- **Unavailable.** A request that can't be answered for now, e.g. because a service the server relies on can't be
+  reached or fails, or because something hasn't been read yet, fails with 503, as its endpoint says. Nothing the server
+  answers is a 502 or a 504, OAuth and MCP included: in production, Cloudflare, which every request goes through,
+  replaces them with its own responses, which callers can't read.
 - **Logs.** Every request is logged with its method, its path, its status and how long it took, but not the values of
   its query string, which can be secrets. Those to `/mcp`, whose path is always the same, are logged with their
   JSON-RPC method, the name of the tool they call, and the connection and user they come from. Unless a request failed
@@ -79,7 +83,7 @@ apps connect to through [OAuth](oauth.md), the calendar feed of the public event
   gives them a token once it has checked that the visitor is a person, and the server asks Cloudflare whether the token
   is valid. Cloudflare only accepts each token once, so each endpoint says after which errors a new one is needed. A
   token that Cloudflare refuses, or an empty one, fails with 400, and when Cloudflare can't be reached, or can't check
-  the token, the request fails with 502.
+  the token, the request fails with 503.
 - **Emails.** The server sends emails from `noreply@<MAIL_DOMAIN>`. When `MAIL_DOMAIN` isn't set, e.g. in development,
   it doesn't send any.
 - **Lists.** A field that takes one of a list of values, e.g. an artist's genres, only ever holds values of that list,

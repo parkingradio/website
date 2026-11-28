@@ -67,6 +67,6 @@ expect_body "^\\{\"ok\":true,\"current\":\\{\"set\":\\{\"id\":\"${playable}\","
 expect_body_contains '"upcoming":[]'
 expect_body_lacks "$SECRET"
 request "${BASE_URL}/api/radio/sets/${playable}/stream"
-expect_status 502
+expect_status 503
 request "${BASE_URL}/api/radio/sets/${preview}/stream"
 expect_status 404

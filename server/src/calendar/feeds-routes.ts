@@ -72,12 +72,12 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   }
 
   // Reads the link of a feed that's added or changed, or says why it can't be read.
-  async function readFeed(toRead: FeedToRead): Promise<SuccessfulRead | { status: 400 | 502; error: ApiError }> {
+  async function readFeed(toRead: FeedToRead): Promise<SuccessfulRead | { status: 400 | 503; error: ApiError }> {
     try {
       return await reads.read(toRead)
     } catch (error) {
       if (error instanceof FeedReadError) return { status: error.status, error: { ok: false, error: error.message } }
-      if (error instanceof ReadAborted) return { status: 502, error: SHUTTING_DOWN }
+      if (error instanceof ReadAborted) return { status: 503, error: SHUTTING_DOWN }
       throw error
     }
   }
@@ -106,14 +106,14 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         operationId: 'refresh_calendar_feeds',
         summary: 'Reads every calendar feed now, and gives every feed once each read is done or failed',
         tags: ['Calendar'],
-        response: { 200: FeedList, 502: ApiError },
+        response: { 200: FeedList, 503: ApiError },
       },
     },
     async (_request, reply) => {
       try {
         await reads.refresh()
       } catch (error) {
-        if (error instanceof ReadAborted) return reply.status(502).send(SHUTTING_DOWN)
+        if (error instanceof ReadAborted) return reply.status(503).send(SHUTTING_DOWN)
         throw error
       }
       return listFeeds()
@@ -128,7 +128,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         summary: 'Adds a calendar feed of occupations or holds, once its link gives a calendar',
         tags: ['Calendar'],
         body: NewFeed,
-        response: { 200: z.object({ ok: z.literal(true), feed: Feed }), 400: ApiError, 409: ApiError, 502: ApiError },
+        response: { 200: z.object({ ok: z.literal(true), feed: Feed }), 400: ApiError, 409: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -160,7 +160,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         // Any id, so that one that isn't a feed's gets a 404.
         params: ById,
         body: FeedChanges,
-        response: { 200: z.object({ ok: z.literal(true), feed: Feed }), 400: ApiError, 404: ApiError, 409: ApiError, 502: ApiError },
+        response: { 200: z.object({ ok: z.literal(true), feed: Feed }), 400: ApiError, 404: ApiError, 409: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {

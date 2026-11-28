@@ -302,13 +302,13 @@ describe('radio routes', () => {
       ['the playlist has no tracks', () => playlist.mockResolvedValue(soundCloudTracks())],
       ['the track on air cannot be loaded', () => load.mockRejectedValue(new Error('Connection terminated'))],
       ['the chosen playlist cannot be loaded', () => loadSettings.mockRejectedValue(new Error('Connection terminated'))],
-    ])('responds 502 when %s', async (_, setUp) => {
+    ])('responds 503 when %s', async (_, setUp) => {
       setUp()
       const app = await buildApp()
 
       const response = await app.inject({ method: 'GET', url: '/api/radio' })
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The radio is unavailable right now' })
     })
 
@@ -331,13 +331,14 @@ describe('radio routes', () => {
       expect(newClient).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ clientId: 'client-id', clientSecret: 'client-secret' }))
     })
 
-    it('responds 502 until the credentials of the SoundCloud app have been entered', async () => {
+    it('responds 503 until the credentials of the SoundCloud app have been entered', async () => {
       entered = null
       const app = await buildApp()
 
       const response = await app.inject({ method: 'GET', url: '/api/radio' })
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
+      expect(response.json()).toEqual({ ok: false, error: 'The radio is unavailable right now' })
       expect(newClient).not.toHaveBeenCalled()
     })
 
@@ -395,7 +396,7 @@ describe('radio routes', () => {
     it('tries again a minute later when SoundCloud fails before the rotation could ever be read', async () => {
       playlist.mockRejectedValueOnce(new Error('SoundCloud responded with 500'))
       const app = await buildApp()
-      expect((await app.inject({ method: 'GET', url: '/api/radio' })).statusCode).toBe(502)
+      expect((await app.inject({ method: 'GET', url: '/api/radio' })).statusCode).toBe(503)
 
       vi.advanceTimersByTime(MINUTE)
       expect((await app.inject({ method: 'GET', url: '/api/radio' })).statusCode).toBe(200)
@@ -654,13 +655,13 @@ describe('radio routes', () => {
       expect(hlsStream).toHaveBeenLastCalledWith('1', 's-AbC123')
     })
 
-    it('responds 502 when the rotation is unavailable', async () => {
+    it('responds 503 when the rotation is unavailable', async () => {
       playlist.mockRejectedValue(new Error('SoundCloud responded with 500'))
       const app = await buildApp()
 
       const response = await app.inject({ method: 'GET', url: '/api/radio/tracks/1/stream' })
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The radio is unavailable right now' })
     })
 
@@ -691,17 +692,17 @@ describe('radio routes', () => {
       expect(hlsStream).toHaveBeenCalledOnce()
     })
 
-    it('responds 502 when SoundCloud fails to give a stream, and tries again 30 seconds later', async () => {
+    it('responds 503 when SoundCloud fails to give a stream, and tries again 30 seconds later', async () => {
       hlsStream.mockRejectedValueOnce(new Error('SoundCloud did not redirect to a stream'))
       const app = await buildApp()
 
       const failed = await app.inject({ method: 'GET', url: '/api/radio/tracks/1/stream' })
-      expect(failed.statusCode).toBe(502)
+      expect(failed.statusCode).toBe(503)
       expect(failed.json()).toEqual({ ok: false, error: 'This track cannot be played right now' })
 
       vi.advanceTimersByTime(29 * 1000)
       const stillFailed = await app.inject({ method: 'GET', url: '/api/radio/tracks/1/stream' })
-      expect(stillFailed.statusCode).toBe(502)
+      expect(stillFailed.statusCode).toBe(503)
       expect(hlsStream).toHaveBeenCalledTimes(1)
 
       vi.advanceTimersByTime(1000)
@@ -990,13 +991,13 @@ describe('radio routes', () => {
           resolvePlaylist.mockResolvedValue({ id: '9', secretToken: null })
           playlist.mockRejectedValue(new Error('SoundCloud responded to /playlists with 500'))
         }],
-      ])('responds 502 when SoundCloud fails %s', async (_, setUp) => {
+      ])('responds 503 when SoundCloud fails %s', async (_, setUp) => {
         setUp()
         const app = await buildApp()
 
         const response = await post(app, url, { link: LINK })
 
-        expect(response.statusCode).toBe(502)
+        expect(response.statusCode).toBe(503)
         expect(response.json().error).toMatch(/^The playlist cannot be read from SoundCloud: SoundCloud responded to/)
         expect(saveSettings).not.toHaveBeenCalled()
       })
@@ -1265,7 +1266,7 @@ describe('radio routes', () => {
         resolvePlaylist.mockRejectedValue(new Error('SoundCloud responded to /resolve with 500'))
         const app = await buildApp()
         await radio(app)
-        expect((await post(app, '/api/admin/radio/preview', { link: LINK })).statusCode).toBe(502)
+        expect((await post(app, '/api/admin/radio/preview', { link: LINK })).statusCode).toBe(503)
         expect((await credentials(app)).credentials.error).toBeNull()
 
         playlist.mockRejectedValue(new Error(PLAYLIST_FAILED))
@@ -1312,7 +1313,7 @@ describe('radio routes', () => {
       it('puts the radio on air through them right away, reading the playlist with the client that checked them', async () => {
         entered = null
         const app = await buildApp()
-        expect((await app.inject({ method: 'GET', url: '/api/radio' })).statusCode).toBe(502)
+        expect((await app.inject({ method: 'GET', url: '/api/radio' })).statusCode).toBe(503)
 
         const response = await put(app, { clientId: 'new-id', clientSecret: 'new-secret' })
 
@@ -1534,13 +1535,13 @@ describe('radio routes', () => {
           expect(newClient).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: 'client-id' }))
         })
 
-        it('responds 502 when SoundCloud cannot be reached to check them', async () => {
+        it('responds 503 when SoundCloud cannot be reached to check them', async () => {
           checkCredentials.mockRejectedValue(new Error('SoundCloud refused to issue a token: 503'))
           const app = await buildApp()
 
           const response = await send(app, { clientId: 'new-id', clientSecret: 'new-secret' })
 
-          expect(response.statusCode).toBe(502)
+          expect(response.statusCode).toBe(503)
           expect(response.json()).toEqual({
             ok: false,
             error: 'The credentials cannot be checked with SoundCloud: SoundCloud refused to issue a token: 503',

@@ -58,7 +58,7 @@ caller gets a new one after any failure. How long a 401 takes doesn't tell wheth
 that admin has chosen a password yet.
 
 Fails with 400 (missing fields, or Turnstile refused the token), 401 (wrong email or password, or an invite that wasn't
-accepted yet), 429 (too many attempts) or 502 (Cloudflare couldn't be reached, or couldn't check the token).
+accepted yet), 429 (too many attempts) or 503 (Turnstile couldn't be reached, or couldn't check the token).
 
 ## `POST /api/auth/logout`
 
