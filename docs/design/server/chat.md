@@ -50,7 +50,7 @@ The Discord bot the server reaches the chat through, and its channel (see
 
 Checks the credentials with Discord (see [The Discord credentials](#the-discord-credentials)), and only if they pass,
 saves them, and responds like `GET /api/admin/chat/discord`. Fails with 400 (either one is blank, too long or not in its
-format, or the check fails, saying why, e.g. which permissions the bot doesn't have) or 502 (Discord can't be reached,
+format, or the check fails, saying why, e.g. which permissions the bot doesn't have) or 503 (Discord can't be reached,
 refuses requests for now, or answers something unexpected).
 
 ## `POST /api/admin/chat/discord/check` (admin)

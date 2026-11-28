@@ -220,13 +220,13 @@ describe('chat routes', () => {
       'Discord cannot be reached: The operation was aborted due to timeout',
       'Discord refuses requests for now: You are being rate limited.',
       'Unexpected answer from Discord to /applications/@me: ✖ Invalid input: expected object, received undefined\n  → at bot',
-    ])('responds 502, and keeps the credentials it had, when the check fails with "%s"', async (message) => {
+    ])('responds 503, and keeps the credentials it had, when the check fails with "%s"', async (message) => {
       check.mockRejectedValue(new Error(message))
       const app = await buildApp()
 
       const response = await sendTo(app, { botToken: NEW_TOKEN, channelId: OTHER_CHANNEL_ID })
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: `The credentials cannot be checked with Discord: ${message}` })
       expect(save).not.toHaveBeenCalled()
     })

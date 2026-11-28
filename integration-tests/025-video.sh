@@ -24,7 +24,7 @@ since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "  there's no video until the credentials are entered"
 request "${BASE_URL}/api/video"
-expect_status 502
+expect_status 503
 expect_body_contains '{"ok":false,"error":"The video is unavailable right now"}'
 
 echo "  the credentials' endpoints, and the live's, require a session"

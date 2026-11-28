@@ -252,7 +252,7 @@ counting from 1 in their order, e.g. "Artiste 2 : Indiquez la ville.":
 | 409 | An artist applying alone has the email of an artist who already exists, or a collective the contact email of a collective that already exists |
 | 413 | A photo is larger than 10 MB, which is answered while the request is read, before anything else, or the request isn't `multipart/form-data` and is too large (see [Conventions](README.md#conventions)) |
 | 429 | The client sent too many requests |
-| 502 | Cloudflare couldn't be reached, or couldn't check the token |
+| 503 | Turnstile couldn't be reached, or couldn't check the token |
 
 ## Emails
 

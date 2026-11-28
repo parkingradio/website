@@ -149,11 +149,11 @@ describe('calendar feeds routes', () => {
       expect(reads.refresh).toHaveBeenCalledOnce()
     })
 
-    it('fails with 502 when the server shuts down meanwhile', async () => {
+    it('fails with 503 when the server shuts down meanwhile', async () => {
       const app = await buildApp()
       vi.mocked(reads.refresh).mockRejectedValue(new ReadAborted())
       const response = await refresh(app)
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The server is shutting down' })
     })
 
@@ -233,7 +233,7 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       for (const [status, message] of [
         [400, "The link can't be read: its answer isn't valid iCalendar"],
-        [502, "The link can't be read: its server can't be found"],
+        [503, "The link can't be read: its server can't be found"],
       ] as const) {
         read.mockRejectedValueOnce(new FeedReadError(status, message))
         const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' })
@@ -242,7 +242,7 @@ describe('calendar feeds routes', () => {
       }
       read.mockRejectedValueOnce(new ReadAborted())
       const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' })
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(store.add).not.toHaveBeenCalled()
     })
 
@@ -318,7 +318,7 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       for (const [status, message] of [
         [400, "The link can't be read: its answer isn't valid iCalendar"],
-        [502, "The link can't be read: its server can't be found"],
+        [503, "The link can't be read: its server can't be found"],
       ] as const) {
         read.mockRejectedValueOnce(new FeedReadError(status, message))
         const response = await change(app, FEED_A, { name: 'Renamed', link: NEW_LINK })
@@ -326,7 +326,7 @@ describe('calendar feeds routes', () => {
         expect(response.json()).toEqual({ ok: false, error: message })
       }
       read.mockRejectedValueOnce(new ReadAborted())
-      expect((await change(app, FEED_A, { link: NEW_LINK })).statusCode).toBe(502)
+      expect((await change(app, FEED_A, { link: NEW_LINK })).statusCode).toBe(503)
       expect(store.update).not.toHaveBeenCalled()
       expect(reads.changed).not.toHaveBeenCalled()
     })

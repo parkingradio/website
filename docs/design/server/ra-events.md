@@ -74,6 +74,6 @@ An event has:
 | `flyer` | string or null | Full size, on images.ra.co |
 
 Fails with 400 if a query parameter is given more than once, if `from` or `to` is empty or isn't an instant with
-Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`. Fails with 502 when the events
+Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`. Fails with 503 when the events
 can't be read from RA, or when RA's list of upcoming or past events may have been cut short, with a time range or
 without.

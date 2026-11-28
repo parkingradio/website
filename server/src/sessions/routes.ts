@@ -178,7 +178,7 @@ const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
 // Why a request failed, and what's in the way, when it's about a session or a set, and which of the sets added with a
 // session it's about, if it's about one of them, and the one in the way, if that's another one of them.
 type Failure = {
-  status: 400 | 409 | 413 | 502
+  status: 400 | 409 | 413 | 503
   error: string
   session?: StoredSession | null
   set?: StoredSet | null
@@ -369,7 +369,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     } catch (error) {
       if (error instanceof NoSoundCloudCredentials) return { status: 409, error: error.message }
       app.log.error(error, 'Failed to resolve a track through SoundCloud')
-      return { status: 502, error: `The track cannot be resolved through SoundCloud: ${errorMessage(error)}` }
+      return { status: 503, error: `The track cannot be resolved through SoundCloud: ${errorMessage(error)}` }
     }
   }
 
@@ -469,7 +469,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         summary: "Adds a session, as planned, with or without a flyer, and the sets it's given, if any, all of them or nothing",
         tags: ['Sessions'],
         multipart: NewSessionForm,
-        response: { 200: SessionResponse, 400: NewSessionError, 409: NewSessionConflictError, 413: ApiError, 502: NewSessionError },
+        response: { 200: SessionResponse, 400: NewSessionError, 409: NewSessionConflictError, 413: ApiError, 503: NewSessionError },
       },
     },
     async (request, reply) => {
@@ -629,7 +629,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         tags: ['Sessions'],
         params: ById,
         body: SetFields,
-        response: { 200: SessionResponse, 400: ApiError, 404: ApiError, 409: ConflictError, 502: ApiError },
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError, 409: ConflictError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -654,7 +654,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         tags: ['Sessions'],
         params: ById,
         body: SetChangesBody,
-        response: { 200: SessionResponse, 400: ApiError, 404: ApiError, 409: ConflictError, 502: ApiError },
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError, 409: ConflictError, 503: ApiError },
       },
     },
     async (request, reply) => {

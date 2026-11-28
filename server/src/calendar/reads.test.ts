@@ -112,7 +112,7 @@ describe('calendarReads', () => {
     await settle()
     const before = reads.of(feed('a'))!
 
-    answers.set('a', new FeedReadError(502, "The link can't be read: its server fails (503)"))
+    answers.set('a', new FeedReadError(503, "The link can't be read: its server fails (503)"))
     answers.set('b', '<html>Not a calendar</html>')
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     expect(reads.of(feed('a'))).toEqual({ ...before, error: "The link can't be read: its server fails (503)" })
@@ -201,7 +201,7 @@ describe('calendarReads', () => {
       reads.changed('a', linkOf('a2'), read)
       expect(reads.of({ id: 'a', link: linkOf('a2') })).toMatchObject({ events: [{ start: new Date('2026-12-01T12:00:00Z') }], error: null })
       if (ending === 'succeeds') a.resolve(calendar(1))
-      else a.reject(new FeedReadError(502, "The link can't be read: its server fails (503)"))
+      else a.reject(new FeedReadError(503, "The link can't be read: its server fails (503)"))
       await settle()
       expect(reads.of({ id: 'a', link: linkOf('a2') }), ending).toMatchObject({ events: [{ start: new Date('2026-12-01T12:00:00Z') }], error: null })
       reads.stop()
@@ -212,7 +212,7 @@ describe('calendarReads', () => {
     const reads = reader()
     reads.start()
     await settle()
-    answers.set('a2', new FeedReadError(502, "The link can't be read: its server fails (503)"))
+    answers.set('a2', new FeedReadError(503, "The link can't be read: its server fails (503)"))
     stored = [{ ...feed('a'), link: linkOf('a2') }, feed('b')]
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     expect(readText.mock.calls.map(([link]) => link)).toContain(linkOf('a2'))
@@ -267,7 +267,7 @@ describe('calendarReads', () => {
     it('reads every feed, and resolves once each read has ended, whether it failed or not', async () => {
       const a = deferred<string>()
       answers.set('a', () => a.promise)
-      answers.set('b', new FeedReadError(502, "The link can't be read: its server fails (503)"))
+      answers.set('b', new FeedReadError(503, "The link can't be read: its server fails (503)"))
       const reads = reader()
       let done = false
       const refreshed = reads.refresh().then(() => (done = true))

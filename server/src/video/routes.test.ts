@@ -127,30 +127,30 @@ describe('video routes', () => {
       expect(await video(app)).toEqual({ status: 200, body: { video: null } })
     })
 
-    it('responds 502 until the credentials have been entered, without asking YouTube', async () => {
+    it('responds 503 until the credentials have been entered, without asking YouTube', async () => {
       entered = null
       const app = await buildApp()
 
-      expect(await video(app)).toEqual({ status: 502, body: { ok: false, error: 'The video is unavailable right now' } })
+      expect(await video(app)).toEqual({ status: 503, body: { ok: false, error: 'The video is unavailable right now' } })
       expect(uploads).not.toHaveBeenCalled()
     })
 
-    it("responds 502, without YouTube's error, until a read succeeds", async () => {
+    it("responds 503, without YouTube's error, until a read succeeds", async () => {
       uploads.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key not valid.'))
       const app = await buildApp()
 
-      expect(await video(app)).toEqual({ status: 502, body: { ok: false, error: 'The video is unavailable right now' } })
+      expect(await video(app)).toEqual({ status: 503, body: { ok: false, error: 'The video is unavailable right now' } })
 
       uploads.mockResolvedValue(newest(VIDEO))
       await reads.refresh()
       expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
     })
 
-    it('responds 502 until the credentials have been loaded', async () => {
+    it('responds 503 until the credentials have been loaded', async () => {
       load.mockRejectedValueOnce(new Error('connection refused'))
       const app = await buildApp()
 
-      expect((await video(app)).status).toBe(502)
+      expect((await video(app)).status).toBe(503)
       expect((await video(app)).status).toBe(200)
     })
   })
@@ -189,12 +189,12 @@ describe('video routes', () => {
       expect((await credentials(app)).credentials.error).toBeNull()
     })
 
-    it("responds 502 until the credentials have been loaded, rather than saying they haven't been entered", async () => {
+    it("responds 503 until the credentials have been loaded, rather than saying they haven't been entered", async () => {
       load.mockRejectedValueOnce(new Error('connection refused'))
       const app = await buildApp()
 
       const response = await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The YouTube credentials cannot be loaded right now' })
     })
   })
@@ -238,7 +238,7 @@ describe('video routes', () => {
     it('reads YouTube right away through them', async () => {
       entered = null
       const app = await buildApp()
-      expect((await video(app)).status).toBe(502)
+      expect((await video(app)).status).toBe(503)
 
       await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
       expect(uploads).toHaveBeenCalledExactlyOnceWith('new-key', 'UU_other-channel-0123456', expect.any(AbortSignal))
@@ -269,7 +269,7 @@ describe('video routes', () => {
       expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
 
       await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
-      expect((await video(app)).status).toBe(502)
+      expect((await video(app)).status).toBe(503)
     })
 
     it('keeps the key out of the logs and the response when the database fails to save it', async () => {
@@ -366,13 +366,13 @@ describe('video routes', () => {
         expect(save).not.toHaveBeenCalled()
       })
 
-      it("responds 502 when YouTube can't be reached, or refuses requests for now", async () => {
+      it("responds 503 when YouTube can't be reached, or refuses requests for now", async () => {
         channel.mockRejectedValue(new Error('YouTube refuses requests for now: Quota exceeded.'))
         const app = await buildApp()
 
         const response = await sendTo(app, { channelId: CHANNEL_ID, apiKey: 'key' })
 
-        expect(response.statusCode).toBe(502)
+        expect(response.statusCode).toBe(503)
         expect(response.json()).toEqual({ ok: false, error: 'The credentials cannot be checked with YouTube: YouTube refuses requests for now: Quota exceeded.' })
         expect(save).not.toHaveBeenCalled()
       })
@@ -411,7 +411,7 @@ describe('video routes', () => {
       entered = null
       const app = await buildApp()
 
-      expect(await liveNow(app)).toEqual({ status: 502, body: { ok: false, error: 'The YouTube credentials cannot be loaded right now' } })
+      expect(await liveNow(app)).toEqual({ status: 503, body: { ok: false, error: 'The YouTube credentials cannot be loaded right now' } })
       expect((await liveNow(app)).body).toEqual({ ok: true, credentialsEntered: false, live: null, scheduled: [], error: null })
     })
   })

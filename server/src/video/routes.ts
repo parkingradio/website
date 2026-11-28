@@ -102,12 +102,12 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
       schema: {
         summary: 'The video the site shows now',
         tags: ['Video'],
-        response: { 200: Video, 502: ApiError },
+        response: { 200: Video, 503: ApiError },
       },
     },
     async (_, reply) => {
       const video = (await reads.current())?.video
-      if (video === undefined) return reply.status(502).send(VIDEO_UNAVAILABLE)
+      if (video === undefined) return reply.status(503).send(VIDEO_UNAVAILABLE)
       return { video }
     },
   )
@@ -120,12 +120,12 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
         operationId: 'get_youtube_credentials',
         summary: 'The YouTube channel the site reads its video and lives from, and why the last read failed, if it did',
         tags: ['Video'],
-        response: { 200: VideoCredentials, 502: ApiError },
+        response: { 200: VideoCredentials, 503: ApiError },
       },
     },
     async (_, reply) => {
       const read = await reads.current()
-      if (read === undefined) return reply.status(502).send(NOT_LOADED)
+      if (read === undefined) return reply.status(503).send(NOT_LOADED)
       return credentialsResponse(read)
     },
   )
@@ -138,12 +138,12 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
         operationId: 'get_youtube_live',
         summary: 'Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did',
         tags: ['Video'],
-        response: { 200: VideoLive, 502: ApiError },
+        response: { 200: VideoLive, 503: ApiError },
       },
     },
     async (_, reply) => {
       const read = await reads.current()
-      if (read === undefined) return reply.status(502).send(NOT_LOADED)
+      if (read === undefined) return reply.status(503).send(NOT_LOADED)
       return {
         ok: true as const,
         credentialsEntered: read !== null,
@@ -155,14 +155,14 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   )
 
 // The uploads of the channel, once YouTube accepts the key and finds the channel, or the error to respond with.
-  async function checked({ channelId, apiKey }: z.infer<typeof CredentialsRequest>): Promise<{ uploadsPlaylistId: string } | { status: 400 | 502; error: string }> {
+  async function checked({ channelId, apiKey }: z.infer<typeof CredentialsRequest>): Promise<{ uploadsPlaylistId: string } | { status: 400 | 503; error: string }> {
     try {
       const channel = await youtube.channel(apiKey, channelId)
       return channel ?? { status: 400, error: 'YouTube finds no such channel' }
     } catch (error) {
       if (error instanceof YouTubeKeyRefused) return { status: 400, error: error.message }
       app.log.error(error, 'Failed to check YouTube credentials')
-      return { status: 502, error: `The credentials cannot be checked with YouTube: ${errorMessage(error)}` }
+      return { status: 503, error: `The credentials cannot be checked with YouTube: ${errorMessage(error)}` }
     }
   }
 
@@ -174,7 +174,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
         summary: 'Whether YouTube accepts a key and finds a channel, without saving them',
         tags: ['Video'],
         body: CredentialsRequest,
-        response: { 200: Ok, 400: ApiError, 502: ApiError },
+        response: { 200: Ok, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
@@ -192,7 +192,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
         summary: 'Entering the YouTube channel and the key it is read with',
         tags: ['Video'],
         body: CredentialsRequest,
-        response: { 200: VideoCredentials, 400: ApiError, 502: ApiError },
+        response: { 200: VideoCredentials, 400: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {

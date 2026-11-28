@@ -543,7 +543,7 @@ describe('sessions routes', () => {
 
       resolveTrack.mockRejectedValue(new Error('fetch failed'))
       response = await sendSession(app, withSets([set()]), { flyer: PNG })
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The track cannot be resolved through SoundCloud: fetch failed', setIndex: 0 })
       expect(logs.join('')).toContain('Failed to resolve a track through SoundCloud')
 
@@ -1436,14 +1436,14 @@ describe('sessions routes', () => {
       expect(store.addSet).not.toHaveBeenCalled()
     })
 
-    it('responds 502 when SoundCloud cannot be reached, and logs why', async () => {
+    it('responds 503 when SoundCloud cannot be reached, and logs why', async () => {
       const logs: string[] = []
       const app = await buildApp(logs)
       await createSession(app)
       resolveTrack.mockRejectedValue(new Error('fetch failed'))
       const response = await addSet(app, 'session-1')
 
-      expect(response.statusCode).toBe(502)
+      expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The track cannot be resolved through SoundCloud: fetch failed' })
       expect(logs.join('')).toContain('Failed to resolve a track through SoundCloud')
       expect(store.addSet).not.toHaveBeenCalled()

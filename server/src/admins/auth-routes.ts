@@ -61,14 +61,14 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
           password: z.string().min(1),
           turnstileToken: z.string().meta({ description: 'The token the Turnstile widget gave the page' }),
         }),
-        response: { 200: LoggedIn, 400: ApiError, 401: ApiError, 429: ApiError, 502: ApiError },
+        response: { 200: LoggedIn, 400: ApiError, 401: ApiError, 429: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
       const { email, password, turnstileToken } = request.body
       // Before anything about the email or the password, so that guessing passwords takes passing Turnstile each time.
       const turnstile = await checkTurnstile(request, verifyTurnstile, turnstileToken)
-      if (turnstile === 'unavailable') return reply.status(502).send(TURNSTILE_UNAVAILABLE)
+      if (turnstile === 'unavailable') return reply.status(503).send(TURNSTILE_UNAVAILABLE)
       if (turnstile === 'refused') return reply.status(400).send(TURNSTILE_REFUSED)
 
       const [user] = await db

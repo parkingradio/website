@@ -75,8 +75,8 @@ describe('readLink', () => {
     }
   })
 
-  it('refuses a link that its server refuses, and fails with 502 when its server fails, or refuses requests for now', async () => {
-    const statuses = { 401: 400, 403: 400, 404: 400, 410: 400, 408: 502, 429: 502, 500: 502, 503: 502 }
+  it('refuses a link that its server refuses, and fails with 503 when its server fails, or refuses requests for now', async () => {
+    const statuses = { 401: 400, 403: 400, 404: 400, 410: 400, 408: 503, 429: 503, 500: 503, 503: 503 }
     for (const [status, expected] of Object.entries(statuses)) {
       const error = await failure(readLink(LINK, { fetch: fakeFetch(new Response(null, { status: Number(status) })) }))
       expect(error.status, status).toBe(expected)
@@ -92,7 +92,7 @@ describe('readLink', () => {
       ECONNRESET: "The link can't be read: its server can't be reached",
     }
     for (const [code, message] of Object.entries(reasons)) {
-      expect(await failure(readLink(LINK, { fetch: fakeFetch(networkError(code)) }))).toMatchObject({ status: 502, message })
+      expect(await failure(readLink(LINK, { fetch: fakeFetch(networkError(code)) }))).toMatchObject({ status: 503, message })
     }
   })
 
@@ -112,9 +112,9 @@ describe('readLink', () => {
     expect(await readLink(LINK, { fetch: fakeFetch(new Response(new Uint8Array(MAX_BYTES))) })).toHaveLength(MAX_BYTES)
   })
 
-  it('fails with 502 when the answer, or the rest of it, takes too long', async () => {
+  it('fails with 503 when the answer, or the rest of it, takes too long', async () => {
     const message = "The link can't be read: its server doesn't answer within 20 seconds"
-    expect(await failure(readLink(LINK, { fetch: fakeFetch(never), timeoutMs: 20 }))).toMatchObject({ status: 502, message })
+    expect(await failure(readLink(LINK, { fetch: fakeFetch(never), timeoutMs: 20 }))).toMatchObject({ status: 503, message })
     const slowBody = (_url: string, init: RequestInit) => {
       const body = new ReadableStream({
         start(controller) {
@@ -124,7 +124,7 @@ describe('readLink', () => {
       })
       return Promise.resolve(new Response(body))
     }
-    expect(await failure(readLink(LINK, { fetch: fakeFetch(slowBody), timeoutMs: 20 }))).toMatchObject({ status: 502, message })
+    expect(await failure(readLink(LINK, { fetch: fakeFetch(slowBody), timeoutMs: 20 }))).toMatchObject({ status: 503, message })
   })
 
   it('stops when it is told to', async () => {

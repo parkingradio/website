@@ -229,7 +229,7 @@ request: its feed says why (`error`). This can take a while.
 | `total` | number | How many feeds there are |
 | `feeds` | list of feeds | |
 
-Fails with 502 when the server shuts down meanwhile.
+Fails with 503 when the server shuts down meanwhile.
 
 ## `POST /api/admin/calendar/feeds` (admin)
 
@@ -245,7 +245,7 @@ that read as its first, and responds `{"ok": true, "feed": <the feed>}`. Fails w
 - 409 when a feed already has that link, with an error that names it.
 - 400 when a field doesn't follow its rules, or when the link's server refuses the link, or answers with something
   that isn't a calendar, or is too big.
-- 502 when the link's server can't be reached, or fails, or refuses requests for now, or when the server shuts down
+- 503 when the link's server can't be reached, or fails, or refuses requests for now, or when the server shuts down
   meanwhile.
 
 ## `PATCH /api/admin/calendar/feeds/:id` (admin)
@@ -260,7 +260,7 @@ the feed's, in place of what was read from its former link. Otherwise it doesn't
 
 Responds `{"ok": true, "feed": <the feed as it is then>}`. Fails with 400 when there's no field, or a field doesn't
 follow its rules, 404 when there's no such feed, or it's removed while its link is read, 409 when another feed has the
-new link, with an error that names it, and with 400 and 502 like `POST /api/admin/calendar/feeds` when the new link
+new link, with an error that names it, and with 400 and 503 like `POST /api/admin/calendar/feeds` when the new link
 can't be read.
 
 ## `DELETE /api/admin/calendar/feeds/:id` (admin)

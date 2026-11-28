@@ -64,14 +64,14 @@ The video the site shows now.
 
 Fields can be added to the response, and to `video`, without breaking clients, which ignore those they don't know.
 
-Fails with 502 until something has been read through the credentials entered last (they haven't been entered, YouTube
+Fails with 503 until something has been read through the credentials entered last (they haven't been entered, YouTube
 refuses the key, YouTube can't be reached or refuses requests for now, e.g. its quota is used up, or the database
 couldn't be reached since the server started).
 
 ## `GET /api/admin/video/credentials` (admin)
 
 The YouTube channel the server reads the video and the lives from (see
-[The YouTube credentials](#the-youtube-credentials)), as the server last loaded the credentials. Fails with 502 until
+[The YouTube credentials](#the-youtube-credentials)), as the server last loaded the credentials. Fails with 503 until
 the server has loaded them since it started, like [`GET /api/admin/video/live`](#get-apiadminvideolive-admin).
 
 | Response field | Type | |
@@ -89,7 +89,7 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 Asks YouTube for the channel with the key, and only if YouTube accepts the key and finds the channel, saves them, reads
 YouTube through them, and responds like `GET /api/admin/video/credentials`: its `error` is that of this read, which
 can fail even though they were saved. Fails with 400 (either one is blank, too long or not in its format, YouTube
-refuses the key, saying why, or finds no such channel) or 502 (YouTube can't be reached or refuses requests for now,
+refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses requests for now,
 e.g. its quota is used up).
 
 ## `POST /api/admin/video/credentials/check` (admin)
@@ -110,5 +110,5 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of YouTube failed, as the credentials' `error` |
 
-Fails with 502 until the server has loaded the credentials since it started, e.g. while the database can't be reached,
+Fails with 503 until the server has loaded the credentials since it started, e.g. while the database can't be reached,
 so that it never says they haven't been entered when it doesn't know.
