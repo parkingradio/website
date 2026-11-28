@@ -105,22 +105,15 @@ credentials on the Configuration page.
 ### YouTube
 
 `YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
-accepts any channel id and key in the right format on the Configuration page, and has a few of Parking Radio's public
-videos as uploads (`server/src/video/stand-in-videos.ts`), the newest of which is the home page's video. Lives are
-simulated through endpoints that only exist with the stand-in, which respond once the server has read the stand-in again,
-so that « En direct » shows the change when it next asks:
+accepts any credentials in the right format on the Configuration page, and lives are simulated with:
 
 ```sh
-curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live, a day after the last one scheduled
+curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live
 curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the soonest scheduled live, or a new one
-curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live, if there's one
+curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
-Each live has a video of its own, whose made-up id plays nothing, at the top of the uploads when it's scheduled, and
-again when it starts, as on YouTube. Starting a live ends the one under way, if any. What they change is only kept in
-memory, until the server restarts. The integration and browser tests use it too. To read YouTube itself, remove it from
-`.env`, and enter the channel's id and an API key on the Configuration page. It must never be set in a deployment, where
-anyone could then start a live.
+It must never be set in a deployment, where anyone could then start a live.
 
 ### Several checkouts
 

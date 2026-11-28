@@ -87,7 +87,6 @@ function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
       {scheduled.length > 0 && (
         <>
           <h2>Prochains directs</h2>
-          <p className="admin-meta">À l'heure entrée sur YouTube&nbsp;: un direct peut commencer bien après.</p>
           <ul className="live-scheduled">
             {scheduled.map(({ id, title, scheduledStart }) => (
               <li key={id}>

@@ -13,8 +13,8 @@ live is detected: « Aucun direct détecté. ». When the last read of YouTube f
 before is shown (see [Reading YouTube](../../server/video.md#reading-youtube)).
 
 Under that, while there are scheduled lives, « Prochains directs » lists them, the soonest first, each with the day and
-time it's scheduled to start, and its title, which links to its page on YouTube, without showing its video. The time is
-the one entered on YouTube, which a live can start well after. While there are none, the page says nothing of them.
+time it's scheduled to start, and its title, which links to its page on YouTube, without showing its video. While there
+are none, the page says nothing of them.
 
 The page asks the server again 30 seconds after each answer, so that a live shows up, or goes away, without loading the
 page again. The live's video isn't loaded again while it's the same live, so that watching it goes on. When asking
