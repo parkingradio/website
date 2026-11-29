@@ -227,13 +227,21 @@ if [[ -n $holder ]]; then
   run_ssm "$holder" 60 "$STOP_STACK" || roll_back "couldn't stop the stack on $holder, which holds the Elastic IP"
 fi
 
-# Migrations can take a while, and the site is down anyway until the new server serves.
+# Migrations can take a while, and the site is down anyway until the new server serves. A server that keeps
+# exiting, e.g. on a failed migration, fails the same way each time Docker restarts it, while one that failed
+# once at startup, e.g. reaching the database from a fresh instance, recovers.
 healthz_timeout=300
+max_restarts=3
 run_ssm "$INSTANCE_ID" $((healthz_timeout + 120)) "cd $APP_DIRECTORY && docker compose up -d || exit
+app=\$(docker compose ps -aq app)
 deadline=\$((SECONDS + $healthz_timeout))
 until curl -fsk --max-time 5 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz | grep -q '\"ok\":true'; do
   if ((SECONDS >= deadline)); then
     echo 'No healthy /healthz within $healthz_timeout s'
+    exit 1
+  fi
+  if [ \"\$(docker inspect -f '{{.RestartCount}}' \$app)\" -ge $max_restarts ]; then
+    echo 'The app restarted $max_restarts times without a healthy /healthz'
     exit 1
   fi
   sleep 0.5
