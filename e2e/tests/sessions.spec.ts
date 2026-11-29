@@ -865,3 +865,23 @@ test("a session's event on RA is published from the panel under its « Événeme
 
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
+
+// With Kwame Asante, a seeded artist (see seed-data.ts). The session isn't added, since its form isn't sent.
+test("a set's duration that can't be read is wrong, rather than unknown, once it's left, and the set isn't listed", async ({ page }) => {
+  await logIn(page, { at: '/admin/sessions/nouvelle' })
+  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  const newSet = page.getByRole('region', { name: 'Nouveau set' })
+  await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill('Kwame Asante')
+  await newSet.getByRole('option', { name: /^Kwame Asante/ }).click()
+  const duration = newSet.getByRole('group', { name: 'Durée' })
+  const hours = duration.getByLabel('heures')
+  await duration.getByLabel('minutes').fill('')
+  await hours.fill('')
+  // The browser gives no value for it, as for none.
+  await hours.pressSequentially('-')
+  await newSet.getByLabel('YouTube').click()
+  await expect(newSet.getByText('La durée est invalide.')).toBeVisible()
+  await newSet.getByRole('button', { name: 'ajouter le set' }).click()
+  await expect(hours).toBeFocused()
+  await expect(page.getByText('Aucun set.')).toBeVisible()
+})

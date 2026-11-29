@@ -31,7 +31,7 @@ import { ApplicationField } from './application-field'
 import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
 import { SESSION_TYPE_LABELS, collectiveOption, formatDuration, formatQuebecDay } from './describe'
-import { DurationField, FieldError, FormActions, Labeled, TimeInput } from './fields'
+import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput } from './fields'
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
@@ -322,7 +322,7 @@ function DayAndTime({
   return (
     <div className="admin-field">
       <div className="admin-row admin-times" role="group" aria-label={label}>
-        <input type="date" aria-label="date" value={day} aria-invalid={dayError ? true : undefined} onChange={(event) => onDay(event.target.value)} />
+        <TypedInput type="date" aria-label="date" value={day} aria-invalid={dayError ? true : undefined} onChange={onDay} />
         <TimeInput aria-label="heure" value={time} invalid={!!timeError} onChange={onTime} />
       </div>
       <FieldError message={dayError ?? timeError} />

@@ -198,6 +198,46 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
+// With Kwame Asante, a seeded artist (see seed-data.ts). The application isn't added, since its form isn't sent.
+test("a date that's only partly typed is wrong, rather than empty, once it's left, and even when Enter sends the form at once", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the mobile project's emulated phone takes nothing typed in a date field")
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/applications') sent.push(request.url())
+  })
+  await logIn(page, { at: '/admin/candidatures/nouvelle' })
+  const received = page.getByLabel('Reçue le')
+  const error = page.getByText('La date de réception est invalide.')
+  const fillIn = async () => {
+    await page.getByRole('combobox', { name: 'Artiste ou collectif' }).fill('Kwame Asante')
+    await page.getByRole('option', { name: /^Kwame Asante/ }).click()
+    await page.getByLabel('Date 1').fill('2100-07-01')
+  }
+
+  // Its first part only, whichever the browser's language puts first.
+  await fillIn()
+  await received.focus()
+  await page.keyboard.type('1')
+  await expect(error).toHaveCount(0)
+  await page.getByRole('heading', { name: 'Nouvelle candidature' }).click()
+  await expect(error).toBeVisible()
+  await expect(received).toHaveAttribute('aria-invalid', 'true')
+
+  // Enter pressed while the digit's key is still down, which the browser takes as sending the form.
+  await page.reload()
+  await fillIn()
+  await received.focus()
+  await page.keyboard.down('1')
+  await page.keyboard.press('Enter')
+  await page.keyboard.up('1')
+  await expect(error).toBeVisible()
+  await expect(received).toBeFocused()
+  expect(sent).toHaveLength(0)
+})
+
 // With Collectif Béton, which applied through the "Appliquer" form (see seed-data.ts), which created its artists, with
 // their profiles and the photo of the second one.
 test('a collective that applied through the form has its artists, with their profiles, and its applications, whose status links to its takeover', async ({

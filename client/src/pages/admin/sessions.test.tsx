@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeParts, typeTime, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -2503,6 +2503,28 @@ describe("A set's form", () => {
     expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
   })
 
+  it('counts a duration that can not be read as wrong once it is left, rather than as left empty', async () => {
+    mockFetch(SET_PAGE)
+    renderAt('/admin/sessions/session-1')
+
+    await openNew()
+    const hours = duration().getByLabelText('heures')
+    fireEvent.change(duration().getByLabelText('minutes'), { target: { value: '' } })
+    act(() => hours.focus())
+    typeUnreadable(hours)
+    act(() => screen.getByLabelText('SoundCloud').focus())
+    expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
+    expect(hours).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    expect(await screen.findByText('Choisissez au moins un artiste.')).toBeInTheDocument()
+    expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
+    expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
+
+    // Emptied, it isn't known, which is fine.
+    clearUnreadable(hours)
+    expect(screen.queryByText('La durée est invalide.')).not.toBeInTheDocument()
+  })
+
   it('takes a performer again to change a set whose performers were all deleted', async () => {
     mockFetch(SET_PAGE)
     renderAt('/admin/sessions/session-1')
@@ -3280,6 +3302,43 @@ describe('Adding a session', () => {
     expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
   })
 
+  it('counts a day or a time that is only partly typed as wrong once « Quand » is left, rather than as missing', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/sessions/nouvelle')
+
+    await screen.findByRole('group', { name: 'Début' })
+    act(() => dayInput('Début').focus())
+    typeUnreadable(dayInput('Début'))
+    typeTime(timeField('Début'), '21')
+    expect(shownTime(timeField('Début'))).toBe('21 h ––')
+    act(() => screen.getByLabelText('Description').focus())
+    expect(screen.getByText('La date de début est invalide.')).toBeInTheDocument()
+    expect(dayInput('Début')).toHaveAttribute('aria-invalid', 'true')
+    expect(timeHour('Début')).toHaveAttribute('aria-invalid', 'true')
+
+    clearUnreadable(dayInput('Début'))
+    fireEvent.change(dayInput('Début'), { target: { value: '2026-11-14' } })
+    expect(screen.getByText("L'heure de début est invalide.")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
+    await waitFor(() => expect(timeHour('Début')).toHaveFocus())
+    expect(screen.queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
+    expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
+  })
+
+  it('forgets a day that can not be read once « date à déterminer » hides it, since it then shows none', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/sessions/nouvelle')
+
+    await screen.findByRole('group', { name: 'Début' })
+    typeUnreadable(dayInput('Début'))
+    fireEvent.click(screen.getByLabelText('date à déterminer'))
+    fireEvent.click(screen.getByLabelText('date à déterminer'))
+    expect(dayInput('Début')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
+    expect(await screen.findByText('Choisissez la date de début.')).toBeInTheDocument()
+    expect(screen.queryByText('La date de début est invalide.')).not.toBeInTheDocument()
+  })
+
   it("adds a session whose date isn't known, keeping how long its times said it lasts", async () => {
     mockFetch({ ...NEW, 'POST /api/admin/sessions': { ok: true, session: UNDATED } })
     renderAt('/admin/sessions/nouvelle')
@@ -3326,6 +3385,22 @@ describe('Adding a session', () => {
     expect(lasts()).toHaveTextContent(/^Dure 2 h 30\.$/)
   })
 
+  it('leaves an end time that is only partly typed, which is not empty, once the start is entered', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/sessions/nouvelle')
+
+    fireEvent.click(await screen.findByLabelText('date à déterminer'))
+    fireEvent.change(within(screen.getByRole('group', { name: 'Durée' })).getByLabelText('heures'), { target: { value: '2' } })
+    fireEvent.click(screen.getByLabelText('date à déterminer'))
+    typeTime(timeField('Fin'), '01')
+    typeTime(timeField('Début'), '23:00')
+    fireEvent.change(dayInput('Début'), { target: { value: '2026-11-14' } })
+    expect(dayInput('Fin')).toHaveValue('2026-11-14')
+    expect(shownTime(timeField('Fin'))).toBe('1 h ––')
+    act(() => screen.getByLabelText('Description').focus())
+    expect(screen.getByText("L'heure de fin est invalide.")).toBeInTheDocument()
+  })
+
   it('adds a session that lasts several days', async () => {
     mockFetch({ ...NEW, 'POST /api/admin/sessions': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/nouvelle')
@@ -3349,7 +3424,7 @@ describe('Adding a session', () => {
     expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
   })
 
-  it("gives the end the start's day, then keeps its distance in days from it, even when the start's day is cleared on the way", async () => {
+  it("gives the end the start's day, then keeps its distance in days from it, even when the start's day is only partly typed, or cleared, on the way", async () => {
     mockFetch(NEW)
     renderAt('/admin/sessions/nouvelle')
 
@@ -3360,8 +3435,10 @@ describe('Adding a session', () => {
     fireEvent.change(dayInput('Fin'), { target: { value: '2026-11-16' } })
     fireEvent.change(dayInput('Début'), { target: { value: '2026-11-20' } })
     expect(dayInput('Fin')).toHaveValue('2026-11-22')
-    // As browsers do while a day is typed.
-    fireEvent.change(dayInput('Début'), { target: { value: '' } })
+    // As a day is typed.
+    typeUnreadable(dayInput('Début'))
+    expect(dayInput('Fin')).toHaveValue('2026-11-22')
+    clearUnreadable(dayInput('Début'))
     expect(dayInput('Fin')).toHaveValue('2026-11-22')
     fireEvent.change(dayInput('Début'), { target: { value: '2026-11-02' } })
     fireEvent.change(dayInput('Début'), { target: { value: '2026-11-27' } })

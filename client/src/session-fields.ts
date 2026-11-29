@@ -112,7 +112,8 @@ const LATEST = Date.parse('3000-01-01T00:00:00Z')
 const MINUTE_MS = 60 * 1000
 const MAX_MINUTES = (LATEST - EARLIEST) / MINUTE_MS
 
-// A number of hours and minutes as a form has it: two numbers as they're typed, which are empty while they're not filled.
+// A number of hours and minutes as a form has it: two numbers as they're typed, which are empty while they're not filled,
+// or what can't be read (see `UNREADABLE` in pages/admin/fields.tsx), which isn't a number.
 export type Duration = { hours: string; minutes: string }
 
 const EMPTY_DURATION: Duration = { hours: '', minutes: '' }
@@ -121,8 +122,8 @@ export function durationOf(minutes: number | null): Duration {
   return minutes === null ? EMPTY_DURATION : { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) }
 }
 
-// The minutes of a duration, or null when it's left empty, or undefined when it isn't whole hours and minutes, or is
-// longer than any can be. Either number can be left empty, for none.
+// The minutes of a duration, or null when it's left empty, or undefined when it isn't whole hours and minutes, e.g. when
+// it can't be read, or is longer than any can be. Either number can be left empty, for none.
 export function minutesOf({ hours, minutes }: Duration): number | null | undefined {
   if (!hours.trim() && !minutes.trim()) return null
   const parse = (value: string, max: number) => (!value.trim() ? 0 : /^\d+$/.test(value.trim()) && Number(value) <= max ? Number(value) : undefined)
@@ -163,13 +164,14 @@ function checkDaysAndTimes({ day, start, endDay, end }: SessionFormValues): Fiel
 // Sessions.
 
 // A session as the form has it: the days and times it starts and ends at in Québec time, as "YYYY-MM-DD" and "HH:MM", or
+// what's typed of them that can't be read (see `UNREADABLE` in pages/admin/fields.tsx), which isn't a day or a time, or
 // its duration when its date isn't known yet (`undated`), its type, or null until it's picked, its takeover's collective
 // as it's shown, which it keeps while another type is picked, but only a takeover sends, the application it comes from,
 // likewise, and the rest as it's typed.
 export type SessionFormValues = {
   undated: boolean
   // The day it starts, and the last one it had that was a day, which the day it ends keeps its distance from, even when
-  // the day it starts is cleared in between (see `startChanges`).
+  // the day it starts is cleared, or only partly typed, in between (see `startChanges`).
   day: string
   lastDay: string
   start: string
@@ -257,7 +259,7 @@ export function sessionTimes(form: SessionFormValues): SessionTimes | { errors: 
 // day is a day, the end's day keeps its distance in days from the last day the start had, or takes the start's day
 // while it's empty. Once the start is a day and a time the clocks show, an empty end time is filled in, with its day, as
 // long after it as the duration, e.g. that of a session whose date wasn't known (see "The session form" in
-// docs/design/client/admin/sessions.md).
+// docs/design/client/admin/sessions.md). An end that's only partly typed isn't empty, and is left as it is.
 export function startChanges(form: SessionFormValues, changes: Partial<Pick<SessionFormValues, 'day' | 'start'>>): Partial<SessionFormValues> {
   const result: Partial<SessionFormValues> = { ...changes }
   const day = changes.day ?? form.day

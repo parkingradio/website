@@ -7,7 +7,7 @@ import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { held, jsonBody, mockFetch, named, requestsTo, spaced, timeParts, typeTime } from '../../test-utils'
+import { clearUnreadable, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -1084,6 +1084,58 @@ describe('An application’s page', () => {
     expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
   })
 
+  it('counts a date that can not be read, e.g. only partly typed, as wrong, rather than as left empty', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    for (const index of [4, 3, 2]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
+    const date = screen.getByLabelText('Date 1')
+    typeUnreadable(date)
+    // Alone, it isn't missing: it's wrong, which shows once it's left.
+    fireEvent.blur(date)
+    expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
+    expect(date).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(date).toHaveFocus())
+    expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
+  })
+
+  it('counts a time slot whose start only has its hour as wrong, even with no end, rather than dropping it', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une plage horaire' }))
+    const start = screen.getByRole('group', { name: 'Début de la plage 2' })
+    typeTime(start, '21')
+    expect(shownTime(start)).toBe('21 h ––')
+    act(() => screen.getByLabelText('Questions ou détails').focus())
+    expect(screen.getByText('Une des plages horaires est invalide.')).toBeInTheDocument()
+    expect(timeParts(start)[0]).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(timeParts(start)[0]).toHaveFocus())
+    expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
+  })
+
+  it('keeps what is typed in a time slot, even what can not be read, when one above it is taken out', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une plage horaire' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une plage horaire' }))
+    typeTime(screen.getByRole('group', { name: 'Début de la plage 3' }), '21')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer la plage 2' }))
+
+    const start = screen.getByRole('group', { name: 'Début de la plage 2' })
+    expect(shownTime(start)).toBe('21 h ––')
+    act(() => screen.getByLabelText('Questions ou détails').focus())
+    expect(screen.getByText('Une des plages horaires est invalide.')).toBeInTheDocument()
+    expect(timeParts(start)[0]).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('shows why the server refused the application, and keeps the form', async () => {
     mockFetch({ ...PAGE, 'PATCH /api/admin/applications/application-1': { ok: false, error: 'No such application' } })
     renderAt('/admin/candidatures/application-1')
@@ -1628,6 +1680,28 @@ describe('Creating an application', () => {
       artistId: 'artist-1',
       receivedAt: '2026-03-28T00:00-04:00',
     })
+  })
+
+  it('counts a day received that can not be read, e.g. only partly typed, as wrong, rather than as received now', async () => {
+    mockFetch({ ...LOGGED_IN, ...ARTISTS, 'POST /api/admin/applications': { ok: true, application: APPLICATION } })
+    renderAt('/admin/candidatures/nouvelle?artist=artist-1')
+
+    const received = await screen.findByLabelText('Reçue le')
+    fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '2026-12-10' } })
+    typeUnreadable(received)
+    fireEvent.blur(received)
+    expect(screen.getByText('La date de réception est invalide.')).toBeInTheDocument()
+    expect(received).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'créer la candidature' }))
+    await waitFor(() => expect(received).toHaveFocus())
+    expect(requestsTo('POST', '/api/admin/applications')).toHaveLength(0)
+
+    // Emptied, it's received now.
+    clearUnreadable(received)
+    expect(screen.queryByText('La date de réception est invalide.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'créer la candidature' }))
+    await waitFor(() => expect(requestsTo('POST', '/api/admin/applications')).toHaveLength(1))
+    expect(jsonBody(requestsTo('POST', '/api/admin/applications')[0])).not.toHaveProperty('receivedAt')
   })
 
   it('picks nobody when started from an unknown artist or collective, and needs one to be picked', async () => {

@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import type { InputHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
 import { parseTime } from '@internationalized/date'
 import type { Time } from '@internationalized/date'
 import { DateInput, DateSegment, I18nProvider, Label, TimeField } from 'react-aria-components'
@@ -34,6 +34,48 @@ export function Labeled({ label, error, children }: { label: string; error: stri
   )
 }
 
+// The value of a field in which what's typed can't be read, e.g. a date or a time that's only partly typed: it isn't empty,
+// and it isn't a day, a time or a number, so the checks find it wrong, with its field's error (see "Forms" in
+// docs/design/client/admin/layout.md).
+export const UNREADABLE = 'unreadable'
+
+// A native field, e.g. a date or a number, whose value is what's typed in it: what the browser reads of it, "" while
+// nothing is typed, or UNREADABLE. Browsers give "" for what they can't read, and say whether there is some
+// (`validity.badInput`), but not always when that changes: not at all as a date is typed, which only its keys tell, and
+// not through React's onChange, which skips an input event whose value stays "". So the field is read on its input
+// events, and on each key, before it does anything, e.g. sending the form, or leaving the field.
+export function TypedInput({
+  value,
+  onChange,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onInput' | 'onKeyDown' | 'onKeyUp'> & {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const read = () => {
+    const field = input.current!
+    const typed = field.validity.badInput ? UNREADABLE : field.value
+    if (typed !== value) onChange(typed)
+  }
+  // The form can give it a value that isn't what it shows, e.g. UNREADABLE once it's shown again, empty, or "" over what
+  // can't be read, which React leaves: it then says what it shows.
+  useEffect(() => {
+    if ((value === UNREADABLE) !== input.current!.validity.badInput) read()
+  })
+  return (
+    <input
+      ref={input}
+      {...props}
+      value={value === UNREADABLE ? '' : value}
+      onInput={read}
+      onChange={read}
+      onKeyDown={read}
+      onKeyUp={read}
+    />
+  )
+}
+
 // A number of hours and minutes, e.g. a duration, as two numbers, rather than as a time of day, since it can be longer
 // than a day. It's named `label`, with what's wrong with it under it. It's part of a group of fields that's left as a whole.
 export function DurationField({
@@ -49,14 +91,14 @@ export function DurationField({
 }) {
   const id = useId()
   const input = (part: keyof Duration, max?: number) => (
-    <input
+    <TypedInput
       type="number"
       inputMode="numeric"
       min={0}
       max={max}
       value={value[part]}
       aria-invalid={error ? true : undefined}
-      onChange={(event) => onChange({ ...value, [part]: event.target.value })}
+      onChange={(typed) => onChange({ ...value, [part]: typed })}
     />
   )
   return (
@@ -78,8 +120,8 @@ export function DurationField({
 }
 
 // A time of day, in the 24-hour format, e.g. "21 h 30", whatever the browser (see docs/design/client/architecture.md):
-// its hour and its minute, which are typed. Its value is "HH:MM", or "" while either is empty, like a native time field's.
-// It's named `label`, above it, or else `aria-label`. `onBlur` is called once the focus leaves the field, rather than
+// its hour and its minute, which are typed. Its value is "HH:MM", or "" while both are empty, or UNREADABLE while only one
+// is. It's named `label`, above it, or else `aria-label`. `onBlur` is called once the focus leaves the field, rather than
 // when it moves from its hour to its minute.
 export function TimeInput({
   value,
@@ -141,11 +183,12 @@ export function TimeInput({
 
 const toTime = (value: string): Time | null => (isTime(value) ? parseTime(value) : null)
 
-// Says what a time field shows, as "HH:MM", or "" while its hour or its minute is empty, which React Aria doesn't: it
-// keeps the last complete time.
+// Says what a time field shows, as "HH:MM", or "" while its hour and its minute are empty, or UNREADABLE while only one
+// is, which React Aria doesn't: it keeps the last complete time.
 function ShownTime({ segments, onShown }: { segments: DateFieldState['segments']; onShown: (shown: string) => void }) {
   const parts = segments.filter((segment) => segment.isEditable)
-  const shown = parts.some((segment) => segment.isPlaceholder) ? '' : parts.map((segment) => String(segment.value).padStart(2, '0')).join(':')
+  const typed = parts.filter((segment) => !segment.isPlaceholder).length
+  const shown = typed === 0 ? '' : typed < parts.length ? UNREADABLE : parts.map((segment) => String(segment.value).padStart(2, '0')).join(':')
   const say = useEffectEvent(onShown)
   useEffect(() => say(shown), [shown])
   return null
