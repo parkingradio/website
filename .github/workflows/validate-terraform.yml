@@ -29,3 +29,4 @@ jobs:
       - uses: actions/checkout@v7
 
       - run: shellcheck deployment/scripts/*.sh
+      - run: bash deployment/scripts/handover.test.sh
