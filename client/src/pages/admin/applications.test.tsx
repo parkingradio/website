@@ -1158,6 +1158,9 @@ describe('An application’s page', () => {
     expect(add).not.toHaveAttribute('aria-disabled')
     clearUnreadable(date)
     expect(add).toHaveAttribute('aria-disabled', 'true')
+    // Taken out, the last date is the one before it, which is filled in.
+    fireEvent.click(screen.getByRole('button', { name: 'retirer la date 5' }))
+    expect(add).not.toHaveAttribute('aria-disabled')
   })
 
   it('only adds a time slot once the last one has something in it, and focuses its start, but always when there is none', async () => {

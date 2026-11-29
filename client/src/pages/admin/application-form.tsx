@@ -202,7 +202,13 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
         <p className="admin-hint">Heure du Québec. Sans plage horaire, l'artiste peut jouer à toute heure.</p>
         {timeSlots.map((slot, index) => (
           <div className="admin-row" key={slot.id}>
-            <TimeInput aria-label={`Début de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.start} autoFocus={slot.id === added} onChange={(start) => changeSlot(slot.id, { start })} />
+            <TimeInput
+              aria-label={`Début de la plage ${index + 1}`}
+              invalid={wrongSlot(slot)}
+              value={slot.start}
+              autoFocus={slot.id === added}
+              onChange={(start) => changeSlot(slot.id, { start })}
+            />
             à
             <TimeInput aria-label={`Fin de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.end} onChange={(end) => changeSlot(slot.id, { end })} />
             <button type="button" aria-label={`retirer la plage ${index + 1}`} onClick={() => setTimeSlots(timeSlots.filter((_, i) => i !== index))}>
