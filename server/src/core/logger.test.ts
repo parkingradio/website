@@ -20,7 +20,7 @@ describe("the server's logger", () => {
 
   it('leaves URLs without a query string as they are', () => {
     expect(withoutQueryValues('/api/admin/artists/a=b')).toBe('/api/admin/artists/a=b')
-    expect(withoutQueryValues('/api/radio?')).toBe('/api/radio?')
+    expect(withoutQueryValues('/api/on-air?')).toBe('/api/on-air?')
   })
 })
 

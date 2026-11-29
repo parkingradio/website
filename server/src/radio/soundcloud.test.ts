@@ -296,6 +296,24 @@ describe('soundCloudClient', () => {
       expect((await client().readTrack(PRIVATE_LINK, '42')).secretToken).toBe('s-AbC123')
     })
 
+    it("falls back on its private link's secret when the track's own is empty", async () => {
+      const location = `${TRACK_URL}?secret_token=s-AbC123`
+      readable(location, () => Response.json({ ...privateTrack, secret_uri: `${TRACK_URL}?secret_token=` }))
+
+      expect((await client().readTrack(PRIVATE_LINK, '42')).secretToken).toBe('s-AbC123')
+    })
+
+    it("says what's unexpected when the track's secret is given outside of SoundCloud's API", async () => {
+      readable(`${TRACK_URL}?secret_token=s-AbC123`, () =>
+        Response.json({ ...privateTrack, secret_uri: 'https://example.com/tracks/soundcloud:tracks:42?secret_token=s-XyZ789' }),
+      )
+
+      const read = await client().readTrack(PRIVATE_LINK, '42')
+      expect(read).toMatchObject({ state: 'unexpected', durationMs: null, secretToken: 's-AbC123' })
+      expect(read.problem).toContain('secret_uri')
+      expect(read.problem).not.toContain('s-XyZ789')
+    })
+
     it.each([
       ['preview', { access: 'preview' }],
       ['blocked', { access: 'blocked' }],

@@ -45,7 +45,8 @@ app.
   the database's, gets a 500, unless the endpoint says otherwise. Either way, its message only says that something went
   wrong: what went wrong is logged, but without the personal data it could include, e.g. the values of a failed
   database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config`,
-  `GET /api/ra-events` and `GET /api/video`. Unknown paths under `/api` get a 404 error, whatever the request's body. What apps call for OAuth and MCP has its own errors (see below).
+  `GET /api/ra-events` and `GET /api/video`. Unknown paths under `/api` get a 404 error, whatever the request's body.
+  What apps call for OAuth and MCP has its own errors (see below).
 - **OAuth and MCP.** What apps call follows its standards rather than the conventions above: the endpoints that get and
   revoke tokens take forms (`application/x-www-form-urlencoded`), and they and the metadata documents under
   `/.well-known` answer without `ok`, with OAuth's errors (`error` and `error_description`), while `/mcp` answers in

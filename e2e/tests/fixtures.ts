@@ -12,8 +12,8 @@ import { TURNSTILE_TOKEN } from '../seed.ts'
 // Tests run side by side against the same server, seeded with the data of seed-data.ts (see global-setup.ts), so they
 // mustn't change what other tests see. A test that writes creates entities of its own, named uniquely, and never
 // changes or deletes seeded ones. No test assumes that the seeded entities are all there is, either. The radio's rotation
-// of sets is the exception: there's only one, which the tests of rotation.spec.ts change, then put back, so that the set
-// on air, which the player shows on every page, can change at any time, besides moving along with time: no other test
+// of sets is the exception: there's only one, which the tests of rotation.spec.ts change, then put back. The set on air,
+// which the player shows on every page, can therefore change at any time, besides moving along with time: no other test
 // depends on which set it is. So are the YouTube credentials and the lives of the stand-in for YouTube, which
 // direct.spec.ts enters and changes: no other test depends on them.
 //

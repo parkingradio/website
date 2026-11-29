@@ -7,13 +7,13 @@ page to page. The radio is called "en ondes" everywhere on the site.
 ## Playing the radio
 
 The player plays what's on air on the rotation of sets (see
-[The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the same position as every other listener: the
-sets of the rotation can't be played on their own, from their start. The radio can be paused and played again from the player or from the system's own
-controls (e.g. its media keys, or AirPods taken out and put back in), which show the artist: playing it again joins
-the radio where it's at by then, rather than where it was paused. When the set it plays ends, it goes on with the one
-on air by then. Pressing play doesn't wait for the server to say what's on air, since Safari only starts sound in answer
-to a click: it plays what the page last heard was on air, unless that has ended by the browser's clock, in which case
-it asks the server first.
+[The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the same position as every other listener: the sets
+of the rotation can't be played on their own, from their start. The radio can be paused and played again from the player
+or from the system's own controls (e.g. its media keys, or AirPods taken out and put back in), which show the artist:
+playing it again joins the radio where it's at by then, rather than where it was paused. When the set it plays ends, it
+goes on with the one on air by then. Pressing play doesn't wait for the server to say what's on air, since Safari only
+starts sound in answer to a click: it plays what the page last heard was on air, unless that has ended by the browser's
+clock, in which case it asks the server first.
 
 The sets are streamed from SoundCloud, in HLS. Browsers that can't play HLS themselves (e.g. Firefox) play it through a
 library, which only they load. The player gets the stream of the set on air ahead of time, so that pressing play can
