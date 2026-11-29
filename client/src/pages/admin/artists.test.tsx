@@ -1036,6 +1036,44 @@ describe('Adding an artist', () => {
     expect(errorOf(screen.getByLabelText('Ville'))).toBeNull()
   })
 
+  it('only says that the name is missing once the form is sent, even once it is left, or emptied', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/artistes/nouveau')
+
+    const name = await screen.findByLabelText("Nom d'artiste")
+    fireEvent.blur(name)
+    expect(errorOf(name)).toBeNull()
+    fireEvent.change(name, { target: { value: 'Aurore' } })
+    fireEvent.blur(name)
+    fireEvent.change(name, { target: { value: ' ' } })
+    expect(errorOf(name)).toBeNull()
+    expect(name).not.toHaveAttribute('aria-invalid')
+
+    fireEvent.click(submitButton("ajouter l'artiste"))
+    expect(errorOf(name)).toBe("Indiquez le nom d'artiste.")
+    await waitFor(() => expect(name).toHaveFocus())
+  })
+
+  it('says nothing of a field that was left empty until it is left again, with something in it', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/artistes/nouveau')
+
+    const email = await screen.findByLabelText('Adresse e-mail')
+    fireEvent.blur(email)
+    fireEvent.change(email, { target: { value: 'aurore@' } })
+    expect(errorOf(email)).toBeNull()
+    fireEvent.blur(email)
+    expect(errorOf(email)).toBe('Indiquez une adresse e-mail valide.')
+
+    // Likewise for a link.
+    const soundcloud = screen.getByLabelText('SoundCloud')
+    fireEvent.blur(soundcloud)
+    fireEvent.change(soundcloud, { target: { value: 'https://soundcloud.com/discover' } })
+    expect(errorOf(soundcloud)).toBeNull()
+    fireEvent.blur(soundcloud)
+    expect(errorOf(soundcloud)).toBe("copiez l'adresse de la page de profil, qui commence par soundcloud.com/")
+  })
+
   it('checks each link once it is left, and keeps only the profile name of an address', async () => {
     mockFetch(NEW)
     renderAt('/admin/artistes/nouveau')

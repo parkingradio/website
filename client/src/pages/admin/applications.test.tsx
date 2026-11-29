@@ -984,9 +984,12 @@ describe('An application’s page', () => {
     fireEvent.change(received, { target: { value: '20260-03-28' } })
     expect(screen.getByText('La date de réception est invalide.')).toBeInTheDocument()
 
+    // Emptied, it's missing, which only shows once the form is sent.
     fireEvent.change(received, { target: { value: '' } })
-    expect(screen.getByText('Choisissez le jour où la candidature a été reçue.')).toBeInTheDocument()
+    fireEvent.blur(received)
+    expect(screen.queryByText('Choisissez le jour où la candidature a été reçue.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    expect(screen.getByText('Choisissez le jour où la candidature a été reçue.')).toBeInTheDocument()
     await waitFor(() => expect(received).toHaveFocus())
     expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
   })
@@ -1036,8 +1039,30 @@ describe('An application’s page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     for (const index of [4, 3, 2]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
     fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '' } })
+    // Left without any, they're missing, which only shows once the form is sent.
+    act(() => screen.getByLabelText('Date 1').focus())
+    act(() => screen.getByLabelText('Questions ou détails').focus())
+    expect(screen.queryByText('Choisissez au moins une date.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
+    expect(screen.getByText('Choisissez au moins une date.')).toBeInTheDocument()
+    expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
+  })
+
+  it('takes dates that are all left empty for none, which is missing', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    for (const index of [4, 3, 2]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
+    fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une date' }))
+    act(() => screen.getByLabelText('Date 2').focus())
+    act(() => screen.getByLabelText('Questions ou détails').focus())
+    expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Choisissez au moins une date.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(screen.getByText('Choisissez au moins une date.')).toBeInTheDocument()
     expect(requestsTo('PATCH', '/api/admin/applications/application-1')).toHaveLength(0)
   })
@@ -1048,6 +1073,10 @@ describe('An application’s page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une date' }))
+    // Next to the other dates, it's wrong, rather than missing, which shows once the dates are left.
+    act(() => screen.getByLabelText('Date 5').focus())
+    act(() => screen.getByLabelText('Questions ou détails').focus())
+    expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
@@ -1606,7 +1635,12 @@ describe('Creating an application', () => {
       mockFetch({ ...LOGGED_IN, ...ARTISTS })
       const { unmount } = renderAt(path)
 
-      expect(await screen.findByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('')
+      const owner = await screen.findByRole('combobox', { name: 'Artiste ou collectif' })
+      expect(owner).toHaveValue('')
+      // Left without one, it's missing, which only shows once the form is sent.
+      act(() => owner.focus())
+      act(() => screen.getByLabelText('Date 1').focus())
+      expect(screen.queryByText("Choisissez l'artiste ou le collectif.")).not.toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '2026-12-10' } })
       fireEvent.click(screen.getByRole('button', { name: 'créer la candidature' }))
       expect(screen.getByText("Choisissez l'artiste ou le collectif.")).toBeInTheDocument()

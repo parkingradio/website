@@ -7,6 +7,7 @@ import {
   checkSession,
   checkSet,
   durationOf,
+  emptySessionFields,
   listedSet,
   listedSetFields,
   minutesOf,
@@ -356,6 +357,22 @@ describe('checkSession', () => {
     expect(typeName('takeover', { name: 'Saut de Clôture' })).toBe('SAUT DE CLÔTURE TAKEOVER')
     expect(typeName('takeover', null)).toBeNull()
     expect(typeName('other', null)).toBeNull()
+  })
+
+  it('tells the fields whose errors say they are missing, which are empty, from those whose values are wrong', () => {
+    // The fields with errors, and those of them that are empty, whose errors say that they're missing.
+    const withErrors = (form: SessionFormValues) => {
+      const empty = emptySessionFields(form)
+      const fields = Object.keys(checkSession(form).errors ?? {}) as (keyof SessionFormValues)[]
+      return { fields, empty: fields.filter((field) => empty[field]) }
+    }
+    expect(withErrors(EMPTY_SESSION_FORM)).toEqual({ fields: ['day', 'start', 'endDay', 'end', 'type'], empty: ['day', 'start', 'endDay', 'end', 'type'] })
+    expect(withErrors({ ...FORM, takeover: null })).toEqual({ fields: ['takeover'], empty: ['takeover'] })
+    expect(withErrors({ ...FORM, type: 'other', name: ' \n ' })).toEqual({ fields: ['name'], empty: ['name'] })
+    expect(withErrors({ ...FORM, undated: true })).toEqual({ fields: ['duration'], empty: ['duration'] })
+    expect(withErrors({ ...FORM, undated: true, duration: { hours: '0', minutes: '' } })).toEqual({ fields: ['duration'], empty: [] })
+    expect(withErrors({ ...FORM, endDay: '2026-11-14' })).toEqual({ fields: ['end'], empty: [] })
+    expect(withErrors({ ...FORM, day: '20260-11-14' })).toEqual({ fields: ['day'], empty: [] })
   })
 
   it("shows a session whose date isn't known by its duration", () => {

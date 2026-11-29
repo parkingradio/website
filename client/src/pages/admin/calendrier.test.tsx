@@ -631,6 +631,12 @@ describe('Calendrier', () => {
       fireEvent.click(addButton('2026-11-25'))
       const form = newSession()!
 
+      // Leaving its fields empty says nothing: what's missing only shows once it's sent.
+      act(() => timeParts(timeField('Début'))[0].focus())
+      act(() => timeParts(timeField('Fin'))[0].focus())
+      act(() => within(form).getByRole('radio', { name: 'Guest mixes' }).focus())
+      act(() => within(form).getByRole('button', { name: 'créer' }).focus())
+      expect(form.querySelectorAll('.admin-field-error')).toHaveLength(0)
       create()
       expect(within(form).getByText("Indiquez l'heure de début.")).toBeInTheDocument()
       expect(within(form).getByText("Indiquez l'heure de fin.")).toBeInTheDocument()
@@ -670,26 +676,25 @@ describe('Calendrier', () => {
       const form = newSession()!
 
       // Going from a time's hour to its minute isn't leaving it.
-      act(() => timeParts(timeField('Début'))[0].focus())
-      act(() => timeParts(timeField('Début'))[1].focus())
-      expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
-      act(() => timeParts(timeField('Fin'))[0].focus())
-      expect(within(form).getByText("Indiquez l'heure de début.")).toBeInTheDocument()
-
       time('Début', '21:00')
+      time('Fin', '21:00')
+      expect(within(form).queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
+      act(() => timeParts(timeField('Début'))[0].focus())
+      expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
+
       time('Fin', '23:00')
       expect(shownTime(timeField('Début'))).toBe('21 h 00')
       expect(within(form).getByText('Dure 2 h.')).toBeInTheDocument()
-      // Emptying only the start's minute leaves its hour, but no time.
+      // Emptying only the start's minute leaves its hour, but no time, which is missing, as it would be once sent.
       const [, minute] = timeParts(timeField('Début'))
       act(() => minute.focus())
       fireEvent.keyDown(minute, { key: 'Backspace' })
       expect(shownTime(timeField('Début'))).toBe('21 h ––')
       expect(within(form).queryByText(/^Dure/)).not.toBeInTheDocument()
-      expect(within(form).getByText("Indiquez l'heure de début.")).toBeInTheDocument()
+      act(() => timeParts(timeField('Fin'))[0].focus())
+      expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
       // The same time again.
       time('Début', '21:00')
-      expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
       expect(within(form).getByText('Dure 2 h.')).toBeInTheDocument()
 
       // Enter in a time sends the form.

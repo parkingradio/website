@@ -15,6 +15,7 @@ import {
   checkSession,
   collectivesApplications,
   durationOf,
+  emptySessionFields,
   pickedApplication,
   pickedSlot,
   sessionTimes,
@@ -39,8 +40,8 @@ import type { GroupProps, ImageChange } from './profile-fields'
 
 // A form for a session and its flyer, to add a session, with the sets listed to be added with it, or change one, but not
 // its sets. Like the artist form (see artist-form.tsx), each field is checked as the server checks it (see
-// `checkSession`), and says what's wrong once it's been left, or once the form is sent, and the server's error is shown
-// if it refuses the session anyway.
+// `checkSession`), and says what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is
+// shown if it refuses the session anyway.
 
 export type SessionFormProps = {
   // What the form starts with: a session's, to change it, or what a new one starts with.
@@ -99,7 +100,7 @@ export function SessionForm({
   const [openSet, setOpenSet] = useState<OpenListedSet | null>(null)
   // The collective whose artists the listed sets' forms offer first, for a takeover.
   const takeover = (form.type === 'takeover' && collectives?.find((collective) => collective.id === form.takeover?.id)) || null
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, () => {
+  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, emptySessionFields(form), () => {
     // There are fields, since there are no errors by then.
     return onSubmit(checked.fields!, flyer ?? (removeFlyer ? 'remove' : null), sets ?? [])
   })

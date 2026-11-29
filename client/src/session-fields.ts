@@ -333,6 +333,22 @@ export function checkSession(
   }
 }
 
+// Whether each field of a session's form, `form`, that can be empty has nothing in it, which is when its error, if any,
+// says that it's missing (see `useCheckedForm` in pages/admin/checked-form.ts).
+export function emptySessionFields(form: SessionFormValues): Partial<Record<keyof SessionFormValues, boolean>> {
+  return {
+    day: !form.day,
+    start: !form.start,
+    endDay: !form.endDay,
+    end: !form.end,
+    duration: minutesOf(form.duration) === null,
+    type: form.type === null,
+    takeover: form.takeover === null,
+    name: !form.name.trim(),
+    description: !form.description.trim(),
+  }
+}
+
 // Sets.
 
 // A set as the form has it: its performers as they're shown, its duration, empty while it isn't known, and the rest as
