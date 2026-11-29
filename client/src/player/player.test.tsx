@@ -735,6 +735,8 @@ describe("the radio's picture", () => {
   // The bar's button, which pauses the radio while it plays.
   const playButton = () => within(screen.getByRole('region', { name: 'lecteur' })).getAllByRole('button')[0]
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
+  // Whether the stream is silent.
+  const silent = () => audio()!.muted || audio()!.volume === 0
 
   beforeEach(() => {
     FakePlayer.players = []
@@ -771,7 +773,7 @@ describe("the radio's picture", () => {
     expect(Number(at)).toBeLessThan(70)
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     // Nothing turns it off but the radio being paused, or the page going away.
     expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "masquer l'image" })).not.toBeInTheDocument()
@@ -779,12 +781,12 @@ describe("the radio's picture", () => {
     // The video plays silently until it plays, then it's heard rather than the stream, which goes on.
     expect(player().volume).toBe(0)
     player().plays()
-    expect(audio()!.muted).toBe(true)
+    expect(silent()).toBe(true)
     expect(player().volume).toBe(100)
     expect(playButton()).toHaveAccessibleName('pause')
 
     await leaveHome()
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     expect(playButton()).toHaveAccessibleName('pause')
   })
 
@@ -794,7 +796,7 @@ describe("the radio's picture", () => {
     fireEvent.click(playButton())
     expect(player().destroyed).toBe(true)
     expect(screen.getByRole('button', { name: "voir l'image" })).toBeInTheDocument()
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
   })
 
   it('stops the radio when its video is paused otherwise, e.g. by a click on YouTube’s player', async () => {
@@ -805,13 +807,35 @@ describe("the radio's picture", () => {
     expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
   })
 
-  it('sets the volume of the video, which the stream keeps', async () => {
+  it('sets the volume of the video, which the stream takes once it’s heard again', async () => {
     await home()
     await heard()
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0.3' } })
     expect(player().volume).toBe(30)
+    expect(silent()).toBe(true)
+    await leaveHome()
     expect(audio()!.volume).toBe(0.3)
+    expect(audio()!.muted).toBe(false)
+  })
+
+  it('silences the stream at volume 0 while the video is heard, or by muting it where the volume a page sets is ignored', async () => {
+    await home()
+    await heard()
+    expect(audio()!.volume).toBe(0)
+    expect(audio()!.muted).toBe(false)
+    await leaveHome()
+    expect(audio()!.volume).toBe(1)
+    cleanup()
+
+    // As on iOS.
+    FakePlayer.players = []
+    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1)
+    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => {})
+    await home()
+    await heard()
     expect(audio()!.muted).toBe(true)
+    await leaveHome()
+    expect(audio()!.muted).toBe(false)
   })
 
   it('cuts to the next set’s video when it goes on air', async () => {
@@ -825,7 +849,7 @@ describe("the radio's picture", () => {
     expect(FakePlayer.players).toHaveLength(1)
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
     // The stream it cut to stays silent while the video is heard.
-    expect(audio()!.muted).toBe(true)
+    expect(silent()).toBe(true)
   })
 
   it('keeps the radio playing while the video is heard, though its stream stops working, and gets it again once the picture is off', async () => {
@@ -841,7 +865,7 @@ describe("the radio's picture", () => {
     mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
     await leaveHome()
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     expect(playButton()).toHaveAccessibleName('pause')
   })
 
@@ -855,9 +879,9 @@ describe("the radio's picture", () => {
 
     showPicture()
     await waitFor(() => expect(player()?.calls).toHaveLength(1))
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     player().plays()
-    expect(audio()!.muted).toBe(true)
+    expect(silent()).toBe(true)
     expect(play).toHaveBeenCalledTimes(plays)
     expect(seekedTo).toBeNull()
     expect(bar()).not.toHaveClass('loading')
@@ -876,7 +900,7 @@ describe("the radio's picture", () => {
     const plays = play.mock.calls.length
     fire('error')
     await waitFor(() => expect(play).toHaveBeenCalledTimes(plays + 1))
-    expect(audio()!.muted).toBe(true)
+    expect(silent()).toBe(true)
     expect(bar()).not.toHaveClass('loading')
     fire('waiting')
     expect(bar()).not.toHaveClass('loading')
@@ -905,7 +929,7 @@ describe("the radio's picture", () => {
 
     await stream.answer(setStream(CYAN_FILMED)[`/api/radio/sets/${CYAN_FILMED.id}/stream`])
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-    expect(audio()!.muted).toBe(true)
+    expect(silent()).toBe(true)
     expect(bar()).not.toHaveClass('loading')
   })
 
@@ -920,7 +944,7 @@ describe("the radio's picture", () => {
     fire('ended')
     expect(bar()).not.toHaveClass('loading')
     player().report(PlayerState.ENDED)
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     expect(play).toHaveBeenCalledTimes(plays)
     expect(playButton()).toHaveAccessibleName('pause')
     expect(bar()).toHaveClass('loading')
@@ -947,6 +971,31 @@ describe("the radio's picture", () => {
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await act(() => vi.advanceTimersByTimeAsync(10 * 1000))
     await waitFor(() => expect(player()?.calls.at(-1)).toMatch(/^load cyan-video1 at /))
+  })
+
+  it('comes back once the home page is shown again while the radio still plays, where the radio is, but not once it’s paused', async () => {
+    await home()
+    await heard()
+    await leaveHome()
+    expect(playButton()).toHaveAccessibleName('pause')
+
+    // Back home, it plays again, by itself, from where the radio is.
+    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+    await waitFor(() => expect(FakePlayer.players).toHaveLength(2))
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load aurore-vid1 at /))
+    expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
+    expect(silent()).toBe(false)
+    player().plays()
+    expect(silent()).toBe(true)
+
+    // Paused meanwhile, it stays off.
+    await leaveHome()
+    fireEvent.click(playButton())
+    fireEvent.click(playButton())
+    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(FakePlayer.players).toHaveLength(2)
   })
 
   it('has the silent stream follow the video’s sound, so that it picks up from the same point once it’s heard again', async () => {
@@ -982,7 +1031,7 @@ describe("the radio's picture", () => {
     seekedTo = null
     await leaveHome()
     expect(audio()!.playbackRate).toBe(1)
-    expect(audio()!.muted).toBe(false)
+    expect(silent()).toBe(false)
     expect(seekedTo).toBeNull()
     expect(playButton()).toHaveAccessibleName('pause')
   })

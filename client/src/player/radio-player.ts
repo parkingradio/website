@@ -57,9 +57,9 @@ export type PlayerState = {
   // Whether what's playing is waiting for its sound to arrive.
   loading: boolean
   volume: Volume
-  // Whether the radio's picture is on, which it only is while the radio plays, or is about to, and whether the radio is
-  // heard from it rather than from its stream, which then plays silently (see "Sound and picture" in
-  // docs/design/client/player.md).
+  // Whether the radio's picture is on, which it only is while the radio plays, or is about to, also while no page shows
+  // it, until one does again, and whether the radio is heard from it rather than from its stream, which then plays
+  // silently (see "Sound and picture" in docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
 }
@@ -98,6 +98,8 @@ export class RadioPlayer {
   private readonly pendingStreams = new Map<string, Promise<Stream | null>>()
 
   private readonly audio: HTMLAudioElement
+  // Whether the browser honours the volume a page sets, which iOS doesn't (see `applyVolume`).
+  private readonly volumeWorks: boolean
   // The system's media controls (e.g. media keys, AirPods, the lock screen), where the browser has them, and the artist
   // they show.
   private readonly mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
@@ -112,6 +114,9 @@ export class RadioPlayer {
   constructor(audio: HTMLAudioElement = new Audio()) {
     this.audio = audio
     audio.preload = 'none'
+    // iOS leaves the volume at 1, whatever the page sets.
+    audio.volume = 0.5
+    this.volumeWorks = audio.volume === 0.5
     audio.addEventListener('playing', () => {
       this.retries = 0
       this.streamWaits(false)
@@ -185,12 +190,18 @@ export class RadioPlayer {
 
   /**
    * Shows the radio's picture through `source`, a YouTube player a page shows, until the returned handle's `detach` is
-   * called, e.g. when the page goes away, which turns the picture off. The source tells the player what happens to the
+   * called, e.g. when the page goes away: the radio is then heard from its stream, and the picture stays on, to be shown
+   * by the next source attached, if the radio still plays by then. The source tells the player what happens to the
    * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source
     const attached = () => this.pictureSource === source
+    // Once the page has connected the source to what it shows.
+    queueMicrotask(() => {
+      const { picture, playing } = this.state
+      if (attached() && picture && playing && !this.ended) source.show(playing, this.state.volume)
+    })
     return {
       heard: (heard) => {
         if (!attached() || !this.state.picture || heard === this.state.pictureHeard) return
@@ -206,8 +217,10 @@ export class RadioPlayer {
       },
       detach: () => {
         if (!attached()) return
-        this.pictureOff()
+        // Its video stops before the stream is heard again.
+        source.hide()
         this.pictureSource = null
+        if (this.state.pictureHeard) this.pictureNotHeard()
       },
     }
   }
@@ -310,10 +323,13 @@ export class RadioPlayer {
     saveVolume(volume)
   }
 
-  // The stream is silent while the radio is heard from its picture.
+  // The stream is silent while the radio is heard from its picture: at volume 0, where the browser honours it, rather
+  // than muted, since a browser may stop rendering a muted element's sound (as Safari seems to), which then takes a
+  // moment to be heard again once unmuted.
   private applyVolume() {
-    this.audio.volume = this.state.volume.level
-    this.audio.muted = isSilent(this.state.volume) || this.state.pictureHeard
+    const { volume, pictureHeard } = this.state
+    this.audio.volume = pictureHeard && this.volumeWorks ? 0 : volume.level
+    this.audio.muted = isSilent(volume) || (pictureHeard && !this.volumeWorks)
   }
 
   // Asks the server what's on air, and plays what it says (see `follow`), then asks again later (see `askLater`).

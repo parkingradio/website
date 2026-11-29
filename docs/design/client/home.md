@@ -40,7 +40,7 @@ What the box shows:
   set's cover again, in place of the player, until the video starts or the next set does.
 
 Clicking the cover turns the picture on, and also plays the radio if it's stopped, from the video. Nothing turns it off
-on its own: it goes off with the radio, or with the page, as below. Then:
+on its own: it goes off with the radio, as below. Then:
 
 - The video joins the radio where it's at, and its sound comes up as the radio's sound from SoundCloud goes silent,
   once the video plays: until then, it plays silently, so that both are never heard at once.
@@ -53,8 +53,9 @@ on its own: it goes off with the radio, or with the page, as below. Then:
 - When another set goes on air, the picture cuts to its video, with its sound, where the radio is.
 - The video is kept where the radio is: when it plays more than 2 seconds away, e.g. once it has waited for the network,
   it's put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
-- Leaving the page turns the picture off, and the radio goes on from SoundCloud, from where the video's sound was (see
-  [Player](player.md#sound-and-picture)).
+- Leaving the page has the radio go on from SoundCloud, from where the video's sound was (see
+  [Player](player.md#sound-and-picture)), but the picture stays on: coming back to the page while the radio still plays
+  shows the video again, by itself, where the radio is, as if it had never stopped, or has it wait (see below).
 
 When the video can't play with its sound, the radio is heard from SoundCloud meanwhile, and the picture waits: the box
 shows YouTube's player, with the video ready at the radio's position and YouTube's own play button, and under the box,

@@ -87,10 +87,14 @@ function standInMedia() {
   media.load = () => {}
 }
 
-// Whether the stream the player plays is silent.
-const streamMuted = (page: Page) => () => page.evaluate(() => (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)?.muted)
+// Whether the stream the player plays is silent: at volume 0, or muted.
+const streamSilent = (page: Page) => () =>
+  page.evaluate(() => {
+    const audio = (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)
+    return audio && (audio.muted || audio.volume === 0)
+  })
 
-test('the radio is heard from the picture’s video, where the radio is, while it’s on, and from its stream once the page goes away', async ({ page, hasDrawer }) => {
+test('the radio is heard from the picture’s video, where the radio is, while it’s on, and from its stream while the page is away', async ({ page, hasDrawer }) => {
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(standInMedia)
   await page.route(isOnAirRequest, (route) =>
@@ -111,17 +115,24 @@ test('the radio is heard from the picture’s video, where the radio is, while i
   // The radio plays from its stream until the video does.
   const bar = page.getByRole('region', { name: 'lecteur' })
   await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
-  await expect.poll(streamMuted(page)).toBe(false)
+  await expect.poll(streamSilent(page)).toBe(false)
 
   // Silent until it plays, then at the radio's volume.
   await expect(picture).toHaveAttribute('data-volume', '0')
   await page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())
-  await expect.poll(streamMuted(page)).toBe(true)
+  await expect.poll(streamSilent(page)).toBe(true)
   await expect(picture).toHaveAttribute('data-volume', '100')
 
   if (hasDrawer) await page.getByRole('button', { name: 'menu' }).click()
   await page.locator('#nav-links').getByRole('link', { name: 'contribuer', exact: true }).click()
   await expect(picture).toHaveCount(0)
-  await expect.poll(streamMuted(page)).toBe(false)
+  await expect.poll(streamSilent(page)).toBe(false)
   await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
+
+  // Back home, the picture comes back by itself, while the radio still plays.
+  if (hasDrawer) await page.getByRole('button', { name: 'menu' }).click()
+  await page.locator('#nav-links').getByRole('link', { name: 'parking.radio', exact: true }).click()
+  await expect(picture).toHaveAttribute('data-video', VIDEO)
+  await page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())
+  await expect.poll(streamSilent(page)).toBe(true)
 })
