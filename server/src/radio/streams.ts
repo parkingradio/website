@@ -1,7 +1,6 @@
 import type { HlsStream, SoundCloudClient } from './soundcloud.js'
 
-// Where to stream tracks from, which both rotations hand out: the playlist's (see routes.ts) and the rotation of sets'
-// (see rotation-routes.ts).
+// Where to stream the tracks of the rotation's sets from (see rotation-routes.ts).
 
 // A track's stream URL is shared by the listeners who start it around the same time, which in a radio is
 // most of them. A URL's playlist has to be loaded before it expires, about 2 minutes later than the

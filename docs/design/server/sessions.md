@@ -35,7 +35,7 @@ A session, as the endpoints below return it, also has:
 | Field | Type | |
 |---|---|---|
 | `id` | string | |
-| `title` | string | What the session is called: its `name`, or else the name its type gives it, e.g. `"HAUTE RIVE TAKEOVER"`, like the event of a track's title (see [The playlist](radio.md#the-playlist)). Never empty: see [Types and names](#types-and-names) |
+| `title` | string | What the session is called: its `name`, or else the name its type gives it, e.g. `"HAUTE RIVE TAKEOVER"`. Never empty: see [Types and names](#types-and-names) |
 | `end` | string or null | When the session ends: its `start` plus its `durationMinutes`, or null when it has no `start` |
 | `effectiveDescription` | string | The session's description: its `description`, or else the one its type gives it, or `""` when neither has one: see [Descriptions](#descriptions) |
 | `hasFlyer` | boolean | Whether the session has a flyer: see [Flyers](#flyers) |

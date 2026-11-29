@@ -556,148 +556,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/radio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What's on the radio's playlist, which it plays for now, and what comes next */
-        get: operations["get_playlist_on_air"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/radio/tracks/{id}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where to stream a track of the rotation from */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RadioStream"];
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/radio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The playlist the radio's rotation is read from */
-        get: operations["get_radio_playlist"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/radio/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** What the radio would read from a playlist */
-        post: operations["preview_playlist"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/radio/playlist": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Chooses the playlist the rotation is read from */
-        post: operations["choose_playlist"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/radio/credentials": {
         parameters: {
             query?: never;
@@ -705,7 +563,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The SoundCloud app the radio reads playlists through, and why the last read of its playlist failed, if it did */
+        /** The SoundCloud app the server reads SoundCloud through */
         get: operations["get_soundcloud_app"];
         /** Entering the credentials of the SoundCloud app */
         put: {
@@ -4301,15 +4159,6 @@ export interface components {
                 updatedAt: string;
             } | null;
         };
-        ChosenPlaylist: {
-            url: string;
-            title: string;
-            chosenBy: string;
-            /** Format: date-time */
-            chosenAt: string;
-            playlist: components["schemas"]["RadioPlaylist"] | null;
-            error: string | null;
-        };
         Collective: {
             id: string;
             /** Format: date-time */
@@ -4334,7 +4183,6 @@ export interface components {
             environment: string;
             features: {
                 "evenements-publics"?: boolean;
-                "rotation-de-sets"?: boolean;
             };
         };
         ConflictError: {
@@ -4422,7 +4270,7 @@ export interface components {
             updatedAt: string | null;
         };
         /** @enum {string} */
-        FeatureId: "evenements-publics" | "rotation-de-sets";
+        FeatureId: "evenements-publics";
         /** @enum {string} */
         GenreId: "house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber";
         IcsSubscriptionToken: {
@@ -4430,13 +4278,6 @@ export interface components {
             ok: true;
             /** @description The token of the links of the admin's calendars */
             token: string;
-        };
-        LeftOutTrack: {
-            /** @constant */
-            kind: "left-out";
-            track: components["schemas"]["RadioTrack"];
-            /** @enum {string} */
-            reason: "preview" | "blocked" | "not-streamable";
         };
         LoggedIn: {
             /** @constant */
@@ -4575,14 +4416,6 @@ export interface components {
                 1280: string;
             } | null;
         };
-        Radio: {
-            current: {
-                track: components["schemas"]["RadioTrack"];
-                /** Format: date-time */
-                startedAt: string;
-            };
-            upcoming: components["schemas"]["RadioTrack"][];
-        };
         RadioCredentials: {
             /** @constant */
             ok: true;
@@ -4591,21 +4424,8 @@ export interface components {
                 updatedBy: string;
                 /** Format: date-time */
                 updatedAt: string;
-                /** @description Why the radio's last read of its playlist failed, or null */
-                error: string | null;
             } | null;
         };
-        RadioPlaylist: {
-            url: string;
-            title: string;
-            private: boolean;
-            account: {
-                name: string;
-                url: string;
-            };
-            tracks: components["schemas"]["RadioPlaylistTrack"][];
-        };
-        RadioPlaylistTrack: components["schemas"]["RotationTrack"] | components["schemas"]["LeftOutTrack"] | components["schemas"]["UnexpectedTrack"];
         RadioRotation: {
             /** @constant */
             ok: true;
@@ -4619,18 +4439,6 @@ export interface components {
             } | null;
             /** @description In order, from the play head: the set on air, or, off air, where the radio comes back on air */
             sets: components["schemas"]["RotationSet"][];
-        };
-        RadioStream: {
-            url: string;
-            /** Format: date-time */
-            expiresAt: string;
-        };
-        RadioTrack: {
-            id: string;
-            artist: string;
-            event: string | null;
-            date: string | null;
-            durationMs: number;
         };
         RaEvent: {
             id: string;
@@ -4767,11 +4575,6 @@ export interface components {
         };
         /** @enum {string} */
         RotationSkipReason: "cancelled" | "no-soundcloud-track" | "no-youtube-video" | "not-announced" | "unread" | "missing" | "unexpected" | "preview" | "blocked" | "not-streamable";
-        RotationTrack: {
-            /** @constant */
-            kind: "rotation";
-            track: components["schemas"]["RadioTrack"];
-        };
         SentPerformer: {
             id: string;
         };
@@ -4890,11 +4693,6 @@ export interface components {
             start: string;
             end: string;
         };
-        UnexpectedTrack: {
-            /** @constant */
-            kind: "unexpected";
-            title: string;
-        };
         Video: {
             video: {
                 /** @description The video's id on YouTube */
@@ -4979,280 +4777,6 @@ export interface operations {
             };
             /** @description Default Response */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    get_playlist_on_air: {
-        parameters: {
-            query?: {
-                upcoming?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Radio"];
-                };
-            };
-            /** @description Default Response */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    get_radio_playlist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        credentialsEntered: boolean;
-                        current: components["schemas"]["ChosenPlaylist"] | null;
-                    };
-                };
-            };
-            /** @description Default Response */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    preview_playlist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    link: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        playlist: components["schemas"]["RadioPlaylist"];
-                    };
-                };
-            };
-            /** @description Default Response */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    choose_playlist: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    link: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Default Response */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

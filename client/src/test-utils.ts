@@ -57,6 +57,10 @@ export const ON_AIR_SET: Schema<'OnAirSet'> = {
   session: { id: 'session', title: 'GUEST MIXES', start: '2026-10-23T23:00:00.000Z', takeover: null },
 }
 
+// What `GET /api/on-air` answers while the radio is off air, which `mockFetch` answers the player with, unless it's given
+// another answer.
+export const OFF_AIR = { ok: true, current: null, upcoming: [] }
+
 // The configuration once it's been fetched, as `CONFIG` with these feature flags, e.g. to render a page with a flag on.
 export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: { ...CONFIG, features } })
 
@@ -96,8 +100,7 @@ export const UNAUTHORIZED: Body = { ok: false, error: 'Unauthorized' }
 export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
   const all: Record<string, Body | Promise<Body>> = {
     '/api/config': CONFIG,
-    '/api/radio?upcoming=0': { ok: false, error: 'No playlist has been chosen for the radio yet' },
-    '/api/on-air?upcoming=0': { ok: true, current: null, upcoming: [] },
+    '/api/on-air?upcoming=0': OFF_AIR,
     ...bodies,
   }
   vi.stubGlobal(

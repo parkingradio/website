@@ -4,7 +4,6 @@ import { AdminLayout } from './layout'
 import { Admins } from './admins'
 import { Calendrier } from './calendrier'
 import { Rotation } from './rotation'
-import { RotationLegacy } from './rotation-legacy'
 import { Direct } from './direct'
 import { ApplicationPage, ApplicationsPage, NewApplicationPage } from './applications'
 import { ArtistPage, ArtistsPage, NewArtistPage } from './artists'
@@ -22,7 +21,6 @@ const pages = {
   Admins,
   Calendrier,
   Rotation,
-  RotationLegacy,
   Direct,
   ApplicationsPage,
   NewApplicationPage,

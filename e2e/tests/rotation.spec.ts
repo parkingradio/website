@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, logIn, NARROW, scrollsSideways, withFeature } from './fixtures.ts'
+import { test, expect, adminMenu, logIn, NARROW, scrollsSideways } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one, so every test that reads it or saves it is
@@ -43,7 +43,7 @@ const progress = (row: Locator) => row.getByRole('progressbar', { name: 'Avancem
 // The rows of the sets, without the days between them.
 const shownSets = (page: Page) => page.locator('.rotation-sets > li[data-set]')
 
-test('Rotation radio lists the sets from the one on air, with why the skipped one is skipped, and the legacy page is next to it in the menu', async ({ page }) => {
+test('Rotation radio lists the sets from the one on air, with why the skipped one is skipped', async ({ page }) => {
   await logIn(page, { at: '/admin/rotation' })
   await expect(page.getByRole('heading', { level: 1, name: 'Rotation radio' })).toBeVisible()
 
@@ -58,10 +58,6 @@ test('Rotation radio lists the sets from the one on air, with why the skipped on
   await expect(kwame).toHaveClass('rotation-set-skipped')
   await expect(kwame.getByRole('link', { name: 'Kwame Asante' })).toHaveAttribute('href', /^\/admin\/artistes\//)
   await expect(kwame.getByRole('link', { name: /^ONDE COMMUNE TAKEOVER, / })).toHaveAttribute('href', /^\/admin\/sessions\//)
-
-  await adminMenu(page).getByRole('link', { name: 'rotation radio (legacy)' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Rotation radio (legacy)' })).toBeVisible()
-  await expect(page).toHaveURL('/admin/rotation-legacy')
 })
 
 // How far apart what's laid out side by side, or one under the other, can be found, in pixels, for rounding.
@@ -372,8 +368,8 @@ test('another set, dragged first, goes on air right away once the rotation is sa
   }
 })
 
-// The player, with the `rotation-de-sets` flag on, plays the rotation of sets. The stand-in for SoundCloud gives no
-// streams, so it can't play any of it: these tests check what it shows, and what it asks for.
+// The player plays the rotation of sets. The stand-in for SoundCloud gives no streams, so it can't play any of it: these
+// tests check what it shows, and what it asks for.
 
 // Who played a set, as the player names them (see docs/design/client/player.md).
 const artistOf = (set: { performers: { name: string }[]; session: { title: string } }) =>
@@ -394,8 +390,7 @@ const publicOnAir = (page: Page) => async () =>
 // Where the player asks to stream a set from.
 const streamOf = (url: URL | string) => /^\/api\/radio\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
 
-test('with the rotation of sets, the player and the banner show the set on air, and playing it asks for its stream', async ({ page }, testInfo) => {
-  await withFeature(page, 'rotation-de-sets')
+test('the player and the banner show the set on air, and playing it asks for its stream', async ({ page }, testInfo) => {
   // What the page itself was told, since the set on air moves along with time, and the desktop project's tests change it.
   const answered = page.waitForResponse((response) => isOnAirRequest(response.url()))
   // It asks for the stream of the set on air as soon as it knows of it, so that playing it doesn't wait for the server.
@@ -425,7 +420,7 @@ test('with the rotation of sets, the player and the banner show the set on air, 
   await expect(bar.getByRole('button', { name: 'écouter la radio en ondes' })).toBeVisible()
 })
 
-test('with the rotation of sets, a page that is open gets what goes on air within 30 seconds', async ({ page }, testInfo) => {
+test('a page that is open gets what goes on air within 30 seconds', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'there is only one rotation, which the mobile project reads meanwhile')
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
@@ -435,7 +430,6 @@ test('with the rotation of sets, a page that is open gets what goes on air withi
   try {
     // What the server says is on air can be a few seconds behind changes, e.g. those of the tests before this one.
     await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[0].id)
-    await withFeature(page, 'rotation-de-sets')
     await page.clock.install()
     await page.goto('/')
     const pill = page.locator('nav').getByRole('button', { name: /^en ondes · / })

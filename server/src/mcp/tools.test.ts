@@ -33,7 +33,7 @@ describe('the tools of the API', () => {
     const { tools } = await apiTools()
     expect(tools.map(({ name }) => name).sort()).toEqual(
       [
-        ...['list_ra_events', 'get_playlist_on_air', 'get_radio_playlist', 'preview_playlist', 'choose_playlist', 'get_soundcloud_app'],
+        ...['list_ra_events', 'get_soundcloud_app'],
         ...['get_on_air', 'get_rotation', 'update_rotation_sets', 'list_rotation_candidates', 'get_rotation_candidate'],
         'get_youtube_credentials',
         'get_youtube_live',
@@ -53,7 +53,7 @@ describe('the tools of the API', () => {
   it('only read when their endpoint does, and are destructive otherwise', async () => {
     const { tools } = await apiTools()
     const reading = tools.filter(({ readOnly }) => readOnly).map(({ name }) => name)
-    expect(reading.filter((name) => !/^(list|get)_/.test(name))).toEqual(['preview_playlist', 'refresh_calendar_feeds'])
+    expect(reading.filter((name) => !/^(list|get)_/.test(name))).toEqual(['refresh_calendar_feeds'])
     expect(tools.filter(({ readOnly }) => !readOnly).every(({ name }) => !/^(list|get)_/.test(name))).toBe(true)
   })
 
@@ -68,7 +68,7 @@ describe('the tools of the API', () => {
     }
     const areas = Object.fromEntries(tools.map(({ name, description }) => [name, /area `([\w-]+)`/.exec(description)![1]]))
     expect(areas).toMatchObject({
-      ...{ get_on_air: 'radio', get_playlist_on_air: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
+      ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
       ...{ list_events: 'events', get_public_artist: 'artists', get_public_collective: 'collectives', list_calendar_feeds: 'calendar', refresh_calendar_feeds: 'calendar' },
       get_calendar: 'calendar',
     })
@@ -216,7 +216,7 @@ describe('rules', () => {
 
   it("give the rotation of sets: which sets, why they're skipped, what's on air, and reading their tracks", async () => {
     const { radio, sessions } = await loadRules()
-    for (const heading of ['## The rotation of sets', '### Which sets', '### On air', '### Reading the tracks', '## The playlist']) expect(radio).toContain(heading)
+    for (const heading of ['## The rotation of sets', '### Which sets', '### On air', '### Reading the tracks', '## The SoundCloud app']) expect(radio).toContain(heading)
     expect(radio).toContain('`not-announced`')
     expect(radio).toContain("What's public, in Events (read_documentation, area `events`)")
     expect(radio).not.toContain('## `')

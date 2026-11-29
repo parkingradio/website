@@ -1,4 +1,4 @@
-// Tracks are streamed as HLS playlists on SoundCloud's CDN (see `GET /api/radio/tracks/:id/stream`). Safari, and recent
+// Sets are streamed as HLS playlists on SoundCloud's CDN (see `GET /api/radio/sets/:id/stream`). Safari, and recent
 // versions of Chrome, play HLS themselves. Other browsers, like Firefox, go through hls.js, which is only loaded for them.
 
 // The light build is enough: it leaves out subtitles, alternate audio tracks and DRM, which the streams don't use.

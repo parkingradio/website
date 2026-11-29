@@ -55,7 +55,6 @@ describe('Admin pages', () => {
       ['sessions', '/admin/sessions'],
       ['artistes', '/admin/artistes'],
       ['rotation radio', '/admin/rotation'],
-      ['rotation radio (legacy)', '/admin/rotation-legacy'],
       ['en direct', '/admin/direct'],
       ['intégrations', '/admin/integrations'],
       ['admins', '/admin/admins'],

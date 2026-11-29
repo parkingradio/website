@@ -54,6 +54,6 @@ expect_status 400
 expect_body '^\{"ok":false,"error":"Invalid URL"\}$'
 
 # The server takes path parameters of up to 100 characters.
-request "${BASE_URL}/api/radio/tracks/$(head -c 101 /dev/zero | tr '\0' x)/stream"
+request "${BASE_URL}/api/radio/sets/$(head -c 101 /dev/zero | tr '\0' x)/stream"
 expect_status 414
 expect_body '^\{"ok":false,"error":"URL too long"\}$'

@@ -13,7 +13,7 @@ import type { YouTube } from './youtube.js'
 const VideoId = z.string().regex(YOUTUBE_VIDEO_ID).meta({ description: "The video's id on YouTube" })
 const VideoTitle = z.string().meta({ description: "The video's title on YouTube" })
 
-// What `GET /api/video` responds. Like `GET /api/radio`, it has no `ok`.
+// What `GET /api/video` responds. Like `GET /api/config`, it has no `ok`.
 const Video = z
   .object({
     video: z.object({ id: VideoId }).nullable(),

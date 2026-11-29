@@ -53,11 +53,6 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
     name: 'Événements publics',
     description: 'Les pages « Programmation » et « Synth Meetups » montrent les sessions annoncées plutôt que les événements de Resident Advisor.',
   },
-  'rotation-de-sets': {
-    name: 'Rotation de sets',
-    description:
-      "Le lecteur et la bannière de la page d'accueil jouent et montrent la rotation de sets de « Rotation radio », plutôt que la playlist de « Rotation radio (legacy) ». Le lecteur passe au set en ondes dès qu'il change.",
-  },
 }
 
 // What a calendar feed's events are, as Configuration names its kinds (see docs/design/client/admin/configuration.md).

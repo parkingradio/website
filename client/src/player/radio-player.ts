@@ -1,30 +1,46 @@
+import { api } from '../api/client'
+import type { Schema } from '../api/client'
 import { playStream, preloadHls, resumeStream } from './hls'
-import { positionAt, sameSet, untilEnd } from './radio'
+import { onAirSet, positionAt, sameSet, untilEnd } from './radio'
 import type { OnAir, RadioState } from './radio'
-import type { OnAirAnswer, RadioSource, Stream } from './sources'
 import { isSilent, loadVolume, saveVolume, toggledMute } from './volume'
 import type { Volume } from './volume'
 
-// While the radio is off air, the playlist is asked for again this often, so that it comes back on its own.
-const OFF_AIR_RETRY_MS = 60 * 1000
-// What's on air next is asked for a little after the track on air ends, so that the server has moved along by then.
+// What's on air next is asked for a little after the set on air ends, so that the server has moved along by then.
 const NEXT_TRACK_DELAY_MS = 1000
-// The rotation of sets is asked for this often, so that a change gets to the page within that time, but never sooner
-// than MIN_ASK_MS after the last answer, so that a browser whose clock is ahead doesn't ask again and again.
+// What's on air is asked for this often, so that a change gets to the page within that time, but never sooner than
+// MIN_ASK_MS after the last answer, so that a browser whose clock is ahead doesn't ask again and again.
 const ASK_EVERY_MS = 30 * 1000
 const MIN_ASK_MS = 10 * 1000
-// A stream's URL is only used while it has at least this long before it expires, since its playlist has to be loaded
-// by then (see `GET /api/radio/tracks/:id/stream` in docs/design/server/radio.md). It's longer than ASK_EVERY_MS, so
-// that the stream of the set on air of the rotation of sets, which is asked for with each answer, is always ready.
+// A stream's URL is only used while it has at least this long before it expires, since its HLS playlist has to be loaded
+// by then (see `GET /api/radio/sets/:id/stream` in docs/design/server/radio.md). It's longer than ASK_EVERY_MS, so that
+// the stream of the set on air, which is asked for with each answer, is always ready.
 const STREAM_MIN_REMAINING_MS = 60 * 1000
 // How many times in a row a stream that stops working is asked for again, e.g. because its URL expired, before the
 // player gives up and stops.
 const MAX_STREAM_RETRIES = 2
 
+// Where to stream a set from, until `expiresAt`.
+type Stream = Schema<'SetStream'>
+
+// What the server says is on air: a set, or null when the radio is off air. Not ok when it can't say.
+type OnAirAnswer = { ok: true; onAir: OnAir | null } | { ok: false }
+
+async function askOnAir(): Promise<OnAirAnswer> {
+  const result = await api.GET('/api/on-air', { params: { query: { upcoming: '0' } } })
+  return result.ok ? { ok: true, onAir: result.current && onAirSet(result.current) } : { ok: false }
+}
+
+// Null when it can't be had.
+async function askStream(id: string): Promise<Stream | null> {
+  const result = await api.GET('/api/radio/sets/{id}/stream', { params: { path: { id } } })
+  return result.ok ? result : null
+}
+
 export type PlayerState = {
   radio: RadioState
-  // What's playing, or null when nothing is. It can differ from what's on air: on the playlist, a track that's playing
-  // goes on until it ends, even if what's on air changed in the meantime (see docs/design/server/radio.md).
+  // What's playing, or null when nothing is. It can differ from what's on air for a moment, e.g. while the server hasn't
+  // moved along yet once the set that's playing ends.
   playing: OnAir | null
   // Whether what's playing is waiting for its sound to arrive.
   loading: boolean
@@ -32,8 +48,8 @@ export type PlayerState = {
 }
 
 /**
- * Plays the radio, "en ondes": what's on air, from where it's at, like every other listener, on the playlist or the
- * rotation of sets (see docs/design/client/player.md). It knows nothing of React: PlayerProvider (player.tsx) shows its
+ * Plays the radio, "en ondes": what's on air, from where it's at, like every other listener (see
+ * docs/design/client/player.md). It knows nothing of React: PlayerProvider (player.tsx) shows its
  * state, which it hands out through `subscribe` and `getState`, and calls its methods.
  */
 export class RadioPlayer {
@@ -51,10 +67,9 @@ export class RadioPlayer {
   private retries = 0
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
   private connected = false
-  private source: RadioSource | null = null
-  // On the rotation of sets: how many times the server was asked, so that only the last answer counts, when it last
-  // answered, whether it was due to be asked while the tab was hidden (see `askLater`), and the set whose stream ended
-  // while the server still said it was on air, if any, which isn't played again.
+  // How many times the server was asked, so that only the last answer counts, when it last answered, whether it was due
+  // to be asked while the tab was hidden (see `askLater`), and the set whose stream ended while the server still said it
+  // was on air, if any, which isn't played again.
   private asks = 0
   private answeredAt = -Infinity
   private due = false
@@ -99,10 +114,9 @@ export class RadioPlayer {
 
   getState = (): PlayerState => this.state
 
-  /** Starts following what's on air on `source`. Returns a function that stops following it, and stops playing. */
-  connect = (source: RadioSource): (() => void) => {
+  /** Starts following what's on air. Returns a function that stops following it, and stops playing. */
+  connect = (): (() => void) => {
     this.connected = true
-    this.source = source
     void this.loadRadio()
     preloadHls()
     document.addEventListener('visibilitychange', this.onVisible)
@@ -176,38 +190,18 @@ export class RadioPlayer {
     this.audio.muted = isSilent(this.state.volume)
   }
 
-  // Asks the server what's on air, and asks again when that set ends, or, on the rotation of sets, regularly. Resolves to
-  // what's on air on the playlist, or null when it's off air. On the rotation of sets, `follow` plays what it says, and it
-  // resolves to null.
-  private loadRadio = async (): Promise<OnAir | null> => {
+  // Asks the server what's on air, and plays what it says (see `follow`), then asks again later (see `askLater`).
+  private loadRadio = async () => {
     clearTimeout(this.refreshTimer)
     this.due = false
-    const source = this.source!
     const asked = ++this.asks
-    const answer = await source.onAir()
-    if (!this.connected) return null
-    if (source.follows) {
-      // An answer to an earlier request than the last one is out of date.
-      if (asked === this.asks) this.follow(answer)
-      return null
-    }
-    // Another request may have been answered in the meantime: only the last one keeps a timer.
-    clearTimeout(this.refreshTimer)
-    // The playlist is never off air when the server can say what's on air.
-    if (!answer.ok || !answer.onAir) {
-      this.update({ radio: { kind: 'off-air' } })
-      this.refreshTimer = setTimeout(this.loadRadio, OFF_AIR_RETRY_MS)
-      return null
-    }
-    const { onAir } = answer
-    this.update({ radio: { kind: 'on-air', onAir } })
-    void this.fetchStream(onAir.track.id)
-    this.refreshTimer = setTimeout(this.loadRadio, untilEnd(onAir, Date.now()) + NEXT_TRACK_DELAY_MS)
-    return onAir
+    const answer = await askOnAir()
+    // An answer to an earlier request than the last one is out of date.
+    if (this.connected && asked === this.asks) this.follow(answer)
   }
 
-  // On the rotation of sets, what's on air takes over right away: the radio, if it plays or is about to, cuts to it.
-  // When the server can't say, the radio goes on with what it last said until that set ends by the browser's clock.
+  // What's on air takes over right away: the radio, if it plays or is about to, cuts to it. When the server can't say,
+  // the radio goes on with what it last said until that set ends by the browser's clock.
   private follow(answer: OnAirAnswer) {
     const now = Date.now()
     this.answeredAt = now
@@ -238,9 +232,9 @@ export class RadioPlayer {
     this.playOnAir(onAir)
   }
 
-  // On the rotation of sets, asks the server what's on air every ASK_EVERY_MS, and shortly after the set on air ends, or
-  // `soon` (in milliseconds), but never sooner than MIN_ASK_MS after its last answer. While the tab is hidden and the
-  // radio doesn't play, it waits until the tab is shown again, or the radio is played.
+  // Asks the server what's on air every ASK_EVERY_MS, and shortly after the set on air ends, or `soon` (in milliseconds),
+  // but never sooner than MIN_ASK_MS after its last answer. While the tab is hidden and the radio doesn't play, it waits
+  // until the tab is shown again, or the radio is played.
   private askLater(soon = Infinity) {
     clearTimeout(this.refreshTimer)
     const now = Date.now()
@@ -254,13 +248,10 @@ export class RadioPlayer {
     }, delay)
   }
 
-  // Timers can be held back in a tab that's in the background, so coming back to it catches up. On the rotation of sets,
-  // a timer that's held back runs once the tab is shown, so only one that was due while it was hidden is caught up with.
+  // Timers can be held back in a tab that's in the background, and one that's held back runs once the tab is shown, so
+  // coming back to it only catches up with one that was due while it was hidden.
   private onVisible = () => {
-    if (document.visibilityState !== 'visible') return
-    const { radio } = this.state
-    const stale = this.source?.follows ? this.due : radio.kind !== 'on-air' || untilEnd(radio.onAir, Date.now()) === 0
-    if (stale) void this.loadRadio()
+    if (document.visibilityState === 'visible' && this.due) void this.loadRadio()
   }
 
   private readyStream(trackId: string): Stream | null {
@@ -275,7 +266,7 @@ export class RadioPlayer {
       const pending = this.pendingStreams.get(trackId)
       if (pending) return pending
     }
-    const request = this.source!.stream(trackId).then((stream) => {
+    const request = askStream(trackId).then((stream) => {
       // A fresh request may have been sent in the meantime: only the last one counts.
       if (this.pendingStreams.get(trackId) !== request) return stream
       this.pendingStreams.delete(trackId)
@@ -296,8 +287,8 @@ export class RadioPlayer {
     // What the page knows may be out of date, e.g. after the computer slept: the server is then asked again first.
     if (radio.kind === 'on-air' && untilEnd(radio.onAir, Date.now()) > 0) {
       const { onAir } = radio
-      // On the rotation of sets, the server is asked too when it was due to be while the tab was hidden: what it says
-      // then takes over (see `follow`).
+      // The server is asked too when it was due to be while the tab was hidden: what it says then takes over (see
+      // `follow`).
       if (this.due) void this.loadRadio()
       if (this.stopStream && sameSet(paused, onAir)) return this.resume(onAir)
       this.stopPlaying()
@@ -329,33 +320,12 @@ export class RadioPlayer {
     this.stopStream = null
   }
 
-  // Plays what's on air next, once the server says what it is. `ended` is the track that was playing, or paused, if any.
-  // On the rotation of sets, the server is asked as it would be anyway, and its answer plays it (see `follow`).
+  // Plays what's on air next, once the server says what it is: it's asked as it would be anyway, and its answer plays it
+  // (see `follow`). `ended` is the track that was playing, or paused, if any.
   private playNext(ended: OnAir | null) {
-    if (!this.source!.follows) return this.playWhatsOnAir(ended)
     this.ended = ended
     this.update({ loading: true })
     this.askLater(0)
-  }
-
-  // Asks the server what's on air on the playlist, then plays it. `ended` is the track that was playing, or paused, if
-  // any.
-  private playWhatsOnAir = (ended: OnAir | null) => {
-    const run = this.run
-    this.update({ loading: true })
-    void this.loadRadio().then((onAir) => {
-      if (run !== this.run) return
-      if (!onAir) return this.stop()
-      // The server may not have moved along yet, e.g. when the stream ended a little early: it's asked again once the
-      // track that just ended is over.
-      if (sameSet(onAir, ended)) {
-        setTimeout(() => {
-          if (run === this.run) this.playWhatsOnAir(ended)
-        }, untilEnd(onAir, Date.now()) + NEXT_TRACK_DELAY_MS)
-        return
-      }
-      this.playOnAir(onAir)
-    })
   }
 
   // Plays `onAir`'s track, once its stream is known.

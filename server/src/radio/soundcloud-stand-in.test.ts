@@ -3,10 +3,8 @@ import { soundCloudStandIn } from './soundcloud-stand-in.js'
 import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from './stand-in-tracks.js'
 
 describe('the stand-in for SoundCloud', () => {
-  it('accepts any credentials, and shows no playlist and gives no streams', async () => {
+  it('accepts any credentials, and gives no streams', async () => {
     expect(await soundCloudStandIn.checkCredentials()).toBe(true)
-    expect(await soundCloudStandIn.resolvePlaylist('https://soundcloud.com/parkingdotradio/sets/rotation')).toBeNull()
-    await expect(soundCloudStandIn.playlist('1', null)).rejects.toThrow()
     await expect(soundCloudStandIn.hlsStream('1', null)).rejects.toThrow()
   })
 
