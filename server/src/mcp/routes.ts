@@ -162,9 +162,9 @@ export async function mcpRoutes(app: FastifyInstance, { store, issuer, routes, e
       !grant.scopes.includes(TOOL_SCOPE) && scopesOf().includes(TOOL_SCOPE) ? { scopes: [TOOL_SCOPE] } : undefined
     const refused = (error: string): ToolCall => ({ result: { content: [{ type: 'text', text: error }], isError: true }, failed: { error } })
     const allowed = (): ToolCall | undefined => (grant.scopes.includes(TOOL_SCOPE) ? undefined : refused("The connection can't use this tool"))
-    // Calls a tool, and logs why it failed when it does: its status, and its error, unless it failed unexpectedly, with a
-    // 500, whose message only says that something went wrong. What a tool throws is logged as an unexpected error, which
-    // the tool only says happened, rather than the SDK giving the model its message.
+    // Calls a tool, and logs why it failed when it does: its status, and its error, unless it's a 500, whose message only
+    // says that something went wrong (see Logs in docs/design/server/README.md). What a tool throws is logged as an
+    // unexpected error, which the tool only says happened, rather than the SDK giving the model its message.
     const run = async (name: string, call: () => Promise<ToolCall>) => {
       const called = await call().catch((error: unknown) => {
         request.log.error({ err: withoutValues(error) }, `Failed to call the tool ${name}`)
