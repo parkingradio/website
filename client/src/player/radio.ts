@@ -13,12 +13,6 @@ export function sameSet(a: OnAir | null, b: OnAir | null): boolean {
   return a !== null && b !== null && a.track.id === b.track.id && a.startedAt === b.startedAt
 }
 
-/** Whether `a` and `b` are the same set from the same start, shown the same. */
-export function sameShown(a: OnAir, b: OnAir): boolean {
-  const [x, y] = [a.track, b.track]
-  return sameSet(a, b) && x.artist === y.artist && x.event === y.event && x.date === y.date && x.durationMs === y.durationMs
-}
-
 /** Who played a set of the rotation of sets: its performers, or its session's title when it has none anymore. */
 export function setArtist(set: Schema<'OnAirSet'>): string {
   return set.performers.map(({ name }) => name).join(' / ') || set.session.title

@@ -23,8 +23,8 @@ library, which only they load. The player gets the stream of the set on air ahea
 start it right away. When a stream stops working, e.g. because its address expired, the player asks for it again and
 picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the player stops.
 
-The radio is off air when the player can't know what's on air. The bar then doesn't show, and the navigation bar's
-button reads "hors ondes" and can't be clicked, unless a set is still playing.
+When the radio is off air (see below for when it is), the bar doesn't show, and the navigation bar's button reads
+"hors ondes" and can't be clicked, unless a set is still playing.
 
 ### The playlist
 
@@ -41,14 +41,14 @@ The artist, the event and the date are read from the set's title (see [The playl
 Once the flag is on, the player asks what's on air when the page loads, then every 30 seconds, and shortly after the set
 on air ends, though never sooner than 10 seconds after its last answer, so that a browser whose clock is ahead doesn't
 ask again and again. A set that ends while it plays only makes it ask, within the same limit. While the tab is hidden
-and the radio isn't playing, it doesn't ask, and when the tab is shown again, it asks if its last answer is more than 30
-seconds old.
+and the radio isn't playing, it doesn't ask: it asks once the tab is shown again, or the radio is played, if it was due
+to ask meanwhile.
 
 It's a radio, so what's on air takes over right away. When the server says another set is on air, or the same set from
 another start, the radio, if it plays or is about to, cuts to it, where it's at, rather than finishing what it plays.
-When it's the same set, what the player shows of it is updated, e.g. a performer's new name, without stopping the
-sound. When the server says the radio is off air, the player stops. When the server can't be asked, the player goes on
-with what it last heard until that set ends by the browser's clock, and the radio is off air only from then on.
+When it's the same set, what the player shows of it is updated, e.g. a performer's new name, without stopping the sound.
+When the server says the radio is off air, it is, and the player stops. When the server can't be asked, it goes on with
+what it last heard until that set ends by the browser's clock, and the radio is off air only from then on.
 
 The artist is the names of the set's performers, in order, separated by " / ", or its session's title when it has no
 performers anymore. The event is its session's title, for a takeover only. The date is its session's day, in Québec

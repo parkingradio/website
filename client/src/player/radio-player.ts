@@ -1,5 +1,5 @@
 import { playStream, preloadHls, resumeStream } from './hls'
-import { positionAt, sameSet, sameShown, untilEnd } from './radio'
+import { positionAt, sameSet, untilEnd } from './radio'
 import type { OnAir, RadioState } from './radio'
 import type { OnAirAnswer, RadioSource, Stream } from './sources'
 import { isSilent, loadVolume, saveVolume, toggledMute } from './volume'
@@ -52,9 +52,12 @@ export class RadioPlayer {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
   private connected = false
   private source: RadioSource | null = null
-  // On the rotation of sets: when the server last answered, and the set whose stream ended while the server still said
-  // it was on air, if any, which isn't played again.
+  // On the rotation of sets: how many times the server was asked, so that only the last answer counts, when it last
+  // answered, whether it was due to be asked while the tab was hidden (see `askLater`), and the set whose stream ended
+  // while the server still said it was on air, if any, which isn't played again.
+  private asks = 0
   private answeredAt = -Infinity
+  private due = false
   private ended: OnAir | null = null
 
   // Stream URLs, by set id, and the requests for them under way. A stream is asked for as soon as its track is on
@@ -178,15 +181,18 @@ export class RadioPlayer {
   // resolves to null.
   private loadRadio = async (): Promise<OnAir | null> => {
     clearTimeout(this.refreshTimer)
+    this.due = false
     const source = this.source!
+    const asked = ++this.asks
     const answer = await source.onAir()
     if (!this.connected) return null
-    // Another request may have been answered in the meantime: only the last one keeps a timer.
-    clearTimeout(this.refreshTimer)
     if (source.follows) {
-      this.follow(answer)
+      // An answer to an earlier request than the last one is out of date.
+      if (asked === this.asks) this.follow(answer)
       return null
     }
+    // Another request may have been answered in the meantime: only the last one keeps a timer.
+    clearTimeout(this.refreshTimer)
     // The playlist is never off air when the server can say what's on air.
     if (!answer.ok || !answer.onAir) {
       this.update({ radio: { kind: 'off-air' } })
@@ -206,15 +212,13 @@ export class RadioPlayer {
     const now = Date.now()
     this.answeredAt = now
     const { radio, playing, loading } = this.state
-    const known = radio.kind === 'on-air' ? radio.onAir : null
-    const heard = answer.ok ? answer.onAir : known && untilEnd(known, now) > 0 ? known : null
-    // What's known is kept as it is when nothing of it changed, so that nothing is shown again.
-    const onAir = heard && known && sameShown(heard, known) ? known : heard
+    const known = radio.kind === 'on-air' && untilEnd(radio.onAir, now) > 0 ? radio.onAir : null
+    const onAir = answer.ok ? answer.onAir : known
     this.update({ radio: onAir ? { kind: 'on-air', onAir } : { kind: 'off-air' } })
     this.askLater()
     if (!onAir) {
-      // Unless the server can't say, and a set still sounds, e.g. because the browser's clock is behind.
-      if (answer.ok || !this.stopStream) this.stop()
+      // Unless the server can't say, and a set still plays, e.g. because the browser's clock is behind.
+      if (answer.ok || !(playing && this.stopStream)) this.stop()
       return
     }
     // Kept ready, so that pressing play can start it right away, which some browsers require (see `playStream`).
@@ -236,7 +240,7 @@ export class RadioPlayer {
 
   // On the rotation of sets, asks the server what's on air every ASK_EVERY_MS, and shortly after the set on air ends, or
   // `soon` (in milliseconds), but never sooner than MIN_ASK_MS after its last answer. While the tab is hidden and the
-  // radio doesn't play, it waits for the tab to be shown again.
+  // radio doesn't play, it waits until the tab is shown again, or the radio is played.
   private askLater(soon = Infinity) {
     clearTimeout(this.refreshTimer)
     const now = Date.now()
@@ -246,17 +250,16 @@ export class RadioPlayer {
     this.refreshTimer = setTimeout(() => {
       const idle = !this.state.playing && !this.state.loading
       if (document.visibilityState === 'visible' || !idle) void this.loadRadio()
+      else this.due = true
     }, delay)
   }
 
-  // Timers can be held back in a tab that's in the background, so coming back to it catches up.
+  // Timers can be held back in a tab that's in the background, so coming back to it catches up. On the rotation of sets,
+  // a timer that's held back runs once the tab is shown, so only one that was due while it was hidden is caught up with.
   private onVisible = () => {
     if (document.visibilityState !== 'visible') return
     const { radio } = this.state
-    const now = Date.now()
-    const stale = this.source?.follows
-      ? now - this.answeredAt > ASK_EVERY_MS
-      : radio.kind !== 'on-air' || untilEnd(radio.onAir, now) === 0
+    const stale = this.source?.follows ? this.due : radio.kind !== 'on-air' || untilEnd(radio.onAir, Date.now()) === 0
     if (stale) void this.loadRadio()
   }
 
@@ -293,7 +296,10 @@ export class RadioPlayer {
     // What the page knows may be out of date, e.g. after the computer slept: the server is then asked again first.
     if (radio.kind === 'on-air' && untilEnd(radio.onAir, Date.now()) > 0) {
       const { onAir } = radio
-      if (this.stopStream && sameSet(paused, onAir)) return this.resume(paused!)
+      // On the rotation of sets, the server is asked too when it was due to be while the tab was hidden: what it says
+      // then takes over (see `follow`).
+      if (this.due) void this.loadRadio()
+      if (this.stopStream && sameSet(paused, onAir)) return this.resume(onAir)
       this.stopPlaying()
       return this.playOnAir(onAir)
     }
@@ -302,10 +308,11 @@ export class RadioPlayer {
     this.playNext(paused && untilEnd(paused, Date.now()) === 0 ? paused : null)
   }
 
-  // Plays the paused track again. An element the system already played again only has to catch up with the radio.
-  private resume(paused: OnAir) {
-    this.update({ playing: paused, loading: this.audio.paused })
-    resumeStream(this.audio, positionAt(paused, Date.now()), this.stop)
+  // Plays the paused track again, as it's on air now. An element the system already played again only has to catch up
+  // with the radio.
+  private resume(onAir: OnAir) {
+    this.update({ playing: onAir, loading: this.audio.paused })
+    resumeStream(this.audio, positionAt(onAir, Date.now()), this.stop)
   }
 
   private stop = () => {
@@ -376,7 +383,9 @@ export class RadioPlayer {
   // Plays `onAir`'s track from `stream`, from where the radio is at in it by the time the stream has loaded.
   private playFrom(onAir: OnAir, stream: Stream) {
     this.stopPlaying()
-    this.update({ playing: onAir, loading: true })
+    // As it's shown now, e.g. with a performer's new name, when it's asked for again.
+    const { playing } = this.state
+    this.update({ playing: playing && sameSet(playing, onAir) ? playing : onAir, loading: true })
     this.stopStream = playStream(this.audio, stream.url, () => positionAt(onAir, Date.now()), {
       // The stream is dropped right away, so that it isn't paused, or played again, while it doesn't work.
       onError: () => {
