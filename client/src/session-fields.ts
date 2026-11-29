@@ -113,7 +113,7 @@ const MINUTE_MS = 60 * 1000
 const MAX_MINUTES = (LATEST - EARLIEST) / MINUTE_MS
 
 // A number of hours and minutes as a form has it: two numbers as they're typed, which are empty while they're not filled,
-// or what can't be read (see `UNREADABLE` in application-fields.ts), which isn't a number.
+// or what can't be read (see `UNREADABLE` in pages/admin/fields.tsx), which isn't a number.
 export type Duration = { hours: string; minutes: string }
 
 const EMPTY_DURATION: Duration = { hours: '', minutes: '' }
@@ -164,7 +164,7 @@ function checkDaysAndTimes({ day, start, endDay, end }: SessionFormValues): Fiel
 // Sessions.
 
 // A session as the form has it: the days and times it starts and ends at in Québec time, as "YYYY-MM-DD" and "HH:MM", or
-// what's typed of them that can't be read (see `UNREADABLE` in application-fields.ts), which isn't a day or a time, or
+// what's typed of them that can't be read (see `UNREADABLE` in pages/admin/fields.tsx), which isn't a day or a time, or
 // its duration when its date isn't known yet (`undated`), its type, or null until it's picked, its takeover's collective
 // as it's shown, which it keeps while another type is picked, but only a takeover sends, the application it comes from,
 // likewise, and the rest as it's typed.

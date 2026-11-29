@@ -4,7 +4,7 @@ import { parseTime } from '@internationalized/date'
 import type { Time } from '@internationalized/date'
 import { DateInput, DateSegment, I18nProvider, Label, TimeField } from 'react-aria-components'
 import type { DateFieldState } from 'react-aria-components'
-import { OTHER_PERFORMANCE_TYPE_MAX_LENGTH, PERFORMANCE_TYPES, UNREADABLE, isTime, performanceTypeName } from '../../application-fields'
+import { OTHER_PERFORMANCE_TYPE_MAX_LENGTH, PERFORMANCE_TYPES, isTime, performanceTypeName } from '../../application-fields'
 import type { PerformanceTypeId } from '../../application-fields'
 import type { Duration } from '../../session-fields'
 import { Button } from './button'
@@ -34,18 +34,24 @@ export function Labeled({ label, error, children }: { label: string; error: stri
   )
 }
 
+// The value of a field in which what's typed can't be read, e.g. a date or a time that's only partly typed: it isn't empty,
+// and it isn't a day, a time or a number, so the checks find it wrong, with its field's error (see "Forms" in
+// docs/design/client/admin/layout.md).
+export const UNREADABLE = 'unreadable'
+
 // A native field, e.g. a date or a number, whose value is what's typed in it: what the browser reads of it, "" while
 // nothing is typed, or UNREADABLE. Browsers give "" for what they can't read, and say whether there is some
 // (`validity.badInput`), but not always when that changes: not at all as a date is typed, which only its keys tell, and
 // not through React's onChange, which skips an input event whose value stays "". So the field is read on its input
-// events, and on each key, before it does anything, e.g. sending the form, or leaving the field. What can't be read is
-// only kept by the field itself, so a list of them whose rows can be removed keys them by row, rather than by place, and
-// so does one of TimeInputs.
+// events, and on each key, before it does anything, e.g. sending the form, or leaving the field.
 export function TypedInput({
   value,
   onChange,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onChange: (value: string) => void }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onInput' | 'onKeyDown' | 'onKeyUp'> & {
+  value: string
+  onChange: (value: string) => void
+}) {
   const input = useRef<HTMLInputElement>(null)
   const read = () => {
     const field = input.current!

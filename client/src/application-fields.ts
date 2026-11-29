@@ -84,11 +84,6 @@ export function isTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 }
 
-// The value of a form's field in which what's typed can't be read, e.g. a date or a time that's only partly typed (see
-// `TypedInput` in pages/admin/fields.tsx): it isn't empty, and it isn't a day, a time or a number, so the checks find it
-// wrong, with its field's error (see "Forms" in docs/design/client/admin/layout.md).
-export const UNREADABLE = 'unreadable'
-
 // Checks when an admin says an application was received, which the form sends in Québec time, with Québec's offset then
 // (see `quebecDateTime`), whose format is then the server's: it can't be before the year 2000, in UTC, or later than
 // `now`.

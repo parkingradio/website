@@ -883,5 +883,5 @@ test("a set's duration that can't be read is wrong, rather than unknown, once it
   await expect(newSet.getByText('La durée est invalide.')).toBeVisible()
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(hours).toBeFocused()
-  await expect(newSet).toBeVisible()
+  await expect(page.getByText('Aucun set.')).toBeVisible()
 })

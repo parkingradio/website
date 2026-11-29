@@ -203,7 +203,7 @@ test("a date that's only partly typed is wrong, rather than empty, once it's lef
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, "phones' date fields are picked from a calendar, rather than typed")
+  test.skip(isMobile, "the mobile project's emulated phone takes nothing typed in a date field")
   const sent: string[] = []
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/applications') sent.push(request.url())
