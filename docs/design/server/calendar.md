@@ -1,33 +1,35 @@
 # Calendar
 
-Parking Radio has one studio, which holds one thing at a time. Two kinds of things take it:
+Parking Radio has one studio, where sessions take place, one at a time. Its calendar has two kinds of things:
 
 - **Sessions**, which are entered on the site (see [Sessions](sessions.md)).
-- **Occupations**: anything else that takes the studio, e.g. repairs, private workshops, or guests staying at the
-  studio. They're read from calendars (see [Feeds](#feeds)), e.g. a Google Calendar the team shares, or a calendar of
-  the guests' stays, and each one is known by the name of the calendar it's read from, e.g. "Séjours".
+- **Unavailabilities**: times when the studio can't have a session, e.g. guests staying at the studio, private
+  workshops, repairs, or the gear being away. They're read from calendars (see [Feeds](#feeds)), e.g. a Google Calendar
+  the team shares, or a calendar of the guests' stays, and each one is known by the name of the calendar it's read from,
+  e.g. "Séjours".
 
 Some of the studio's time is also **protected** for sessions: time that the studio's other calendars keep for them. It's
-read from calendars too, as **holds**, which don't take the studio (see [Protected time](#protected-time)).
+read from calendars too, as **holds**, which are neither sessions nor unavailabilities (see
+[Protected time](#protected-time)).
 
-Occupations and holds can't be changed on the site, or with the tools: only in their own calendars. The feeds they're
-read from are added, changed and removed on the admin pages, not with the tools, since their links are secrets.
+Unavailabilities and holds can't be changed on the site, or with the tools: only in their own calendars. The feeds
+they're read from are added, changed and removed on the admin pages, not with the tools, since their links are secrets.
 
-The server gives the studio's calendar: what takes it over a range of days, its [available time](#availability), and
-what needs settling: its conflicts, the sessions outside protected time, and the sessions without a date (see
-[The calendar](#the-calendar)). It doesn't give holds themselves.
+The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
+[available time](#availability), and what needs settling: its conflicts, the sessions outside protected time, and the
+sessions without a date (see [The calendar](#the-calendar)). It doesn't give holds themselves.
 
 ## Feeds
 
 A feed is a calendar that the server reads, in iCalendar (RFC 5545), from its link: an `https` or a `webcal` link, e.g.
 the "secret address in iCal format" of a Google Calendar. Each one has a name, e.g. "Calendrier de l'équipe", and there
-can be several with the same name. Each one also has a kind, which says what its events are: `"occupations"` or
+can be several with the same name. Each one also has a kind, which says what its events are: `"unavailabilities"` or
 `"holds"` (see [Events](#events)).
 
-The titles of an `occupations` feed's events reach the admin pages, the apps connected to the site, and the calendar
-apps that admins subscribe to the occupations in, through their calendar of occupations (see
+The titles of an `unavailabilities` feed's events reach the admin pages, the apps connected to the site, and the
+calendar apps that admins subscribe to the unavailabilities in, through their calendar of unavailabilities (see
 [Admins' calendars](admin-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
-titles have personal data, e.g. guests' names, shouldn't be an `occupations` feed. The titles of a `holds` feed's
+titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
 A feed's link is a secret, since anyone who has it can read the calendar: the admin pages show it, but it never appears
@@ -40,7 +42,7 @@ A feed has these fields:
 |---|---|---|
 | `id` | string | |
 | `name` | string | |
-| `kind` | `"occupations"` or `"holds"` | What its events are: occupations or holds (see [Events](#events)) |
+| `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
 | `link` | string | Its link, as an `https` link when it was given as a `webcal` one |
 | `createdBy` | string | The email of the admin who added it |
 | `createdAt` | string | When it was added |
@@ -72,9 +74,9 @@ What's given always matches the feed's current link: what was read from its form
 ## Events
 
 What a read keeps of a feed is its events, read as RFC 5545 says, each of which is from its start, included, to its
-end, excluded, so that an event that ends when another starts doesn't overlap it. An `occupations` feed's events are
-occupations, which take the studio then, and a `holds` feed's are holds, which protect that time for sessions (see
-[Protected time](#protected-time)). Beyond RFC 5545:
+end, excluded, so that an event that ends when another starts doesn't overlap it. An `unavailabilities` feed's events
+are unavailabilities, when the studio can't have a session, and a `holds` feed's are holds, which protect that time for
+sessions (see [Protected time](#protected-time)). Beyond RFC 5545:
 
 - A whole-day event is its whole days in Québec time, and is given as whole-day, unlike a timed one, even from 00:00 to
   00:00. Times without a time zone, or with one that's neither an IANA time zone nor defined in the feed, are in Québec
@@ -83,22 +85,22 @@ occupations, which take the studio then, and a `holds` feed's are holds, which p
   occurrence can be missed, e.g. one that was cancelled is kept.
 - An event or an occurrence that's cancelled (`STATUS:CANCELLED`) is left out. Whether an event says it's busy or free
   (`TRANSP`) doesn't matter: e.g. Google makes whole-day events free unless told otherwise, and they're still
-  occupations, or holds.
+  unavailabilities, or holds.
 - A read keeps the events and the occurrences that take some of the time from a year before it to two years after it.
 - An event that can't be read, e.g. one without a `DTSTART`, is left out, without failing the read, while a calendar
   that isn't valid iCalendar fails it. A read with too many events fails, rather than leave some out without anyone
   knowing.
 
-An occupation has a title, from its event's `SUMMARY`, on one line, cut to 200
+An unavailability has a title, from its event's `SUMMARY`, on one line, cut to 200
 characters, or `""` when it has none. A hold has no title. No event's description or location is ever kept.
 
 ## The calendar
 
-The calendar is what takes the studio over a range of days in Québec time, from 00:00 on its first day to 00:00 on the
-day after its last, e.g. a month:
+The calendar covers a range of days in Québec time, from 00:00 on its first day to 00:00 on the day after its last,
+e.g. a month, with:
 
 - the sessions with a start that take some of that time, by start, whatever their status (cancelled ones included),
-- the occupations that take some of it, by start, then end,
+- the unavailabilities that take some of it, by start, then end,
 - the stretches of [available time](#availability) that take some of it, by start,
 - every feed, with its kind, when it was last read (`readAt`) and why that failed (`error`),
 - and, whatever the range, what needs settling: the [conflicts](#conflicts) and the
@@ -108,35 +110,37 @@ day after its last, e.g. a month:
 **The year ahead** is from 00:00 on `today`, the day in Québec when the calendar is asked for, to 00:00 on the day 365
 days later.
 
-Occupations and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed whose
-last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
-restarts, gives nothing. What the calendar works out from such a feed, its occupations, conflicts, available time and
-sessions outside protected time, can then be wrong or out of date, so apps should tell the admin. They can have every
-feed read again first when they need the calendar to be up to date, e.g. right after the admin changed an event, but not
-before every calendar they ask for, since that waits for every read. Reads also only keep events from a year before
-them to two years after them (see [Events](#events)), so the calendar of days outside that can lack them.
+Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
+whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
+restarts, gives nothing. What the calendar works out from such a feed, its unavailabilities, conflicts, available time
+and sessions outside protected time, can then be wrong or out of date, so apps should tell the admin. They can have
+every feed read again first when they need the calendar to be up to date, e.g. right after the admin changed an event,
+but not before every calendar they ask for, since that waits for every read. Reads also only keep events from a year
+before them to two years after them (see [Events](#events)), so the calendar of days outside that can lack them.
 
-An occupation has `feedId`, the id of its feed, one of the calendar's feeds, whose name is how the occupation is
-known, its `start` and `end`, whether it takes whole days (`wholeDay`), and its `title` (see [Events](#events)).
-Occupations have no id, and two of them can be the same in all of these, e.g. two stays with the same dates, booked
-on the same platform.
+An unavailability has `feedId`, the id of its feed, one of the calendar's feeds, whose name is how the unavailability
+is known, its `start` and `end`, whether it takes whole days (`wholeDay`), and its `title` (see [Events](#events)).
+Unavailabilities have no id, and two of them can be the same in all of these, e.g. two stays with the same dates,
+booked on the same platform.
 
 ## Conflicts
 
-The studio holds one thing at a time, so **a conflict is two things that overlap**: a session and an occupation, or two
-occupations, of the same feed or not. Two sessions can't overlap (see [Rules, in Sessions](sessions.md#rules)).
-Cancelled sessions, and sessions without a start, don't count; done ones do. A thing that ends when another starts
-doesn't overlap it, and a whole-day occupation overlaps whatever is on its days.
+A session can't take place while the studio is unavailable, so **a conflict is a session that overlaps an
+unavailability**, of any feed. Unavailabilities don't conflict with each other, e.g. the gear being away during a
+guest's stay, and two sessions can't overlap (see [Rules, in Sessions](sessions.md#rules)). Cancelled sessions, and
+sessions without a start, don't count; done ones do. A thing that ends when another starts doesn't overlap it, and a
+whole-day unavailability overlaps whatever is on its days.
 
 The conflicts are those of [the year ahead](#the-calendar): a conflict is one of them when its two things overlap during
 some of it, so one that ended this morning is there until midnight, while two things that only overlapped yesterday
 aren't one, even when one of them is still going on.
 
-There's one conflict for each pair of things that overlap. Conflicts are by start, then end, and each has:
+There's one conflict for each session and unavailability that overlap. Conflicts are by start, then end, and each
+has:
 
 - `start` and `end`: the time its two things overlap, all of it, even outside the year ahead,
-- `things`: the two things, by start, then end, each with its `kind`: `"session"`, with the session's `id`, `title`,
-  `start`, `end` and `status`, or `"occupation"`, with the occupation's fields.
+- `things`: a session and an unavailability, by start, then end, each with its `kind`: `"session"`, with the session's
+  `id`, `title`, `start`, `end` and `status`, or `"unavailability"`, with the unavailability's fields.
 
 ## Protected time
 
@@ -163,10 +167,10 @@ by start.
 
 ## Availability
 
-**Available time** is the protected time that nothing takes: no session that isn't cancelled, done ones included, and no
-occupation. It's in stretches, not cut e.g. at midnight: two stretches never overlap or follow each other. The calendar
-works it out over [the year ahead](#the-calendar), so its stretches are cut at the ends of the year ahead, and the part
-of today that's over is in it too, so apps shouldn't suggest it.
+**Available time** is the protected time without any session that isn't cancelled, done ones included, or any
+unavailability. It's in stretches, not cut e.g. at midnight: two stretches never overlap or follow each other. The
+calendar works it out over [the year ahead](#the-calendar), so its stretches are cut at the ends of the year ahead, and
+the part of today that's over is in it too, so apps shouldn't suggest it.
 
 Available time is where sessions can go: a session placed within a stretch is within protected time, and overlaps
 nothing. It doesn't include the time a session takes itself: a session that's moved can go within its own time and the
@@ -197,7 +201,7 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 | `today` | string | Today in Québec, `YYYY-MM-DD`, which [the year ahead](#the-calendar) starts on |
 | `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds-admin) gives them |
 | `sessions` | list of sessions | The sessions with a start that take some of the days, whatever their status, as [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions-admin) gives them, by start |
-| `occupations` | list of occupations | The occupations that take some of the days, by start, then end |
+| `unavailabilities` | list of unavailabilities | The unavailabilities that take some of the days, by start, then end |
 | `availability` | list | The stretches of [available time](#availability) that take some of the days, by start, each with its `start` and `end` |
 | `conflicts` | list of conflicts | The conflicts of [the year ahead](#the-calendar), whatever the days asked for |
 | `unprotectedSessions` | list | The [sessions outside protected time](#protected-time), by start, whatever the days asked for, each with its `id`, `title`, `start` and `end` |
@@ -236,7 +240,7 @@ Fails with 503 when the server shuts down meanwhile.
 | Request field | Type | |
 |---|---|---|
 | `name` | string | Trimmed, then between 1 and 100 characters |
-| `kind` | `"occupations"` or `"holds"` | What its events are (see [Feeds](#feeds)). There's no default, so that it's always chosen |
+| `kind` | `"unavailabilities"` or `"holds"` | What its events are (see [Feeds](#feeds)). There's no default, so that it's always chosen |
 | `link` | string | Trimmed: an `https` or `webcal` link, without a user name or a password, of at most 2,000 characters |
 
 Reads the link (see [Reading the feeds](#reading-the-feeds)), and only if that gives a calendar, adds the feed, with

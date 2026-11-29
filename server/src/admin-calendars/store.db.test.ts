@@ -22,7 +22,7 @@ import { adminCalendarsStore } from './store.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars, against a real database: their tokens, and the sessions of the calendar of sessions (see
-// docs/design/server/admin-calendars.md). The occupations, which are only in memory, are tested without one (see
+// docs/design/server/admin-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
 // routes.test.ts).
 
 let database: TestDatabase

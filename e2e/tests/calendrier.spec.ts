@@ -4,7 +4,7 @@ import { test, expect, adminMenu, fillTime, logIn, longDay, NARROW, own, scrolls
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
-// The studio's calendar: a session of the test's own, in the month and on its day, and occupations and conflicts,
+// The studio's calendar: a session of the test's own, in the month and on its day, and unavailabilities and conflicts,
 // which the tests fake, since the server under test has no feeds (see `withCalendar`). The browser is in
 // another time zone than Québec's, whose days and times the page shows all the same.
 
@@ -30,29 +30,37 @@ const FAILED = "The link can't be read: its server fails (503)"
 
 // A test's own feed, of `kind`, read three days before `day`, or not yet, without `read`, its last read having failed
 // when it has an `error`.
-function ownFeed(id: string, name: string, day: string, { kind = 'occupations', error = null, read = true }: { kind?: 'occupations' | 'holds'; error?: string | null; read?: boolean } = {}) {
+function ownFeed(id: string, name: string, day: string, { kind = 'unavailabilities', error = null, read = true }: { kind?: 'unavailabilities' | 'holds'; error?: string | null; read?: boolean } = {}) {
   const readAt = at(addDays(day, -3), '00:00')
   return { id, name, kind, link: `https://example.com/${id}.ics`, createdBy: 'admin@example.com', createdAt: readAt, updatedBy: null, updatedAt: null, readAt: read ? readAt : null, error }
 }
 
-// A test's own feeds, read three days before `day`, the second one having failed its last read, and a repair and a stay
-// on `day` that overlap, with their conflict, the stay without a title.
+// A test's own feeds, read three days before `day`, the second one having failed its last read, a repair and a stay on
+// `day` that overlap, which isn't a conflict, the stay without a title, and a session of the test's own during both,
+// with its conflicts.
 function ownCalendar(unique: string, day: string) {
   const team = `Équipe ${unique}`
   const stays = `Séjours ${unique}`
   const repair = { feedId: `team-${unique}`, start: at(day, '10:00'), end: at(day, '16:00'), wholeDay: false, title: `RÉPARATION ${unique}` }
   const stay = { feedId: `stays-${unique}`, start: at(day, '12:00'), end: at(addDays(day, 1), '11:00'), wholeDay: false, title: '' }
+  const session = ownSession(`session-${unique}`, `E2E ${unique}`, at(day, '11:00'), at(day, '13:00'))
+  const sessionThing = { kind: 'session' as const, id: session.id, title: session.title, start: session.start!, end: session.end!, status: session.status }
   const extra: CalendarExtra = {
     feeds: [ownFeed(`team-${unique}`, team, day), ownFeed(`stays-${unique}`, stays, day, { error: FAILED })],
-    occupations: [repair, stay],
-    // The repair and the stay, in the order of things: by start.
-    conflicts: [{ start: stay.start, end: repair.end, things: [{ kind: 'occupation', ...repair }, { kind: 'occupation', ...stay }] }],
+    unavailabilities: [repair, stay],
+    sessions: [session],
+    // By start, then end, each one's things in the order of things: by start.
+    conflicts: [
+      { start: session.start!, end: session.end!, things: [{ kind: 'unavailability', ...repair }, sessionThing] },
+      { start: stay.start, end: session.end!, things: [sessionThing, { kind: 'unavailability', ...stay }] },
+    ],
   }
-  return { extra, team, stays }
+  return { extra, team, stays, title: session.title }
 }
 
-// Eight occupations of an hour each on `day`, of `unique`'s first feed, from 12 h, so that its chosen day is longer than
-// a phone's screen, and its week, in the month, too long on wider screens to leave room for the chosen day's heading.
+// Eight unavailabilities of an hour each on `day`, of `unique`'s first feed, from 12 h, so that its chosen day is
+// longer than a phone's screen, and its week, in the month, too long on wider screens to leave room for the chosen
+// day's heading.
 const busy = (unique: string, day: string) =>
   Array.from({ length: 8 }, (_, i) => ({ feedId: `team-${unique}`, start: at(day, `${12 + i}:00`), end: at(day, `${13 + i}:00`), wholeDay: false, title: `OCCUPÉ ${i + 1}` }))
 
@@ -173,56 +181,60 @@ test('a session is in its month, and on its day, where a new session is added', 
   for (const added of [id, newId]) expect((await page.request.delete(`/api/admin/sessions/${added}`)).ok()).toBe(true)
 })
 
-test('occupations and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, isMobile }, testInfo) => {
+test('unavailabilities and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   const day = soon()
-  const { extra, team, stays } = ownCalendar(unique, day)
+  const { extra, team, stays, title } = ownCalendar(unique, day)
   await withCalendar(page, extra)
   await logIn(page, { at: `/admin/calendrier?day=${day}` })
 
   // In the month, each "conflit" on the day they overlap, the stay from its start, as it lasts more than 12 hours, and its
   // end the next day, without it.
   const cell = dayCell(page, day)
-  await expect(cell).toContainText(`10 h – 16 hoccupation : RÉPARATION ${unique}, calendrier ${team}conflit`)
-  await expect(cell).toContainText(`dès 12 hoccupation : ${stays}conflit`)
+  await expect(cell).toContainText(`10 h – 16 hindisponible : RÉPARATION ${unique}, calendrier ${team}conflit`)
+  await expect(cell).toContainText(`11 h – 13 hsession : ${title}conflit`)
+  await expect(cell).toContainText(`dès 12 hindisponible : ${stays}conflit`)
   const next = dayCell(page, addDays(day, 1))
-  await expect(next.locator('.calendar-occupation')).toHaveText(`jusqu'à 11 hoccupation : ${stays}`)
+  await expect(next.locator('.calendar-unavailability')).toHaveText(`jusqu'à 11 hindisponible : ${stays}`)
   // The stay stretches down to the bottom of its first day, which it lasts until the end of, and not of the next. Phones
   // show marks in place of the words.
   if (!isMobile) {
-    await expect.poll(() => reachesCellBottom(cell.locator('.calendar-occupation').filter({ hasText: stays }))).toBe(true)
-    await expect.poll(() => reachesCellBottom(next.locator('.calendar-occupation'))).toBe(false)
+    await expect.poll(() => reachesCellBottom(cell.locator('.calendar-unavailability').filter({ hasText: stays }))).toBe(true)
+    await expect.poll(() => reachesCellBottom(next.locator('.calendar-unavailability'))).toBe(false)
   }
   // Which the day's button reads, as its description, whose spaces can be non-breaking ones, and where the browser can
   // put one before the separator's comma.
-  const description = new RegExp(`10 h – 16 h occupation : RÉPARATION ${unique}, calendrier ${team} conflit`.replaceAll(' ', '\\s').replace(',', '\\s?,'), 'i')
+  const description = new RegExp(`10 h – 16 h indisponible : RÉPARATION ${unique}, calendrier ${team} conflit`.replaceAll(' ', '\\s').replace(',', '\\s?,'), 'i')
   await expect(dayButton(page, day)).toHaveAccessibleDescription(description)
 
   const chosen = chosenDay(page, day)
   // By start, among the test's own things, whatever else takes the day.
   await expect(chosen.getByRole('listitem').filter({ hasText: unique })).toHaveText([
-    `occupation10 h – 16 hRÉPARATION ${unique}, calendrier ${team}conflit avec l'occupation ${stays}`,
-    `occupation12 h – ${dayInYear(addDays(day, 1))}, 11 h${stays}conflit avec l'occupation RÉPARATION ${unique} (${team})`,
+    `indisponible10 h – 16 hRÉPARATION ${unique}, calendrier ${team}conflit avec la session ${title}`,
+    `session11 h – 13 h${title}conflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
+    `indisponible12 h – ${dayInYear(addDays(day, 1))}, 11 h${stays}conflit avec la session ${title}`,
   ])
 
   const issues = page.getByRole('region', { name: 'À régler' })
   await expect(issues).toContainText(`⚠ Des conflits peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier « ${stays} » a échoué : ${FAILED}. Voir Configuration.`)
   await expect(issues.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
-  await issues.getByRole('button', { name: /1 conflit/ }).click()
+  await issues.getByRole('button', { name: /2 conflits/ }).click()
   await expect(page).toHaveURL(/[?&]issues=open/)
-  // A row of its own, by the things' names alone, which shows its day, chosen.
+  // A row for each, by the things' names alone, which shows its day, chosen.
+  await expect(issues.getByRole('listitem').filter({ hasText: unique })).toHaveCount(2)
+  await expect(issues.getByRole('listitem').filter({ hasText: unique }).last()).toContainText(`${title} et ${stays}`)
   const row = issues.getByRole('listitem').first().getByRole('button')
-  await expect(row).toContainText(`RÉPARATION ${unique} et ${stays}`)
+  await expect(row).toContainText(`RÉPARATION ${unique} et ${title}`)
   await expect(row).not.toContainText(team)
   await row.click()
   await expect(dayButton(page, day)).toBeFocused()
 
   // The menu's badge, on another page, which leads back to the conflicts.
   await adminMenu(page).getByRole('link', { name: 'sessions' }).click()
-  const calendar = adminMenu(page).getByRole('link', { name: 'calendrier, 1 conflit' })
+  const calendar = adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })
   await expect(calendar).toHaveAttribute('href', '/admin/calendrier?issues=open')
   await calendar.click()
-  await expect(issues.getByRole('button', { name: /1 conflit/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'true')
 })
 
 // A session of a test's own, planned, from `start` to `end`, which the tests fake, as the server would refuse one where
@@ -257,7 +269,7 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
   }
 }
 
-test('available time shows where nothing takes the protected time, and the sessions outside it need settling', async ({ page, isMobile }, testInfo) => {
+test('available time shows the protected time without sessions or unavailabilities, and the sessions outside it need settling', async ({ page, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   if (isMobile) await page.setViewportSize(NARROW)
   // Two days in the same month, a week or more before the nearest seeded session (see seed-data.ts), so that only the
@@ -271,7 +283,7 @@ test('available time shows where nothing takes the protected time, and the sessi
   const outside = ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00'))
   await withCalendar(page, {
     feeds: [ownFeed(`loft-${unique}`, loft, day, { kind: 'holds', error: FAILED }), ownFeed(`blocks-${unique}`, blocks, day, { kind: 'holds', read: false }), ownFeed(`team-${unique}`, team, day)],
-    occupations: [{ feedId: `team-${unique}`, start: at(day, '12:00'), end: at(day, '13:00'), wholeDay: false, title: `RÉUNION ${unique}` }],
+    unavailabilities: [{ feedId: `team-${unique}`, start: at(day, '12:00'), end: at(day, '13:00'), wholeDay: false, title: `RÉUNION ${unique}` }],
     sessions: [inside, outside],
     availability: [
       { start: at(day, '11:00'), end: at(day, '12:00') },
@@ -312,7 +324,7 @@ test('available time shows where nothing takes the protected time, and the sessi
   await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}hors plage protégée`])
   await dayButton(page, day).click()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
-    `occupation12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
+    `indisponible12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
     `session15 h – 17 h${inside.title}`,
   ])
 
@@ -329,13 +341,13 @@ test('the list has each thing once, from today, in columns, which shows its day 
   if (isMobile) await page.setViewportSize(NARROW)
   const today = quebecDayAndTime(new Date()).day
   const day = soon()
-  const { extra, team, stays } = ownCalendar(unique, day)
-  // Closed for three whole days, ten days from today, and an occupation near the list's end, whose title, a link, has
-  // no spaces.
+  const { extra, team, stays, title } = ownCalendar(unique, day)
+  // Closed for three whole days, ten days from today, and an unavailability near the list's end, whose title, a link,
+  // has no spaces.
   const closed = addDays(today, 10)
   const far = addDays(today, 350)
   const link = `https://example.com/${'tres-long-'.repeat(12)}${unique}`
-  extra.occupations.push(
+  extra.unavailabilities.push(
     { feedId: `team-${unique}`, start: at(closed, '00:00'), end: at(addDays(closed, 3), '00:00'), wholeDay: true, title: `FERMÉ ${unique}` },
     { feedId: `team-${unique}`, start: at(far, '10:00'), end: at(far, '12:00'), wholeDay: false, title: link },
     ...busy(unique, far),
@@ -346,10 +358,11 @@ test('the list has each thing once, from today, in columns, which shows its day 
   const list = page.getByRole('region', { name: 'À venir' })
   const rows = list.getByRole('button')
   await expect(rows.filter({ hasText: unique }).filter({ hasNotText: 'OCCUPÉ' })).toHaveText([
-    `${dayInYear(day)} occupation 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${stays}`,
-    `${dayInYear(day)} occupation 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec RÉPARATION ${unique}`,
-    `${dayInYear(closed)} occupation → ${weekdayAndNumber(addDays(closed, 2))} FERMÉ ${unique}, calendrier ${team}`,
-    `${dayInYear(far)} occupation 10 h – 12 h ${link}, calendrier ${team}`,
+    `${dayInYear(day)} indisponible 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${title}`,
+    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}`,
+    `${dayInYear(day)} indisponible 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec ${title}`,
+    `${dayInYear(closed)} indisponible → ${weekdayAndNumber(addDays(closed, 2))} FERMÉ ${unique}, calendrier ${team}`,
+    `${dayInYear(far)} indisponible 10 h – 12 h ${link}, calendrier ${team}`,
   ])
   // The seeded marathon, once, over three days, whose last day depends on the clocks changing in between, and the seeded
   // takeover that was cancelled.
@@ -380,7 +393,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await reread
 })
 
-test('on phones, the month marks what takes each day, with a "+" as large as a finger, and choosing a day brings it into view', async ({ page, isMobile }, testInfo) => {
+test('on phones, the month marks the things on each day, with a "+" as large as a finger, and choosing a day brings it into view', async ({ page, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   if (isMobile) await page.setViewportSize(NARROW)
   const day = soon()
@@ -389,7 +402,7 @@ test('on phones, the month marks what takes each day, with a "+" as large as a f
   const sunday = addDays(`${month}-01`, -new Date(`${month}-01`).getUTCDay())
   const first = sunday !== day ? sunday : addDays(day, 1)
   const { extra } = ownCalendar(unique, day)
-  extra.occupations.push(...busy(unique, first))
+  extra.unavailabilities.push(...busy(unique, first))
   await withCalendar(page, extra)
   await logIn(page, { at: `/admin/calendrier?month=${month}` })
 
@@ -449,12 +462,12 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   await expect(legend.getByRole('link')).toHaveCount(3)
   const tips = {
     session: 'Toutes les sessions qui ont une date.',
-    occupation: "Période où le studio n'est pas disponible pour des sessions.",
-    disponible: 'Plage disponible au studio, protégée des occupations.',
-    conflit: 'Une session ou une occupation qui chevauche une plage indisponible.',
+    indisponible: "Période où le studio n'est pas disponible pour des sessions.",
+    disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
+    conflit: 'Une session et une indisponibilité qui se chevauchent.',
   }
   for (const [name, tip] of Object.entries(tips)) {
-    const button = legend.getByRole('button', { name })
+    const button = legend.getByRole('button', { name, exact: true })
     await (isMobile ? button.tap() : button.hover())
     await expect(tooltip).toHaveText(tip)
     // Tapped again, it hides its tooltip, which could cover the next one, on the legend's next row.
@@ -485,7 +498,7 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   }
 
   // Each calendar's path, and what it's the calendar of, which its link and its name say.
-  for (const [path, of] of [['sessions', 'sessions'], ['occupations', 'occupations'], ['availability', 'disponibilités']]) {
+  for (const [path, of] of [['sessions', 'sessions'], ['unavailabilities', 'indisponibilités'], ['availability', 'disponibilités']]) {
     const icon = legend.getByRole('link', { name: `s'abonner au calendrier des ${of}` })
     await expect(icon).toBeVisible()
     const link = new URL((await icon.getAttribute('href'))!)

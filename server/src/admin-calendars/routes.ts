@@ -7,7 +7,7 @@ import type { CalendarFeedsStore } from '../calendar/feeds.js'
 import { calendarInputs } from '../calendar/inputs.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore } from '../sessions/store.js'
-import { availabilityCalendar, occupationsCalendar, sessionsCalendar } from './calendars.js'
+import { availabilityCalendar, sessionsCalendar, unavailabilitiesCalendar } from './calendars.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars, and the token in their links (see docs/design/server/admin-calendars.md). The calendars aren't
@@ -22,7 +22,7 @@ const noStore = async (_request: FastifyRequest, reply: FastifyReply) => {
 }
 
 const NOT_AN_ADMINS_TOKEN: ApiError = { ok: false, error: "The link's token isn't an admin's" }
-const NOT_READ_YET: ApiError = { ok: false, error: "The calendar feeds of occupations haven't all been read yet, with their links, since the server started" }
+const NOT_READ_YET: ApiError = { ok: false, error: "The calendar feeds of unavailabilities haven't all been read yet, with their links, since the server started" }
 const FEEDS_NOT_READ_YET: ApiError = { ok: false, error: "The calendar feeds haven't all been read yet, with their links, since the server started" }
 // Whether something was read from the feed since the server started, with the link it has (see `CalendarReads.of`).
 const isRead = <Feed>(withRead: { feed: Feed; read: FeedRead | undefined }): withRead is { feed: Feed; read: FeedRead } => withRead.read !== undefined
@@ -64,27 +64,27 @@ export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds,
     return sendCalendar(reply, sessionsCalendar(rows, { siteOrigin, environment, now }))
   })
 
-  app.get('/occupations.ics', { onSend: noStore }, async (request, reply) => {
+  app.get('/unavailabilities.ics', { onSend: noStore }, async (request, reply) => {
     if (!(await authorized(request, reply))) return reply
-    // What was read from each `occupations` feed is taken once, as GET /api/admin/calendar does, so that whether it was
-    // read and what it gives are from the same read. Until a read of each one, with the link it has, has ended since the
-    // server started, whether it failed or not, the calendar fails, so that calendar apps keep what they had rather than
-    // lose the occupations of the feeds that haven't been read yet. `holds` feeds don't count.
-    const withReads = (await feeds.list()).filter(({ kind }) => kind === 'occupations').map((feed) => ({ feed, read: reads.of(feed) }))
+    // What was read from each `unavailabilities` feed is taken once, as GET /api/admin/calendar does, so that whether
+    // it was read and what it gives are from the same read. Until a read of each one, with the link it has, has ended
+    // since the server started, whether it failed or not, the calendar fails, so that calendar apps keep what they had
+    // rather than lose the unavailabilities of the feeds that haven't been read yet. `holds` feeds don't count.
+    const withReads = (await feeds.list()).filter(({ kind }) => kind === 'unavailabilities').map((feed) => ({ feed, read: reads.of(feed) }))
     if (!withReads.every(isRead)) return reply.code(503).send(NOT_READ_YET)
-    // Only the occupations that end after a year back.
+    // Only the unavailabilities that end after a year back.
     const now = new Date()
     const since = yearBack(now)
     const kept = withReads.map(({ feed, read }) => ({ feed, read: { ...read, events: read.events.filter(({ end }) => end > since) } }))
-    return sendCalendar(reply, occupationsCalendar(kept, { siteOrigin, environment, now }))
+    return sendCalendar(reply, unavailabilitiesCalendar(kept, { siteOrigin, environment, now }))
   })
 
   app.get('/availability.ics', { onSend: noStore }, async (request, reply) => {
     if (!(await authorized(request, reply))) return reply
     // The available time from a year back to the end of the year ahead, and every feed with what was read from it, as
-    // GET /api/admin/calendar works them out. Without a `holds` feed, there's none, whatever was read. Otherwise, until a
-    // read of every feed, of either kind, with the link it has, has ended since the server started, the calendar fails,
-    // like /occupations.ics.
+    // GET /api/admin/calendar works them out. Without a `holds` feed, there's none, whatever was read. Otherwise, until
+    // a read of every feed, of either kind, with the link it has, has ended since the server started, the calendar
+    // fails, like /unavailabilities.ics.
     const now = new Date()
     const { withReads, holds, available } = await calendarInputs({ feeds, reads, sessions }, { now, since: yearBack(now) })
     if (holds === null) return sendCalendar(reply, availabilityCalendar([], [], { siteOrigin, environment, now }))

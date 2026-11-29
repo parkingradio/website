@@ -7,8 +7,8 @@ At `/admin/configuration`: the settings that change what the site does. From top
 - "Connexion YouTube": the YouTube channel the server reads the site's video and lives from, and the key it reads it
   with.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
-- "Calendriers externes": the calendars that the studio's occupations, and the time protected for sessions, are read
-  from.
+- "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
+  read from.
 - "Features": the feature flags.
 
 `/admin/features`, where the feature flags used to be, leads here.
@@ -72,16 +72,16 @@ it's never sent back.
 
 ## Calendriers externes
 
-The calendar feeds that the studio's occupations and holds are read from (see [Calendar](../../server/calendar.md)). It
-says that what takes the studio outside sessions is read from some of these calendars, « Occupations », each occupation
-under its calendar's name, and the time protected for sessions from others, « Plages protégées », and that the server
-reads them every 15 minutes.
+The calendar feeds that the studio's unavailabilities and holds are read from (see
+[Calendar](../../server/calendar.md)). It says that the times when the studio can't have sessions are read from some of
+these calendars, « Indisponibilités », each unavailability under its calendar's name, and the time protected for
+sessions from others, « Plages protégées », and that the server reads them every 15 minutes.
 
-It lists the feeds in a table, one per row, in the order they were added: "Nom", "Type" (« Occupations » or
-« Plages protégées »), "Dernière lecture", then "modifier" and "retirer". "Dernière lecture" is « échec », in the warnings' color
-(see [Warnings](layout.md#warnings)), when the feed's last read failed, and otherwise when it was last read
-successfully, or « pas encore lu » while it hasn't been read. A feed whose last read failed has a line under its row, in
-the warnings' color too, which says why: « La dernière lecture a échoué : <why>. », then when it was last read
+It lists the feeds in a table, one per row, in the order they were added: "Nom", "Type" (« Indisponibilités » or
+« Plages protégées »), "Dernière lecture", then "modifier" and "retirer". "Dernière lecture" is « échec », in the
+warnings' color (see [Warnings](layout.md#warnings)), when the feed's last read failed, and otherwise when it was last
+read successfully, or « pas encore lu » while it hasn't been read. A feed whose last read failed has a line under its
+row, in the warnings' color too, which says why: « La dernière lecture a échoué : <why>. », then when it was last read
 successfully, if it was: « Dernière lecture réussie le <date et heure>. ». The line is across the whole table, so that a
 long message doesn't widen a column. While there are no feeds, it says so, above "ajouter un calendrier", rather than
 showing an empty table. On narrow screens like phones, it scrolls sideways like the admin pages' other tables (see
@@ -90,12 +90,12 @@ showing an empty table. On narrow screens like phones, it scrolls sideways like 
 "retirer" removes a feed, once the admin confirms. When it can't be removed, the line under its row says why.
 
 "modifier" replaces the feed's row with a row across the whole table, holding a form filled in with it: "Nom", which
-gets the focus, "Type", « Occupations » or « Plages protégées », one of which is picked, as radio buttons, and "Lien",
-its link. Above the fields, it says which admin added the feed and when, « Ajouté par <email> le <date et heure>. », and
-which admin last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The line under the feed's
-row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a form opened before
-another admin's change doesn't undo it, and closes the form; "annuler" closes it without saving. Either way, the focus
-goes back to "modifier".
+gets the focus, "Type", « Indisponibilités » or « Plages protégées », one of which is picked, as radio buttons, and
+"Lien", its link. Above the fields, it says which admin added the feed and when, « Ajouté par <email> le <date et
+heure>. », and which admin last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The line
+under the feed's row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a form
+opened before another admin's change doesn't undo it, and closes the form; "annuler" closes it without saving. Either
+way, the focus goes back to "modifier".
 
 Under the table, "ajouter un calendrier" opens, in its place, a form that adds a feed, with the same fields, empty,
 where no type is picked at first, so that it's always chosen (see

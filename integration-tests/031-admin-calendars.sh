@@ -4,10 +4,12 @@
 # - the token's endpoints require a session, and give the admin the same token until it's replaced
 # - the calendars refuse requests without an admin's token, with a 403 that doesn't quote it
 # - the calendar of sessions has the sessions, announced or not, marked, and is never kept
-# - the calendar of occupations is empty without feeds, fails with 503 until a feed of occupations that's added behind the
-#   server's back has been read, and then has that feed, whose read failed, but never waits for or has a feed of holds
-# - the calendar of available time is empty without a feed of holds, even while a feed of occupations hasn't been read,
-#   fails with 503 until every feed has been read once there's one, and then has the feeds whose read failed, of either kind
+# - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's added
+#   behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has a feed
+#   of holds
+# - the calendar of available time is empty without a feed of holds, even while a feed of unavailabilities hasn't been
+#   read, fails with 503 until every feed has been read once there's one, and then has the feeds whose read failed, of
+#   either kind
 # - replacing the token, or revoking the admin, makes the links stop working
 # - the tokens are never logged
 # What the calendars give is tested by the server's own tests (server/src/admin-calendars).
@@ -40,7 +42,7 @@ token="$(token)"
 
 echo "  the calendars refuse requests without an admin's token"
 readonly OTHER="$(openssl rand -hex 32)"
-for feed in sessions occupations availability; do
+for feed in sessions unavailabilities availability; do
     for query in '' '?token=' "?token=${OTHER}" "?token=${token}&token=${token}"; do
         request "${BASE_URL}/${feed}.ics${query}"
         expect_status 403
@@ -69,11 +71,11 @@ expect_body_contains 'SUMMARY:[CANCELLED] [UNANNOUNCED] Annulée'
 expect_body_lacks 'Sans date'
 sql "delete from sessions where id::text like '5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d0%'"
 
-echo "  the calendar of occupations is empty without feeds"
-request "${BASE_URL}/occupations.ics?token=${token}"
+echo "  the calendar of unavailabilities is empty without feeds"
+request "${BASE_URL}/unavailabilities.ics?token=${token}"
 expect_status 200
 expect_header cache-control 'no-store'
-expect_body_contains 'X-WR-CALNAME:Parking Radio (development) · occupations'
+expect_body_contains 'X-WR-CALNAME:Parking Radio (development) · indisponibilités'
 expect_body_lacks 'BEGIN:VEVENT'
 
 echo "  the calendar of available time is empty without feeds"
@@ -84,25 +86,25 @@ expect_header cache-control 'no-store'
 expect_body_contains 'X-WR-CALNAME:Parking Radio (development) · disponibilités'
 expect_body_lacks 'BEGIN:VEVENT'
 
-echo "  a feed of holds doesn't count; it fails with 503 until a feed of occupations added behind the server's back has been read, then has it"
+echo "  a feed of holds doesn't count; it fails with 503 until a feed of unavailabilities added behind the server's back has been read, then has it"
 readonly FEED='7a2d4e6f-8b1c-4d3e-9f5a-6b7c8d9e0f12'
 readonly SECRET='private-5d1e8a3c9b7f'
 readonly HOLDS='7a2d4e6f-8b1c-4d3e-9f5a-6b7c8d9e0f13'
 sql "insert into calendar_feeds (id, name, kind, link, created_by)
      values ('${HOLDS}', 'Loft', 'holds', 'https://calendar.invalid/${SECRET}-loft.ics', '${ADMIN_EMAIL}')"
-request "${BASE_URL}/occupations.ics?token=${token}"
+request "${BASE_URL}/unavailabilities.ics?token=${token}"
 expect_status 200
 expect_body_lacks 'BEGIN:VEVENT'
 sql "insert into calendar_feeds (id, name, kind, link, created_by)
-     values ('${FEED}', 'Séjours', 'occupations', 'https://calendar.invalid/${SECRET}.ics', '${ADMIN_EMAIL}')"
-request "${BASE_URL}/occupations.ics?token=${token}"
+     values ('${FEED}', 'Séjours', 'unavailabilities', 'https://calendar.invalid/${SECRET}.ics', '${ADMIN_EMAIL}')"
+request "${BASE_URL}/unavailabilities.ics?token=${token}"
 expect_status 503
 expect_header cache-control 'no-store'
 expect_body_contains '{"ok":false,"error":'
 json POST "${BASE_URL}/api/admin/calendar/feeds/refresh"
 expect_status 200
 expect_body_contains "\"readAt\":null,\"error\":\"The link can't be read: its server can't be found\""
-request "${BASE_URL}/occupations.ics?token=${token}"
+request "${BASE_URL}/unavailabilities.ics?token=${token}"
 expect_status 200
 expect_body_contains "UID:feed-${FEED}@parking.radio"
 expect_body_contains 'SUMMARY:[REFRESH ERROR] Séjours'
@@ -114,9 +116,9 @@ expect_status 200
 json DELETE "${BASE_URL}/api/admin/calendar/feeds/${HOLDS}"
 expect_status 200
 
-echo "  without a feed of holds, the calendar of available time doesn't wait for a feed of occupations; with one, it fails with 503 until every feed added behind the server's back has been read, then has those whose read failed"
+echo "  without a feed of holds, the calendar of available time doesn't wait for a feed of unavailabilities; with one, it fails with 503 until every feed added behind the server's back has been read, then has those whose read failed"
 sql "insert into calendar_feeds (id, name, kind, link, created_by)
-     values ('${FEED}', 'Séjours', 'occupations', 'https://calendar.invalid/${SECRET}.ics', '${ADMIN_EMAIL}')"
+     values ('${FEED}', 'Séjours', 'unavailabilities', 'https://calendar.invalid/${SECRET}.ics', '${ADMIN_EMAIL}')"
 request "${BASE_URL}/availability.ics?token=${token}"
 expect_status 200
 expect_body_lacks 'BEGIN:VEVENT'

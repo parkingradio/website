@@ -2844,10 +2844,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every calendar feed that the studio's occupations and holds are read from, with its kind, in the order they were added */
+        /** Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added */
         get: operations["list_calendar_feeds"];
         put?: never;
-        /** Adds a calendar feed of occupations or holds, once its link gives a calendar */
+        /** Adds a calendar feed of unavailabilities or holds, once its link gives a calendar */
         post: {
             parameters: {
                 query?: never;
@@ -3148,7 +3148,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What takes the studio over the days from `from` to `to`, both included, in Québec: sessions and occupations, its available time, and the calendar feeds that occupations and holds are read from, with their status, and, whatever the days, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date */
+        /** The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date */
         get: operations["get_calendar"];
         put?: never;
         post?: never;
@@ -4211,7 +4211,7 @@ export interface components {
              * @description When its two things stop overlapping
              */
             end: string;
-            /** @description The two things that overlap, in their order */
+            /** @description The session and the unavailability that overlap, in their order */
             things: [
                 components["schemas"]["CalendarThing"],
                 components["schemas"]["CalendarThing"]
@@ -4237,22 +4237,10 @@ export interface components {
             error: string | null;
         };
         /**
-         * @description What its events are: occupations, which take the studio, or holds, which protect time for sessions
+         * @description What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions
          * @enum {string}
          */
-        CalendarFeedKind: "occupations" | "holds";
-        CalendarOccupation: {
-            /** @description The id of the feed it's read from, one of `feeds` */
-            feedId: string;
-            /** Format: date-time */
-            start: string;
-            /** Format: date-time */
-            end: string;
-            /** @description Whether it takes whole days */
-            wholeDay: boolean;
-            /** @description Its title, empty when it has none */
-            title: string;
-        };
+        CalendarFeedKind: "unavailabilities" | "holds";
         CalendarThing: {
             /** @constant */
             kind: "session";
@@ -4266,7 +4254,19 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
         } | {
             /** @constant */
-            kind: "occupation";
+            kind: "unavailability";
+            /** @description The id of the feed it's read from, one of `feeds` */
+            feedId: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            /** @description Whether it takes whole days */
+            wholeDay: boolean;
+            /** @description Its title, empty when it has none */
+            title: string;
+        };
+        CalendarUnavailability: {
             /** @description The id of the feed it's read from, one of `feeds` */
             feedId: string;
             /** Format: date-time */
@@ -8481,11 +8481,11 @@ export interface operations {
                         feeds: components["schemas"]["CalendarFeed"][];
                         /** @description The sessions with a start that take some of the days, whatever their status, by start */
                         sessions: components["schemas"]["Session"][];
-                        /** @description The occupations that take some of the days, by start, then end */
-                        occupations: components["schemas"]["CalendarOccupation"][];
-                        /** @description The available time that takes some of the days, stretch by stretch, by start: the protected time of the next 365 days, from 00:00 today, that no session that isn't cancelled, nor occupation, takes */
+                        /** @description The unavailabilities that take some of the days, by start, then end */
+                        unavailabilities: components["schemas"]["CalendarUnavailability"][];
+                        /** @description The available time that takes some of the days, stretch by stretch, by start: the protected time of the next 365 days, from 00:00 today, without any session that isn't cancelled, or unavailability */
                         availability: components["schemas"]["CalendarAvailableStretch"][];
-                        /** @description The conflicts of the next 365 days, from today, whatever the days asked for */
+                        /** @description The conflicts, sessions that overlap unavailabilities, of the next 365 days, from today, whatever the days asked for */
                         conflicts: components["schemas"]["CalendarConflict"][];
                         /** @description The sessions outside protected time, of the next 365 days, from today, by start, whatever the days asked for */
                         unprotectedSessions: components["schemas"]["CalendarUnprotectedSession"][];

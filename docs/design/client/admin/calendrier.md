@@ -1,37 +1,37 @@
 # Calendrier
 
-At `/admin/calendrier`: what takes the studio, i.e. sessions and occupations, its available time, and what needs
-settling (see [Calendar](../../server/calendar.md)). Days and times are in Québec time (see [Admin](layout.md)). From
-top to bottom, the page has "À régler", the toolbar, then a legend, with the links to the admin's calendars (see
+At `/admin/calendrier`: the studio's sessions and unavailabilities, its available time, and what needs settling (see
+[Calendar](../../server/calendar.md)). Days and times are in Québec time (see [Admin](layout.md)). From top to bottom,
+the page has "À régler", the toolbar, then a legend, with the links to the admin's calendars (see
 [Subscribing](#subscribing)), the month and the chosen day, or the list (see [The list](#the-list)).
 
 "Today" is the day it is in Québec, by the browser's clock.
 
 ## What's shown
 
-Sessions, occupations, available time and conflicts each have their own color, which the legend gives, and besides the
-color, something else that tells them apart:
+Sessions, unavailabilities, available time and conflicts each have their own color, which the legend gives, and besides
+the color, something else that tells them apart:
 
 - Sessions have a bar on their left, and their title. Sessions that are done or cancelled take the
   [status colors](layout.md#status-colors), with "jouée" or "annulée" written. Past planned sessions keep their color, so
   that one that wasn't marked "jouée" stands out.
-- Occupations have a dashed border. An occupation is named by its title, then the name of its feed, its calendar, e.g.
-  « Airbnb », « Séjours », or by its calendar's name alone, as it's written, when it has no title, e.g. « Calendrier de
-  l'équipe ». Its title is cut short in the month, after two lines.
+- Unavailabilities have a dashed border. An unavailability is named by its title, then the name of its feed, its
+  calendar, e.g. « Airbnb », « Séjours », or by its calendar's name alone, as it's written, when it has no title, e.g.
+  « Calendrier de l'équipe ». Its title is cut short in the month, after two lines.
 - Available time says "disponible" or "dispo …" (see [Availability](#availability)).
-- Conflicts have a red frame, which doesn't hide a session's bar or an occupation's dashed border, and "conflit".
+- Conflicts have a red frame, which doesn't hide a session's bar or an unavailability's dashed border, and "conflit".
 
-In the legend, "session", "occupation", "disponible" and "conflit" each have a tooltip that says what it is (see
+In the legend, "session", "indisponible", "disponible" and "conflit" each have a tooltip that says what it is (see
 [Tooltips](layout.md#tooltips)):
 
 - "session": « Toutes les sessions qui ont une date. »
-- "occupation": « Période où le studio n'est pas disponible pour des sessions. »
-- "disponible": « Plage disponible au studio, protégée des occupations. »
-- "conflit": « Une session ou une occupation qui chevauche une plage indisponible. »
+- "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
+- "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
+- "conflit": « Une session et une indisponibilité qui se chevauchent. »
 
 On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)).
 
-Occupations can't be changed on the site, only in their calendars, which their names give.
+Unavailabilities can't be changed on the site, only in their calendars, which their names give.
 
 A thing's times are written in three ways:
 
@@ -79,10 +79,10 @@ announce it as unavailable. It's closed by default.
 
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
 saying why, and that what it affects can be missing or out of date, and linking to Configuration, and about each feed
-that hasn't been read yet, naming it, and saying what can be missing, or there wrongly. An `occupations` feed affects
-conflicts, and available time while there's a `holds` feed. A `holds` feed affects available time and the sessions
-outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas encore été lu : des plages disponibles peuvent manquer,
-et des sessions être signalées à tort hors plage protégée. »
+that hasn't been read yet, naming it, and saying what can be missing, or there wrongly. An `unavailabilities` feed
+affects conflicts, and available time while there's a `holds` feed. A `holds` feed affects available time and the
+sessions outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas encore été lu : des plages disponibles peuvent
+manquer, et des sessions être signalées à tort hors plage protégée. »
 
 Opened, it has a group for each kind of thing to settle, each under a divider, with its tag and a heading, then a row
 for each one, on one line: when it is, then what it is. The whole row is what's done about it, by clicking it, or with
@@ -91,9 +91,9 @@ links of its own.
 
 - The conflicts: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its row has the day it
   starts, without its year unless it's another year than today's, then the time its two things overlap, in brief on that
-  day (see [What's shown](#whats-shown)), then "·" and the two things' names, joined by "et": a session's title, and an
-  occupation's, or its calendar's name when it has none, e.g. « sam. 21 nov. 21 h – 1 h · Airbnb et HAUTE RIVE TAKEOVER
-  ». It shows that day, chosen, in the month, with the focus on it, whichever view is shown.
+  day (see [What's shown](#whats-shown)), then "·" and the names of its unavailability and its session, in the server's
+  order, joined by "et", e.g. « sam. 21 nov. 21 h – 1 h · Airbnb et HAUTE RIVE TAKEOVER ». It shows that day, chosen, in
+  the month, with the focus on it, whichever view is shown.
 - The sessions outside protected time (see [Protected time](../../server/calendar.md#protected-time)): "hors plage
   protégée", "sessions à protéger ou à déplacer", then each one, in the server's order. Its row has the day the session
   starts, without its year unless it's another year than today's, then its times in brief on that day, "·" and its
@@ -127,7 +127,7 @@ the stretches of its available time (see [Availability](#availability)), in orde
 started on an earlier day first: things by start, then end, and before a stretch that starts when they do. A session
 also has its sets' performers, cut short when they don't fit. A thing that's in a conflict has "conflit" on the days the
 time it overlaps the other thing takes some of. Screen readers read each thing's kind before it, and « , calendrier » or
-« , avec » between its title and its calendar or performers, e.g. « occupation : RÉPARATION, calendrier Calendrier de
+« , avec » between its title and its calendar or performers, e.g. « indisponible : RÉPARATION, calendrier Calendrier de
 l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume ».
 
 What lasts until the end of the day, 00:00, or later stretches down to fill the room left in the day: things, e.g.
@@ -153,9 +153,9 @@ way, since the chosen day has them.
 
 On narrow screens like phones, each day of the month shows its number, its "+", and marks in place of the words of
 what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, as
-the legend shows (a session's bar, an occupation's dashed border), with a red frame when the thing has "conflit" on the
-day; a session that's done is filled grey, and one that's cancelled hollow, which the legend shows too, as "jouée" and
-"annulée". Then a green circle when the day has available time. Screen readers still read the day's words, as its
+the legend shows (a session's bar, an unavailability's dashed border), with a red frame when the thing has "conflit" on
+the day; a session that's done is filled grey, and one that's cancelled hollow, which the legend shows too, as "jouée"
+and "annulée". Then a green circle when the day has available time. Screen readers still read the day's words, as its
 description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having no links to
 sessions there.
 
@@ -180,12 +180,12 @@ before or after, in the month's order.
 
 A thing's row has:
 
-- its kind: "session" or "occupation";
+- its kind: "session" or "indisponible";
 - its times, in full on that day (see [What's shown](#whats-shown));
-- for a session, its title, linking to its page, its sets' performers, and its status; for an occupation, its name;
+- for a session, its title, linking to its page, its sets' performers, and its status; for an unavailability, its name;
 - for a session outside protected time (see [À régler](#à-régler)), on each day it takes, "hors plage protégée";
 - for each other thing it's in conflict with, during some of the day, "conflit avec" that thing, e.g. « conflit avec la
-  session HAUTE RIVE TAKEOVER », « conflit avec l'occupation RÉPARATION (Calendrier de l'équipe) ».
+  session HAUTE RIVE TAKEOVER », « conflit avec l'indisponibilité RÉPARATION (Calendrier de l'équipe) ».
 
 A stretch's row has "disponible", and the stretch, "toute la journée", or e.g. "jusqu'à 15 h". On a day without
 anything, « Rien ce jour-là. ».
@@ -219,28 +219,28 @@ showing the list, closes it too, and what was typed in it is lost.
 
 ## The list
 
-What takes the studio over the 365 days that conflicts are found in (see
+The sessions and unavailabilities of the 365 days that conflicts are found in (see
 [Conflicts](../../server/calendar.md#conflicts)), from today, month by month: each month that has some of these days, by
 its name, e.g. "novembre 2026", then a row for each thing, or « Rien. » when it has none. It ends with the day it stops
 at, « La liste s'arrête au jeudi 18 novembre 2027. ». Available time isn't listed: the month shows it.
 
 Each thing is listed once, on the first of these days it takes some of: the day it starts, or today for something that
 started before. Things are in order of their start, then of their end. A thing's row is in columns, which start at the
-same place on every row: the day, without its year, which its month gives; its kind, "session" or "occupation", in its
+same place on every row: the day, without its year, which its month gives; its kind, "session" or "indisponible", in its
 color and with its shape, framed in red when it's in a conflict; its times in brief on that day (see
 [What's shown](#whats-shown)); then what it is, which goes under the rest on narrow screens like phones:
 
 - for a session, its title, then its status, unless it's planned, in the [status colors](layout.md#status-colors), then
   "·" and its sets' performers, set by set, the sets separated by "·", then for a session outside protected time (see
-  [À régler](#à-régler)), "·" and "hors plage protégée"; for an occupation, its title, then its calendar, or its
+  [À régler](#à-régler)), "·" and "hors plage protégée"; for an unavailability, its title, then its calendar, or its
   calendar's name alone (see [What's shown](#whats-shown));
 - for each other thing it's in conflict with, "·" and, in red, "conflit avec" that thing's name, as in "À régler", and,
   when their overlap doesn't take some of the row's day, the day it starts, without its year unless it's another year
   than the row's day's.
 
-E.g. « mar. 1 déc. | occupation | 15 h → mer. 2 | Airbnb Séjours · conflit avec SYNTH MEETUPS · conflit avec Calendrier
-de l'équipe (mer. 2 déc.) », or « sam. 21 nov. | session | 21 h – 1 h | HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan ·
-hors plage protégée ».
+E.g. « mar. 1 déc. | indisponible | 15 h → mer. 2 | Airbnb Séjours · conflit avec SYNTH MEETUPS · conflit avec GUEST
+MIXES (mer. 2 déc.) », or « sam. 21 nov. | session | 21 h – 1 h | HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors
+plage protégée ».
 
 As in "À régler", the whole row is one control, whose text has no links of its own: it shows the row's day, chosen, in
 the month, with the focus on it, where the chosen day links to a session's page. Screen readers name the list by the
@@ -248,12 +248,12 @@ toolbar's heading, "À venir".
 
 ## Subscribing
 
-In the legend, "session", "occupation" and "disponible" are each followed by a small icon, a calendar with a plus, in
+In the legend, "session", "indisponible" and "disponible" are each followed by a small icon, a calendar with a plus, in
 the legend's grey, which stands out when it's hovered or has the focus. It's a link to the admin's own calendar of the
-sessions, of the occupations, or of the available time (see [Admins' calendars](../../server/admin-calendars.md)), which
-opens the calendar app, as Programmation's does: `webcal://<site's host>/sessions.ics?token=<token>`,
-`…/occupations.ics?token=<token>` or `…/availability.ics?token=<token>`. Screen readers name them « s'abonner au
-calendrier des sessions », « s'abonner au calendrier des occupations » and « s'abonner au calendrier des
+sessions, of the unavailabilities, or of the available time (see [Admins' calendars](../../server/admin-calendars.md)),
+which opens the calendar app, as Programmation's does: `webcal://<site's host>/sessions.ics?token=<token>`,
+`…/unavailabilities.ics?token=<token>` or `…/availability.ics?token=<token>`. Screen readers name them « s'abonner au
+calendrier des sessions », « s'abonner au calendrier des indisponibilités » and « s'abonner au calendrier des
 disponibilités », which the browser also shows when they're hovered. They're only there once the admin's token is read,
 and not at all when it can't be. Intégrations says that the links are personal, and replaces them (see
 [Calendriers, in Intégrations](integrations.md#calendriers)).

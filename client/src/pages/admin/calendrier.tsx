@@ -16,7 +16,7 @@ import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, 
 import type { Calendar } from './calendrier/model'
 import './calendrier/calendrier.css'
 
-// The studio's calendar: what takes it, month by month or as a list, and what needs settling (see
+// The studio's calendar: its sessions and unavailabilities, month by month or as a list, and what needs settling (see
 // docs/design/client/admin/calendrier.md).
 
 // A day's button in the month, and its "+", by their selectors.
@@ -303,23 +303,23 @@ export function Calendrier() {
 const LEGEND = [
   { kind: 'session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
   {
-    kind: 'occupation',
-    name: 'occupation',
+    kind: 'unavailability',
+    name: 'indisponible',
     tip: "Période où le studio n'est pas disponible pour des sessions.",
-    calendar: { path: 'occupations', of: 'occupations' },
+    calendar: { path: 'unavailabilities', of: 'indisponibilités' },
   },
   {
     kind: 'available',
     name: 'disponible',
-    tip: 'Plage disponible au studio, protégée des occupations.',
+    tip: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     calendar: { path: 'availability', of: 'disponibilités' },
   },
-  { kind: 'conflict', name: 'conflit', tip: 'Une session ou une occupation qui chevauche une plage indisponible.', calendar: null },
+  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent.', calendar: null },
 ] as const
 
-// What sessions, occupations, available time and conflicts are, in tooltips, with their colors, and on narrow screens
-// their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the occupations and the
-// available time once their token is known.
+// What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
+// screens their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the
+// unavailabilities and the available time once their token is known.
 function Legend({ token }: { token: string | null }) {
   return (
     <ul className="calendar-legend" aria-label="Légende">

@@ -85,7 +85,7 @@ describe('calendar feeds routes', () => {
       {
         id: FEED_A,
         name: "Calendrier de l'équipe",
-        kind: 'occupations',
+        kind: 'unavailabilities',
         link: LINK,
         createdBy: 'someone@example.com',
         createdAt: new Date('2026-11-01T12:00:00Z'),
@@ -108,7 +108,7 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       const list = async () => (await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })).json()
       const feed = {
-        ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'occupations', link: LINK },
+        ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities', link: LINK },
         ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00', updatedBy: null, updatedAt: null },
       }
 
@@ -140,7 +140,7 @@ describe('calendar feeds routes', () => {
         total: 1,
         feeds: [
           {
-            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'occupations', link: LINK },
+            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities', link: LINK },
             ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00' },
             ...{ updatedBy: null, updatedAt: null, readAt: '2026-11-22T12:00:00-05:00', error: "The link can't be read: its server fails (503)" },
           },
@@ -188,7 +188,7 @@ describe('calendar feeds routes', () => {
     it("refuses a link that's already a feed's, naming that feed, without reading it", async () => {
       const app = await buildApp()
       for (const link of [LINK, LINK.replace('https:', 'webcal:'), `${LINK}#again`]) {
-        const response = await add(app, { name: 'Again', kind: 'occupations', link })
+        const response = await add(app, { name: 'Again', kind: 'unavailabilities', link })
         expect(response.statusCode).toBe(409)
         expect(response.json()).toEqual({ ok: false, error: `The feed "Calendrier de l'équipe" already has this link` })
       }
@@ -199,7 +199,7 @@ describe('calendar feeds routes', () => {
     it('refuses a link that was added while it was being read', async () => {
       store.add.mockRejectedValueOnce(new LinkTaken({ name: 'Other' }))
       const app = await buildApp()
-      const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' })
+      const response = await add(app, { name: 'New', kind: 'unavailabilities', link: 'https://example.com/new.ics' })
       expect(response.statusCode).toBe(409)
       expect(response.json()).toEqual({ ok: false, error: 'The feed "Other" already has this link' })
       expect(reads.added).not.toHaveBeenCalled()
@@ -207,10 +207,10 @@ describe('calendar feeds routes', () => {
 
     it("refuses fields that don't follow their rules, and those it doesn't take", async () => {
       const app = await buildApp()
-      const valid = { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' }
+      const valid = { name: 'New', kind: 'unavailabilities', link: 'https://example.com/new.ics' }
       const refused = [
         [{ ...valid, name: ' ' }, '`name`: The name must not be blank'],
-        [{ ...valid, kind: 'occupation' }, '`kind`: The kind must be one of occupations, holds'],
+        [{ ...valid, kind: 'occupations' }, '`kind`: The kind must be one of unavailabilities, holds'],
         [{ name: 'New', link: 'https://example.com/new.ics' }, '`kind`'],
         [{ ...valid, kind: null }, '`kind`'],
         [{ ...valid, type: 'holds' }, 'Unknown field: `type`'],
@@ -236,19 +236,19 @@ describe('calendar feeds routes', () => {
         [503, "The link can't be read: its server can't be found"],
       ] as const) {
         read.mockRejectedValueOnce(new FeedReadError(status, message))
-        const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' })
+        const response = await add(app, { name: 'New', kind: 'unavailabilities', link: 'https://example.com/new.ics' })
         expect(response.statusCode).toBe(status)
         expect(response.json()).toEqual({ ok: false, error: message })
       }
       read.mockRejectedValueOnce(new ReadAborted())
-      const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' })
+      const response = await add(app, { name: 'New', kind: 'unavailabilities', link: 'https://example.com/new.ics' })
       expect(response.statusCode).toBe(503)
       expect(store.add).not.toHaveBeenCalled()
     })
 
     it('refuses requests from other sites', async () => {
       const app = await buildApp()
-      const response = await add(app, { name: 'New', kind: 'occupations', link: 'https://example.com/new.ics' }, { 'sec-fetch-site': 'cross-site' })
+      const response = await add(app, { name: 'New', kind: 'unavailabilities', link: 'https://example.com/new.ics' }, { 'sec-fetch-site': 'cross-site' })
       expect(response.statusCode).toBe(403)
       expect(read).not.toHaveBeenCalled()
     })
@@ -257,8 +257,8 @@ describe('calendar feeds routes', () => {
       const logs: string[] = []
       const app = await buildApp(logs)
       const link = `https://example.com/${SECRET}.ics`
-      await add(app, { name: 'New', kind: 'occupations', link })
-      await add(app, { name: 'Again', kind: 'occupations', link })
+      await add(app, { name: 'New', kind: 'unavailabilities', link })
+      await add(app, { name: 'Again', kind: 'unavailabilities', link })
       read.mockRejectedValueOnce(new FeedReadError(400, "The link can't be read: its server refuses it (404)"))
       await add(app, { name: 'Other', kind: 'holds', link: `${link}?other` })
       await add(app, { name: 'Bad', kind: 'holds', link: `http://example.com/${SECRET}` })
@@ -275,7 +275,7 @@ describe('calendar feeds routes', () => {
       const response = await change(app, FEED_A.toUpperCase(), { name: ' Équipe ' })
       expect(response.statusCode).toBe(200)
       expect(response.json().feed).toEqual({
-        ...{ id: FEED_A, name: 'Équipe', kind: 'occupations', link: LINK },
+        ...{ id: FEED_A, name: 'Équipe', kind: 'unavailabilities', link: LINK },
         ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00', updatedBy: 'admin@example.com', updatedAt: '2026-11-22T12:00:00-05:00' },
         ...{ readAt: null, error: null },
       })
@@ -368,7 +368,7 @@ describe('calendar feeds routes', () => {
         [{}, 'There must be at least one field to change'],
         [{ name: ' ' }, '`name`: The name must not be blank'],
         [{ link: `http://example.com/${SECRET}` }, '`link`: The link must be an https or webcal link'],
-        [{ kind: 'occupation' }, '`kind`: The kind must be one of occupations, holds'],
+        [{ kind: 'occupations' }, '`kind`: The kind must be one of unavailabilities, holds'],
         [{ kind: null }, '`kind`'],
         [{ name: 'x', type: 'holds' }, 'Unknown field: `type`'],
       ] as const

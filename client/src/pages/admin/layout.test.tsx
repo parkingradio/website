@@ -195,7 +195,7 @@ describe('Admin pages', () => {
 describe("The menu's badge on calendrier", () => {
   const FEED = {
     name: "Calendrier de l'équipe",
-    kind: 'occupations',
+    kind: 'unavailabilities',
     link: 'https://example.com/team.ics',
     createdBy: 'admin@example.com',
     createdAt: '2026-11-01T12:00:00Z',
@@ -209,13 +209,13 @@ describe("The menu's badge on calendrier", () => {
   const TODAY = '/api/admin/calendar?from=2026-11-19&to=2026-11-19'
   const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
   const ADMINS = { '/api/admin/admins': { ok: true, admins: [] } }
-  // Occupations, each in conflict with a session, in June, outside the days asked for, but in the 365 days from today.
+  // Unavailabilities, each in conflict with a session, in June, outside the days asked for, but in the 365 days from today.
   const calendar = (conflicts: number) => ({
     ok: true,
     today: '2026-11-19',
     feeds: [{ ...FEED, id: 'team' }],
     sessions: [],
-    occupations: [],
+    unavailabilities: [],
     availability: [],
     unprotectedSessions: [],
     undatedSessions: [],
@@ -223,7 +223,7 @@ describe("The menu's badge on calendrier", () => {
       start: '2027-06-05T21:00:00-04:00',
       end: '2027-06-05T23:00:00-04:00',
       things: [
-        { kind: 'occupation', feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
+        { kind: 'unavailability', feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
         { kind: 'session', id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00', status: 'planned' },
       ],
     })),

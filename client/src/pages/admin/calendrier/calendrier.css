@@ -1,7 +1,7 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color and its shape, the
    same in the legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light
-   blue with a dark blue bar on their left, occupations light violet with a dashed violet border, available time green,
-   and conflicts a red frame, inside the bar and the border, so that the shapes stay seen. */
+   blue with a dark blue bar on their left, unavailabilities light violet with a dashed violet border, available time
+   green, and conflicts a red frame, inside the bar and the border, so that the shapes stay seen. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -10,8 +10,8 @@
   color: #12305f;
 }
 
-.calendar-occupation,
-.calendar-mark-occupation {
+.calendar-unavailability,
+.calendar-mark-unavailability {
   border: 1px dashed #6a3fb5;
   background: #f1eafb;
   color: #4b2a85;
@@ -149,13 +149,13 @@
   color: #666;
 }
 
-/* What a row is about, which can have a long name without spaces, e.g. an occupation's, cut wherever it has to be to fit,
-   and its things' names or a session's title in bold. */
+/* What a row is about, which can have a long name without spaces, e.g. an unavailability's, cut wherever it has to be
+   to fit, and its things' names or a session's title in bold. */
 .calendar-line-what {
   overflow-wrap: anywhere;
 }
 
-.calendar-line-what :is(strong, .calendar-occupation-title) {
+.calendar-line-what :is(strong, .calendar-unavailability-title) {
   font-weight: 700;
 }
 
@@ -225,8 +225,9 @@
   gap: 0.35rem;
 }
 
-/* A link to one of the admin's calendars, after "session" and "occupation": an icon as large as the legend's text, in its
-   grey, in a target as large as a finger needs, which overlaps what's around it rather than spacing the legend out. */
+/* A link to one of the admin's calendars, after "session", "indisponible" and "disponible": an icon as large as the
+   legend's text, in its grey, in a target as large as a finger needs, which overlaps what's around it rather than
+   spacing the legend out. */
 .admin .calendar-subscribe {
   display: inline-flex;
   margin: -5px -5px -5px 0;
@@ -398,20 +399,20 @@
   text-decoration: underline;
 }
 
-/* An occupation's title, from someone else's calendar, which can be long, is cut short after two lines. */
-.calendar-things .calendar-occupation .calendar-title {
+/* An unavailability's title, from someone else's calendar, which can be long, is cut short after two lines. */
+.calendar-things .calendar-unavailability .calendar-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* A calendar's name, in place of an occupation's title, which isn't one: as it's written. */
+/* A calendar's name, in place of an unavailability's title, which isn't one: as it's written. */
 .calendar-feed-name {
   text-transform: none;
 }
 
-/* Cut short when they don't fit, on one line: a session's performers, or an occupation's calendar. */
+/* Cut short when they don't fit, on one line: a session's performers, or an unavailability's calendar. */
 .calendar-things .calendar-detail {
   display: block;
   overflow: hidden;
@@ -533,12 +534,12 @@
 }
 
 /* A row of the list, in columns as wide as what they have at most, in the page's monospace font: its day, without its
-   year, its kind, as wide as "occupation" with its padding and border (see .calendar-kind), so that the kinds start at
+   year, its kind, as wide as "indisponible" with its padding and border (see .calendar-kind), so that the kinds start at
    the same place, and its times in brief, of 17 characters at most but for things of four weeks or more, which wrap,
    then what it is, which alone wraps otherwise. */
 .admin .calendar-line.calendar-listed {
   --listed-day: 13ch;
-  --listed-kind: calc(10ch + 2 * 6px + 2 * 1px);
+  --listed-kind: calc(12ch + 2 * 6px + 2 * 1px);
   grid-template-columns: var(--listed-day) var(--listed-kind) 17ch minmax(0, 1fr);
 }
 

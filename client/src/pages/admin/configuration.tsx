@@ -7,7 +7,8 @@ import { YouTubeCredentials } from './configuration/youtube'
 
 // The settings that change what the site does: who applications are emailed to, the SoundCloud app the server reads
 // SoundCloud through, the YouTube channel it reads the site's video from, the Discord bot it reaches the chat through,
-// the calendars that the studio's occupations are read from, and the feature flags.
+// the calendars that the studio's unavailabilities, and the time protected for sessions, are read from, and the feature
+// flags.
 export function Configuration() {
   return (
     <>

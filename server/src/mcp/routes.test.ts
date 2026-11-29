@@ -164,7 +164,7 @@ async function buildApp(logs?: string[], environment = 'test') {
       '/api/admin/calendar/feeds/:id',
       { config: { admin: true, tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
       async (request, reply) => {
-        const feed = { id: 'f', name: 'Séjours', kind: 'occupations', link: FEED_LINK }
+        const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities', link: FEED_LINK }
         if (request.params.id === 'conflict') return reply.status(409).send({ ok: false, error: 'In the way', feeds: [feed] })
         return { ok: true, feed, nested: { feeds: [feed] } }
       },
@@ -529,7 +529,7 @@ describe('the MCP server', () => {
 
     it("never give calendar feeds' links, wherever they are, whether they succeed or fail", async () => {
       const app = await buildApp()
-      const feed = { id: 'f', name: 'Séjours', kind: 'occupations' }
+      const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities' }
       const succeeded = await call(app, 'get_calendar_feed', { id: 'f' })
       expect(succeeded.body).toEqual({ ok: true, feed, nested: { feeds: [feed] } })
       const failed = await call(app, 'get_calendar_feed', { id: 'conflict' })

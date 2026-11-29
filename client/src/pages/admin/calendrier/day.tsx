@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { formatDay, sessionPerformers } from '../describe'
 import { fullTimes, inSentence, isAvailable } from './model'
 import type { CalendarDay, DayThing } from './model'
-import { OccupationLabel, SessionTitle, ThingKind } from './things'
+import { SessionTitle, ThingKind, UnavailabilityLabel } from './things'
 
 // The chosen day, under the month (see "The chosen day" in docs/design/client/admin/calendrier.md).
 
@@ -75,7 +75,7 @@ function ThingRow({ day, dayThing: { thing, conflicts } }: { day: string; dayThi
             {performers && <span className="admin-meta"> {performers}</span>}
           </>
         ) : (
-          <OccupationLabel title={thing.title} calendar={thing.calendar} />
+          <UnavailabilityLabel title={thing.title} calendar={thing.calendar} />
         )}
         {thing.kind === 'session' && thing.unprotected && <span className="calendar-unprotected-line">hors plage protégée</span>}
         {conflicts.map(({ other }, i) => (

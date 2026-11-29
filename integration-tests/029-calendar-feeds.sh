@@ -59,22 +59,22 @@ request --header "Cookie: ${cookie}" --request POST "${URL}/refresh"
 expect_status 200
 expect_body_contains '{"ok":true,"total":0,"feeds":[]}'
 
-echo "  a link that isn't https or webcal, a missing or unknown kind, or a field it doesn't take, is refused before it's read"
-add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"http://example.com/${SECRET}.ics\"}"
+echo "  a link that isn't https or webcal, a missing or unknown kind, e.g. the former \"occupations\", or a field it doesn't take, is refused before it's read"
+add "{\"name\":\"Team\",\"kind\":\"unavailabilities\",\"link\":\"http://example.com/${SECRET}.ics\"}"
 expect_status 400
 expect_body_contains 'The link must be an https or webcal link'
 add "{\"name\":\"Team\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
 expect_status 400
 expect_body_contains '`kind`'
-add "{\"name\":\"Team\",\"kind\":\"occupation\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
+add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
 expect_status 400
-expect_body_contains '`kind`: The kind must be one of occupations, holds'
-add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"https://example.com/${SECRET}.ics\",\"url\":\"x\"}"
+expect_body_contains '`kind`: The kind must be one of unavailabilities, holds'
+add "{\"name\":\"Team\",\"kind\":\"unavailabilities\",\"link\":\"https://example.com/${SECRET}.ics\",\"url\":\"x\"}"
 expect_status 400
 expect_body_contains 'Unknown field: `url`'
 
 echo "  a link whose server can't be found fails with 503, and isn't added"
-add "{\"name\":\"Team\",\"kind\":\"occupations\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
+add "{\"name\":\"Team\",\"kind\":\"unavailabilities\",\"link\":\"webcal://calendar.invalid/${SECRET}.ics\"}"
 expect_status 503
 expect_body_contains "The link can't be read"
 request --header "Cookie: ${cookie}" "$URL"
@@ -83,11 +83,11 @@ expect_body_contains '"total":0'
 echo "  a feed is listed with its link, can be changed, and removed, once"
 readonly FEED='6f1c3c8e-1b7a-4c1e-9d3f-2a1b0c9d8e7f'
 sql "insert into calendar_feeds (id, name, kind, link, created_by)
-     values ('${FEED}', 'Séjours', 'occupations', 'https://calendar.invalid/${SECRET}-stays.ics', '${ADMIN_EMAIL}')"
+     values ('${FEED}', 'Séjours', 'unavailabilities', 'https://calendar.invalid/${SECRET}-stays.ics', '${ADMIN_EMAIL}')"
 request --header "Cookie: ${cookie}" "$URL"
 expect_status 200
 expect_body_contains '"total":1'
-expect_body_contains "\"name\":\"Séjours\",\"kind\":\"occupations\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
+expect_body_contains "\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
 change "$FEED" '{}'
 expect_status 400
 expect_body_contains 'There must be at least one field to change'
@@ -99,21 +99,21 @@ expect_status 404
 # Its own link, as a webcal link, isn't read.
 change "$FEED" "{\"name\":\"Invités\",\"link\":\"webcal://calendar.invalid/${SECRET}-stays.ics\"}"
 expect_status 200
-expect_body_contains "\"name\":\"Invités\",\"kind\":\"occupations\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
+expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
 expect_body_contains "\"updatedBy\":\"${ADMIN_EMAIL}\""
 change "$FEED" "{\"name\":\"Other\",\"link\":\"https://calendar.invalid/${SECRET}-other.ics\"}"
 expect_status 503
 expect_body_contains "The link can't be read"
 request --header "Cookie: ${cookie}" "$URL"
-expect_body_contains "\"name\":\"Invités\",\"kind\":\"occupations\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
+expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
 echo "  its kind changes without reading it"
 change "$FEED" '{"kind":"holds"}'
 expect_status 200
 expect_body_contains "\"name\":\"Invités\",\"kind\":\"holds\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
 expect_body_contains '"readAt":null,"error":null'
-change "$FEED" '{"kind":"occupation"}'
+change "$FEED" '{"kind":"occupations"}'
 expect_status 400
-expect_body_contains '`kind`: The kind must be one of occupations, holds'
+expect_body_contains '`kind`: The kind must be one of unavailabilities, holds'
 echo "  reading every feed again reads it, and gives it once that has failed"
 request --header "Cookie: ${cookie}" --request POST "${URL}/refresh"
 expect_status 200
@@ -138,7 +138,7 @@ request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2031-03-10"
 expect_status 200
 expect_body_contains '"feeds":[],"sessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445566"'
 expect_body_contains '"start":"2031-03-10T23:00:00-04:00","end":"2031-03-11T00:00:00-04:00"'
-expect_body_contains '"occupations":[],"availability":[],"conflicts":'
+expect_body_contains '"unavailabilities":[],"availability":[],"conflicts":'
 expect_body_contains '"unprotectedSessions":[],"undatedSessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445567"'
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2032-04-13"
 expect_status 400
@@ -160,7 +160,7 @@ expect_body_contains "\"unprotectedSessions\":[{\"id\":\"${UPCOMING}\",\"title\"
 day="$(sql "select to_char(start_at at time zone 'America/Toronto', 'YYYY-MM-DD') from sessions where id = '${UPCOMING}'")"
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=${day}&to=${day}"
 expect_status 200
-expect_body_contains '"occupations":[],"availability":[]'
+expect_body_contains '"unavailabilities":[],"availability":[]'
 expect_body_lacks '"holds":'
 sql "delete from sessions where id = '${UPCOMING}'"
 sql "delete from calendar_feeds where id = '${HOLDS}'"
