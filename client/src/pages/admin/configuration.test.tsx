@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter } from 'react-router'
 import App from '../../app'
 import { mockFetch } from '../../test-utils'
 
@@ -27,15 +27,10 @@ const NO_CREDENTIALS = {
 const NO_FEEDS = { '/api/admin/calendar/feeds': { ok: true, total: 0, feeds: [] } }
 const PAGE = { ...LOGGED_IN, ...NO_FEATURES, ...NO_RECIPIENTS, ...NO_CREDENTIALS, ...NO_FEEDS }
 
-function CurrentPath() {
-  return <div data-testid="path">{useLocation().pathname}</div>
-}
-
 function renderAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
-      <CurrentPath />
     </MemoryRouter>,
   )
 }
@@ -61,14 +56,6 @@ describe('The configuration section', () => {
     await screen.findByRole('textbox', { name: 'ID de la chaîne' })
     await screen.findByRole('textbox', { name: 'ID du salon Discord' })
     await screen.findByText('Aucun calendrier externe pour le moment.')
-  })
-
-  it('is where /admin/features leads, since the feature flags moved there', async () => {
-    mockFetch(PAGE)
-    renderAt('/admin/features')
-
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Configuration' })).toBeInTheDocument())
-    expect(screen.getByTestId('path')).toHaveTextContent('/admin/configuration')
   })
 
   it('says when the recipients could not be loaded, and still shows the features', async () => {

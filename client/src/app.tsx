@@ -49,8 +49,6 @@ function App() {
               <Route path="artistes/collectifs/:id" element={<AdminPage page="CollectivePage" />} />
               <Route path="integrations" element={<AdminPage page="Integrations" />} />
               <Route path="configuration" element={<AdminPage page="Configuration" />} />
-              {/* The feature flags moved to the configuration section. This keeps older links working. */}
-              <Route path="features" element={<Navigate to="/admin/configuration" replace />} />
             </Route>
           </Route>
           {/* Also catches unknown paths under /admin, which are shown like any other unknown URL. */}
