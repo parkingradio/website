@@ -21,9 +21,9 @@ import type { Owner } from './describe'
 import { compareText } from './list'
 import { FieldError, FormActions, Labeled, PerformanceTypesField, TimeInput } from './fields'
 
-// A form for an application's fields, to create an application or change one. Each field is checked as the server checks
-// it (see `checkApplication`), and says what's wrong once it's been left, or once the form is sent. The server's error is
-// shown if it refuses the application anyway.
+// A form for an application's fields, to create an application or change one. Each field is checked as the server
+// checks it (see `checkApplication`), and says what's wrong as the admin forms do (see `useCheckedForm`). The
+// server's error is shown if it refuses the application anyway.
 
 // What the form sends, besides who a new application is for: its fields, and when it was received, if that was picked or
 // changed.
@@ -91,8 +91,9 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   const [details, setDetails] = useState(application.details)
 
   const fields: ApplicationFields = {
-    // An empty date, e.g. one that's only partly typed, is wrong rather than dropped, unless it's the only one.
-    dates: dates.length === 1 && !dates[0] ? [] : dates,
+    // An empty date, e.g. one that's only partly typed, is wrong rather than dropped, unless they're all empty, which is
+    // having none.
+    dates: dates.every((date) => !date) ? [] : dates,
     // A slot left entirely empty is dropped, but one that's half filled is wrong.
     timeSlots: timeSlots.filter((slot) => slot.start || slot.end),
     // In the order of the list, like the server keeps them.
@@ -104,8 +105,16 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   const errors: Partial<Record<Field, string>> = { ...checkApplication(fields).errors }
   if (owners && !owner) errors.owner = "Choisissez l'artiste ou le collectif."
   if (receivedAtError) errors.receivedAt = receivedAtError
+  const empty = {
+    owner: !owner,
+    receivedAt: !receivedDay,
+    dates: fields.dates.length === 0,
+    timeSlots: fields.timeSlots.length === 0,
+    otherPerformanceType: !otherPerformanceType.trim(),
+    details: !details.trim(),
+  }
   // There's an owner for a new application, since there are no errors by then.
-  const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, () => onSubmit({ ...fields, receivedAt }, owner!))
+  const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit({ ...fields, receivedAt }, owner!))
 
   const changeSlot = (index: number, changes: Partial<TimeSlot>) =>
     setTimeSlots(timeSlots.map((slot, i) => (i === index ? { ...slot, ...changes } : slot)))

@@ -8,7 +8,7 @@ import type { Collective } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter } from '../../combobox'
 import { matching } from '../../combobox-matching'
-import { checkSet, performersApplications, pickedApplication } from '../../session-fields'
+import { checkSet, minutesOf, performersApplications, pickedApplication } from '../../session-fields'
 import type { Reference, SessionStatus, SetFields, SetFormValues } from '../../session-fields'
 import { ApplicationField } from './application-field'
 import { leaving, useCheckedForm } from './checked-form'
@@ -20,8 +20,8 @@ import { GenresField } from './profile-fields'
 import type { GroupProps } from './profile-fields'
 
 // A form for a set of a session, to add a set or change one. Like the artist form (see artist-form.tsx), each field is
-// checked as the server checks it (see `checkSet`), and says what's wrong once it's been left, or once the form is sent,
-// and the server's error is shown if it refuses the set anyway.
+// checked as the server checks it (see `checkSet`), and says what's wrong as the admin forms do (see
+// `useCheckedForm`), and the server's error is shown if it refuses the set anyway.
 
 // The collective of a takeover, whose artists its sets' forms offer first.
 export type TakeoverCollective = Pick<Collective, 'name' | 'members'>
@@ -50,7 +50,14 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
   const checked = checkSet(form)
   const errors = checked.errors ?? {}
   // There are fields, since there are no errors by then.
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, () => onSubmit(checked.fields!, form))
+  const empty = {
+    performers: form.performers.length === 0,
+    duration: minutesOf(form.duration) === null,
+    otherPerformanceType: !form.otherPerformanceType.trim(),
+    soundcloudTrack: !form.soundcloudTrack.trim(),
+    youtubeVideo: !form.youtubeVideo.trim(),
+  }
+  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit(checked.fields!, form))
 
   const candidates = performersApplications(applications, form.performers)
   const artistName = (application: Application) => (artists ?? form.performers).find((artist) => artist.id === application.artistId)?.name

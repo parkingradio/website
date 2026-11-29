@@ -2484,6 +2484,25 @@ describe("A set's form", () => {
     expect(await screen.findByText(/^Le lien SoundCloud doit mener à la piste/)).toBeInTheDocument()
   })
 
+  it('says that its artists are missing only once it is sent, but a duration that is wrong once it is left', async () => {
+    mockFetch(SET_PAGE)
+    renderAt('/admin/sessions/session-1')
+
+    await openNew()
+    act(() => screen.getByRole('combobox', { name: 'Ajouter un artiste' }).focus())
+    act(() => duration().getByLabelText('heures').focus())
+    fireEvent.change(duration().getByLabelText('heures'), { target: { value: '0' } })
+    fireEvent.change(duration().getByLabelText('minutes'), { target: { value: '0' } })
+    expect(document.querySelectorAll('.admin-field-error')).toHaveLength(0)
+    act(() => screen.getByLabelText('SoundCloud').focus())
+    expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
+    expect(screen.queryByText('Choisissez au moins un artiste.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    expect(await screen.findByText('Choisissez au moins un artiste.')).toBeInTheDocument()
+    expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
+  })
+
   it('takes a performer again to change a set whose performers were all deleted', async () => {
     mockFetch(SET_PAGE)
     renderAt('/admin/sessions/session-1')
@@ -3221,6 +3240,44 @@ describe('Adding a session', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
     await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(1))
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0])).toMatchObject({ type: 'other', takeover: null, name: 'ATELIER DE DJing' })
+  })
+
+  it('says that something is missing only once the form is sent, but what is wrong once its field, or « Quand », is left', async () => {
+    mockFetch(NEW)
+    renderAt('/admin/sessions/nouvelle')
+
+    // Picking the start's day, then leaving « Quand », says nothing of the times, which are missing, nor does leaving the
+    // name of an "Autre".
+    await screen.findByRole('group', { name: 'Début' })
+    act(() => dayInput('Début').focus())
+    fireEvent.change(dayInput('Début'), { target: { value: '2026-11-14' } })
+    act(() => screen.getByRole('radio', { name: 'Autre' }).focus())
+    fireEvent.click(screen.getByRole('radio', { name: 'Autre' }))
+    act(() => screen.getByLabelText('Nom').focus())
+    act(() => screen.getByLabelText('Description').focus())
+    expect(document.querySelectorAll('.admin-field-error')).toHaveLength(0)
+
+    // An end before the start is wrong, which shows once « Quand » is left, rather than as it's typed.
+    typeTime(timeField('Début'), '21:00')
+    typeTime(timeField('Fin'), '20:00')
+    expect(screen.queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
+    act(() => screen.getByLabelText('Description').focus())
+    expect(screen.getByText('La fin doit être après le début.')).toBeInTheDocument()
+
+    // So is a duration of nothing, unlike one that's left empty.
+    fireEvent.click(screen.getByLabelText('date à déterminer'))
+    const hours = within(screen.getByRole('group', { name: 'Durée' })).getByLabelText('heures')
+    act(() => hours.focus())
+    act(() => screen.getByLabelText('Description').focus())
+    expect(document.querySelectorAll('.admin-field-error')).toHaveLength(0)
+    fireEvent.change(hours, { target: { value: '0' } })
+    act(() => hours.focus())
+    act(() => screen.getByLabelText('Description').focus())
+    expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
+    expect(await screen.findByText('Indiquez le nom de la session.')).toBeInTheDocument()
+    expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
   })
 
   it("adds a session whose date isn't known, keeping how long its times said it lasts", async () => {

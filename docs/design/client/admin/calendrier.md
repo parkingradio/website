@@ -211,12 +211,13 @@ on its page, which its link on the chosen day leads to. Its fields are:
   none can be picked.
 - "Nom", only for "Autre", which needs one (see [Types and names](../../server/sessions.md#types-and-names)).
 
-It says what's wrong as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. naming the session
-the new one would overlap, and linking to it. "créer" adds the session, then closes the form, with the day still chosen
-and the focus on it in the month, reads the calendar again, which then shows the session, and says « La session GUEST
-MIXES a été ajoutée. » under the day's things, until the form opens again, or another day, or none, is chosen, or the
-list is shown. "annuler" closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or
-showing the list, closes it too, and what was typed in it is lost.
+It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the
+way as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would
+overlap, linking to it. "créer" adds the session, then closes the form, with the day still chosen and the focus on it in
+the month, reads the calendar again, which then shows the session, and says « La session GUEST MIXES a été ajoutée. »
+under the day's things, until the form opens again, or another day, or none, is chosen, or the list is shown. "annuler"
+closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or showing the list, closes
+it too, and what was typed in it is lost.
 
 ## The list
 

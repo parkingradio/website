@@ -203,7 +203,7 @@ export function FormActions({
 }
 
 // What an artist would do, or did, e.g. in an application or a set: performance types from the list, in any order, and
-// anything else, in a few words ("Autre"), whose error is `error`, shown once it's left.
+// anything else, in a few words ("Autre"), whose error is `error`, and `onLeave` is called once it's left.
 export function PerformanceTypesField({
   performanceTypes,
   otherPerformanceType,

@@ -14,8 +14,8 @@ import type { NewSessionOnDay } from './new-session-fields'
 // A short form for a new session on the chosen day, `day`, under its things, which adds it without sets, then says so with
 // `onAdded` (see "A new session" in docs/design/client/admin/calendrier.md). It's checked as the session form checks it,
 // with the collectives loaded each time it opens. It puts the focus on its heading when it opens, and whenever
-// `focusRequests` changes, rather than on its start, which would say what's wrong with it once it's left, moving what's
-// under it, e.g. as it's tapped.
+// `focusRequests` changes, rather than on its start, so that screen readers say what opened, and a phone doesn't bring
+// up its keyboard over the form, e.g. when a time slot is what gets picked.
 
 const EMPTY: NewSessionOnDay = { start: '', end: '', type: null, takeover: null, name: '' }
 
@@ -35,7 +35,7 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
   const [values, setValues] = useState(EMPTY)
   const update = (changes: Partial<NewSessionOnDay>) => setValues((values) => ({ ...values, ...changes }))
   const checked = checkSessionOnDay(day, values)
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(checked.errors ?? {}, async () => {
+  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(checked.errors ?? {}, checked.empty, async () => {
     // There are fields, since there are no errors by then.
     const result = await api.POST('/api/admin/sessions', { body: { session: checked.fields! }, bodySerializer: formData })
     if (!result.ok) return failure("La session n'a pas pu être ajoutée", result)

@@ -958,6 +958,32 @@ describe('Adding a collective', () => {
     expect(sent(requestsTo('POST', '/api/admin/collectives')[0]).profile).toEqual({ name: 'Brise', members: [{ name: 'Élise' }], ...leftOut })
   })
 
+  it('says that the name or the artists are missing only once the form is sent, but a name left typed once they are left', async () => {
+    mockFetch({ ...LOGGED_IN, '/api/admin/artists': { ok: true, artists: ARTISTS } })
+    renderAt('/admin/artistes/collectifs/nouveau')
+
+    const name = await screen.findByLabelText('Nom du collectif')
+    act(() => name.focus())
+    act(() => picker().focus())
+    act(() => newArtist().focus())
+    act(() => screen.getByLabelText('Ville').focus())
+    expect(errorOf(name)).toBeNull()
+    expect(errorOf(membersField())).toBeNull()
+
+    fireEvent.change(newArtist(), { target: { value: 'Élise' } })
+    act(() => newArtist().focus())
+    act(() => screen.getByLabelText('Ville').focus())
+    expect(errorOf(membersField())).toBe("« Élise » n'est pas ajouté : appuyer sur + pour l'ajouter.")
+    // Cleared, the artists are missing again.
+    fireEvent.change(newArtist(), { target: { value: '' } })
+    expect(errorOf(membersField())).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le collectif' }))
+    expect(errorOf(name)).toBe('Indiquez le nom du collectif.')
+    expect(errorOf(membersField())).toBe('Indiquez au moins un artiste du collectif.')
+    expect(requestsTo('POST', '/api/admin/collectives')).toHaveLength(0)
+  })
+
   it('says what is wrong with every field when the form is sent, and sends nothing', async () => {
     mockFetch({ ...LOGGED_IN, '/api/admin/artists': { ok: true, artists: ARTISTS } })
     renderAt('/admin/artistes/collectifs/nouveau')

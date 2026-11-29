@@ -1,7 +1,7 @@
 import { isTime } from '../../../application-fields'
 import type { FieldErrors } from '../../../checks'
 import { addDays } from '../../../quebec-time'
-import { EMPTY_SESSION_FORM, checkSession, pickedSlot, sessionTimes } from '../../../session-fields'
+import { EMPTY_SESSION_FORM, checkSession, emptySessionFields, pickedSlot, sessionTimes } from '../../../session-fields'
 import type { Reference, SessionFields, SessionFormValues, SessionType } from '../../../session-fields'
 import type { TimeSlotId } from '../../../time-slots'
 
@@ -19,16 +19,24 @@ function sessionOnDay(day: string, { start, end, type, takeover, name }: NewSess
   return { ...EMPTY_SESSION_FORM, day, lastDay: day, start, endDay, end, type, takeover, name: type === 'other' ? name : '' }
 }
 
-// Checks the new session on `day`, and returns what the server would be sent, or what's wrong with each field, along with
-// how long the session lasts and whether it ends the next day, once its times are valid, and the time slot that's picked,
-// if any. Equal times are refused, even on the night the clocks go back, when the second one is an hour after the first.
+// Checks the new session on `day`, and returns what the server would be sent, or what's wrong with each field, and which
+// fields are empty (see `emptySessionFields`), along with how long the session lasts and whether it ends the next day,
+// once its times are valid, and the time slot that's picked, if any. Equal times are refused, even on the night the
+// clocks go back, when the second one is an hour after the first.
 export function checkSessionOnDay(
   day: string,
   values: NewSessionOnDay,
-): { fields?: SessionFields; errors?: FieldErrors<SessionFormValues>; durationMinutes: number | null; endsNextDay: boolean; slot: TimeSlotId | null } {
+): {
+  fields?: SessionFields
+  errors?: FieldErrors<SessionFormValues>
+  empty: Partial<Record<keyof SessionFormValues, boolean>>
+  durationMinutes: number | null
+  endsNextDay: boolean
+  slot: TimeSlotId | null
+} {
   const form = sessionOnDay(day, values)
   let times = sessionTimes(form)
   if (isTime(values.start) && values.start === values.end) times = { errors: { ...('errors' in times && times.errors), end: 'La fin doit être après le début.' } }
   const durationMinutes = 'errors' in times ? null : times.durationMinutes
-  return { ...checkSession(form, times), durationMinutes, endsNextDay: durationMinutes !== null && form.endDay !== day, slot: pickedSlot(form) }
+  return { ...checkSession(form, times), empty: emptySessionFields(form), durationMinutes, endsNextDay: durationMinutes !== null && form.endDay !== day, slot: pickedSlot(form) }
 }

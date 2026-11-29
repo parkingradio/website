@@ -16,7 +16,7 @@ import type { GroupProps, ImageChange } from './profile-fields'
 
 // A form for a collective's profile, members and photo, to add a collective or change one. Like the artist form (see
 // artist-form.tsx), each field is checked as the server checks it for admins (see `checkCollectiveProfile`), and says
-// what's wrong once it's been left, or once the form is sent, and the server's error is shown if it refuses the
+// what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is shown if it refuses the
 // collective anyway.
 
 // A member: an artist who exists, with their id, or a new one, whom the server creates with this name.
@@ -79,7 +79,16 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
   }
   const photoProblem = pickedPhotoError(photo)
   if (photoProblem) errors.photo = photoProblem
-  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, () =>
+  const empty = {
+    name: !profile.name.trim(),
+    // Something is in them while a name is typed, which is then what's wrong with them.
+    members: profile.members.length === 0 && !unpinned,
+    city: !profile.city.trim(),
+    description: !profile.description.trim(),
+    email: !profile.email?.trim(),
+    phone: !profile.phone.trim(),
+  }
+  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, empty, () =>
     // There's a profile, since there are no errors by then.
     onSubmit(checked.profile!, photo ?? (removePhoto ? 'remove' : null)),
   )

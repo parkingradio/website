@@ -12,8 +12,21 @@ describe('a new session on a day', () => {
     expect(on('2026-11-21', '19:00', '23:00')).toMatchObject({ fields: { start: '2026-11-21T19:00-05:00', durationMinutes: 240 }, durationMinutes: 240, endsNextDay: false })
     expect(on('2026-11-21', '21:00', '01:00')).toMatchObject({ fields: { start: '2026-11-21T21:00-05:00', durationMinutes: 240 }, durationMinutes: 240, endsNextDay: true })
     // Equal times are refused, as the session form refuses them.
-    expect(on('2026-11-21', '21:00', '21:00')).toEqual({ errors: { end: 'La fin doit être après le début.' }, durationMinutes: null, endsNextDay: false, slot: null })
-    expect(on('2026-11-21', '', '')).toEqual({ errors: { start: "Indiquez l'heure de début.", end: "Indiquez l'heure de fin." }, durationMinutes: null, endsNextDay: false, slot: null })
+    expect(on('2026-11-21', '21:00', '21:00')).toEqual({
+      errors: { end: 'La fin doit être après le début.' },
+      empty: expect.objectContaining({ start: false, end: false }),
+      durationMinutes: null,
+      endsNextDay: false,
+      slot: null,
+    })
+    // Times that are missing, as their fields are empty.
+    expect(on('2026-11-21', '', '')).toEqual({
+      errors: { start: "Indiquez l'heure de début.", end: "Indiquez l'heure de fin." },
+      empty: expect.objectContaining({ day: false, start: true, endDay: false, end: true }),
+      durationMinutes: null,
+      endsNextDay: false,
+      slot: null,
+    })
     // How long it lasts once its times are valid, whatever else is wrong.
     expect(on('2026-11-21', '21:00', '01:00', { type: null })).toMatchObject({ durationMinutes: 240, endsNextDay: true })
   })

@@ -182,6 +182,17 @@ it's put back, with its place, e.g. « Aurore est maintenant en position 2 sur 3
 While a list can't be changed for a moment, e.g. while it's sent, or while a move is saved, its handles are greyed out
 (see [Controls that can't be used](#controls-that-cant-be-used)), but keep the focus.
 
+## Forms
+
+The forms for artists, collectives, applications, sessions and sets check what's in them as the server does, for
+immediate feedback. A field, or a group of fields, e.g. a session's « Quand », says what's wrong with it once it's left
+with something in it, e.g. an end before the start, and a photo or a flyer as soon as it's chosen. That a field is
+missing, e.g. « Indiquez l'heure de début. », only shows once the form is sent, even once it's been left, or emptied, so
+that filling a form in doesn't turn it red. A date or a time that's only partly typed is missing. The errors that show
+update as their fields change. Sending a form with errors shows every one of them, and brings the focus to the first
+field to fix. The server's check is the one that counts: if it refuses what the form accepted, the form shows the
+server's message.
+
 ## Endpoints
 
 - `GET /api/admin/me`, to know whether there's a session, and the admin's email.

@@ -385,7 +385,7 @@ another type than a takeover has none, since it has no collective (see [The sess
 The applications are loaded each time a form opens, along with the artists or the collectives. When they can't be
 loaded, the form says so above it, and only "Aucune candidature" and the set's or the session's own application, named
 by when it was received, can be picked. The form then can't tell whose an application is: changing the performers or
-the collective leaves it as it is, and the server's check is the one that counts (see [Errors](#errors)).
+the collective leaves it as it is, and the server's check is the one that counts (see [Forms](layout.md#forms)).
 
 ## From an application
 
@@ -407,13 +407,12 @@ as it would without the application.
 
 ## Errors
 
-The forms say what's wrong with each field once it's left, like the artist form (see [Artistes](artistes.md)): they
-check sessions and sets as the server does, for immediate feedback, but not the rules that involve other sessions or
-sets, e.g. sessions that overlap (see [Rules](../../server/sessions.md#rules)). The server's check is the one that
-counts: if it refuses what the form accepted, the form shows the server's message. When the server names what's in the
-way, the message names it (see [Names](#names)) and links to its session's page, unless that's the page it's on: a set
-of the session whose page this is is named as on its page, without a link, and the session itself isn't named. Changing
-a status, or whether the session is announced, shows these the same way.
+The forms check sessions and sets as the server does, and say what's wrong as the admin forms do (see
+[Forms](layout.md#forms)), but leave the rules that involve other sessions or sets, e.g. sessions that overlap (see
+[Rules](../../server/sessions.md#rules)), to the server. When the server names what's in the way, the message names it
+(see [Names](#names)) and links to its session's page, unless that's the page it's on: a set of the session whose page
+this is is named as on its page, without a link, and the session itself isn't named. Changing a status, or whether the
+session is announced, shows these the same way.
 
 An error about one of a new session's sets names it, e.g. « Le set de Aurore n'a pas pu être ajouté : … », and another of
 its sets in the way is named without a link.

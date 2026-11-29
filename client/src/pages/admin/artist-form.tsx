@@ -17,7 +17,7 @@ import { CountryField, GenresField, LinksField, PhotoField } from './profile-fie
 import type { ImageChange } from './profile-fields'
 
 // A form for an artist's profile and photo, to add an artist or change one. Each field is checked as the server checks it
-// for admins (see `checkProfile`), and says what's wrong once it's been left, or once the form is sent. The server's
+// for admins (see `checkProfile`), and says what's wrong as the admin forms do (see `useCheckedForm`). The server's
 // error is shown if it refuses the artist anyway, e.g. for an email address another artist has. Collectives have their
 // own form (see collective-form.tsx).
 
@@ -56,7 +56,14 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
   // The artist keeps their photo, if they have one, unless another one is chosen or it's removed.
   const photoProblem = pickedPhotoError(photo)
   if (photoProblem) errors.photo = photoProblem
-  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, () => {
+  const empty = {
+    name: !profile.name.trim(),
+    city: !profile.city.trim(),
+    bio: !profile.bio.trim(),
+    email: !profile.email?.trim(),
+    phone: !profile.phone.trim(),
+  }
+  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, empty, () => {
     // What's saved of the profile, which there is, since there are no errors by then.
     return onSubmit(checked.profile!, photo ?? (removePhoto ? 'remove' : null))
   })

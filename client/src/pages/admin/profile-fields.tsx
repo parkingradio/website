@@ -155,8 +155,8 @@ export function PhotoField({
   )
 }
 
-// One input per site. Each one is checked once it's been left, when what was pasted in it is also reduced to what's
-// kept of it, e.g. the profile name, with a link to check that it's the right one.
+// One input per site. Each one is checked once it's been left with something in it, when what was pasted in it is also
+// reduced to what's kept of it, e.g. the profile name, with a link to check that it's the right one.
 export function LinksField({
   links,
   onChange,
@@ -187,7 +187,7 @@ export function LinksField({
                 placeholder={site.prefix ?? (site.subdomainOf ? `….${site.subdomainOf}` : 'https://…')}
                 onChange={(event) => onChange({ ...links, [site.id]: event.target.value })}
                 onBlur={() => {
-                  setLeft((left) => new Set(left).add(site.id))
+                  if (raw.trim()) setLeft((left) => new Set(left).add(site.id))
                   if (value && value !== raw) onChange({ ...links, [site.id]: value })
                 }}
               />
