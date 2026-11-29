@@ -160,7 +160,7 @@ describe('youtube', () => {
     it('reads the 20 newest uploads, then their videos, with two requests', async () => {
       answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('dQw4w9WgXcQ'), video('aBcDeFgHiJk')])
 
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ newest: 'dQw4w9WgXcQ', lives: [], scheduled: [] })
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ lives: [], scheduled: [] })
 
       const [uploads, videos] = urls()
       expect(uploads.pathname).toBe('/youtube/v3/playlistItems')
@@ -208,7 +208,6 @@ describe('youtube', () => {
       )
 
       expect(await youtube.uploads(KEY, UPLOADS)).toEqual({
-        newest: 'scheduled01',
         lives: [],
         scheduled: [
           { id: 'scheduled01', title: 'Title of scheduled01', scheduledStart: new Date('2026-10-03T01:00:00Z') },
@@ -217,14 +216,8 @@ describe('youtube', () => {
       })
     })
 
-    it("keeps the newest upload even when YouTube doesn't show its video anymore", async () => {
-      answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('aBcDeFgHiJk')])
-
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ newest: 'dQw4w9WgXcQ', lives: [], scheduled: [] })
-    })
-
     it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
-      const none = { newest: null, lives: [], scheduled: [] }
+      const none = { lives: [], scheduled: [] }
       answers([])
       expect(await youtube.uploads(KEY, UPLOADS)).toEqual(none)
 

@@ -361,6 +361,8 @@ export type SetFormValues = {
   genres: GenreId[]
   soundcloudTrack: string
   youtubeVideo: string
+  // Where its track starts in its video, in seconds, as it's typed (see `videoOffsetMs`).
+  videoOffset: string
   // The application it comes from.
   application: ApplicationLink | null
 }
@@ -370,6 +372,8 @@ export type SetFormValues = {
 export type SetValues = Pick<StudioSet, 'performers' | 'performanceTypes' | 'otherPerformanceType' | 'genres' | 'application' | 'durationMinutes'> & {
   soundcloudTrack: { url: string } | null
   youtubeVideo: { url: string } | null
+  // Left out for a listed set that's added without one.
+  youtubeVideoOffsetMs?: number
 }
 
 const EMPTY_SET_FORM: SetFormValues = {
@@ -380,7 +384,31 @@ const EMPTY_SET_FORM: SetFormValues = {
   genres: [],
   soundcloudTrack: '',
   youtubeVideo: '',
+  videoOffset: '',
   application: null,
+}
+
+// Where a set's track starts in its video, in seconds, as the form takes it: e.g. "4,5" or "-4.5", up to a day either way
+// (see `youtubeVideoOffsetMs` in docs/design/server/sessions.md), with up to 3 decimals, after a comma or a point. Empty is
+// 0, which has them in sync.
+const MAX_VIDEO_OFFSET_S = 24 * 60 * 60
+const VIDEO_OFFSET = /^(-?)(\d+)(?:[.,](\d{1,3}))?$/
+
+/** What `typed` is in milliseconds, or null when it isn't a video offset (see `VIDEO_OFFSET`). */
+export function videoOffsetMs(typed: string): number | null {
+  const trimmed = typed.trim()
+  if (!trimmed) return 0
+  const match = VIDEO_OFFSET.exec(trimmed)
+  if (!match) return null
+  const [, sign, seconds, fraction = ''] = match
+  const ms = Number(seconds) * 1000 + Number(fraction.padEnd(3, '0'))
+  if (ms > MAX_VIDEO_OFFSET_S * 1000) return null
+  return sign && ms ? -ms : ms
+}
+
+/** `ms` as the form shows it, in seconds, with a comma, e.g. "-4,5", or empty for 0. */
+export function videoOffsetText(ms: number): string {
+  return ms === 0 ? '' : String(ms / 1000).replace('.', ',')
 }
 
 // A set as the form shows it, to change it.
@@ -393,6 +421,7 @@ export function setFormValues(set: SetValues): SetFormValues {
     genres: set.genres,
     soundcloudTrack: set.soundcloudTrack?.url ?? '',
     youtubeVideo: set.youtubeVideo?.url ?? '',
+    videoOffset: videoOffsetText(set.youtubeVideoOffsetMs ?? 0),
     application: set.application,
   }
 }
@@ -426,8 +455,12 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
   }
   const youtubeVideo = form.youtubeVideo.trim()
   if (youtubeVideo && !youtubeVideoId(youtubeVideo)) errors.youtubeVideo = 'Le lien YouTube est invalide : collez le lien de la vidéo, ou son identifiant.'
+  const youtubeVideoOffsetMs = videoOffsetMs(form.videoOffset)
+  if (youtubeVideoOffsetMs === null) {
+    errors.videoOffset = 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.'
+  }
 
-  if (Object.keys(errors).length > 0 || durationMinutes === undefined) return { errors }
+  if (Object.keys(errors).length > 0 || durationMinutes === undefined || youtubeVideoOffsetMs === null) return { errors }
   return {
     fields: {
       performers: form.performers.map(({ id }) => ({ id })),
@@ -438,6 +471,7 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
       genres: form.genres,
       soundcloudTrack: soundcloudTrack || null,
       youtubeVideo: youtubeVideo || null,
+      youtubeVideoOffsetMs,
       application: form.application?.id ?? null,
     },
   }

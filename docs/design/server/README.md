@@ -44,8 +44,8 @@ app.
   endpoints of sessions and sets have what's in the way (see [Rules](sessions.md#rules)). An unexpected failure, e.g.
   the database's, gets a 500, unless the endpoint says otherwise. Either way, its message only says that something went
   wrong: what went wrong is logged, but without the personal data it could include, e.g. the values of a failed
-  database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config`,
-  `GET /api/ra-events` and `GET /api/video`. Unknown paths under `/api` get a 404 error, whatever the request's body.
+  database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config` and
+  `GET /api/ra-events`. Unknown paths under `/api` get a 404 error, whatever the request's body.
   What apps call for OAuth and MCP has its own errors (see below).
 - **OAuth and MCP.** What apps call follows its standards rather than the conventions above: the endpoints that get and
   revoke tokens take forms (`application/x-www-form-urlencoded`), and they and the metadata documents under
@@ -190,8 +190,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials-admin) | admin | The SoundCloud app the server reads SoundCloud through |
 | [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials-admin) | admin | Entering the credentials of that SoundCloud app |
 | [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck-admin) | admin | Whether SoundCloud accepts credentials, without saving them |
-| [`GET /api/video`](video.md#get-apivideo) | public | The video the site shows now |
-| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials-admin) | admin | The YouTube channel the server reads the video from, and why the last read failed, if it did |
+| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials-admin) | admin | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials-admin) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck-admin) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
 | [`GET /api/admin/video/live`](video.md#get-apiadminvideolive-admin) | admin | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |

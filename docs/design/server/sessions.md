@@ -65,6 +65,7 @@ whose errors about one of the sets say which it is, by its place in the list of 
 | `genres` | list of strings | The set's genres: ids of `GENRES` in `server/src/artists/profile.ts`, like an artist's (see [Profiles](artists.md#profiles)), most important first, or none. They describe the set, which can differ from its performers' genres, e.g. an ambient set by a techno artist. A genre that's there twice is dropped, keeping the first, and other values fail with 400 |
 | `soundcloudTrack` | object or null | The set's track on SoundCloud: see [Links](#links) |
 | `youtubeVideo` | object or null | The set's video on YouTube: see [Links](#links) |
+| `youtubeVideoOffsetMs` | number | Where the set's track starts in its video: see [Links](#links) |
 | `application` | object or null | The application the set comes from, one of its performers': see [Applications](#applications) |
 
 A set, as the endpoints below return it, also has:
@@ -388,6 +389,13 @@ Responses give each one as an object, or null when there's none, with an `id` an
 | `soundcloudTrack` | SoundCloud's id for the track, which doesn't change when the track is renamed | The link it was resolved from, reduced as above: a private link mustn't be shown to the public, which events don't (see [Events](events.md#whats-public)) |
 | `youtubeVideo` | The video's id | `https://www.youtube.com/watch?v=<id>` |
 
+A set's track and its video are recorded apart, the track by the studio and the video as the live's replay on YouTube,
+so they're a few seconds apart, which differs from set to set. A set's `youtubeVideoOffsetMs` is where its track starts
+in its video, in milliseconds: at any point of the track, the video is that much further. E.g. 4500 when the track
+starts 4.5 s into the video, and -4500 when the video starts 4.5 s into the track. It's a whole number from -86,400,000
+to 86,400,000 (a day either way), and 0 has them in sync, which a set gets when it's added without one. Changing the
+set's track or its video leaves it as it is.
+
 ## Events on RA
 
 Parking Radio lists its sessions as events on Resident Advisor, under its promoter page (see
@@ -530,7 +538,7 @@ stay, and so do their applications. Fails with 404 when there's no such session.
 Adds a set to a session, as `"planned"`, after its other sets (see [Sets' order](#sets-order)), which makes the session
 planned again if it's done (see [Status](#status)). The request has the set's `performers`, `durationMinutes`,
 `performanceTypes`, `otherPerformanceType`, `genres`, `soundcloudTrack`, `youtubeVideo` and `application`, as above,
-none of them left out.
+none of them left out, and `youtubeVideoOffsetMs`, which can be (see [Links](#links)).
 
 | Response field | Type | |
 |---|---|---|

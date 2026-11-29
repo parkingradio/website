@@ -40,8 +40,10 @@ export const test = base.extend<Options>({
     // through the form, whose Turnstile tokens it checks with Cloudflare.
     const origin = new URL(baseURL!).origin
     await context.route((url) => url.origin !== origin, (route) => route.abort('blockedbyclient'))
-    // Except Turnstile's script, which is stubbed, since later routes take precedence (see `stubTurnstile`).
+    // Except Turnstile's script, and YouTube's IFrame Player API, which are stubbed, since later routes take precedence
+    // (see `stubTurnstile` and `stubYouTube`).
     await stubTurnstile(context)
+    await stubYouTube(context)
 
     // The server tells clients apart by CF-Connecting-IP, which Cloudflare sets in production (see
     // server/src/api/client-address.ts). Each test gets an address of its own, so that tests don't share rate limits,
@@ -80,6 +82,67 @@ async function stubTurnstile(context: BrowserContext) {
       }`,
     }),
   )
+}
+
+// Stands in for YouTube's IFrame Player API, which the home page plays the radio's picture through (see
+// client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an element
+// of class `youtube-stand-in`, whose attributes say what it was asked to show: its `data-video`, `data-time`, the
+// position it was asked to be at, `data-state` and `data-volume`. `window.youtubeStandIn` reports to the page what YouTube
+// would: that the last player's video `plays()`, with its sound, or that it's `paused()`. The client's tests have their
+// own, in client/src/video/test-youtube.ts.
+async function stubYouTube(context: BrowserContext) {
+  await context.route('https://www.youtube.com/iframe_api', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `(() => {
+        const players = []
+        class Player {
+          constructor(element, options) {
+            Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100 })
+            this.element = document.createElement('div')
+            this.element.className = 'youtube-stand-in'
+            this.element.dataset.host = options.host
+            this.element.dataset.playerVars = JSON.stringify(options.playerVars)
+            element.replaceWith(this.element)
+            players.push(this)
+            this.show()
+            setTimeout(() => options.events.onReady())
+          }
+          show() {
+            Object.assign(this.element.dataset, { video: this.video, time: String(this.time), state: String(this.state), volume: String(this.volume) })
+          }
+          report(state) {
+            this.state = state
+            this.show()
+            this.options.events.onStateChange({ data: state })
+          }
+          loadVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: -1 }); this.show() }
+          cueVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: 5 }); this.show() }
+          stopVideo() { this.state = -1; this.show() }
+          seekTo(seconds) { this.time = seconds; this.show() }
+          setVolume(volume) { this.volume = volume; this.show() }
+          getVolume() { return this.volume }
+          isMuted() { return false }
+          getCurrentTime() { return this.time }
+          getPlayerState() { return this.state }
+          getVideoData() { return { video_id: this.video } }
+          destroy() { this.element.remove() }
+        }
+        window.YT = { Player }
+        window.youtubeStandIn = {
+          plays: () => { players.at(-1).report(3); players.at(-1).report(1) },
+          paused: () => players.at(-1).report(2),
+        }
+        setTimeout(() => window.onYouTubeIframeAPIReady?.())
+      })()`,
+    }),
+  )
+}
+
+// Whether a request is the player's asking what's on air.
+export const isOnAirRequest = (url: URL | string) => {
+  const { pathname, searchParams } = new URL(url)
+  return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
 }
 
 // Waits for the page's Turnstile widget to have handed the page its token, e.g. before sending a form that needs it,

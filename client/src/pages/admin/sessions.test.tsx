@@ -140,6 +140,7 @@ function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     genres: [],
     soundcloudTrack: null,
     youtubeVideo: null,
+    youtubeVideoOffsetMs: 0,
     application: null,
     ...TRACKED,
     ...fields,
@@ -2300,6 +2301,7 @@ describe("A set's form", () => {
       genres: ['techno', 'house', 'acid'],
       soundcloudTrack: null,
       youtubeVideo: null,
+      youtubeVideoOffsetMs: 0,
       // Aurore's, picked as she was added, Cyan's being planned already.
       application: 'application-3',
     })
@@ -2393,7 +2395,9 @@ describe("A set's form", () => {
     expect(foldedGenres()).toBe('ambient')
     expect(screen.getByText(/^Ajouté par admin@example.com le/)).toBeInTheDocument()
 
+    expect(screen.getByLabelText('Décalage de la vidéo')).toHaveValue('')
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '-4,5' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -2405,6 +2409,7 @@ describe("A set's form", () => {
       genres: ['ambient'],
       soundcloudTrack: null,
       youtubeVideo: null,
+      youtubeVideoOffsetMs: -4500,
       // Sent back as it is.
       application: 'application-2',
     })
@@ -3622,7 +3627,7 @@ describe("A new session's sets", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\/session-1$/))
-    const empty = { performanceTypes: [], otherPerformanceType: '', soundcloudTrack: null }
+    const empty = { performanceTypes: [], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
     // With their artists' genres and applications, picked as they were added.
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0]).sets).toEqual([
       { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'dQw4w9WgXcQ', application: 'application-3' },
@@ -3868,6 +3873,7 @@ describe('From an application', () => {
         genres: ['techno', 'acid'],
         soundcloudTrack: null,
         youtubeVideo: null,
+        youtubeVideoOffsetMs: 0,
         application: 'application-3',
       })
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())

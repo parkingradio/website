@@ -238,6 +238,11 @@ export const PerformanceType = z.enum(PERFORMANCE_TYPES, { error: BAD_PERFORMANC
 const BAD_GENRE = "The genres must be ids of artists' genres, e.g. \"techno\""
 export const Genre = z.enum(GENRES, { error: BAD_GENRE })
 
+// How far a set's track can start from its video's start, either way, in milliseconds: a day (see "Links" in
+// docs/design/server/sessions.md).
+export const MAX_VIDEO_OFFSET_MS = 24 * 60 * 60 * 1000
+const VIDEO_OFFSET = `The video offset must be a whole number of milliseconds, from -${MAX_VIDEO_OFFSET_MS} to ${MAX_VIDEO_OFFSET_MS}`
+
 // A set's fields, as admins send them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts), performance types are in the order of PERFORMANCE_TYPES, and performance types and genres are
 // without duplicates. Each one on its own, like a session's, then together, in `SetFields`. A set's place among its
@@ -262,6 +267,16 @@ export const SET_FIELDS = {
     'A link to the track on soundcloud.com, or its private link',
   ),
   youtubeVideo: orNone(youtubeVideoId, 'The YouTube video must be a link to it, or its id', 'A link to the video on YouTube, or its id'),
+  youtubeVideoOffsetMs: z
+    .number({ error: VIDEO_OFFSET })
+    .int(VIDEO_OFFSET)
+    .min(-MAX_VIDEO_OFFSET_MS, VIDEO_OFFSET)
+    .max(MAX_VIDEO_OFFSET_MS, VIDEO_OFFSET)
+    .optional()
+    .meta({
+      description:
+        "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+    }),
   application: application("the set comes from: an artist's, who is one of its performers"),
 }
 

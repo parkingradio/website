@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
@@ -6,8 +6,10 @@ import type { Schema } from '../api/client'
 import App from '../app'
 import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
-import { positionAt, rediffusion, untilEnd } from './radio'
+import { positionAt, rediffusion, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, toggledMute } from './volume'
+import { FakePlayer, fakeYouTube } from '../video/test-youtube'
+import { PlayerState } from '../video/youtube-api'
 
 // A stand-in for hls.js, for browsers that don't play HLS themselves: the instances the player creates are kept in
 // `hlsInstances`, newest last.
@@ -51,6 +53,12 @@ vi.mock('hls.js/light', () => {
   return { default: Hls }
 })
 
+// The radio's picture plays through a stand-in for YouTube's player (see video/test-youtube.ts).
+vi.mock('../video/youtube-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../video/youtube-api')>()),
+  loadYouTubeApi: async () => fakeYouTube,
+}))
+
 // A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
 const TAKEOVER: Schema<'OnAirSet'>['session'] = {
   id: 'haute-rive',
@@ -82,12 +90,9 @@ function setStream(set: Schema<'OnAirSet'>, expiresAt = IN_AN_HOUR()) {
   return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
 }
 
-// The video the home page shows.
-const VIDEO = { '/api/video': { video: { id: 'latest' } } }
-
 // The site, with `onAir` on air, AURORE by default, which started a minute ago.
 function mockSets({ onAir = airing(AURORE, 60) }: { onAir?: Body | Promise<Body> } = {}) {
-  mockFetch({ [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN), ...VIDEO })
+  mockFetch({ [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN) })
 }
 
 function renderSite(path = '/contribuer') {
@@ -709,58 +714,143 @@ describe('the player', () => {
   })
 })
 
-describe("the home page's video", () => {
-  const video = () => screen.queryByTitle('Parking Radio YouTube')
+describe("the radio's picture", () => {
+  // AURORE, filmed: its track starts 4.5 seconds into its video.
+  const FILMED: Schema<'OnAirSet'> = {
+    ...AURORE,
+    youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
+    youtubeVideoOffsetMs: 4500,
+  }
+  const CYAN_FILMED: Schema<'OnAirSet'> = { ...CYAN, youtubeVideo: { id: 'cyan-video1', url: 'https://www.youtube.com/watch?v=cyan-video1' } }
+  const player = () => FakePlayer.last!
+  // How many times the player asks for a stream that stopped working again (see radio-player.ts).
+  const MAX_STREAM_RETRIES = 2
+  const toggle = (name: "voir l'image" | "masquer l'image") => fireEvent.click(screen.getByRole('button', { name }))
+  // The bar's button, which pauses the radio while it plays.
+  const playButton = () => within(screen.getByRole('region', { name: 'lecteur' })).getAllByRole('button')[0]
 
-  // The video's cover, once it shows, which plays the video when it's clicked.
-  async function cover(container: HTMLElement) {
-    await waitFor(() => expect(container.querySelector('.youtube-cover img')).toBeInTheDocument())
-    return container.querySelector('.youtube-cover')!
+  beforeEach(() => {
+    FakePlayer.players = []
+  })
+
+  // The home page, with FILMED on air, which started a minute ago, once it shows its cover.
+  async function home(onAir: Body = airing(FILMED, 60)) {
+    mockFetch({ [SETS_URL]: onAir, ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    const site = renderSite('/')
+    await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg'))
+    return site
   }
 
-  it('pauses the radio when it plays', async () => {
-    mockSets()
-    const { container } = renderSite('/')
-    await startRadio()
+  // Turns the picture on, until its video plays, with its sound.
+  async function heard() {
+    toggle("voir l'image")
+    await waitFor(() => expect(FakePlayer.players).toHaveLength(1))
+    await waitFor(() => expect(player().calls).toHaveLength(1))
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
+    player().plays()
+  }
 
-    fireEvent.click(await cover(container))
-    expect(video()).toBeInTheDocument()
+  it('plays the radio from the video of the set on air, where the radio is, and from its stream again once it is off', async () => {
+    await home()
     expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
-    expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
+
+    // The radio starts, from its stream, while the video loads.
+    toggle("voir l'image")
+    await waitFor(() => expect(player()?.calls).toHaveLength(1))
+    const [, at] = /^load aurore-vid1 at ([\d.]+)$/.exec(player().calls[0])!
+    // A minute in, plus 4.5 seconds.
+    expect(Number(at)).toBeGreaterThanOrEqual(64.5)
+    expect(Number(at)).toBeLessThan(70)
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    fire('playing')
+    expect(audio()!.muted).toBe(false)
+    expect(screen.getByRole('button', { name: "masquer l'image" })).toBeInTheDocument()
+
+    // Once the video plays, it's heard rather than the stream, which goes on.
+    player().plays()
+    expect(audio()!.muted).toBe(true)
+    expect(player().volume).toBe(100)
+    expect(playButton()).toHaveAccessibleName('pause')
+
+    toggle("masquer l'image")
+    expect(player().destroyed).toBe(true)
+    expect(audio()!.muted).toBe(false)
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(screen.getByRole('button', { name: "voir l'image" })).toBeInTheDocument()
   })
 
-  it('stops when the radio plays', async () => {
-    mockSets()
-    const { container } = renderSite('/')
-    fireEvent.click(await cover(container))
-    expect(video()).toBeInTheDocument()
-
-    await startRadio()
-    expect(video()).not.toBeInTheDocument()
-    expect(container.querySelector('.youtube-cover img')).toBeInTheDocument()
+  it('is turned off when the radio is paused, from anywhere', async () => {
+    await home()
+    await heard()
+    fireEvent.click(playButton())
+    expect(player().destroyed).toBe(true)
+    expect(screen.getByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    expect(audio()!.muted).toBe(false)
   })
 
-  it("keeps the radio from starting while it waits for the server to say what's on air", async () => {
+  it('stops the radio when its video is paused otherwise, e.g. by a click on YouTube’s player', async () => {
+    await home()
+    await heard()
+    player().report(PlayerState.PAUSED)
+    expect(player().destroyed).toBe(true)
+    expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
+  })
+
+  it('sets the volume of the video, which the stream keeps', async () => {
+    await home()
+    await heard()
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.3' } })
+    expect(player().volume).toBe(30)
+    expect(audio()!.volume).toBe(0.3)
+    expect(audio()!.muted).toBe(true)
+  })
+
+  it('cuts to the next set’s video when it goes on air', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    // AURORE ends in 2 seconds.
-    mockSets({ onAir: airing(AURORE, 60 * 60 - 2) })
-    const { container } = renderSite('/')
-    await screen.findByRole('region', { name: 'lecteur' })
-    const videoCover = await cover(container)
+    await home()
+    await heard()
 
-    // Once AURORE is over, but before the page has asked what's on air next, playing the radio asks the server first,
-    // 10 seconds after its last answer, and playing the video in the meantime stops it.
-    vi.setSystemTime(Date.now() + 5000)
-    mockSets({ onAir: airing(CYAN, 1) })
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
-    fireEvent.click(videoCover)
-    await act(() => vi.advanceTimersByTimeAsync(6000))
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
-    expect(play).not.toHaveBeenCalled()
-    expect(video()).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+    expect(FakePlayer.players).toHaveLength(1)
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+    // The stream it cut to stays silent while the video is heard.
+    expect(audio()!.muted).toBe(true)
+  })
+
+  it('keeps the radio playing while the video is heard, though its stream stops working, and gets it again once the picture is off', async () => {
+    await home()
+    await heard()
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), [`/api/radio/sets/${FILMED.id}/stream`]: SERVER_FAILS })
+    fire('error')
+    // It's asked for again, as it always is, until the player gives up on it.
+    await waitFor(() => expect(requestsTo('GET', `/api/radio/sets/${FILMED.id}/stream`)).toHaveLength(MAX_STREAM_RETRIES))
+    await waitFor(() => expect(audio()!.hasAttribute('src')).toBe(false))
+    expect(playButton()).toHaveAccessibleName('pause')
+
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    toggle("masquer l'image")
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    expect(audio()!.muted).toBe(false)
+    expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('is turned off when the page goes away, and the radio goes on from its stream', async () => {
+    await home()
+    await heard()
+    fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
+    await waitFor(() => expect(player().destroyed).toBe(true))
+    expect(audio()!.muted).toBe(false)
+    expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('says « hors ondes » while the radio is off air', async () => {
+    mockSets({ onAir: OFF_AIR })
+    renderSite('/')
+    expect(await screen.findByText('hors ondes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
   })
 })
 
@@ -817,7 +907,7 @@ describe('the admin pages', () => {
 })
 
 describe('the radio', () => {
-  const track = { id: 'aurore', artist: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', date: '2026-04-19', durationMs: 60 * 60 * 1000 }
+  const track = { id: 'aurore', artist: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', date: '2026-04-19', durationMs: 60 * 60 * 1000, video: null }
   const current = { track, startedAt: '2026-10-12T20:00:00.000Z' }
   const at = (time: string) => Date.parse(`2026-10-12T${time}Z`)
 
@@ -825,6 +915,14 @@ describe('the radio', () => {
     expect(positionAt(current, at('20:12:30'))).toBe(750)
     // A clock slightly behind the server's doesn't go below the start.
     expect(positionAt(current, at('19:59:59'))).toBe(0)
+  })
+
+  it("puts its video where its track is, plus where the track starts in it", () => {
+    expect(videoPositionAt(current, at('20:12:30'))).toBeNull()
+    const filmed = (offsetMs: number) => ({ ...current, track: { ...track, video: { id: 'aurore-vid1', offsetMs } } })
+    expect(videoPositionAt(filmed(4500), at('20:12:30'))).toBe(754.5)
+    // Before the video starts, it's negative.
+    expect(videoPositionAt(filmed(-4500), at('20:00:02'))).toBe(-2.5)
   })
 
   it('moves along when its track ends', () => {

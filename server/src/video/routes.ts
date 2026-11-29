@@ -8,17 +8,10 @@ import type { VideoRead, VideoReads } from './reads.js'
 import { API_KEY, NOT_AN_API_KEY, YouTubeKeyRefused } from './youtube.js'
 import type { YouTube } from './youtube.js'
 
-// The video the site shows, read from YouTube (see docs/design/server/video.md).
+// The YouTube channel's lives, and the credentials they're read with (see docs/design/server/video.md).
 
 const VideoId = z.string().regex(YOUTUBE_VIDEO_ID).meta({ description: "The video's id on YouTube" })
 const VideoTitle = z.string().meta({ description: "The video's title on YouTube" })
-
-// What `GET /api/video` responds. Like `GET /api/config`, it has no `ok`.
-const Video = z
-  .object({
-    video: z.object({ id: VideoId }).nullable(),
-  })
-  .meta({ id: 'Video' })
 
 const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/
 const CredentialsRequest = z.object({
@@ -70,7 +63,6 @@ const VideoLive = z
   })
   .meta({ id: 'VideoLive' })
 
-const VIDEO_UNAVAILABLE: ApiError = { ok: false, error: 'The video is unavailable right now' }
 const NOT_LOADED: ApiError = { ok: false, error: 'The YouTube credentials cannot be loaded right now' }
 
 type VideoOptions = {
@@ -97,28 +89,12 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   const api = zodRoutes(app)
 
   api.get(
-    '/api/video',
-    {
-      schema: {
-        summary: 'The video the site shows now',
-        tags: ['Video'],
-        response: { 200: Video, 503: ApiError },
-      },
-    },
-    async (_, reply) => {
-      const video = (await reads.current())?.video
-      if (video === undefined) return reply.status(503).send(VIDEO_UNAVAILABLE)
-      return { video }
-    },
-  )
-
-  api.get(
     '/api/admin/video/credentials',
     {
       config: { admin: true, tool: { title: 'Voir la connexion YouTube' } },
       schema: {
         operationId: 'get_youtube_credentials',
-        summary: 'The YouTube channel the site reads its video and lives from, and why the last read failed, if it did',
+        summary: 'The YouTube channel the site reads its lives from, and why the last read failed, if it did',
         tags: ['Video'],
         response: { 200: VideoCredentials, 503: ApiError },
       },
@@ -196,13 +172,13 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
       },
     },
     async (request, reply) => {
-      // They're checked again, even if they were just checked, so that a typo can't leave the site without a video.
+      // They're checked again, even if they were just checked, so that a typo can't keep lives from being detected.
       const channel = await checked(request.body)
       if ('error' in channel) return reply.status(channel.status).send({ ok: false, error: channel.error })
 
       const saved: YouTubeCredentials = { ...request.body, ...channel, updatedBy: request.user!.email, updatedAt: new Date() }
       await store.save(saved)
-      request.log.info({ channelId: saved.channelId, by: saved.updatedBy }, 'Changed the YouTube credentials of the video')
+      request.log.info({ channelId: saved.channelId, by: saved.updatedBy }, 'Changed the YouTube credentials')
       return credentialsResponse(await reads.entered(saved))
     },
   )

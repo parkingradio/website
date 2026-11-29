@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one, so every test that reads it or saves it is
@@ -399,12 +399,6 @@ const artistOf = (set: { performers: { name: string }[]; session: { title: strin
   set.performers.map((performer) => performer.name).join(' / ') || set.session.title
 
 const sessionDay = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: QUEBEC_TIME_ZONE })
-
-// What the player asks is on air.
-const isOnAirRequest = (url: URL | string) => {
-  const { pathname, searchParams } = new URL(url)
-  return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
-}
 
 // The id of the set on air, as `GET /api/on-air` gives it.
 const publicOnAir = (page: Page) => async () =>

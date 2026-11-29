@@ -1,10 +1,9 @@
-import { STAND_IN_VIDEOS } from './stand-in-videos.js'
 import { UPLOADS_READ } from './youtube.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing reaches
 // YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format of, and finds
-// any channel, whose uploads are STAND_IN_VIDEOS. Lives are simulated: they can be scheduled, started and ended (see
+// any channel, which has no uploads until it has lives. Lives are simulated: they can be scheduled, started and ended (see
 // `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, which goes at the top of the
 // uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory.
 
@@ -26,7 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 type Video = { id: string; title?: string; scheduledStart?: Date; startedAt?: Date; ended?: true }
 
 export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
-  const videos: Video[] = STAND_IN_VIDEOS.map((id) => ({ id }))
+  const videos: Video[] = []
   let made = 0
 
   // A video of its own for a live, at the top of the uploads: its id is 11 characters, as YouTube's are.
@@ -54,7 +53,6 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
     async uploads() {
       const read = videos.slice(0, UPLOADS_READ)
       return {
-        newest: read[0]?.id ?? null,
         lives: read.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
         scheduled: read.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),
       }

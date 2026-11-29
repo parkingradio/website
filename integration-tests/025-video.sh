@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 #
-# Checks the video the site shows, the channel's lives, and the YouTube credentials they're read with, against a real
+# Checks the channel's lives, and the YouTube credentials they're read with, against a real
 # database, with the stand-in for YouTube that .env.example has the server use (YOUTUBE_STAND_IN), which accepts any
 # credentials in the right format, and simulates lives:
-# - there's no video until the credentials are entered
 # - the credentials' endpoints, and the live's, require a session
 # - there are none until they're entered, and no live is detected
 # - credentials that aren't valid are refused before YouTube is asked about them
 # - a key with a line break in it is refused too, without being quoted in the response or the logs
-# - credentials in the right format are saved, and the video is then the stand-in's newest upload
+# - credentials in the right format are saved, and read through right away
 # - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, and the server logs when
 #   it starts detecting it, and when it stops, but never the key
 # The reads every 30 seconds are tested by the server's own tests (server/src/video/reads.test.ts).
@@ -21,11 +20,6 @@ readonly SECRET='AIza-integration-secret-5d2e'
 readonly LIVE_URL="${BASE_URL}/api/admin/video/live"
 readonly STAND_IN="${BASE_URL}/api/youtube-stand-in"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-echo "  there's no video until the credentials are entered"
-request "${BASE_URL}/api/video"
-expect_status 503
-expect_body_contains '{"ok":false,"error":"The video is unavailable right now"}'
 
 echo "  the credentials' endpoints, and the live's, require a session"
 request "$URL"
@@ -74,15 +68,12 @@ request --header "Cookie: ${cookie}" --request POST --header 'Content-Type: appl
 expect_status 400
 expect_body_contains 'Not a YouTube API key'
 expect_body_lacks "$SECRET"
-echo "  credentials in the right format are saved, and the video is then the stand-in's newest upload"
+echo "  credentials in the right format are saved, and read through right away"
 json PUT "$URL" "{\"channelId\":\"${CHANNEL_ID}\",\"apiKey\":\"${SECRET}\"}"
 expect_status 200
 expect_body_contains "\"channelId\":\"${CHANNEL_ID}\",\"updatedBy\":\"${ADMIN_EMAIL}\""
 expect_body_contains '"error":null'
 expect_body_lacks "$SECRET"
-request "${BASE_URL}/api/video"
-expect_status 200
-expect_body_contains '{"video":{"id":"D86J_ICDGuU"}}'
 json GET "$LIVE_URL"
 expect_body_contains '{"ok":true,"credentialsEntered":true,"live":null,"scheduled":[],"error":null}'
 
@@ -100,8 +91,6 @@ json GET "$LIVE_URL"
 expect_body_contains "\"live\":{\"id\":\"${live}\","
 expect_body_contains '"startedAt":"'
 expect_body_contains '"scheduled":[]'
-request "${BASE_URL}/api/video"
-expect_body_contains "{\"video\":{\"id\":\"${live}\"}}"
 request --request DELETE "${STAND_IN}/live"
 expect_status 200
 expect_body_contains '{"ok":true}'

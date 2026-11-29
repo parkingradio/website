@@ -115,6 +115,15 @@ curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the li
 
 It must never be set in a deployment, where anyone could then start a live.
 
+### The radio's picture
+
+The home page's picture plays the videos of the sets from YouTube itself, whose player the browser loads:
+`YOUTUBE_STAND_IN` only stands in for what the server reads. The seed's rotation of sets has Parking Radio's real tracks
+and their real videos, but the radio has to play for the picture to be on, and the stand-in for SoundCloud gives no
+streams. To try it, seed with the stand-in, then remove `SOUNDCLOUD_STAND_IN` from `.env`, restart `npm run dev`, and
+enter a SoundCloud app's credentials on the Configuration page: the radio then plays the seeded tracks from SoundCloud,
+and « voir l'image » plays their videos, with their sound.
+
 ### Several checkouts
 
 To run several checkouts (e.g. git worktrees) side by side, give each one its own ports in its `.env`:

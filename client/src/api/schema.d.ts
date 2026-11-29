@@ -880,60 +880,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/video": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The video the site shows now */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Video"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/video/credentials": {
         parameters: {
             query?: never;
@@ -941,7 +887,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The YouTube channel the site reads its video and lives from, and why the last read failed, if it did */
+        /** The YouTube channel the site reads its lives from, and why the last read failed, if it did */
         get: operations["get_youtube_credentials"];
         /** Entering the YouTube channel and the key it is read with */
         put: {
@@ -4371,6 +4317,8 @@ export interface components {
                 /** @description Null when the link is a private link, which is a secret */
                 url: string | null;
             } | null;
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            youtubeVideoOffsetMs: number;
             /** @description Its session's id, title, start and takeover, as its event gives them */
             session: {
                 id: string;
@@ -4640,6 +4588,8 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            youtubeVideoOffsetMs: number;
             application: components["schemas"]["ApplicationLink"] | null;
             /** Format: date-time */
             createdAt: string;
@@ -4665,6 +4615,8 @@ export interface components {
             soundcloudTrack: string | null;
             /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
             youtubeVideo: string | null;
+            /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
+            youtubeVideoOffsetMs?: number;
             /** @description The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none */
             application: string | null;
         };
@@ -4692,12 +4644,6 @@ export interface components {
         TimeSlotInput: {
             start: string;
             end: string;
-        };
-        Video: {
-            video: {
-                /** @description The video's id on YouTube */
-                id: string;
-            } | null;
         };
         VideoCredentials: {
             /** @constant */
@@ -7499,6 +7445,8 @@ export interface operations {
                     soundcloudTrack?: string | null;
                     /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
                     youtubeVideo?: string | null;
+                    /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
+                    youtubeVideoOffsetMs?: number;
                     /** @description The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none */
                     application?: string | null;
                 };

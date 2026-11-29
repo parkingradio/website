@@ -66,6 +66,7 @@ export const SetBody = z
       description: "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public",
     }),
     youtubeVideo: Link.nullable(),
+    youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync" }),
     application: ApplicationLink.nullable(),
     ...Tracked,
   })
@@ -223,6 +224,7 @@ function setBody(row: StoredSet): SetBody {
     genres: row.genres,
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
+    youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     application: applicationLink(row),
     ...tracked(row),
   }

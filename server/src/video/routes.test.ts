@@ -12,7 +12,6 @@ import { videoReads } from './reads.js'
 import type { VideoReads } from './reads.js'
 import { videoRoutes } from './routes.js'
 import { youTubeStandInRoutes } from './stand-in-routes.js'
-import { STAND_IN_VIDEOS } from './stand-in-videos.js'
 import { NOT_AN_API_KEY, YouTubeKeyRefused } from './youtube.js'
 import type { Uploads, YouTube } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
@@ -38,8 +37,10 @@ const ENTERED: YouTubeCredentials = {
   updatedAt: new Date(NOW - 48 * 60 * MINUTE),
 }
 
-const VIDEO = 'dQw4w9WgXcQ'
-const newest = (id: string | null): Uploads => ({ newest: id, lives: [], scheduled: [] })
+// The live YouTube gives, unless a test says otherwise.
+const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z') }
+const LIVE_NOW = { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00' }
+const live: Uploads = { lives: [LIVE], scheduled: [] }
 
 // What the routes of the last app built read from YouTube.
 let reads: VideoReads
@@ -61,11 +62,6 @@ async function buildApp({ logs, standIn = false }: { logs?: string[]; standIn?: 
 }
 
 type App = Awaited<ReturnType<typeof buildApp>>
-
-async function video(app: App) {
-  const response = await app.inject({ method: 'GET', url: '/api/video' })
-  return { status: response.statusCode, body: response.json() }
-}
 
 const URL = '/api/admin/video/credentials'
 const LIVE_URL = '/api/admin/video/live'
@@ -97,7 +93,7 @@ describe('video routes', () => {
     vi.setSystemTime(NOW)
     process.env.JWT_SECRET = 'test-secret'
     channel.mockReset().mockResolvedValue({ uploadsPlaylistId: 'UU_other-channel-0123456' })
-    uploads.mockReset().mockResolvedValue(newest(VIDEO))
+    uploads.mockReset().mockResolvedValue(live)
     entered = ENTERED
     load.mockReset().mockImplementation(async () => entered)
     save.mockReset().mockImplementation(async (credentials) => {
@@ -108,51 +104,6 @@ describe('video routes', () => {
   afterEach(() => {
     vi.useRealTimers()
     delete process.env.JWT_SECRET
-  })
-
-  describe('GET /api/video', () => {
-    it("gives the channel's newest upload, read with the credentials that were entered, without asking YouTube again", async () => {
-      const app = await buildApp()
-
-      expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
-      expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
-      expect(uploads).toHaveBeenCalledExactlyOnceWith('the-key', ENTERED.uploadsPlaylistId, expect.any(AbortSignal))
-      expect(load).toHaveBeenCalledOnce()
-    })
-
-    it('gives no video when the channel has no uploads', async () => {
-      uploads.mockResolvedValue(newest(null))
-      const app = await buildApp()
-
-      expect(await video(app)).toEqual({ status: 200, body: { video: null } })
-    })
-
-    it('responds 503 until the credentials have been entered, without asking YouTube', async () => {
-      entered = null
-      const app = await buildApp()
-
-      expect(await video(app)).toEqual({ status: 503, body: { ok: false, error: 'The video is unavailable right now' } })
-      expect(uploads).not.toHaveBeenCalled()
-    })
-
-    it("responds 503, without YouTube's error, until a read succeeds", async () => {
-      uploads.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key not valid.'))
-      const app = await buildApp()
-
-      expect(await video(app)).toEqual({ status: 503, body: { ok: false, error: 'The video is unavailable right now' } })
-
-      uploads.mockResolvedValue(newest(VIDEO))
-      await reads.refresh()
-      expect(await video(app)).toEqual({ status: 200, body: { video: { id: VIDEO } } })
-    })
-
-    it('responds 503 until the credentials have been loaded', async () => {
-      load.mockRejectedValueOnce(new Error('connection refused'))
-      const app = await buildApp()
-
-      expect((await video(app)).status).toBe(503)
-      expect((await video(app)).status).toBe(200)
-    })
   })
 
   describe('GET /api/admin/video/credentials', () => {
@@ -177,14 +128,14 @@ describe('video routes', () => {
 
     it('says why the last read failed, until one succeeds', async () => {
       const app = await buildApp()
-      await video(app)
+      await credentials(app)
 
       uploads.mockRejectedValue(new YouTubeKeyRefused('YouTube refused this key: API key expired.'))
       await reads.refresh()
       expect((await credentials(app)).credentials.error).toBe('YouTube refused this key: API key expired.')
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
+      expect((await liveNow(app)).body.live).toEqual(LIVE_NOW)
 
-      uploads.mockResolvedValue(newest(VIDEO))
+      uploads.mockResolvedValue(live)
       await reads.refresh()
       expect((await credentials(app)).credentials.error).toBeNull()
     })
@@ -238,18 +189,18 @@ describe('video routes', () => {
     it('reads YouTube right away through them', async () => {
       entered = null
       const app = await buildApp()
-      expect((await video(app)).status).toBe(503)
+      expect((await liveNow(app)).body.live).toBeNull()
 
       await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
       expect(uploads).toHaveBeenCalledExactlyOnceWith('new-key', 'UU_other-channel-0123456', expect.any(AbortSignal))
 
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
+      expect((await liveNow(app)).body.live).toEqual(LIVE_NOW)
       expect(uploads).toHaveBeenCalledOnce()
     })
 
     it('says why the read it makes right away failed, though the credentials are saved, and gives that error from then on', async () => {
       const app = await buildApp()
-      await video(app)
+      await credentials(app)
       uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
 
       const response = await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
@@ -260,16 +211,16 @@ describe('video routes', () => {
       expect((await credentials(app)).credentials).toMatchObject({ channelId: OTHER_CHANNEL_ID, error: 'YouTube cannot be reached: fetch failed' })
     })
 
-    it('goes on with the video it read before with a new key for the same channel, and starts over with another channel', async () => {
+    it('goes on with the live it read before with a new key for the same channel, and starts over with another channel', async () => {
       const app = await buildApp()
-      await video(app)
+      await credentials(app)
       uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
 
       await put(app, { channelId: CHANNEL_ID, apiKey: 'new-key' })
-      expect((await video(app)).body).toEqual({ video: { id: VIDEO } })
+      expect((await liveNow(app)).body.live).toEqual(LIVE_NOW)
 
       await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'new-key' })
-      expect((await video(app)).status).toBe(503)
+      expect((await liveNow(app)).body.live).toBeNull()
     })
 
     it('keeps the key out of the logs and the response when the database fails to save it', async () => {
@@ -289,7 +240,7 @@ describe('video routes', () => {
 
     it('checks credentials with YouTube without saving them', async () => {
       const app = await buildApp()
-      await video(app)
+      await credentials(app)
 
       const response = await send(app, 'POST', `${URL}/check`, { channelId: ` ${OTHER_CHANNEL_ID} `, apiKey: ' new-key ' })
 
@@ -380,11 +331,10 @@ describe('video routes', () => {
   })
 
   describe('GET /api/admin/video/live', () => {
-    const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z') }
     const SCHEDULED = { id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date('2026-10-02T01:00:00Z') }
 
     it('gives the live, with when YouTube says it started, and the scheduled lives', async () => {
-      uploads.mockResolvedValue({ newest: SCHEDULED.id, lives: [LIVE], scheduled: [SCHEDULED] })
+      uploads.mockResolvedValue({ lives: [LIVE], scheduled: [SCHEDULED] })
       const app = await buildApp()
 
       expect(await liveNow(app)).toEqual({
@@ -392,7 +342,7 @@ describe('video routes', () => {
         body: {
           ok: true,
           credentialsEntered: true,
-          live: { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00' },
+          live: LIVE_NOW,
           scheduled: [{ id: SCHEDULED.id, title: SCHEDULED.title, scheduledStart: '2026-10-01T21:00:00-04:00' }],
           error: null,
         },
@@ -420,16 +370,16 @@ describe('video routes', () => {
     const standIn = (app: App, method: 'POST' | 'DELETE', what: 'live' | 'scheduled') =>
       app.inject({ method, url: `/api/youtube-stand-in/${what}` }).then((response) => ({ status: response.statusCode, body: response.json() }))
 
-    it('has its uploads, newest first, and accepts any credentials', async () => {
+    it('has no lives to begin with, and accepts any credentials', async () => {
       const app = await buildApp({ standIn: true })
 
-      expect((await video(app)).body).toEqual({ video: { id: STAND_IN_VIDEOS[0] } })
+      expect((await liveNow(app)).body).toMatchObject({ live: null, scheduled: [], error: null })
       expect((await put(app, { channelId: OTHER_CHANNEL_ID, apiKey: 'any-key' })).statusCode).toBe(200)
     })
 
     it('schedules, starts and ends lives, which are seen as soon as it responds', async () => {
       const app = await buildApp({ standIn: true })
-      await video(app)
+      await liveNow(app)
 
       const scheduled = await standIn(app, 'POST', 'scheduled')
       expect(scheduled).toEqual({ status: 200, body: { ok: true, video: { id: expect.stringMatching(/^[\w-]{11}$/), title: expect.any(String) } } })
@@ -438,7 +388,6 @@ describe('video routes', () => {
         live: null,
         scheduled: [{ id, title, scheduledStart: inQuebecTime(new Date(NOW + 24 * 60 * MINUTE)) }],
       })
-      expect((await video(app)).body).toEqual({ video: { id } })
 
       // The live scheduled soonest is the one that starts.
       expect(await standIn(app, 'POST', 'live')).toEqual({ status: 200, body: { ok: true, video: { id, title } } })
@@ -446,7 +395,6 @@ describe('video routes', () => {
 
       expect(await standIn(app, 'DELETE', 'live')).toEqual({ status: 200, body: { ok: true } })
       expect((await liveNow(app)).body).toMatchObject({ live: null, scheduled: [] })
-      expect((await video(app)).body).toEqual({ video: { id } })
 
       // Without one, it changes nothing.
       expect(await standIn(app, 'DELETE', 'live')).toEqual({ status: 200, body: { ok: true } })
