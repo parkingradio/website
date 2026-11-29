@@ -2,10 +2,13 @@
 
 .youtube { width: 100%; }
 
+/* Nothing can be drawn over YouTube's player, as YouTube's terms say, so the box fits between the navigation bar and the
+   player's bar, under the rotation banner, when the page is shown, and YouTube letterboxes the video in it. YouTube's
+   players are at least 200 px by 200 px, which takes precedence, e.g. on a phone held sideways. */
 .youtube-player {
   width: 100%;
   aspect-ratio: 16 / 9;
-  /* YouTube's players are at least 200 px by 200 px: on narrow screens, the video is letterboxed in it. */
+  max-height: calc(100svh - var(--navbar-height) - var(--rotation-banner-height) - var(--player-height));
   min-height: 200px;
   background: #111;
   position: relative;

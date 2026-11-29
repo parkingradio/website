@@ -34,8 +34,8 @@ from anywhere, turns the picture off. Leaving the home page turns it off too, an
 Both join the radio where it's at by the clock, so that going from one to the other doesn't move the radio. While the
 video is heard, SoundCloud's stream keeps playing, silent, so that its sound comes back at once when the picture goes
 off: once heard again, it's put back where the radio is if it's more than 2 seconds away. Meanwhile, its stream stopping
-working doesn't stop the radio: the player asks for it again once it's to be heard. While the video is heard, the player
-shows what the video waits for the network as it does for SoundCloud's stream.
+working doesn't stop the radio: the player asks for it again once it's to be heard. While the video is heard, the bar
+shows the radio waiting for the network when the video does, rather than when SoundCloud's stream does.
 
 While the video is heard, the browser can give the system's controls to YouTube's player, which then shows the video's
 own title: pausing the video from them pauses the radio, as pausing it from YouTube's player does.

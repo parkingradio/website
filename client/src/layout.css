@@ -4,13 +4,15 @@
   min-height: 100vh;
 }
 
-/* The logo is the tallest thing in the bar, so its 36px plus this padding sets the bar's height, 55px with its border.
-   Its z-index, which only has to be positive, keeps it over the page (see .page). Since the drawer and its backdrop
+/* The logo is the tallest thing in the bar, so its 36px plus this padding make the bar's height, 55px with its border
+   (--navbar-height, below). Its z-index, which only has to be positive, keeps it over the page (see .page). Since the drawer and its backdrop
    can't be drawn higher than the bar, it also puts them over the player's bar. */
 .navbar {
   position: sticky;
   top: 0;
   z-index: 1;
+  box-sizing: border-box;
+  height: var(--navbar-height);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -22,9 +24,11 @@
   font-size: 13px;
 }
 
-/* What's scrolled into view, e.g. a field that gets focus, stops a little below the navigation bar rather than behind it. */
+/* The navigation bar's height, which what has to stay clear of it goes by, e.g. the home page's picture. What's scrolled
+   into view, e.g. a field that gets focus, stops a little below the bar rather than behind it. */
 :root {
-  scroll-padding-top: calc(55px + 0.5rem);
+  --navbar-height: 55px;
+  scroll-padding-top: calc(var(--navbar-height) + 0.5rem);
 }
 
 /* On very short screens, like a phone held sideways, the bar scrolls away with the page, to leave it the room. It stays

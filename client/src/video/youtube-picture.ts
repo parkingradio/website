@@ -11,12 +11,22 @@ import type { YouTubeApi, YouTubePlayer } from './youtube-api'
 const MAX_DRIFT_S = 2
 const MIN_CORRECTION_INTERVAL_MS = 10 * 1000
 const CHECK_EVERY_MS = 1000
-// How long a video that was asked to play has to start, or at least to load, before it counts as refused by the browser.
+// How long a video that was asked to play has to start, or at least to load, before it counts as refused by the browser,
+// and how long YouTube's player has to get ready before it counts as unavailable, e.g. because an ad blocker blocks it.
 const BLOCKED_AFTER_MS = 4 * 1000
 // YouTube's player, without its cookies until the video plays.
 const PLAYER_HOST = 'https://www.youtube-nocookie.com'
 // More than half of the player has to be on screen for the page to start a video, as YouTube's terms say.
 const ON_SCREEN_RATIO = 0.5
+
+// What the navigation bar and the player's bar cover of the screen, at its top and at its bottom, as an
+// IntersectionObserver's `rootMargin`: what's under them isn't on screen (see --navbar-height in layout.css and
+// --player-height in player/player.css).
+function clearOfBars(): string {
+  const style = getComputedStyle(document.documentElement)
+  const height = (name: string) => style.getPropertyValue(name).trim() || '0px'
+  return `-${height('--navbar-height')} 0px -${height('--player-height')} 0px`
+}
 
 // What the page shows of the picture: YouTube's player, or else the set's cover, and whether it says that the video waits
 // for a click in YouTube's player.
@@ -100,7 +110,7 @@ export class YouTubePicture implements PictureSource {
               this.onScreen = entries.at(-1)!.intersectionRatio > ON_SCREEN_RATIO
               this.retry()
             },
-            { threshold: [ON_SCREEN_RATIO, ON_SCREEN_RATIO + 0.05] },
+            { rootMargin: clearOfBars(), threshold: [ON_SCREEN_RATIO, ON_SCREEN_RATIO + 0.05] },
           )
     observer?.observe(box)
     return () => {
@@ -169,8 +179,7 @@ export class YouTubePicture implements PictureSource {
   // Plays the video where the radio is, with its sound, once the player is ready, if it can be started now, or else gets
   // it ready there.
   private start() {
-    if (!this.player) return this.createPlayer()
-    if (!this.ready) return
+    if (!this.player || !this.ready) return this.whenReady()
     const position = this.position()
     if (position === null || position < 0) return this.begin()
     if (document.hidden || !this.onScreen) return this.wait()
@@ -183,6 +192,18 @@ export class YouTubePicture implements PictureSource {
     this.timer = setTimeout(() => {
       const state = this.player?.getPlayerState()
       if (generation === this.generation && this.mode === 'starting' && state !== PlayerState.PLAYING && state !== PlayerState.BUFFERING) this.refused()
+    }, BLOCKED_AFTER_MS)
+  }
+
+  // Makes YouTube's player, unless it's already made, and starts the video once it's ready (see `onReady`). A player that
+  // doesn't get ready within BLOCKED_AFTER_MS, e.g. because an ad blocker blocks YouTube, is taken as unavailable, as
+  // when the API can't be loaded: the set's cover shows instead, and the radio is heard from its stream.
+  private whenReady() {
+    if (!this.player) this.createPlayer()
+    const generation = this.generation
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => {
+      if (generation === this.generation && !this.ready && this.mode === 'starting') this.cover()
     }, BLOCKED_AFTER_MS)
   }
 
@@ -203,10 +224,11 @@ export class YouTubePicture implements PictureSource {
           // the page on iPhones, with only the channel's videos suggested.
           playerVars: { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin },
           events: {
+            // Also when the set's cover shows meanwhile, since the player took too long to get ready (see `whenReady`).
             onReady: () => {
               this.ready = true
               this.applyVolume()
-              if (this.mode !== 'off' && this.mode !== 'cover') this.start()
+              if (this.mode !== 'off') this.begin()
             },
             onStateChange: ({ data }) => this.onStateChange(data),
             // E.g. the video was deleted, made private, or can't be embedded.
@@ -242,10 +264,15 @@ export class YouTubePicture implements PictureSource {
           // Where it started can be stale, e.g. that of a video that was ready while it waited for a click.
           this.correct(true)
           this.checks = setInterval(() => this.check(), CHECK_EVERY_MS)
-        } else this.handle?.loading(false)
+        } else {
+          this.handle?.loading(false)
+          // Once it has waited for the network, which put it behind.
+          this.correct(false)
+        }
         return
       case PlayerState.BUFFERING:
-        if (this.mode === 'playing') this.handle?.loading(true)
+        // Also when it starts while it's heard, e.g. the next set's video.
+        if (this.mode === 'playing' || this.mode === 'starting') this.handle?.loading(true)
         return
       case PlayerState.PAUSED:
         // Browsers pause videos in hidden tabs on their own.
@@ -318,9 +345,9 @@ export class YouTubePicture implements PictureSource {
     this.player.seekTo(position, true)
   }
 
-  // Keeps the video where the radio is, at the player's volume.
+  // Keeps the video where the radio is, unless it's waiting for the network, and at the player's volume.
   private check() {
-    this.correct(false)
+    if (this.player?.getPlayerState() !== PlayerState.BUFFERING) this.correct(false)
     if (this.player && this.player.getVolume() !== this.youtubeVolume()) this.applyVolume()
   }
 

@@ -19,7 +19,10 @@ The radio's picture is the video on YouTube of the set the radio plays, or else 
 clock (see [Player](player.md#playing-the-radio)), plus where its track starts in its video (see
 [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)). It looks like a stream, not a video: visitors can't
 pause it, seek it or see how far it is, since YouTube's controls, its keyboard shortcuts and its fullscreen button are
-hidden. It's in a box of the 16:9 format, but at least 200 px high, which YouTube asks of its players.
+hidden. It's in a box of the 16:9 format, but no higher than what fits between the navigation bar and the player's bar,
+under the rotation banner, so that neither covers YouTube's player when the page is shown: the video is then
+letterboxed in it. It's at least 200 px high all the same, which YouTube asks of its players, even where that doesn't
+fit, e.g. on a phone held sideways. Like the rest of the page, it scrolls under the bars.
 
 The radio is heard in one of three ways: not at all (it's stopped), from SoundCloud (the sound only), or from the
 video, while the picture is on. YouTube doesn't let a video be shown with another sound than its own, so while the
@@ -31,10 +34,11 @@ What the box shows:
 - Off air: « hors ondes ».
 - While the picture is off: the set's cover, the video's thumbnail on YouTube, with a play button. Clicking it turns the
   picture on.
-- While the picture is on: YouTube's player, and nothing else: nothing is ever drawn over it, as YouTube's terms say.
-  Before the point of the set at which its video starts, after its video has ended, or when YouTube can't play it, e.g.
-  because it was deleted or made private, it's the set's cover again, in place of the player, until the video starts or
-  the next set does.
+- While the picture is on: YouTube's player, and nothing else: the page draws nothing over it, as YouTube's terms say,
+  but what the visitor scrolls or opens over it, i.e. the bars and the navigation bar's menu. Before the point of the
+  set at which its video starts, after its video has ended, when YouTube can't play it, e.g. because it was deleted or
+  made private, or while YouTube's player hasn't loaded after 4 seconds, e.g. because an ad blocker blocks it, it's the
+  set's cover again, in place of the player, until the video starts or the next set does.
 
 Under the box, « voir l'image », or « masquer l'image » while the picture is on, turns it on or off. Turning it on while
 the radio is stopped also plays the radio, from the video. Then:
@@ -47,8 +51,8 @@ the radio is stopped also plays the radio, from the video. Then:
   radio. So does a visitor playing another video from YouTube's player, e.g. one it suggests once the video ends: they've
   taken the player over.
 - When another set goes on air, the picture cuts to its video, with its sound, where the radio is.
-- The video is kept where the radio is: when it's more than 2 seconds away, e.g. because it waited for the network, it's
-  put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
+- The video is kept where the radio is: when it plays more than 2 seconds away, e.g. once it has waited for the network,
+  it's put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
 - Leaving the page turns the picture off, and the radio goes on from SoundCloud.
 
 When the video can't play with its sound, the radio is heard from SoundCloud meanwhile, and the picture waits: the box
@@ -57,8 +61,9 @@ shows YouTube's player, with the video ready at the radio's position and YouTube
 
 - when the browser doesn't let the page start a video with its sound on its own, as Safari does: only a click in
   YouTube's player starts it;
-- when less than half of the player is on screen, since YouTube doesn't let a page start a video until more than half of
-  it is: the page starts it once it is, e.g. once the visitor scrolls back to it;
+- when less than half of the player is on screen, between the navigation bar and the player's bar, since YouTube doesn't
+  let a page start a video until more than half of it is: the page starts it once it is, e.g. once the visitor scrolls
+  back to it;
 - while the tab is hidden, since YouTube doesn't let a video play where it can't be seen: the page starts it again once
   the tab is shown.
 

@@ -5,6 +5,7 @@ import type { PictureHandle } from '../player/picture'
 import type { OnAir } from '../player/radio'
 import { FakePlayer, fakeYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
+import type { YouTubeApi } from './youtube-api'
 import { YouTubePicture } from './youtube-picture'
 
 const NOW = Date.parse('2026-11-29T20:00:00Z')
@@ -21,10 +22,12 @@ function aurore(secondsAgo: number, offsetMs = 4500, video = 'aurore-vid1'): OnA
 // What the picture tells the radio's player.
 let handle: { [Event in keyof PictureHandle]: Mock<PictureHandle[Event]> }
 let picture: YouTubePicture
-let disconnect: () => void
+let disconnect: (() => void) | undefined
 
-// Stands in for IntersectionObserver, which jsdom doesn't have: `onScreen` says how much of the player is on screen.
+// Stands in for IntersectionObserver, which jsdom doesn't have: `onScreen` says how much of the player is on screen, and
+// `observedWith` is what the observer was made with.
 let observed: ((ratio: number) => void) | null = null
+let observedWith: IntersectionObserverInit | undefined
 function onScreen(ratio: number) {
   act(() => observed!(ratio))
 }
@@ -41,6 +44,18 @@ function hidden(hide: boolean) {
 const loaded = () => act(() => vi.advanceTimersByTimeAsync(0))
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const player = () => FakePlayer.last!
+
+// Plays the picture with `loadApi` loading YouTube's API, in place of the one connected before.
+function connect(loadApi: () => Promise<YouTubeApi>) {
+  disconnect?.()
+  handle = { heard: vi.fn(), loading: vi.fn(), paused: vi.fn(), detach: vi.fn() }
+  picture = new YouTubePicture(loadApi)
+  const frame = document.createElement('div')
+  const box = document.createElement('div')
+  box.append(frame)
+  document.body.append(box)
+  disconnect = picture.connect(frame, box, handle)
+}
 
 // Shows `onAir`, once the player is ready.
 async function show(onAir: OnAir) {
@@ -61,24 +76,20 @@ beforeEach(() => {
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(callback: (entries: { intersectionRatio: number }[]) => void) {
+      constructor(callback: (entries: { intersectionRatio: number }[]) => void, options?: IntersectionObserverInit) {
         observed = (intersectionRatio) => callback([{ intersectionRatio }])
+        observedWith = options
       }
       observe() {}
       disconnect() {}
     },
   )
-  handle = { heard: vi.fn(), loading: vi.fn(), paused: vi.fn(), detach: vi.fn() }
-  picture = new YouTubePicture(async () => fakeYouTube)
-  const frame = document.createElement('div')
-  const box = document.createElement('div')
-  box.append(frame)
-  document.body.append(box)
-  disconnect = picture.connect(frame, box, handle)
+  connect(async () => fakeYouTube)
 })
 
 afterEach(() => {
-  disconnect()
+  disconnect?.()
+  disconnect = undefined
   vi.useRealTimers()
 })
 
@@ -108,6 +119,16 @@ describe('the radio’s picture', () => {
     expect(handle.loading).toHaveBeenLastCalledWith(false)
   })
 
+  it('doesn’t take a video that is still loading after 4 seconds as refused', async () => {
+    await show(aurore(750))
+    player().report(PlayerState.BUFFERING)
+    await later(4000)
+    expect(player().calls).toEqual(['load aurore-vid1 at 754.5'])
+    expect(picture.getView()).toEqual({ player: true, waiting: false })
+    player().report(PlayerState.PLAYING)
+    expect(handle.heard).toHaveBeenLastCalledWith(true)
+  })
+
   it('puts the video back where the radio is when it is more than 2 seconds away, at most every 10 seconds', async () => {
     await playing(aurore(750))
     // 754.5 seconds in when it loaded: 1.5 seconds behind, 3 seconds later.
@@ -123,6 +144,16 @@ describe('the radio’s picture', () => {
     expect(player().calls.at(-1)).toBe('seek 758.5')
     await later(5000)
     expect(player().calls.at(-1)).toBe('seek 768.5')
+  })
+
+  it('puts the video back where the radio is once it has waited for the network, not while it waits', async () => {
+    await playing(aurore(750))
+    player().report(PlayerState.BUFFERING)
+    player().time = 750
+    await later(3000)
+    expect(player().calls).toEqual(['load aurore-vid1 at 754.5'])
+    player().report(PlayerState.PLAYING)
+    expect(player().calls.at(-1)).toBe('seek 757.5')
   })
 
   it('keeps the volume of the radio, as YouTube takes it, without muting it', async () => {
@@ -262,6 +293,18 @@ describe('the radio’s picture', () => {
     expect(handle.heard).toHaveBeenLastCalledWith(true)
   })
 
+  it('only counts the player as on screen where it isn’t under the navigation bar or the player’s bar', async () => {
+    document.documentElement.style.setProperty('--navbar-height', '55px')
+    document.documentElement.style.setProperty('--player-height', '78px')
+    try {
+      connect(async () => fakeYouTube)
+      expect(observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
+    } finally {
+      document.documentElement.style.removeProperty('--navbar-height')
+      document.documentElement.style.removeProperty('--player-height')
+    }
+  })
+
   it('stops while the tab is hidden, ignoring the pauses of the browser, and plays again once it is shown', async () => {
     await playing(aurore(750))
     hidden(true)
@@ -292,5 +335,50 @@ describe('the radio’s picture', () => {
     // Shown again, in a new one.
     await show(aurore(750))
     expect(FakePlayer.players).toHaveLength(2)
+  })
+
+  describe('while YouTube’s API loads', () => {
+    // The API, which loads once `api.loaded` is called.
+    function slowApi() {
+      let loaded!: () => void
+      const api = new Promise<YouTubeApi>((resolve) => (loaded = () => resolve(fakeYouTube)))
+      connect(() => api)
+      return { loaded: () => act(async () => loaded()) }
+    }
+
+    it('makes no player once it is hidden, but a player once it is shown again', async () => {
+      const api = slowApi()
+      act(() => picture.show(aurore(750), VOLUME))
+      act(() => picture.hide())
+      await api.loaded()
+      expect(FakePlayer.players).toHaveLength(0)
+
+      await show(aurore(750))
+      expect(player().calls).toEqual(['load aurore-vid1 at 754.5'])
+    })
+
+    it('makes no player once the page no longer shows it', async () => {
+      const api = slowApi()
+      act(() => picture.show(aurore(750), VOLUME))
+      act(() => disconnect!())
+      disconnect = undefined
+      await api.loaded()
+      expect(FakePlayer.players).toHaveLength(0)
+      expect(handle.heard).not.toHaveBeenCalled()
+    })
+
+    it('shows the set’s cover when it doesn’t load within 4 seconds, e.g. because it is blocked, and plays once it loads', async () => {
+      const api = slowApi()
+      act(() => picture.show(aurore(750), VOLUME))
+      expect(picture.getView()).toEqual({ player: true, waiting: false })
+      await later(4000)
+      expect(picture.getView()).toEqual({ player: false, waiting: false })
+      expect(handle.heard).toHaveBeenLastCalledWith(false)
+
+      await api.loaded()
+      await loaded()
+      expect(player().calls).toEqual(['load aurore-vid1 at 758.5'])
+      expect(picture.getView()).toEqual({ player: true, waiting: false })
+    })
   })
 })

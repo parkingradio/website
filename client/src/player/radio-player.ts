@@ -94,24 +94,19 @@ export class RadioPlayer {
   // they show.
   private readonly mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
   private mediaSessionArtist: string | null = null
-  // The radio's picture, while a page shows it (see `attachPicture`), and whether the stream waits for its sound, which is
-  // what's loading once the radio is heard from it again.
+  // The radio's picture, while a page shows it (see `attachPicture`), and whether the stream waits for its sound, or for
+  // the server to say what's on air next, which is what's loading while the radio is heard from it (see `streamWaits`).
   private pictureSource: PictureSource | null = null
   private streamWaiting = false
 
   constructor(audio: HTMLAudioElement = new Audio()) {
     this.audio = audio
     audio.preload = 'none'
-    // While the radio is heard from its picture, what's loading is the picture's (see `attachPicture`).
     audio.addEventListener('playing', () => {
       this.retries = 0
-      this.streamWaiting = false
-      if (!this.state.pictureHeard) this.update({ loading: false })
+      this.streamWaits(false)
     })
-    audio.addEventListener('waiting', () => {
-      this.streamWaiting = true
-      if (!this.state.pictureHeard) this.update({ loading: true })
-    })
+    audio.addEventListener('waiting', () => this.streamWaits(true))
     audio.addEventListener('ended', this.onEnded)
     // Something other than the player paused it, e.g. AirPods taken out. The player's own pauses and stops have nothing
     // playing, or no stream, by then, and a pause left over from a stream that was replaced arrives once the new one plays.
@@ -215,7 +210,8 @@ export class RadioPlayer {
     // The radio may have stopped right away, e.g. if the browser refused to play it.
     if (!this.state.playing && !this.state.loading) return
     this.update({ picture: true })
-    if (this.state.playing) this.pictureSource.show(this.state.playing, this.state.volume)
+    // Between sets, it shows the next one once it plays (see `update`).
+    if (this.state.playing && !this.ended) this.pictureSource.show(this.state.playing, this.state.volume)
   }
 
   // The radio is heard from its picture from now on: its stream is silent (see `applyVolume`).
@@ -224,12 +220,13 @@ export class RadioPlayer {
     this.applyVolume()
   }
 
-  // The radio is heard from its stream again, from where the radio is, and plays it again if it had to stop meanwhile.
+  // The radio is heard from its stream again, from where the radio is, and plays it again if it had to stop meanwhile,
+  // unless the set has ended, and the player waits for the server to say what's on air next (see `playNext`).
   private pictureNotHeard() {
     this.update({ pictureHeard: false, loading: this.state.playing ? this.streamWaiting : this.state.loading })
     this.applyVolume()
     const { playing } = this.state
-    if (!playing) return
+    if (!playing || this.ended) return
     if (!this.stopStream || this.audio.paused) return this.restart(playing)
     const position = positionAt(playing, Date.now())
     if (Math.abs(this.audio.currentTime - position) > STREAM_DRIFT_S) this.audio.currentTime = position
@@ -242,6 +239,13 @@ export class RadioPlayer {
     const heard = this.state.pictureHeard
     this.update({ picture: false })
     if (heard) this.pictureNotHeard()
+  }
+
+  // Whether the stream waits, for its sound or for what's on air next, along with `changes`. It's what's loading, unless
+  // the radio is heard from its picture: what's loading is then the picture's (see `attachPicture`).
+  private streamWaits(waiting: boolean, changes: Partial<PlayerState> = {}) {
+    this.streamWaiting = waiting
+    this.update(this.state.pictureHeard ? changes : { ...changes, loading: waiting })
   }
 
   private update(changes: Partial<PlayerState>) {
@@ -401,7 +405,7 @@ export class RadioPlayer {
   // Plays the paused track again, as it's on air now. An element the system already played again only has to catch up
   // with the radio.
   private resume(onAir: OnAir) {
-    this.update({ playing: onAir, loading: this.audio.paused })
+    this.streamWaits(this.audio.paused, { playing: onAir })
     resumeStream(this.audio, positionAt(onAir, Date.now()), this.stop)
   }
 
@@ -424,7 +428,7 @@ export class RadioPlayer {
   // (see `follow`). `ended` is the track that was playing, or paused, if any.
   private playNext(ended: OnAir | null) {
     this.ended = ended
-    this.update({ loading: true })
+    this.streamWaits(true)
     this.askLater(0)
   }
 
@@ -433,8 +437,7 @@ export class RadioPlayer {
     this.ended = null
     const ready = this.readyStream(onAir.track.id)
     if (ready) return this.playFrom(onAir, ready)
-    this.streamWaiting = true
-    this.update({ playing: onAir, loading: true })
+    this.streamWaits(true, { playing: onAir })
     this.playWhenFetched(onAir, false)
   }
 
@@ -464,8 +467,7 @@ export class RadioPlayer {
     this.stopPlaying()
     // As it's shown now, e.g. with a performer's new name, when it's asked for again.
     const { playing } = this.state
-    this.streamWaiting = true
-    this.update({ playing: playing && sameSet(playing, onAir) ? playing : onAir, loading: true })
+    this.streamWaits(true, { playing: playing && sameSet(playing, onAir) ? playing : onAir })
     this.stopStream = playStream(this.audio, stream.url, () => positionAt(onAir, Date.now()), {
       // The stream is dropped right away, so that it isn't paused, or played again, while it doesn't work.
       onError: () => {

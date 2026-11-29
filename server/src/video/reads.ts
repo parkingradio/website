@@ -5,11 +5,13 @@ import type { YouTubeCredentials, YouTubeCredentialsStore } from './credentials.
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
-// the credentials entered last, which it loads before each read, and right away when they're entered (see "Reading YouTube" in docs/design/server/video.md). It keeps what it read in memory.
+// the credentials entered last, which it loads before each read, and right away when they're entered (see "Reading
+// YouTube" in docs/design/server/video.md). It keeps what it read in memory.
 
 export const READ_INTERVAL_MS = 30 * 1000
 
-// What was read through `credentials`: the live, null when none is detected, the scheduled lives, the soonest first, and why the last read failed, if it did.
+// What was read through `credentials`: the live, null when none is detected, the scheduled lives, the soonest first, and
+// why the last read failed, if it did.
 export type VideoRead = {
   readonly credentials: YouTubeCredentials
   readonly live: Live | null

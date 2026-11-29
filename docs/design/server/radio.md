@@ -119,8 +119,7 @@ What's on air, and what comes next.
 A set, here, is a set of an event, as [`GET /api/events`](events.md#get-apievents) gives it, so never with a private
 link to its track, with `youtubeVideoOffsetMs`, where its track starts in its video (see
 [Links, in Sessions](sessions.md#links)), and `session`: its session's `id`, `title`, `start` and `takeover`, as its
-event gives them. A client that shows the set's video with the radio shows it from the set's position plus
-`youtubeVideoOffsetMs`.
+event gives them.
 
 Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
 

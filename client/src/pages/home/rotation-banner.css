@@ -1,8 +1,11 @@
-/* The home page's rotation banner (see rotation-banner.tsx). */
+/* The home page's rotation banner (see rotation-banner.tsx). Its height, border included, is --rotation-banner-height,
+   which the radio's picture under it goes by (see video/radio-picture.css). */
+
+:root { --rotation-banner-height: 80px; }
 
 .rotation-banner {
   box-sizing: border-box;
-  height: 80px;
+  height: var(--rotation-banner-height);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -26,7 +29,7 @@
 }
 
 @media (max-width: 640px) {
-  .rotation-banner { height: 44px; }
+  :root { --rotation-banner-height: 44px; }
   .rotation-banner-track { font-size: 16px; animation-duration: calc(var(--width, 0) * 16s / 30); }
 }
 

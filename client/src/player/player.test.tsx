@@ -728,6 +728,7 @@ describe("the radio's picture", () => {
   const toggle = (name: "voir l'image" | "masquer l'image") => fireEvent.click(screen.getByRole('button', { name }))
   // The bar's button, which pauses the radio while it plays.
   const playButton = () => within(screen.getByRole('region', { name: 'lecteur' })).getAllByRole('button')[0]
+  const bar = () => screen.getByRole('region', { name: 'lecteur' })
 
   beforeEach(() => {
     FakePlayer.players = []
@@ -835,6 +836,110 @@ describe("the radio's picture", () => {
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     expect(audio()!.muted).toBe(false)
     expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('leaves the stream alone when it is turned on while the radio plays, until the video plays', async () => {
+    await home()
+    await startRadio()
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    fire('playing')
+    const plays = play.mock.calls.length
+    seekedTo = null
+
+    toggle("voir l'image")
+    await waitFor(() => expect(player()?.calls).toHaveLength(1))
+    expect(audio()!.muted).toBe(false)
+    player().plays()
+    expect(audio()!.muted).toBe(true)
+    expect(play).toHaveBeenCalledTimes(plays)
+    expect(seekedTo).toBeNull()
+    expect(bar()).not.toHaveClass('loading')
+  })
+
+  it('shows the video waiting for the network in the bar, while it is heard, rather than its stream', async () => {
+    await home()
+    await heard()
+    expect(bar()).not.toHaveClass('loading')
+    player().report(PlayerState.BUFFERING)
+    expect(bar()).toHaveClass('loading')
+    player().report(PlayerState.PLAYING)
+    expect(bar()).not.toHaveClass('loading')
+
+    // Its stream stops working, e.g. its URL expired, and plays again, silently.
+    const plays = play.mock.calls.length
+    fire('error')
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(plays + 1))
+    expect(audio()!.muted).toBe(true)
+    expect(bar()).not.toHaveClass('loading')
+    fire('waiting')
+    expect(bar()).not.toHaveClass('loading')
+
+    // Once the picture is off, the stream waiting shows.
+    toggle("masquer l'image")
+    expect(bar()).toHaveClass('loading')
+    fire('playing')
+    expect(bar()).not.toHaveClass('loading')
+  })
+
+  it('cuts to the next set’s video, without the bar waiting for its stream, which plays silently once it’s there', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await heard()
+
+    const stream = held()
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), [`/api/radio/sets/${CYAN_FILMED.id}/stream`]: stream.body })
+    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+    // The next set's video loads, and plays before its stream is there.
+    player().report(PlayerState.BUFFERING)
+    expect(bar()).toHaveClass('loading')
+    player().report(PlayerState.PLAYING)
+    expect(bar()).not.toHaveClass('loading')
+
+    await stream.answer(setStream(CYAN_FILMED)[`/api/radio/sets/${CYAN_FILMED.id}/stream`])
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+    expect(audio()!.muted).toBe(true)
+    expect(bar()).not.toHaveClass('loading')
+  })
+
+  it('waits for the next set once the stream of the one it plays ends, though its video stops being heard meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await heard()
+    const plays = play.mock.calls.length
+
+    // The set's track ends, then its video, a little later, before the server says what's on air next: the set isn't
+    // played again.
+    fire('ended')
+    expect(bar()).not.toHaveClass('loading')
+    player().report(PlayerState.ENDED)
+    expect(audio()!.muted).toBe(false)
+    expect(play).toHaveBeenCalledTimes(plays)
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar()).toHaveClass('loading')
+
+    // The next set plays once the server says it's on air, with its video.
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    await act(() => vi.advanceTimersByTimeAsync(10 * 1000))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+    expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /)
+  })
+
+  it('shows nothing of the set that ended when it is turned on between sets, but the next one once it plays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await startRadio()
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    fire('playing')
+    fire('ended')
+
+    toggle("voir l'image")
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(FakePlayer.players).toHaveLength(0)
+
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    await act(() => vi.advanceTimersByTimeAsync(10 * 1000))
+    await waitFor(() => expect(player()?.calls.at(-1)).toMatch(/^load cyan-video1 at /))
   })
 
   it('is turned off when the page goes away, and the radio goes on from its stream', async () => {
