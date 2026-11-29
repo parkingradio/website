@@ -36,8 +36,9 @@ resource "aws_eip" "app" {
 # The new association moves the address from the old instance to the new one, once the handover is
 # done. Deleting the old association afterwards then finds nothing to do.
 resource "aws_eip_association" "app" {
-  instance_id   = aws_instance.app.id
-  allocation_id = aws_eip.app.id
+  instance_id         = aws_instance.app.id
+  allocation_id       = aws_eip.app.id
+  allow_reassociation = true
 
   depends_on = [terraform_data.handover]
 
@@ -86,6 +87,9 @@ resource "aws_iam_instance_profile" "app" {
   role = aws_iam_role.app.name
 }
 
+# The default subnet gives the instance a public IPv4 of its own, which it pulls the images through
+# before the Elastic IP moves to it (see #81). Without one, it fails to prepare and is terminated,
+# leaving the site up.
 resource "aws_instance" "app" {
   ami                    = data.aws_ami.al2023.id
   instance_type          = "t4g.micro"

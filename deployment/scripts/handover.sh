@@ -5,15 +5,15 @@
 # docs/deployment.md). Through SSM, it:
 #
 # 1. waits for the new instance to be prepared by its user_data;
-# 2. stops the app on the environment's old instances;
-# 3. starts the app on the new instance, and waits for its /healthz.
+# 2. stops the Docker Compose stack on the environment's old instances, the one holding the Elastic IP last;
+# 3. starts the stack on the new instance, and waits for its /healthz.
 #
-# If 1 fails, it terminates the new instance. If 2 or 3 fails, it terminates the new instance, waits for
-# it to be terminated, and only then starts the app again on the old instance holding the Elastic IP.
-# Either way, it fails.
+# Any failure before the holder's stack is stopped terminates the new instance: the site is still up. A
+# failure after it terminates the new instance, waits for it to be terminated, and only then starts the
+# stack again on the holder. Either way, it fails.
 #
 # test and production share the AWS account, so it only ever terminates INSTANCE_ID, and only stops and
-# starts the app on running instances named exactly STACK_NAME.
+# starts the stack on running instances named exactly STACK_NAME.
 #
 # It has to run with macOS's bash 3.2 too (e.g. no empty arrays under `set -u`), and needs the AWS CLI v2.
 #
@@ -48,6 +48,8 @@ matches "${REGION:-}" '^[a-z0-9-]+$' || fail "REGION isn't a region: '${REGION:-
 matches "${ADDRESS_ID:-}" '^eipalloc-[0-9a-f]+$' || fail "ADDRESS_ID isn't an Elastic IP's allocation ID: '${ADDRESS_ID:-}'"
 
 APP_DIRECTORY=/opt/app
+STOP_STACK="cd $APP_DIRECTORY && docker compose stop"
+START_STACK="cd $APP_DIRECTORY && docker compose start"
 
 errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
@@ -130,17 +132,17 @@ terminate_new_instance() {
   log "$INSTANCE_ID is terminated"
 }
 
-# Before any old app is stopped: the site is still up.
+# Before the holder's stack is stopped: the site is still up.
 fail_before_handover() {
   log "error: $*"
   terminate_new_instance || log "error: couldn't terminate $INSTANCE_ID, the next deploy tries it again"
   exit 1
 }
 
-old_instances=
+others=
 holder=
 
-# After an old app may have been stopped: the site may be down.
+# After the holder's stack may have been stopped: the site may be down.
 roll_back() {
   log "error: $*"
   log "Rolling back to the instance holding the Elastic IP: ${holder:-none}"
@@ -154,19 +156,19 @@ roll_back() {
     log "error: couldn't get the new server's log"
   fi
 
-  # The old app only starts again once the new instance is gone, so that two servers never work on the
-  # database at once. It's only the holder's, since another old instance's app may not have been running,
-  # e.g. on one left prepared by an interrupted deploy.
+  # The old stack only starts again once the new instance is gone, so that two servers never work on the
+  # database at once. It's only the holder's, since another old instance's may not have been running, e.g.
+  # on one left prepared by an interrupted deploy.
   if ! terminate_new_instance; then
-    log "error: couldn't terminate $INSTANCE_ID, so no app was started again."
+    log "error: couldn't terminate $INSTANCE_ID, so nothing was started again."
     log "To recover, deploy again, or terminate $INSTANCE_ID, wait until it's terminated, and run"
-    log "'cd $APP_DIRECTORY && docker compose start app' on the instance holding the Elastic IP: ${holder:-none}"
+    log "'$START_STACK' on the instance holding the Elastic IP: ${holder:-none}"
   elif [[ -z $holder ]]; then
-    log "No old instance holds the Elastic IP, so no app is started again"
+    log "No old instance holds the Elastic IP, so nothing is started again"
   elif ! named_stack "$holder"; then
-    log "error: so the app isn't started again on $holder"
-  elif ! run_ssm "$holder" 60 "cd $APP_DIRECTORY && docker compose start app"; then
-    log "error: couldn't start the app again on $holder"
+    log "error: so nothing is started again on $holder"
+  elif ! run_ssm "$holder" 60 "$START_STACK"; then
+    log "error: couldn't start the stack again on $holder"
   fi
   exit 1
 }
@@ -176,9 +178,11 @@ named_stack "$INSTANCE_ID" || exit 1
 log "Waiting for $INSTANCE_ID to be reachable through SSM"
 deadline=$((SECONDS + 300))
 while :; do
+  # Errors are retried too, e.g. for an instance that isn't registered yet. The query may print a line per
+  # page of results.
   ping=$(aws ssm describe-instance-information --region "$REGION" --output text \
-    --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[0].PingStatus')
-  [[ $ping == Online ]] && break
+    --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[].PingStatus') || ping=
+  [[ $ping == *Online* ]] && break
   ((SECONDS < deadline)) || fail_before_handover "$INSTANCE_ID isn't reachable through SSM"
   sleep 5
 done
@@ -190,30 +194,38 @@ echo 'user_data failed:'
 tail -n 30 /var/log/cloud-init-output.log
 exit 1" || fail_before_handover "$INSTANCE_ID wasn't prepared"
 
+address_instance=$(aws ec2 describe-addresses --region "$REGION" --allocation-ids "$ADDRESS_ID" --output text \
+  --query 'Addresses[0].InstanceId') || fail_before_handover "couldn't find the instance holding the Elastic IP"
+log "The Elastic IP is on $address_instance"
+
 # EC2 filters match exactly when the value has no wildcard, which STACK_NAME can't have, but the names are
-# checked again anyway.
+# checked again anyway. The old instance holding the Elastic IP, if any, is the holder: the only one a
+# rollback starts again.
 running=$(aws ec2 describe-instances --region "$REGION" --output text \
   --filters "Name=tag:Name,Values=$STACK_NAME" Name=instance-state-name,Values=running \
-  --query "Reservations[].Instances[].[InstanceId, Tags[?Key=='Name'] | [0].Value]")
+  --query "Reservations[].Instances[].[InstanceId, Tags[?Key=='Name'] | [0].Value]") ||
+  fail_before_handover "couldn't list the old instances"
 while read -r instance instance_name; do
   if [[ $instance_name == "$STACK_NAME" && $instance != "$INSTANCE_ID" ]] && matches "$instance" "$instance_id_re"; then
-    old_instances="$old_instances $instance"
+    if [[ $instance == "$address_instance" ]]; then
+      holder=$instance
+    else
+      others="$others $instance"
+    fi
   fi
 done <<< "$running"
-log "Old instances:${old_instances:- none}"
+old_instances="$others${holder:+ $holder}"
+log "Old instances, in stopping order:${old_instances:- none}"
 
-# Where a rollback starts the app again, if it's one of the old instances.
-address_instance=$(aws ec2 describe-addresses --region "$REGION" --allocation-ids "$ADDRESS_ID" --output text \
-  --query 'Addresses[0].InstanceId')
-log "The Elastic IP is on $address_instance"
-if [[ " $old_instances " == *" $address_instance "* ]]; then
-  holder=$address_instance
-fi
-
-for instance in $old_instances; do
-  run_ssm "$instance" 60 "cd $APP_DIRECTORY && docker compose stop app" ||
-    roll_back "couldn't stop the app on $instance. If it's a stray $STACK_NAME instance that SSM can't reach, terminate it: it blocks every deploy."
+# The whole stack, so that nothing on an old instance works on the database anymore.
+for instance in $others; do
+  run_ssm "$instance" 60 "$STOP_STACK" ||
+    fail_before_handover "couldn't stop the stack on $instance." \
+      "If SSM can't reach it, e.g. a stray $STACK_NAME instance, terminate it: it blocks every deploy."
 done
+if [[ -n $holder ]]; then
+  run_ssm "$holder" 60 "$STOP_STACK" || roll_back "couldn't stop the stack on $holder, which holds the Elastic IP"
+fi
 
 # Migrations can take a while, and the site is down anyway until the new server serves.
 healthz_timeout=300

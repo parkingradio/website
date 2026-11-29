@@ -21,6 +21,8 @@ terraform {
   }
 }
 
+# Only the region: the credentials come from the environment, which the deploy's handover script also
+# uses for the AWS CLI (see terraform_data.handover in ec2.tf). Credentials set here wouldn't reach it.
 provider "aws" {
   region = "us-east-1"
 }

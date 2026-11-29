@@ -7,8 +7,8 @@ apps connect to through [OAuth](oauth.md), the calendar feed of the public event
 app.
 
 Only one server works on the database at a time, deploys included (see
-[How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)): what the server does on its own, e.g. moving
-along the radio's rotation, is done once, and no older server runs alongside the one that migrates the database.
+[How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)), so what the server does on its own, e.g.
+moving along the radio's rotation, is done once.
 
 ## Conventions
 

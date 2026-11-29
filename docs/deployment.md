@@ -122,16 +122,17 @@ still serves, and only hands over once the new one is ready, so that the site is
 for the whole boot:
 
 1. The new instance boots. Its user_data installs Docker, pulls the images and creates the containers, but doesn't
-   start the app.
+   start them.
 2. `terraform_data.handover` runs `deployment/scripts/handover.sh` where Terraform runs, which, through SSM:
    - waits for the new instance's user_data to be done;
-   - stops the app on the environment's old instances, i.e. the running instances named exactly
-     `parking-radio-<environment>`, other than the new one. Their Nginx keeps answering, with 502s;
-   - starts the app on the new instance, which migrates the database and listens, and waits until its `/healthz`
-     answers, for up to 5 minutes.
+   - stops the Docker Compose stack (app and Nginx) on the environment's old instances, i.e. the running instances
+     named exactly `parking-radio-<environment>` other than the new one, the one holding the Elastic IP last.
+     Cloudflare then shows its error page;
+   - starts the stack on the new instance, whose server migrates the database and listens, and waits until its
+     `/healthz` answers, for up to 5 minutes.
 3. Terraform moves the Elastic IP to the new instance, then destroys the old one.
 
-Two servers never work on the database at once, and the site is down from when the old app stops until the Elastic
+Two servers never work on the database at once, and the site is down from when the old stack stops until the Elastic
 IP has moved: roughly 10–25 s. Two instances run for most of the deploy.
 
 Don't cancel a deploy while it hands over: Terraform kills the script outright, so it can't roll back, and the site
@@ -139,53 +140,38 @@ can be left down (see [Recovering from an interrupted handover](#recovering-from
 
 ### When the handover fails
 
-If the new instance isn't prepared, e.g. because its user_data couldn't pull the image, the script terminates it and
-fails the deploy, with the end of the user_data's log. Nothing was stopped, so the site stayed up.
+The deploy fails, in one of three ways. In the first two, the next deploy starts over with a new instance.
 
-If stopping an old app or starting the new one fails, e.g. because a migration fails, so `/healthz` never answers, the
-script rolls back: it terminates the new instance, waits until it's terminated, starts the app again on the old
-instance holding the Elastic IP, and fails the deploy. The site is then back on the previous image, after up to about
-7 minutes down. Only that instance's app is started again, since another old instance's may not have been running,
-e.g. on one left prepared by an interrupted deploy. The new server's log isn't printed, since the deploys' logs are
-public, and it can hold personal data: the script prints the IDs of the SSM command that read it and of the instance,
-which fetch it, even once the instance is gone:
+- **Before the stack holding the Elastic IP is stopped**, e.g. because the new instance's user_data couldn't pull the
+  image, or another old instance's stack couldn't be stopped: the script terminates the new instance. The site stays
+  up. An old instance that SSM can't reach, e.g. a stray `parking-radio-<environment>` instance, fails every deploy
+  this way until it's terminated: the error names it.
+- **After**, e.g. because a migration failed, so `/healthz` never answered: the script terminates the new instance,
+  waits until it's terminated, then starts the stack again on the instance holding the Elastic IP. The site is back on
+  the previous image after up to about 7 minutes. If the failed server migrated the database, the old one now runs on
+  the migrated schema (see [Database migrations](#database-migrations)). The new server's log isn't printed, since
+  the deploys' logs are public: the script prints the IDs that fetch it from SSM, even once the instance is gone:
 
-```sh
-aws ssm get-command-invocation --region us-east-1 --output text --query StandardOutputContent \
-                               --command-id <command id> --instance-id <instance id>
-```
+  ```sh
+  aws ssm get-command-invocation --region us-east-1 --output text --query StandardOutputContent \
+                                 --command-id <command id> --instance-id <instance id>
+  ```
 
-The next deploy creates a new instance and hands over to it, then destroys the old one. If the failed server migrated
-the database, the old one now runs on the migrated schema, which it may not work with (see
-[Database migrations](#database-migrations)).
-
-If an old app can't be stopped because SSM can't reach its instance, e.g. a stray `parking-radio-<environment>`
-instance, every deploy fails the same way until it's terminated. The error names it.
-
-If the script can't terminate the new instance, or can't start the app again, the site stays down until it's
-recovered (see [Recovering from an interrupted handover](#recovering-from-an-interrupted-handover)).
-
-If the script fails on an unexpected error before stopping anything, e.g. a missing permission, it leaves the new
-instance prepared, and running, for the next deploy to hand over to, and the site up. Until then, the environment has
-two running instances, so `tools/create-admin` refuses.
-
-If the deploy fails after the handover succeeded, e.g. while moving the Elastic IP, the new app serves, but the Elastic
-IP may still be on the old instance, whose app is stopped: the site is down until it's deployed again. Deploying the
-same image again moves the Elastic IP without handing over again, unless the instance gets replaced anyway (e.g. for a
-newer AMI): the deploy then hands over to another new instance.
+- **Interrupted**: the deploy was cancelled or died during the handover, or failed after it (e.g. while moving the
+  Elastic IP), or the rollback couldn't terminate the new instance or start the stack again, as the error says. The
+  site may be down until it's recovered, below.
 
 ### Recovering from an interrupted handover
 
-If a deploy is cancelled, or dies, while it hands over, or its rollback can't terminate the new instance or start the
-app again, the old app may be stopped and the new one not serving. Deploy again, after `terraform force-unlock <lock
-id>` if the state is still locked, with the lock's ID from the error: the handover runs again, on the new instance or on
-another one, and stops the old apps that still run. Then terminate any running `parking-radio-<environment>` instance
-other than the one that `terraform -chdir=deployment/main state show aws_instance.app` shows, in the environment's
-workspace.
+Deploy the same image again, after `terraform force-unlock <lock id>` if the state is still locked, with the lock's
+ID from the error: the apply picks up where it stopped. If the handover didn't finish, it runs again, on the new
+instance, or on another one if it's gone, and stops the old stacks that still run. Then terminate any running
+`parking-radio-<environment>` instance other than the one that
+`terraform -chdir=deployment/main state show aws_instance.app` shows, in the environment's workspace.
 
-Only if deploying isn't possible, bring the site back by hand: run `cd /opt/app && docker compose stop app` on every
+Only if deploying isn't possible, bring the site back by hand: run `cd /opt/app && docker compose stop` on every
 running instance of the environment but the one holding the Elastic IP (see
-[Database migrations](#database-migrations)), then `cd /opt/app && docker compose start app` on that one. If the new
+[Database migrations](#database-migrations)), then `cd /opt/app && docker compose start` on that one. If the new
 server migrated the database, the old one then runs on the migrated schema.
 
 ## Database migrations
@@ -254,6 +240,10 @@ The workflow doesn't allow tearing down the `production` environment, since that
 should be done by hand and by someone who knows exactly what they are doing. Tearing down production requires
 manually turning off the database's deletion protection, emptying the assets and private buckets and running
 `terraform destroy`.
+
+A running `parking-radio-<environment>` instance that Terraform doesn't know of, e.g. one left by an interrupted
+deploy, keeps the environment's security group in use, so the teardown fails to delete it: terminate the instance
+first.
 
 ## Static assets
 
