@@ -11,8 +11,6 @@ At `/admin/configuration`: the settings that change what the site does. From top
   read from.
 - "Features": the feature flags.
 
-`/admin/features`, where the feature flags used to be, leads here.
-
 ## Envoi des candidatures par e-mail
 
 Chooses who the applications artists send are emailed to (see [Emails](../../server/applications.md#emails)): email
