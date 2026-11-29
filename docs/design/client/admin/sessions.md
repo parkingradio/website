@@ -213,7 +213,7 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   right under them the programmation's time slots (see below), then how long the
   session lasts, e.g. « Dure 4 h. », once they're valid. The end's date keeps its distance in days from the start's:
   when the start's date changes to another day, the end's moves by as many days, from the last day the start had, even
-  if its date was cleared in between, e.g. while it's typed. When the start's date changes while the end has none, the
+  if its date was cleared, or only partly typed, in between. When the start's date changes while the end has none, the
   end takes it. Changing the end's date only changes that distance. Or, with "date à déterminer" checked, only
   "Durée". Checking it fills the duration in from the times, when they're valid. Once the start has both its date and
   its time, whichever is entered last, and the clocks show that time, an empty end time is filled in, with its date, as

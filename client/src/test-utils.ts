@@ -231,3 +231,19 @@ export function typeTime(field: HTMLElement, time: string) {
 
 /** What a time field shows, e.g. "21 h 00", or "–– h ––" when it's empty, `field` being its group, without its bidi marks. */
 export const shownTime = (field: HTMLElement) => field.textContent!.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Has a native field, e.g. a date or a number, hold what's typed but can't be read, e.g. a date that's only partly typed,
+ * as browsers say it (see `TypedInput` in pages/admin/fields.tsx): with `validity.badInput`, which jsdom's fields never
+ * have, after a key.
+ */
+export function typeUnreadable(input: HTMLElement) {
+  Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+  fireEvent.keyUp(input, { key: '1' })
+}
+
+/** Empties a native field that `typeUnreadable` filled, after a key. */
+export function clearUnreadable(input: HTMLElement) {
+  delete (input as { validity?: ValidityState }).validity
+  fireEvent.keyUp(input, { key: 'Backspace' })
+}

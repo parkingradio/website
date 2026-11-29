@@ -668,7 +668,7 @@ describe('Calendrier', () => {
       expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
     })
 
-    it('takes times in the 24-hour format, which have no time while their hour or their minute is empty, and is sent with Enter', async () => {
+    it('takes times in the 24-hour format, which are wrong while only their hour or their minute is typed, and is sent with Enter', async () => {
       mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: false, error: 'Internal Server Error' } })
       renderAt('/admin/calendrier')
       await loaded()
@@ -685,17 +685,20 @@ describe('Calendrier', () => {
       time('Fin', '23:00')
       expect(shownTime(timeField('Début'))).toBe('21 h 00')
       expect(within(form).getByText('Dure 2 h.')).toBeInTheDocument()
-      // Emptying only the start's minute leaves its hour, but no time, which is missing, as it would be once sent.
+      // Emptying only the start's minute, once the start has been left, leaves its hour, but no time, which is wrong rather
+      // than missing.
       const [, minute] = timeParts(timeField('Début'))
       act(() => minute.focus())
       fireEvent.keyDown(minute, { key: 'Backspace' })
       expect(shownTime(timeField('Début'))).toBe('21 h ––')
       expect(within(form).queryByText(/^Dure/)).not.toBeInTheDocument()
       act(() => timeParts(timeField('Fin'))[0].focus())
+      expect(within(form).getByText("L'heure de début est invalide.")).toBeInTheDocument()
       expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
       // The same time again.
       time('Début', '21:00')
       expect(within(form).getByText('Dure 2 h.')).toBeInTheDocument()
+      expect(within(form).queryByText("L'heure de début est invalide.")).not.toBeInTheDocument()
 
       // Enter in a time sends the form.
       fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))

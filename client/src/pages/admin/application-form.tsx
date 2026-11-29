@@ -19,7 +19,7 @@ import { leaving, useCheckedForm } from './checked-form'
 import { KIND_LABELS, artistOption, collectiveOption, entryPath } from './describe'
 import type { Owner } from './describe'
 import { compareText } from './list'
-import { FieldError, FormActions, Labeled, PerformanceTypesField, TimeInput } from './fields'
+import { FieldError, FormActions, Labeled, PerformanceTypesField, TimeInput, TypedInput } from './fields'
 
 // A form for an application's fields, to create an application or change one. Each field is checked as the server
 // checks it (see `checkApplication`), and says what's wrong as the admin forms do (see `useCheckedForm`). The
@@ -32,6 +32,11 @@ type ApplicationChanges = Omit<Body<'post', '/api/admin/applications'>, 'artistI
 const EMPTY: ApplicationFields = { dates: [], timeSlots: [], performanceTypes: [], otherPerformanceType: '', details: '' }
 
 type Field = keyof ApplicationFields | 'owner' | 'receivedAt'
+
+// The dates and the time slots are rows that can be removed, each with an id of its own, so that removing one keeps what's
+// typed in the others where it is, even what can't be read (see `TypedInput`).
+let rowIds = 0
+const row = <T extends object>(fields: T): T & { id: number } => ({ ...fields, id: rowIds++ })
 
 type ApplicationFormProps = {
   // The application to change, with when it was received, or nothing for a new one.
@@ -84,18 +89,17 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   const initialDay = application.receivedAt ? quebecDayAndTime(new Date(application.receivedAt)).day : ''
   const [receivedDay, setReceivedDay] = useState(initialDay)
   // Days as "YYYY-MM-DD", or empty for a field that's not filled yet.
-  const [dates, setDates] = useState(application.dates.length > 0 ? application.dates : [''])
-  const [timeSlots, setTimeSlots] = useState<TimeSlot[]>(application.timeSlots)
+  const [dates, setDates] = useState(() => (application.dates.length > 0 ? application.dates : ['']).map((date) => row({ date })))
+  const [timeSlots, setTimeSlots] = useState(() => application.timeSlots.map(row))
   const [performanceTypes, setPerformanceTypes] = useState(application.performanceTypes)
   const [otherPerformanceType, setOtherPerformanceType] = useState(application.otherPerformanceType)
   const [details, setDetails] = useState(application.details)
 
   const fields: ApplicationFields = {
-    // An empty date, e.g. one that's only partly typed, is wrong rather than dropped, unless they're all empty, which is
-    // having none.
-    dates: dates.every((date) => !date) ? [] : dates,
+    // An empty date is wrong rather than dropped, unless they're all empty, which is having none.
+    dates: dates.every(({ date }) => !date) ? [] : dates.map(({ date }) => date),
     // A slot left entirely empty is dropped, but one that's half filled is wrong.
-    timeSlots: timeSlots.filter((slot) => slot.start || slot.end),
+    timeSlots: timeSlots.filter(({ start, end }) => start || end).map(({ start, end }) => ({ start, end })),
     // In the order of the list, like the server keeps them.
     performanceTypes: PERFORMANCE_TYPES.filter((id) => performanceTypes.includes(id)),
     otherPerformanceType,
@@ -116,8 +120,8 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   // There's an owner for a new application, since there are no errors by then.
   const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit({ ...fields, receivedAt }, owner!))
 
-  const changeSlot = (index: number, changes: Partial<TimeSlot>) =>
-    setTimeSlots(timeSlots.map((slot, i) => (i === index ? { ...slot, ...changes } : slot)))
+  const changeSlot = (id: number, changes: Partial<TimeSlot>) =>
+    setTimeSlots((timeSlots) => timeSlots.map((slot) => (slot.id === id ? { ...slot, ...changes } : slot)))
 
   // Whether a slot that's been filled is wrong, to tell which one when the time slots are.
   const wrongSlot = ({ start, end }: TimeSlot) => !!shown('timeSlots') && (start || end) !== '' && !(isTime(start) && isTime(end) && start < end)
@@ -141,11 +145,11 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
       )}
 
       <Labeled label="Reçue le" error={shown('receivedAt')}>
-        <input
+        <TypedInput
           type="date"
           value={receivedDay}
           aria-invalid={shown('receivedAt') ? true : undefined}
-          onChange={(event) => setReceivedDay(event.target.value)}
+          onChange={setReceivedDay}
           onBlur={leave('receivedAt')}
         />
       </Labeled>
@@ -153,14 +157,14 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
 
       <fieldset className="admin-fields" onBlur={leaving(leave('dates'))}>
         <legend>Dates souhaitées</legend>
-        {dates.map((date, index) => (
-          <div className="admin-row" key={index}>
-            <input
+        {dates.map(({ id, date }, index) => (
+          <div className="admin-row" key={id}>
+            <TypedInput
               type="date"
               aria-label={`Date ${index + 1}`}
               aria-invalid={shown('dates') && (!date || !isDay(date)) ? true : undefined}
               value={date}
-              onChange={(event) => setDates(dates.map((other, i) => (i === index ? event.target.value : other)))}
+              onChange={(typed) => setDates((dates) => dates.map((other) => (other.id === id ? { id, date: typed } : other)))}
             />
             {dates.length > 1 && (
               <button type="button" aria-label={`retirer la date ${index + 1}`} onClick={() => setDates(dates.filter((_, i) => i !== index))}>
@@ -169,7 +173,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
             )}
           </div>
         ))}
-        <button type="button" onClick={() => setDates([...dates, ''])}>
+        <button type="button" onClick={() => setDates([...dates, row({ date: '' })])}>
           ajouter une date
         </button>
         <FieldError message={shown('dates')} />
@@ -179,16 +183,16 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
         <legend>Plages horaires</legend>
         <p className="admin-hint">Heure du Québec. Sans plage horaire, l'artiste peut jouer à toute heure.</p>
         {timeSlots.map((slot, index) => (
-          <div className="admin-row" key={index}>
-            <TimeInput aria-label={`Début de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.start} onChange={(start) => changeSlot(index, { start })} />
+          <div className="admin-row" key={slot.id}>
+            <TimeInput aria-label={`Début de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.start} onChange={(start) => changeSlot(slot.id, { start })} />
             à
-            <TimeInput aria-label={`Fin de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.end} onChange={(end) => changeSlot(index, { end })} />
+            <TimeInput aria-label={`Fin de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.end} onChange={(end) => changeSlot(slot.id, { end })} />
             <button type="button" aria-label={`retirer la plage ${index + 1}`} onClick={() => setTimeSlots(timeSlots.filter((_, i) => i !== index))}>
               ×
             </button>
           </div>
         ))}
-        <button type="button" onClick={() => setTimeSlots([...timeSlots, { start: '', end: '' }])}>
+        <button type="button" onClick={() => setTimeSlots([...timeSlots, row({ start: '', end: '' })])}>
           ajouter une plage horaire
         </button>
         <FieldError message={shown('timeSlots')} />
