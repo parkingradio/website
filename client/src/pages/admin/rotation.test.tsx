@@ -159,8 +159,7 @@ const draftTimes = () =>
   draftItems().map((item) =>
     spaced(
       [item.previousElementSibling?.querySelector('.rotation-day'), item.querySelector('.rotation-set-time')]
-        .filter((part) => part)
-        .map((part) => part!.textContent)
+        .flatMap((part) => (part ? [part.textContent] : []))
         .join(' '),
     ),
   )

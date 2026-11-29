@@ -212,11 +212,13 @@ test('while the rotation is changed, the day is a line above the first set of th
   // The row of the set at `i`, among the sets' rows.
   const nth = (i: number) => `:nth-child(${i + 1} of ${EDITED_SET})`
   const row = (i: number) => `.admin-ordered > ${nth(i)}`
+  // The day above the row of the set at `i`, if any.
+  const dayAbove = (i: number) => `.admin-ordered > :has(+ ${nth(i)}) > .rotation-day`
   const lined = async () => {
     const [head, next] = (await timesOf(items)).flatMap(({ skipped }, i) => (skipped ? [] : [i]))
     await expect(day).toHaveText([tomorrow])
     const [dayBox, box, headBox, line] = await boxesIn(page.locator('.rotation-edit'), [
-      `.admin-ordered > :has(+ ${nth(next)}) > .rotation-day`,
+      dayAbove(next),
       `${row(next)} > .admin-ordered-item`,
       `${row(head)} > .admin-ordered-item`,
       '.rotation-head',
@@ -253,6 +255,22 @@ test('while the rotation is changed, the day is a line above the first set of th
   const after = await lined()
   expect(after.head).toBe(0)
   expect(await performersOf(items.nth(after.next))).toBe(was)
+
+  // The browser's clock put back so that the day is above the last set, which, unlike the first, has another place above
+  // it: the set before it starts at 23:45, and it after midnight. Dragged with its box over the box of the set before it,
+  // it takes that set's place, one place up, whatever the line above it.
+  const lengths = new Map((await getRotation(page)).sets.map((set) => [set.id, set.durationMs!]))
+  const ids = await items.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.item!))
+  const times = await timesOf(items)
+  const last = ids.length - 1
+  const ahead = ids.slice(0, last - 1).reduce((sum, id, i) => sum + (times[i].skipped ? 0 : lengths.get(id)!), 0)
+  await page.clock.setFixedTime(quebecInstant(today, '23:45')!.getTime() - ahead)
+  await expect(page.locator(dayAbove(last))).toHaveText(tomorrow)
+  const [lifted, above] = await Promise.all([performersOf(items.nth(last)), performersOf(items.nth(last - 1))])
+  await items.nth(last - 1).evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 180))
+  await drag(page, items.nth(last).getByRole('button', { name: /^réordonner / }), items.nth(last - 1), { touch })
+  expect(await performersOf(items.nth(last - 1))).toBe(lifted)
+  expect(await performersOf(items.nth(last))).toBe(above)
   await page.getByRole('button', { name: 'annuler' }).click()
 })
 
