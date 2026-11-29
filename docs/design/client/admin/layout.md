@@ -33,7 +33,6 @@ logged-in admin's email and a "se déconnecter" button:
 - [Sessions](sessions.md)
 - [Artistes](artistes.md)
 - [Rotation radio](rotation.md)
-- [Rotation radio (legacy)](rotation-legacy.md)
 - [En direct](direct.md)
 - [Intégrations](integrations.md)
 - [Admins](admins.md)

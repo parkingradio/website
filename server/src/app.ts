@@ -30,13 +30,10 @@ import { raEventsRoutes } from './ra-events/routes.js'
 import { raPublicationRoutes } from './ra-publication/routes.js'
 import { featuresRoutes } from './features/routes.js'
 import type { FeaturesStore } from './features/store.js'
-import type { OnAirStore } from './radio/on-air.js'
 import { rotationRoutes } from './radio/rotation-routes.js'
 import type { RotationStore } from './radio/rotation-store.js'
-import { radioRoutes } from './radio/routes.js'
-import type { RadioSettingsStore } from './radio/settings.js'
+import { soundCloudAppRoutes } from './radio/soundcloud-app-routes.js'
 import type { SoundCloudApp } from './radio/soundcloud-app.js'
-import { trackStreams } from './radio/streams.js'
 import type { TrackReads } from './radio/track-reads.js'
 import { sessionsRoutes } from './sessions/routes.js'
 import type { YouTubeCredentialsStore } from './video/credentials.js'
@@ -68,8 +65,6 @@ export type Dependencies = {
   environment: string
   // The SoundCloud app, which the radio and sessions share (see radio/soundcloud-app.ts).
   soundcloud: SoundCloudApp
-  onAir: OnAirStore
-  radioSettings: RadioSettingsStore
   // The radio's rotation of sets, and the reads of its tracks.
   rotation: RotationStore
   trackReads: TrackReads
@@ -113,10 +108,8 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(authRoutes, { db: deps.db, verifyTurnstile: deps.verifyTurnstile })
   await app.register(adminRoutes, { store: deps.admins, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
   await app.register(raEventsRoutes)
-  // Both rotations share the streams of their tracks.
-  const streams = trackStreams()
-  await app.register(radioRoutes, { soundcloud: deps.soundcloud, onAir: deps.onAir, settings: deps.radioSettings, streams })
-  await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, streams })
+  await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
+  await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
   await app.register(artistsRoutes, { store: deps.artists, photos: deps.photos })
   await app.register(collectivesRoutes, { store: deps.collectives, photos: deps.photos })

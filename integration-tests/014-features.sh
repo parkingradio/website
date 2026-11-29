@@ -10,15 +10,14 @@
 source "$(dirname "$0")/lib.sh"
 
 readonly FLAG='evenements-publics'
-readonly OTHER='rotation-de-sets'
-readonly RETIRED='nouveau-lecteur'
+readonly RETIRED='rotation-de-sets'
 sql "insert into feature_flags (id, enabled, updated_by, updated_at)
      values ('${RETIRED}', true, 'admin@example.com', now())"
 
 echo "  the configuration has every flag, off until it's turned on, but not the retired one, and is never cached"
 request "${BASE_URL}/api/config"
 expect_status 200
-expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":false}"
 expect_header 'Cache-Control' 'no-store'
 
 echo "  the admin endpoints require a session"
@@ -41,18 +40,18 @@ switch() {
 echo "  admins see every flag, but not the retired one"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/features"
 expect_status 200
-expect_body_contains "{\"ok\":true,\"total\":2,\"features\":[{\"id\":\"${FLAG}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${OTHER}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null}]}"
+expect_body_contains "{\"ok\":true,\"total\":1,\"features\":[{\"id\":\"${FLAG}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null}]}"
 
 echo "  a flag that's turned on is on for every page loaded after that, and so is one turned off"
 switch "$FLAG" true
 expect_status 200
 expect_body_contains "\"enabled\":true,\"updatedBy\":\"${ADMIN_EMAIL}\""
 request "${BASE_URL}/api/config"
-expect_body_contains "\"features\":{\"${FLAG}\":true,\"${OTHER}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":true}"
 switch "$FLAG" false
 expect_status 200
 request "${BASE_URL}/api/config"
-expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":false}"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/features"
 expect_body_contains "\"enabled\":false,\"updatedBy\":\"${ADMIN_EMAIL}\""
 

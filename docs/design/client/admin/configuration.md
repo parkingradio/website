@@ -24,11 +24,11 @@ that applications aren't emailed to anyone, but are still listed in [Candidature
 
 ## Connexion SoundCloud
 
-The credentials of the SoundCloud app the server reads SoundCloud through: the radio's playlist, and the tracks of
-[sets](sessions.md) (see [The SoundCloud app](../../server/radio.md#the-soundcloud-app)). It says that they're found in the
+The credentials of the SoundCloud app the server reads SoundCloud through: the tracks of [sets](sessions.md), which the
+radio plays (see [The SoundCloud app](../../server/radio.md#the-soundcloud-app)). It says that they're found in the
 apps of the SoundCloud account it belongs to, linking to them (`https://soundcloud.com/you/apps`). It shows which admin
-last changed the credentials, and when, or, until they're entered, that the radio is off air, and that sets' SoundCloud
-links can't be checked. When the radio's last read of its playlist failed, it says why.
+last changed the credentials, and when, or, until they're entered, that the radio can't read any track, so it's off
+air, and that sets' SoundCloud links can't be checked.
 
 Under that, a form replaces the credentials: the client ID, filled in with the current one, and the secret. The secret
 is never sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace

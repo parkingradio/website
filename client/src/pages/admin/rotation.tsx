@@ -26,8 +26,7 @@ type Listed = Schema<'RotationCandidate'> & Pick<Schema<'RotationSet'>, 'skipped
 // A set that can be added, as it would be once added, with what was read of its track.
 type WithTrack = Schema<'RotationCandidateWithTrack'>
 
-// When the sets go on air, in Québec time, like everything the admin pages show (see docs/design/client/admin/layout.md),
-// as on the legacy page (see rotation-legacy.tsx).
+// When the sets go on air, in Québec time, like everything the admin pages show (see docs/design/client/admin/layout.md).
 const timeFormat = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: QUEBEC_TIME_ZONE })
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: QUEBEC_TIME_ZONE })
 
@@ -168,7 +167,7 @@ export function Rotation() {
 }
 
 // The rotation's sets, from its play head, as the server gives them, each one that isn't skipped with when it goes on
-// air, and the day before it whenever it changes, as on the legacy page.
+// air, and the day before it whenever it changes.
 function RotationSets({ rotation }: { rotation: RadioRotation }) {
   if (rotation.sets.length === 0) return <p className="admin-placeholder">La rotation est vide&nbsp;: la radio est hors ondes.</p>
   const times = rotation.sets.map((set) => (set.startsAt === null ? null : Date.parse(set.startsAt)))

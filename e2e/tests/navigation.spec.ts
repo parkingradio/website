@@ -132,14 +132,6 @@ test('pages are reached by their URL too', async ({ page }) => {
   }
 })
 
-// The player's button, which every page has. The radio is off air here, since no playlist is chosen, and the stand-in for
-// SoundCloud shows none.
-test('the navigation bar says that the radio is off air', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('nav').getByRole('button', { name: 'hors ondes' })).toBeDisabled()
-  await expect(page.getByRole('region', { name: 'lecteur' })).toHaveCount(0)
-})
-
 // The stack doesn't say which environment the server is, so it's development (see `GET /api/config` in
 // docs/design/server/README.md).
 test('the navigation bar and the title say which environment this is', async ({ page }) => {

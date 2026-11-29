@@ -1,8 +1,7 @@
 # Rotation radio
 
 At `/admin/rotation`: the radio's rotation of sets, in the order they come on air, and changing it (see
-[The rotation of sets](../../server/radio.md#the-rotation-of-sets)), which listeners hear while the `rotation-de-sets`
-feature flag is on. The playlist they hear while it's off is chosen in [Rotation radio (legacy)](rotation-legacy.md).
+[The rotation of sets](../../server/radio.md#the-rotation-of-sets)).
 
 ## The rotation
 
@@ -12,8 +11,8 @@ have been entered, a line says that the radio can't read any track until then, a
 
 The sets are listed in the order they come on air, as the server gives them, from the play head (see
 [On air](../../server/radio.md#on-air)), the one on air first, one per row, set apart like the rows of the admin pages'
-tables. Like the legacy page's tracks, each set that isn't skipped shows when it begins, or began, for the one on air,
-with the day whenever it changes. Each set shows its performers and its session's title and day (see
+tables. Each set that isn't skipped shows when it begins, or began, for the one on air, with the day whenever it
+changes. Each set shows its performers and its session's title and day (see
 [Names, in Sessions](sessions.md#names)), linking to their pages, then its genres, in order, and its track's length once
 it's been read, each in its column. The genres are small grey labels, which don't look like buttons, since they can't be
 clicked, and which screen readers read as text, e.g. « house, techno ». Their column fits about two genres on one line,

@@ -16,18 +16,23 @@ import { rotationStore } from './rotation-store.js'
 import { NoSoundCloudCredentials } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import type { SoundCloudClient } from './soundcloud.js'
-import { trackStreams } from './streams.js'
 import { trackReads } from './track-reads.js'
 import type { TrackReads } from './track-reads.js'
 
 // For the tests of the rotation of sets against a real database (*.db.test.ts): a database of their own, and an app with
 // the routes of the rotation, and those of sessions and artists, which its sets are added and changed through, and a fake
 // SoundCloud, which reads tracks with `readTrack` while `entered` says that the credentials of the SoundCloud app are
-// entered. Each link is its own track, whose id is the link without its secret.
+// entered, and gives their streams with `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each
+// link is its own track, whose id is the link without its secret.
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
-export async function rotationTestApp(readTrack: SoundCloudClient['readTrack'], entered = () => true): Promise<RotationTestApp> {
+export const HLS_STREAM: SoundCloudClient['hlsStream'] = async (trackId) => ({ url: `https://cdn.test/${encodeURIComponent(trackId)}.m3u8`, expiresAt: Date.now() + 7_200_000 })
+
+export async function rotationTestApp(
+  readTrack: SoundCloudClient['readTrack'],
+  { entered = () => true, hlsStream = HLS_STREAM }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream'] } = {},
+): Promise<RotationTestApp> {
   process.env.JWT_SECRET = 'test-secret'
   const database = await testDatabase()
   const app = Fastify()
@@ -37,7 +42,7 @@ export async function rotationTestApp(readTrack: SoundCloudClient['readTrack'], 
   const resolveTrack = async (link: string) => `track:${link.replace(/\/s-[^/]+$/, '')}`
   await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack })
   await app.register(artistsRoutes, { store: artistsStore(database.db), photos: NO_PHOTOS })
-  const client = { readTrack, hlsStream: async (trackId: string) => ({ url: `https://cdn.test/${encodeURIComponent(trackId)}.m3u8`, expiresAt: Date.now() + 7_200_000 }) }
+  const client = { readTrack, hlsStream }
   const soundcloud = {
     client: async () => {
       if (!entered()) throw new NoSoundCloudCredentials()
@@ -47,7 +52,7 @@ export async function rotationTestApp(readTrack: SoundCloudClient['readTrack'], 
   const store = rotationStore(database.db)
   const reads = trackReads({ store, soundcloud, log: app.log })
   // `GET /api/on-air` follows every change, which the tests check right after it.
-  await app.register(rotationRoutes, { soundcloud, store, reads, streams: trackStreams(), onAirReuseMs: 0 })
+  await app.register(rotationRoutes, { soundcloud, store, reads, onAirReuseMs: 0 })
   return { database, app, reads }
 }
 

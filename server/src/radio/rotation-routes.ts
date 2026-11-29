@@ -11,7 +11,7 @@ import { SKIP_REASONS, fromHead, isOnAir, upcoming } from './rotation.js'
 import { RotationRefused } from './rotation-store.js'
 import type { Rotation, RotationStore, SetWithTrack } from './rotation-store.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
-import type { TrackStreams } from './streams.js'
+import { trackStreams } from './streams.js'
 import type { TrackReads } from './track-reads.js'
 
 // The radio's rotation of sets: what's on air on it, where to stream its sets from, and the admin endpoints that show
@@ -151,8 +151,6 @@ type RotationOptions = {
   soundcloud: SoundCloudApp
   store: RotationStore
   reads: TrackReads
-  // Shared with the playlist.
-  streams: TrackStreams
   // ON_AIR_REUSE_MS, unless a test needs `GET /api/on-air` to follow every change, e.g. with 0.
   onAirReuseMs?: number
 }
@@ -168,8 +166,9 @@ function onAirReusedUntil(outcome: PromiseSettledResult<Rotation>, startedAt: nu
   return Math.min(startedAt + reuseMs, saved.startedAt + onAir.durationMs!)
 }
 
-export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, streams, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
+export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
   const api = zodRoutes(app)
+  const streams = trackStreams()
   // What's on air, as `GET /api/on-air` gives it, which can be a few seconds behind changes (see radio.md). Requests made
   // while it's read share the read.
   const onAirNow = cached(

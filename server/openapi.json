@@ -1489,49 +1489,6 @@
         ],
         "additionalProperties": false
       },
-      "ChosenPlaylist": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "chosenBy": {
-            "type": "string"
-          },
-          "chosenAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "playlist": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RadioPlaylist"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "url",
-          "title",
-          "chosenBy",
-          "chosenAt",
-          "playlist",
-          "error"
-        ],
-        "additionalProperties": false
-      },
       "Collective": {
         "type": "object",
         "properties": {
@@ -1642,9 +1599,6 @@
             "type": "object",
             "properties": {
               "evenements-publics": {
-                "type": "boolean"
-              },
-              "rotation-de-sets": {
                 "type": "boolean"
               }
             },
@@ -2301,8 +2255,7 @@
       "FeatureId": {
         "type": "string",
         "enum": [
-          "evenements-publics",
-          "rotation-de-sets"
+          "evenements-publics"
         ]
       },
       "GenreId": {
@@ -2369,32 +2322,6 @@
         "required": [
           "ok",
           "token"
-        ],
-        "additionalProperties": false
-      },
-      "LeftOutTrack": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "const": "left-out"
-          },
-          "track": {
-            "$ref": "#/components/schemas/RadioTrack"
-          },
-          "reason": {
-            "type": "string",
-            "enum": [
-              "preview",
-              "blocked",
-              "not-streamable"
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "track",
-          "reason"
         ],
         "additionalProperties": false
       },
@@ -3006,39 +2933,6 @@
         ],
         "additionalProperties": false
       },
-      "Radio": {
-        "type": "object",
-        "properties": {
-          "current": {
-            "type": "object",
-            "properties": {
-              "track": {
-                "$ref": "#/components/schemas/RadioTrack"
-              },
-              "startedAt": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "track",
-              "startedAt"
-            ],
-            "additionalProperties": false
-          },
-          "upcoming": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RadioTrack"
-            }
-          }
-        },
-        "required": [
-          "current",
-          "upcoming"
-        ],
-        "additionalProperties": false
-      },
       "RadioCredentials": {
         "type": "object",
         "properties": {
@@ -3060,20 +2954,12 @@
                   "updatedAt": {
                     "type": "string",
                     "format": "date-time"
-                  },
-                  "error": {
-                    "description": "Why the radio's last read of its playlist failed, or null",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   }
                 },
                 "required": [
                   "clientId",
                   "updatedBy",
-                  "updatedAt",
-                  "error"
+                  "updatedAt"
                 ],
                 "additionalProperties": false
               },
@@ -3088,63 +2974,6 @@
           "credentials"
         ],
         "additionalProperties": false
-      },
-      "RadioPlaylist": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "private": {
-            "type": "boolean"
-          },
-          "account": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "url": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name",
-              "url"
-            ],
-            "additionalProperties": false
-          },
-          "tracks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RadioPlaylistTrack"
-            }
-          }
-        },
-        "required": [
-          "url",
-          "title",
-          "private",
-          "account",
-          "tracks"
-        ],
-        "additionalProperties": false
-      },
-      "RadioPlaylistTrack": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/RotationTrack"
-          },
-          {
-            "$ref": "#/components/schemas/LeftOutTrack"
-          },
-          {
-            "$ref": "#/components/schemas/UnexpectedTrack"
-          }
-        ]
       },
       "RadioRotation": {
         "type": "object",
@@ -3209,64 +3038,6 @@
           "updatedAt",
           "current",
           "sets"
-        ],
-        "additionalProperties": false
-      },
-      "RadioStream": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "url",
-          "expiresAt"
-        ],
-        "additionalProperties": false
-      },
-      "RadioTrack": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "artist": {
-            "type": "string"
-          },
-          "event": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "durationMs": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "id",
-          "artist",
-          "event",
-          "date",
-          "durationMs"
         ],
         "additionalProperties": false
       },
@@ -4018,23 +3789,6 @@
           "not-streamable"
         ]
       },
-      "RotationTrack": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "const": "rotation"
-          },
-          "track": {
-            "$ref": "#/components/schemas/RadioTrack"
-          }
-        },
-        "required": [
-          "kind",
-          "track"
-        ],
-        "additionalProperties": false
-      },
       "SentPerformer": {
         "type": "object",
         "properties": {
@@ -4669,23 +4423,6 @@
           "end"
         ],
         "description": "In Québec time, ending later the same day"
-      },
-      "UnexpectedTrack": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "const": "unexpected"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "title"
-        ],
-        "additionalProperties": false
       },
       "Video": {
         "type": "object",
@@ -5439,444 +5176,10 @@
         }
       }
     },
-    "/api/radio": {
-      "get": {
-        "operationId": "get_playlist_on_air",
-        "summary": "What's on the radio's playlist, which it plays for now, and what comes next",
-        "tags": [
-          "Radio"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^\\d+$"
-            },
-            "in": "query",
-            "name": "upcoming",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Radio"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/radio/tracks/{id}/stream": {
-      "get": {
-        "summary": "Where to stream a track of the rotation from",
-        "tags": [
-          "Radio"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RadioStream"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/radio": {
-      "get": {
-        "operationId": "get_radio_playlist",
-        "summary": "The playlist the radio's rotation is read from",
-        "tags": [
-          "Radio"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "credentialsEntered": {
-                      "type": "boolean"
-                    },
-                    "current": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ChosenPlaylist"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "credentialsEntered",
-                    "current"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/radio/preview": {
-      "post": {
-        "operationId": "preview_playlist",
-        "summary": "What the radio would read from a playlist",
-        "tags": [
-          "Radio"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "link": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "link"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "playlist": {
-                      "$ref": "#/components/schemas/RadioPlaylist"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "playlist"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/radio/playlist": {
-      "post": {
-        "operationId": "choose_playlist",
-        "summary": "Chooses the playlist the rotation is read from",
-        "tags": [
-          "Radio"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "link": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "link"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ok"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/admin/radio/credentials": {
       "get": {
         "operationId": "get_soundcloud_app",
-        "summary": "The SoundCloud app the radio reads playlists through, and why the last read of its playlist failed, if it did",
+        "summary": "The SoundCloud app the server reads SoundCloud through",
         "tags": [
           "Radio"
         ],

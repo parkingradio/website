@@ -5,9 +5,9 @@ import { multipartBody } from '../api/test-multipart.js'
 import { sessionCookies } from '../admins/test-sessions.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
-import type { TrackRead } from './soundcloud.js'
+import type { SoundCloudClient, TrackRead } from './soundcloud.js'
 import { rotationStore } from './rotation-store.js'
-import { resetRotation, rotationTestApp } from './test-rotation.js'
+import { HLS_STREAM, resetRotation, rotationTestApp } from './test-rotation.js'
 import type { RotationTestApp } from './test-rotation.js'
 import type { TrackReads } from './track-reads.js'
 
@@ -26,6 +26,8 @@ async function readAnswer(link: string): Promise<TrackRead> {
   return answer ?? { state: 'playable', durationMs: HOUR, secretToken: /\/(s-[^/]+)$/.exec(link)?.[1] ?? null }
 }
 const readTrack = vi.fn(readAnswer)
+// SoundCloud's streams: by default, one on cdn.test for each track (see `rotationTestApp`).
+const hlsStream = vi.fn<SoundCloudClient['hlsStream']>(HLS_STREAM)
 // Whether the credentials of the SoundCloud app are entered.
 let entered = true
 let testApp: RotationTestApp
@@ -34,7 +36,7 @@ let app: FastifyInstance
 let reads: TrackReads
 
 beforeAll(async () => {
-  testApp = await rotationTestApp(readTrack, () => entered)
+  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream })
   ;({ database, app, reads } = testApp)
 })
 
@@ -48,6 +50,8 @@ beforeEach(async () => {
   answers.clear()
   readTrack.mockReset()
   readTrack.mockImplementation(readAnswer)
+  hlsStream.mockReset()
+  hlsStream.mockImplementation(HLS_STREAM)
   entered = true
 })
 
@@ -368,6 +372,22 @@ describe('the rotation of sets', () => {
     expect(failed).toMatchObject({ skipped: ['unread'], readError: "SoundCloud can't be reached, or answered unexpectedly" })
     expect(JSON.stringify(await rotation())).not.toContain('Something quoting')
     expect(await onAir()).toEqual({ ok: true, current: null, upcoming: [] })
+  })
+
+  it("streams a private set's track with the secret it was read with, a public one's without one, and says when it can't", async () => {
+    const session = await createSession(3)
+    const [a, b, c] = setIds(session)
+    await putRotation([a, b, c])
+
+    expect((await request('GET', `/api/radio/sets/${a}/stream`)).statusCode).toBe(200)
+    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[0].soundcloudTrack!.id, `s-SeCrEt${created - 2}`)
+    expect((await request('GET', `/api/radio/sets/${b}/stream`)).statusCode).toBe(200)
+    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[1].soundcloudTrack!.id, null)
+
+    hlsStream.mockRejectedValue(new Error('SoundCloud did not redirect to a stream'))
+    const failed = await request('GET', `/api/radio/sets/${c}/stream`)
+    expect(failed.statusCode).toBe(503)
+    expect(failed.json()).toEqual({ ok: false, error: 'This set cannot be played right now' })
   })
 
   it('goes on as it does anyway once the tracks of a change are read, when it has been changed again meanwhile', async () => {

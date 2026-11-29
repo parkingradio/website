@@ -4,7 +4,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
+import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
 import { positionAt, rediffusion, untilEnd } from './radio'
 import { loadVolume, toggledMute } from './volume'
@@ -51,37 +51,43 @@ vi.mock('hls.js/light', () => {
   return { default: Hls }
 })
 
-const KRAKA: Schema<'RadioTrack'> = {
-  id: '1',
-  artist: 'KRAKA',
-  event: 'HAUTE RIVE TAKEOVER',
-  date: '2026-04-19',
-  durationMs: 60 * 60 * 1000,
+// A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
+const TAKEOVER: Schema<'OnAirSet'>['session'] = {
+  id: 'haute-rive',
+  title: 'HAUTE RIVE TAKEOVER',
+  start: '2026-04-20T01:00:00.000Z',
+  takeover: { id: 'collective', name: 'Haute Rive' },
 }
-const NEBULO: Schema<'RadioTrack'> = { ...KRAKA, id: '2', artist: 'NEBULO', event: null }
+const AURORE: Schema<'OnAirSet'> = {
+  ...ON_AIR_SET,
+  id: 'aurore',
+  performers: [
+    { id: 'a', name: 'Aurore' },
+    { id: 'b', name: 'Brume' },
+  ],
+  session: TAKEOVER,
+}
+const CYAN: Schema<'OnAirSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
 
-const RADIO_URL = '/api/radio?upcoming=0'
+const SETS_URL = '/api/on-air?upcoming=0'
+const SERVER_FAILS = { ok: false, error: 'Boom' }
 const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
-// What's on air: `track`, which started `secondsAgo` seconds ago.
-function onAir(track: Schema<'RadioTrack'>, secondsAgo: number) {
-  return { current: { track, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString() }, upcoming: [] }
+// What's on air: `set`, which started `secondsAgo` seconds ago, and lasts `durationMs`.
+function airing(set: Schema<'OnAirSet'>, secondsAgo: number, durationMs = 60 * 60 * 1000) {
+  return { ok: true, current: { set, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), durationMs }, upcoming: [] }
 }
 
-function streamOf(track: Schema<'RadioTrack'>) {
-  return { [`/api/radio/tracks/${track.id}/stream`]: { url: `https://cdn.test/${track.id}.m3u8`, expiresAt: IN_AN_HOUR() } }
+function setStream(set: Schema<'OnAirSet'>, expiresAt = IN_AN_HOUR()) {
+  return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
 }
 
 // The video the home page shows.
 const VIDEO = { '/api/video': { video: { id: 'latest' } } }
 
-function mockSite({ radio = onAir(KRAKA, 60) }: { radio?: Body } = {}) {
-  mockFetch({
-    [RADIO_URL]: radio,
-    ...streamOf(KRAKA),
-    ...streamOf(NEBULO),
-    ...VIDEO,
-  })
+// The site, with `onAir` on air, AURORE by default, which started a minute ago.
+function mockSets({ onAir = airing(AURORE, 60) }: { onAir?: Body | Promise<Body> } = {}) {
+  mockFetch({ [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN), ...VIDEO })
 }
 
 function renderSite(path = '/contribuer') {
@@ -97,14 +103,14 @@ async function startRadio() {
   fireEvent.click(await screen.findByRole('button', { name: 'écouter la radio en ondes' }))
 }
 
-// Has the audio element the player plays through report `type`, e.g. that the track ended.
+// Has the audio element the player plays through report `type`, e.g. that the set ended.
 function fire(type: string) {
   act(() => {
     audio()!.dispatchEvent(new Event(type))
   })
 }
 
-// Checks that `seconds` is where KRAKA is at: it started a minute ago, as `mockSite` has it by default.
+// Checks that `seconds` is where AURORE is at: it started a minute ago, as `mockSets` has it by default.
 function expectAMinuteIn(seconds: number | null) {
   expect(seconds).toBeGreaterThanOrEqual(60)
   expect(seconds).toBeLessThan(65)
@@ -159,27 +165,44 @@ afterEach(() => {
 })
 
 describe('the player', () => {
-  it("shows what's on air at the bottom of the page, and in the navigation bar", async () => {
-    mockSite()
+  const bar = () => screen.getByRole('region', { name: 'lecteur' })
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  // Plays the radio until its sound arrives.
+  async function playing(id: string) {
+    await startRadio()
+    await waitFor(() => expect(audio()?.src).toBe(`https://cdn.test/${id}.m3u8`))
+    fire('loadedmetadata')
+    fire('playing')
+  }
+
+  it("shows the set on air at the bottom of the page and in the navigation bar: its performers, takeover and day in Québec", async () => {
+    mockSets()
     renderSite()
-    const bar = await screen.findByRole('region', { name: 'lecteur' })
-    expect(bar).toHaveTextContent('en ondes')
-    expect(bar).toHaveTextContent('KRAKA')
-    expect(bar).toHaveTextContent('HAUTE RIVE TAKEOVER')
-    expect(bar).toHaveTextContent('rediffusion · 19 avril 2026')
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'false')
+    const shown = await screen.findByRole('region', { name: 'lecteur' })
+    expect(shown).toHaveTextContent('Aurore / Brume')
+    expect(shown).toHaveTextContent('HAUTE RIVE TAKEOVER')
+    expect(shown).toHaveTextContent('rediffusion · 19 avril 2026')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
+
+    // A set of another kind of session has no event.
+    cleanup()
+    mockSets({ onAir: airing(CYAN, 60) })
+    renderSite()
+    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Cyan')
+    expect(document.querySelector('.player-event')).not.toBeInTheDocument()
   })
 
-  it("plays the playlist when the configuration can't be read", async () => {
+  it("plays the radio even when the configuration can't be read", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [RADIO_URL]: onAir(KRAKA, 60) })
+    mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [SETS_URL]: airing(AURORE, 60) })
     renderSite()
-    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('KRAKA')
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Aurore / Brume')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeInTheDocument()
   })
 
   it("says the radio is off air when what's on air can't be known", async () => {
-    mockSite({ radio: { ok: false, error: 'No playlist has been chosen for the radio yet' } })
+    mockSets({ onAir: SERVER_FAILS })
     renderSite()
     expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
     expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
@@ -187,84 +210,55 @@ describe('the player', () => {
 
   it("plays the radio from where it's at, pauses it, and plays it again where it's at by then", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
 
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('loadedmetadata')
     fire('playing')
     expectAMinuteIn(seekedTo)
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'true')
 
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
-    expect(audio()!.src).toBe('https://cdn.test/1.m3u8')
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'false')
+    expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
 
     // Playing again half a minute later goes on with it, half a minute further.
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
     fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
     expect(seekedTo).toBeGreaterThanOrEqual(90)
     expect(play).toHaveBeenCalledTimes(2)
-    expect(requestsTo('GET', '/api/radio/tracks/1/stream')).toHaveLength(1)
+    expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
   })
 
-  it("plays what's on air when the track it paused has ended", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite({ radio: onAir(KRAKA, 60 * 60 - 2) })
-    renderSite()
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
-    fire('playing')
-    fireEvent.click(screen.getByRole('button', { name: 'pause' }))
-
-    mockSite({ radio: onAir(NEBULO, 0) })
-    await act(() => vi.advanceTimersByTimeAsync(3500))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('NEBULO'))
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/2.m3u8'))
-  })
-
   it("doesn't play again a stream that stopped working while it was paused", async () => {
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
     fire('error')
     expect(audio()!.hasAttribute('src')).toBe(false)
 
     fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('loadedmetadata')
     expectAMinuteIn(seekedTo)
   })
 
-  it("goes on with what's on air next when a track ends", async () => {
-    mockSite()
-    renderSite()
-    fireEvent.click(await screen.findByRole('button', { name: 'en ondes · kraka' }))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
-
-    mockSite({ radio: onAir(NEBULO, 1) })
-    fire('ended')
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/2.m3u8'))
-    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('NEBULO')
-    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
-  })
-
   it("plays through hls.js where the browser doesn't play HLS itself", async () => {
     vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue('')
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
 
     await waitFor(() => expect(hlsInstances).toHaveLength(1))
     const [hls] = hlsInstances
-    expect(hls.source).toBe('https://cdn.test/1.m3u8')
+    expect(hls.source).toBe('https://cdn.test/aurore.m3u8')
     expect(hls.media).toBe(audio())
     expectAMinuteIn(hls.config.startPosition)
 
@@ -272,7 +266,7 @@ describe('the player', () => {
     act(() => hls.fail())
     await waitFor(() => expect(hlsInstances).toHaveLength(2))
     expect(hls.destroyed).toBe(true)
-    expect(requestsTo('GET', '/api/radio/tracks/1/stream')).toHaveLength(2)
+    expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(2)
 
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
@@ -280,18 +274,18 @@ describe('the player', () => {
   })
 
   it('asks for a stream again when it stops working, and stops when it keeps failing', async () => {
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
 
     // After the first failure, the stream is asked for again, and played from where the radio is at. Dropping the one
     // that failed pauses the element, which isn't taken for a pause from elsewhere.
-    mockSite()
+    mockSets()
     fire('error')
     fire('pause')
-    await waitFor(() => expect(requestsTo('GET', '/api/radio/tracks/1/stream')).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1))
     await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
     fire('loadedmetadata')
     expectAMinuteIn(seekedTo)
@@ -306,77 +300,25 @@ describe('the player', () => {
 
   it('stops when the browser refuses to play', async () => {
     play.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'))
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
     await waitFor(() => expect(play).toHaveBeenCalled())
     expect(await screen.findByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it("waits for the server to move along when a track ends before it has, and isn't thrown off by a stop", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    // KRAKA ends in 2 seconds, as far as the server knows.
-    const ending = onAir(KRAKA, 60 * 60 - 2)
-    mockSite({ radio: ending })
-    renderSite()
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
-
-    // The track ends a little early: the server still has it on air, so the player asks again once it's over.
-    fire('ended')
-    await waitFor(() => expect(requestsTo('GET', RADIO_URL)).toHaveLength(2))
-    // A short set, so that it can end a little early too.
-    const nebulo = onAir({ ...NEBULO, durationMs: 10 * 1000 }, 0)
-    mockSite({ radio: nebulo })
-    await act(() => vi.advanceTimersByTimeAsync(3500))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/2.m3u8'))
-
-    // Stopping and playing again while the player waits for the server plays what's on air then, i.e. the end of NEBULO,
-    // and the wait is dropped: it doesn't cut NEBULO short when the wait is over.
-    fire('ended')
-    await act(() => vi.advanceTimersByTimeAsync(10))
-    fireEvent.click(screen.getByRole('button', { name: 'pause' }))
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/2.m3u8'))
-    const plays = play.mock.calls.length
-    mockSite({ radio: onAir(KRAKA, 0) })
-    await act(() => vi.advanceTimersByTimeAsync(8000))
-    expect(audio()?.src).toBe('https://cdn.test/2.m3u8')
-    expect(play).toHaveBeenCalledTimes(plays)
-  })
-
-  it("keeps playing its track until it ends, even once something else is on air", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite({ radio: onAir(KRAKA, 60 * 60 - 2) })
-    renderSite()
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
-
-    // The server moves along before KRAKA is over for this listener, e.g. because its sound took a while to arrive.
-    mockSite({ radio: onAir(NEBULO, 0) })
-    await act(() => vi.advanceTimersByTimeAsync(3500))
-    await waitFor(() => expect(requestsTo('GET', RADIO_URL)).toHaveLength(1))
-    expect(audio()?.src).toBe('https://cdn.test/1.m3u8')
-    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('KRAKA')
-    expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'true')
-
-    fire('ended')
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/2.m3u8'))
-    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('NEBULO')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('pauses when something else pauses it, e.g. AirPods taken out, and plays again when the system plays it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
 
     fire('pause')
     expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
-    expect(audio()!.src).toBe('https://cdn.test/1.m3u8')
+    expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
 
     // The system plays the element again itself, from where it was paused: it catches up with the radio.
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
@@ -390,14 +332,14 @@ describe('the player', () => {
   it("is played and paused from the system's media controls, which show what plays", async () => {
     const { session, handlers } = stubMediaSession()
     try {
-      mockSite()
+      mockSets()
       renderSite()
       await screen.findByRole('region', { name: 'lecteur' })
 
       act(() => handlers.play!({ action: 'play' }))
-      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
       fire('playing')
-      expect(session.metadata?.title).toBe('KRAKA')
+      expect(session.metadata?.title).toBe('Aurore / Brume')
       expect(session.playbackState).toBe('playing')
       // Playing what already plays does nothing.
       act(() => handlers.play!({ action: 'play' }))
@@ -412,21 +354,8 @@ describe('the player', () => {
     }
   })
 
-  it('comes back on air on its own', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite({ radio: { ok: false, error: 'SoundCloud could not be reached' } })
-    renderSite()
-    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
-    await waitFor(() => expect(requestsTo('GET', RADIO_URL)).toHaveLength(1))
-
-    mockSite()
-    await act(() => vi.advanceTimersByTimeAsync(60 * 1000))
-    expect(await screen.findByRole('button', { name: 'en ondes · kraka' })).toBeEnabled()
-    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('KRAKA')
-  })
-
   it('sets the volume, mutes it, and remembers it for the next visit', async () => {
-    mockSite()
+    mockSets()
     renderSite()
     await startRadio()
     await waitFor(() => expect(audio()).toBeDefined())
@@ -447,89 +376,9 @@ describe('the player', () => {
 
   it('starts at the volume it remembered', async () => {
     localStorage.setItem('parking-volume', JSON.stringify({ level: 0.4, muted: false }))
-    mockSite()
-    renderSite()
-    expect(await screen.findByRole('slider', { name: 'volume' })).toHaveValue('0.4')
-  })
-})
-
-describe('the player, on the rotation of sets', () => {
-  // A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
-  const TAKEOVER: Schema<'OnAirSet'>['session'] = {
-    id: 'haute-rive',
-    title: 'HAUTE RIVE TAKEOVER',
-    start: '2026-04-20T01:00:00.000Z',
-    takeover: { id: 'collective', name: 'Haute Rive' },
-  }
-  const AURORE: Schema<'OnAirSet'> = {
-    ...ON_AIR_SET,
-    id: 'aurore',
-    performers: [
-      { id: 'a', name: 'Aurore' },
-      { id: 'b', name: 'Brume' },
-    ],
-    session: TAKEOVER,
-  }
-  const CYAN: Schema<'OnAirSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
-
-  const SETS_URL = '/api/on-air?upcoming=0'
-  const SETS_CONFIG = { ...CONFIG, features: { 'rotation-de-sets': true } }
-  const OFF_AIR = { ok: true, current: null, upcoming: [] }
-  const SERVER_FAILS = { ok: false, error: 'Boom' }
-
-  // What's on air: `set`, which started `secondsAgo` seconds ago, and lasts `durationMs`.
-  function airing(set: Schema<'OnAirSet'>, secondsAgo: number, durationMs = 60 * 60 * 1000) {
-    return { ok: true, current: { set, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), durationMs }, upcoming: [] }
-  }
-
-  function setStream(set: Schema<'OnAirSet'>, expiresAt = IN_AN_HOUR()) {
-    return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
-  }
-
-  // The site with the `rotation-de-sets` flag on.
-  function mockSets({ onAir = airing(AURORE, 60), config = SETS_CONFIG }: { onAir?: Body | Promise<Body>; config?: Body | Promise<Body> } = {}) {
-    mockFetch({ '/api/config': config, [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN), ...VIDEO })
-  }
-
-  const bar = () => screen.getByRole('region', { name: 'lecteur' })
-  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-
-  // Plays the radio until its sound arrives.
-  async function playing(id: string) {
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe(`https://cdn.test/${id}.m3u8`))
-    fire('loadedmetadata')
-    fire('playing')
-  }
-
-  it("shows the set on air: its performers, its takeover and its session's day in Québec", async () => {
     mockSets()
     renderSite()
-    const shown = await screen.findByRole('region', { name: 'lecteur' })
-    expect(shown).toHaveTextContent('Aurore / Brume')
-    expect(shown).toHaveTextContent('HAUTE RIVE TAKEOVER')
-    expect(shown).toHaveTextContent('rediffusion · 19 avril 2026')
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
-    expect(requestsTo('GET', RADIO_URL)).toHaveLength(0)
-
-    // A set of another kind of session has no event.
-    cleanup()
-    mockSets({ onAir: airing(CYAN, 60) })
-    renderSite()
-    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Cyan')
-    expect(document.querySelector('.player-event')).not.toBeInTheDocument()
-  })
-
-  it('asks nothing until it knows whether the flag is on', async () => {
-    const config = held()
-    mockSets({ config: config.body })
-    renderSite()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
-    expect(requestsTo('GET', RADIO_URL)).toHaveLength(0)
-
-    await config.answer(SETS_CONFIG)
-    expect(await screen.findByRole('button', { name: 'en ondes · aurore / brume' })).toBeInTheDocument()
+    expect(await screen.findByRole('slider', { name: 'volume' })).toHaveValue('0.4')
   })
 
   it('asks every 30 seconds, and cuts to what goes on air right away, where the radio is at', async () => {
@@ -702,7 +551,6 @@ describe('the player, on the rotation of sets', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // The stream it gets first expires in a minute and a half.
     mockFetch({
-      '/api/config': SETS_CONFIG,
       [SETS_URL]: airing(AURORE, 60),
       ...setStream(AURORE, new Date(Date.now() + 90 * 1000).toISOString()),
     })
@@ -871,20 +719,20 @@ describe("the home page's video", () => {
   }
 
   it('pauses the radio when it plays', async () => {
-    mockSite()
+    mockSets()
     const { container } = renderSite('/')
     await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
 
     fireEvent.click(await cover(container))
     expect(video()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
-    expect(audio()!.src).toBe('https://cdn.test/1.m3u8')
+    expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
   })
 
   it('stops when the radio plays', async () => {
-    mockSite()
+    mockSets()
     const { container } = renderSite('/')
     fireEvent.click(await cover(container))
     expect(video()).toBeInTheDocument()
@@ -896,20 +744,20 @@ describe("the home page's video", () => {
 
   it("keeps the radio from starting while it waits for the server to say what's on air", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    // KRAKA ends in 2 seconds.
-    mockSite({ radio: onAir(KRAKA, 60 * 60 - 2) })
+    // AURORE ends in 2 seconds.
+    mockSets({ onAir: airing(AURORE, 60 * 60 - 2) })
     const { container } = renderSite('/')
     await screen.findByRole('region', { name: 'lecteur' })
     const videoCover = await cover(container)
 
-    // Once KRAKA is over, but before the page has asked what's on air next, playing the radio asks the server first,
-    // and playing the video in the meantime stops it.
+    // Once AURORE is over, but before the page has asked what's on air next, playing the radio asks the server first,
+    // 10 seconds after its last answer, and playing the video in the meantime stops it.
     vi.setSystemTime(Date.now() + 5000)
-    mockSite({ radio: onAir(NEBULO, 1) })
+    mockSets({ onAir: airing(CYAN, 1) })
     fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
     fireEvent.click(videoCover)
-    await act(() => vi.advanceTimersByTimeAsync(100))
-    expect(requestsTo('GET', RADIO_URL)).toHaveLength(1)
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
     expect(play).not.toHaveBeenCalled()
     expect(video()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
@@ -936,7 +784,7 @@ describe('the admin pages', () => {
       const navigate = useNavigate()
       return <button onClick={() => navigate('/admin')}>admin</button>
     }
-    mockFetch({ [RADIO_URL]: onAir(KRAKA, 60), ...streamOf(KRAKA), '/api/admin/me': UNAUTHORIZED })
+    mockFetch({ [SETS_URL]: airing(AURORE, 60), ...setStream(AURORE), '/api/admin/me': UNAUTHORIZED })
     render(
       <MemoryRouter initialEntries={['/contribuer']}>
         <App />
@@ -944,7 +792,7 @@ describe('the admin pages', () => {
       </MemoryRouter>,
     )
     await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/1.m3u8'))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
     const playing = audio()
     const pause = vi.mocked(HTMLMediaElement.prototype.pause)
@@ -954,7 +802,7 @@ describe('the admin pages', () => {
     await act(() => Promise.resolve())
     expect(screen.queryByTitle('Parking Radio Contribuer')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'archives' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('KRAKA')
+    expect(screen.getByRole('region', { name: 'lecteur' })).toHaveTextContent('Aurore / Brume')
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Connexion' })).not.toBeInTheDocument()
 
@@ -962,14 +810,15 @@ describe('the admin pages', () => {
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
     expect(audio()).toBe(playing)
-    expect(audio()!.src).toBe('https://cdn.test/1.m3u8')
+    expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
     expect(play).toHaveBeenCalledOnce()
     expect(pause).not.toHaveBeenCalled()
   })
 })
 
 describe('the radio', () => {
-  const current = { track: KRAKA, startedAt: '2026-10-12T20:00:00.000Z' }
+  const track = { id: 'aurore', artist: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', date: '2026-04-19', durationMs: 60 * 60 * 1000 }
+  const current = { track, startedAt: '2026-10-12T20:00:00.000Z' }
   const at = (time: string) => Date.parse(`2026-10-12T${time}Z`)
 
   it('is at the time since its track started', () => {
@@ -984,8 +833,7 @@ describe('the radio', () => {
   })
 
   it('says when the set was recorded', () => {
-    expect(rediffusion(KRAKA)).toBe('rediffusion · 19 avril 2026')
-    expect(rediffusion({ ...KRAKA, date: null })).toBe('rediffusion')
+    expect(rediffusion(track)).toBe('rediffusion · 19 avril 2026')
   })
 })
 

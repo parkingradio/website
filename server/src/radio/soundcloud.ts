@@ -9,11 +9,10 @@ import type { TrackState } from './track-states.js'
 //
 // SoundCloud's responses are checked against these schemas rather than trusted, and anything unexpected
 // fails the request with an error that says what was wrong. The exception is a track that's unexpected,
-// which is only reported, so that the others can still be used.
+// which `readTrack` only reports, so that its set is skipped rather than its read failing.
 //
-// Private playlists can be read too, with the secret of their private link: that's all it takes, whichever
-// account they belong to. So can private tracks, with their own secret, which SoundCloud gives with the
-// playlist's tracks: the playlist's secret doesn't let them be streamed.
+// Private tracks can be read too, through their private link, which ends with its secret, and streamed with their own
+// secret, which SoundCloud gives with the track.
 const API_ORIGIN = 'https://api.soundcloud.com'
 const TOKEN_URL = 'https://secure.soundcloud.com/oauth/token'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -27,10 +26,6 @@ const TOKEN_FAILURE_BACKOFF_MS = 60 * 1000
 // that keep getting rejected, whatever the reason, don't each obtain a new token.
 const REJECTED_TOKEN_MIN_AGE_MS = 60 * 1000
 
-// The largest page SoundCloud serves. MAX_PAGES only guards against following `next_href` forever.
-const PAGE_SIZE = 200
-const MAX_PAGES = 25
-
 const TokenResponse = z.object({
   access_token: z.string().min(1),
   expires_in: z.number().positive(),
@@ -38,49 +33,20 @@ const TokenResponse = z.object({
 // When it was obtained, in milliseconds since the epoch.
 type Token = z.infer<typeof TokenResponse> & { obtainedAt: number }
 
-// Tracks are turned into a simpler shape, so that SoundCloud's formats don't leak out of this file.
-const TRACK_URN = /^soundcloud:tracks:(\d+)$/
+const TRACK_URN = /^soundcloud:tracks:\d+$/
 // For a private track, its address on the API, with its secret, which is what's kept: the secret its streams take.
 const SecretUri = z
   .string()
   .startsWith(`${API_ORIGIN}/`)
   .nullish()
   .transform((uri) => (uri && new URL(uri).searchParams.get('secret_token')) || null)
-const Track = z
-  .object({
-    urn: z.string().regex(TRACK_URN),
-    title: z.string(),
-    // In milliseconds.
-    duration: z.number().int().positive(),
-    // Whether apps can stream the track in full ("playable"), only a preview of it ("preview"), which is
-    // 30 seconds long, or not at all ("blocked"). SoundCloud doesn't say why.
-    access: z.enum(['playable', 'preview', 'blocked']),
-    streamable: z.boolean(),
-    sharing: z.string(),
-    secret_uri: SecretUri,
-  })
-  // A private track can't be streamed without its secret.
-  .refine((track) => track.sharing === 'public' || track.secret_uri !== null, {
-    message: 'A private track must have its secret',
-    path: ['secret_uri'],
-  })
-  .transform((track) => ({
-    id: TRACK_URN.exec(track.urn)![1],
-    title: track.title,
-    durationMs: track.duration,
-    // Why the track can't be streamed in full, or null if it can.
-    unplayable: track.access !== 'playable' ? track.access : track.streamable ? null : ('not-streamable' as const),
-    // What it takes to stream a private track, null for a public one. It must not be handed out.
-    secretToken: track.secret_uri,
-  }))
-export type SoundCloudTrack = z.output<typeof Track>
 
 // What `readTrack` reads of a track: its state, its length in milliseconds, when it's known, and what it takes to stream it
 // when it's private, which mustn't be handed out. `problem` is what was unexpected, for the logs, when it's "unexpected".
 export type TrackRead = { state: TrackState; durationMs: number | null; secretToken: string | null; problem?: string }
 
-// A track, as `readTrack` reads it, which only needs what says whether it can be played, and its secret. Unlike `Track`,
-// it doesn't require a private track's `secret_uri`, since the link it's read through has a secret too.
+// A track, as `readTrack` reads it, which only needs what says whether it can be played, and its secret. It doesn't require
+// a private track's `secret_uri`, since the link it's read through has a secret too.
 const ReadTrack = z.object({
   urn: z.string().regex(TRACK_URN),
   duration: z.number().int().positive(),
@@ -89,33 +55,8 @@ const ReadTrack = z.object({
   secret_uri: SecretUri,
 })
 
-const Playlist = z
-  .object({
-    title: z.string(),
-    // For a private playlist, that's its private link, with its secret.
-    permalink_url: z.string().startsWith('https://soundcloud.com/'),
-    sharing: z.string(),
-    user: z.object({ username: z.string(), permalink_url: z.string().startsWith('https://soundcloud.com/') }),
-  })
-  .transform((playlist) => ({
-    title: playlist.title,
-    url: withoutParameters(playlist.permalink_url),
-    private: playlist.sharing !== 'public',
-    account: { name: playlist.user.username, url: withoutParameters(playlist.user.permalink_url) },
-  }))
-export type SoundCloudPlaylist = z.output<typeof Playlist>
-
-// Where `/resolve` redirects for a playlist, and for a track.
-const PLAYLIST_PATH = /^\/playlists\/soundcloud:playlists:(\d+)$/
+// Where `/resolve` redirects for a track.
 const TRACK_PATH = /^\/tracks\/soundcloud:tracks:(\d+)$/
-
-const TracksPage = z.object({
-  // Each track is checked on its own, so that one SoundCloud describes unexpectedly (e.g. one it's still
-  // processing) is left out rather than failing all the others.
-  collection: z.array(z.unknown()),
-  // Checked to be on the API, since the token gets sent along to it.
-  next_href: z.string().startsWith(`${API_ORIGIN}/`).nullish(),
-})
 
 const Streams = z.object({
   // SoundCloud only serves full tracks as HLS, either as MP3 at 128 kbps or AAC at 160 kbps. AAC sounds
@@ -129,21 +70,6 @@ const EpochTime = z.number().min(EARLIEST_INSTANT / 1000).lt(LATEST_INSTANT / 10
 const CloudFrontPolicy = z.object({
   Statement: z.array(z.object({ Condition: z.object({ DateLessThan: z.object({ 'AWS:EpochTime': EpochTime }) }) })).min(1),
 })
-
-export type PlaylistTracks = {
-  playlist: SoundCloudPlaylist
-  // In the playlist's order, including the tracks that didn't match the schema.
-  tracks: (SoundCloudTrack | InvalidTrack)[]
-}
-
-// A track that didn't match the schema, by title (or URN, without one), with what was wrong with it.
-export type InvalidTrack = { invalid: true; name: string; problem: string }
-
-// What `resolvePlaylist` finds at a link: the playlist, and the secret of its private link if it's private.
-export type PlaylistLink = {
-  id: string
-  secretToken: string | null
-}
 
 export type HlsStream = {
   url: string
@@ -223,8 +149,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
   }
 
   // What a link on soundcloud.com leads to on the API, or null when SoundCloud shows nothing there. SoundCloud redirects
-  // to it, with the secret of a private playlist or track. Following the redirect would download what's there, e.g. a
-  // playlist with every track in it.
+  // to it, with the secret of a private link. Following the redirect would download what's there.
   async function resolve(link: string, signal?: AbortSignal): Promise<URL | null> {
     const response = await get(`${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`, 'manual', signal)
     await response.body?.cancel()
@@ -254,18 +179,6 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     },
 
     /**
-     * The playlist a link to it on soundcloud.com leads to, e.g. "https://soundcloud.com/user/sets/name", or
-     * "https://soundcloud.com/user/sets/name/s-secret" for a private one. Null when SoundCloud shows no
-     * playlist there, e.g. because the link is to a user or a track, or the private link was reset.
-     */
-    async resolvePlaylist(link: string): Promise<PlaylistLink | null> {
-      const resolved = await resolve(link)
-      const id = resolved && PLAYLIST_PATH.exec(resolved.pathname)?.[1]
-      if (!id) return null
-      return { id, secretToken: resolved.searchParams.get('secret_token') }
-    },
-
-    /**
      * The id of the track a link to it on soundcloud.com leads to, e.g. "https://soundcloud.com/user/name", or
      * "https://soundcloud.com/user/name/s-secret" for a private one. Null when SoundCloud shows no track there, e.g.
      * because the link is to a user or a playlist, or the private link was reset.
@@ -278,10 +191,9 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     /**
      * Reads the track with SoundCloud's id `trackId` through `link`, a link to it on soundcloud.com, or a private track's
      * private link, as the set it's the track of has it. It's resolved, as when the set was saved, then read where SoundCloud
-     * redirects, which has the secret of a private link, as for a private playlist (see `resolvePlaylist`). A private
-     * track's secret is that of its `secret_uri`, which its streams take, as for a playlist's tracks, or else, without one,
-     * that of the redirect. Throws when
-     * SoundCloud can't be reached, or answers with an error other than a 404, or `signal` aborts.
+     * redirects, which has the secret of a private link. A private track's secret is that of its `secret_uri`, which its
+     * streams take, or else, without one, that of the redirect. Throws when SoundCloud can't be reached, or answers with an
+     * error other than a 404, or `signal` aborts.
      */
     async readTrack(link: string, trackId: string, signal?: AbortSignal): Promise<TrackRead> {
       const missing: TrackRead = { state: 'missing', durationMs: null, secretToken: null }
@@ -300,40 +212,12 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       }
     },
 
-    /** A playlist, and the tracks in it that the app can see, in the playlist's order. */
-    async playlist(id: string, secretToken: string | null): Promise<PlaylistTracks> {
-      const urn = `soundcloud:playlists:${id}`
-      const secret = secretToken ? `&secret_token=${encodeURIComponent(secretToken)}` : ''
-      // The playlist and its first page of tracks are independent, so they're requested together.
-      const [playlist, firstPage] = await Promise.all([
-        getJson(`${API_ORIGIN}/playlists/${urn}?show_tracks=false${secret}`, Playlist),
-        getJson(`${API_ORIGIN}/playlists/${urn}/tracks?linked_partitioning=true&limit=${PAGE_SIZE}${secret}`, TracksPage),
-      ]).catch((error: unknown) => {
-        if (error instanceof SoundCloudStatusError && error.status === 404) {
-          throw new Error('SoundCloud shows no such playlist: it may have been deleted, made private, or had its private link reset')
-        }
-        throw error
-      })
-      const tracks: PlaylistTracks['tracks'] = []
-      // The secret is carried over to the next pages by SoundCloud.
-      for (let page: z.infer<typeof TracksPage> = firstPage, pages = 1; ; pages++) {
-        for (const item of page.collection) {
-          const parsed = Track.safeParse(item)
-          tracks.push(parsed.success ? parsed.data : { invalid: true, name: trackName(item), problem: z.prettifyError(parsed.error) })
-        }
-        if (!page.next_href) break
-        if (pages === MAX_PAGES) throw new Error(`SoundCloud returned more than ${MAX_PAGES} pages of tracks`)
-        page = await getJson(page.next_href, TracksPage)
-      }
-      return { playlist, tracks }
-    },
-
     /** Where a track can be streamed from, without credentials. A private track needs its secret. */
     async hlsStream(trackId: string, secretToken: string | null): Promise<HlsStream> {
       const secret = secretToken ? `?secret_token=${encodeURIComponent(secretToken)}` : ''
       const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams${secret}`, Streams)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
-      // which doesn't, and that's what's handed out. Following the redirect would download the playlist.
+      // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
       const response = await get(hls_aac_160_url, 'manual')
       await response.body?.cancel()
       const location = response.headers.get('location')
@@ -348,7 +232,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 export type SoundCloudClient = ReturnType<typeof soundCloudClient>
 
 // Stream URLs are CloudFront signed URLs, whose `Policy` parameter is the policy CloudFront enforces, in a
-// URL-safe variant of base64. For playlists, it allows about 2 minutes more than the length of the track.
+// URL-safe variant of base64. It allows about 2 minutes more than the length of the track.
 // The URLs also have an `expires` parameter, about 2 hours later than that, but it isn't the signed limit.
 function signedUrlExpiry(url: string): number {
   const encoded = new URL(url).searchParams.get('Policy')
@@ -371,20 +255,6 @@ export class SoundCloudStatusError extends Error {
     super(message)
     this.status = status
   }
-}
-
-// What to call a track that may not have the expected shape.
-function trackName(track: unknown): string {
-  const { title, urn } = (track ?? {}) as { title?: unknown; urn?: unknown }
-  if (typeof title === 'string') return title
-  return typeof urn === 'string' ? urn : 'A track with no title'
-}
-
-// SoundCloud adds tracking parameters to the URLs of pages.
-function withoutParameters(url: string): string {
-  const parsed = new URL(url)
-  parsed.search = ''
-  return parsed.href
 }
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {

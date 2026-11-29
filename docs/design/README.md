@@ -33,7 +33,7 @@ design: when they disagree, these documents still win.
 | Document | What it covers |
 |---|---|
 | [README](server/README.md) | Conventions every endpoint follows, how the server serves the client, `/healthz`, `/api/config`, emails, and the index of every endpoint |
-| [Radio](server/radio.md) | The radio's rotation of sets, which admins choose and order, the SoundCloud playlist it plays instead while a feature flag is off, and the SoundCloud app they're read through |
+| [Radio](server/radio.md) | The radio's rotation of sets, which admins choose and order, and the SoundCloud app its tracks are read through |
 | [Video](server/video.md) | The video the site shows, read from YouTube, the channel's lives, which the server detects, and the credentials they're read with |
 | [Artists](server/artists.md) | Artists, their photos, and their public profiles |
 | [Collectives](server/collectives.md) | Collectives, their members, their photos, and their public profiles |
@@ -70,7 +70,6 @@ design: when they disagree, these documents still win.
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |
-| [Rotation radio (legacy)](client/admin/rotation-legacy.md) | Choosing the radio's playlist |
 | [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, and its scheduled lives |
 | [Intégrations](client/admin/integrations.md) | Connecting Claude, the admin's connected apps, and the RA bookmarklet |
 | [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the admin, and the page that ends connecting an app |

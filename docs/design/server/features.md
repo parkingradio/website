@@ -15,13 +15,12 @@ The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` 
 | Id | What it switches on |
 |---|---|
 | `evenements-publics` | [Programmation](../client/programmation.md) and [Synth Meetups](../client/synth-meetups.md) read the public events (see [Events](events.md)) rather than Parking Radio's events on RA (see [RA events](ra-events.md)) |
-| `rotation-de-sets` | The [player](../client/player.md) and the [home page](../client/home.md)'s rotation banner play and show the rotation of sets (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)) rather than the playlist (see [The playlist, in Radio](radio.md#the-playlist)) |
 
 Retiring a flag takes moving it from this list to the retired flags below, and removing it from `FEATURES` and from the
 admin pages (see [Configuration](../client/admin/configuration.md#features)). The server ignores what it saved for flags
 that aren't listed. A retired flag's id isn't reused, since what was saved for it would apply to the new flag.
 
-The retired flags are `nouveau-formulaire-candidature` and `nouveau-lecteur`.
+The retired flags are `nouveau-formulaire-candidature`, `nouveau-lecteur` and `rotation-de-sets`.
 
 ## `GET /api/admin/features` (admin)
 

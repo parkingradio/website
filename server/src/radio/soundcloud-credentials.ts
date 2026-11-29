@@ -2,7 +2,7 @@ import type { Queryable } from '../db/connection.js'
 import { soundcloudCredentials } from '../db/schema.js'
 import type { SoundCloudCredentials } from './soundcloud.js'
 
-// The credentials of the SoundCloud app the radio reads playlists through, as entered on the admin pages.
+// The credentials of the SoundCloud app the server reads SoundCloud through, as entered on the admin pages.
 export type StoredSoundCloudCredentials = SoundCloudCredentials & {
   // The email of the admin who last changed them, and when.
   updatedBy: string

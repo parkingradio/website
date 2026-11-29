@@ -45,8 +45,7 @@ app.
   the database's, gets a 500, unless the endpoint says otherwise. Either way, its message only says that something went
   wrong: what went wrong is logged, but without the personal data it could include, e.g. the values of a failed
   database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config`,
-  `GET /api/ra-events`, `GET /api/radio`, `GET /api/radio/tracks/:id/stream` and `GET /api/video`. Unknown paths under
-  `/api` get a 404 error, whatever the request's body. What apps call for OAuth and MCP has its own errors (see below).
+  `GET /api/ra-events` and `GET /api/video`. Unknown paths under `/api` get a 404 error, whatever the request's body. What apps call for OAuth and MCP has its own errors (see below).
 - **OAuth and MCP.** What apps call follows its standards rather than the conventions above: the endpoints that get and
   revoke tokens take forms (`application/x-www-form-urlencoded`), and they and the metadata documents under
   `/.well-known` answer without `ok`, with OAuth's errors (`error` and `error_description`), while `/mcp` answers in
@@ -181,18 +180,13 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/connections`](oauth.md#get-apiadminconnections-admin) | admin | The logged-in admin's connected apps |
 | [`DELETE /api/admin/connections/:id`](oauth.md#delete-apiadminconnectionsid-admin) | admin | Disconnecting one of them |
 | [`POST /mcp`](mcp.md#the-endpoint) | app | The MCP server, for connected apps |
-| [`GET /api/radio`](radio.md#get-apiradioupcomingn) | public | What's on the radio, and what comes next |
-| [`GET /api/radio/tracks/:id/stream`](radio.md#get-apiradiotracksidstream) | public | Where to stream a track of the rotation from |
-| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on air on the rotation of sets, and what comes next |
+| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on the radio, and what comes next |
 | [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | public | Where to stream a set of the rotation of sets from |
 | [`GET /api/admin/radio/rotation`](radio.md#get-apiadminradiorotation-admin) | admin | The rotation of sets, from the play head, and the sets that are skipped, and why |
 | [`PUT /api/admin/radio/rotation`](radio.md#put-apiadminradiorotation-admin) | admin | Changing the rotation of sets, which changes what's on air right away |
 | [`GET /api/admin/radio/rotation/candidates`](radio.md#get-apiadminradiorotationcandidates-admin) | admin | The sets that can be added to the rotation of sets |
 | [`GET /api/admin/radio/rotation/candidates/:id`](radio.md#get-apiadminradiorotationcandidatesid-admin) | admin | A set that can be added to the rotation of sets, with its track read: its length, and whether it would be skipped |
-| [`GET /api/admin/radio`](radio.md#get-apiadminradio-admin) | admin | The playlist the radio's rotation is read from |
-| [`POST /api/admin/radio/preview`](radio.md#post-apiadminradiopreview-admin) | admin | What the radio would read from a playlist |
-| [`POST /api/admin/radio/playlist`](radio.md#post-apiadminradioplaylist-admin) | admin | Choosing the playlist the rotation is read from |
-| [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials-admin) | admin | The SoundCloud app the server reads SoundCloud through, and why the last read failed, if it did |
+| [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials-admin) | admin | The SoundCloud app the server reads SoundCloud through |
 | [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials-admin) | admin | Entering the credentials of that SoundCloud app |
 | [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck-admin) | admin | Whether SoundCloud accepts credentials, without saving them |
 | [`GET /api/video`](video.md#get-apivideo) | public | The video the site shows now |

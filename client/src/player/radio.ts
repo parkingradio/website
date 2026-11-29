@@ -1,9 +1,12 @@
 import type { Schema } from '../api/client'
 import { quebecDayAndTime } from '../quebec-time'
 
-// The set on air, and when it started, as the player plays and shows it: a track of the playlist, as `GET /api/radio`
-// gives it, or a set of the rotation of sets, as `onAirSet` makes it.
-export type OnAir = Schema<'Radio'>['current']
+// The set on air, and when it started, as the player plays and shows it, as `onAirSet` makes it: its track, by the set's
+// id, with who played it, its event, if any, the day of its session, "YYYY-MM-DD", and its length.
+export type OnAir = {
+  track: { id: string; artist: string; event: string | null; date: string; durationMs: number }
+  startedAt: string
+}
 
 // What the radio is doing, as far as the page knows (see docs/design/client/player.md).
 export type RadioState = { kind: 'loading' } | { kind: 'off-air' } | { kind: 'on-air'; onAir: OnAir }
@@ -42,7 +45,7 @@ export function untilEnd(onAir: OnAir, now: number): number {
 // Sessions are days, "YYYY-MM-DD", which are read as midnight UTC: they're formatted in UTC to stay the same day.
 const sessionDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-/** E.g. "rediffusion · 19 avril 2026", or just "rediffusion" for a set whose title has no date. */
-export function rediffusion(track: Schema<'RadioTrack'>): string {
-  return track.date ? `rediffusion · ${sessionDate.format(new Date(track.date))}` : 'rediffusion'
+/** E.g. "rediffusion · 19 avril 2026". */
+export function rediffusion(track: OnAir['track']): string {
+  return `rediffusion · ${sessionDate.format(new Date(track.date))}`
 }

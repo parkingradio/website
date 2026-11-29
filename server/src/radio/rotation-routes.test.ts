@@ -6,7 +6,6 @@ import { storedSession, storedSet } from '../sessions/test-rows.js'
 import { rotationRoutes } from './rotation-routes.js'
 import type { Rotation, RotationEntry, RotationStore } from './rotation-store.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
-import { trackStreams } from './streams.js'
 import type { TrackReads } from './track-reads.js'
 
 // `GET /api/on-air`, apart from a database: how long it reuses what it read of the rotation. What it gives is tested
@@ -40,7 +39,7 @@ beforeEach(async () => {
   app = Fastify()
   useZodSchemas(app)
   const store = { onAir } as unknown as RotationStore
-  await app.register(rotationRoutes, { soundcloud: {} as SoundCloudApp, store, reads: {} as TrackReads, streams: trackStreams() })
+  await app.register(rotationRoutes, { soundcloud: {} as SoundCloudApp, store, reads: {} as TrackReads })
 })
 afterEach(async () => {
   await app.close()
