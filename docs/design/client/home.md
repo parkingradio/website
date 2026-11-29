@@ -60,8 +60,8 @@ When the video can't play with its sound, the radio is heard from SoundCloud mea
 shows YouTube's player, with the video ready at the radio's position and YouTube's own play button, and under the box,
 « Écouter le stream. ». Clicking that play button plays the video, with its sound, where the radio is. That happens:
 
-- when the browser doesn't let the page start a video with its sound on its own, as Safari does: only a click in
-  YouTube's player starts it;
+- when the browser doesn't let the page start a video with its sound on its own, as browsers can, depending on their
+  settings: only a click in YouTube's player starts it;
 - when less than half of the player is on screen, between the navigation bar and the player's bar, since YouTube doesn't
   let a page start a video until more than half of it is: the page starts it once it is, e.g. once the visitor scrolls
   back to it;
