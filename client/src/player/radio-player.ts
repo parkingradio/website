@@ -24,13 +24,17 @@ const MAX_STREAM_RETRIES = 2
 // it's put back there (see "Sound and picture" in docs/design/client/player.md).
 const STREAM_DRIFT_S = 2
 // While the radio is heard from its picture, its silent stream follows the video's sound, so that it picks up from the
-// same point once it's heard again: it's checked this often, and when it's more than FOLLOW_TOLERANCE_S away, in seconds,
-// it's played a little faster or slower to catch up within about FOLLOW_CATCH_UP_S, or put there when it's more than
-// STREAM_DRIFT_S away (see `followPicture`).
-const FOLLOW_EVERY_MS = 500
-const FOLLOW_TOLERANCE_S = 0.02
-const FOLLOW_CATCH_UP_S = 2
-const FOLLOW_MAX_RATE_CHANGE = 0.25
+// same point once it's heard again: it's checked this often, and put where the video's sound is, which isn't heard, the
+// first FOLLOW_CLOSE_SEEKS times when it's more than FOLLOW_CLOSE_S away, in seconds, then when it's more than
+// FOLLOW_TOLERANCE_S away, but at most every FOLLOW_SEEK_EVERY_MS (see `followPicture`). Its speed is left alone, since
+// Safari doesn't play its streams evenly once it's changed.
+const FOLLOW_EVERY_MS = 1000
+const FOLLOW_CLOSE_S = 0.05
+const FOLLOW_CLOSE_SEEKS = 2
+const FOLLOW_TOLERANCE_S = 0.3
+const FOLLOW_SEEK_EVERY_MS = 5000
+// The longest a seek is taken to take, which the stream is put that much further for (see `followPicture`).
+const MAX_SEEK_S = 1
 
 // Where to stream a set from, until `expiresAt`.
 type Stream = Schema<'SetStream'>
@@ -108,8 +112,12 @@ export class RadioPlayer {
   // the server to say what's on air next, which is what's loading while the radio is heard from it (see `streamWaits`).
   private pictureSource: PictureSource | null = null
   private streamWaiting = false
-  // Has the stream follow the video's sound while the radio is heard from it (see `followPicture`).
+  // Has the stream follow the video's sound while the radio is heard from it (see `followPicture`): how many times it was
+  // put there since, when it last was, and how long that took, in seconds.
   private following: ReturnType<typeof setInterval> | undefined
+  private followSeeks = 0
+  private followedAt = -Infinity
+  private seekTakes = 0
 
   constructor(audio: HTMLAudioElement = new Audio()) {
     this.audio = audio
@@ -241,29 +249,35 @@ export class RadioPlayer {
     this.update({ pictureHeard: true, loading: false })
     this.applyVolume()
     clearInterval(this.following)
+    this.followSeeks = 0
+    this.followedAt = -Infinity
     this.following = setInterval(this.followPicture, FOLLOW_EVERY_MS)
   }
 
-  // Brings the silent stream to where the video's sound is, while the video plays, by playing it a little faster or
-  // slower, which isn't heard, rather than by seeking it, which has it wait for the network again, unless it's far away.
+  // Puts the silent stream where the video's sound is, while the video plays, which isn't heard: a little further, by as
+  // long as the last time took, since it doesn't play while it's put there.
   private followPicture = () => {
-    const at = this.stopStream && !this.audio.paused ? this.pictureSource?.heardAt() : null
+    const { audio } = this
+    const at = this.stopStream && !audio.paused && !audio.seeking ? this.pictureSource?.heardAt() : null
     if (at === null || at === undefined) return
-    const ahead = this.audio.currentTime - at
-    if (Math.abs(ahead) > STREAM_DRIFT_S) {
-      this.audio.playbackRate = 1
-      this.audio.currentTime = at
-      return
+    const ahead = audio.currentTime - at
+    const tolerance = this.followSeeks < FOLLOW_CLOSE_SEEKS ? FOLLOW_CLOSE_S : FOLLOW_TOLERANCE_S
+    const now = Date.now()
+    if (Math.abs(ahead) <= tolerance || now - this.followedAt < FOLLOW_SEEK_EVERY_MS) return
+    this.followSeeks += 1
+    this.followedAt = now
+    const to = at + this.seekTakes
+    const seeked = () => {
+      this.seekTakes = Math.min(MAX_SEEK_S, (Date.now() - now) / 1000)
     }
-    const change = Math.max(-FOLLOW_MAX_RATE_CHANGE, Math.min(FOLLOW_MAX_RATE_CHANGE, -ahead / FOLLOW_CATCH_UP_S))
-    this.audio.playbackRate = Math.abs(ahead) <= FOLLOW_TOLERANCE_S ? 1 : 1 + change
+    audio.addEventListener('seeked', seeked, { once: true })
+    audio.currentTime = to
   }
 
   // The radio is heard from its stream again, from where the radio is, and plays it again if it had to stop meanwhile,
   // unless the set has ended, and the player waits for the server to say what's on air next (see `playNext`).
   private pictureNotHeard() {
     clearInterval(this.following)
-    this.audio.playbackRate = 1
     this.update({ pictureHeard: false, loading: this.state.playing ? this.streamWaiting : this.state.loading })
     this.applyVolume()
     const { playing } = this.state

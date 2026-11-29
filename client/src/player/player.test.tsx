@@ -1000,39 +1000,65 @@ describe("the radio's picture", () => {
 
   it('has the silent stream follow the video’s sound, so that it picks up from the same point once it’s heard again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+    // Where the radio is in FILMED, which goes on air a minute before.
+    const start = Date.now()
+    const clock = () => 60 + (Date.now() - start) / 1000
     await home()
     await heard()
+    // The video's sound is where the radio is, 4.5 seconds into the video.
+    Object.defineProperty(player(), 'time', { get: () => clock() + 4.5, set: () => {} })
+    // The stream plays from `base`, since `since`, but not while it's put elsewhere, until it says it's there.
+    let base = clock() + 0.1
+    let since: number | null = Date.now()
     vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false)
-    const streamAt = (seconds: number) => vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockReturnValue(seconds)
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => base + (since === null ? 0 : (Date.now() - since) / 1000))
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((time: number) => {
+      seekedTo = time
+      base = time
+      since = null
+    })
+    const seeked = () => {
+      since = Date.now()
+      fire('seeked')
+    }
+    const streamMinusVideo = () => audio()!.currentTime - (clock() + 4.5 - 4.5)
     const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-    // The video's sound is 66 - 4.5 seconds into the track, about where the radio is.
-    player().time = 66
 
-    // A little ahead, it's played a little slower, and a little behind, a little faster, until it's there.
-    streamAt(61.9)
-    await later(500)
-    expect(audio()!.playbackRate).toBeCloseTo(0.8)
-    streamAt(61.3)
-    await later(500)
-    expect(audio()!.playbackRate).toBeCloseTo(1.1)
-    streamAt(61.51)
-    await later(500)
-    expect(audio()!.playbackRate).toBe(1)
-    // Far away, it's put there.
+    // A little ahead, it's put there once the video plays, silently, which takes 200 ms.
     seekedTo = null
-    streamAt(55)
-    await later(500)
-    expect(seekedTo).toBe(61.5)
+    await later(1000)
+    expect(seekedTo).not.toBeNull()
+    await later(200)
+    seeked()
+    expect(streamMinusVideo()).toBeCloseTo(-0.2, 1)
 
-    // It plays at its own pace once it's heard again, from where it is, which the page going away has it be.
-    streamAt(61.9)
-    await later(500)
-    expect(audio()!.playbackRate).toBeCloseTo(0.8)
+    // It's put there again, but no sooner than 5 seconds later, and further by as long as that took.
+    seekedTo = null
+    await later(1000)
+    expect(seekedTo).toBeNull()
+    await later(3800)
+    expect(seekedTo).not.toBeNull()
+    await later(200)
+    seeked()
+    expect(streamMinusVideo()).toBeCloseTo(0, 1)
+
+    // From then on, only once it's more than 0.3 seconds away, e.g. once it waited for the network.
+    seekedTo = null
+    base -= 0.2
+    await later(6000)
+    expect(seekedTo).toBeNull()
+    base -= 0.3
+    await later(1000)
+    expect(seekedTo).not.toBeNull()
+    seeked()
+    expect(audio()!.playbackRate).toBe(1)
+
+    // It's only heard again once the page goes away, from where it is.
     seekedTo = null
     await leaveHome()
-    expect(audio()!.playbackRate).toBe(1)
     expect(silent()).toBe(false)
     expect(seekedTo).toBeNull()
+    expect(audio()!.playbackRate).toBe(1)
     expect(playButton()).toHaveAccessibleName('pause')
   })
 
