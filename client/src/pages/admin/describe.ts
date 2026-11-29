@@ -61,10 +61,10 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
 }
 
 // What a calendar feed's events are, as Configuration names its kinds (see docs/design/client/admin/configuration.md).
-export const FEED_KIND_LABELS: Record<Schema<'CalendarFeedKind'>, string> = { occupations: 'Occupations', holds: 'Plages protégées' }
+export const FEED_KIND_LABELS: Record<Schema<'CalendarFeedKind'>, string> = { unavailabilities: 'Indisponibilités', holds: 'Plages protégées' }
 
-// What each thing that takes the studio is, in the calendar (see docs/design/client/admin/calendrier.md).
-export const THING_KIND_LABELS: Record<'session' | 'occupation', string> = { session: 'session', occupation: 'occupation' }
+// What each thing on the studio's calendar is, in the calendar (see docs/design/client/admin/calendrier.md).
+export const THING_KIND_LABELS: Record<'session' | 'unavailability', string> = { session: 'session', unavailability: 'indisponible' }
 
 // What an app that's allowed a scope can do, as the page where admins allow it says it, in plain words (see
 // docs/design/server/oauth.md): a sentence, then what's left out of it, listed under it. For `admin`, that's what the MCP
@@ -415,7 +415,7 @@ export const endsByItsTime = (start: string, end: string) => timesSayEnd(startAn
 
 // E.g. "21 h – 1 h", when the times alone say when it ends (see `endsByItsTime`), or else with the day it ends, without its
 // year, e.g. "15 h – dim. 15 nov., 11 h", or "21 h – dim. 15 nov., 21 h": a session's times in short, or those of anything
-// else that takes the studio (see docs/design/client/admin/calendrier.md).
+// else on the studio's calendar (see docs/design/client/admin/calendrier.md).
 export function shortTimes({ start, end }: { start: string; end: string }): string {
   const times = startAndEnd(start, end)
   const endDay = timesSayEnd(times) ? '' : `${formatQuebecDayInYear(end)}, `

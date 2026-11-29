@@ -2,10 +2,10 @@ import { Fragment } from 'react'
 import { formatDay, formatDayInYear, formatMonth, sessionPerformers } from '../describe'
 import { briefTimes, nameOf, startDay } from './model'
 import type { ListedMonth, ListedThing } from './model'
-import { OccupationLabel, SessionStatus, ThingKind } from './things'
+import { SessionStatus, ThingKind, UnavailabilityLabel } from './things'
 
-// The list: what takes the studio over the 365 days from today, month by month, each thing once, in columns (see "The
-// list" in docs/design/client/admin/calendrier.md).
+// The list: the sessions and unavailabilities of the 365 days from today, month by month, each thing once, in columns
+// (see "The list" in docs/design/client/admin/calendrier.md).
 
 type ListProps = {
   // The id of the toolbar's heading, which names the list.
@@ -61,7 +61,7 @@ function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing
             {thing.unprotected && ' · hors plage protégée'}
           </>
         ) : (
-          <OccupationLabel title={thing.title} calendar={thing.calendar} />
+          <UnavailabilityLabel title={thing.title} calendar={thing.calendar} />
         )}
         {conflicts.map(({ conflict, other, elsewhere }, i) => (
           <Fragment key={i}>

@@ -8,7 +8,7 @@ const TEAM_LINK = 'https://calendar.google.com/calendar/ical/team%40group.calend
 const TEAM = {
   id: 'feed-1',
   name: "Calendrier de l'équipe",
-  kind: 'occupations',
+  kind: 'unavailabilities',
   link: TEAM_LINK,
   createdBy: 'admin@example.com',
   createdAt: '2026-11-07T16:30:00-05:00',
@@ -42,7 +42,7 @@ const addForm = () => screen.getByRole('button', { name: 'ajouter' }).closest('f
 const nameField = (form = addForm()) => within(form).getByRole('textbox', { name: 'Nom' })
 const linkField = (form = addForm()) => within(form).getByRole('textbox', { name: 'Lien' })
 const kindGroup = (form = addForm()) => within(form).getByRole('group', { name: 'Type' })
-const kindChoice = (name: 'Occupations' | 'Plages protégées', form = addForm()) => within(kindGroup(form)).getByRole('radio', { name })
+const kindChoice = (name: 'Indisponibilités' | 'Plages protégées', form = addForm()) => within(kindGroup(form)).getByRole('radio', { name })
 const addButton = () => screen.getByRole('button', { name: 'ajouter' })
 
 function fill() {
@@ -78,12 +78,12 @@ describe('The calendar feeds', () => {
     expect(within(table()).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(["Calendrier de l'équipe", 'Séjours', 'Répétitions'])
     // The cells of each feed's rows, but its name.
     const cells = (name: string) => [...feedOf(name).querySelectorAll('td')].map((cell) => spaced(cell.textContent))
-    expect(cells("Calendrier de l'équipe")).toEqual(['Occupations', '22 novembre 2026 à 12 h 15', 'modifier retirer'])
+    expect(cells("Calendrier de l'équipe")).toEqual(['Indisponibilités', '22 novembre 2026 à 12 h 15', 'modifier retirer'])
     // Its buttons are named after it.
     button('modifier', "Calendrier de l'équipe")
     button('retirer', "Calendrier de l'équipe")
     expect(cells('Séjours').slice(0, 2)).toEqual(['Plages protégées', 'échec'])
-    expect(cells('Répétitions').slice(0, 2)).toEqual(['Occupations', 'pas encore lu'])
+    expect(cells('Répétitions').slice(0, 2)).toEqual(['Indisponibilités', 'pas encore lu'])
     expect(table()).not.toHaveTextContent(TEAM_LINK)
     expect(table()).not.toHaveTextContent('admin@example.com')
   })
@@ -133,7 +133,7 @@ describe('The calendar feeds', () => {
     expect(nameField()).toHaveFocus()
     expect(addButton()).toBeDisabled()
     // No type is picked at first, so that it's always chosen.
-    expect(kindChoice('Occupations')).not.toBeChecked()
+    expect(kindChoice('Indisponibilités')).not.toBeChecked()
     expect(kindChoice('Plages protégées')).not.toBeChecked()
     fireEvent.change(nameField(), { target: { value: 'Nouveau' } })
     fireEvent.change(linkField(), { target: { value: 'webcal://example.com/secret.ics' } })
@@ -209,7 +209,7 @@ describe('The calendar feeds', () => {
     const form = editForm()
     expect(cell).toContainElement(form)
     expect(nameField(form)).toHaveValue("Calendrier de l'équipe")
-    expect(kindChoice('Occupations', form)).toBeChecked()
+    expect(kindChoice('Indisponibilités', form)).toBeChecked()
     expect(linkField(form)).toHaveValue(TEAM_LINK)
     fireEvent.change(nameField(form), { target: { value: 'Équipe' } })
     fireEvent.change(linkField(form), { target: { value: 'https://example.com/new.ics' } })

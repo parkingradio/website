@@ -130,7 +130,7 @@ describe('availableTime', () => {
   it('is the protected time that nothing takes, around and between what takes it', () => {
     const afternoon = [span(at('2026-11-25', '11:00'), at('2026-11-25', '18:00'))]
     expect(available(afternoon)).toEqual(afternoon)
-    // A session within the hold, an occupation that starts before it, and another within that occupation.
+    // A session within the hold, an unavailability that starts before it, and another within that unavailability.
     const taking = [
       span(at('2026-11-25', '15:00'), at('2026-11-25', '16:00')),
       span(at('2026-11-25', '09:00'), at('2026-11-25', '12:00')),

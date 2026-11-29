@@ -1204,7 +1204,7 @@
             "items": false,
             "minItems": 2,
             "maxItems": 2,
-            "description": "The two things that overlap, in their order"
+            "description": "The session and the unavailability that overlap, in their order"
           }
         },
         "required": [
@@ -1294,43 +1294,10 @@
       "CalendarFeedKind": {
         "type": "string",
         "enum": [
-          "occupations",
+          "unavailabilities",
           "holds"
         ],
-        "description": "What its events are: occupations, which take the studio, or holds, which protect time for sessions"
-      },
-      "CalendarOccupation": {
-        "type": "object",
-        "properties": {
-          "feedId": {
-            "type": "string",
-            "description": "The id of the feed it's read from, one of `feeds`"
-          },
-          "start": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "end": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "wholeDay": {
-            "type": "boolean",
-            "description": "Whether it takes whole days"
-          },
-          "title": {
-            "type": "string",
-            "description": "Its title, empty when it has none"
-          }
-        },
-        "required": [
-          "feedId",
-          "start",
-          "end",
-          "wholeDay",
-          "title"
-        ],
-        "additionalProperties": false
+        "description": "What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions"
       },
       "CalendarThing": {
         "oneOf": [
@@ -1375,7 +1342,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "const": "occupation"
+                "const": "unavailability"
               },
               "feedId": {
                 "type": "string",
@@ -1409,6 +1376,39 @@
             "additionalProperties": false
           }
         ]
+      },
+      "CalendarUnavailability": {
+        "type": "object",
+        "properties": {
+          "feedId": {
+            "type": "string",
+            "description": "The id of the feed it's read from, one of `feeds`"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "wholeDay": {
+            "type": "boolean",
+            "description": "Whether it takes whole days"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title, empty when it has none"
+          }
+        },
+        "required": [
+          "feedId",
+          "start",
+          "end",
+          "wholeDay",
+          "title"
+        ],
+        "additionalProperties": false
       },
       "CalendarUnprotectedSession": {
         "type": "object",
@@ -12354,7 +12354,7 @@
     "/api/admin/calendar/feeds": {
       "get": {
         "operationId": "list_calendar_feeds",
-        "summary": "Every calendar feed that the studio's occupations and holds are read from, with its kind, in the order they were added",
+        "summary": "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
         "tags": [
           "Calendar"
         ],
@@ -12418,7 +12418,7 @@
         }
       },
       "post": {
-        "summary": "Adds a calendar feed of occupations or holds, once its link gives a calendar",
+        "summary": "Adds a calendar feed of unavailabilities or holds, once its link gives a calendar",
         "tags": [
           "Calendar"
         ],
@@ -12854,7 +12854,7 @@
     "/api/admin/calendar": {
       "get": {
         "operationId": "get_calendar",
-        "summary": "What takes the studio over the days from `from` to `to`, both included, in Québec: sessions and occupations, its available time, and the calendar feeds that occupations and holds are read from, with their status, and, whatever the days, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date",
+        "summary": "The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date",
         "tags": [
           "Calendar"
         ],
@@ -12913,26 +12913,26 @@
                       },
                       "description": "The sessions with a start that take some of the days, whatever their status, by start"
                     },
-                    "occupations": {
+                    "unavailabilities": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarOccupation"
+                        "$ref": "#/components/schemas/CalendarUnavailability"
                       },
-                      "description": "The occupations that take some of the days, by start, then end"
+                      "description": "The unavailabilities that take some of the days, by start, then end"
                     },
                     "availability": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/CalendarAvailableStretch"
                       },
-                      "description": "The available time that takes some of the days, stretch by stretch, by start: the protected time of the next 365 days, from 00:00 today, that no session that isn't cancelled, nor occupation, takes"
+                      "description": "The available time that takes some of the days, stretch by stretch, by start: the protected time of the next 365 days, from 00:00 today, without any session that isn't cancelled, or unavailability"
                     },
                     "conflicts": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/CalendarConflict"
                       },
-                      "description": "The conflicts of the next 365 days, from today, whatever the days asked for"
+                      "description": "The conflicts, sessions that overlap unavailabilities, of the next 365 days, from today, whatever the days asked for"
                     },
                     "unprotectedSessions": {
                       "type": "array",
@@ -12954,7 +12954,7 @@
                     "today",
                     "feeds",
                     "sessions",
-                    "occupations",
+                    "unavailabilities",
                     "availability",
                     "conflicts",
                     "unprotectedSessions",

@@ -7,9 +7,9 @@ import { FeedReadError, ReadAborted } from './fetch.js'
 import { FeedKind, FeedName, Link } from './fields.js'
 import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './reads.js'
 
-// The calendar feeds that the studio's occupations and holds are read from (see docs/design/server/calendar.md). Their
-// links are secrets, which only the admin pages get: they're never logged, since requests' bodies never are, and the
-// errors of reading a link are the server's own (see fetch.ts), and the MCP server's tools never give them (see
+// The calendar feeds that the studio's unavailabilities and holds are read from (see docs/design/server/calendar.md).
+// Their links are secrets, which only the admin pages get: they're never logged, since requests' bodies never are, and
+// the errors of reading a link are the server's own (see fetch.ts), and the MCP server's tools never give them (see
 // mcp/tools.ts).
 
 export const Feed = z
@@ -88,7 +88,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
       config: { admin: true, tool: { title: 'Voir les calendriers externes' } },
       schema: {
         operationId: 'list_calendar_feeds',
-        summary: "Every calendar feed that the studio's occupations and holds are read from, with its kind, in the order they were added",
+        summary: "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
         tags: ['Calendar'],
         response: { 200: FeedList },
       },
@@ -125,7 +125,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: 'Adds a calendar feed of occupations or holds, once its link gives a calendar',
+        summary: 'Adds a calendar feed of unavailabilities or holds, once its link gives a calendar',
         tags: ['Calendar'],
         body: NewFeed,
         response: { 200: z.object({ ok: z.literal(true), feed: Feed }), 400: ApiError, 409: ApiError, 503: ApiError },

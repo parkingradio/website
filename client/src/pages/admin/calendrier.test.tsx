@@ -32,7 +32,7 @@ const performers = (...names: string[]) => ({ performers: names.map((name) => ({
 const TEAM = {
   id: 'team',
   name: "Calendrier de l'équipe",
-  kind: 'occupations' as const,
+  kind: 'unavailabilities' as const,
   link: 'https://example.com/team.ics',
   createdBy: 'admin@example.com',
   createdAt: '2026-11-01T12:00:00Z',
@@ -60,7 +60,7 @@ const CONFLICT = {
   start: TAKEOVER.start!,
   end: TAKEOVER.end!,
   things: [
-    { kind: 'occupation', ...STAY },
+    { kind: 'unavailability', ...STAY },
     { kind: 'session', id: TAKEOVER.id, title: TAKEOVER.title, start: TAKEOVER.start!, end: TAKEOVER.end!, status: 'planned' },
   ],
 } as Calendar['conflicts'][number]
@@ -70,7 +70,7 @@ const CALENDAR: Calendar = {
   today: '2026-11-19',
   feeds: [TEAM, STAYS, LOFT],
   sessions: [PLAYED, TAKEOVER, CANCELLED],
-  occupations: [STAY, REPAIR, CLOSED],
+  unavailabilities: [STAY, REPAIR, CLOSED],
   // Around the stay, which the takeover is within, the repair, and the closed days, but not the cancelled session.
   availability: [
     { start: TODAY, end: STAY.start },
@@ -87,11 +87,11 @@ const AROUND_CLOSED = [
   { start: TODAY, end: CLOSED.start },
   { start: CLOSED.end, end: LAST },
 ]
-const EMPTY: Calendar = { ...CALENDAR, sessions: [], occupations: [], availability: [{ start: TODAY, end: LAST }] }
+const EMPTY: Calendar = { ...CALENDAR, sessions: [], unavailabilities: [], availability: [{ start: TODAY, end: LAST }] }
 
 // The list's days, from today to 364 days later, and what the server gives for them: a two-week stay that's going on,
-// with conflicts today and on later days, a cancelled session, a session over three days, a whole-day occupation over
-// three days, and a day with two things.
+// during a meeting today and a repair, which aren't conflicts, and in conflict with a session on a later day, a
+// cancelled session, a session over three days, a whole-day unavailability over three days, and a day with two things.
 const LIST = '/api/admin/calendar?from=2026-11-19&to=2027-11-18'
 const LONG_STAY = { feedId: 'stays', start: '2026-11-18T15:00:00-05:00', end: '2026-12-02T11:00:00-05:00', wholeDay: false, title: '' }
 const MEETING = { feedId: 'team', start: '2026-11-19T10:00:00-05:00', end: '2026-11-19T12:00:00-05:00', wholeDay: false, title: 'RÉUNION' }
@@ -99,16 +99,14 @@ const DELIVERY = { feedId: 'team', start: '2026-12-15T10:00:00-05:00', end: '202
 const EVENING = session('session-6', 'SOIRÉE DE DÉCEMBRE', '2026-12-15T20:00:00-05:00', '2026-12-15T22:00:00-05:00')
 const CLOSED_LATER = { feedId: 'team', start: '2026-12-09T00:00:00-05:00', end: '2026-12-12T00:00:00-05:00', wholeDay: true, title: 'FERMÉ' }
 const MARATHON = session('session-5', 'MARATHON MODULAIRE', '2027-02-06T18:00:00-05:00', '2027-02-08T01:00:00-05:00')
-const longStay: ConflictThing = { kind: 'occupation', ...LONG_STAY }
+const longStay: ConflictThing = { kind: 'unavailability', ...LONG_STAY }
+// A session, as a conflict's thing.
+const asThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
 const LIST_CALENDAR: Calendar = {
   ...CALENDAR,
   sessions: [TAKEOVER, CANCELLED, EVENING, MARATHON],
-  occupations: [LONG_STAY, MEETING, REPAIR, CLOSED_LATER, DELIVERY],
-  conflicts: [
-    { start: MEETING.start, end: MEETING.end, things: [longStay, { kind: 'occupation', ...MEETING }] },
-    { start: TAKEOVER.start!, end: TAKEOVER.end!, things: [longStay, CONFLICT.things[1]] },
-    { start: REPAIR.start, end: REPAIR.end, things: [longStay, { kind: 'occupation', ...REPAIR }] },
-  ],
+  unavailabilities: [LONG_STAY, MEETING, REPAIR, CLOSED_LATER, DELIVERY],
+  conflicts: [{ start: TAKEOVER.start!, end: TAKEOVER.end!, things: [longStay, CONFLICT.things[1]] }],
 }
 
 // The collectives a new session's form picks a takeover's from.
@@ -245,17 +243,17 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier')
       await loaded()
 
-      expect(cellText('2026-11-21')).toBe('21+toute la journéeoccupation : Séjoursconflit21 h – 1 hsession : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyanconflit')
+      expect(cellText('2026-11-21')).toBe('21+toute la journéeindisponible : Séjoursconflit21 h – 1 hsession : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyanconflit')
       expect(within(cell('2026-11-21')).getByRole('link', { name: 'HAUTE RIVE TAKEOVER' })).toHaveAttribute('href', '/admin/sessions/session-1')
-      expect(cellText('2026-11-22')).toBe("22+jusqu'à 11 hoccupation : Séjoursconflitjusqu'à 1 hsession : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyanconflitdispo dès 11 h")
+      expect(cellText('2026-11-22')).toBe("22+jusqu'à 11 hindisponible : Séjoursconflitjusqu'à 1 hsession : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyanconflitdispo dès 11 h")
       expect(cellText('2026-11-07')).toBe('720 h – 23 hsession : SOIRÉE jouée')
       expect(cell('2026-11-07').querySelector('li')).toHaveClass('admin-status-done')
       expect(cellText('2026-11-24')).toContain('session : LIVE PERFORMANCE annulée')
-      // An occupation's title, then its calendar, or its calendar alone.
-      expect(cellText('2026-11-26')).toBe("26+dispo jusqu'à 10 h10 h – 16 hoccupation : RÉPARATION, calendrier Calendrier de l'équipedispo dès 16 h")
-      expect(cell('2026-11-26').querySelector('.calendar-title')).toHaveTextContent(/^occupation : RÉPARATION$/)
+      // An unavailability's title, then its calendar, or its calendar alone.
+      expect(cellText('2026-11-26')).toBe("26+dispo jusqu'à 10 h10 h – 16 hindisponible : RÉPARATION, calendrier Calendrier de l'équipedispo dès 16 h")
+      expect(cell('2026-11-26').querySelector('.calendar-title')).toHaveTextContent(/^indisponible : RÉPARATION$/)
       // Things of the other months too.
-      expect(cellText('2026-12-02')).toBe("2+toute la journéeoccupation : Calendrier de l'équipe")
+      expect(cellText('2026-12-02')).toBe("2+toute la journéeindisponible : Calendrier de l'équipe")
     })
 
     it("describes each day's button with what's on the day", async () => {
@@ -276,7 +274,7 @@ describe('Calendrier', () => {
       await loaded()
 
       // Available time and things in order of time.
-      expect(cellText('2026-11-20')).toBe("20+dispo jusqu'à 15 hdès 15 hoccupation : Séjours")
+      expect(cellText('2026-11-20')).toBe("20+dispo jusqu'à 15 hdès 15 hindisponible : Séjours")
       expect(cell('2026-11-21').querySelectorAll('.calendar-conflict')).toHaveLength(2)
       expect(cell('2026-11-22').querySelectorAll('.calendar-conflict')).toHaveLength(2)
     })
@@ -335,9 +333,9 @@ describe('Calendrier', () => {
       const legend = screen.getByRole('list', { name: 'Légende' })
       const tips = {
         session: 'Toutes les sessions qui ont une date.',
-        occupation: "Période où le studio n'est pas disponible pour des sessions.",
-        disponible: 'Plage disponible au studio, protégée des occupations.',
-        conflit: 'Une session ou une occupation qui chevauche une plage indisponible.',
+        indisponible: "Période où le studio n'est pas disponible pour des sessions.",
+        disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
+        conflit: 'Une session et une indisponibilité qui se chevauchent.',
       }
       expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual(Object.keys(tips))
       for (const [name, tip] of Object.entries(tips)) {
@@ -462,8 +460,8 @@ describe('Calendrier', () => {
 
       const rows = within(chosenDay()!).getAllByRole('listitem').map(visibleText)
       expect(rows).toEqual([
-        'occupationven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session HAUTE RIVE TAKEOVER',
-        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit avec l'occupation Séjours",
+        'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session HAUTE RIVE TAKEOVER',
+        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit avec l'indisponibilité Séjours",
         'disponibledès 11 h',
       ])
     })
@@ -475,11 +473,11 @@ describe('Calendrier', () => {
       await loaded()
 
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
-        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'occupation Séjours",
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'indisponibilité Séjours",
       )
       fireEvent.click(dayButton('2026-11-22'))
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
-        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'occupation Séjours",
+        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'indisponibilité Séjours",
       )
       expect(cellText('2026-11-21')).not.toContain('protégée')
     })
@@ -492,11 +490,11 @@ describe('Calendrier', () => {
       expect(within(chosenDay()!).getByText('Rien ce jour-là.')).toBeInTheDocument()
     })
 
-    it("names an occupation by its title, then its calendar, and today", async () => {
+    it("names an unavailability by its title, then its calendar, and today", async () => {
       mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       const first = renderAt('/admin/calendrier?day=2026-11-26')
       await loaded()
-      expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual(["disponiblejusqu'à 10 h", "occupation10 h – 16 hRÉPARATION, calendrier Calendrier de l'équipe", 'disponibledès 16 h'])
+      expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual(["disponiblejusqu'à 10 h", "indisponible10 h – 16 hRÉPARATION, calendrier Calendrier de l'équipe", 'disponibledès 16 h'])
       first.unmount()
 
       renderAt('/admin/calendrier?day=2026-11-19')
@@ -505,21 +503,26 @@ describe('Calendrier', () => {
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual(['disponibletoute la journée'])
     })
 
-    it('names the other thing of a conflict between two occupations', async () => {
-      // A cleaning, during the stay, which has a title, unlike the stay.
+    it('names each unavailability a session is in conflict with', async () => {
+      // A cleaning, during the stay, which has a title, unlike the stay, and a session during both, which
+      // unavailabilities aren't in conflict with each other.
       const cleaning = { feedId: 'team', start: '2026-11-21T10:00:00-05:00', end: '2026-11-21T12:00:00-05:00', wholeDay: false, title: 'MÉNAGE' }
-      const conflict = { start: cleaning.start, end: cleaning.end, things: [{ kind: 'occupation', ...STAY }, { kind: 'occupation', ...cleaning }] } as Calendar['conflicts'][number]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, occupations: [STAY, cleaning], sessions: [], conflicts: [conflict] } })
+      const morning = session('session-7', 'MATINÉE', '2026-11-21T11:00:00-05:00', '2026-11-21T12:00:00-05:00')
+      const withMorning = (thing: Calendar['unavailabilities'][number]) =>
+        ({ start: morning.start!, end: morning.end!, things: [{ kind: 'unavailability', ...thing }, asThing(morning)] }) as Calendar['conflicts'][number]
+      const conflicts = [withMorning(STAY), withMorning(cleaning)]
+      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, cleaning], sessions: [morning], conflicts, unprotectedSessions: [] } })
       renderAt('/admin/calendrier?day=2026-11-21&issues=open')
       await loaded()
 
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
-        "occupationven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec l'occupation MÉNAGE (Calendrier de l'équipe)",
-        "occupation10 h – 12 hMÉNAGE, calendrier Calendrier de l'équipeconflit avec l'occupation Séjours",
+        'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session MATINÉE',
+        "indisponible10 h – 12 hMÉNAGE, calendrier Calendrier de l'équipeconflit avec la session MATINÉE",
+        "session11 h – 12 hMATINÉEconflit avec l'indisponibilité Séjoursconflit avec l'indisponibilité MÉNAGE (Calendrier de l'équipe)",
       ])
       const box = screen.getByRole('region', { name: 'À régler' })
-      // By their names alone: an occupation's title, or its calendar's name when it has none.
-      expect(visibleText(within(box).getAllByRole('listitem')[0])).toBe('sam. 21 nov. 10 h – 12 h · Séjours et MÉNAGE')
+      // By their names alone: an unavailability's title, or its calendar's name when it has none.
+      expect(within(box).getAllByRole('listitem').slice(0, 2).map(visibleText)).toEqual(['sam. 21 nov. 11 h – 12 h · Séjours et MATINÉE', 'sam. 21 nov. 11 h – 12 h · MÉNAGE et MATINÉE'])
     })
 
     it("has its available time, even when it's a day of the month after, which the month doesn't show", async () => {
@@ -883,14 +886,14 @@ describe('Calendrier', () => {
       expect([months[0], months[1], months[2], months.at(-1)]).toEqual(['novembre 2026', 'décembre 2026', 'janvier 2027', 'novembre 2027'])
       expect(within(list()).getAllByRole('listitem').map(visibleText)).toEqual([
         // Going on since yesterday, with its conflicts: today's, and those of later days, with their day.
-        "jeu. 19 nov. occupation → mer. 2 Séjours · conflit avec RÉUNION · conflit avec HAUTE RIVE TAKEOVER (sam. 21 nov.) · conflit avec RÉPARATION (jeu. 26 nov.)",
-        "jeu. 19 nov. occupation 10 h – 12 h RÉUNION, calendrier Calendrier de l'équipe · conflit avec Séjours",
+        'jeu. 19 nov. indisponible → mer. 2 Séjours · conflit avec HAUTE RIVE TAKEOVER (sam. 21 nov.)',
+        "jeu. 19 nov. indisponible 10 h – 12 h RÉUNION, calendrier Calendrier de l'équipe",
         'sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · conflit avec Séjours',
         'mar. 24 nov. session 20 h – 23 h LIVE PERFORMANCE annulée',
-        "jeu. 26 nov. occupation 10 h – 16 h RÉPARATION, calendrier Calendrier de l'équipe · conflit avec Séjours",
-        "mer. 9 déc. occupation → ven. 11 FERMÉ, calendrier Calendrier de l'équipe",
+        "jeu. 26 nov. indisponible 10 h – 16 h RÉPARATION, calendrier Calendrier de l'équipe",
+        "mer. 9 déc. indisponible → ven. 11 FERMÉ, calendrier Calendrier de l'équipe",
         // In order of start.
-        "mar. 15 déc. occupation 10 h – 12 h LIVRAISON, calendrier Calendrier de l'équipe",
+        "mar. 15 déc. indisponible 10 h – 12 h LIVRAISON, calendrier Calendrier de l'équipe",
         'mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBRE',
         'sam. 6 févr. session 18 h → lun. 8 MARATHON MODULAIRE',
       ])
@@ -902,7 +905,7 @@ describe('Calendrier', () => {
       expect(within(list()).getByRole('heading', { name: 'novembre 2027' }).nextElementSibling).toHaveTextContent(/^Rien\.$/)
       expect(list().lastElementChild).toHaveTextContent("La liste s'arrête au jeudi 18 novembre 2027.")
       // Without available time.
-      expect(within(list()).queryByText(/dispo/)).not.toBeInTheDocument()
+      expect(list().querySelector('.calendar-available')).toBeNull()
     })
 
     it('says which sessions are outside protected time', async () => {
@@ -916,23 +919,22 @@ describe('Calendrier', () => {
     })
 
     it("says a conflict's day with its year when it isn't the row's day's", async () => {
-      const asThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
       // A stay until January, and another over January, each in conflict with a session in January.
       const late = session('session-7', 'NOUVEL AN', '2027-01-01T22:00:00-05:00', '2027-01-02T02:00:00-05:00')
       const later = session('session-8', 'ÉPIPHANIE', '2027-01-06T20:00:00-05:00', '2027-01-06T23:00:00-05:00')
       const stay = { ...LONG_STAY, end: '2027-01-02T11:00:00-05:00' }
       const january = { ...LONG_STAY, start: '2027-01-04T15:00:00-05:00', end: '2027-01-08T11:00:00-05:00' }
       const conflicts: Calendar['conflicts'] = [
-        { start: late.start!, end: late.end!, things: [{ kind: 'occupation', ...stay }, asThing(late)] },
-        { start: later.start!, end: later.end!, things: [{ kind: 'occupation', ...january }, asThing(later)] },
+        { start: late.start!, end: late.end!, things: [{ kind: 'unavailability', ...stay }, asThing(late)] },
+        { start: later.start!, end: later.end!, things: [{ kind: 'unavailability', ...january }, asThing(later)] },
       ]
-      mockFetch({ ...LOGGED_IN, [LIST]: { ...EMPTY, sessions: [late, later], occupations: [stay, january], conflicts } })
+      mockFetch({ ...LOGGED_IN, [LIST]: { ...EMPTY, sessions: [late, later], unavailabilities: [stay, january], conflicts } })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
       const rows = within(list()).getAllByRole('listitem').map(visibleText)
-      expect(rows[0]).toBe('jeu. 19 nov. occupation → sam. 2 janv. Séjours · conflit avec NOUVEL AN (ven. 1 janv. 2027)')
-      expect(rows[2]).toBe('lun. 4 janv. occupation 15 h → ven. 8 Séjours · conflit avec ÉPIPHANIE (mer. 6 janv.)')
+      expect(rows[0]).toBe('jeu. 19 nov. indisponible → sam. 2 janv. Séjours · conflit avec NOUVEL AN (ven. 1 janv. 2027)')
+      expect(rows[2]).toBe('lun. 4 janv. indisponible 15 h → ven. 8 Séjours · conflit avec ÉPIPHANIE (mer. 6 janv.)')
     })
 
     it('shows the day of a row, chosen, in the month, as a step in the history, and back finds the list', async () => {
@@ -957,7 +959,7 @@ describe('Calendrier', () => {
       await again.answer(LIST_CALENDAR)
 
       // Something going on since before today is on today.
-      fireEvent.click(listRow(/^jeu\. 19 nov\. occupation → mer\. 2/))
+      fireEvent.click(listRow(/^jeu\. 19 nov\. indisponible → mer\. 2/))
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-19')
       back()
       // A day of another month.
@@ -1018,16 +1020,16 @@ describe('Calendrier', () => {
       await loaded()
 
       const marks = (day: string) => cell(day).querySelector('.calendar-marks')
-      const kinds = (day: string) => [...marks(day)!.children].map((mark) => mark.className.match(/calendar-mark-(session|occupation|available)/)![1])
+      const kinds = (day: string) => [...marks(day)!.children].map((mark) => mark.className.match(/calendar-mark-(session|unavailability|available)/)![1])
       const conflicting = (day: string) => [...marks(day)!.children].map((mark) => mark.classList.contains('calendar-mark-conflict'))
       expect(marks('2026-11-21')).toHaveAttribute('aria-hidden', 'true')
       expect(marks('2026-11-21')).toHaveTextContent(/^$/)
       // Both in a conflict, each framed.
-      expect(kinds('2026-11-21')).toEqual(['occupation', 'session'])
+      expect(kinds('2026-11-21')).toEqual(['unavailability', 'session'])
       expect(conflicting('2026-11-21')).toEqual([true, true])
       // Available time once, after the things, whatever its stretches.
-      expect(kinds('2026-11-22')).toEqual(['occupation', 'session', 'available'])
-      expect(kinds('2026-11-26')).toEqual(['occupation', 'available'])
+      expect(kinds('2026-11-22')).toEqual(['unavailability', 'session', 'available'])
+      expect(kinds('2026-11-26')).toEqual(['unavailability', 'available'])
       expect(conflicting('2026-11-26')).toEqual([false, false])
       // A day that's all available time.
       expect(kinds('2026-11-19')).toEqual(['available'])
@@ -1036,7 +1038,7 @@ describe('Calendrier', () => {
       expect(marks('2026-11-24')!.firstElementChild).toHaveClass('calendar-mark-cancelled')
       // Only the month's own days have available time.
       expect(marks('2026-12-01')).toBeNull()
-      expect(kinds('2026-12-02')).toEqual(['occupation'])
+      expect(kinds('2026-12-02')).toEqual(['unavailability'])
       // The day's words still describe its button.
       expect(dayButton('2026-11-19')).toHaveAccessibleDescription('disponible')
       // The legend gives the sessions' status, which narrow screens alone show, as marks.
@@ -1068,13 +1070,13 @@ describe('Calendrier', () => {
     })
 
     it('lists the conflicts and the sessions without a date, each row of which is what is done about it', async () => {
-      // A conflict next year, which says its year, between a stay and a repair that starts with its day.
+      // A conflict next year, which says its year, between a stay and a session that starts with its day.
       const nextYear = {
         start: '2027-01-09T00:00:00-05:00',
-        end: '2027-01-10T11:00:00-05:00',
+        end: '2027-01-09T03:00:00-05:00',
         things: [
-          { kind: 'occupation', ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
-          { kind: 'occupation', ...REPAIR, start: '2027-01-09T00:00:00-05:00', end: '2027-01-11T00:00:00-05:00' },
+          { kind: 'unavailability', ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
+          { kind: 'session', id: 'session-8', title: 'NUIT BLANCHE', start: '2027-01-09T00:00:00-05:00', end: '2027-01-09T03:00:00-05:00', status: 'planned' },
         ],
       } as Calendar['conflicts'][number]
       mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: { ...EMPTY, conflicts: [CONFLICT, nextYear] } })
@@ -1091,7 +1093,7 @@ describe('Calendrier', () => {
       const showDay = within(conflict).getByRole('button')
       expect(within(conflict).getByRole('button', { name: named('sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER') })).toBe(showDay)
       expect(within(conflict).queryByRole('link')).not.toBeInTheDocument()
-      expect(visibleText(later)).toBe('sam. 9 janv. 2027 → dim. 10 · Séjours et RÉPARATION')
+      expect(visibleText(later)).toBe('sam. 9 janv. 2027 → 3 h · Séjours et NUIT BLANCHE')
       // Its duration after its sets' performers, which "·" separates.
       expect(visibleText(undated)).toBe('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h')
       expect(within(undated).getByRole('link')).toBe(within(undated).getByRole('link', { name: named('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h') }))
@@ -1150,14 +1152,14 @@ describe('Calendrier', () => {
         end: morning.end!,
         things: [
           { kind: 'session', id: morning.id, title: morning.title, start: morning.start!, end: morning.end!, status: 'done' },
-          { kind: 'occupation', ...repair },
+          { kind: 'unavailability', ...repair },
         ],
       } as Calendar['conflicts'][number]
       const availability = [
         { start: TODAY, end: morning.start! },
         { start: repair.end, end: LAST },
       ]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [morning, CANCELLED], occupations: [repair], conflicts: [conflict], availability } })
+      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [morning, CANCELLED], unavailabilities: [repair], conflicts: [conflict], availability } })
       const first = renderAt('/admin/calendrier?day=2026-11-19&issues=open')
       await loaded()
 
@@ -1195,7 +1197,7 @@ describe('Calendrier', () => {
       expect(within(box.querySelector('.admin-warning')!).getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
     })
 
-    it('warns of the holds feeds that were not read, and of available time with the occupations feeds then', async () => {
+    it('warns of the holds feeds that were not read, and of available time with the unavailabilities feeds then', async () => {
       const failed = "The link can't be read: its server fails (503)"
       const feeds = [TEAM, STAYS, { ...TEAM, id: 'new', name: 'Nouveau', readAt: null }, { ...LOFT, error: failed }, { ...LOFT, id: 'blocks', name: 'Blocages', readAt: null }]
       mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds } })
@@ -1212,7 +1214,7 @@ describe('Calendrier', () => {
     })
 
     it('has no notice when there are no feeds: with nothing to settle, it only has its row', async () => {
-      // Without feeds, there are no occupations, and no conflicts.
+      // Without feeds, there are no unavailabilities, and no conflicts.
       mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, feeds: [], availability: [], conflicts: [], undatedSessions: [] } })
       renderAt('/admin/calendrier')
       await loaded()
@@ -1305,11 +1307,11 @@ describe('Calendrier', () => {
       await loaded()
 
       fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))
-      // December 2, whose occupation November's calendar has.
+      // December 2, whose unavailability November's calendar has.
       expect(cellText('2026-12-02')).toBe('2+')
       expect(screen.getByRole('region', { name: 'À régler' })).toBeInTheDocument()
-      await december.answer({ ...EMPTY, occupations: [CLOSED], availability: AROUND_CLOSED })
-      expect(cellText('2026-12-02')).toBe("2+toute la journéeoccupation : Calendrier de l'équipe")
+      await december.answer({ ...EMPTY, unavailabilities: [CLOSED], availability: AROUND_CLOSED })
+      expect(cellText('2026-12-02')).toBe("2+toute la journéeindisponible : Calendrier de l'équipe")
     })
 
     it('shows only the last month asked for, whatever order the answers come in', async () => {
@@ -1322,7 +1324,7 @@ describe('Calendrier', () => {
       fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))
       fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))
       await waitFor(() => expect(requestsTo('GET', january)).toHaveLength(1))
-      await december.answer({ ...EMPTY, occupations: [CLOSED], availability: AROUND_CLOSED, undatedSessions: [] })
+      await december.answer({ ...EMPTY, unavailabilities: [CLOSED], availability: AROUND_CLOSED, undatedSessions: [] })
       expect(screen.getByRole('heading', { name: 'janvier 2027' })).toBeInTheDocument()
       // January's: December's answer came too late.
       expect(screen.getByRole('region', { name: 'À régler' })).toHaveTextContent('1 sans date')
@@ -1355,7 +1357,7 @@ describe('Calendrier', () => {
       await shown()
 
       expect(await screen.findByRole('alert')).toHaveTextContent("Le calendrier n'a pas pu être chargé : Internal server error")
-      expect(cellText('2026-11-26')).toBe("26+dispo jusqu'à 10 h10 h – 16 hoccupation : RÉPARATION, calendrier Calendrier de l'équipedispo dès 16 h")
+      expect(cellText('2026-11-26')).toBe("26+dispo jusqu'à 10 h10 h – 16 hindisponible : RÉPARATION, calendrier Calendrier de l'équipedispo dès 16 h")
       expect(screen.getByRole('region', { name: 'À régler' })).toBeInTheDocument()
     })
   })
@@ -1366,18 +1368,18 @@ describe("Calendrier's links to the admin's calendars", () => {
   const link = (calendar: string) => within(legend()).getByRole('link', { name: `s'abonner au calendrier des ${calendar}` })
   const webcal = (calendar: string) => `webcal://${location.host}/${calendar}.ics?token=${TOKEN}`
 
-  it('are in the legend, after "session", "occupation" and "disponible", read once whatever the view or the month', async () => {
+  it('are in the legend, after "session", "indisponible" and "disponible", read once whatever the view or the month', async () => {
     mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
     renderAt('/admin/calendrier')
 
     await waitFor(() => link('sessions'))
     expect(link('sessions')).toHaveAttribute('href', webcal('sessions'))
     expect(link('sessions')).toHaveAttribute('title', "s'abonner au calendrier des sessions")
-    expect(link('occupations')).toHaveAttribute('href', webcal('occupations'))
-    expect(link('occupations')).toHaveAttribute('title', "s'abonner au calendrier des occupations")
+    expect(link('indisponibilités')).toHaveAttribute('href', webcal('unavailabilities'))
+    expect(link('indisponibilités')).toHaveAttribute('title', "s'abonner au calendrier des indisponibilités")
     expect(link('disponibilités')).toHaveAttribute('href', webcal('availability'))
     expect(link('disponibilités')).toHaveAttribute('title', "s'abonner au calendrier des disponibilités")
-    // Only "session", "occupation" and "disponible" have one.
+    // Only "session", "indisponible" and "disponible" have one.
     expect(
       within(legend())
         .getAllByRole('listitem')
@@ -1391,7 +1393,7 @@ describe("Calendrier's links to the admin's calendars", () => {
     fireEvent.click(screen.getByRole('button', { name: 'liste' }))
     await waitFor(() => expect(requestsTo('GET', LIST)).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'mois' }))
-    expect(link('occupations')).toHaveAttribute('href', webcal('occupations'))
+    expect(link('indisponibilités')).toHaveAttribute('href', webcal('unavailabilities'))
     expect(requestsTo('GET', TOKEN_URL)).toHaveLength(1)
   })
 

@@ -1,8 +1,8 @@
 import { YEAR_DAYS, addDays, dayStart, quebecDay } from '../api/formats.js'
 import { after, sessionTitle } from '../sessions/fields.js'
 import type { SessionWithoutSets, SessionsStore } from '../sessions/store.js'
-import { takingThings } from './conflicts.js'
-import type { CalendarSession, OccupationThing, Period } from './conflicts.js'
+import { countedThings } from './conflicts.js'
+import type { CalendarSession, Period, UnavailabilityThing } from './conflicts.js'
 import type { CalendarEvent } from './events.js'
 import type { CalendarFeedsStore, StoredFeed } from './feeds.js'
 import type { FeedKind } from './fields.js'
@@ -25,7 +25,7 @@ type Sources = { feeds: CalendarFeedsStore; reads: CalendarReads; sessions: Pick
 // - `today`, in Québec, and `window`, the year ahead, from 00:00 on it;
 // - every feed, with what was read from it, if anything (see `CalendarReads.of`), taken once, so that its status and its
 //   events are from the same read, that of the feed as it is now, whose kind says what its events are;
-// - the occupations and the holds that those reads give, in the order of the feeds, then as they were read, which
+// - the unavailabilities and the holds that those reads give, in the order of the feeds, then as they were read, which
 //   ties keep (see `thingOrder` in conflicts.ts), the holds being null without a `holds` feed, when nothing is known to
 //   be protected or not;
 // - the sessions `forCalendar` gives: `given`, and every one the calendar counts, as it counts them (`counted`);
@@ -43,10 +43,10 @@ export async function calendarInputs({ feeds, reads, sessions }: Sources, { now,
   const withReads: { feed: StoredFeed; read: FeedRead | undefined }[] = listed.map((feed) => ({ feed, read: reads.of(feed) }))
   const eventsOf = <Item>(kind: FeedKind, item: (feedId: string, event: CalendarEvent) => Item) =>
     withReads.filter(({ feed }) => feed.kind === kind).flatMap(({ feed, read }) => (read?.events ?? []).map((event) => item(feed.id, event)))
-  const occupations: OccupationThing[] = eventsOf('occupations', (feedId, event) => ({ kind: 'occupation' as const, feedId, ...event }))
+  const unavailabilities: UnavailabilityThing[] = eventsOf('unavailabilities', (feedId, event) => ({ kind: 'unavailability' as const, feedId, ...event }))
   const holds = withReads.some(({ feed }) => feed.kind === 'holds') ? eventsOf('holds', (_feedId, event) => event) : null
   const counted = [...given, ...others].map(calendarSession)
-  const stretches = availableTime(holds ?? [], takingThings(counted, occupations), availableWindow)
+  const stretches = availableTime(holds ?? [], countedThings(counted, unavailabilities), availableWindow)
   const available = since === undefined ? stretches : stretches.filter(({ end }) => end > since)
-  return { today, window, withReads, occupations, holds, given, counted, available }
+  return { today, window, withReads, unavailabilities, holds, given, counted, available }
 }

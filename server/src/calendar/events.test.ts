@@ -137,7 +137,7 @@ describe('calendarEvents', () => {
       expect(one('DTSTART;VALUE=DATE:20261123', 'DURATION:P2D')).toEqual([['2026-11-23T05:00:00.000Z', '2026-11-25T05:00:00.000Z']])
     })
 
-    it('take the studio even when they say they are free', () => {
+    it('count even when they say they are free', () => {
       expect(one('DTSTART;VALUE=DATE:20261123', 'TRANSP:TRANSPARENT')).toHaveLength(1)
     })
 

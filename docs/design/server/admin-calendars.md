@@ -1,11 +1,11 @@
 # Admins' calendars
 
-Admins' calendars, which each admin subscribes to in their calendar app, so that it shows what takes the studio, and its
-available time:
+Admins' calendars, which each admin subscribes to in their calendar app, so that it shows the studio's sessions, its
+unavailabilities and its available time:
 
 - [`GET /sessions.ics`](#get-sessionsics): the sessions, announced or not (see [Sessions](sessions.md)).
-- [`GET /occupations.ics`](#get-occupationsics): the occupations, read from the `occupations` calendar feeds (see
-  [Calendar](calendar.md)).
+- [`GET /unavailabilities.ics`](#get-unavailabilitiesics): the unavailabilities, read from the `unavailabilities`
+  calendar feeds (see [Calendar](calendar.md)).
 - [`GET /availability.ics`](#get-availabilityics): the studio's available time (see
   [Availability, in Calendar](calendar.md#availability)).
 
@@ -18,7 +18,7 @@ the [MCP server](mcp.md), nor are the endpoints of the token, since their links 
 ## The token
 
 Each admin has one token, for all the calendars, which is in their links: `<site>/sessions.ics?token=<token>`,
-`<site>/occupations.ics?token=<token>` and `<site>/availability.ics?token=<token>`, where `<site>` is the site's
+`<site>/unavailabilities.ics?token=<token>` and `<site>/availability.ics?token=<token>`, where `<site>` is the site's
 address, e.g. `https://parking.radio`. Tokens are random, so they can't be guessed. Unlike the other tokens the server
 gives out, e.g. those of apps (see [OAuth](oauth.md#connections)), the server keeps the token itself, so that the admin
 pages can show the links again whenever the admin asks for them
@@ -52,18 +52,18 @@ charset=utf-8`. Every response, whether they succeed or fail, has `Cache-Control
 they're never kept, by browsers, calendar apps or what's between them and the server.
 
 A calendar has `VERSION:2.0`, a `PRODID`, and its name, in both `NAME` and `X-WR-CALNAME`: "Parking Radio · sessions",
-"Parking Radio · occupations" or "Parking Radio · disponibilités", with the server's environment after "Parking Radio"
-outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g. "Parking Radio (test) · sessions", so
-that admins tell their environments' calendars apart. It asks apps to read it again every 15 minutes
-(`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do, while others keep their
-own schedule, e.g. up to a day.
+"Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin pages' words, with the server's
+environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g.
+"Parking Radio (test) · sessions", so that admins tell their environments' calendars apart. It asks apps to read it
+again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do,
+while others keep their own schedule, e.g. up to a day.
 
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
 and `TRANSP:TRANSPARENT`, so that calendar apps don't show the admin as busy then: these calendars are about the studio,
 not the admin's own time. Times are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day
-occupations and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g. `20261115`,
-with the day after the last one as `DTEND`. Text values are escaped and folded as in
+unavailabilities and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g.
+`20261115`, with the day after the last one as `DTEND`. Text values are escaped and folded as in
 [`GET /calendar.ics`](events.md#get-calendarics).
 
 ## `GET /sessions.ics`
@@ -82,31 +82,32 @@ one is a `VEVENT` with:
 | `DESCRIPTION` | As in `/calendar.ics`: the names of its lineup (see [What's public, in Events](events.md#whats-public)), then its `effectiveDescription`, with "OPEN JAM" for a synth meetup without a lineup that isn't cancelled |
 | `URL` | Its page on the admin pages, `<site>/admin/sessions/<id>` |
 
-## `GET /occupations.ics`
+## `GET /unavailabilities.ics`
 
-The occupations, as the server has them from the last reads of the `occupations` calendar feeds (see
+The unavailabilities, as the server has them from the last reads of the `unavailabilities` calendar feeds (see
 [Reading the feeds, in Calendar](calendar.md#reading-the-feeds)): a feed whose last read failed still gives what it read
 before, as [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does, and nothing when no read of it
 succeeded. It has those that end after a year back (see [A year back, in Conventions](README.md#conventions)), among
 what reads keep, from a year before them to two years after them (see [Events, in Calendar](calendar.md#events)).
 
-Until every `occupations` feed has been read with the link it has, since the server started, whether that read
-succeeded or failed, it fails with 503, rather than give a calendar without the occupations of the feeds that haven't
-been read yet: calendar apps keep what they had, rather than remove those occupations after the server restarts, e.g.
-after each deploy, and add them back once they read it again, which can take a day. A feed whose link changed, e.g.
-through another server, waits likewise for its new link to be read. Without any `occupations` feed, it gives an empty
-calendar. `holds` feeds don't count: their holds aren't in it, and neither are their failed reads.
+Until every `unavailabilities` feed has been read with the link it has, since the server started, whether that read
+succeeded or failed, it fails with 503, rather than give a calendar without the unavailabilities of the feeds that
+haven't been read yet: calendar apps keep what they had, rather than remove those unavailabilities after the server
+restarts, e.g. after each deploy, and add them back once they read it again, which can take a day. A feed whose link
+changed, e.g. through another server, waits likewise for its new link to be read. Without any `unavailabilities` feed,
+it gives an empty calendar. `holds` feeds don't count: their holds aren't in it, and neither are their failed reads.
 
-Each occupation is a `VEVENT` with:
+Each unavailability is a `VEVENT` with:
 
 | Property | Value |
 |---|---|
-| `UID` | Made from what the occupation is: its feed's id, its start and end, whether it takes whole days, and its title, so that it's the same from one read to the next as long as its event doesn't change. Occupations that are the same in all of these (see [The calendar](calendar.md#the-calendar)) still have different `UID`s |
-| `DTSTART`, `DTEND` | Its `start` and `end`: dates for a whole-day occupation, which stays whole-day, and times otherwise |
+| `UID` | Made from what the unavailability is: its feed's id, its start and end, whether it takes whole days, and its title, so that it's the same from one read to the next as long as its event doesn't change. Unavailabilities that are the same in all of these (see [The calendar](calendar.md#the-calendar)) still have different `UID`s |
+| `DTSTART`, `DTEND` | Its `start` and `end`: dates for a whole-day unavailability, which stays whole-day, and times otherwise |
 | `SUMMARY` | What it is, as the admin pages name it: its title, then its feed's name in parentheses, e.g. `Réparation (Calendrier de l'équipe)`, or its feed's name alone when it has no title |
 
-`occupations` feeds whose last read failed are in it too, so that admins who only look at their calendar app find out
-that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in Québec, with:
+`unavailabilities` feeds whose last read failed are in it too, so that admins who only look at their calendar app find
+out that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in Québec,
+with:
 
 | Property | Value |
 |---|---|
@@ -123,12 +124,13 @@ The studio's available time (see [Availability, in Calendar](calendar.md#availab
 [The calendar, in Calendar](calendar.md#the-calendar)), worked out as
 [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does: a feed whose last read failed still counts
 with what it read before. It has one event per stretch, whole, e.g. across midnight or a year back, except the one going
-on at the end of the year ahead, which ends there. Its name and its stretches' `SUMMARY` are in French, unlike the rest
-of these calendars: « disponible » is what the admin pages call available time, so that admins recognize it.
+on at the end of the year ahead, which ends there. Its stretches' `SUMMARY`, `disponible`, is the only one the server
+writes in French: it's what the admin pages call available time, so that admins recognize it.
 
 Without any `holds` feed, there's no available time, and it gives an empty calendar right away. Otherwise, like
-[`GET /occupations.ics`](#get-occupationsics), it fails with 503 until every feed, of both kinds, has been read with the
-link it has since the server started, whether that read succeeded or failed, since available time comes from both.
+[`GET /unavailabilities.ics`](#get-unavailabilitiesics), it fails with 503 until every feed, of both kinds, has been
+read with the link it has since the server started, whether that read succeeded or failed, since available time comes
+from both.
 
 Each stretch is a `VEVENT` with:
 
@@ -140,9 +142,9 @@ Each stretch is a `VEVENT` with:
 | `URL` | Calendrier on the day it starts, in Québec, `<site>/admin/calendrier?day=<YYYY-MM-DD>` |
 
 While there's a `holds` feed, the feeds whose last read failed, of both kinds, are in it too, as in
-[`GET /occupations.ics`](#get-occupationsics), since its available time can then be wrong or out of date, but with
-`availability-feed-<id>@parking.radio` as their `UID`, so that each calendar has its own: an `occupations` feed whose
-last read failed shows in both calendars of an admin subscribed to both.
+[`GET /unavailabilities.ics`](#get-unavailabilitiesics), since its available time can then be wrong or out of date, but
+with `availability-feed-<id>@parking.radio` as their `UID`, so that each calendar has its own: an `unavailabilities`
+feed whose last read failed shows in both calendars of an admin subscribed to both.
 
 ## `GET /api/admin/ics-subscription-token` (admin)
 

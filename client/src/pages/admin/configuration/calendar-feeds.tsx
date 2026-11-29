@@ -6,7 +6,7 @@ import { useApi } from '../../../api/use-api'
 import { everyOne } from '../../../checks'
 import { FEED_KIND_LABELS, byWhom, dateTimeFormat } from '../describe'
 
-// The calendar feeds that the studio's occupations and holds are read from, in the configuration section (see
+// The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
 // docs/design/client/admin/configuration.md).
 
 type Feed = Schema<'CalendarFeed'>
@@ -15,7 +15,7 @@ type FeedFields = Pick<Feed, 'name' | 'kind' | 'link'>
 // What the form has, where no kind is picked at first when it adds a feed, so that it's always chosen.
 type FormFields = Omit<FeedFields, 'kind'> & { kind: FeedKind | null }
 // In the order the form offers them.
-const FEED_KINDS = everyOne<FeedKind>()(['occupations', 'holds'])
+const FEED_KINDS = everyOne<FeedKind>()(['unavailabilities', 'holds'])
 
 // The server's limit (see server/src/calendar/fields.ts), which decides. The link has none here, since a link that's
 // pasted would be cut short without a word: the server says when it's too long.
@@ -27,9 +27,10 @@ export function CalendarFeeds() {
   return (
     <>
       <p>
-        Ce qui occupe le studio en dehors des sessions est lu dans des calendriers externes, au format iCal, de type
-        «&nbsp;Occupations&nbsp;», chaque occupation sous le nom de son calendrier. Le temps protégé pour les sessions est
-        lu dans ceux de type «&nbsp;Plages protégées&nbsp;». Le serveur lit ces calendriers toutes les 15 minutes.
+        Les périodes où le studio n'est pas disponible pour des sessions sont lues dans des calendriers externes, au format
+        iCal, de type «&nbsp;Indisponibilités&nbsp;», chaque indisponibilité sous le nom de son calendrier. Le temps
+        protégé pour les sessions est lu dans ceux de type «&nbsp;Plages protégées&nbsp;». Le serveur lit ces
+        calendriers toutes les 15 minutes.
       </p>
       {loaded.kind === 'error' && (
         <p className="admin-error" role="alert">

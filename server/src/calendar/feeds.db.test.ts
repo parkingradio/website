@@ -12,7 +12,7 @@ import type { FeedKind } from './fields.js'
 let database: TestDatabase
 let store: CalendarFeedsStore
 
-const feed = (name: string, link: string, kind: FeedKind = 'occupations') => ({ name, kind, link, createdBy: 'admin@example.com' })
+const feed = (name: string, link: string, kind: FeedKind = 'unavailabilities') => ({ name, kind, link, createdBy: 'admin@example.com' })
 
 beforeAll(async () => {
   database = await testDatabase()
@@ -32,7 +32,7 @@ describe('calendarFeedsStore', () => {
     const first = await store.add(feed('First', 'https://example.com/1.ics'))
     const second = await store.add(feed('Second', 'https://example.com/2.ics', 'holds'))
     expect(await store.list()).toEqual([first, second])
-    expect(first).toMatchObject({ name: 'First', kind: 'occupations' })
+    expect(first).toMatchObject({ name: 'First', kind: 'unavailabilities' })
     expect(second).toMatchObject({ name: 'Second', kind: 'holds', link: 'https://example.com/2.ics', createdBy: 'admin@example.com' })
     expect(second).toMatchObject({ updatedBy: null, updatedAt: null })
     expect(await store.withLink('https://example.com/2.ics')).toEqual(second)
@@ -63,7 +63,7 @@ describe('calendarFeedsStore', () => {
     expect(renamed).toEqual({ ...added, name: 'Renamed', updatedBy: 'other@example.com', updatedAt: expect.any(Date) })
     expect(renamed!.updatedAt!.getTime()).toBeGreaterThanOrEqual(added.createdAt.getTime())
     const changed = await store.update(added.id, { link: 'https://example.com/2.ics' }, 'admin@example.com')
-    expect(changed).toMatchObject({ name: 'Renamed', kind: 'occupations', link: 'https://example.com/2.ics', updatedBy: 'admin@example.com' })
+    expect(changed).toMatchObject({ name: 'Renamed', kind: 'unavailabilities', link: 'https://example.com/2.ics', updatedBy: 'admin@example.com' })
     const kind = await store.update(added.id, { kind: 'holds' }, 'admin@example.com')
     expect(kind).toMatchObject({ name: 'Renamed', kind: 'holds', link: 'https://example.com/2.ics' })
     expect(await store.list()).toEqual([kind])
@@ -84,7 +84,7 @@ describe('calendarFeedsStore', () => {
     const insert = (kind: string | null) =>
       database.db.execute(sql`insert into calendar_feeds (name, kind, link, created_by) values ('Bad', ${kind}, 'https://example.com/bad.ics', 'admin@example.com')`)
     await expect(insert(null)).rejects.toMatchObject({ cause: { code: '23502' } })
-    await expect(insert('occupation')).rejects.toMatchObject({ cause: { constraint: 'calendar_feeds_kind' } })
+    await expect(insert('occupations')).rejects.toMatchObject({ cause: { constraint: 'calendar_feeds_kind' } })
     expect(await store.list()).toEqual([])
   })
 

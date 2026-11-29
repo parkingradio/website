@@ -4,9 +4,9 @@ import { addDays } from '../../../quebec-time'
 import { THING_KIND_LABELS, formatDay, sessionPerformers } from '../describe'
 import { LAST_DAY, isAvailable, monthOf } from './model'
 import type { CalendarDay, DayThing } from './model'
-import { OccupationCalendar, OccupationTitle, SessionTitle } from './things'
+import { SessionTitle, UnavailabilityCalendar, UnavailabilityTitle } from './things'
 
-// The month's grid, from Sunday to Saturday, with what takes each day, and its available time (see "The month" in
+// The month's grid, from Sunday to Saturday, with what's on each day, and its available time (see "The month" in
 // docs/design/client/admin/calendrier.md).
 
 const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
@@ -170,21 +170,21 @@ function DayCell({ id, entries }: { id: string; entries: CalendarDay }) {
 // when one of its conflicts is on that day.
 function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThing: DayThing }) {
   const classes = [`calendar-${thing.kind}`, thing.kind === 'session' && `admin-status-${thing.status}`, conflicts.length > 0 && 'calendar-conflict', toDayEnd && 'calendar-to-day-end']
-  // A session's performers, which screen readers read after ", avec", or an occupation's calendar, after its title.
+  // A session's performers, which screen readers read after ", avec", or an unavailability's calendar, after its title.
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   const detail = performers ? (
     <>
       <span className="visually-hidden">, avec</span> {performers}
     </>
   ) : (
-    thing.kind === 'occupation' && thing.title !== null && <OccupationCalendar calendar={thing.calendar} />
+    thing.kind === 'unavailability' && thing.title !== null && <UnavailabilityCalendar calendar={thing.calendar} />
   )
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <span className="calendar-part">{part}</span>
       <span className="calendar-title">
         <span className="visually-hidden">{THING_KIND_LABELS[thing.kind]}&nbsp;: </span>
-        {thing.kind === 'session' ? <SessionTitle id={thing.id} title={thing.title} status={thing.status} inMonth /> : <OccupationTitle title={thing.title} calendar={thing.calendar} />}
+        {thing.kind === 'session' ? <SessionTitle id={thing.id} title={thing.title} status={thing.status} inMonth /> : <UnavailabilityTitle title={thing.title} calendar={thing.calendar} />}
       </span>
       {detail && <span className="calendar-detail">{detail}</span>}
       {conflicts.length > 0 && <span className="calendar-conflict-tag">conflit</span>}

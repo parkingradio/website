@@ -8,7 +8,7 @@ import { eventVevent } from '../events/calendar.js'
 import { event } from '../events/routes.js'
 import type { StoredSession } from '../sessions/store.js'
 
-// Admins' calendars, of the sessions, the occupations and the available time, in iCalendar (see
+// Admins' calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
 // docs/design/server/admin-calendars.md).
 
 // How often subscribers are asked to read them again: as often as the server reads the calendar feeds.
@@ -75,14 +75,15 @@ function refreshError({ feed, read }: FeedWithRead, { uid, siteOrigin, now }: { 
   ]
 }
 
-// The calendar of the occupations of `feeds`, as they were read, and of the feeds whose last read failed, in the order of
-// `feeds`.
-export function occupationsCalendar(feeds: FeedWithRead[], { siteOrigin, environment, now }: CalendarOptions): string {
+// The calendar of the unavailabilities of `feeds`, as they were read, and of the feeds whose last read failed, in the
+// order of `feeds`.
+export function unavailabilitiesCalendar(feeds: FeedWithRead[], { siteOrigin, environment, now }: CalendarOptions): string {
   const stamp = `DTSTAMP:${dateTime(now)}`
-  // How many occupations had each UID made from what they are, so that those that are the same have UIDs of their own.
+  // How many unavailabilities had each UID made from what they are, so that those that are the same have UIDs of their
+  // own.
   const seen = new Map<string, number>()
 
-  const occupations = feeds.flatMap(({ feed, read }) =>
+  const unavailabilities = feeds.flatMap(({ feed, read }) =>
     read.events.map(({ start, end, wholeDay, title }) => {
       const made = createHash('sha256')
         .update(JSON.stringify([feed.id, start.toISOString(), end.toISOString(), wholeDay, title]))
@@ -92,7 +93,7 @@ export function occupationsCalendar(feeds: FeedWithRead[], { siteOrigin, environ
       seen.set(made, count)
       return [
         'BEGIN:VEVENT',
-        `UID:occupation-${made}${count === 1 ? '' : `-${count}`}@parking.radio`,
+        `UID:unavailability-${made}${count === 1 ? '' : `-${count}`}@parking.radio`,
         stamp,
         time('DTSTART', start, wholeDay),
         time('DTEND', end, wholeDay),
@@ -104,7 +105,7 @@ export function occupationsCalendar(feeds: FeedWithRead[], { siteOrigin, environ
   )
 
   const refreshErrors = feeds.filter(failed).map((feed) => refreshError(feed, { uid: `feed-${feed.feed.id}@parking.radio`, siteOrigin, now }))
-  return calendar({ name: calendarName('occupations', environment), refreshInterval: REFRESH_INTERVAL, components: [...occupations, ...refreshErrors] })
+  return calendar({ name: calendarName('indisponibilités', environment), refreshInterval: REFRESH_INTERVAL, components: [...unavailabilities, ...refreshErrors] })
 }
 
 // The calendar of the available time `stretches`, by start, which don't overlap, and of the feeds whose last read failed,

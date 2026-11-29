@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ICAL from 'ical.js'
 import type { StoredSession } from '../sessions/store.js'
 import { storedSession as session, storedSet as set } from '../sessions/test-rows.js'
-import { availabilityCalendar, occupationsCalendar, sessionsCalendar } from './calendars.js'
+import { availabilityCalendar, unavailabilitiesCalendar, sessionsCalendar } from './calendars.js'
 import type { CalendarOptions, FeedWithRead } from './calendars.js'
 
 // Admins' calendars, as iCalendar (see docs/design/server/admin-calendars.md). An iCalendar parser, ical.js, reads
@@ -76,8 +76,8 @@ describe('sessionsCalendar', () => {
 const feed = (fields: Partial<FeedWithRead['feed']> = {}) => ({ id: 'feed-1', name: 'Séjours', ...fields })
 const read = (fields: Partial<FeedWithRead['read']> = {}): FeedWithRead['read'] => ({ events: [], readAt: new Date('2026-11-19T15:00:00Z'), error: null, ...fields })
 
-// An occupation, from `start` to `end`.
-const occupation = (start: string, end: string, fields: { wholeDay?: boolean; title?: string } = {}) => ({
+// An unavailability, from `start` to `end`.
+const unavailability = (start: string, end: string, fields: { wholeDay?: boolean; title?: string } = {}) => ({
   start: new Date(start),
   end: new Date(end),
   wholeDay: false,
@@ -85,18 +85,18 @@ const occupation = (start: string, end: string, fields: { wholeDay?: boolean; ti
   ...fields,
 })
 
-describe('occupationsCalendar', () => {
-  it('is named after the occupations, and the environment outside production, and asks to be read again every 15 minutes', () => {
-    const body = occupationsCalendar([], OPTIONS)
-    expect(calendarName(body)).toBe('Parking Radio · occupations')
+describe('unavailabilitiesCalendar', () => {
+  it('is named after the unavailabilities, and the environment outside production, and asks to be read again every 15 minutes', () => {
+    const body = unavailabilitiesCalendar([], OPTIONS)
+    expect(calendarName(body)).toBe('Parking Radio · indisponibilités')
     expect(body).toContain('\r\nREFRESH-INTERVAL;VALUE=DURATION:PT15M\r\n')
     expect(vevents(body)).toEqual([])
-    expect(calendarName(occupationsCalendar([], { ...OPTIONS, environment: 'development' }))).toBe('Parking Radio (development) · occupations')
+    expect(calendarName(unavailabilitiesCalendar([], { ...OPTIONS, environment: 'development' }))).toBe('Parking Radio (development) · indisponibilités')
   })
 
-  it('names each occupation by its title, then its calendar, or by its calendar alone, its times in UTC', () => {
-    const events = [occupation('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z', { title: 'Réparation' }), occupation('2026-11-21T14:00:00Z', '2026-11-21T16:00:00Z')]
-    const [titled, untitled] = vevents(occupationsCalendar([{ feed: feed({ name: "Calendrier de l'équipe" }), read: read({ events }) }], OPTIONS))
+  it('names each unavailability by its title, then its calendar, or by its calendar alone, its times in UTC', () => {
+    const events = [unavailability('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z', { title: 'Réparation' }), unavailability('2026-11-21T14:00:00Z', '2026-11-21T16:00:00Z')]
+    const [titled, untitled] = vevents(unavailabilitiesCalendar([{ feed: feed({ name: "Calendrier de l'équipe" }), read: read({ events }) }], OPTIONS))
     expect(titled.value('summary')).toBe("Réparation (Calendrier de l'équipe)")
     expect(untitled.value('summary')).toBe("Calendrier de l'équipe")
     expect(titled.vevent.getFirstProperty('dtstart')!.toICALString()).toBe('DTSTART:20261120T140000Z')
@@ -107,23 +107,23 @@ describe('occupationsCalendar', () => {
     expect(titled.value('url')).toBeNull()
   })
 
-  it('keeps whole-day occupations whole-day, by their days in Québec, even when the clocks change', () => {
+  it('keeps whole-day unavailabilities whole-day, by their days in Québec, even when the clocks change', () => {
     // From Saturday, October 31st, to Monday, November 2nd, 2026, excluded, over the night the clocks go back.
-    const events = [occupation('2026-10-31T04:00:00Z', '2026-11-02T05:00:00Z', { wholeDay: true })]
-    const body = occupationsCalendar([{ feed: feed(), read: read({ events }) }], OPTIONS)
+    const events = [unavailability('2026-10-31T04:00:00Z', '2026-11-02T05:00:00Z', { wholeDay: true })]
+    const body = unavailabilitiesCalendar([{ feed: feed(), read: read({ events }) }], OPTIONS)
     expect(body).toContain('\r\nDTSTART;VALUE=DATE:20261031\r\nDTEND;VALUE=DATE:20261102\r\n')
     const [{ time }] = vevents(body)
     expect(time('dtstart').isDate).toBe(true)
     expect(time('dtstart').toString()).toBe('2026-10-31')
   })
 
-  it('gives occupations UIDs made from what they are, the same from one read to the next, and different for those that are the same', () => {
-    const uids = (events: ReturnType<typeof occupation>[], fields: Partial<FeedWithRead['feed']> = {}) =>
-      vevents(occupationsCalendar([{ feed: feed(fields), read: read({ events }) }], OPTIONS)).map(({ value }) => value('uid') as string)
-    const stay = occupation('2026-11-20T14:00:00Z', '2026-11-22T16:00:00Z', { title: 'Séjour' })
-    const repair = occupation('2026-11-25T14:00:00Z', '2026-11-25T16:00:00Z', { title: 'Réparation' })
+  it('gives unavailabilities UIDs made from what they are, the same from one read to the next, and different for those that are the same', () => {
+    const uids = (events: ReturnType<typeof unavailability>[], fields: Partial<FeedWithRead['feed']> = {}) =>
+      vevents(unavailabilitiesCalendar([{ feed: feed(fields), read: read({ events }) }], OPTIONS)).map(({ value }) => value('uid') as string)
+    const stay = unavailability('2026-11-20T14:00:00Z', '2026-11-22T16:00:00Z', { title: 'Séjour' })
+    const repair = unavailability('2026-11-25T14:00:00Z', '2026-11-25T16:00:00Z', { title: 'Réparation' })
     const [first, second] = uids([stay, repair])
-    expect(first).toMatch(/^occupation-[0-9a-f]{32}@parking\.radio$/)
+    expect(first).toMatch(/^unavailability-[0-9a-f]{32}@parking\.radio$/)
     expect(second).not.toBe(first)
     // Read again, in another order, or with the feed renamed: the same.
     expect(uids([repair, stay])).toEqual([second, first])
@@ -141,12 +141,12 @@ describe('occupationsCalendar', () => {
   })
 
   it("gives what a feed read before its last read failed, and a whole-day event on today about the feed, whose UID is the feed's", () => {
-    const events = [occupation('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z', { title: 'Réparation' })]
+    const events = [unavailability('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z', { title: 'Réparation' })]
     const failed = { feed: feed({ id: 'feed-2', name: 'Airbnb' }), read: read({ events, error: 'The link answered with an error (404)' }) }
     const never = { feed: feed({ id: 'feed-3', name: 'Équipe' }), read: read({ readAt: null, error: "The link's server can't be reached" }) }
     // NOW is November 19th in Québec, at 10:30.
-    const [occupationOf, failedEvent, neverEvent] = vevents(occupationsCalendar([{ feed: feed(), read: read() }, failed, never], OPTIONS))
-    expect(occupationOf.value('summary')).toBe('Réparation (Airbnb)')
+    const [unavailabilityOf, failedEvent, neverEvent] = vevents(unavailabilitiesCalendar([{ feed: feed(), read: read() }, failed, never], OPTIONS))
+    expect(unavailabilityOf.value('summary')).toBe('Réparation (Airbnb)')
 
     expect(failedEvent.value('uid')).toBe('feed-feed-2@parking.radio')
     expect(failedEvent.value('summary')).toBe('[REFRESH ERROR] Airbnb')
@@ -167,7 +167,7 @@ describe('occupationsCalendar', () => {
 
   it("puts the event about a feed whose last read failed on today in Québec, even when it's already tomorrow in UTC", () => {
     const failed = { feed: feed(), read: read({ error: 'Failed' }) }
-    const [event] = vevents(occupationsCalendar([failed], { ...OPTIONS, now: new Date('2026-11-20T03:00:00Z') }))
+    const [event] = vevents(unavailabilitiesCalendar([failed], { ...OPTIONS, now: new Date('2026-11-20T03:00:00Z') }))
     expect(event.time('dtstart').toString()).toBe('2026-11-19')
   })
 })

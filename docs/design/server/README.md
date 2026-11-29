@@ -3,15 +3,16 @@
 The server provides the API under `/api`, which this directory specifies, and the [MCP server](mcp.md) at `/mcp`, which
 apps connect to through [OAuth](oauth.md), the calendar feed of the public events at
 [`/calendar.ics`](events.md#get-calendarics), the admins' calendars at [`/sessions.ics`](admin-calendars.md),
-[`/occupations.ics`](admin-calendars.md) and [`/availability.ics`](admin-calendars.md), and serves the client app.
+[`/unavailabilities.ics`](admin-calendars.md) and [`/availability.ics`](admin-calendars.md), and serves the client
+app.
 
 ## Conventions
 
 - **JSON.** Requests with a body send JSON (`Content-Type: application/json`), unless said otherwise, and every response
   is JSON, except for photos, flyers, the calendar feed of the events
   ([`GET /calendar.ics`](events.md#get-calendarics)), and the admins' calendars
-  ([`GET /sessions.ics`, `GET /occupations.ics` and `GET /availability.ics`](admin-calendars.md)). A body of a type
-  the endpoint doesn't take fails with a 4xx, and the server refuses bodies other than `multipart/form-data` that are
+  ([`GET /sessions.ics`, `GET /unavailabilities.ics` and `GET /availability.ics`](admin-calendars.md)). A body of a
+  type the endpoint doesn't take fails with a 4xx, and the server refuses bodies other than `multipart/form-data` that are
   larger than any endpoint needs, with a 413. One exception: in production, nginx itself refuses requests whose body is
   over 52 MB, with a 413 that isn't JSON: that's room for a collective's application with 5 photos.
 - **Times.** Parking Radio is in Québec City, so times are in Québec time, the `America/Toronto` time zone, with
@@ -113,13 +114,13 @@ Requests and responses are described field by field. A field whose type says "or
 ## Serving the client
 
 The server serves the client's build: its files as they are, and the app, with a 200 status, for any other `GET` or
-`HEAD` request, except for the server's own paths: `/healthz`, `/calendar.ics`, `/sessions.ics`, `/occupations.ics`,
-`/availability.ics`, and those under `/api`, `/mcp`, `/.well-known`, where the metadata documents of [OAuth](oauth.md)
-are, and `/assets`, where the build's files are. The app then shows the page for that path. This includes paths that
-aren't one of the app's pages (a "soft 404", see [Page introuvable](../client/not-found.md)), since the server doesn't
-know which pages the app has. Other requests for paths that don't exist, whatever their body, and paths that don't exist
-under `/assets` and `/.well-known`, e.g. `/.well-known/openid-configuration`, get a 404 error (see
-[Conventions](#conventions)).
+`HEAD` request, except for the server's own paths: `/healthz`, `/calendar.ics`, `/sessions.ics`,
+`/unavailabilities.ics`, `/availability.ics`, and those under `/api`, `/mcp`, `/.well-known`, where the metadata
+documents of [OAuth](oauth.md) are, and `/assets`, where the build's files are. The app then shows the page for that
+path. This includes paths that aren't one of the app's pages (a "soft 404", see
+[Page introuvable](../client/not-found.md)), since the server doesn't know which pages the app has. Other requests for
+paths that don't exist, whatever their body, and paths that don't exist under `/assets` and `/.well-known`, e.g.
+`/.well-known/openid-configuration`, get a 404 error (see [Conventions](#conventions)).
 
 Other sites can't show the app in a frame (`X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors
 'none'`), so that they can't trick admins into clicking its buttons, e.g. to allow an app (see
@@ -248,14 +249,14 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 | [`GET /sessions.ics`](admin-calendars.md#get-sessionsics) | token | An admin's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
-| [`GET /occupations.ics`](admin-calendars.md#get-occupationsics) | token | An admin's calendar of the occupations, from a year back, in iCalendar, once every calendar feed of occupations has been read, and of those whose last read failed |
+| [`GET /unavailabilities.ics`](admin-calendars.md#get-unavailabilitiesics) | token | An admin's calendar of the unavailabilities, from a year back, in iCalendar, once every calendar feed of unavailabilities has been read, and of those whose last read failed |
 | [`GET /availability.ics`](admin-calendars.md#get-availabilityics) | token | An admin's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
 | [`GET /api/admin/ics-subscription-token`](admin-calendars.md#get-apiadminics-subscription-token-admin) | admin | The token of the links of the admin's calendars |
 | [`POST /api/admin/ics-subscription-token`](admin-calendars.md#post-apiadminics-subscription-token-admin) | admin | Replacing that token, which makes the previous links stop working |
-| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | What takes the studio over a range of days, sessions and occupations, its available time, and the feeds that occupations and holds are read from, with their status, and, whatever the range, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date |
-| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds-admin) | admin | The calendar feeds that the studio's occupations and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
+| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date |
+| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds-admin) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
 | [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh-admin) | admin | Reading every calendar feed now, and the feeds once each read has ended |
-| [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds-admin) | admin | Adding a calendar feed of occupations or holds, once its link gives a calendar |
+| [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds-admin) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
 | [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid-admin) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
 | [`DELETE /api/admin/calendar/feeds/:id`](calendar.md#delete-apiadmincalendarfeedsid-admin) | admin | Removing a calendar feed, and forgetting what was read from it |
 | [`POST /api/admin/sessions/:id/ra-publication`](ra-publication.md#post-apiadminsessionsidra-publication-admin) | admin | A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour |

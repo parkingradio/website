@@ -13,18 +13,18 @@ export type Conflict = Calendar['conflicts'][number]
 export type ConflictThing = Conflict['things'][number]
 export type Feed = Calendar['feeds'][number]
 
-// An occupation as the page names it: its title, or null when it has none, and its feed's name, `calendar`, which stands
-// in for its title then (see "What's shown" in docs/design/client/admin/calendrier.md).
-export type OccupationName = { title: string | null; calendar: string }
+// An unavailability as the page names it: its title, or null when it has none, and its feed's name, `calendar`, which
+// stands in for its title then (see "What's shown" in docs/design/client/admin/calendrier.md).
+export type UnavailabilityName = { title: string | null; calendar: string }
 
-// Something that takes the studio, as the page shows it: a session, with a start, and whether it's one of the sessions
-// outside protected time, or an occupation.
+// Something on the studio's calendar, as the page shows it: a session, with a start, and whether it's one of the
+// sessions outside protected time, or an unavailability.
 export type Thing =
   | ({ kind: 'session' } & Omit<Session, 'start' | 'end'> & { start: string; end: string; unprotected: boolean })
-  | ({ kind: 'occupation'; start: string; end: string } & OccupationName)
+  | ({ kind: 'unavailability'; start: string; end: string } & UnavailabilityName)
 
-// What the page names a conflict's thing by: a session, by its title, or an occupation.
-export type NamedThing = { kind: 'session'; id: string; title: string; status: Session['status'] } | ({ kind: 'occupation' } & OccupationName)
+// What the page names a conflict's thing by: a session, by its title, or an unavailability.
+export type NamedThing = { kind: 'session'; id: string; title: string; status: Session['status'] } | ({ kind: 'unavailability' } & UnavailabilityName)
 
 // The days the server takes (see docs/design/server/calendar.md).
 const FIRST_DAY = '2000-01-01'
@@ -158,42 +158,42 @@ export function startDay({ start }: Times, near: string): string {
   return dayOf(Date.parse(start)).slice(0, 4) === near.slice(0, 4) ? formatQuebecDayInYear(start) : formatQuebecDay(start)
 }
 
-// A thing's name alone, without its calendar's: a session's title, or an occupation's, or its calendar's name when it
-// has none.
+// A thing's name alone, without its calendar's: a session's title, or an unavailability's, or its calendar's name when
+// it has none.
 export const nameOf = (thing: NamedThing) => (thing.kind === 'session' ? thing.title : (thing.title ?? thing.calendar))
 
 // A stretch of available time on a day: the part of the day it is, "toute la journée", or e.g. "jusqu'à 15 h",
 // "dès 11 h" or "11 h – 15 h", whether it's the whole day, and whether it lasts until the end of the day.
 export type AvailableStretch = { part: string; wholeDay: boolean; toDayEnd: boolean }
 
-// What tells things apart, the way the server does: a session by its id, and an occupation by all it's given with (see
-// "The calendar" in docs/design/server/calendar.md).
+// What tells things apart, the way the server does: a session by its id, and an unavailability by all it's given with
+// (see "The calendar" in docs/design/server/calendar.md).
 export function thingKey(thing: ConflictThing): string {
   if (thing.kind === 'session') return `session ${thing.id}`
   return JSON.stringify([thing.feedId, Date.parse(thing.start), Date.parse(thing.end), thing.wholeDay, thing.title])
 }
 
-// An occupation's name, with its feed's name from `feeds`, which has it, as the server's calendar has every occupation's
-// feed.
-function occupationName({ feedId, title }: Schema<'CalendarOccupation'>, feeds: Feed[]): OccupationName {
+// An unavailability's name, with its feed's name from `feeds`, which has it, as the server's calendar has every
+// unavailability's feed.
+function unavailabilityName({ feedId, title }: Schema<'CalendarUnavailability'>, feeds: Feed[]): UnavailabilityName {
   return { title: title || null, calendar: feeds.find(({ id }) => id === feedId)!.name }
 }
 
 // A conflict's thing, as the page names it.
 export function namedThing(thing: ConflictThing, feeds: Feed[]): NamedThing {
   if (thing.kind === 'session') return { kind: 'session', id: thing.id, title: thing.title, status: thing.status }
-  return { kind: 'occupation', ...occupationName(thing, feeds) }
+  return { kind: 'unavailability', ...unavailabilityName(thing, feeds) }
 }
 
-// The other thing of a conflict, within a sentence, e.g. "la session HAUTE RIVE TAKEOVER", "l'occupation RÉPARATION
-// (Équipe)" or "l'occupation Séjours".
+// The other thing of a conflict, within a sentence, e.g. "la session HAUTE RIVE TAKEOVER", "l'indisponibilité
+// RÉPARATION (Équipe)" or "l'indisponibilité Séjours".
 export function inSentence(thing: NamedThing): string {
   if (thing.kind === 'session') return `la session ${thing.title}`
-  return thing.title === null ? `l'occupation ${thing.calendar}` : `l'occupation ${thing.title} (${thing.calendar})`
+  return thing.title === null ? `l'indisponibilité ${thing.calendar}` : `l'indisponibilité ${thing.title} (${thing.calendar})`
 }
 
-// Every thing of the calendar, sessions and occupations, with their keys.
-function thingsOf({ sessions, occupations, feeds, unprotectedSessions }: Calendar): { key: string; thing: Thing }[] {
+// Every thing of the calendar, sessions and unavailabilities, with their keys.
+function thingsOf({ sessions, unavailabilities, feeds, unprotectedSessions }: Calendar): { key: string; thing: Thing }[] {
   const unprotected = new Set(unprotectedSessions.map(({ id }) => id))
   return [
     ...sessions.flatMap(({ start, end, ...session }) => {
@@ -201,41 +201,36 @@ function thingsOf({ sessions, occupations, feeds, unprotectedSessions }: Calenda
       const thing = { kind: 'session' as const, ...session, start, end, unprotected: unprotected.has(session.id) }
       return [{ key: thingKey(thing), thing }]
     }),
-    ...occupations.map((occupation) => {
-      const { start, end } = occupation
-      return { key: thingKey({ kind: 'occupation', ...occupation }), thing: { kind: 'occupation' as const, start, end, ...occupationName(occupation, feeds) } }
+    ...unavailabilities.map((unavailability) => {
+      const { start, end } = unavailability
+      return { key: thingKey({ kind: 'unavailability', ...unavailability }), thing: { kind: 'unavailability' as const, start, end, ...unavailabilityName(unavailability, feeds) } }
     }),
   ]
 }
 
-// One of a thing's conflicts, with its other thing, as the page names it, or the thing itself, when it's in conflict with
-// another that's the same as it.
+// One of a thing's conflicts, with its other thing, as the page names it.
 export type ThingConflict = { conflict: Conflict; other: NamedThing }
 
 // A thing, with every one of its conflicts.
 export type ThingWithConflicts = { thing: Thing; conflicts: ThingConflict[] }
 
 // Every thing of the calendar, by start, then end, with every one of its conflicts, as the server gives them, but each
-// other thing once, even when it's in conflict with two things that are the same as this one.
+// other thing once, even when a session is in conflict with two unavailabilities that are the same.
 export function thingsWithConflicts(calendar: Calendar): ThingWithConflicts[] {
-  // Each thing's conflicts, by its key, with their two things' keys and names.
-  const conflicts = new Map<string, { conflict: Conflict; things: { key: string; named: NamedThing }[] }[]>()
+  // Each thing's conflicts, by its key, each other thing once, by its key: the conflicts with things that are the same
+  // are the same, so the first one stands for them.
+  const conflicts = new Map<string, Map<string, ThingConflict>>()
   for (const conflict of calendar.conflicts) {
-    const keyed = { conflict, things: conflict.things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, calendar.feeds) })) }
-    for (const { key } of keyed.things) conflicts.set(key, [...(conflicts.get(key) ?? []), keyed])
+    const [first, second] = conflict.things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, calendar.feeds) }))
+    for (const [one, other] of [[first, second], [second, first]]) {
+      const others = conflicts.get(one.key) ?? new Map<string, ThingConflict>()
+      if (!others.has(other.key)) others.set(other.key, { conflict, other: other.named })
+      conflicts.set(one.key, others)
+    }
   }
   return thingsOf(calendar)
     .sort(({ thing: a }, { thing: b }) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end))
-    .map(({ key, thing }) => {
-      const others = new Map<string, ThingConflict>()
-      for (const { conflict, things } of conflicts.get(key) ?? []) {
-        // The other thing, or this one, in conflict with another that's the same. The conflicts with things that are the
-        // same are the same, so the first one stands for them.
-        const other = things.find((other) => other.key !== key) ?? things[0]
-        if (!others.has(other.key)) others.set(other.key, { conflict, other: other.named })
-      }
-      return { thing, conflicts: [...others.values()] }
-    })
+    .map(({ key, thing }) => ({ thing, conflicts: [...(conflicts.get(key)?.values() ?? [])] }))
 }
 
 // A thing on a day: its part of the day, its conflicts whose overlap takes some of the day, and whether it lasts until the

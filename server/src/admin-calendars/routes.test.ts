@@ -11,8 +11,8 @@ import { adminCalendarsRoutes } from './routes.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
-// occupations is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against a real
-// database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
+// unavailabilities is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against
+// a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)
 
@@ -26,7 +26,7 @@ const store = {
 const FEEDS: StoredFeed[] = ['Séjours', 'Airbnb'].map((name, index) => ({
   id: `feed-${index}`,
   name,
-  kind: 'occupations',
+  kind: 'unavailabilities',
   link: `https://calendar.example/${name}.ics`,
   createdBy: 'admin@example.com',
   createdAt: new Date('2026-10-01T12:00:00Z'),
@@ -80,7 +80,7 @@ async function buildApp() {
   return app
 }
 
-const PATHS = ['/sessions.ics', '/occupations.ics', '/availability.ics']
+const PATHS = ['/sessions.ics', '/unavailabilities.ics', '/availability.ics']
 
 // An event read from a feed.
 const span = (start: string, end: string, { title = '', wholeDay = false } = {}) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
@@ -148,20 +148,20 @@ describe('GET /sessions.ics', () => {
   })
 })
 
-describe('GET /occupations.ics', () => {
-  const get = async () => (await buildApp()).inject({ method: 'GET', url: `/occupations.ics?token=${TOKEN}` })
-  const occupation = { start: new Date('2026-11-20T14:00:00Z'), end: new Date('2026-11-20T16:00:00Z'), wholeDay: false, title: 'Réparation' }
+describe('GET /unavailabilities.ics', () => {
+  const get = async () => (await buildApp()).inject({ method: 'GET', url: `/unavailabilities.ics?token=${TOKEN}` })
+  const unavailability = { start: new Date('2026-11-20T14:00:00Z'), end: new Date('2026-11-20T16:00:00Z'), wholeDay: false, title: 'Réparation' }
 
-  it('fails with 503 until a read of every `occupations` feed, with the link it has, has ended since the server started', async () => {
-    read.set('feed-0', { events: [occupation], readAt: new Date(), error: null })
+  it('fails with 503 until a read of every `unavailabilities` feed, with the link it has, has ended since the server started', async () => {
+    read.set('feed-0', { events: [unavailability], readAt: new Date(), error: null })
     const response = await get()
     expect(response.statusCode).toBe(503)
     expect(response.headers['cache-control']).toBe('no-store')
-    expect(response.json()).toEqual({ ok: false, error: "The calendar feeds of occupations haven't all been read yet, with their links, since the server started" })
+    expect(response.json()).toEqual({ ok: false, error: "The calendar feeds of unavailabilities haven't all been read yet, with their links, since the server started" })
   })
 
-  it('gives the occupations once every feed has been read, even when a read failed, with an event about that feed', async () => {
-    read.set('feed-0', { events: [occupation], readAt: new Date(), error: null })
+  it('gives the unavailabilities once every feed has been read, even when a read failed, with an event about that feed', async () => {
+    read.set('feed-0', { events: [unavailability], readAt: new Date(), error: null })
     read.set('feed-1', { events: [], readAt: null, error: "The link's server can't be reached" })
     const response = await get()
     expect(response.statusCode).toBe(200)
@@ -170,15 +170,15 @@ describe('GET /occupations.ics', () => {
     expect(response.body).not.toContain('calendar.example')
   })
 
-  it("leaves out the `holds` feeds, whose holds aren't occupations, and which it doesn't wait for, even when they fail", async () => {
+  it("leaves out the `holds` feeds, whose holds aren't unavailabilities, and which it doesn't wait for, even when they fail", async () => {
     const loft: StoredFeed = { ...FEEDS[0], id: 'feed-loft', name: 'Loft', kind: 'holds', link: 'https://calendar.example/loft.ics' }
     feeds.list.mockResolvedValue([...FEEDS, loft])
-    read.set('feed-0', { events: [occupation], readAt: new Date(), error: null })
+    read.set('feed-0', { events: [unavailability], readAt: new Date(), error: null })
     read.set('feed-1', { events: [], readAt: new Date(), error: null })
     // Not read yet: no 503.
     let response = await get()
     expect(response.statusCode).toBe(200)
-    read.set('feed-loft', { events: [{ ...occupation, title: 'Gardé' }], readAt: null, error: "The link's server can't be reached" })
+    read.set('feed-loft', { events: [{ ...unavailability, title: 'Gardé' }], readAt: null, error: "The link's server can't be reached" })
     response = await get()
     expect(response.statusCode).toBe(200)
     expect(response.body).toContain('SUMMARY:Réparation (Séjours)\r\n')
@@ -186,22 +186,22 @@ describe('GET /occupations.ics', () => {
     expect(response.body).not.toContain('Loft')
   })
 
-  it('counts a feed whose kind changed to `occupations` with what was read from it, and waits for it when it was not read', async () => {
+  it('counts a feed whose kind changed to `unavailabilities` with what was read from it, and waits for it when it was not read', async () => {
     const changed = (kind: StoredFeed['kind']) => FEEDS.map((feed, index) => (index === 1 ? { ...feed, kind } : feed))
-    read.set('feed-0', { events: [occupation], readAt: new Date(), error: null })
-    // A `holds` feed that hasn't been read doesn't count, until it's an `occupations` feed.
+    read.set('feed-0', { events: [unavailability], readAt: new Date(), error: null })
+    // A `holds` feed that hasn't been read doesn't count, until it's an `unavailabilities` feed.
     feeds.list.mockResolvedValue(changed('holds'))
     expect((await get()).statusCode).toBe(200)
-    feeds.list.mockResolvedValue(changed('occupations'))
+    feeds.list.mockResolvedValue(changed('unavailabilities'))
     expect((await get()).statusCode).toBe(503)
-    // Read as a `holds` feed, what was read counts as occupations.
-    read.set('feed-1', { events: [{ ...occupation, title: 'Gardé' }], readAt: new Date(), error: null })
+    // Read as a `holds` feed, what was read counts as unavailabilities.
+    read.set('feed-1', { events: [{ ...unavailability, title: 'Gardé' }], readAt: new Date(), error: null })
     const response = await get()
     expect(response.statusCode).toBe(200)
     expect(response.body).toContain('SUMMARY:Gardé (Airbnb)\r\n')
   })
 
-  it('only has the occupations that end after a year back, whole, as far ahead as reads keep them', async () => {
+  it('only has the unavailabilities that end after a year back, whole, as far ahead as reads keep them', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     // Thursday, November 19th, 2026, at 10:30 in Québec: a year back is 00:00 on November 19th, 2025.
     vi.setSystemTime(new Date('2026-11-19T15:30:00Z'))
@@ -239,10 +239,10 @@ describe('GET /availability.ics', () => {
   // The stretches of the calendar, as their DTSTART and DTEND.
   const stretches = (body: string) =>
     [...body.matchAll(/\r\nDTSTART:(\w+)\r\nDTEND:(\w+)\r\nSUMMARY:disponible\r\n/g)].map(([, start, end]) => `${start}–${end}`)
-  // Every feed read, the Loft holding `holds`, and Séjours with `occupations`.
-  function readAll({ holds = [], occupations = [] }: { holds?: FeedRead['events']; occupations?: FeedRead['events'] } = {}) {
+  // Every feed read, the Loft holding `holds`, and Séjours with `unavailabilities`.
+  function readAll({ holds = [], unavailabilities = [] }: { holds?: FeedRead['events']; unavailabilities?: FeedRead['events'] } = {}) {
     feeds.list.mockResolvedValue([...FEEDS, LOFT])
-    read.set('feed-0', { events: occupations, readAt: NOW, error: null })
+    read.set('feed-0', { events: unavailabilities, readAt: NOW, error: null })
     read.set('feed-1', { events: [], readAt: NOW, error: null })
     read.set('feed-loft', { events: holds, readAt: NOW, error: null })
   }
@@ -252,7 +252,7 @@ describe('GET /availability.ics', () => {
     vi.setSystemTime(NOW)
   })
 
-  it('gives an empty calendar right away without any `holds` feed, even before the feeds of occupations are read', async () => {
+  it('gives an empty calendar right away without any `holds` feed, even before the feeds of unavailabilities are read', async () => {
     const response = await get()
     expect(response.statusCode).toBe(200)
     expect(response.headers['content-type']).toBe('text/calendar; charset=utf-8')
@@ -310,10 +310,10 @@ describe('GET /availability.ics', () => {
     expect(stretches((await get()).body)).toEqual(['20251118T200000Z–20251119T050100Z'])
   })
 
-  it("is taken by occupations, and by sessions that aren't cancelled, done ones and one going on now too", async () => {
+  it("is taken by unavailabilities, and by sessions that aren't cancelled, done ones and one going on now too", async () => {
     readAll({
       holds: [span('2026-11-19T05:00:00Z', '2026-11-21T05:00:00Z')],
-      occupations: [{ ...span('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z'), title: 'Réparation' }],
+      unavailabilities: [{ ...span('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z'), title: 'Réparation' }],
     })
     rows = [
       // Going on now, from 9:00 to 11:00 in Québec.
@@ -352,7 +352,7 @@ describe('GET /availability.ics', () => {
     const hold = span('2026-11-20T14:00:00Z', '2026-11-20T16:00:00Z')
     read.set('feed-0', { events: [{ ...hold, title: 'Gardé' }], readAt: NOW, error: null })
     read.set('feed-1', { events: [], readAt: NOW, error: null })
-    // Séjours, read as a feed of occupations, is now a `holds` feed: what was read from it are holds.
+    // Séjours, read as a feed of unavailabilities, is now a `holds` feed: what was read from it are holds.
     feeds.list.mockResolvedValue(FEEDS.map((feed, index) => (index === 0 ? { ...feed, kind: 'holds' } : feed)))
     const body = (await get()).body
     expect(stretches(body)).toEqual(['20261120T140000Z–20261120T160000Z'])

@@ -182,7 +182,7 @@ describe('the tools of the API', () => {
   it("say that calendar feeds' links are never shown, and that the calendar has available time and the sessions outside protected time", async () => {
     const { tools } = await apiTools()
     expect(tools.find(({ name }) => name === 'list_calendar_feeds')!.description).toBe(
-      "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Every calendar feed that the studio's occupations and holds are read from, with its kind, in the order they were added. Calendar feeds' links are never shown.",
+      "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added. Calendar feeds' links are never shown.",
     )
     const calendar = tools.find(({ name }) => name === 'get_calendar')!.description
     expect(calendar).toMatch(/ Calendar feeds' links are never shown\.$/)
@@ -205,7 +205,7 @@ describe('rules', () => {
   it("give the calendar's conflicts, protected time and available time, and tell apps to look at the calendar before placing a session", async () => {
     const { sessions, calendar } = await loadRules()
     expect(sessions).toContain('see Calendar (read_documentation, area `calendar`)')
-    expect(sessions).toMatch(/or be outside protected time, while\s+there's a `holds` feed/)
+    expect(sessions).toMatch(/or be\s+outside\s+protected\s+time,\s+while\s+there's\s+a\s+`holds`\s+feed/)
     expect(calendar).toContain('## Conflicts')
     expect(calendar).toContain('## Protected time')
     expect(calendar).toContain('## Availability')

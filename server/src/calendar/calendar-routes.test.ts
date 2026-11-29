@@ -23,7 +23,7 @@ const UNREAD = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
 const LOFT = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
 const BLOCKED = '3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
 
-const feed = (id: string, name: string, link: string, createdAt: string, kind: FeedKind = 'occupations'): StoredFeed => ({
+const feed = (id: string, name: string, link: string, createdAt: string, kind: FeedKind = 'unavailabilities'): StoredFeed => ({
   id,
   name,
   kind,
@@ -133,7 +133,7 @@ describe('GET /api/admin/calendar', () => {
     delete process.env.JWT_SECRET
   })
 
-  it("gives what takes the studio over the days, the feeds, and what needs settling", async () => {
+  it('gives the sessions and the unavailabilities of the days, the feeds, and what needs settling', async () => {
     rows = [
       // Started the day before, and still going on at 00:00 on the first day, which takes the day of 25 hours.
       session('overnight', '2026-11-01T03:00:00Z', 180),
@@ -146,7 +146,7 @@ describe('GET /api/admin/calendar', () => {
       session('undated-old', null, 60, 'planned', '2026-09-01T12:00:00Z'),
       session('undated-new', null, 60, 'planned', '2026-10-01T12:00:00Z'),
       session('undated-cancelled', null, 60, 'cancelled'),
-      // In the next 365 days, overlapping a whole-day occupation.
+      // In the next 365 days, overlapping a whole-day unavailability.
       session('upcoming', '2026-12-10T00:00:00Z', 120),
     ]
     kept.set(TEAM, {
@@ -154,6 +154,8 @@ describe('GET /api/admin/calendar', () => {
         event('2026-10-31T20:00:00Z', '2026-11-01T04:00:00Z', 'Avant'),
         event('2026-11-10T01:00:00Z', '2026-11-10T03:00:00Z', 'Réparation'),
         event('2026-12-09T05:00:00Z', '2026-12-10T05:00:00Z', 'Anniversaire', true),
+        // Overlapping the whole-day one, but not the session: unavailabilities don't conflict with each other.
+        event('2026-12-09T14:00:00Z', '2026-12-09T20:00:00Z', 'Matériel absent'),
       ],
       readAt: new Date('2026-11-23T16:50:00Z'),
       error: null,
@@ -179,7 +181,7 @@ describe('GET /api/admin/calendar', () => {
     // With their links, which tools leave out (see mcp/tools.ts).
     const given = (id: string, createdAt: string) => {
       const { name, link } = FEEDS.find((feed) => feed.id === id)!
-      return { id, name, kind: 'occupations', link, createdBy: 'someone@example.com', createdAt, updatedBy: null, updatedAt: null }
+      return { id, name, kind: 'unavailabilities', link, createdBy: 'someone@example.com', createdAt, updatedBy: null, updatedAt: null }
     }
     expect(body.feeds).toEqual([
       { ...given(TEAM, '2026-11-01T07:00:00-05:00'), readAt: '2026-11-23T11:50:00-05:00', error: null },
@@ -189,7 +191,7 @@ describe('GET /api/admin/calendar', () => {
     expect(body.sessions.map(({ id }: { id: string }) => id)).toEqual(['overnight', 'done', 'cancelled'])
     expect(body.sessions[0]).toMatchObject({ id: 'overnight', start: '2026-10-31T23:00:00-04:00', end: '2026-11-01T01:00:00-05:00', title: 'GUEST MIXES', sets: [] })
     // Not the one that ends when the first day starts.
-    expect(body.occupations).toEqual([
+    expect(body.unavailabilities).toEqual([
       { feedId: TEAM, start: '2026-11-09T20:00:00-05:00', end: '2026-11-09T22:00:00-05:00', wholeDay: false, title: 'Réparation' },
       { feedId: STAYS, start: '2026-11-20T16:00:00-05:00', end: '2026-11-22T11:00:00-05:00', wholeDay: false, title: 'Airbnb' },
     ])
@@ -199,7 +201,7 @@ describe('GET /api/admin/calendar', () => {
         start: '2026-12-09T19:00:00-05:00',
         end: '2026-12-09T21:00:00-05:00',
         things: [
-          { kind: 'occupation', feedId: TEAM, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Anniversaire' },
+          { kind: 'unavailability', feedId: TEAM, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Anniversaire' },
           { kind: 'session', id: 'upcoming', title: 'GUEST MIXES', start: '2026-12-09T19:00:00-05:00', end: '2026-12-09T21:00:00-05:00', status: 'planned' },
         ],
       },
@@ -211,11 +213,11 @@ describe('GET /api/admin/calendar', () => {
 
     // Whatever the days asked for, the conflicts and the sessions without a date are the same.
     const other = (await calendar(app, 'from=2030-01-01&to=2030-01-01')).json()
-    expect(other).toMatchObject({ today: '2026-11-23', sessions: [], occupations: [], conflicts: body.conflicts, undatedSessions: body.undatedSessions })
+    expect(other).toMatchObject({ today: '2026-11-23', sessions: [], unavailabilities: [], conflicts: body.conflicts, undatedSessions: body.undatedSessions })
     expect(reads.of).toHaveBeenCalledTimes(2 * FEEDS.length)
   })
 
-  it("doesn't give the holds of the `holds` feeds, nor their titles, which are neither occupations nor in conflicts, but protect time", async () => {
+  it("doesn't give the holds of the `holds` feeds, nor their titles, which are neither unavailabilities nor in conflicts, but protect time", async () => {
     listed = [...FEEDS, ...HOLDS_FEEDS]
     rows = [
       session('in-hold', '2026-11-28T01:00:00Z', 120),
@@ -238,9 +240,9 @@ describe('GET /api/admin/calendar', () => {
     kept.set(BLOCKED, { events: [event('2026-11-28T05:00:00Z', '2026-11-29T05:00:00Z', 'Invité : Jean Tremblay', true)], readAt: NOW, error: 'It failed' })
     const body = (await calendar(await buildApp(), 'from=2026-11-27&to=2026-11-28')).json()
     expect(body.feeds.map(({ id, kind }: { id: string; kind: string }) => [id, kind])).toEqual([
-      [TEAM, 'occupations'],
-      [STAYS, 'occupations'],
-      [UNREAD, 'occupations'],
+      [TEAM, 'unavailabilities'],
+      [STAYS, 'unavailabilities'],
+      [UNREAD, 'unavailabilities'],
       [LOFT, 'holds'],
       [BLOCKED, 'holds'],
     ])
@@ -251,16 +253,16 @@ describe('GET /api/admin/calendar', () => {
       { start: '2026-11-27T22:00:00-05:00', end: '2026-11-28T14:00:00-05:00' },
       { start: '2026-11-28T15:00:00-05:00', end: '2026-11-30T00:00:00-05:00' },
     ])
-    expect(body.occupations.map(({ feedId }: { feedId: string }) => feedId)).toEqual([TEAM])
+    expect(body.unavailabilities.map(({ feedId }: { feedId: string }) => feedId)).toEqual([TEAM])
     // Only the session and the repair conflict: holds overlap them, and each other, without conflicting.
-    expect(body.conflicts.map(({ things }: { things: { kind: string }[] }) => things.map(({ kind }) => kind))).toEqual([['occupation', 'session']])
+    expect(body.conflicts.map(({ things }: { things: { kind: string }[] }) => things.map(({ kind }) => kind))).toEqual([['unavailability', 'session']])
     // What the feed whose last read failed read before still protects sessions.
     expect(body.unprotectedSessions).toEqual([])
     expect(JSON.stringify(body)).not.toContain('Nuit bloquée')
     expect(JSON.stringify(body)).not.toContain('Jean Tremblay')
   })
 
-  it("gives the available time that takes some of the days, whole, around the sessions that aren't cancelled and the occupations", async () => {
+  it("gives the available time that takes some of the days, whole, around the sessions that aren't cancelled and the unavailabilities", async () => {
     listed = [...FEEDS, ...HOLDS_FEEDS]
     kept.set(LOFT, {
       events: [
@@ -278,7 +280,7 @@ describe('GET /api/admin/calendar', () => {
     // A repair from 10:00 to 12:00 on November 28.
     kept.set(TEAM, { events: [event('2026-11-28T15:00:00Z', '2026-11-28T17:00:00Z', 'Réparation')], readAt: NOW, error: null })
     rows = [
-      // From 21:00 on November 26 to 1:00, done, which takes the studio.
+      // From 21:00 on November 26 to 1:00, done, which counts.
       session('done', '2026-11-27T02:00:00Z', 240, 'done'),
       // Cancelled, which doesn't.
       session('cancelled', '2026-11-29T02:00:00Z', 120, 'cancelled'),
@@ -378,16 +380,16 @@ describe('GET /api/admin/calendar', () => {
     kept.set(LOFT, { events: [event('2026-12-09T05:00:00Z', '2026-12-10T05:00:00Z', 'Gardé', true)], readAt: NOW, error: null })
     listed = [HOLDS_FEEDS[0]]
     const asHolds = (await calendar(await buildApp(), 'from=2026-12-09&to=2026-12-09')).json()
-    expect(asHolds).toMatchObject({ occupations: [], conflicts: [], unprotectedSessions: [] })
+    expect(asHolds).toMatchObject({ unavailabilities: [], conflicts: [], unprotectedSessions: [] })
     expect(asHolds.availability).toEqual([
       { start: '2026-12-09T00:00:00-05:00', end: '2026-12-09T19:00:00-05:00' },
       { start: '2026-12-09T21:00:00-05:00', end: '2026-12-10T00:00:00-05:00' },
     ])
-    listed = [{ ...HOLDS_FEEDS[0], kind: 'occupations' }]
-    const asOccupations = (await calendar(await buildApp(), 'from=2026-12-09&to=2026-12-09')).json()
-    expect(asOccupations).toMatchObject({ availability: [], unprotectedSessions: [] })
-    expect(asOccupations.occupations).toEqual([{ feedId: LOFT, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Gardé' }])
-    expect(asOccupations.conflicts).toHaveLength(1)
+    listed = [{ ...HOLDS_FEEDS[0], kind: 'unavailabilities' }]
+    const asUnavailabilities = (await calendar(await buildApp(), 'from=2026-12-09&to=2026-12-09')).json()
+    expect(asUnavailabilities).toMatchObject({ availability: [], unprotectedSessions: [] })
+    expect(asUnavailabilities.unavailabilities).toEqual([{ feedId: LOFT, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Gardé' }])
+    expect(asUnavailabilities.conflicts).toHaveLength(1)
   })
 
   it('gives the sessions by start', async () => {
@@ -401,9 +403,9 @@ describe('GET /api/admin/calendar', () => {
     const body = (await calendar(await buildApp(), 'from=2026-11-23&to=2026-11-23')).json()
     expect(body.sessions.map(({ id }: { id: string }) => id)).toEqual(['z', 'c', 'a', 'b'])
     const stay = { feedId: STAYS, start: '2026-11-23T00:00:00-05:00', end: '2026-11-24T00:00:00-05:00', wholeDay: true, title: '' }
-    expect(body.occupations).toEqual([stay])
-    expect(body.conflicts.map(({ things }: { things: { kind: string; id?: string }[] }) => things.map(({ kind, id }) => id ?? kind))).toEqual([['occupation', 'z'], ['occupation', 'a']])
-    expect(body.conflicts[0].things[0]).toEqual({ kind: 'occupation', ...stay })
+    expect(body.unavailabilities).toEqual([stay])
+    expect(body.conflicts.map(({ things }: { things: { kind: string; id?: string }[] }) => things.map(({ kind, id }) => id ?? kind))).toEqual([['unavailability', 'z'], ['unavailability', 'a']])
+    expect(body.conflicts[0].things[0]).toEqual({ kind: 'unavailability', ...stay })
   })
 
   it('counts the conflicts from today in Québec, from 00:00', async () => {
