@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { Fragment, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { DragHandle, SortableList } from './sortable'
 import { arrayMove, useSortableItem } from './use-sortable'
@@ -18,9 +18,10 @@ type OrderedListProps<T> = {
   // What's shown before an item's label, from it and its index, if anything, e.g. when a set goes on air in the radio's
   // rotation.
   lead?: (item: T, index: number) => ReactNode
-  // What's shown above an item, outside its box, from it and its index, if anything, e.g. the day in the radio's
-  // rotation. It's part of the item, so that it moves with it while it's dragged.
-  above?: (item: T, index: number) => ReactNode
+  // What's shown above an item, from it and its index, if anything, e.g. the day in the radio's rotation: an entry of the
+  // list of its own, right above the item's box, which isn't part of the item. It stays where it is while an item is
+  // dragged, and the places the item can be dropped in are the items' alone.
+  before?: (item: T, index: number) => ReactNode
   onChange: (items: T[]) => void
   // The id of what gets the focus once the last item is removed, e.g. the field that adds one.
   nextFocus: string
@@ -30,7 +31,7 @@ type OrderedListProps<T> = {
   autoScroll?: boolean
 }
 
-export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, above, onChange, nextFocus, disabled = false, autoScroll }: OrderedListProps<T>) {
+export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, before, onChange, nextFocus, disabled = false, autoScroll }: OrderedListProps<T>) {
   const list = useRef<HTMLOListElement>(null)
   // What gets the focus once an item is removed, since its × is gone: the next item's ×, by its key, or else `nextFocus`.
   const focusNext = useRef<{ key: string } | 'next' | null>(null)
@@ -63,20 +64,27 @@ export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, 
       onMove={(from, to) => onChange(arrayMove(items, from, to))}
     >
       <ol ref={list} className="admin-chosen admin-ordered">
-        {items.map((item, index) => (
-          <OrderedItem
-            key={keys[index]}
-            id={keys[index]}
-            number={index + 1}
-            label={label(item)}
-            name={name(item)}
-            text={text?.(item)}
-            lead={lead?.(item, index)}
-            above={above?.(item, index)}
-            disabled={disabled}
-            onRemove={() => remove(index)}
-          />
-        ))}
+        {items.map((item, index) => {
+          const shownBefore = before?.(item, index)
+          return (
+            // What's shown before the item comes first even when there's none, so that the item stays where it is among
+            // the fragment's children, and isn't mounted again, losing the focus, when it comes or goes, e.g. a day once
+            // a set is dropped.
+            <Fragment key={keys[index]}>
+              {shownBefore ? <li className="admin-ordered-before">{shownBefore}</li> : null}
+              <OrderedItem
+                id={keys[index]}
+                number={index + 1}
+                label={label(item)}
+                name={name(item)}
+                text={text?.(item)}
+                lead={lead?.(item, index)}
+                disabled={disabled}
+                onRemove={() => remove(index)}
+              />
+            </Fragment>
+          )
+        })}
       </ol>
     </SortableList>
   )
@@ -89,17 +97,15 @@ type OrderedItemProps = {
   name: string
   text: ReactNode
   lead: ReactNode
-  above: ReactNode
   disabled: boolean
   onRemove: () => void
 }
 
-// The item is what's dragged and measured, so that what's above its box moves with it, and is part of its place.
-function OrderedItem({ id, number, label, name, text, lead, above, disabled, onRemove }: OrderedItemProps) {
+// The item, in its box, which is what's dragged and measured, without what's shown before it.
+function OrderedItem({ id, number, label, name, text, lead, disabled, onRemove }: OrderedItemProps) {
   const { ref, style, dragging, handle } = useSortableItem(id)
   return (
     <li ref={ref} style={style} data-item={id} data-dragging={dragging || undefined}>
-      {above}
       <div className="admin-ordered-item">
         <DragHandle handle={handle} label={`réordonner ${name}`} />
         <b>{number}</b>

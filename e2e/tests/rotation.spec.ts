@@ -42,6 +42,9 @@ const progress = (row: Locator) => row.getByRole('progressbar', { name: 'Avancem
 
 // The rows of the sets, without the days between them.
 const shownSets = (page: Page) => page.locator('.rotation-sets > li[data-set]')
+// The same while the rotation is changed: the rows of the sets, and the days between them aside.
+const EDITED_SET = '[data-item]'
+const editedSets = (page: Page) => page.locator(`.admin-ordered > ${EDITED_SET}`)
 
 test('Rotation radio lists the sets from the one on air, with why the skipped one is skipped', async ({ page }) => {
   await logIn(page, { at: '/admin/rotation' })
@@ -116,7 +119,7 @@ test("Rotation radio shows each set's genres in a column of their own, after wha
 
   // The same while the rotation is changed, before the « × » that takes the set out.
   await page.getByRole('button', { name: 'modifier' }).click()
-  const item = page.locator('.admin-ordered > li').filter({ hasText: 'Clémentine Brûlée' })
+  const item = editedSets(page).filter({ hasText: 'Clémentine Brûlée' })
   await expect(genresOf(item)).toHaveText('techno, acid')
   await beside(item, '[data-action="remove"]')
 
@@ -145,7 +148,7 @@ test("on phones, a set's genres are under its session, in the list and while it'
   }
   await under(shownSets(page).filter({ hasText: 'Kwame Asante' }))
   await page.getByRole('button', { name: 'modifier' }).click()
-  await under(page.locator('.admin-ordered > li').filter({ hasText: 'Kwame Asante' }))
+  await under(editedSets(page).filter({ hasText: 'Kwame Asante' }))
   await page.getByRole('button', { name: 'annuler' }).click()
 })
 
@@ -164,7 +167,7 @@ test('while the rotation is changed, each set that can be played says when it wo
   test.skip(testInfo.project.name !== 'mobile', 'the desktop project checks the times against those of the rotation once saved')
   await logIn(page, { at: '/admin/rotation' })
   await page.getByRole('button', { name: 'modifier' }).click()
-  const items = page.locator('.admin-ordered > li')
+  const items = editedSets(page)
   await expect(items.first()).toBeVisible()
   // Every set that isn't skipped has been read, so it has its length, and so a time.
   const times = await timesOf(items)
@@ -193,7 +196,7 @@ test('while the rotation is changed, the day is a line above the first set of th
   await page.clock.setFixedTime(quebecInstant(today, '23:45')!)
   await page.goto('/admin/rotation')
   await page.getByRole('button', { name: 'modifier' }).click()
-  const items = page.locator('.admin-ordered > li')
+  const items = editedSets(page)
   // The set on air, first, taken out, so that the one under the play head is another, which starts now, by the browser's
   // clock.
   await expect(progress(items.first())).toBeVisible()
@@ -202,21 +205,24 @@ test('while the rotation is changed, the day is a line above the first set of th
   await expect(items).toHaveCount(count - 1)
 
   // The next day, above the box of the first set of that day, the one after the set under the play head that can be
-  // played, outside it, as the rotation's day lines are, but in its row, which the play head isn't drawn over. Which sets
-  // they are, by their places.
+  // played, as the rotation's day lines are: an entry of the list of its own, right before that set's row, which is what
+  // the play head is drawn over. Which sets they are, by their places.
   const tomorrow = dayFormat.format(quebecInstant(addDays(today, 1), '12:00')!)
+  const day = page.locator('.admin-ordered .rotation-day')
+  // The row of the set at `i`, among the sets' rows.
+  const nth = (i: number) => `:nth-child(${i + 1} of ${EDITED_SET})`
+  const row = (i: number) => `.admin-ordered > ${nth(i)}`
   const lined = async () => {
     const [head, next] = (await timesOf(items)).flatMap(({ skipped }, i) => (skipped ? [] : [i]))
-    await expect(page.locator('.admin-ordered .rotation-day')).toHaveText([tomorrow])
-    const row = (i: number) => `.admin-ordered > li:nth-child(${i + 1})`
-    const [day, box, headBox, line] = await boxesIn(page.locator('.rotation-edit'), [
-      `${row(next)} > .rotation-day`,
+    await expect(day).toHaveText([tomorrow])
+    const [dayBox, box, headBox, line] = await boxesIn(page.locator('.rotation-edit'), [
+      `.admin-ordered > :has(+ ${nth(next)}) > .rotation-day`,
       `${row(next)} > .admin-ordered-item`,
       `${row(head)} > .admin-ordered-item`,
       '.rotation-head',
     ])
-    expect(day.y + day.height).toBeLessThanOrEqual(box.y + TOLERANCE)
-    expect(Math.abs(day.x - box.x)).toBeLessThanOrEqual(TOLERANCE)
+    expect(dayBox.y + dayBox.height).toBeLessThanOrEqual(box.y + TOLERANCE)
+    expect(Math.abs(dayBox.x - box.x)).toBeLessThanOrEqual(TOLERANCE)
     expect(Math.abs(line.y - headBox.y)).toBeLessThanOrEqual(TOLERANCE)
     expect(await scrollsSideways(page)).toBe(false)
     return { head, next }
@@ -225,17 +231,16 @@ test('while the rotation is changed, the day is a line above the first set of th
 
   // While a set is being moved, here with the keyboard, the day isn't shown, but its line keeps its place, until the set
   // is put back.
-  const dayOf = items.nth(before.next).locator('.rotation-day')
   const spacing = async () => {
-    const [day, box] = await boxesIn(items.nth(before.next), ['.rotation-day', '.admin-ordered-item'])
-    return { height: day.height, above: box.y - day.y }
+    const [dayBox, box] = await boxesIn(page.locator('.rotation-edit'), ['.rotation-day', `${row(before.next)} > .admin-ordered-item`])
+    return { height: dayBox.height, above: box.y - dayBox.y }
   }
   const shown = await spacing()
   await pickUp(page, items.nth(before.next).getByRole('button', { name: /^réordonner / }))
-  await expect(dayOf).toBeHidden()
+  await expect(day).toBeHidden()
   expect(await spacing()).toEqual(shown)
   await page.keyboard.press('Escape')
-  await expect(dayOf).toBeVisible()
+  await expect(day).toBeVisible()
 
   // The set of that day, dragged to the first place, under the play head, which then starts it now: the day is worked out
   // again once it's dropped, above the set that was under the play head.
@@ -258,7 +263,7 @@ test('a set is added, one taken out, and another moved, then the rotation is sav
   const seeded = await getRotation(page)
   try {
     await page.getByRole('button', { name: 'modifier' }).click()
-    const items = page.locator('.admin-ordered > li')
+    const items = editedSets(page)
     await expect(items).toHaveCount(seeded.sets.length)
     // The first set, which is on air, is the one on air once it's saved.
     await expect(page.locator('.rotation-head')).toHaveText('▶ en ondes')
@@ -339,7 +344,7 @@ test('another set, dragged first, goes on air right away once the rotation is sa
   const seeded = await getRotation(page)
   try {
     await page.getByRole('button', { name: 'modifier' }).click()
-    const items = page.locator('.admin-ordered > li')
+    const items = editedSets(page)
     await expect(items).toHaveCount(seeded.sets.length)
     // The first set after the one on air that can be played, which comes next.
     const next = seeded.sets.findIndex((set, i) => i > 0 && set.skipped.length === 0)

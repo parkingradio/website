@@ -540,14 +540,14 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
   return (
     <>
       <div ref={list} className="rotation-edit">
-        {/* Over the whole row of the set under it, which never has a day above it, as the first set that has a time. */}
+        {/* Over the row of the set under it. */}
         <PlayHead rows="[data-item]" index={head ? listed.indexOf(head) : null}>
           <OrderedList
             items={listed}
             keyOf={(set) => set.id}
             label={performerNames}
             name={(set) => setName(set, set.session)}
-            above={(_, i) => days[i] && <EditedDay day={days[i]} />}
+            before={(_, i) => days[i] && <EditedDay day={days[i]} />}
             lead={(_, i) => <span className="rotation-set-time">{times[i] !== null && timeFormat.format(times[i])}</span>}
             text={(set) => {
               const length = lengthOf(set)

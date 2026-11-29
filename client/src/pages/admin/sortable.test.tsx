@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClientRect } from '@dnd-kit/core'
 import { mockListLayout, moveWithKeyboard } from '../../test-utils'
@@ -8,8 +8,9 @@ import { closestVertically } from './sortable-places'
 import { arrayMove, useSortableItem } from './use-sortable'
 
 // A list of A, B, C and D, reordered by their handles, unless it's `disabled`, and a button outside it. `onMove` is told
-// of each move.
-function Letters({ onMove, disabled }: { onMove: (from: number, to: number) => void; disabled?: boolean }) {
+// of each move. With `lineBefore`, the list shows a line of its own before that letter, wherever it is, which isn't an
+// item.
+function Letters({ onMove, disabled, lineBefore }: { onMove: (from: number, to: number) => void; disabled?: boolean; lineBefore?: string }) {
   const [letters, setLetters] = useState(['A', 'B', 'C', 'D'])
   return (
     <>
@@ -24,7 +25,10 @@ function Letters({ onMove, disabled }: { onMove: (from: number, to: number) => v
       >
         <ol>
           {letters.map((letter) => (
-            <Letter key={letter} letter={letter} />
+            <Fragment key={letter}>
+              {letter === lineBefore && <li>ligne</li>}
+              <Letter letter={letter} />
+            </Fragment>
           ))}
         </ol>
       </SortableList>
@@ -43,8 +47,25 @@ function Letter({ letter }: { letter: string }) {
   )
 }
 
+// A row of a list as wide as the page, from `top`, `height` tall.
+const rect = (top: number, height: number): ClientRect => ({ top, bottom: top + height, left: 0, right: 800, width: 800, height })
+
+// The place the item `active` is over, dragged to `collisionRect`, among the items `rects`.
+function overOf(rects: Map<string, ClientRect>, active: string, collisionRect: ClientRect) {
+  const args = { active: { id: active }, collisionRect, droppableRects: rects, droppableContainers: [...rects.keys()].map((id) => ({ id })) }
+  return closestVertically(args as unknown as Parameters<typeof closestVertically>[0])[0].id
+}
+
+// The places an item is over as it's swept from the top of its list to its bottom, each once in a row, which must be in
+// order, each once, however it's swept.
+const swept = (overs: unknown[]) => overs.filter((id, i) => id !== overs[i - 1])
+
 const handle = (letter: string) => screen.getByRole('button', { name: `réordonner ${letter}` })
-const letters = () => screen.getAllByRole('listitem').map((item) => item.textContent)
+const letters = () =>
+  screen
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+    .filter((text) => text !== 'ligne')
 
 describe('A list reordered by dragging', () => {
   it('moves an item once, when it is dropped somewhere else', async () => {
@@ -97,17 +118,40 @@ describe('A list reordered by dragging', () => {
     const rects = new Map<string, ClientRect>()
     let top = 0
     for (const [id, height] of Object.entries(heights)) {
-      rects.set(id, { top, bottom: top + height, left: 0, right: 800, width: 800, height })
+      rects.set(id, rect(top, height))
       top += height
     }
-    const over = (dy: number) => {
-      const collisionRect = { top: 36 + dy, bottom: 112 + dy, left: 0, right: 800, width: 800, height: 76 }
-      const args = { active: { id: 'B' }, collisionRect, droppableRects: rects, droppableContainers: [...rects.keys()].map((id) => ({ id })) }
-      return closestVertically(args as unknown as Parameters<typeof closestVertically>[0])[0].id
+    const overs = Array.from({ length: 36 + 108 + 1 }, (_, i) => overOf(rects, 'B', rect(i, 76)))
+    expect(swept(overs)).toEqual(['A', 'B', 'C', 'D', 'E'])
+  })
+
+  it('puts the dragged item over the place of the item it is on, whatever the list shows between its items', () => {
+    // Items 40px tall, 6px apart, with a line of 38px between C and D, which isn't a place, as a day of the radio's rotation
+    // is (see ordered-list.tsx).
+    const tops = { A: 0, B: 46, C: 92, D: 176, E: 222 }
+    const rects = new Map(Object.entries(tops).map(([id, top]) => [id, rect(top, 40)]))
+    // Dragged over each item, D, under the line, and C, over it: each place, which is that item's.
+    for (const dragged of ['D', 'C']) {
+      expect(Object.values(tops).map((top) => overOf(rects, dragged, rect(top, 40)))).toEqual(Object.keys(tops))
+      const overs = Array.from({ length: tops.E + 1 }, (_, top) => overOf(rects, dragged, rect(top, 40)))
+      expect(swept(overs)).toEqual(Object.keys(tops))
     }
-    const overs = Array.from({ length: 36 + 108 + 1 }, (_, i) => over(i - 36))
-    // In order, each once, however it's swept.
-    expect(overs.filter((id, i) => id !== overs[i - 1])).toEqual(['A', 'B', 'C', 'D', 'E'])
+  })
+
+  it('moves an item one place at a time with the arrows, past what the list shows between its items', async () => {
+    const onMove = vi.fn()
+    render(<Letters onMove={onMove} lineBefore="C" />)
+
+    // Laid out as entries of 40px, the line before C included.
+    await moveWithKeyboard(handle('D'), -3)
+    expect(onMove).toHaveBeenCalledWith(3, 0)
+    expect(letters()).toEqual(['D', 'A', 'B', 'C'])
+    await moveWithKeyboard(handle('A'), 2)
+    expect(onMove).toHaveBeenLastCalledWith(1, 3)
+    expect(letters()).toEqual(['D', 'B', 'C', 'A'])
+    await moveWithKeyboard(handle('C'), -1)
+    expect(onMove).toHaveBeenLastCalledWith(2, 1)
+    expect(letters()).toEqual(['D', 'C', 'B', 'A'])
   })
 
   it("doesn't scroll the page sideways while an item is dragged with the keyboard", async () => {
