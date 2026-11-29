@@ -32,28 +32,29 @@ What the box shows:
 
 - Until the page knows what's on air: nothing, in the box's dark background.
 - Off air: « hors ondes ».
-- While the picture is off: the set's cover, the video's thumbnail on YouTube, with a play button. Clicking it turns the
-  picture on.
+- While the picture is off: the set's cover, the video's thumbnail on YouTube, with a play button.
 - While the picture is on: YouTube's player, and nothing else: the page draws nothing over it, as YouTube's terms say,
   but what the visitor scrolls or opens over it, i.e. the bars and the navigation bar's menu. Before the point of the
   set at which its video starts, after its video has ended, when YouTube can't play it, e.g. because it was deleted or
   made private, or while YouTube's player hasn't loaded after 4 seconds, e.g. because an ad blocker blocks it, it's the
   set's cover again, in place of the player, until the video starts or the next set does.
 
-Under the box, « voir l'image », or « masquer l'image » while the picture is on, turns it on or off. Turning it on while
-the radio is stopped also plays the radio, from the video. Then:
+Clicking the cover turns the picture on, and also plays the radio if it's stopped, from the video. Nothing turns it off
+on its own: it goes off with the radio, or with the page, as below. Then:
 
-- The video joins the radio where it's at, with its sound, and the radio's sound from SoundCloud stops once the video
-  plays. Turning the picture off stops the video, and the radio's sound picks up from SoundCloud, where the radio is.
-- Pausing or stopping the radio from anywhere else, e.g. the player's bar, the navigation bar's button or the system's
-  controls, turns the picture off too: the picture is only ever on while the radio plays.
+- The video joins the radio where it's at, and its sound comes up as the radio's sound from SoundCloud goes silent,
+  once the video plays: until then, it plays silently, so that both are never heard at once.
+- Pausing or stopping the radio from anywhere, e.g. the player's bar, the navigation bar's button or the system's
+  controls, turns the picture off: the picture is only ever on while the radio plays. Playing the radio again from them
+  plays it from SoundCloud, with the cover in the box.
 - The video pausing otherwise, e.g. because the visitor clicked YouTube's player, turns the picture off and stops the
   radio. So does a visitor playing another video from YouTube's player, e.g. one it suggests once the video ends: they've
   taken the player over.
 - When another set goes on air, the picture cuts to its video, with its sound, where the radio is.
 - The video is kept where the radio is: when it plays more than 2 seconds away, e.g. once it has waited for the network,
   it's put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
-- Leaving the page turns the picture off, and the radio goes on from SoundCloud.
+- Leaving the page turns the picture off, and the radio goes on from SoundCloud, from where the video's sound was (see
+  [Player](player.md#sound-and-picture)).
 
 When the video can't play with its sound, the radio is heard from SoundCloud meanwhile, and the picture waits: the box
 shows YouTube's player, with the video ready at the radio's position and YouTube's own play button, and under the box,

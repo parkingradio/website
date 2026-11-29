@@ -31,9 +31,11 @@ The radio is heard from SoundCloud, or, while the home page shows the radio's pi
 pause and show the radio whichever it's heard from, and the volume is the video's too. Pausing or stopping the radio,
 from anywhere, turns the picture off. Leaving the home page turns it off too, and the radio goes on from SoundCloud.
 
-Both join the radio where it's at by the clock, so that going from one to the other doesn't move the radio. While the
-video is heard, SoundCloud's stream keeps playing, silent, so that its sound comes back at once when the picture goes
-off: once heard again, it's put back where the radio is if it's more than 2 seconds away. Meanwhile, its stream stopping
+Both join the radio where it's at by the clock. While the video is heard, SoundCloud's stream keeps playing, silent, so
+that its sound comes back at once when the video stops being heard, and it follows the video's sound, so that it picks
+up from the same point rather than jumping: it's played a little faster or slower meanwhile, which isn't heard, or put
+there when it's more than 2 seconds away. Once heard again, it's put back where the radio is if it's more than 2
+seconds away. Meanwhile, its stream stopping
 working doesn't stop the radio: the player asks for it again once it's to be heard. While the video is heard, the bar
 shows the radio waiting for the network when the video does, rather than when SoundCloud's stream does.
 

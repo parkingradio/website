@@ -153,6 +153,12 @@ export class YouTubePicture implements PictureSource {
     this.applyVolume()
   }
 
+  heardAt(): number | null {
+    const video = this.onAir?.track.video
+    if (this.mode !== 'playing' || !video || this.player?.getPlayerState() !== PlayerState.PLAYING) return null
+    return this.player.getCurrentTime() - video.offsetMs / 1000
+  }
+
   // The video's position, where the radio is, in seconds, which is before its start when it's negative, or null when the
   // set has no video.
   private position(): number | null {
@@ -257,8 +263,10 @@ export class YouTubePicture implements PictureSource {
         // YouTube played it without its sound, since the browser didn't let it play with it.
         if (player.isMuted()) return this.refused()
         if (this.mode !== 'playing') {
+          // Its sound, at volume 0 until now (see `youtubeVolume`), comes up as the stream goes silent.
           this.setMode('playing')
           this.handle?.heard(true)
+          this.applyVolume()
           this.handle?.loading(false)
           clearTimeout(this.timer)
           // Where it started can be stale, e.g. that of a video that was ready while it waited for a click.
@@ -351,10 +359,11 @@ export class YouTubePicture implements PictureSource {
     if (this.player && this.player.getVolume() !== this.youtubeVolume()) this.applyVolume()
   }
 
-  // The volume, as YouTube takes it, from 0 to 100. Muting is left to the browser, so that a muted player always means
-  // that the browser didn't let it play with its sound.
+  // The volume, as YouTube takes it, from 0 to 100: 0 until the video plays, so that it isn't heard before the stream is
+  // silent (see `onStateChange`). Muting is left to the browser, so that a muted player always means that the browser
+  // didn't let it play with its sound.
   private youtubeVolume(): number {
-    return isSilent(this.volume) ? 0 : Math.round(this.volume.level * 100)
+    return this.mode !== 'playing' || isSilent(this.volume) ? 0 : Math.round(this.volume.level * 100)
   }
 
   private applyVolume() {
@@ -371,9 +380,12 @@ export class YouTubePicture implements PictureSource {
     this.checks = undefined
   }
 
-  // What the picture does from now on, and so what the page shows of it.
+  // What the picture does from now on, and so what the page shows of it. The video's sound goes down as soon as it stops
+  // playing (see `youtubeVolume`).
   private setMode(mode: Mode) {
+    const wasPlaying = this.mode === 'playing'
     this.mode = mode
+    if (wasPlaying && mode !== 'playing') this.applyVolume()
     const view = { player: mode === 'starting' || mode === 'playing' || mode === 'waiting', waiting: mode === 'waiting' }
     if (view.player === this.view.player && view.waiting === this.view.waiting) return
     this.view = view

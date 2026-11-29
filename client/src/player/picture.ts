@@ -11,6 +11,8 @@ export type PictureSource = {
   show(onAir: OnAir, volume: Volume): void
   // Stops the video at once, without reporting anything of it, e.g. once the picture is turned off.
   hide(): void
+  // Where the video's sound is while it plays, in seconds into the set's track, or else null.
+  heardAt(): number | null
   setVolume(volume: Volume): void
 }
 

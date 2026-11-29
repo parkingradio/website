@@ -90,7 +90,7 @@ function standInMedia() {
 // Whether the stream the player plays is silent.
 const streamMuted = (page: Page) => () => page.evaluate(() => (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)?.muted)
 
-test('the radio is heard from the picture’s video, where the radio is, while it’s on, and from its stream once it’s off', async ({ page }) => {
+test('the radio is heard from the picture’s video, where the radio is, while it’s on, and from its stream once the page goes away', async ({ page, hasDrawer }) => {
   await page.clock.setFixedTime(NOW)
   await page.addInitScript(standInMedia)
   await page.route(isOnAirRequest, (route) =>
@@ -113,12 +113,15 @@ test('the radio is heard from the picture’s video, where the radio is, while i
   await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
   await expect.poll(streamMuted(page)).toBe(false)
 
+  // Silent until it plays, then at the radio's volume.
+  await expect(picture).toHaveAttribute('data-volume', '0')
   await page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())
   await expect.poll(streamMuted(page)).toBe(true)
+  await expect(picture).toHaveAttribute('data-volume', '100')
 
-  await page.getByRole('button', { name: "masquer l'image" }).click()
+  if (hasDrawer) await page.getByRole('button', { name: 'menu' }).click()
+  await page.locator('#nav-links').getByRole('link', { name: 'contribuer', exact: true }).click()
   await expect(picture).toHaveCount(0)
   await expect.poll(streamMuted(page)).toBe(false)
   await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
-  await expect(page.locator('.youtube-cover img')).toHaveAttribute('src', `https://i.ytimg.com/vi/${VIDEO}/maxresdefault.jpg`)
 })

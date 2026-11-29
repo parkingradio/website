@@ -94,7 +94,7 @@ afterEach(() => {
 })
 
 describe('the radio’s picture', () => {
-  it('plays the video where the radio is, plus where the track starts in it, at the volume, and is heard once it plays', async () => {
+  it('plays the video where the radio is, plus where the track starts in it, silently until it plays, then at the volume, as it is heard', async () => {
     await show(aurore(750))
     expect(FakePlayer.players).toHaveLength(1)
     expect(player().options).toMatchObject({
@@ -102,13 +102,35 @@ describe('the radio’s picture', () => {
       playerVars: { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin },
     })
     expect(player().calls).toEqual(['load aurore-vid1 at 754.5'])
-    expect(player().volume).toBe(50)
+    expect(player().volume).toBe(0)
     expect(picture.getView()).toEqual({ player: true, waiting: false })
     expect(handle.heard).not.toHaveBeenCalled()
+    expect(picture.heardAt()).toBeNull()
 
+    // Its sound comes up as it's heard, never muted, which would be the browser refusing to play it with its sound.
+    handle.heard.mockImplementation(() => expect(player().volume).toBe(0))
     player().plays()
     expect(handle.heard).toHaveBeenCalledExactlyOnceWith(true)
+    expect(player().volume).toBe(50)
+    expect(player().muted).toBe(false)
     expect(handle.loading).toHaveBeenLastCalledWith(false)
+    // Where its sound is in the track.
+    expect(picture.heardAt()).toBe(750)
+    player().report(PlayerState.BUFFERING)
+    expect(picture.heardAt()).toBeNull()
+  })
+
+  it('is silent again once it stops playing, e.g. while it waits for the tab to be shown again, or for the next set', async () => {
+    await playing(aurore(750))
+    hidden(true)
+    expect(player().volume).toBe(0)
+    hidden(false)
+    player().plays()
+    expect(player().volume).toBe(50)
+
+    const next: OnAir = { ...aurore(2, 0, 'cyan-video1'), track: { ...aurore(2, 0, 'cyan-video1').track, id: 'cyan' } }
+    act(() => picture.show(next, VOLUME))
+    expect(player().volume).toBe(0)
   })
 
   it('says when the video it is heard from waits for the network', async () => {

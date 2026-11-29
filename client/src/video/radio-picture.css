@@ -34,7 +34,14 @@
   align-items: center;
   justify-content: center;
 }
-.youtube-cover.playable { cursor: pointer; }
+/* A button, while the picture is off. */
+.youtube-cover.playable {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
 
 .youtube-cover img {
   position: absolute;
@@ -72,23 +79,8 @@
 }
 
 /* Under the video, never over it. */
-.youtube-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 6px;
+.youtube-hint {
+  margin: 6px 0 0;
   font-size: 12px;
+  text-align: right;
 }
-
-.youtube-hint { margin: 0; }
-
-.youtube-toggle {
-  font: inherit;
-  color: #000;
-  background: #fff;
-  border: 1px solid #000;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-.youtube-toggle:hover { background: #000; color: #fff; }
