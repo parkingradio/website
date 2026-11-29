@@ -1119,10 +1119,16 @@ dl.admin-record {
 }
 
 /* Picks in order, e.g. a collective's artists, one per line, since they're moved up and down, each in a box starting with
-   its handle, under what's shown above it, if anything (see ordered-list.tsx). */
+   its handle (see ordered-list.tsx). */
 .admin-ordered {
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* What's shown above an item, as an entry of the list of its own (see ordered-list.tsx), right above the item's box:
+   its negative margin cancels `.admin-chosen`'s gap. */
+.admin-ordered-before {
+  margin-bottom: -6px;
 }
 
 /* An item's text, when it's more than its label, e.g. a set of the radio's rotation, with its session. */

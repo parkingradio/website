@@ -152,12 +152,15 @@ const loaded = () => screen.findByRole('button', { name: 'modifier' })
 
 // What's being changed: each set's number and performers, and its session's title and day.
 const draftOf = (item: Element) => `${item.querySelector('b')!.textContent} ${textOf(item.querySelector('.admin-ordered-text')!)}`
-const draft = () => Array.from(document.querySelectorAll('.admin-ordered > li')).map(draftOf)
+const draftItems = () => Array.from(document.querySelectorAll('.admin-ordered > li[data-item]'))
+const draft = () => draftItems().map(draftOf)
 // When each set being changed would go on air, with the day above its row whenever it changes, or '' when it has no time.
 const draftTimes = () =>
-  Array.from(document.querySelectorAll('.admin-ordered > li')).map((item) =>
+  draftItems().map((item) =>
     spaced(
-      Array.from(item.querySelectorAll('.rotation-day, .rotation-set-time'), (part) => part.textContent).join(' '),
+      [item.previousElementSibling?.querySelector('.rotation-day'), item.querySelector('.rotation-set-time')]
+        .flatMap((part) => (part ? [part.textContent] : []))
+        .join(' '),
     ),
   )
 
@@ -454,10 +457,11 @@ describe('Rotation', () => {
       ])
       // As when it isn't being changed, the set on air going on.
       expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
-      // The day is a line of its own, above the box of the first set of that day, but in its row, which is what's dragged.
+      // The day is a line of its own, an entry of the list right above the first set of that day, rather than part of its
+      // row, which is what's dragged.
       const day = screen.getByText('vendredi 2 octobre')
-      expect(draftOf(day.closest('li')!)).toBe(`2 Écume${SATURDAY} · 30 min`)
-      expect(day.closest('.admin-ordered-item')).toBeNull()
+      expect(day.closest('[data-item]')).toBeNull()
+      expect(draftOf(day.closest('li')!.nextElementSibling!)).toBe(`2 Écume${SATURDAY} · 30 min`)
       expect(day).toBeVisible()
       // Where « modifier » was.
       expect(document.activeElement).toBe(screen.getByRole('button', { name: named(`réordonner Set de Brume et Cyan, ${SATURDAY}`) }))
@@ -468,16 +472,15 @@ describe('Rotation', () => {
     it("shows each set's genres as when it isn't being changed, those of a set added before and after its track is read", async () => {
       const answer = held()
       await modify({ [candidateUrl(F)]: answer.body })
-      const items = () => Array.from(document.querySelectorAll('.admin-ordered > li'))
-      expect(genresOf(items())).toEqual(GENRES)
+      expect(genresOf(draftItems())).toEqual(GENRES)
       // Among the lines of its text, after its session and its length.
-      expect(items()[0].querySelector('.rotation-set-session + .rotation-genres')).toHaveTextContent('house, techno')
+      expect(draftItems()[0].querySelector('.rotation-set-session + .rotation-genres')).toHaveTextContent('house, techno')
 
       pick('Set de Fréquence')
-      expect(genresOf(items()).at(-1)).toEqual({ read: 'house', shown: ['house'] })
+      expect(genresOf(draftItems()).at(-1)).toEqual({ read: 'house', shown: ['house'] })
       await answer.answer(withTrack(F, 45))
       expect(draft().at(-1)).toBe(`5 Fréquence Boréale${SATURDAY} · 45 min`)
-      expect(genresOf(items()).at(-1)).toEqual({ read: 'house', shown: ['house'] })
+      expect(genresOf(draftItems()).at(-1)).toEqual({ read: 'house', shown: ['house'] })
     })
 
     it('keeps the play head over the first set that can be played, whose bar only moves on when it is the set on air', async () => {
@@ -531,9 +534,12 @@ describe('Rotation', () => {
       laidOut.mockRestore()
       expect(day()).toBeVisible()
 
-      // Dropped (see the test above for where the day is then).
+      // Dropped, which puts the day above it, and its handle keeps the focus.
       await moveWithKeyboard(aurore, -1)
       expect(day()).toBeVisible()
+      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftOf(day().closest('li')!.nextElementSibling!)).toMatch(/^2 Aurore/)
+      expect(aurore).toHaveFocus()
     })
 
     it('starts the set under the play head now when it is another than the set on air, so that the times move on with the clock', async () => {

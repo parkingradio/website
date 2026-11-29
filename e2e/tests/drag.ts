@@ -15,8 +15,9 @@ export async function centerOf(locator: Locator): Promise<Point> {
 // What drags: the mouse, or a finger.
 type Pointer = { down: (at: Point) => Promise<void>; move: (to: Point) => Promise<void>; up: () => Promise<void> }
 
-// Drags the item whose handle is `handle` onto `target`, another item, whose place it takes: with a finger, holding the
-// handle for a moment first, when `touch`, or else with the mouse. Both have to be on the screen once the handle is.
+// Drags the item whose handle is `handle` onto `target`, another item, whose place it takes, handle over handle, as a
+// person puts the item over the other: with a finger, holding the handle for a moment first, when `touch`, or else with
+// the mouse. Both have to be on the screen once the handle is.
 // The item is picked up once it's moved a little, and the page measures the list then, which is waited for, as is the
 // page following the last move, before it's dropped. Once it's dropped, dnd-kit ignores clicks until a timer of 50 ms
 // that it starts then, which a person never clicks within, but a test can: the page's own timer of as long, started
@@ -24,7 +25,7 @@ type Pointer = { down: (at: Point) => Promise<void>; move: (to: Point) => Promis
 export async function drag(page: Page, handle: Locator, target: Locator, { touch }: { touch: boolean }) {
   await handle.scrollIntoViewIfNeeded()
   const from = await centerOf(handle)
-  const to = { x: from.x, y: (await centerOf(target)).y }
+  const to = { x: from.x, y: (await centerOf(target.getByRole('button', { name: /^réordonner / }))).y }
   const nudged = { x: from.x, y: from.y + Math.sign(to.y - from.y) * 10 }
   const dragWith = async (pointer: Pointer) => {
     await pointer.down(from)
