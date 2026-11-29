@@ -1054,9 +1054,9 @@ describe('An application’s page', () => {
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    for (const index of [4, 3, 2]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
+    for (const index of [4, 3]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
     fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'ajouter une date' }))
+    fireEvent.change(screen.getByLabelText('Date 2'), { target: { value: '' } })
     act(() => screen.getByLabelText('Date 2').focus())
     act(() => screen.getByLabelText('Questions ou détails').focus())
     expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
@@ -1125,15 +1125,59 @@ describe('An application’s page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une plage horaire' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ajouter une plage horaire' }))
-    typeTime(screen.getByRole('group', { name: 'Début de la plage 3' }), '21')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer la plage 2' }))
+    typeTime(screen.getByRole('group', { name: 'Début de la plage 2' }), '21')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer la plage 1' }))
 
-    const start = screen.getByRole('group', { name: 'Début de la plage 2' })
+    const start = screen.getByRole('group', { name: 'Début de la plage 1' })
     expect(shownTime(start)).toBe('21 h ––')
     act(() => screen.getByLabelText('Questions ou détails').focus())
     expect(screen.getByText('Une des plages horaires est invalide.')).toBeInTheDocument()
     expect(timeParts(start)[0]).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('only adds a date once the last one has something in it, even partly typed, and focuses it', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const add = screen.getByRole('button', { name: 'ajouter une date' })
+    expect(add).not.toHaveAttribute('aria-disabled')
+    expect(add).not.toHaveAccessibleDescription()
+    act(() => add.focus())
+    fireEvent.click(add)
+    const date = screen.getByLabelText('Date 5')
+    expect(date).toHaveFocus()
+    // Moving from the button to the new date isn't leaving the dates, which would say the new one is wrong.
+    expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+    expect(add).toHaveAccessibleDescription("Remplissez d'abord la dernière date.")
+    fireEvent.click(add)
+    expect(screen.queryByLabelText('Date 6')).not.toBeInTheDocument()
+
+    typeUnreadable(date)
+    expect(add).not.toHaveAttribute('aria-disabled')
+    clearUnreadable(date)
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('only adds a time slot once the last one has something in it, and focuses its start, but always when there is none', async () => {
+    mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, timeSlots: [] } } })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const add = screen.getByRole('button', { name: 'ajouter une plage horaire' })
+    expect(add).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(add)
+    const start = screen.getByRole('group', { name: 'Début de la plage 1' })
+    expect(timeParts(start)[0]).toHaveFocus()
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+    expect(add).toHaveAccessibleDescription("Remplissez d'abord la dernière plage horaire.")
+    fireEvent.click(add)
+    expect(screen.queryByRole('group', { name: 'Début de la plage 2' })).not.toBeInTheDocument()
+
+    // Only its start's hour.
+    typeTime(start, '21')
+    expect(add).not.toHaveAttribute('aria-disabled')
   })
 
   it('shows why the server refused the application, and keeps the form', async () => {
@@ -1605,7 +1649,11 @@ describe('Creating an application', () => {
     fireEvent.keyDown(picked, { key: 'Escape' })
     // Received now, unless said otherwise.
     expect(screen.getByLabelText('Reçue le')).toHaveValue('')
+    // Its first date is empty, until it's filled in.
+    const addDate = screen.getByRole('button', { name: 'ajouter une date' })
+    expect(addDate).toHaveAttribute('aria-disabled', 'true')
     fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '2026-12-10' } })
+    expect(addDate).not.toHaveAttribute('aria-disabled')
     fireEvent.click(screen.getByLabelText('DJ'))
     fireEvent.change(screen.getByLabelText('Autre'), { target: { value: 'B2B' } })
     fireEvent.click(screen.getByRole('button', { name: 'créer la candidature' }))

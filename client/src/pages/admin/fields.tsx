@@ -122,13 +122,14 @@ export function DurationField({
 // A time of day, in the 24-hour format, e.g. "21 h 30", whatever the browser (see docs/design/client/architecture.md):
 // its hour and its minute, which are typed. Its value is "HH:MM", or "" while both are empty, or UNREADABLE while only one
 // is. It's named `label`, above it, or else `aria-label`. `onBlur` is called once the focus leaves the field, rather than
-// when it moves from its hour to its minute.
+// when it moves from its hour to its minute. `autoFocus` puts the focus on its hour once it's shown.
 export function TimeInput({
   value,
   onChange,
   label,
   'aria-label': ariaLabel,
   invalid = false,
+  autoFocus,
   onBlur,
 }: {
   value: string
@@ -136,6 +137,7 @@ export function TimeInput({
   label?: string
   'aria-label'?: string
   invalid?: boolean
+  autoFocus?: boolean
   onBlur?: () => void
 }) {
   // The time React Aria is given. It shows it again whenever it changes, so while a part is empty, this stays the last
@@ -164,6 +166,7 @@ export function TimeInput({
         onChange={setTime}
         isInvalid={invalid}
         aria-label={ariaLabel}
+        autoFocus={autoFocus}
         onBlur={onBlur}
         onKeyDown={submitOnEnter}
       >
