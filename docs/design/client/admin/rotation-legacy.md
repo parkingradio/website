@@ -1,7 +1,8 @@
 # Rotation radio (legacy)
 
-At `/admin/rotation-legacy`: chooses the SoundCloud playlist the radio's rotation is read from (see
-[Radio](../../server/radio.md)). From top to bottom, it shows:
+At `/admin/rotation-legacy`: chooses the SoundCloud playlist the radio's rotation is read from, which listeners hear
+while the `rotation-de-sets` feature flag is off (see [The playlist, in Radio](../../server/radio.md#the-playlist)).
+From top to bottom, it shows:
 
 - "À l'antenne": the playlist the rotation is read from.
 - "Changer de playlist": a field for the link to another playlist.

@@ -3,13 +3,15 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, logIn, NARROW, scrollsSideways, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one, so every test that reads it or saves it is
 // here, one after the other, and the one that saves it, on desktop only, puts the seeded one back. The mobile project's
 // tests run alongside the desktop project's, so they only check what saving leaves as it is: the skipped set, and that a
-// set is on air. Which one is on air moves along with time, so no test relies on it.
+// set is on air. Which one is on air moves along with time, so no test relies on it, except the one that checks that an
+// open page gets what goes on air: it takes the set on air when it starts to be the one the page then loads with, which it
+// is unless that set ends in between.
 
 test.describe.configure({ mode: 'serial' })
 
@@ -364,6 +366,86 @@ test('another set, dragged first, goes on air right away once the rotation is sa
     expect(Date.parse(saved.current!.startedAt)).toBeGreaterThan(Date.parse(seeded.current!.startedAt))
     await expect(progress(shownSets(page).first())).toBeVisible()
     await expect(shownSets(page).first()).toContainText(seeded.sets[next].performers[0].name)
+  } finally {
+    const restored = await page.request.put(ROTATION, { data: { sets: seeded.sets.map((set) => set.id) } })
+    expect(restored.ok()).toBe(true)
+  }
+})
+
+// The player, with the `rotation-de-sets` flag on, plays the rotation of sets. The stand-in for SoundCloud gives no
+// streams, so it can't play any of it: these tests check what it shows, and what it asks for.
+
+// Who played a set, as the player names them (see docs/design/client/player.md).
+const artistOf = (set: { performers: { name: string }[]; session: { title: string } }) =>
+  set.performers.map((performer) => performer.name).join(' / ') || set.session.title
+
+const sessionDay = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: QUEBEC_TIME_ZONE })
+
+// What the player asks is on air.
+const isOnAirRequest = (url: URL | string) => {
+  const { pathname, searchParams } = new URL(url)
+  return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
+}
+
+// The id of the set on air, as `GET /api/on-air` gives it.
+const publicOnAir = (page: Page) => async () =>
+  ((await (await page.request.get('/api/on-air?upcoming=0')).json()) as Schemas['OnAirNow']).current?.set.id
+
+// Where the player asks to stream a set from.
+const streamOf = (url: URL | string) => /^\/api\/radio\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
+
+test('with the rotation of sets, the player and the banner show the set on air, and playing it asks for its stream', async ({ page }, testInfo) => {
+  await withFeature(page, 'rotation-de-sets')
+  // What the page itself was told, since the set on air moves along with time, and the desktop project's tests change it.
+  const answered = page.waitForResponse((response) => isOnAirRequest(response.url()))
+  // It asks for the stream of the set on air as soon as it knows of it, so that playing it doesn't wait for the server.
+  const readied = page.waitForResponse((response) => streamOf(response.url()) !== undefined)
+  await page.goto('/')
+  const { current }: Schemas['OnAirNow'] = await (await answered).json()
+  expect(current).not.toBeNull()
+  const { set } = current!
+  const artist = artistOf(set)
+  expect(streamOf((await readied).url())).toBe(set.id)
+
+  const bar = page.getByRole('region', { name: 'lecteur' })
+  await expect(bar).toContainText(artist)
+  await expect(bar).toContainText(`rediffusion · ${sessionDay.format(new Date(set.session.start))}`)
+  // Phones don't show the event.
+  if (testInfo.project.name === 'desktop') {
+    if (set.session.takeover) await expect(bar.locator('.player-event')).toHaveText(set.session.title)
+    else await expect(bar.locator('.player-event')).toHaveCount(0)
+  }
+  await expect(page.locator('nav').getByRole('button', { name: `en ondes · ${artist.toLowerCase()}` })).toBeEnabled()
+  await expect(page.locator('.rotation-banner-track').first()).toContainText(`${artist} · `)
+
+  // The stand-in gave no stream, so it's asked for again, and since it gives none, the player stops.
+  const stream = page.waitForRequest((request) => streamOf(request.url()) === set.id)
+  await bar.getByRole('button', { name: 'écouter la radio en ondes' }).click()
+  await stream
+  await expect(bar.getByRole('button', { name: 'écouter la radio en ondes' })).toBeVisible()
+})
+
+test('with the rotation of sets, a page that is open gets what goes on air within 30 seconds', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'there is only one rotation, which the mobile project reads meanwhile')
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const seeded = await getRotation(page)
+  // The first set after the one on air that can be played, which is put first, and so on air.
+  const next = seeded.sets.findIndex((set, i) => i > 0 && set.skipped.length === 0)
+  try {
+    // What the server says is on air can be a few seconds behind changes, e.g. those of the tests before this one.
+    await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[0].id)
+    await withFeature(page, 'rotation-de-sets')
+    await page.clock.install()
+    await page.goto('/')
+    const pill = page.locator('nav').getByRole('button', { name: /^en ondes · / })
+    await expect(pill).toHaveAccessibleName(`en ondes · ${artistOf(seeded.sets[0]).toLowerCase()}`)
+
+    const changed = await page.request.put(ROTATION, { data: { sets: [...seeded.sets.slice(next), ...seeded.sets.slice(0, next)].map((set) => set.id) } })
+    expect(changed.ok()).toBe(true)
+    await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[next].id)
+    await page.clock.fastForward(30 * 1000)
+    await expect(pill).toHaveAccessibleName(`en ondes · ${artistOf(seeded.sets[next]).toLowerCase()}`)
   } finally {
     const restored = await page.request.put(ROTATION, { data: { sets: seeded.sets.map((set) => set.id) } })
     expect(restored.ok()).toBe(true)

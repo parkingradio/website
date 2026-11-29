@@ -5,8 +5,11 @@ used to be a single custom-built widget (a static HTML/JS page hosted externally
 iframe), and still look as they did then.
 
 - **Rotation banner**: lists the artists of the radio's rotation (see [Radio](../server/radio.md)), from the set on air
-  and once per set, scrolling from right to left in a loop. The rotation is read each time the page is shown. The
-  banner's band shows, empty, while it's read, and goes away if the radio is off air.
+  and once per set, scrolling from right to left in a loop: the playlist's while the `rotation-de-sets` feature flag is
+  off, and the rotation of sets', named as the player names them (see [Player](player.md#the-rotation-of-sets)), once
+  it's on (see [Features](../server/features.md)). The rotation is read each time the page is shown, once the page knows
+  whether the flag is on. The banner's band shows, empty, until then and while it's read, and goes away if the radio is
+  off air, or if the rotation can't be read.
 - **Video widget**: shows the video the site shows now, which the server decides (see [Video](../server/video.md)),
   asking for it each time the page is shown, then again a minute after each answer: a clickable thumbnail of the video
   (click-to-play, not autoplay), or a "Hors direct" placeholder when there's no video to show. When the server says
@@ -21,5 +24,5 @@ the radio starting to play stops the video, which goes back to its cover.
 
 ## Endpoints
 
-- `GET /api/radio`, for the rotation banner.
+- `GET /api/radio`, for the rotation banner, while the flag is off, and `GET /api/on-air` once it's on.
 - `GET /api/video`, for the video widget.

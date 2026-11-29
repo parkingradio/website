@@ -1,8 +1,8 @@
 # Rotation radio
 
 At `/admin/rotation`: the radio's rotation of sets, in the order they come on air, and changing it (see
-[The rotation of sets](../../server/radio.md#the-rotation-of-sets)). The playlist the radio plays until it switches to
-the rotation is chosen in [Rotation radio (legacy)](rotation-legacy.md).
+[The rotation of sets](../../server/radio.md#the-rotation-of-sets)), which listeners hear while the `rotation-de-sets`
+feature flag is on. The playlist they hear while it's off is chosen in [Rotation radio (legacy)](rotation-legacy.md).
 
 ## The rotation
 

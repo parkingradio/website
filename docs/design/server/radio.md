@@ -1,8 +1,10 @@
 # Radio
 
 The radio plays a rotation. For now, there are two: the **rotation of sets**, which admins choose and order among the
-sets of announced sessions, and the **playlist**, the tracks of a SoundCloud playlist chosen on the admin pages, which
-is what the radio plays until the site switches to the rotation of sets. Nothing public uses the rotation of sets yet.
+sets of announced sessions, and the **playlist**, the tracks of a SoundCloud playlist chosen on the admin pages. Which
+one listeners hear is the `rotation-de-sets` feature flag (see [Features](features.md)): the playlist while it's off,
+and the rotation of sets once it's on. Both move along with time either way, so what's on air on the rotation of sets,
+e.g. as [`GET /api/on-air`](#get-apion-airupcomingn) gives it, is only what listeners hear while the flag is on.
 
 ## The rotation of sets
 
@@ -90,8 +92,8 @@ and which is never handed out (see [What's public, in Events](events.md#whats-pu
 
 ## The playlist
 
-What the radio plays for now: the tracks of a SoundCloud playlist chosen on the admin pages, in order, which this
-section, and the endpoints of the playlist, call the rotation.
+What the radio plays while the `rotation-de-sets` feature flag is off: the tracks of a SoundCloud playlist chosen on
+the admin pages, in order, which this section, and the endpoints of the playlist, call the rotation.
 
 The server reads the playlist through a SoundCloud app, whose credentials are entered on the admin pages (see
 [The SoundCloud app](#the-soundcloud-app)): until they are, it can't read any playlist, so the radio is off air. The
@@ -171,6 +173,11 @@ A set, here, is a set of an event, as [`GET /api/events`](events.md#get-apievent
 link to its track, with `session`: its session's `id`, `title`, `start` and `takeover`, as its event gives them.
 
 Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
+
+What's on air can change at any time, e.g. when admins change the rotation (see [On air](#on-air)), and the set that
+was on air can then stop being streamed, so a client playing the radio has to ask again regularly, not only when
+`current` ends, and play what `current` says. What it gives can be a few seconds behind such changes, but never gives
+a set that has ended.
 
 ## `GET /api/radio/sets/:id/stream`
 

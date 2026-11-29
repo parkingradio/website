@@ -46,7 +46,8 @@ export async function rotationTestApp(readTrack: SoundCloudClient['readTrack'], 
   } as unknown as SoundCloudApp
   const store = rotationStore(database.db)
   const reads = trackReads({ store, soundcloud, log: app.log })
-  await app.register(rotationRoutes, { soundcloud, store, reads, streams: trackStreams() })
+  // `GET /api/on-air` follows every change, which the tests check right after it.
+  await app.register(rotationRoutes, { soundcloud, store, reads, streams: trackStreams(), onAirReuseMs: 0 })
   return { database, app, reads }
 }
 
