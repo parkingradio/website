@@ -142,6 +142,35 @@ resource "aws_iam_role_policy" "deploy_scoped" {
         Action   = "ec2:*"
         Resource = "*"
       },
+      # The deploy's handover runs commands on the app's instances through SSM (see
+      # deployment/scripts/handover.sh). The tag doesn't separate test from production, which share this
+      # role: the script only ever acts on the instances named exactly after the environment.
+      {
+        Sid      = "SsmDocument"
+        Effect   = "Allow"
+        Action   = "ssm:SendCommand"
+        Resource = "arn:aws:ssm:us-east-1::document/AWS-RunShellScript"
+      },
+      {
+        Sid      = "SsmInstances"
+        Effect   = "Allow"
+        Action   = "ssm:SendCommand"
+        Resource = "arn:aws:ec2:us-east-1:${data.aws_caller_identity.current.account_id}:instance/*"
+        Condition = {
+          StringLike = {
+            "ssm:resourceTag/Name" = "parking-radio-*"
+          }
+        }
+      },
+      {
+        Sid    = "SsmCommands"
+        Effect = "Allow"
+        Action = [
+          "ssm:GetCommandInvocation",
+          "ssm:DescribeInstanceInformation",
+        ]
+        Resource = "*"
+      },
       {
         Sid      = "RDS"
         Effect   = "Allow"

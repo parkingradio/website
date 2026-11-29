@@ -52,6 +52,8 @@ echo "$SECRET_JSON" | jq -r '.certificate' > /opt/app/certs/origin.pem
 echo "$SECRET_JSON" | jq -r '.private_key' > /opt/app/certs/origin.key
 chmod 600 /opt/app/certs/origin.key
 
+# The app isn't started here: the deploy's handover starts it once the previous instance's app is stopped (see
+# deployment/scripts/handover.sh), and waits for this file, which says the instance is ready for it.
 cd /opt/app
 docker compose pull
-docker compose up -d
+touch /opt/app/.prepared

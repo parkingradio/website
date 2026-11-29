@@ -1,6 +1,10 @@
 # This file provisions the app server: a single EC2 instance running the Docker Compose stack,
 # reached only through Cloudflare and given a stable public Elastic IP.
 #
+# A deploy that replaces the instance creates the new one first, hands over from the old one's app
+# to the new one's (terraform_data.handover), then moves the Elastic IP and destroys the old one
+# (see "How a deploy hands over" in docs/deployment.md).
+#
 # Its IAM role grants just enough to allow shell access via SSM and fetch the secrets it needs
 # from the AWS Secrets Manager.
 data "aws_region" "current" {}
@@ -22,11 +26,24 @@ data "aws_ami" "al2023" {
 
 resource "aws_eip" "app" {
   domain = "vpc"
+
+  # So that the instance holding the address can be found by name.
+  tags = {
+    Name = local.stack_name
+  }
 }
 
+# The new association moves the address from the old instance to the new one, once the handover is
+# done. Deleting the old association afterwards then finds nothing to do.
 resource "aws_eip_association" "app" {
   instance_id   = aws_instance.app.id
   allocation_id = aws_eip.app.id
+
+  depends_on = [terraform_data.handover]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_iam_role" "app" {
@@ -106,9 +123,14 @@ resource "aws_instance" "app" {
   })
   user_data_replace_on_change = true
 
-  # Replace the instance whenever secrets change, since secrets are read when the instance boots.
   lifecycle {
+    # Replace the instance whenever secrets change, since secrets are read when the instance boots.
     replace_triggered_by = [aws_secretsmanager_secret_version.app]
+
+    # The new instance is prepared while the old one serves. This also applies to everything the
+    # instance depends on (e.g. the database, the security group, the instance profile, the secret):
+    # a change that replaces one of them would create its replacement first, and collide on its name.
+    create_before_destroy = true
   }
 
   # Make sure the secret has been created before proceeding with the EC2 instance. Otherwise, on
@@ -118,5 +140,25 @@ resource "aws_instance" "app" {
 
   tags = {
     Name = local.stack_name
+  }
+}
+
+# Hands over from the environment's old instance to the new one whenever the instance is replaced:
+# it stops the old app and starts the new one, which the Elastic IP then moves to, or rolls back and
+# fails the apply. See deployment/scripts/handover.sh.
+resource "terraform_data" "handover" {
+  triggers_replace = aws_instance.app.id
+
+  provisioner "local-exec" {
+    interpreter = ["bash"]
+    command     = "${path.module}/../scripts/handover.sh"
+
+    # None of these may be sensitive, or Terraform hides the script's output.
+    environment = {
+      INSTANCE_ID = aws_instance.app.id
+      STACK_NAME  = local.stack_name
+      DOMAIN      = var.domain
+      REGION      = data.aws_region.current.region
+    }
   }
 }

@@ -91,7 +91,8 @@ instance pulls it without credentials, so that package must be public.
 Deploying is done manually by triggering the `deploy.yml` Github workflow. Select the environment and the
 web app image to use, then launch the workflow, which will run `terraform apply` in `deployment/main`
 against that environment's state with that tag. The EC2 instance gets re-created automatically whenever
-required.
+required, and the deploy then hands over from the old instance to the new one (see
+[How a deploy hands over](#how-a-deploy-hands-over)).
 
 The server is told which deployment it is, as `ENVIRONMENT`, the workspace's name, e.g. `test` or
 `production`. The MCP server tells Claude, so that it knows whether its changes are real (see
@@ -111,19 +112,88 @@ terraform -chdir=deployment/main apply -var="app_image_tag=..."          \
                                        -var="domain=parking.example.com"
 ```
 
+A local deploy hands over too, so it needs bash, the AWS CLI v2, and credentials that can send SSM commands to the
+instances.
+
+## How a deploy hands over
+
+A deploy that replaces the instance (e.g. for a new image, or new secrets) creates the new instance while the old one
+still serves, and only hands over once the new one is ready, so that the site is down for a few seconds rather than
+for the whole boot:
+
+1. The new instance boots. Its user_data installs Docker and pulls the images, but doesn't start the app.
+2. `terraform_data.handover` runs `deployment/scripts/handover.sh` where Terraform runs, which, through SSM:
+   - waits for the new instance's user_data to be done;
+   - stops the app on the environment's old instances, i.e. the running instances named exactly
+     `parking-radio-<environment>`, other than the new one. Their Nginx keeps answering, with 502s;
+   - starts the app on the new instance, which migrates the database and listens, and waits until its `/healthz`
+     answers.
+3. Terraform moves the Elastic IP to the new instance, then destroys the old one.
+
+Two servers never work on the database at once, and the site is down from when the old app stops until the Elastic
+IP has moved: roughly 10–25 s. Two instances run for most of the deploy.
+
+Don't cancel a deploy while it hands over: Terraform kills the script outright, so it can't roll back, and the site
+can be left down (see [Recovering from a cancelled deploy](#recovering-from-a-cancelled-deploy)).
+
+### When the handover fails
+
+If the new instance isn't prepared, e.g. because its user_data couldn't pull the image, the script terminates it and
+fails the deploy, with the end of the user_data's log. Nothing was stopped, so the site stayed up.
+
+If stopping an old app or starting the new one fails, e.g. because a migration fails, so `/healthz` never answers, the
+script rolls back: it terminates the new instance, waits until it's terminated, starts the old apps again, and fails
+the deploy. The site is then back on the previous image, after a few minutes down at most. The new server's log isn't
+printed, since the deploys' logs are public, and it can hold personal data: the script prints the IDs of the SSM
+command that read it and of the instance, which fetch it, even once the instance is gone:
+
+```sh
+aws ssm get-command-invocation --region us-east-1 --output text --query StandardOutputContent \
+                               --command-id <command id> --instance-id <instance id>
+```
+
+The next deploy creates a new instance and hands over to it, then destroys the old one. If the failed server migrated
+the database, the old one now runs on the migrated schema, which it may not work with (see
+[Database migrations](#database-migrations)).
+
+If an old app can't be stopped because SSM can't reach its instance, e.g. a stray `parking-radio-<environment>`
+instance, every deploy fails the same way until it's terminated. The error names it.
+
+If the script can't terminate the new instance, it doesn't start the old apps again, and the site stays down: deploy
+again (see [Recovering from a cancelled deploy](#recovering-from-a-cancelled-deploy)), or terminate the new instance,
+wait until it's terminated, and run `cd /opt/app && docker compose start app` on the old instances, which the error
+names.
+
+If the deploy fails after the handover succeeded, e.g. while moving the Elastic IP, the new app serves, but the Elastic
+IP may still be on the old instance, whose app is stopped: the site is down until the next deploy, which moves it,
+without handing over again.
+
+### Recovering from a cancelled deploy
+
+If a deploy is cancelled, or dies, while it hands over, the old app may be stopped and the new one not serving. Deploy
+again, after `terraform force-unlock <lock id>` if the state is still locked, with the lock's ID from the error: the
+handover runs again, on the new instance or on another one, and stops the old apps that still run. Then terminate any
+running `parking-radio-<environment>` instance other than the one that `terraform state show aws_instance.app` shows.
+
+Only if deploying isn't possible, bring the site back by hand: run `cd /opt/app && docker compose stop app` on every
+running instance of the environment but the one holding the Elastic IP (see
+[Database migrations](#database-migrations)), then `cd /opt/app && docker compose start app` on that one. If the new
+server migrated the database, the old one then runs on the migrated schema.
+
 ## Database migrations
 
 The server migrates the database when it starts, before it serves anything: it applies the migrations of
 `server/drizzle` that the database doesn't have yet, all of them in a single transaction. If one fails, none of them is
 applied, and the server exits, with the error in its log. Docker then restarts it (`restart: unless-stopped`), so it
-keeps trying and failing, which is harmless since every attempt is rolled back, and the deploy's wait for `/healthz`
-fails. The server's log is on the instance, which is only reachable through SSM, the way `tools/create-admin` reaches
-it:
+keeps trying and failing, which is harmless since every attempt is rolled back, and the deploy's handover rolls back
+to the previous image, printing how to fetch the failed server's log (see
+[When the handover fails](#when-the-handover-fails)). The log of the server that serves the site is on the instance
+holding the Elastic IP, which is only reachable through SSM, the way `tools/create-admin` reaches it:
 
 ```sh
 export AWS_PROFILE=your-aws-profile
-instance=$(aws ec2 describe-instances --output text --query 'Reservations[].Instances[].InstanceId' \
-             --filters Name=tag:Name,Values=parking-radio-production Name=instance-state-name,Values=running)
+instance=$(aws ec2 describe-addresses --output text --query 'Addresses[0].InstanceId' \
+             --filters Name=tag:Name,Values=parking-radio-production)
 command=$(aws ssm send-command --output text --query Command.CommandId --instance-ids "$instance" \
             --document-name AWS-RunShellScript \
             --parameters '{"commands":["cd /opt/app && docker compose logs --tail 50 app"]}')
@@ -132,8 +202,7 @@ aws ssm get-command-invocation --output text --query StandardOutputContent \
                                --command-id "$command" --instance-id "$instance"
 ```
 
-Since nothing was applied, deploying the previous image again brings the site back, and the cause can be fixed from
-there before deploying again.
+Since nothing was applied, the previous image still works, and the cause can be fixed before deploying again.
 
 Once a migration has succeeded, though, an older image may not work with the database anymore: its server finds no
 migration to apply, but its queries can need what the migration removed. For instance, after `0004_collectives`, which
@@ -162,7 +231,7 @@ export AWS_PROFILE=your-aws-profile
 tools/create-admin you@example.com --environment test
 ```
 
-That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once, and nothing is
+It refuses while a deploy runs two instances. That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once, and nothing is
 emailed, so this works before email is set up. This can also be used to regain admin access after being locked out (e.g.
 forgetting your password).
 
