@@ -60,6 +60,8 @@ async function buildApp(logs?: string[], environment = 'test') {
       },
       async (request, reply) => {
         if (request.params.id === 'missing') return reply.status(404).send({ ok: false, error: 'No such thing' })
+        // Like a route whose service, e.g. SoundCloud, fails.
+        if (request.params.id === 'unavailable') return reply.status(503).send({ ok: false, error: 'SoundCloud failed: 429' })
         return { ok: true, id: request.params.id, also: request.query.also ?? null, by: request.user!.email, text: 'a b', ...(request.query.many && { many: request.query.many }) }
       },
     )
@@ -368,6 +370,9 @@ describe('the MCP server', () => {
       await call(app, 'update_thing', { id: 'x', size: 11 })
       expect(completed(logs)).toMatchObject({ toolStatus: 409, error: 'Too big' })
       expect(logs.join('\n')).not.toContain('"other"')
+      // Even a 5xx, unless it's a 500.
+      await call(app, 'get_thing', { id: 'unavailable' })
+      expect(completed(logs)).toMatchObject({ toolStatus: 503, error: 'SoundCloud failed: 429' })
       // Refused before the route.
       await call(app, 'get_thing', { id: 'x', nope: true })
       expect(completed(logs)).toMatchObject({ toolStatus: 400, error: "`nope` isn't an argument of this tool" })
