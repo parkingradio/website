@@ -1,5 +1,6 @@
 import { act, fireEvent, within } from '@testing-library/react'
 import { vi } from 'vitest'
+import type { Schema } from './api/client'
 import type { AppConfig, ConfigState } from './config-context'
 import type { TurnstileApi } from './turnstile'
 
@@ -42,6 +43,20 @@ export function stubTurnstile() {
   window.turnstile = turnstile
 }
 
+// A set on air on the rotation of sets, as `GET /api/on-air` gives it, for tests to change what they need of.
+export const ON_AIR_SET: Schema<'OnAirSet'> = {
+  id: 'set',
+  performers: [{ id: 'artist', name: 'Aurore' }],
+  durationMinutes: 60,
+  performanceTypes: [],
+  otherPerformanceType: '',
+  genres: [],
+  youtubeVideo: null,
+  cancelled: false,
+  soundcloudTrack: { id: '1', url: null },
+  session: { id: 'session', title: 'GUEST MIXES', start: '2026-10-23T23:00:00.000Z', takeover: null },
+}
+
 // The configuration once it's been fetched, as `CONFIG` with these feature flags, e.g. to render a page with a flag on.
 export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: { ...CONFIG, features } })
 
@@ -82,6 +97,7 @@ export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
   const all: Record<string, Body | Promise<Body>> = {
     '/api/config': CONFIG,
     '/api/radio?upcoming=0': { ok: false, error: 'No playlist has been chosen for the radio yet' },
+    '/api/on-air?upcoming=0': { ok: true, current: null, upcoming: [] },
     ...bodies,
   }
   vi.stubGlobal(

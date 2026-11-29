@@ -1643,6 +1643,9 @@
             "properties": {
               "evenements-publics": {
                 "type": "boolean"
+              },
+              "rotation-de-sets": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -2298,7 +2301,8 @@
       "FeatureId": {
         "type": "string",
         "enum": [
-          "evenements-publics"
+          "evenements-publics",
+          "rotation-de-sets"
         ]
       },
       "GenreId": {

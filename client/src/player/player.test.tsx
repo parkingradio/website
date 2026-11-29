@@ -4,7 +4,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
+import { CONFIG, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
 import { positionAt, rediffusion, untilEnd } from './radio'
 import { loadVolume, toggledMute } from './volume'
@@ -110,6 +110,28 @@ function expectAMinuteIn(seconds: number | null) {
   expect(seconds).toBeLessThan(65)
 }
 
+// Stands in for the system's media controls, which jsdom doesn't have, until `navigator.mediaSession` is deleted again.
+function stubMediaSession() {
+  const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler | null>> = {}
+  const session = {
+    metadata: null as { title: string } | null,
+    playbackState: 'none',
+    setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      handlers[action] = handler
+    },
+  }
+  Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true })
+  vi.stubGlobal(
+    'MediaMetadata',
+    class {
+      constructor(init: object) {
+        Object.assign(this, init)
+      }
+    },
+  )
+  return { session, handlers }
+}
+
 // jsdom doesn't play media: the audio element the player plays through is the one it last asked to play, and where it
 // was asked to seek is recorded.
 let play: MockInstance<HTMLMediaElement['play']>
@@ -148,7 +170,7 @@ describe('the player', () => {
     expect(screen.getByRole('button', { name: 'en ondes · kraka' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it("doesn't depend on the configuration", async () => {
+  it("plays the playlist when the configuration can't be read", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [RADIO_URL]: onAir(KRAKA, 60) })
     renderSite()
@@ -366,23 +388,7 @@ describe('the player', () => {
   })
 
   it("is played and paused from the system's media controls, which show what plays", async () => {
-    const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler | null>> = {}
-    const session = {
-      metadata: null as { title: string } | null,
-      playbackState: 'none',
-      setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
-        handlers[action] = handler
-      },
-    }
-    Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true })
-    vi.stubGlobal(
-      'MediaMetadata',
-      class {
-        constructor(init: object) {
-          Object.assign(this, init)
-        }
-      },
-    )
+    const { session, handlers } = stubMediaSession()
     try {
       mockSite()
       renderSite()
@@ -444,6 +450,297 @@ describe('the player', () => {
     mockSite()
     renderSite()
     expect(await screen.findByRole('slider', { name: 'volume' })).toHaveValue('0.4')
+  })
+})
+
+describe('the player, on the rotation of sets', () => {
+  // A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
+  const TAKEOVER: Schema<'OnAirSet'>['session'] = {
+    id: 'haute-rive',
+    title: 'HAUTE RIVE TAKEOVER',
+    start: '2026-04-20T01:00:00.000Z',
+    takeover: { id: 'collective', name: 'Haute Rive' },
+  }
+  const AURORE: Schema<'OnAirSet'> = {
+    ...ON_AIR_SET,
+    id: 'aurore',
+    performers: [
+      { id: 'a', name: 'Aurore' },
+      { id: 'b', name: 'Brume' },
+    ],
+    session: TAKEOVER,
+  }
+  const CYAN: Schema<'OnAirSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
+
+  const SETS_URL = '/api/on-air?upcoming=0'
+  const SETS_CONFIG = { ...CONFIG, features: { 'rotation-de-sets': true } }
+  const OFF_AIR = { ok: true, current: null, upcoming: [] }
+  const SERVER_FAILS = { ok: false, error: 'Boom' }
+
+  // What's on air: `set`, which started `secondsAgo` seconds ago, and lasts `durationMs`.
+  function airing(set: Schema<'OnAirSet'>, secondsAgo: number, durationMs = 60 * 60 * 1000) {
+    return { ok: true, current: { set, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), durationMs }, upcoming: [] }
+  }
+
+  function setStream(set: Schema<'OnAirSet'>, expiresAt = IN_AN_HOUR()) {
+    return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
+  }
+
+  // The site with the `rotation-de-sets` flag on.
+  function mockSets({ onAir = airing(AURORE, 60), config = SETS_CONFIG }: { onAir?: Body; config?: Body | Promise<Body> } = {}) {
+    mockFetch({ '/api/config': config, [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN), ...VIDEO })
+  }
+
+  const bar = () => screen.getByRole('region', { name: 'lecteur' })
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  // Plays the radio until its sound arrives.
+  async function playing(id: string) {
+    await startRadio()
+    await waitFor(() => expect(audio()?.src).toBe(`https://cdn.test/${id}.m3u8`))
+    fire('loadedmetadata')
+    fire('playing')
+  }
+
+  it("shows the set on air: its performers, its takeover and its session's day in Québec", async () => {
+    mockSets()
+    renderSite()
+    const shown = await screen.findByRole('region', { name: 'lecteur' })
+    expect(shown).toHaveTextContent('Aurore / Brume')
+    expect(shown).toHaveTextContent('HAUTE RIVE TAKEOVER')
+    expect(shown).toHaveTextContent('rediffusion · 19 avril 2026')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
+    expect(requestsTo('GET', RADIO_URL)).toHaveLength(0)
+
+    // A set of another kind of session has no event.
+    cleanup()
+    mockSets({ onAir: airing(CYAN, 60) })
+    renderSite()
+    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Cyan')
+    expect(document.querySelector('.player-event')).not.toBeInTheDocument()
+  })
+
+  it('asks nothing until it knows whether the flag is on', async () => {
+    const config = held()
+    mockSets({ config: config.body })
+    renderSite()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
+    expect(requestsTo('GET', RADIO_URL)).toHaveLength(0)
+
+    await config.answer(SETS_CONFIG)
+    expect(await screen.findByRole('button', { name: 'en ondes · aurore / brume' })).toBeInTheDocument()
+  })
+
+  it('asks every 30 seconds, and cuts to what goes on air right away, where the radio is at', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockSets()
+    renderSite()
+    await playing('aurore')
+    expectAMinuteIn(seekedTo)
+
+    mockSets({ onAir: airing(CYAN, 10) })
+    await later(30 * 1000)
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+    fire('loadedmetadata')
+    expect(seekedTo).toBeGreaterThanOrEqual(40)
+    expect(seekedTo).toBeLessThan(45)
+    expect(bar()).toHaveTextContent('Cyan')
+    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+  })
+
+  it('cuts to the same set from another start, e.g. when the rotation has only it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockSets()
+    renderSite()
+    await playing('aurore')
+
+    mockSets({ onAir: airing(AURORE, 0) })
+    await later(30 * 1000)
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+    fire('loadedmetadata')
+    expect(seekedTo).toBeLessThan(35)
+  })
+
+  it('shows what changed of the set it plays without stopping it, in the media controls too', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { session } = stubMediaSession()
+    try {
+      const startedAt = new Date(Date.now() - 60 * 1000).toISOString()
+      const renamed = { ...AURORE, performers: [{ id: 'a', name: 'Aurora' }] }
+      mockSets({ onAir: { ok: true, current: { set: AURORE, startedAt, durationMs: 60 * 60 * 1000 }, upcoming: [] } })
+      renderSite()
+      await playing('aurore')
+      expect(session.metadata?.title).toBe('Aurore / Brume')
+
+      mockSets({ onAir: { ok: true, current: { set: renamed, startedAt, durationMs: 60 * 60 * 1000 }, upcoming: [] } })
+      await later(30 * 1000)
+      await waitFor(() => expect(bar()).toHaveTextContent('Aurora'))
+      expect(session.metadata?.title).toBe('Aurora')
+      expect(play).toHaveBeenCalledTimes(1)
+      expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
+      expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+    } finally {
+      cleanup()
+      Reflect.deleteProperty(navigator, 'mediaSession')
+    }
+  })
+
+  it('stops when the server says the radio is off air', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockSets()
+    renderSite()
+    await playing('aurore')
+
+    mockSets({ onAir: OFF_AIR })
+    await later(30 * 1000)
+    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
+    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    expect(audio()!.hasAttribute('src')).toBe(false)
+  })
+
+  it("goes on with what it last heard while the server can't be asked, until that set ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // AURORE ends in a minute.
+    mockSets({ onAir: airing(AURORE, 60, 2 * 60 * 1000) })
+    renderSite()
+    await screen.findByRole('region', { name: 'lecteur' })
+
+    mockSets({ onAir: SERVER_FAILS })
+    await later(30 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(bar()).toHaveTextContent('Aurore / Brume')
+    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
+
+    // While it plays, too.
+    await playing('aurore')
+    await later(5 * 1000)
+    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+
+    // Once it's over by the browser's clock, the radio is off air, but what still sounds goes on until it ends.
+    await later(30 * 1000)
+    expect(bar()).toHaveTextContent('Aurore / Brume')
+    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+    fire('ended')
+    await later(10 * 1000)
+    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
+    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+  })
+
+  it('comes back on air within 30 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockSets({ onAir: OFF_AIR })
+    renderSite()
+    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
+
+    mockSets()
+    await later(30 * 1000)
+    expect(await screen.findByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
+  })
+
+  it("doesn't ask again and again when the browser's clock is ahead", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // By the browser's clock, AURORE ended 5 seconds ago, but the server still has it on air.
+    mockSets({ onAir: airing(AURORE, 60 * 60 + 5) })
+    renderSite()
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+
+    // Playing it asks the server first, but no sooner than 10 seconds after its last answer.
+    await startRadio()
+    await later(8 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    await later(3 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    await later(5 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+
+    // Then what goes on air plays.
+    mockSets({ onAir: airing(CYAN, 0) })
+    await later(6 * 1000)
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+  })
+
+  it('waits for the server to move along when a set ends before it has, asking no sooner than 10 seconds after', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // AURORE ends in 2 seconds.
+    mockSets({ onAir: airing(AURORE, 60 * 60 - 2) })
+    renderSite()
+    await playing('aurore')
+
+    // It ends a little early, and then again, but the server still has it on air.
+    await later(1000)
+    fire('ended')
+    fire('ended')
+    await later(5 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    await later(5 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(play).toHaveBeenCalledTimes(1)
+
+    mockSets({ onAir: airing(CYAN, 0) })
+    await later(11 * 1000)
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+  })
+
+  it('plays what went on air while it was paused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockSets()
+    renderSite()
+    await playing('aurore')
+    fireEvent.click(screen.getByRole('button', { name: 'pause' }))
+
+    mockSets({ onAir: airing(CYAN, 10) })
+    await later(30 * 1000)
+    await waitFor(() => expect(bar()).toHaveTextContent('Cyan'))
+    expect(play).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8')
+  })
+
+  it("plays right away, even after a long while, with a stream it kept ready, and doesn't wait for the server", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // The stream it gets first expires in a minute and a half.
+    mockFetch({
+      '/api/config': SETS_CONFIG,
+      [SETS_URL]: airing(AURORE, 60),
+      ...setStream(AURORE, new Date(Date.now() + 90 * 1000).toISOString()),
+    })
+    renderSite()
+    await screen.findByRole('region', { name: 'lecteur' })
+
+    mockSets()
+    await later(40 * 1000)
+    const asked = requestsTo('GET', SETS_URL).length
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8')
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(asked)
+  })
+
+  it("doesn't ask while the tab is hidden and the radio doesn't play, and asks again once it's shown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const shown = (state: DocumentVisibilityState) =>
+      act(() => {
+        visibility.mockReturnValue(state)
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    mockSets()
+    renderSite()
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+
+    shown('hidden')
+    await later(90 * 1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    shown('visible')
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+
+    // Shown again within 30 seconds of its last answer, it doesn't.
+    shown('hidden')
+    await later(1000)
+    shown('visible')
+    await later(1000)
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
   })
 })
 

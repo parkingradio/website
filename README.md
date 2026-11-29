@@ -98,9 +98,10 @@ your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/depl
 
 `SOUNDCLOUD_STAND_IN`, which `.env.example` sets, has the server use a stand-in for SoundCloud, so that nothing reaches
 it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-tracks.ts`, and makes up any other, of
-which only a preview plays when its name ends with `-preview`. It has no playlists and no streams, so nothing plays. The
-integration and browser tests use it too. To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's
-credentials on the Configuration page.
+which only a preview plays when its name ends with `-preview`. It has no playlists and no streams, so nothing plays:
+with the `rotation-de-sets` feature flag on, the player shows the set on air of the rotation that the seed fills, but
+can't play it. The integration and browser tests use it too. To read SoundCloud itself, remove it from `.env`, and enter
+a SoundCloud app's credentials on the Configuration page.
 
 ### YouTube
 
