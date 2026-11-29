@@ -159,6 +159,7 @@ resource "terraform_data" "handover" {
       STACK_NAME  = local.stack_name
       DOMAIN      = var.domain
       REGION      = data.aws_region.current.region
+      ADDRESS_ID  = aws_eip.app.id
     }
   }
 }

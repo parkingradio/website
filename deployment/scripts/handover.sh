@@ -9,7 +9,8 @@
 # 3. starts the app on the new instance, and waits for its /healthz.
 #
 # If 1 fails, it terminates the new instance. If 2 or 3 fails, it terminates the new instance, waits for
-# it to be terminated, and only then starts the old apps again. Either way, it fails.
+# it to be terminated, and only then starts the app again on the old instance holding the Elastic IP.
+# Either way, it fails.
 #
 # test and production share the AWS account, so it only ever terminates INSTANCE_ID, and only stops and
 # starts the app on running instances named exactly STACK_NAME.
@@ -21,6 +22,7 @@
 # - STACK_NAME: the environment's instances' name, e.g. parking-radio-test.
 # - DOMAIN: the domain the site is served at.
 # - REGION: the AWS region.
+# - ADDRESS_ID: the allocation ID of the environment's Elastic IP.
 
 set -euo pipefail
 export AWS_PAGER=""
@@ -43,12 +45,22 @@ matches "${INSTANCE_ID:-}" "$instance_id_re" || fail "INSTANCE_ID isn't an insta
 matches "${STACK_NAME:-}" '^parking-radio-[a-z0-9][a-z0-9-]*$' || fail "STACK_NAME isn't a stack's name: '${STACK_NAME:-}'"
 matches "${DOMAIN:-}" '^[a-z0-9.-]+$' || fail "DOMAIN isn't a domain: '${DOMAIN:-}'"
 matches "${REGION:-}" '^[a-z0-9-]+$' || fail "REGION isn't a region: '${REGION:-}'"
+matches "${ADDRESS_ID:-}" '^eipalloc-[0-9a-f]+$' || fail "ADDRESS_ID isn't an Elastic IP's allocation ID: '${ADDRESS_ID:-}'"
 
 APP_DIRECTORY=/opt/app
 
-name_of() {
-  aws ec2 describe-instances --region "$REGION" --instance-ids "$1" --output text \
-    --query "Reservations[0].Instances[0].Tags[?Key=='Name'] | [0].Value"
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
+
+# Whether an instance is named exactly STACK_NAME.
+named_stack() {
+  local name
+  name=$(aws ec2 describe-instances --region "$REGION" --instance-ids "$1" --output text \
+    --query "Reservations[0].Instances[0].Tags[?Key=='Name'] | [0].Value") || return 1
+  if [[ $name != "$STACK_NAME" ]]; then
+    log "$1 is named '$name', not '$STACK_NAME'"
+    return 1
+  fi
 }
 
 # Runs a shell command on an instance, and prints its output, unless --quiet is given. Sets ssm_command_id.
@@ -80,10 +92,10 @@ run_ssm() {
   while :; do
     sleep 0.5
     if ! status=$(aws ssm get-command-invocation --region "$REGION" --command-id "$ssm_command_id" \
-      --instance-id "$instance" --output text --query Status 2>&1); then
+      --instance-id "$instance" --output text --query Status 2> "$errors"); then
       # SSM may not know the invocation yet, right after the command was sent.
-      if [[ $status != *InvocationDoesNotExist* ]]; then
-        log "$status"
+      if ! grep -q InvocationDoesNotExist "$errors"; then
+        cat "$errors" >&2
         return 1
       fi
     else
@@ -111,12 +123,7 @@ run_ssm() {
 
 # Terminates the new instance, and waits until it's terminated, which Terraform then drops from its state.
 terminate_new_instance() {
-  local name
-  name=$(name_of "$INSTANCE_ID") || return 1
-  if [[ $name != "$STACK_NAME" ]]; then
-    log "$INSTANCE_ID is named '$name', not '$STACK_NAME'"
-    return 1
-  fi
+  named_stack "$INSTANCE_ID" || return 1
   log "Terminating $INSTANCE_ID"
   aws ec2 terminate-instances --region "$REGION" --instance-ids "$INSTANCE_ID" > /dev/null || return 1
   aws ec2 wait instance-terminated --region "$REGION" --instance-ids "$INSTANCE_ID" || return 1
@@ -131,11 +138,12 @@ fail_before_handover() {
 }
 
 old_instances=
+holder=
 
 # After an old app may have been stopped: the site may be down.
 roll_back() {
   log "error: $*"
-  log "Rolling back to the old instances:${old_instances:- none}"
+  log "Rolling back to the instance holding the Elastic IP: ${holder:-none}"
 
   # SSM keeps the output once the instance is gone. It's not printed here, since it can hold personal
   # data, and deploys' logs are public.
@@ -146,24 +154,24 @@ roll_back() {
     log "error: couldn't get the new server's log"
   fi
 
-  # The old apps only start again once the new instance is gone, so that two servers never work on the
-  # database at once.
+  # The old app only starts again once the new instance is gone, so that two servers never work on the
+  # database at once. It's only the holder's, since another old instance's app may not have been running,
+  # e.g. on one left prepared by an interrupted deploy.
   if ! terminate_new_instance; then
-    log "error: couldn't terminate $INSTANCE_ID, so the old apps weren't started again."
+    log "error: couldn't terminate $INSTANCE_ID, so no app was started again."
     log "To recover, deploy again, or terminate $INSTANCE_ID, wait until it's terminated, and run"
-    log "'cd $APP_DIRECTORY && docker compose start app' on:${old_instances:- none}"
-    exit 1
+    log "'cd $APP_DIRECTORY && docker compose start app' on the instance holding the Elastic IP: ${holder:-none}"
+  elif [[ -z $holder ]]; then
+    log "No old instance holds the Elastic IP, so no app is started again"
+  elif ! named_stack "$holder"; then
+    log "error: so the app isn't started again on $holder"
+  elif ! run_ssm "$holder" 60 "cd $APP_DIRECTORY && docker compose start app"; then
+    log "error: couldn't start the app again on $holder"
   fi
-  local instance
-  for instance in $old_instances; do
-    run_ssm "$instance" 60 "cd $APP_DIRECTORY && docker compose start app" ||
-      log "error: couldn't start the app again on $instance"
-  done
   exit 1
 }
 
-name=$(name_of "$INSTANCE_ID")
-[[ $name == "$STACK_NAME" ]] || fail "$INSTANCE_ID is named '$name', not '$STACK_NAME'"
+named_stack "$INSTANCE_ID" || exit 1
 
 log "Waiting for $INSTANCE_ID to be reachable through SSM"
 deadline=$((SECONDS + 300))
@@ -194,16 +202,26 @@ while read -r instance instance_name; do
 done <<< "$running"
 log "Old instances:${old_instances:- none}"
 
+# Where a rollback starts the app again, if it's one of the old instances.
+address_instance=$(aws ec2 describe-addresses --region "$REGION" --allocation-ids "$ADDRESS_ID" --output text \
+  --query 'Addresses[0].InstanceId')
+log "The Elastic IP is on $address_instance"
+if [[ " $old_instances " == *" $address_instance "* ]]; then
+  holder=$address_instance
+fi
+
 for instance in $old_instances; do
   run_ssm "$instance" 60 "cd $APP_DIRECTORY && docker compose stop app" ||
     roll_back "couldn't stop the app on $instance. If it's a stray $STACK_NAME instance that SSM can't reach, terminate it: it blocks every deploy."
 done
 
-run_ssm "$INSTANCE_ID" 240 "cd $APP_DIRECTORY && docker compose up -d || exit
-deadline=\$((SECONDS + 120))
+# Migrations can take a while, and the site is down anyway until the new server serves.
+healthz_timeout=300
+run_ssm "$INSTANCE_ID" $((healthz_timeout + 120)) "cd $APP_DIRECTORY && docker compose up -d || exit
+deadline=\$((SECONDS + $healthz_timeout))
 until curl -fsk --max-time 5 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz | grep -q '\"ok\":true'; do
   if ((SECONDS >= deadline)); then
-    echo 'No healthy /healthz within 120 s'
+    echo 'No healthy /healthz within $healthz_timeout s'
     exit 1
   fi
   sleep 0.5

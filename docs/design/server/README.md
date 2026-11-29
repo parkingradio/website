@@ -6,6 +6,10 @@ apps connect to through [OAuth](oauth.md), the calendar feed of the public event
 [`/unavailabilities.ics`](admin-calendars.md) and [`/availability.ics`](admin-calendars.md), and serves the client
 app.
 
+Only one server works on the database at a time, deploys included (see
+[How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)): what the server does on its own, e.g. moving
+along the radio's rotation, is done once, and no older server runs alongside the one that migrates the database.
+
 ## Conventions
 
 - **JSON.** Requests with a body send JSON (`Content-Type: application/json`), unless said otherwise, and every response
