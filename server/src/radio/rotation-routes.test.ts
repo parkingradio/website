@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Fastify from 'fastify'
+import type { FastifyInstance } from 'fastify'
+import { useZodSchemas } from '../api/schemas.js'
+import { storedSession, storedSet } from '../sessions/test-rows.js'
+import { rotationRoutes } from './rotation-routes.js'
+import type { Rotation, RotationEntry, RotationStore } from './rotation-store.js'
+import type { SoundCloudApp } from './soundcloud-app.js'
+import { trackStreams } from './streams.js'
+import type { TrackReads } from './track-reads.js'
+
+// `GET /api/on-air`, apart from a database: how long it reuses what it read of the rotation. What it gives is tested
+// against a real database, in rotation.db.test.ts and rotation-public.db.test.ts.
+
+const NOW = new Date('2026-11-28T20:00:00Z').getTime()
+const MINUTE = 60 * 1000
+
+// A rotation of one set, on air since `startedAt`, for an hour.
+function rotation(startedAt: number): Rotation {
+  const set = storedSet(['Aurore'])
+  const entry: RotationEntry = {
+    setId: set.id,
+    position: 0,
+    trackId: '1',
+    durationMs: 60 * MINUTE,
+    skipped: [],
+    set,
+    session: storedSession(),
+    read: null,
+  }
+  return { updatedBy: null, updatedAt: null, entries: [entry], saved: { setId: set.id, trackId: '1', startedAt, position: 0 } }
+}
+
+let onAir: ReturnType<typeof vi.fn<RotationStore['onAir']>>
+let app: FastifyInstance
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+  onAir = vi.fn<RotationStore['onAir']>(async () => rotation(NOW - 10 * MINUTE))
+  app = Fastify()
+  useZodSchemas(app)
+  const store = { onAir } as unknown as RotationStore
+  await app.register(rotationRoutes, { soundcloud: {} as SoundCloudApp, store, reads: {} as TrackReads, streams: trackStreams() })
+})
+afterEach(async () => {
+  await app.close()
+  vi.useRealTimers()
+})
+
+const ask = async (query = '') => (await app.inject({ method: 'GET', url: `/api/on-air${query}` })).statusCode
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+
+describe('GET /api/on-air', () => {
+  it('reuses what it read of the rotation for a few seconds, whatever is asked of it', async () => {
+    expect(await ask()).toBe(200)
+    later(4 * 1000)
+    expect(await ask('?upcoming=3')).toBe(200)
+    expect(onAir).toHaveBeenCalledTimes(1)
+
+    later(1000)
+    expect(await ask()).toBe(200)
+    expect(onAir).toHaveBeenCalledTimes(2)
+    expect(onAir).toHaveBeenLastCalledWith(NOW + 5 * 1000)
+  })
+
+  it('shares a read among the requests made while it goes on', async () => {
+    expect(await Promise.all([ask(), ask(), ask()])).toEqual([200, 200, 200])
+    expect(onAir).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads it again once the set on air ends, so that what comes next goes on air', async () => {
+    // It ends in 2 seconds.
+    onAir.mockResolvedValueOnce(rotation(NOW - 60 * MINUTE + 2 * 1000))
+    await ask()
+    later(2 * 1000)
+    await ask()
+    expect(onAir).toHaveBeenCalledTimes(2)
+  })
+
+  it("doesn't reuse a read that failed", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    onAir.mockRejectedValueOnce(new Error('The database is unreachable'))
+    expect(await ask()).toBe(500)
+    expect(await ask()).toBe(200)
+    expect(onAir).toHaveBeenCalledTimes(2)
+  })
+})

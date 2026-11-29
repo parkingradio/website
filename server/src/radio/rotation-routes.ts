@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { cached } from '../core/cache.js'
 import { Event, EventSet, eventSet } from '../events/routes.js'
 import { sessionTitle } from '../sessions/fields.js'
 import { youtubeVideoUrl } from '../sessions/links.js'
@@ -18,6 +19,9 @@ import type { TrackReads } from './track-reads.js'
 
 // How many of the sets that come next `GET /api/on-air` gives at most.
 const MAX_UPCOMING = 1000
+// How long `GET /api/on-air` reuses what it read of the rotation, at most, so that listeners, whose players ask what's on
+// air regularly (see docs/design/client/player.md), don't each read it from the database.
+export const ON_AIR_REUSE_MS = 5 * 1000
 // How long changing the rotation waits for the tracks that are due to be read, e.g. those of the sets it adds, before it
 // responds, and asking for a set that can be added waits for its track.
 const READ_NEW_TRACKS_MS = 8 * 1000
@@ -149,10 +153,29 @@ type RotationOptions = {
   reads: TrackReads
   // Shared with the playlist.
   streams: TrackStreams
+  // ON_AIR_REUSE_MS, unless a test needs `GET /api/on-air` to follow every change, e.g. with 0.
+  onAirReuseMs?: number
 }
 
-export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, streams }: RotationOptions) {
+// When what was read of the rotation, which started being read at `startedAt`, stops being reused: ON_AIR_REUSE_MS
+// later, or once the set on air ends, if that's sooner, so that what's on air then moves along as it would have. A failed
+// read isn't reused.
+function onAirReusedUntil(outcome: PromiseSettledResult<Rotation>, startedAt: number, reuseMs = ON_AIR_REUSE_MS): number {
+  if (outcome.status === 'rejected') return 0
+  const { saved, entries } = outcome.value
+  if (!isOnAir(saved)) return startedAt + reuseMs
+  const onAir = entries.find(({ setId }) => setId === saved.setId)!
+  return Math.min(startedAt + reuseMs, saved.startedAt + onAir.durationMs!)
+}
+
+export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, streams, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
   const api = zodRoutes(app)
+  // What's on air, as `GET /api/on-air` gives it, which can be a few seconds behind changes (see radio.md). Requests made
+  // while it's read share the read.
+  const onAirNow = cached(
+    () => store.onAir(Date.now()),
+    (outcome, startedAt) => onAirReusedUntil(outcome, startedAt, onAirReuseMs),
+  )
   // The messages of these routes' schemas are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
 
@@ -176,7 +199,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
       },
     },
     async (request) => {
-      const rotation = await store.onAir(Date.now())
+      const rotation = await onAirNow()
       const { saved } = rotation
       if (!isOnAir(saved)) return { ok: true as const, current: null, upcoming: [] }
       // What's on air is always a set of the rotation that isn't skipped, which has a length (see `onAirAt`).

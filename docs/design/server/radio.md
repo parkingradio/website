@@ -176,7 +176,8 @@ Fails with 400 if `upcoming` is given more than once, or isn't a whole number fr
 
 What's on air can change at any time, e.g. when admins change the rotation (see [On air](#on-air)), and the set that
 was on air can then stop being streamed, so a client playing the radio has to ask again regularly, not only when
-`current` ends, and play what `current` says.
+`current` ends, and play what `current` says. What it gives can be a few seconds behind such changes, but never gives
+a set that has ended.
 
 ## `GET /api/radio/sets/:id/stream`
 

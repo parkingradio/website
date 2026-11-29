@@ -9,7 +9,9 @@ import type { Schemas } from './fixtures.ts'
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one, so every test that reads it or saves it is
 // here, one after the other, and the one that saves it, on desktop only, puts the seeded one back. The mobile project's
 // tests run alongside the desktop project's, so they only check what saving leaves as it is: the skipped set, and that a
-// set is on air. Which one is on air moves along with time, so no test relies on it.
+// set is on air. Which one is on air moves along with time, so no test relies on it, except the one that checks that an
+// open page gets what goes on air: it takes the set on air when it starts to be the one the page then loads with, which it
+// is unless that set ends in between.
 
 test.describe.configure({ mode: 'serial' })
 
@@ -385,6 +387,10 @@ const isOnAirRequest = (url: URL | string) => {
   return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
 }
 
+// The id of the set on air, as `GET /api/on-air` gives it.
+const publicOnAir = (page: Page) => async () =>
+  ((await (await page.request.get('/api/on-air?upcoming=0')).json()) as Schemas['OnAirNow']).current?.set.id
+
 // Where the player asks to stream a set from.
 const streamOf = (url: URL | string) => /^\/api\/radio\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
 
@@ -427,6 +433,8 @@ test('with the rotation of sets, a page that is open gets what goes on air withi
   // The first set after the one on air that can be played, which is put first, and so on air.
   const next = seeded.sets.findIndex((set, i) => i > 0 && set.skipped.length === 0)
   try {
+    // What the server says is on air can be a few seconds behind changes, e.g. those of the tests before this one.
+    await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[0].id)
     await withFeature(page, 'rotation-de-sets')
     await page.clock.install()
     await page.goto('/')
@@ -435,6 +443,7 @@ test('with the rotation of sets, a page that is open gets what goes on air withi
 
     const changed = await page.request.put(ROTATION, { data: { sets: [...seeded.sets.slice(next), ...seeded.sets.slice(0, next)].map((set) => set.id) } })
     expect(changed.ok()).toBe(true)
+    await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[next].id)
     await page.clock.fastForward(30 * 1000)
     await expect(pill).toHaveAccessibleName(`en ondes · ${artistOf(seeded.sets[next]).toLowerCase()}`)
   } finally {
