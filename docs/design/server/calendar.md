@@ -9,7 +9,7 @@ Parking Radio has one studio, where sessions take place, one at a time. Its cale
   e.g. "Séjours".
 
 Some of the studio's time is also **protected** for sessions: time that the studio's other calendars keep for them. It's
-read from calendars too, as **holds**, which are neither sessions nor unavailabilities (see
+read from calendars too, as **holds**, which only mark where sessions should go, and never conflict with anything (see
 [Protected time](#protected-time)).
 
 Unavailabilities and holds can't be changed on the site, or with the tools: only in their own calendars. The feeds
