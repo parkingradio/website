@@ -209,7 +209,8 @@ describe("The menu's badge on calendrier", () => {
   const TODAY = '/api/admin/calendar?from=2026-11-19&to=2026-11-19'
   const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
   const ADMINS = { '/api/admin/admins': { ok: true, admins: [] } }
-  // Unavailabilities, each in conflict with a session, in June, outside the days asked for, but in the 365 days from today.
+  // Unavailabilities, each in conflict with a session, in June, outside the days asked for, but in the 365 days from
+  // today.
   const calendar = (conflicts: number) => ({
     ok: true,
     today: '2026-11-19',

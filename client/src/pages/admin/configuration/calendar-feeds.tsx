@@ -28,8 +28,9 @@ export function CalendarFeeds() {
     <>
       <p>
         Les périodes où le studio n'est pas disponible pour des sessions sont lues dans des calendriers externes, au format
-        iCal, de type «&nbsp;Indisponibilités&nbsp;», chaque indisponibilité sous le nom de son calendrier. Le temps protégé pour les sessions est
-        lu dans ceux de type «&nbsp;Plages protégées&nbsp;». Le serveur lit ces calendriers toutes les 15 minutes.
+        iCal, de type «&nbsp;Indisponibilités&nbsp;», chaque indisponibilité sous le nom de son calendrier. Le temps
+        protégé pour les sessions est lu dans ceux de type «&nbsp;Plages protégées&nbsp;». Le serveur lit ces
+        calendriers toutes les 15 minutes.
       </p>
       {loaded.kind === 'error' && (
         <p className="admin-error" role="alert">

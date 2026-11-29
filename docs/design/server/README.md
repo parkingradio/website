@@ -115,12 +115,12 @@ Requests and responses are described field by field. A field whose type says "or
 
 The server serves the client's build: its files as they are, and the app, with a 200 status, for any other `GET` or
 `HEAD` request, except for the server's own paths: `/healthz`, `/calendar.ics`, `/sessions.ics`,
-`/unavailabilities.ics`, `/availability.ics`, and those under `/api`, `/mcp`, `/.well-known`, where the metadata documents of [OAuth](oauth.md)
-are, and `/assets`, where the build's files are. The app then shows the page for that path. This includes paths that
-aren't one of the app's pages (a "soft 404", see [Page introuvable](../client/not-found.md)), since the server doesn't
-know which pages the app has. Other requests for paths that don't exist, whatever their body, and paths that don't exist
-under `/assets` and `/.well-known`, e.g. `/.well-known/openid-configuration`, get a 404 error (see
-[Conventions](#conventions)).
+`/unavailabilities.ics`, `/availability.ics`, and those under `/api`, `/mcp`, `/.well-known`, where the metadata
+documents of [OAuth](oauth.md) are, and `/assets`, where the build's files are. The app then shows the page for that
+path. This includes paths that aren't one of the app's pages (a "soft 404", see
+[Page introuvable](../client/not-found.md)), since the server doesn't know which pages the app has. Other requests for
+paths that don't exist, whatever their body, and paths that don't exist under `/assets` and `/.well-known`, e.g.
+`/.well-known/openid-configuration`, get a 404 error (see [Conventions](#conventions)).
 
 Other sites can't show the app in a frame (`X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors
 'none'`), so that they can't trick admins into clicking its buttons, e.g. to allow an app (see

@@ -52,18 +52,18 @@ charset=utf-8`. Every response, whether they succeed or fail, has `Cache-Control
 they're never kept, by browsers, calendar apps or what's between them and the server.
 
 A calendar has `VERSION:2.0`, a `PRODID`, and its name, in both `NAME` and `X-WR-CALNAME`: "Parking Radio · sessions",
-"Parking Radio · indisponibilités" or "Parking Radio · disponibilités", as the admin pages call what they have, with the
-server's environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g. "Parking Radio (test) · sessions", so
-that admins tell their environments' calendars apart. It asks apps to read it again every 15 minutes
-(`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do, while others keep their
-own schedule, e.g. up to a day.
+"Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin pages' words, with the server's
+environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g.
+"Parking Radio (test) · sessions", so that admins tell their environments' calendars apart. It asks apps to read it
+again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do,
+while others keep their own schedule, e.g. up to a day.
 
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
 and `TRANSP:TRANSPARENT`, so that calendar apps don't show the admin as busy then: these calendars are about the studio,
 not the admin's own time. Times are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day
-unavailabilities and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g. `20261115`,
-with the day after the last one as `DTEND`. Text values are escaped and folded as in
+unavailabilities and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g.
+`20261115`, with the day after the last one as `DTEND`. Text values are escaped and folded as in
 [`GET /calendar.ics`](events.md#get-calendarics).
 
 ## `GET /sessions.ics`
@@ -105,8 +105,9 @@ Each unavailability is a `VEVENT` with:
 | `DTSTART`, `DTEND` | Its `start` and `end`: dates for a whole-day unavailability, which stays whole-day, and times otherwise |
 | `SUMMARY` | What it is, as the admin pages name it: its title, then its feed's name in parentheses, e.g. `Réparation (Calendrier de l'équipe)`, or its feed's name alone when it has no title |
 
-`unavailabilities` feeds whose last read failed are in it too, so that admins who only look at their calendar app find out
-that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in Québec, with:
+`unavailabilities` feeds whose last read failed are in it too, so that admins who only look at their calendar app find
+out that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in Québec,
+with:
 
 | Property | Value |
 |---|---|
@@ -123,12 +124,13 @@ The studio's available time (see [Availability, in Calendar](calendar.md#availab
 [The calendar, in Calendar](calendar.md#the-calendar)), worked out as
 [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does: a feed whose last read failed still counts
 with what it read before. It has one event per stretch, whole, e.g. across midnight or a year back, except the one going
-on at the end of the year ahead, which ends there. Its stretches' `SUMMARY` is in French, unlike those of the other
-calendars' events: « disponible » is what the admin pages call available time, so that admins recognize it.
+on at the end of the year ahead, which ends there. Its stretches' `SUMMARY`, `disponible`, is the only one the server
+writes in French: it's what the admin pages call available time, so that admins recognize it.
 
 Without any `holds` feed, there's no available time, and it gives an empty calendar right away. Otherwise, like
-[`GET /unavailabilities.ics`](#get-unavailabilitiesics), it fails with 503 until every feed, of both kinds, has been read with the
-link it has since the server started, whether that read succeeded or failed, since available time comes from both.
+[`GET /unavailabilities.ics`](#get-unavailabilitiesics), it fails with 503 until every feed, of both kinds, has been
+read with the link it has since the server started, whether that read succeeded or failed, since available time comes
+from both.
 
 Each stretch is a `VEVENT` with:
 

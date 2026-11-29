@@ -62,7 +62,7 @@ function ownCalendar(unique: string, day: string) {
 // longer than a phone's screen, and its week, in the month, too long on wider screens to leave room for the chosen
 // day's heading.
 const busy = (unique: string, day: string) =>
-  Array.from({ length: 8 }, (_, i) => ({ feedId: `team-${unique}`, start: at(day, `${12 + i}:00`), end: at(day, `${13 + i}:00`), wholeDay: false, title: `OCCUPÉ ${i + 1}` }))
+  Array.from({ length: 8 }, (_, i) => ({ feedId: `team-${unique}`, start: at(day, `${12 + i}:00`), end: at(day, `${13 + i}:00`), wholeDay: false, title: `INDISPONIBLE ${i + 1}` }))
 
 // E.g. "ven. 13 nov.", as the page writes a day in a list's row, and "ven. 13", in a thing's times in brief.
 const dayInYear = (day: string) => new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day))
@@ -357,7 +357,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
 
   const list = page.getByRole('region', { name: 'À venir' })
   const rows = list.getByRole('button')
-  await expect(rows.filter({ hasText: unique }).filter({ hasNotText: 'OCCUPÉ' })).toHaveText([
+  await expect(rows.filter({ hasText: unique }).filter({ hasNotText: /INDISPONIBLE \d/ })).toHaveText([
     `${dayInYear(day)} indisponible 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${title}`,
     `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}`,
     `${dayInYear(day)} indisponible 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec ${title}`,

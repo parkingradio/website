@@ -91,9 +91,10 @@ links of its own.
 
 - The conflicts: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its row has the day it
   starts, without its year unless it's another year than today's, then the time its two things overlap, in brief on that
-  day (see [What's shown](#whats-shown)), then "·" and the names of its unavailability and its session, in the server's
-  order, joined by "et", e.g. « sam. 21 nov. 21 h – 1 h · Airbnb et HAUTE RIVE TAKEOVER ». It shows that day, chosen, in
-  the month, with the focus on it, whichever view is shown.
+  day (see [What's shown](#whats-shown)), then "·" and its two things' names, in the server's order, joined by "et": the
+  session's title, and the unavailability's, or its calendar's name when it has none, e.g. « sam. 21 nov. 21 h – 1 h ·
+  Airbnb et HAUTE RIVE TAKEOVER ». It shows that day, chosen, in the month, with the focus on it, whichever view is
+  shown.
 - The sessions outside protected time (see [Protected time](../../server/calendar.md#protected-time)): "hors plage
   protégée", "sessions à protéger ou à déplacer", then each one, in the server's order. Its row has the day the session
   starts, without its year unless it's another year than today's, then its times in brief on that day, "·" and its

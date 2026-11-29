@@ -124,8 +124,8 @@ describe('conflicts', () => {
     const toUnavailability = ({ feedId, start, length, title, wholeDay }: { feedId: string; start: number; length: number; title: string; wholeDay: boolean }) =>
       unavailability(start, start + length, title, feedId, wholeDay)
 
-    // The things, each with how it's named in the conflicts, on their own: a session by its id, and an unavailability by
-    // its place.
+    // The things, each with how it's named in the conflicts, on their own: a session by its id, and an unavailability
+    // by its place.
     function key(thing: Thing, all: UnavailabilityThing[]) {
       return thing.kind === 'session' ? `s:${thing.id}` : `u:${all.indexOf(thing)}`
     }

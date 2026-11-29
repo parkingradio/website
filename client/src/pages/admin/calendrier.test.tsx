@@ -90,8 +90,8 @@ const AROUND_CLOSED = [
 const EMPTY: Calendar = { ...CALENDAR, sessions: [], unavailabilities: [], availability: [{ start: TODAY, end: LAST }] }
 
 // The list's days, from today to 364 days later, and what the server gives for them: a two-week stay that's going on,
-// during a meeting today and a repair, which aren't conflicts, and in conflict with a session on a later day, a cancelled
-// session, a session over three days, a whole-day unavailability over three days, and a day with two things.
+// during a meeting today and a repair, which aren't conflicts, and in conflict with a session on a later day, a
+// cancelled session, a session over three days, a whole-day unavailability over three days, and a day with two things.
 const LIST = '/api/admin/calendar?from=2026-11-19&to=2027-11-18'
 const LONG_STAY = { feedId: 'stays', start: '2026-11-18T15:00:00-05:00', end: '2026-12-02T11:00:00-05:00', wholeDay: false, title: '' }
 const MEETING = { feedId: 'team', start: '2026-11-19T10:00:00-05:00', end: '2026-11-19T12:00:00-05:00', wholeDay: false, title: 'RÉUNION' }
@@ -504,8 +504,8 @@ describe('Calendrier', () => {
     })
 
     it('names each unavailability a session is in conflict with', async () => {
-      // A cleaning, during the stay, which has a title, unlike the stay, and a session during both, which unavailabilities
-      // aren't in conflict with each other.
+      // A cleaning, during the stay, which has a title, unlike the stay, and a session during both, which
+      // unavailabilities aren't in conflict with each other.
       const cleaning = { feedId: 'team', start: '2026-11-21T10:00:00-05:00', end: '2026-11-21T12:00:00-05:00', wholeDay: false, title: 'MÉNAGE' }
       const morning = session('session-7', 'MATINÉE', '2026-11-21T11:00:00-05:00', '2026-11-21T12:00:00-05:00')
       const withMorning = (thing: Calendar['unavailabilities'][number]) =>

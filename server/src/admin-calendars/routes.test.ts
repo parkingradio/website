@@ -11,8 +11,8 @@ import { adminCalendarsRoutes } from './routes.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
-// unavailabilities is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against a real
-// database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
+// unavailabilities is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against
+// a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)
 

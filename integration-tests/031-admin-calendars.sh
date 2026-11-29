@@ -4,9 +4,9 @@
 # - the token's endpoints require a session, and give the admin the same token until it's replaced
 # - the calendars refuse requests without an admin's token, with a 403 that doesn't quote it
 # - the calendar of sessions has the sessions, announced or not, marked, and is never kept
-# - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's added
-#   behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has a feed
-#   of holds
+# - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's
+#   added behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has
+#   a feed of holds
 # - the calendar of available time is empty without a feed of holds, even while a feed of unavailabilities hasn't been
 #   read, fails with 503 until every feed has been read once there's one, and then has the feeds whose read failed, of
 #   either kind
