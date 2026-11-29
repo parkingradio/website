@@ -134,7 +134,7 @@ Two servers never work on the database at once, and the site is down from when t
 IP has moved: roughly 10–25 s. Two instances run for most of the deploy.
 
 Don't cancel a deploy while it hands over: Terraform kills the script outright, so it can't roll back, and the site
-can be left down (see [Recovering from a cancelled deploy](#recovering-from-a-cancelled-deploy)).
+can be left down (see [Recovering from an interrupted handover](#recovering-from-an-interrupted-handover)).
 
 ### When the handover fails
 
@@ -159,18 +159,17 @@ the database, the old one now runs on the migrated schema, which it may not work
 If an old app can't be stopped because SSM can't reach its instance, e.g. a stray `parking-radio-<environment>`
 instance, every deploy fails the same way until it's terminated. The error names it.
 
-If the script can't terminate the new instance, it doesn't start the old apps again, and the site stays down: deploy
-again (see [Recovering from a cancelled deploy](#recovering-from-a-cancelled-deploy)), or terminate the new instance,
-wait until it's terminated, and run `cd /opt/app && docker compose start app` on the old instances, which the error
-names.
+If the script can't terminate the new instance, it doesn't start the old apps again, and the site stays down until
+it's recovered (see [Recovering from an interrupted handover](#recovering-from-an-interrupted-handover)).
 
 If the deploy fails after the handover succeeded, e.g. while moving the Elastic IP, the new app serves, but the Elastic
 IP may still be on the old instance, whose app is stopped: the site is down until the next deploy, which moves it,
 without handing over again.
 
-### Recovering from a cancelled deploy
+### Recovering from an interrupted handover
 
-If a deploy is cancelled, or dies, while it hands over, the old app may be stopped and the new one not serving. Deploy
+If a deploy is cancelled, or dies, while it hands over, or can't terminate the new instance after a failure, the old
+app may be stopped and the new one not serving. Deploy
 again, after `terraform force-unlock <lock id>` if the state is still locked, with the lock's ID from the error: the
 handover runs again, on the new instance or on another one, and stops the old apps that still run. Then terminate any
 running `parking-radio-<environment>` instance other than the one that `terraform state show aws_instance.app` shows.
@@ -231,7 +230,7 @@ export AWS_PROFILE=your-aws-profile
 tools/create-admin you@example.com --environment test
 ```
 
-It refuses while a deploy runs two instances. That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once, and nothing is
+That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once, and nothing is
 emailed, so this works before email is set up. This can also be used to regain admin access after being locked out (e.g.
 forgetting your password).
 

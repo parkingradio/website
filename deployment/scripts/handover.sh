@@ -68,7 +68,6 @@ run_ssm() {
   encoded=$(printf '%s\n' "$command" | base64 | tr -d '\n') || return 1
   parameters="{\"commands\":[\"echo $encoded | base64 -d | bash 2>&1\"],\"executionTimeout\":[\"$timeout\"]}"
 
-  ssm_command_id=
   log "On $instance: $command"
   ssm_command_id=$(aws ssm send-command --region "$REGION" --instance-ids "$instance" \
     --document-name AWS-RunShellScript --comment "deployment/scripts/handover.sh" \
@@ -79,7 +78,7 @@ run_ssm() {
   # status isn't trusted to ever end.
   local deadline=$((SECONDS + 30 + timeout + 30)) status
   while :; do
-    sleep 1
+    sleep 0.5
     if ! status=$(aws ssm get-command-invocation --region "$REGION" --command-id "$ssm_command_id" \
       --instance-id "$instance" --output text --query Status 2>&1); then
       # SSM may not know the invocation yet, right after the command was sent.
@@ -87,8 +86,11 @@ run_ssm() {
         log "$status"
         return 1
       fi
-    elif [[ $status != Pending && $status != InProgress && $status != Delayed && $status != Cancelling ]]; then
-      break
+    else
+      case $status in
+        Pending | InProgress | Delayed | Cancelling) ;;
+        *) break ;;
+      esac
     fi
     if ((SECONDS >= deadline)); then
       log "SSM command $ssm_command_id didn't end in time"
@@ -204,7 +206,7 @@ until curl -fsk --max-time 5 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/hea
     echo 'No healthy /healthz within 120 s'
     exit 1
   fi
-  sleep 1
+  sleep 0.5
 done
 echo 'Healthy'" || roll_back "the new server didn't become healthy"
 
