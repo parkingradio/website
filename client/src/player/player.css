@@ -1,8 +1,8 @@
 /* The player's bar, at the bottom of every page. It's the last thing in the layout, so that it takes its own room at the
    end of the page rather than hiding it, and sticks to the bottom of the screen above the rest of the page. Coming after
    the page, it's drawn over it without a z-index (see .page in layout.css), and under the navigation bar's drawer. Its
-   height, --player-height, is that of its row, 56px (see .player-now), plus its padding, and what has to stay clear of
-   it goes by it, e.g. the home page's picture. */
+   height, --player-height, is that of its row, 56px (see .player-now), plus its padding, which the home page's picture
+   goes by to tell how much of it is on screen. */
 :root {
   --player-height: 78px;
 }

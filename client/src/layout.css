@@ -24,8 +24,8 @@
   font-size: 13px;
 }
 
-/* The navigation bar's height, which what has to stay clear of it goes by, e.g. the home page's picture. What's scrolled
-   into view, e.g. a field that gets focus, stops a little below the bar rather than behind it. */
+/* The navigation bar's height, which the home page's picture goes by to tell how much of it is on screen. What's
+   scrolled into view, e.g. a field that gets focus, stops a little below the bar rather than behind it. */
 :root {
   --navbar-height: 55px;
   scroll-padding-top: calc(var(--navbar-height) + 0.5rem);

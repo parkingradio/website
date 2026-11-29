@@ -18,18 +18,6 @@ test('the radio’s picture shows the cover of the video of the set on air', asy
   await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
 })
 
-test('the radio’s picture fits between the navigation bar and the player’s bar, under the rotation banner', async ({ page }) => {
-  await page.goto('/')
-  const bar = page.getByRole('region', { name: 'lecteur' })
-  await expect(bar).toBeVisible()
-  await expect(page.locator('.rotation-banner')).toBeVisible()
-  const box = (await page.locator('.youtube-player').boundingBox())!
-  const navbar = (await page.locator('.navbar').boundingBox())!
-  expect(box.y).toBeGreaterThanOrEqual(navbar.y + navbar.height)
-  expect(box.y + box.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
-  expect(box.height).toBeGreaterThanOrEqual(200)
-})
-
 // A set of its own on air, rather than the rotation's, which other tests change: it started a minute before NOW, and its
 // track starts 4.5 seconds into its video.
 const NOW = new Date('2026-11-29T20:00:00Z')

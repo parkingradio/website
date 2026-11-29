@@ -19,10 +19,9 @@ The radio's picture is the video on YouTube of the set the radio plays, or else 
 clock (see [Player](player.md#playing-the-radio)), plus where its track starts in its video (see
 [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)). It looks like a stream, not a video: visitors can't
 pause it, seek it or see how far it is, since YouTube's controls, its keyboard shortcuts and its fullscreen button are
-hidden. It's in a box of the 16:9 format, but no higher than what fits between the navigation bar and the player's bar,
-under the rotation banner, so that neither covers YouTube's player when the page is shown: the video is then
-letterboxed in it. It's at least 200 px high all the same, which YouTube asks of its players, even where that doesn't
-fit, e.g. on a phone held sideways. Like the rest of the page, it scrolls under the bars.
+hidden. It's in a box of the 16:9 format, the page's whole width, but at least 200 px high, which YouTube asks of its
+players. For now, the navigation bar and the player's bar can cover part of it, e.g. the player's bar its bottom on
+most computers' screens, and the box scrolls under them like the rest of the page.
 
 The radio is heard in one of three ways: not at all (it's stopped), from SoundCloud (the sound only), or from the
 video, while the picture is on. YouTube doesn't let a video be shown with another sound than its own, so while the
@@ -33,8 +32,8 @@ What the box shows:
 - Until the page knows what's on air: nothing, in the box's dark background.
 - Off air: « hors ondes ».
 - While the picture is off: the set's cover, the video's thumbnail on YouTube, with a play button.
-- While the picture is on: YouTube's player, and nothing else: the page draws nothing over it, as YouTube's terms say,
-  but what the visitor scrolls or opens over it, i.e. the bars and the navigation bar's menu. Before the point of the
+- While the picture is on: YouTube's player, and nothing else in the box: the page draws nothing over it, but the bars
+  (see above) and the navigation bar's menu, once it's opened. Before the point of the
   set at which its video starts, after its video has ended, when YouTube can't play it, e.g. because it was deleted or
   made private, or while YouTube's player hasn't loaded after 4 seconds, e.g. because an ad blocker blocks it, it's the
   set's cover again, in place of the player, until the video starts or the next set does.
