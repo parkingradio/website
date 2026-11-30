@@ -10,7 +10,8 @@ import { YouTubePicture } from './youtube-picture'
 import type { PictureView } from './youtube-picture'
 import './picture.css'
 
-// YouTube's player docks into the home page's box while more than half of the box is on screen, and floats otherwise.
+// While it's shown, YouTube's player docks into the home page's box as long as more than half of the box is on screen,
+// and floats otherwise.
 const ON_SCREEN_RATIO = 0.5
 
 // What the navigation bar and the player's bar cover of the screen, at its top and at its bottom, in pixels (see

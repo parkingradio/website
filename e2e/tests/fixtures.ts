@@ -86,13 +86,12 @@ async function stubTurnstile(context: BrowserContext) {
 
 // Stands in for YouTube's IFrame Player API, which the site plays the radio's picture through (see
 // client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an iframe
-// of class `youtube-stand-in`, as YouTube's is, whose attributes say what it was asked to show: its `data-video`,
-// `data-time`, the position it was asked to be at, `data-state` and `data-volume`, `data-calls`, what it was asked to do,
-// in order, e.g. "cue e2eVideo001 at 64.5, seek 64.5, play", and `data-loads`, how many times it loaded, which it does
-// again whenever it's taken out of the page and put back. It reports nothing on its own but that it's ready, and that a
-// video it was asked to cue is cued:
-// `window.youtubeStandIn` reports to the page what YouTube would, that the last player's video `plays()`, with its sound,
-// or that it's `paused()`. The client's tests have their own, in client/src/video/test-youtube.ts.
+// of class `youtube-stand-in`, as YouTube's is, whose attributes say how it was made, `data-host` and `data-player-vars`,
+// and what it was asked: `data-calls`, what it was asked to do, in order, e.g. "cue e2eVideo001 at 64.5, seek 64.5,
+// play", and `data-volume`. `data-loads` says how many times it loaded, which it does again whenever it's taken out of
+// the page and put back. It reports nothing on its own but that it's ready, and that a video it was asked to cue is
+// cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays, with its sound.
+// The client's tests have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
   await context.route('https://www.youtube.com/iframe_api', (route) =>
     route.fulfill({
@@ -117,7 +116,7 @@ async function stubYouTube(context: BrowserContext) {
             setTimeout(() => options.events.onReady())
           }
           show() {
-            Object.assign(this.element.dataset, { video: this.video, time: String(this.time), state: String(this.state), volume: String(this.volume), calls: this.calls.join(', ') })
+            Object.assign(this.element.dataset, { volume: String(this.volume), calls: this.calls.join(', ') })
           }
           call(what) {
             this.calls.push(what)
@@ -125,7 +124,6 @@ async function stubYouTube(context: BrowserContext) {
           }
           report(state) {
             this.state = state
-            this.show()
             this.options.events.onStateChange({ data: state })
           }
           loadVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: -1 }); this.call('load ' + videoId + ' at ' + startSeconds) }
@@ -148,7 +146,6 @@ async function stubYouTube(context: BrowserContext) {
         window.YT = { Player }
         window.youtubeStandIn = {
           plays: () => { players.at(-1).report(3); players.at(-1).report(1) },
-          paused: () => players.at(-1).report(2),
         }
         setTimeout(() => window.onYouTubeIframeAPIReady?.())
       })()`,

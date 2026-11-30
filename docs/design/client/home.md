@@ -35,8 +35,8 @@ What the box shows:
 - While YouTube's player isn't shown: the set's cover, the video's thumbnail on YouTube. The cover is a play button
   while the picture is off, once YouTube's player has loaded with the set's video, and while the video has something to
   show at this point of the set: from the point at which it starts, until the set ends by the clock. YouTube's player
-  loads with the home page, so that a click on the cover starts the video at once, which iPhones require. Until then, or when YouTube can't play the video, the cover isn't a button, and
-  the radio plays from the player's bar.
+  loads with the home page, so that a click on the cover starts the video at once, which iPhones require. Until then,
+  or when YouTube can't play the video, the cover isn't a button, and the radio plays from the player's bar.
 - While YouTube's player shows: the player, and nothing else in the box: the page draws nothing over it, but the bars
   (see above) and the navigation bar's menu, once it's opened. While it floats, the box shows the set's cover.
 
@@ -68,9 +68,9 @@ Paused or stopped, the radio plays again from SoundCloud, with the cover in the 
 While YouTube's player shows, on any page but the home page, or on the home page while less than half of the box is on
 screen, between the navigation bar and the player's bar, it floats: it's in a small box of its own over the page, which
 follows the visitor from page to page, and goes back into the home page's box once more than half of that box is on
-screen again. The video goes on from one to the
-other as it was, without starting again. It never floats while the picture is off, nor while YouTube's player isn't
-shown (see above): it floats again once YouTube's player shows again, e.g. with the next set's video.
+screen again. The video goes on from one to the other as it was, without starting again. It never floats while the
+picture is off, nor while YouTube's player isn't shown (see above): it floats again once YouTube's player shows again,
+e.g. with the next set's video.
 
 The floating picture's video is 356 × 200 px, or on narrow screens like phones, as wide as the screen leaves room for,
 8 px from either side, and 200 px high. Above it is a slim bar, which drags it, with « × », which stops the radio, as

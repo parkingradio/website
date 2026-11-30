@@ -39,7 +39,7 @@ export type YouTubeApi = { Player: new (element: HTMLElement, options: PlayerOpt
 
 declare global {
   interface Window {
-    YT?: YouTubeApi & { loaded?: number }
+    YT?: YouTubeApi
     onYouTubeIframeAPIReady?: () => void
   }
 }

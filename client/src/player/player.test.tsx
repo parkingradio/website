@@ -793,7 +793,7 @@ describe("the radio's picture", () => {
     expect(bar()).toHaveClass('loading')
     expect(shownPicture()).toHaveClass('docked')
     expect(shownPicture()).not.toHaveClass('idle')
-    // There's nothing to turn it off with but the radio's own controls.
+    // The cover isn't a button while the picture is on.
     expect(cover()).not.toBeInTheDocument()
 
     player().plays()
