@@ -186,13 +186,15 @@ While a list can't be changed for a moment, e.g. while it's sent, or while a mov
 
 The forms for artists, collectives, applications, sessions and sets check what's in them as the server does, for
 immediate feedback. A field, or a group of fields, e.g. a session's « Quand », says what's wrong with it once it's left
-with something in it, e.g. an end before the start, and a photo or a flyer as soon as it's chosen. That a field is
-missing, e.g. « Indiquez l'heure de début. », only shows once the form is sent, even once it's been left, or emptied, so
-that filling a form in doesn't turn it red. A field has something in it as soon as anything is typed in it: what's typed
-but can't be read, e.g. a date or a time that's only partly typed, is wrong rather than missing, even where the field
-can be left empty, e.g. « La durée est invalide. ». The errors that show update as their fields change. Sending a form
-with errors shows every one of them, and brings the focus to the first field to fix. The server's check is the one that
-counts: if it refuses what the form accepted, the form shows the server's message.
+with something in it, e.g. an end before the start, and a photo or a flyer as soon as it's chosen. A group is left once
+the focus, or a click, goes outside it: using what's in it, e.g. its « ajouter », a "×" or a checkbox, or clicking its
+own blank space, isn't leaving it. That a field is missing, e.g. « Indiquez l'heure de début. », only shows once the
+form is sent, even once it's been left, or emptied, so that filling a form in doesn't turn it red. A field has something
+in it as soon as anything is typed in it: what's typed but can't be read, e.g. a date or a time that's only partly
+typed, is wrong rather than missing, even where the field can be left empty, e.g. « La durée est invalide. ». The errors
+that show update as their fields change. Sending a form with errors shows every one of them, and brings the focus to the
+first field to fix. The server's check is the one that counts: if it refuses what the form accepted, the form shows the
+server's message.
 
 ## Endpoints
 
