@@ -159,10 +159,10 @@ test('a session is in its month, and on its day, where a new session is added', 
   // Up to when the other starts.
   await fillTime(end, '21:00')
   await form.getByRole('button', { name: 'créer' }).click()
-  // The page stays, with the form closed, the day chosen and the focus on it, and shows the new session there.
-  await expect(chosen.getByRole('status')).toHaveText(`La session E2E NEW ${unique} a été ajoutée.`)
-  await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
+  // The page stays, with the form closed, the day the session starts on chosen and the focus on it, and shows the new
+  // session there.
   await expect(chosen.getByRole('form')).toHaveCount(0)
+  await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   await expect(dayButton(page, day)).toBeFocused()
   await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}`, `session21 h – 1 hE2E ${unique}`])
   await expect(dayCell(page, day)).toContainText('18 h – 21 h')

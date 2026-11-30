@@ -64,10 +64,10 @@ next day is written like what ends on a later day, e.g. "dès 15 h" from 15 h to
   again.
 
 Changing the view or the month adds a step to the browser's history, and changing the month unchooses the day, unless it
-chooses one too, e.g. "aujourd'hui". Choosing a day in the month, or opening or closing "À régler", doesn't add one, but
-showing a day from the list does. So going back from a session's page finds the page as it was, with the form for a new
-session closed (see [A new session](#a-new-session)), and going back from a day shown from the list finds the list as it
-was.
+chooses one too, e.g. "aujourd'hui", or adding a session that starts in another month (see [A new
+session](#a-new-session)). Choosing a day in the month, or opening or closing "À régler", doesn't add one, but showing a
+day from the list does. So going back from a session's page finds the page as it was, with the form for a new session
+closed (see [A new session](#a-new-session)), and going back from a day shown from the list finds the list as it was.
 
 ## À régler
 
@@ -174,10 +174,10 @@ time is green, and says "disponible". Otherwise, each stretch has a green tag: "
 
 Under the month, the chosen day, with the day as its heading, e.g. "jeudi 19 novembre 2026", and "aujourd'hui" for
 today, and a "×" ("fermer le jour" for screen readers) that unchooses it, which puts the focus back on the day in the
-month. Choosing a day, in the month or from a row of "À régler" or of the list, brings the chosen day's heading into
-view, when it isn't already, as far as the day in the month stays in view too. It has a row for each thing that takes
-some of the day, and each stretch of its available time (see [Availability](#availability)), even on a day of the month
-before or after, in the month's order.
+month. Choosing a day, in the month, from a row of "À régler" or of the list, or by adding a session, brings the chosen
+day's heading into view, when it isn't already, as far as the day in the month stays in view too. It has a row for each
+thing that takes some of the day, and each stretch of its available time (see [Availability](#availability)), even on a
+day of the month before or after, in the month's order.
 
 A thing's row has:
 
@@ -207,11 +207,10 @@ which its link on the chosen day leads to. Its fields are:
 
 It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the way
 as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would overlap,
-linking to it. "créer" adds the session, then closes the form, with the day still chosen and the focus on it in the
-month, reads the calendar again, which then shows the session on its days, and says « La session GUEST MIXES a été
-ajoutée. » under the chosen day's things, until the form opens again, or another day, or none, is chosen, or the list is
-shown. "annuler" closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or showing
-the list, closes it too, and what was typed in it is lost.
+linking to it. "créer" adds the session, then closes the form, shows the day the session starts on, chosen, in the
+month, with the focus on it, and reads the calendar again, which then shows the session there. "annuler" closes the
+form, which puts the focus back on the day's "+". Choosing another day, or none, or showing the list, closes it too, and
+what was typed in it is lost.
 
 ## The list
 

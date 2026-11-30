@@ -106,16 +106,13 @@ export function Calendrier() {
   const months = useMemo(() => (view === 'list' && reads.shown ? listedMonths(reads.shown, from, to) : null), [view, reads.shown, from, to])
   const headingId = useId()
 
-  // The day the form for a new session was opened on, which shows while it's the chosen day, and the session last added,
-  // and its day, which the chosen day says, until the form opens again. Choosing another day, or none, in any way, e.g.
-  // going back in the history, or showing the list, closes the form, and leaves out what it added.
+  // The day the form for a new session was opened on, which shows while it's the chosen day. Choosing another day, or
+  // none, in any way, e.g. going back in the history, or showing the list, closes the form.
   const [adding, setAdding] = useState<string | null>(null)
-  const [added, setAdded] = useState<{ day: string; title: string } | null>(null)
   const [lastChosen, setLastChosen] = useState(chosen)
   if (chosen !== lastChosen) {
     setLastChosen(chosen)
     if (adding !== chosen) setAdding(null)
-    setAdded(null)
   }
 
   // How many times a "+" was used, each of which puts the focus on the form, even when it's open already.
@@ -148,7 +145,8 @@ export function Calendrier() {
   }
   const showMonth = (shown: string) => change({ month: shown, day: null })
   const showDay = (shown: string) => change({ view: null, month: monthOf(shown), day: shown }, { replace: view === 'month' && monthOf(shown) === month })
-  // The same, from a row of "À régler" or of the list, with the focus on the day, and the chosen day in view.
+  // The same, from a row of "À régler" or of the list, or once a session is added, with the focus on the day, and the
+  // chosen day in view.
   const goToDay = (shown: string) => {
     focusNext.current = dayInMonth(shown)
     scrollTo.current = shown
@@ -253,7 +251,6 @@ export function Calendrier() {
             onAdd={(shown) => {
               if (shown !== chosen) choose(shown)
               setAdding(shown)
-              setAdded(null)
               setAddings((addings) => addings + 1)
             }}
           />
@@ -279,19 +276,13 @@ export function Calendrier() {
                 setAdding(null)
               }}
               onAdded={(session) => {
-                // The day stays chosen, with the focus on it in the month, where the session shows once it's read, when it's
-                // on that day.
-                focusNext.current = dayInMonth(chosen)
+                // The day it starts on is chosen, in its month, with the focus on it, and shows it once it's read. The form
+                // always gives it a start.
                 setAdding(null)
-                setAdded({ day: chosen, title: session.title })
+                goToDay(quebecDayAndTime(new Date(session.start!)).day)
                 changed()
               }}
             />
-          )}
-          {added?.day === chosen && (
-            <p className="admin-notice" role="status">
-              La session {added.title} a été ajoutée.
-            </p>
           )}
         </ChosenDay>
       )}
