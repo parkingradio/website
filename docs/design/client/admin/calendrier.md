@@ -64,10 +64,10 @@ next day is written like what ends on a later day, e.g. "dès 15 h" from 15 h to
   again.
 
 Changing the view or the month adds a step to the browser's history, and changing the month unchooses the day, unless it
-chooses one too, e.g. "aujourd'hui". Choosing a day in the month, or opening or closing "À régler", doesn't add one, but
-showing a day from the list does. So going back from a session's page finds the page as it was, with the form for a new
-session closed (see [A new session](#a-new-session)), and going back from a day shown from the list finds the list as it
-was.
+chooses one too, e.g. with "aujourd'hui", or once a session that starts outside the month's grid is added (see [A new
+session](#a-new-session)). Choosing a day in the month, or opening or closing "À régler", doesn't add one, but showing a
+day from the list does. So going back from a session's page finds the page as it was, with the form for a new session
+closed (see [A new session](#a-new-session)), and going back from a day shown from the list finds the list as it was.
 
 ## À régler
 
@@ -174,10 +174,10 @@ time is green, and says "disponible". Otherwise, each stretch has a green tag: "
 
 Under the month, the chosen day, with the day as its heading, e.g. "jeudi 19 novembre 2026", and "aujourd'hui" for
 today, and a "×" ("fermer le jour" for screen readers) that unchooses it, which puts the focus back on the day in the
-month. Choosing a day, in the month or from a row of "À régler" or of the list, brings the chosen day's heading into
-view, when it isn't already, as far as the day in the month stays in view too. It has a row for each thing that takes
-some of the day, and each stretch of its available time (see [Availability](#availability)), even on a day of the month
-before or after, in the month's order.
+month. Choosing a day, in the month, from a row of "À régler" or of the list, or by adding a session, brings the chosen
+day's heading into view, when it isn't already, as far as the day in the month stays in view too. It has a row for each
+thing that takes some of the day, and each stretch of its available time (see [Availability](#availability)), even on a
+day of the month before or after, in the month's order.
 
 A thing's row has:
 
@@ -193,31 +193,24 @@ anything, « Rien ce jour-là. ».
 
 ### A new session
 
-A day's "+" opens a short form for a new session on the chosen day, "Nouvelle session", under the day's things, and puts
-the focus on its heading. It adds the session with only what's needed to add one, without sets, and with its other
-fields empty (see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added
-on its page, which its link on the chosen day leads to. Its fields are:
+A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
+on its heading. It adds the session with only what's needed to add one, without sets, and with its other fields empty
+(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added on its page,
+which its link on the chosen day leads to. Its fields are:
 
-- The start and the end, each a time of day, in Québec time, with « à » between them and no visible label (screen
-  readers name them "Début" and "Fin"), then right under them the programmation's time slots, as in the session form
-  (see [The session form](sessions.md#the-session-form)), which fill both in, then how long the session lasts (see
-  below). The session starts on the chosen day, and ends on that day when the end's time is after the start's, or else
-  the next day, e.g. "21 h – 1 h". An end at the start's time is refused, « La fin doit être après le début. ». A time
-  the clocks skip is refused, and one they show twice is the first one, or for the end, the first one after the start,
-  as in the session form (see [Times, in Sessions](sessions.md#times)). Once they're valid, the form says how long the
-  session lasts, e.g. « Dure 4 h. », or « Dure 4 h, jusqu'au lendemain. ».
+- "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
+  both dates being the chosen day as the form opens.
 - "Type", as in the session form (see [The session form](sessions.md#the-session-form)).
 - "Collectif", only for a takeover, as in the session form. When the collectives can't be loaded, the form says so, and
   none can be picked.
 - "Nom", only for "Autre", which needs one (see [Types and names](../../server/sessions.md#types-and-names)).
 
-It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the
-way as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would
-overlap, linking to it. "créer" adds the session, then closes the form, with the day still chosen and the focus on it in
-the month, reads the calendar again, which then shows the session, and says « La session GUEST MIXES a été ajoutée. »
-under the day's things, until the form opens again, or another day, or none, is chosen, or the list is shown. "annuler"
-closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or showing the list, closes
-it too, and what was typed in it is lost.
+It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the way
+as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would overlap,
+linking to it. "créer" adds the session, then closes the form, chooses the day the session starts on, with the focus on
+it in the month, which first shows that day's month when the day isn't in its grid, and reads the calendar again, which
+then shows the session there. "annuler" closes the form, which puts the focus back on the day's "+". Choosing another
+day, or none, or showing the list, closes it too, and what was typed in it is lost.
 
 ## The list
 

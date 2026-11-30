@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { held, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, held, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, ConflictThing } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -539,8 +539,7 @@ describe('Calendrier', () => {
   describe('a new session', () => {
     // What it sent to add the session.
     const sentSession = () => JSON.parse((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).get('session') as string)
-    const timeField = (label: 'Début' | 'Fin') => within(newSession()!).getByRole('group', { name: label })
-    const time = (label: 'Début' | 'Fin', value: string) => typeTime(timeField(label), value)
+    const time = (when: 'Début' | 'Fin', value: string) => typeTime(timeField(when), value)
     const create = () => fireEvent.click(within(newSession()!).getByRole('button', { name: 'créer' }))
 
     it('is added from the "+" of each day from today on, named by its day', async () => {
@@ -594,10 +593,12 @@ describe('Calendrier', () => {
       expect(document.activeElement).toBe(within(newSession()!).getByRole('heading', { name: 'Nouvelle session' }))
       expect(shownTime(timeField('Début'))).toBe('21 h 00')
 
-      // Another day's "+" opens it there, empty.
+      // Another day's "+" opens it there, empty but for its dates, which are that day's.
       fireEvent.click(addButton('2026-11-25'))
       expect(chosenDay()).toHaveAccessibleName('mercredi 25 novembre 2026')
       expect(shownTime(timeField('Début'))).toBe('–– h ––')
+      expect(dayInput('Début')).toHaveValue('2026-11-25')
+      expect(dayInput('Fin')).toHaveValue('2026-11-25')
 
       // "annuler" closes it, and puts the focus back on the "+".
       fireEvent.click(within(newSession()!).getByRole('button', { name: 'annuler' }))
@@ -644,14 +645,21 @@ describe('Calendrier', () => {
       // Its hour.
       await waitFor(() => expect(document.activeElement).toBe(timeParts(timeField('Début'))[0]))
 
-      // The end the next day, when it's before the start, but not at the start.
+      // Without "date à déterminer". An end that isn't after the start is refused: it's on the next day only once its
+      // date is.
+      expect(within(form).queryByRole('checkbox')).not.toBeInTheDocument()
       time('Début', '21:00')
       time('Fin', '21:00')
       expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
       time('Fin', '23:00')
       expect(within(form).getByRole('status')).toHaveTextContent('Dure 2 h.')
       time('Fin', '01:00')
-      expect(within(form).getByRole('status')).toHaveTextContent("Dure 4 h, jusqu'au lendemain.")
+      expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
+      fireEvent.change(dayInput('Fin'), { target: { value: '2026-11-26' } })
+      expect(within(form).getByRole('status')).toHaveTextContent('Dure 4 h.')
+      // The end's date keeps its distance from the start's.
+      fireEvent.change(dayInput('Début'), { target: { value: '2026-11-27' } })
+      expect(dayInput('Fin')).toHaveValue('2026-11-28')
 
       // A takeover's collective, and "Autre"'s name.
       const types = within(within(form).getByRole('group', { name: 'Type' }))
@@ -675,11 +683,12 @@ describe('Calendrier', () => {
       fireEvent.click(addButton('2026-11-25'))
       const form = newSession()!
 
-      // Going from a time's hour to its minute isn't leaving it.
+      // Going from a time's hour to its minute, or from the end to the start, isn't leaving « Quand ».
       time('Début', '21:00')
       time('Fin', '21:00')
-      expect(within(form).queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
       act(() => timeParts(timeField('Début'))[0].focus())
+      expect(within(form).queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
+      act(() => within(form).getByRole('radio', { name: 'Guest mixes' }).focus())
       expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
 
       time('Fin', '23:00')
@@ -692,7 +701,7 @@ describe('Calendrier', () => {
       fireEvent.keyDown(minute, { key: 'Backspace' })
       expect(shownTime(timeField('Début'))).toBe('21 h ––')
       expect(within(form).queryByText(/^Dure/)).not.toBeInTheDocument()
-      act(() => timeParts(timeField('Fin'))[0].focus())
+      act(() => within(form).getByRole('radio', { name: 'Guest mixes' }).focus())
       expect(within(form).getByText("L'heure de début est invalide.")).toBeInTheDocument()
       expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
       // The same time again.
@@ -734,7 +743,7 @@ describe('Calendrier', () => {
       expect(sentSession()).toMatchObject({ start: '2026-11-25T18:00-05:00', durationMinutes: 240 })
     })
 
-    it('adds the session, without sets, and with its other fields empty, then shows it on its day, still chosen', async () => {
+    it('adds the session, without sets, and with its other fields empty, then shows it on its day, which stays chosen', async () => {
       const added = session('session-9', 'HAUTE RIVE TAKEOVER', '2026-11-25T21:00:00-05:00', '2026-11-26T01:00:00-05:00')
       mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: added } })
       renderAt('/admin/calendrier')
@@ -743,6 +752,7 @@ describe('Calendrier', () => {
       const form = newSession()!
 
       time('Début', '21:00')
+      fireEvent.change(dayInput('Fin'), { target: { value: '2026-11-26' } })
       time('Fin', '01:00')
       // A name typed for "Autre" isn't another type's.
       fireEvent.click(within(form).getByRole('radio', { name: 'Autre' }))
@@ -760,11 +770,10 @@ describe('Calendrier', () => {
       mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: { ...CALENDAR, sessions: [...CALENDAR.sessions, added] } })
       create()
 
-      // The form closes, and the day stays chosen, with the focus on it, and says so.
+      // The form closes, and the day it starts on stays chosen, with the focus on it.
       await waitFor(() => expect(newSession()).not.toBeInTheDocument())
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-25')
       expect(document.activeElement).toBe(dayButton('2026-11-25'))
-      expect(within(chosenDay()!).getByRole('status')).toHaveTextContent('La session HAUTE RIVE TAKEOVER a été ajoutée.')
       // It's read again, which shows the session.
       await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'HAUTE RIVE TAKEOVER' })).toHaveAttribute('href', '/admin/sessions/session-9'))
       expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
@@ -781,10 +790,65 @@ describe('Calendrier', () => {
         description: '',
       })
       expect((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).has('flyer')).toBe(false)
+    })
 
-      // Until the form opens again.
-      fireEvent.click(addButton('2026-11-25'))
-      expect(within(chosenDay()!).queryByText(/a été ajoutée/)).not.toBeInTheDocument()
+    // Adds a Guest mixes from the "+" of `plus`, on `day`, from 18 h to 22 h, which the calendar read from `read` then has,
+    // along with what `calendar` has.
+    async function addOn(plus: string, day: string, read: string, calendar: Calendar) {
+      const added = session('session-9', 'GUEST MIXES', `${day}T18:00:00-05:00`, `${day}T22:00:00-05:00`)
+      const POST = { 'POST /api/admin/sessions': { ok: true, session: added } }
+      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      renderAt('/admin/calendrier')
+      await loaded()
+      fireEvent.click(addButton(plus))
+      const form = newSession()!
+      fireEvent.change(dayInput('Début'), { target: { value: day } })
+      time('Début', '18:00')
+      time('Fin', '22:00')
+      fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
+      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [read]: { ...calendar, sessions: [...calendar.sessions, added] } })
+      create()
+      await waitFor(() => expect(newSession()).not.toBeInTheDocument())
+      expect(sentSession()).toMatchObject({ start: `${day}T18:00-05:00`, durationMinutes: 240 })
+    }
+
+    it('chooses the day the session starts on, rather than the one whose "+" opened the form, with the focus on it', async () => {
+      await addOn('2026-11-25', '2026-11-27', NOVEMBER, CALENDAR)
+
+      // Without a step in the history, as when a day is chosen in the month.
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-27')
+      expect(chosenDay()).toHaveAccessibleName('vendredi 27 novembre 2026')
+      expect(document.activeElement).toBe(dayButton('2026-11-27'))
+      await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'GUEST MIXES' })).toHaveAttribute('href', '/admin/sessions/session-9'))
+      back()
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-27')
+    })
+
+    it("chooses a day of the next month that's in the month's grid there, without showing its month", async () => {
+      await addOn('2026-12-05', '2026-12-05', NOVEMBER, CALENDAR)
+
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-12-05')
+      expect(screen.getByRole('heading', { name: 'novembre 2026' })).toBeInTheDocument()
+      expect(chosenDay()).toHaveAccessibleName('samedi 5 décembre 2026')
+      expect(document.activeElement).toBe(dayButton('2026-12-05'))
+      await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'GUEST MIXES' })).toHaveAttribute('href', '/admin/sessions/session-9'))
+      // Without a step in the history.
+      back()
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-12-05')
+    })
+
+    it("shows the month the session starts in when it's outside the month's grid, which adds a step to the history", async () => {
+      await addOn('2026-11-25', '2026-12-07', DECEMBER, EMPTY)
+
+      expect(path()).toBe('/admin/calendrier?month=2026-12&day=2026-12-07')
+      expect(screen.getByRole('heading', { name: 'décembre 2026' })).toBeInTheDocument()
+      expect(chosenDay()).toHaveAccessibleName('lundi 7 décembre 2026')
+      expect(document.activeElement).toBe(dayButton('2026-12-07'))
+      await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'GUEST MIXES' })).toHaveAttribute('href', '/admin/sessions/session-9'))
+      // Going back finds the day whose "+" opened the form, with the form closed.
+      back()
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-25')
+      expect(newSession()).not.toBeInTheDocument()
     })
 
     it("shows the server's error, naming the session it would overlap", async () => {

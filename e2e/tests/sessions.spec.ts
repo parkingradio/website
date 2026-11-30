@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, adminMenu, fillTime, logIn, longDay, own } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, own, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -15,8 +15,6 @@ const statusOf = (row: Locator) => row.getByRole('cell').nth(6)
 const value = (page: Page, label: string) =>
   page.getByLabel('Session', { exact: true }).locator(':scope > dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd')
 // The date a session starts or ends on, in its form, and its time (see `fillTime`).
-const dayInput = (page: Page, when: 'Début' | 'Fin') => page.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
-const timeField = (page: Page, when: 'Début' | 'Fin') => page.getByRole('group', { name: when, exact: true }).getByRole('group', { name: 'heure', exact: true })
 // Holds back the server's answers to the requests to `url`, until what this returns is called, and lets the requests go
 // through as usual afterwards.
 async function holdBack(page: Page, url: string): Promise<() => Promise<void>> {

@@ -211,6 +211,11 @@ export function longDay(day: string): string {
   return new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(day))
 }
 
+// The date of a session's start or end, `when`, in the session form's « Quand », within `scope`, and its time.
+export const dayInput = (scope: Page | Locator, when: 'Début' | 'Fin') => scope.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
+export const timeField = (scope: Page | Locator, when: 'Début' | 'Fin') =>
+  scope.getByRole('group', { name: when, exact: true }).getByRole('group', { name: 'heure', exact: true })
+
 // Types `time`, e.g. "21:00", into a time field of the admin pages, `field` being its group: its hour, then its minute,
 // which the focus moves on to once the hour can't take another digit.
 export async function fillTime(field: Locator, time: string) {
