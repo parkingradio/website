@@ -440,11 +440,20 @@ export function compareStarts(a: Pick<Session, 'start' | 'createdAt'>, b: Pick<S
 // What a session is searched by: its title, its type, its takeover's collective, its sets' performers, and its day,
 // written out, e.g. "samedi 14 novembre 2026", so that "novembre" or "samedi" finds it, or "date à déterminer".
 export function sessionSearchFields(session: Session): string[] {
+  return searchFieldsWith(session, session.sets)
+}
+
+// What a set of `session` is searched by: its own performers, and its session's other fields (see `sessionSearchFields`).
+export function setSearchFields(set: StudioSet, session: Session): string[] {
+  return searchFieldsWith(session, [set])
+}
+
+function searchFieldsWith(session: Session, sets: StudioSet[]): string[] {
   return [
     session.title,
     SESSION_TYPE_LABELS[session.type],
     session.takeover?.name ?? '',
-    ...session.sets.flatMap((set) => set.performers.map((performer) => performer.name)),
+    ...sets.flatMap((set) => set.performers.map((performer) => performer.name)),
     sessionLongDay(session),
   ].filter(Boolean)
 }

@@ -53,19 +53,8 @@ when, if anyone did. From top to bottom, it then shows:
   ("Date") and the status ("Statut"). A set also shows its session's title ("Session"), which links to the session's
   page, and its duration ("Durée"). A session shows its times ("Heure"), and its own title ("Nom"), and its day links to
   its page. Times are written in short, and durations as everywhere else (see [Times](sessions.md#times)). When there are
-  none, the section says so. They can't be changed from here. An artist's application's "Sets" has "créer un set", which
-  opens a field that picks the session to add a set to: "nouvelle session", then the planned sessions, past ones and
-  those without a date included, first those on one of the days the artist would like to play, by date, marked "date
-  souhaitée", then the others, in the order of the default view of [the list of sessions](sessions.md#the-list). Each
-  one is named as sessions are among others (see [Names](sessions.md#names)), with its times as that list's "Heure"
-  shows them, and the field searches them as that list does. "créer le set" then leads to the session's page, or to
-  "nouvelle session", with the application (see [From an application](sessions.md#from-an-application)): it can't be
-  used until a session is picked, saying « Choisissez d'abord une session. ». "annuler" closes the field. When the
-  sessions can't be loaded, the field says so, and only offers "nouvelle session". A collective's application's
-  "Sessions" has "créer une session", which leads to "nouvelle session" with the application. Neither can be used while
-  the application is rejected, since its new set or session would be planned (see
-  [Applications, in Sessions](../../server/sessions.md#applications)), saying « Une candidature refusée ne peut pas avoir
-  de set ou de session planifié. ».
+  none, the section says so. They're changed on their sessions' pages, but others can be added from here, or linked to
+  the application (see [Adding or linking sets and sessions](#adding-or-linking-sets-and-sessions)).
 - "Supprimer": deletes the application for good, after confirming, then shows the list as "← candidatures" does. The
   artist or the collective stays, and so do the sets or sessions that come from it. When there are some, the page says
   « Les sets associés restent. » or « Les sessions associées restent. ».
@@ -83,6 +72,33 @@ it (see [Forms](layout.md#forms)), saying « Remplissez d'abord la dernière dat
 plage horaire. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Each has a "×" that takes it
 out, except the only date. An empty date is wrong next to others, but dates that are all empty are none, which is
 missing, and an empty time slot is left out.
+
+## Adding or linking sets and sessions
+
+An artist's application's "Sets" has "créer un set", which opens a field that picks the session to add a set to:
+"nouvelle session", then the planned sessions, past ones and those without a date included, first those on one of the
+days the artist would like to play, by date, marked "date souhaitée", then the others, in the order of the default view
+of [the list of sessions](sessions.md#the-list). Each one is named as sessions are among others (see
+[Names](sessions.md#names)), with its times as that list's "Heure" shows them, and the field searches them as that list
+does. "créer le set" then leads to the session's page, or to "nouvelle session", with the application (see
+[From an application](sessions.md#from-an-application)): it can't be used until a session is picked, saying
+« Choisissez d'abord une session. ». "annuler" closes the field. When the sessions can't be loaded, the field says so,
+and only offers "nouvelle session". A collective's application's "Sessions" has "créer une session", which leads to
+"nouvelle session" with the application.
+
+"lier un set existant", in "Sets", and "lier une session existante", in "Sessions", open a field like "créer un set"'s
+that picks a set the artist plays in, or a takeover of the collective, other than those already from the application:
+they're offered as [Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set
+by its own status, named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le
+set" or "lier la session" makes the application theirs (see
+[Applications, in Sessions](../../server/sessions.md#applications)). One that's already linked to another application is
+taken from it, whose status can change too (see [Status, in Applications](../../server/applications.md#status)), after
+confirming, e.g. « Le set de Aurore et Brume, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié à une autre
+candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ? ». Linking one closes the field, and the page then
+shows the application as the server has it.
+
+None of these can be used while the application is rejected, saying « Une candidature refusée ne peut pas avoir de set
+ou de session planifié ou joué. », and rejecting it closes their field.
 
 ## Statuses
 
@@ -102,9 +118,13 @@ or the collectives, can't be loaded, the page says so in place of « précédent
 - `GET /api/admin/applications`, for the list, and on an application's page, for « précédente » and « suivante », and
   `PUT /api/admin/applications/:id/decision`, to change a status from the list.
 - `GET /api/admin/applications/:id`, `PATCH /api/admin/applications/:id`, `PUT /api/admin/applications/:id/decision` and
-  `DELETE /api/admin/applications/:id`, for an application's page.
+  `DELETE /api/admin/applications/:id`, for an application's page, and `GET /api/admin/applications/:id` again once a
+  set or a session is linked to it.
 - `GET /api/admin/sessions`, on an artist's application's page, to pick the session to add a set to, each time
   "créer un set" opens the field.
+- `GET /api/admin/sessions?artist=<id>`, on an artist's application's page, or `GET /api/admin/sessions?takeover=<id>`,
+  on a collective's, to pick the set or the session to link to it, each time "lier un set existant" or "lier une session
+  existante" opens the field, then `PATCH /api/admin/sets/:id` or `PATCH /api/admin/sessions/:id` to link it.
 - `POST /api/admin/applications`, for "nouvelle candidature".
 - `GET /api/admin/artists` and `GET /api/admin/collectives`, for the names, cities and genres of artists and collectives
   in the list, to search the applications by them, also for « précédente » and « suivante » on an application's page,

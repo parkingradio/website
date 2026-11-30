@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import type { Session } from '../../session-fields'
+import type { Session, StudioSet } from '../../session-fields'
 import { clearUnreadable, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -1811,7 +1811,7 @@ describe('Creating an application', () => {
   })
 })
 
-describe('Adding a set or a session from an application’s page', () => {
+describe('Adding or linking a set or a session from an application’s page', () => {
   const PAGE = {
     ...LOGGED_IN,
     '/api/admin/applications/application-1': { ok: true, application: APPLICATION },
@@ -1898,8 +1898,8 @@ describe('Adding a set or a session from an application’s page', () => {
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\/session-9\?application=application-1$/)
   })
 
-  it('leads to a new session, even from a rejected application, or closes', async () => {
-    mockFetch({ ...WITH_SESSIONS, '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, status: 'rejected' } } })
+  it('leads to a new session, or closes', async () => {
+    mockFetch(WITH_SESSIONS)
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'créer un set' }))
@@ -1924,18 +1924,21 @@ describe('Adding a set or a session from an application’s page', () => {
     expect(options()).toEqual(['nouvelle session'])
   })
 
-  it('can not lead to a set or a session once rejected, which would be planned, and says why', async () => {
-    const REJECTED = 'Une candidature refusée ne peut pas avoir de set ou de session planifié.'
+  it('can not add or link a set or a session once rejected, and says why', async () => {
+    const REJECTED = 'Une candidature refusée ne peut pas avoir de set ou de session planifié ou joué.'
     for (const owner of [{}, { artistId: null, collectiveId: 'collective-1' }]) {
       const rejected = { ...APPLICATION, ...owner, status: 'rejected', decision: 'rejected' }
       mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: rejected }, '/api/admin/collectives/collective-1': { ok: true, collective: ONDES } })
       const { unmount } = renderAt('/admin/candidatures/application-1')
 
-      const create = await screen.findByRole('button', { name: 'collectiveId' in owner ? 'créer une session' : 'créer un set' })
-      expect(create).toHaveAttribute('aria-disabled', 'true')
-      expect(create).toHaveAccessibleDescription(REJECTED)
-      fireEvent.click(create)
-      expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument()
+      const [create, link] = 'collectiveId' in owner ? ['créer une session', 'lier une session existante'] : ['créer un set', 'lier un set existant']
+      for (const name of [create, link]) {
+        const button = await screen.findByRole('button', { name })
+        expect(button).toHaveAttribute('aria-disabled', 'true')
+        expect(button).toHaveAccessibleDescription(REJECTED)
+        fireEvent.click(button)
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      }
       unmount()
     }
   })
@@ -1951,5 +1954,241 @@ describe('Adding a set or a session from an application’s page', () => {
 
     expect(await screen.findByRole('link', { name: 'créer une session' })).toHaveAttribute('href', '/admin/sessions/nouvelle?application=application-1')
     expect(screen.queryByRole('button', { name: 'créer un set' })).not.toBeInTheDocument()
+  })
+
+  // A set of `session`, by `performers`, with `fields`.
+  const setOf = (id: string, performers: Artist[], fields: Partial<StudioSet> = {}): StudioSet => ({
+    id,
+    performers: performers.map(({ id, name }) => ({ id, name })),
+    durationMinutes: 60,
+    performanceTypes: [],
+    otherPerformanceType: '',
+    genres: [],
+    soundcloudTrack: null,
+    youtubeVideo: null,
+    youtubeVideoOffsetMs: 0,
+    application: null,
+    createdAt: '2026-10-01T16:00:00.000Z',
+    createdBy: 'admin@example.com',
+    updatedBy: null,
+    updatedAt: null,
+    status: 'planned',
+    statusUpdatedBy: null,
+    statusUpdatedAt: null,
+    ...fields,
+  })
+  const OTHER_APPLICATION = { id: 'application-2', receivedAt: '2026-09-01T16:00:00.000Z' }
+  const withSets = (session: Session, ...sets: StudioSet[]): Session => ({ ...session, sets })
+
+  // The sessions where Aurore has a set, with all of their sets, as the server lists them.
+  const LE_10 = withSets(session('session-10', 'LE 10', '2026-12-11T01:30:00.000Z'), setOf('set-aurore', [AURORE]), setOf('set-brume', [BRUME]))
+  const ARTIST_SESSIONS = [
+    withSets(session('session-undated', 'SANS DATE', null), setOf('set-undated', [AURORE])),
+    // Already the application's.
+    withSets(session('session-linked', 'DÉJÀ', '2026-12-20T01:00:00.000Z'), setOf('set-linked', [AURORE], { application: { id: 'application-1', receivedAt: APPLICATION.receivedAt } })),
+    withSets(session('session-17', 'LE 17', '2026-12-18T01:00:00.000Z'), setOf('set-both', [AURORE, BRUME], { application: OTHER_APPLICATION })),
+    LE_10,
+    // Cancelled, in a planned session.
+    withSets(session('session-9', 'LE 9', '2026-12-10T03:00:00.000Z'), setOf('set-cancelled', [AURORE], { status: 'cancelled' })),
+    withSets(session('session-done', 'JOUÉE', '2026-11-02T01:00:00.000Z', 'done'), setOf('set-done', [AURORE], { status: 'done' })),
+  ]
+  const LINKING = { ...PAGE, '/api/admin/sessions?artist=artist-1': { ok: true, total: ARTIST_SESSIONS.length, sessions: ARTIST_SESSIONS } }
+  // The application once Aurore's set of LE 10 is linked to it.
+  const LINKED = { ...APPLICATION, status: 'planned', sets: [linkedSet('planned', { id: 'session-10', title: 'LE 10', start: LE_10.start }, 'set-aurore')] }
+
+  const setPicker = () => screen.getByRole('combobox', { name: 'Set' })
+  const linkSet = () => screen.getByRole('button', { name: 'lier le set' })
+
+  it('links one of the sets the artist plays in, but not those of the application, the planned ones first, as the list searches their sessions', async () => {
+    mockFetch(LINKING)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
+    // In place of the buttons, one at a time.
+    expect(screen.queryByRole('button', { name: 'créer un set' })).not.toBeInTheDocument()
+    await waitFor(() => expect(setPicker()).toHaveAttribute('placeholder', 'choisir un set…'))
+    expect(setPicker()).toHaveFocus()
+    expect(linkSet()).toHaveAttribute('aria-disabled', 'true')
+    expect(linkSet()).toHaveAccessibleDescription("Choisissez d'abord un set.")
+
+    fireEvent.click(setPicker())
+    expect(options()).toEqual([
+      'Set de Aurore, LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30',
+      'Set de Aurore et Brume, LE 17, jeu. 17 déc. 202620 h – 21 h',
+      'Set de Aurore, SANS DATE, date à déterminer1 h',
+      'Set de Aurore, LE 9, mer. 9 déc. 202622 h – 23 h · annulé',
+      'Set de Aurore, JOUÉE, dim. 1 nov. 202620 h – 21 h · joué',
+    ])
+    // By its own performers, not those of the other sets of its session, and by its session.
+    fireEvent.change(setPicker(), { target: { value: 'brume' } })
+    expect(options()).toEqual(['Set de Aurore et Brume, LE 17, jeu. 17 déc. 202620 h – 21 h'])
+    fireEvent.change(setPicker(), { target: { value: 'jeudi 10' } })
+    expect(options()).toEqual(['Set de Aurore, LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^Set de Aurore, LE 10/ }))
+
+    // Without confirming, since it has no application. The application is then loaded again.
+    const confirm = vi.spyOn(window, 'confirm')
+    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: true, session: LE_10 }, '/api/admin/applications/application-1': { ok: true, application: LINKED } })
+    fireEvent.click(linkSet())
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Set' })).not.toBeInTheDocument())
+    expect(confirm).not.toHaveBeenCalled()
+    expect(requestsTo('PATCH', '/api/admin/sets/set-aurore').map(jsonBody)).toEqual([{ application: 'application-1' }])
+    expect(rows()).toEqual([['jeu. 10 déc. 2026', '1 h', 'LE 10', 'planifié']])
+    expect(screen.getByRole('button', { name: 'planifiée' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'lier un set existant' })).toHaveFocus()
+  })
+
+  it("takes a set from another application, once that's confirmed", async () => {
+    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-both': { ok: true, session: ARTIST_SESSIONS[2] } })
+    renderAt('/admin/candidatures/application-1')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
+    fireEvent.click(setPicker())
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore et Brume/ }))
+    fireEvent.click(linkSet())
+    expect(spaced(confirm.mock.lastCall![0]!)).toBe(
+      "Le set de Aurore et Brume, LE 17, jeu. 17 déc. 2026, est déjà lié à une autre candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ?",
+    )
+    expect(requestsTo('PATCH', '/api/admin/sets/set-both')).toHaveLength(0)
+    expect(setPicker()).toBeInTheDocument()
+
+    fireEvent.click(linkSet())
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-both').map(jsonBody)).toEqual([{ application: 'application-1' }]))
+  })
+
+  it('says why a set could not be linked, or why the application could not be shown once it was', async () => {
+    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: false, error: "A set's application is one of its performers'" } })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
+    fireEvent.click(setPicker())
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore, LE 10/ }))
+    fireEvent.click(linkSet())
+    // The field stays open.
+    expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être lié : A set's application is one of its performers'")
+    expect(setPicker()).toBeInTheDocument()
+
+    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: true, session: LE_10 }, '/api/admin/applications/application-1': { ok: false, error: 'Boom' } })
+    fireEvent.click(linkSet())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le set a été lié, mais la candidature n'a pas pu être rechargée : Boom"))
+    expect(screen.queryByRole('combobox', { name: 'Set' })).not.toBeInTheDocument()
+    expect(rows()).toEqual([])
+
+    // Until the application is replaced, e.g. once its status is changed.
+    mockFetch({ ...LINKING, 'PUT /api/admin/applications/application-1/decision': { ok: true, application: { ...LINKED, decision: 'accepted' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'retenue' }))
+    await waitFor(() => expect(rows()).toEqual([['jeu. 10 déc. 2026', '1 h', 'LE 10', 'planifié']]))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('closes either field, giving the focus back to its button, or once the application is rejected, for good', async () => {
+    for (const [open, field] of [
+      ['créer un set', 'Session'],
+      ['lier un set existant', 'Set'],
+    ]) {
+      mockFetch({ ...LINKING, ...WITH_SESSIONS })
+      const { unmount } = renderAt('/admin/candidatures/application-1')
+
+      fireEvent.click(await screen.findByRole('button', { name: open }))
+      fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: open })).toHaveFocus()
+
+      fireEvent.click(screen.getByRole('button', { name: open }))
+      const decided = (decision: string) => ({
+        ...LINKING,
+        ...WITH_SESSIONS,
+        'PUT /api/admin/applications/application-1/decision': { ok: true, application: { ...APPLICATION, status: decision, decision } },
+      })
+      mockFetch(decided('rejected'))
+      fireEvent.click(screen.getByRole('button', { name: 'refusée' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: open })).toHaveAttribute('aria-disabled', 'true'))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      // Made new again, the application shows the buttons, not the field.
+      mockFetch(decided('new'))
+      fireEvent.click(screen.getByRole('button', { name: 'nouvelle' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: open })).not.toHaveAttribute('aria-disabled'))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: open })).not.toHaveFocus()
+      unmount()
+    }
+  })
+
+  it("links one of a collective's takeovers, but not those of the application, after confirming when it's another application's", async () => {
+    const takeover = (id: string, start: string, fields: Partial<Session> = {}): Session => ({
+      ...session(id, 'ONDES TAKEOVER', start),
+      type: 'takeover',
+      takeover: { id: 'collective-1', name: 'Ondes' },
+      ...fields,
+    })
+    const TAKEOVER = takeover('session-takeover', '2026-11-15T02:00:00.000Z', { application: OTHER_APPLICATION })
+    const TAKEOVERS = [
+      takeover('session-linked', '2026-12-15T02:00:00.000Z', { application: { id: 'application-1', receivedAt: APPLICATION.receivedAt } }),
+      takeover('session-cancelled', '2026-12-01T02:00:00.000Z', { status: 'cancelled' }),
+      TAKEOVER,
+    ]
+    const application = { ...APPLICATION, artistId: null, collectiveId: 'collective-1' }
+    const linked = { ...application, status: 'planned', sessions: [{ ...linkedSession('planned', { id: 'session-takeover', title: 'ONDES TAKEOVER', start: TAKEOVER.start }), end: TAKEOVER.end, durationMinutes: 60 }] }
+    const COLLECTIVE_PAGE = {
+      ...LOGGED_IN,
+      '/api/admin/applications/application-1': { ok: true, application },
+      '/api/admin/collectives/collective-1': { ok: true, collective: ONDES },
+      '/api/admin/artists?collective=collective-1': { ok: true, artists: [AURORE] },
+      '/api/admin/sessions?takeover=collective-1': { ok: true, total: TAKEOVERS.length, sessions: TAKEOVERS },
+    }
+    mockFetch(COLLECTIVE_PAGE)
+    renderAt('/admin/candidatures/application-1')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'lier une session existante' }))
+    expect(screen.queryByRole('link', { name: 'créer une session' })).not.toBeInTheDocument()
+    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
+    expect(screen.getByRole('button', { name: 'lier la session' })).toHaveAccessibleDescription("Choisissez d'abord une session.")
+    fireEvent.click(picker())
+    expect(options()).toEqual(['ONDES TAKEOVER, sam. 14 nov. 202621 h – 22 h', 'ONDES TAKEOVER, lun. 30 nov. 202621 h – 22 h · annulée'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: named(/sam\. 14 nov\./) }))
+
+    mockFetch({ ...COLLECTIVE_PAGE, 'PATCH /api/admin/sessions/session-takeover': { ok: true, session: TAKEOVER }, '/api/admin/applications/application-1': { ok: true, application: linked } })
+    fireEvent.click(screen.getByRole('button', { name: 'lier la session' }))
+    expect(spaced(confirm.mock.lastCall![0]!)).toBe(
+      "La session ONDES TAKEOVER, sam. 14 nov. 2026, est déjà liée à une autre candidature, reçue le 1 septembre 2026. La lier plutôt à celle-ci ?",
+    )
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-takeover').map(jsonBody)).toEqual([{ application: 'application-1' }])
+    expect(rows()).toEqual([['sam. 14 nov. 2026', '21 h – 22 h', 'ONDES TAKEOVER', 'planifiée']])
+    expect(screen.getByRole('button', { name: 'lier une session existante' })).toHaveFocus()
+  })
+
+  it('says when there is nothing to link, or when the sessions could not be loaded', async () => {
+    const owners = [
+      { owner: {}, sessions: '/api/admin/sessions?artist=artist-1', open: 'lier un set existant', field: 'Set', none: 'Aucun set de cet artiste à lier.' },
+      {
+        owner: { artistId: null, collectiveId: 'collective-1' },
+        sessions: '/api/admin/sessions?takeover=collective-1',
+        open: 'lier une session existante',
+        field: 'Session',
+        none: 'Aucune session de ce collectif à lier.',
+      },
+    ]
+    for (const { owner, sessions, open, field, none } of owners) {
+      for (const answer of [{ ok: true, total: 0, sessions: [] }, { ok: false, error: 'Boom' }]) {
+        mockFetch({
+          ...PAGE,
+          '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, ...owner } },
+          '/api/admin/collectives/collective-1': { ok: true, collective: ONDES },
+          '/api/admin/artists?collective=collective-1': { ok: true, artists: [AURORE] },
+          [sessions]: answer,
+        })
+        const { unmount } = renderAt('/admin/candidatures/application-1')
+
+        fireEvent.click(await screen.findByRole('button', { name: open }))
+        if (answer.ok) await waitFor(() => expect(screen.getByRole('combobox', { name: field })).toHaveAttribute('placeholder', none))
+        else expect(await screen.findByRole('alert')).toHaveTextContent("Les sessions n'ont pas pu être chargées : Boom")
+        fireEvent.click(screen.getByRole('combobox', { name: field }))
+        expect(options()).toEqual([])
+        unmount()
+      }
+    }
   })
 })

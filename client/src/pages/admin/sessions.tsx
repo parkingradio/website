@@ -62,7 +62,7 @@ import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailur
 import { RaEventPanel } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
-import { CreateSet, MoveSet, REJECTED_CANT_BOOK } from './session-picker'
+import { ApplicationBookings, MoveSet } from './session-picker'
 import type { MovedSet } from './session-picker'
 import type { SessionFormProps } from './session-form'
 import { Performers, SetLinks, SetsTooLong } from './set-cells'
@@ -301,16 +301,16 @@ export function OwnSets({ sessions, artistId }: { sessions: Loaded<{ sessions: S
   )
 }
 
-// The sets that come from an artist's application, on its page, with their sessions, linking to them, where they're only
-// shown, like the artist's sets on their page (see `OwnSets`).
-// "créer un set" adds another one.
-export function ApplicationSets({ application }: { application: Application }) {
+// The sets that come from an artist's application, on its page, with their sessions, linking to them, like the artist's
+// sets on their page (see `OwnSets`). They're changed on their sessions' pages, but "créer un set" adds another one, and
+// "lier un set existant" links one to the application, which then goes to `onLinked` as it is then.
+export function ApplicationSets({ application, onLinked }: { application: Application; onLinked: (application: Application) => void }) {
   const headingId = useId()
   const { sets } = application
   return (
     <>
       <h2 id={headingId}>Sets</h2>
-      <CreateSet application={application} />
+      <ApplicationBookings application={application} onLinked={onLinked} />
       {sets.length === 0 ? (
         <p className="admin-placeholder">Aucun set.</p>
       ) : (
@@ -341,23 +341,16 @@ export function ApplicationSets({ application }: { application: Application }) {
   )
 }
 
-// The sessions that come from a collective's application, on its page, linking to them, where they're only shown.
-// "créer une session" adds another one, as the collective's takeover.
-export function ApplicationSessions({ application }: { application: Application }) {
+// The sessions that come from a collective's application, on its page, linking to them. They're changed on their pages,
+// but "créer une session" adds another one, as the collective's takeover, and "lier une session existante" links one of
+// its takeovers to the application, which then goes to `onLinked` as it is then.
+export function ApplicationSessions({ application, onLinked }: { application: Application; onLinked: (application: Application) => void }) {
   const headingId = useId()
   const { sessions } = application
   return (
     <>
       <h2 id={headingId}>Sessions</h2>
-      <div className="admin-toolbar">
-        {application.decision === 'rejected' ? (
-          <Button unavailable={REJECTED_CANT_BOOK}>créer une session</Button>
-        ) : (
-          <Link to={newSessionPath({ application: application.id })} className="admin-button">
-            créer une session
-          </Link>
-        )}
-      </div>
+      <ApplicationBookings application={application} onLinked={onLinked} />
       {sessions.length === 0 ? (
         <p className="admin-placeholder">Aucune session.</p>
       ) : (
