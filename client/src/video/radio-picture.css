@@ -62,10 +62,3 @@
   text-transform: uppercase;
   color: #555;
 }
-
-/* Under the video, never over it. */
-.youtube-hint {
-  margin: 6px 0 0;
-  font-size: 12px;
-  text-align: right;
-}

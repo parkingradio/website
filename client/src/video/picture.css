@@ -35,6 +35,12 @@
   height: var(--dock-height);
 }
 
+/* Laid out as it's shown, which YouTube's player has to be to play, but unseen, and letting clicks through to the cover,
+   until it's shown. */
+.picture.idle {
+  visibility: hidden;
+}
+
 /* --x across its room and --y down it (see floating-position.ts): the point that far along its own box is that far along
    the room. YouTube's players are at least 200 px by 200 px. */
 .picture.floating {
@@ -97,12 +103,6 @@
 .picture-grip {
   flex: none;
   color: #888;
-}
-
-.picture-hint {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .picture-close {

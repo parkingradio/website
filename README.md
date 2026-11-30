@@ -101,9 +101,10 @@ it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-t
 which only a preview plays when its name ends with `-preview`. It gives no streams, so nothing plays: the player shows
 the set on air of the rotation that the seed fills, but can't play it. The integration and browser tests use it too.
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials on the Configuration page.
-The home page's picture only shows while the radio plays, so trying it takes SoundCloud itself: once the seed has filled
-the rotation, remove the stand-in and enter credentials as above, then take Onde Commune's sets out of the rotation,
-since their tracks and videos are made up.
+Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
+video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde
+Commune's sets out of the rotation, since their tracks and videos are made up. To try it from a phone, serve the client
+over HTTPS, under a hostname, e.g. the computer's `.local` name: YouTube refuses to play for a page at an IP address.
 
 ### YouTube
 

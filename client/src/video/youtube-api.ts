@@ -9,14 +9,15 @@ export const PlayerState = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
 export type YouTubePlayer = {
   loadVideoById(options: { videoId: string; startSeconds: number }): void
   cueVideoById(options: { videoId: string; startSeconds: number }): void
+  playVideo(): void
   stopVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   setVolume(volume: number): void
-  getVolume(): number
   isMuted(): boolean
   getCurrentTime(): number
   getPlayerState(): number
-  getVideoData(): { video_id?: string }
+  // Undefined for a moment once it's given another video.
+  getVideoData(): { video_id?: string } | undefined
   destroy(): void
 }
 
@@ -58,7 +59,7 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
     script.src = SCRIPT_URL
     script.async = true
     script.onerror = () => {
-      // Tried again the next time the picture is turned on.
+      // Tried again the next time it's asked for.
       loading = null
       window.onYouTubeIframeAPIReady = previous
       reject(new Error('YouTube could not be loaded'))

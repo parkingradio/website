@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
@@ -117,6 +118,17 @@ function fire(type: string) {
   })
 }
 
+const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+// Has the tab be shown or hidden, e.g. as the phone locks.
+function tabShown(state: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(state === 'hidden')
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
 // Checks that `seconds` is where AURORE is at: it started a minute ago, as `mockSets` has it by default.
 function expectAMinuteIn(seconds: number | null) {
   expect(seconds).toBeGreaterThanOrEqual(60)
@@ -174,7 +186,6 @@ afterEach(() => {
 
 describe('the player', () => {
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
-  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
   // Plays the radio until its sound arrives.
   async function playing(id: string) {
@@ -598,15 +609,6 @@ describe('the player', () => {
     await later(1000)
     expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
   })
-  // Has the tab be shown or hidden.
-  function tabShown(state: DocumentVisibilityState) {
-    const visibility = vi.spyOn(document, 'visibilityState', 'get')
-    act(() => {
-      visibility.mockReturnValue(state)
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-  }
-
   it('asks once the tab is shown again when it was due to ask while it was hidden, e.g. once a set ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // AURORE ends in 3 seconds.
@@ -726,276 +728,291 @@ describe("the radio's picture", () => {
   }
   const CYAN_FILMED: Schema<'OnAirSet'> = { ...CYAN, youtubeVideo: { id: 'cyan-video1', url: 'https://www.youtube.com/watch?v=cyan-video1' } }
   const player = () => FakePlayer.last!
-  // How many times the player asks for a stream that stopped working again (see radio-player.ts).
-  const MAX_STREAM_RETRIES = 2
-  // The cover, which turns the picture on while it's off.
-  const showPicture = () => fireEvent.click(screen.getByRole('button', { name: "voir l'image" }))
+  // The cover, which turns the picture on, once YouTube's player can start its video.
+  const cover = () => screen.queryByRole('button', { name: "voir l'image" })
+  const showPicture = () => fireEvent.click(cover()!)
   // Goes to another page, or back to the home page.
   const leaveHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
   const goHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
-  // The floating picture, if it shows, and what holds YouTube's player, which has the class `docked` while it's in the
-  // home page's box.
+  // The floating picture, if it shows, and what holds YouTube's player, which has the class `docked` while it's laid
+  // over the home page's box, and `idle` too while it isn't shown there.
   const floating = () => screen.queryByRole('region', { name: 'image de la radio' })
   const shownPicture = () => document.querySelector('.picture')!
-  // Turns the picture off with the floating picture's « × », from another page.
-  function turnOff() {
+  // Stops the radio with the floating picture's « × », from another page.
+  function stopFromFloating() {
     leaveHome()
-    fireEvent.click(within(floating()!).getByRole('button', { name: "masquer l'image" }))
-    expect(player().destroyed).toBe(true)
+    fireEvent.click(within(floating()!).getByRole('button', { name: 'arrêter la radio' }))
   }
   // The bar's button, which pauses the radio while it plays.
   const playButton = () => within(screen.getByRole('region', { name: 'lecteur' })).getAllByRole('button')[0]
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
-  // Whether the stream is silent.
-  const silent = () => audio()!.muted || audio()!.volume === 0
+  // Whether the radio's stream plays.
+  const streamPlays = () => audio()?.getAttribute('src') === 'https://cdn.test/aurore.m3u8'
 
   beforeEach(() => {
     FakePlayer.players = []
   })
 
-  // The home page, with FILMED on air, which started a minute ago, once it shows its cover.
+  // The home page, with FILMED on air, which started a minute ago, once its cover can be clicked.
   async function home(onAir: Body = airing(FILMED, 60)) {
     mockFetch({ [SETS_URL]: onAir, ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     const site = renderSite('/')
-    await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg'))
+    await screen.findByRole('button', { name: "voir l'image" })
     return site
   }
 
   // Turns the picture on, until its video plays, with its sound.
-  async function heard() {
+  function heard() {
     showPicture()
-    await waitFor(() => expect(FakePlayer.players).toHaveLength(1))
-    await waitFor(() => expect(player().calls).toHaveLength(1))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    fire('playing')
     player().plays()
   }
 
-  it('plays the radio from the video of the set on air, where the radio is, and from its stream again once it is off', async () => {
-    await home()
+  it('plays the radio from the video of the set on air, where the radio is, at once in answer to a click on its cover', async () => {
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    const site = renderSite('/')
+    // YouTube's player is made with the home page, laid over the box, unseen, with the video cued where the radio is.
+    await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg'))
+    await screen.findByRole('button', { name: "voir l'image" })
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toHaveLength(1)
+    const [, cued] = /^cue aurore-vid1 at ([\d.]+)$/.exec(player().calls[0])!
+    expectAMinuteIn(Number(cued) - 4.5)
+    expect(shownPicture()).toHaveClass('docked', 'idle')
     expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
 
-    // The radio starts, from its stream, while the video loads.
+    // The click puts the video where the radio is and plays it before anything else happens, and loads the radio's audio
+    // element, without playing its stream.
+    vi.mocked(HTMLMediaElement.prototype.load).mockImplementation(() => player().calls.push('load the audio'))
     showPicture()
-    await waitFor(() => expect(player()?.calls).toHaveLength(1))
-    const [, at] = /^load aurore-vid1 at ([\d.]+)$/.exec(player().calls[0])!
-    // A minute in, plus 4.5 seconds.
-    expect(Number(at)).toBeGreaterThanOrEqual(64.5)
-    expect(Number(at)).toBeLessThan(70)
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    fire('playing')
-    expect(silent()).toBe(false)
-    // There's nothing to turn it off with but the radio's own controls.
-    expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: "masquer l'image" })).not.toBeInTheDocument()
-
-    // The video plays silently until it plays, then it's heard rather than the stream, which goes on.
-    expect(player().volume).toBe(0)
-    player().plays()
-    expect(silent()).toBe(true)
+    const [, at] = /^seek ([\d.]+)$/.exec(player().calls.at(-2)!)!
+    expect(player().calls.slice(1)).toEqual(['load the audio', `seek ${at}`, 'play'])
+    expectAMinuteIn(Number(at) - 4.5)
     expect(player().volume).toBe(100)
+    expect(play).not.toHaveBeenCalled()
     expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar()).toHaveClass('loading')
+    expect(shownPicture()).toHaveClass('docked')
+    expect(shownPicture()).not.toHaveClass('idle')
+    // There's nothing to turn it off with but the radio's own controls.
+    expect(cover()).not.toBeInTheDocument()
 
-    // It's turned off from the floating picture, and the radio goes on from its stream.
-    turnOff()
-    expect(silent()).toBe(false)
-    expect(playButton()).toHaveAccessibleName('pause')
+    player().plays()
+    expect(bar()).not.toHaveClass('loading')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('stops the radio with the floating picture’s « × », which plays from its stream again, with the cover in the box', async () => {
+    await home()
+    heard()
+    stopFromFloating()
+    expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
+    expect(floating()).not.toBeInTheDocument()
+    expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
+    expect(player().destroyed).toBe(false)
+
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
     expect(floating()).not.toBeInTheDocument()
     goHome()
     expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    expect(FakePlayer.players).toHaveLength(1)
   })
 
-  it('is turned off when the radio is paused, from anywhere', async () => {
+  it('plays from the video when the radio already plays from its stream, which stops', async () => {
     await home()
-    await heard()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    fire('playing')
+    showPicture()
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(player().calls.at(-1)).toBe('play')
+    expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('is turned off when the radio is paused, from anywhere, which stops the video at once', async () => {
+    await home()
+    heard()
     fireEvent.click(playButton())
-    expect(player().destroyed).toBe(true)
-    expect(screen.getByRole('button', { name: "voir l'image" })).toBeInTheDocument()
-    expect(silent()).toBe(false)
+    expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
+    expect(player().destroyed).toBe(false)
+    expect(cover()).toBeInTheDocument()
+    expect(shownPicture()).toHaveClass('idle')
+    expect(play).not.toHaveBeenCalled()
   })
 
   it('stops the radio when its video is paused otherwise, e.g. by a click on YouTube’s player', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
+    heard()
     player().report(PlayerState.PAUSED)
-    expect(player().destroyed).toBe(true)
+    await later(1000)
     expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
+    expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
+    expect(play).not.toHaveBeenCalled()
   })
 
-  it('sets the volume of the video, which the stream takes once it’s heard again', async () => {
+  it('sets the volume of the video, which the stream takes once it plays again', async () => {
     await home()
-    await heard()
+    heard()
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0.3' } })
     expect(player().volume).toBe(30)
-    expect(silent()).toBe(true)
-    turnOff()
+    stopFromFloating()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
     expect(audio()!.volume).toBe(0.3)
     expect(audio()!.muted).toBe(false)
   })
 
-  it('silences the stream at volume 0 while the video is heard, or by muting it where the volume a page sets is ignored', async () => {
+  it('shows the video waiting for the network in the bar', async () => {
     await home()
-    await heard()
-    expect(audio()!.volume).toBe(0)
-    expect(audio()!.muted).toBe(false)
-    turnOff()
-    expect(audio()!.volume).toBe(1)
-    cleanup()
-
-    // As on iOS.
-    FakePlayer.players = []
-    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1)
-    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => {})
-    await home()
-    await heard()
-    expect(audio()!.muted).toBe(true)
-    turnOff()
-    expect(audio()!.muted).toBe(false)
+    heard()
+    expect(bar()).not.toHaveClass('loading')
+    player().report(PlayerState.BUFFERING)
+    expect(bar()).toHaveClass('loading')
+    player().report(PlayerState.PLAYING)
+    expect(bar()).not.toHaveClass('loading')
   })
 
-  it('cuts to the next set’s video when it goes on air', async () => {
+  it('cuts to the next set’s video when it goes on air, without playing its stream', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
+    heard()
+    // The server says the same set is on air.
+    await later(30 * 1000)
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    expect(player().calls.filter((call) => call.startsWith('load'))).toEqual([])
+    expect(play).not.toHaveBeenCalled()
 
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
-    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     expect(FakePlayer.players).toHaveLength(1)
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-    // The stream it cut to stays silent while the video is heard.
-    expect(silent()).toBe(true)
-  })
-
-  it('keeps the radio playing while the video is heard, though its stream stops working, and gets it again once the picture is off', async () => {
-    await home()
-    await heard()
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), [`/api/radio/sets/${FILMED.id}/stream`]: SERVER_FAILS })
-    fire('error')
-    // It's asked for again, as it always is, until the player gives up on it.
-    await waitFor(() => expect(requestsTo('GET', `/api/radio/sets/${FILMED.id}/stream`)).toHaveLength(MAX_STREAM_RETRIES))
-    await waitFor(() => expect(audio()!.hasAttribute('src')).toBe(false))
-    expect(playButton()).toHaveAccessibleName('pause')
-
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
-    turnOff()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    expect(silent()).toBe(false)
-    expect(playButton()).toHaveAccessibleName('pause')
-  })
-
-  it('leaves the stream alone when it is turned on while the radio plays, until the video plays', async () => {
-    await home()
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    fire('playing')
-    const plays = play.mock.calls.length
-    seekedTo = null
-
-    showPicture()
-    await waitFor(() => expect(player()?.calls).toHaveLength(1))
-    expect(silent()).toBe(false)
+    expect(bar()).toHaveClass('loading')
     player().plays()
-    expect(silent()).toBe(true)
-    expect(play).toHaveBeenCalledTimes(plays)
-    expect(seekedTo).toBeNull()
     expect(bar()).not.toHaveClass('loading')
+    expect(screen.getByText('Cyan')).toBeInTheDocument()
+    expect(play).not.toHaveBeenCalled()
   })
 
-  it('shows the video waiting for the network in the bar, while it is heard, rather than its stream', async () => {
-    await home()
-    await heard()
-    expect(bar()).not.toHaveClass('loading')
-    player().report(PlayerState.BUFFERING)
-    expect(bar()).toHaveClass('loading')
-    player().report(PlayerState.PLAYING)
-    expect(bar()).not.toHaveClass('loading')
-
-    // Its stream stops working, e.g. its URL expired, and plays again, silently.
-    const plays = play.mock.calls.length
-    fire('error')
-    await waitFor(() => expect(play).toHaveBeenCalledTimes(plays + 1))
-    expect(silent()).toBe(true)
-    expect(bar()).not.toHaveClass('loading')
-    fire('waiting')
-    expect(bar()).not.toHaveClass('loading')
-
-    // Once the picture is off, the stream waiting shows.
-    turnOff()
-    expect(bar()).toHaveClass('loading')
-    fire('playing')
-    expect(bar()).not.toHaveClass('loading')
-  })
-
-  it('cuts to the next set’s video, without the bar waiting for its stream, which plays silently once it’s there', async () => {
+  it('plays the stream once the video ends, until the next set’s video, which stops it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
-
-    const stream = held()
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), [`/api/radio/sets/${CYAN_FILMED.id}/stream`]: stream.body })
-    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
-    // The next set's video loads, and plays before its stream is there.
-    player().report(PlayerState.BUFFERING)
-    expect(bar()).toHaveClass('loading')
-    player().report(PlayerState.PLAYING)
-    expect(bar()).not.toHaveClass('loading')
-
-    await stream.answer(setStream(CYAN_FILMED)[`/api/radio/sets/${CYAN_FILMED.id}/stream`])
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-    expect(silent()).toBe(true)
-    expect(bar()).not.toHaveClass('loading')
-  })
-
-  it('waits for the next set once the stream of the one it plays ends, though its video stops being heard meanwhile', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    await home()
-    await heard()
-    const plays = play.mock.calls.length
-
-    // The set's track ends, then its video, a little later, before the server says what's on air next: the set isn't
-    // played again.
-    fire('ended')
-    expect(bar()).not.toHaveClass('loading')
+    heard()
     player().report(PlayerState.ENDED)
-    expect(silent()).toBe(false)
-    expect(play).toHaveBeenCalledTimes(plays)
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    fire('playing')
     expect(playButton()).toHaveAccessibleName('pause')
-    expect(bar()).toHaveClass('loading')
+    expect(bar()).not.toHaveClass('loading')
+    expect(document.querySelector('.youtube-player .youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg')
+    // The cover isn't a button meanwhile: the picture is still on.
+    expect(cover()).not.toBeInTheDocument()
 
-    // The next set plays once the server says it's on air, with its video.
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
-    await act(() => vi.advanceTimersByTimeAsync(10 * 1000))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-    expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /)
+    await later(30 * 1000)
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(play).toHaveBeenCalledOnce()
+    expect(bar()).toHaveClass('loading')
   })
 
-  it('shows nothing of the set that ended when it is turned on between sets, but the next one once it plays', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+  it('goes on from its stream once the page is hidden, and is ready again once it’s shown, without playing', async () => {
     await home()
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
-    fire('playing')
-    fire('ended')
+    heard()
+    const first = player()
+    tabShown('hidden')
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    expect(first.destroyed).toBe(true)
+    expect(playButton()).toHaveAccessibleName('pause')
 
+    tabShown('visible')
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    expect(FakePlayer.players).toHaveLength(2)
+    expect(player().calls).toHaveLength(1)
+    expect(player().calls[0]).toMatch(/^cue aurore-vid1 at /)
+    expect(play).toHaveBeenCalledOnce()
+    expect(streamPlays()).toBe(true)
+  })
+
+  it('shows the radio in the system’s controls again once its stream plays in place of the video', async () => {
+    const { session } = stubMediaSession()
+    try {
+      await home()
+      heard()
+      expect(session.metadata?.title).toBe('Aurore / Brume')
+      // YouTube's player took them over.
+      session.metadata = { title: 'Aurore — live' }
+      tabShown('hidden')
+      await waitFor(() => expect(streamPlays()).toBe(true))
+      fire('playing')
+      expect(session.metadata?.title).toBe('Aurore / Brume')
+      expect(session.playbackState).toBe('playing')
+    } finally {
+      cleanup()
+      Reflect.deleteProperty(navigator, 'mediaSession')
+    }
+  })
+
+  it('goes on from its stream when YouTube doesn’t play the video, with the cover a button again', async () => {
+    await home()
     showPicture()
-    await act(() => vi.advanceTimersByTimeAsync(0))
-    expect(FakePlayer.players).toHaveLength(0)
+    player().refuses()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(cover()).toBeInTheDocument()
+    expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
+  })
 
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
-    await act(() => vi.advanceTimersByTimeAsync(10 * 1000))
-    await waitFor(() => expect(player()?.calls.at(-1)).toMatch(/^load cyan-video1 at /))
+  it('can’t be turned on for a set that has ended by the clock, e.g. while the server hasn’t moved along yet', async () => {
+    // It started a minute ago, and lasted 30 seconds.
+    mockFetch({ [SETS_URL]: airing(FILMED, 60, 30 * 1000), ...setStream(FILMED) })
+    const site = renderSite('/')
+    await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toBeInTheDocument())
+    await waitFor(() => expect(player()?.calls).toHaveLength(1))
+    expect(cover()).not.toBeInTheDocument()
+  })
+
+  it('makes YouTube’s player once the home page shows, not before, and keeps it from then on', async () => {
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    renderSite('/contribuer')
+    await startRadio()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(loadYouTubeApi).not.toHaveBeenCalled()
+    expect(shownPicture()).not.toBeVisible()
+    goHome()
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    expect(FakePlayer.players).toHaveLength(1)
+    leaveHome()
+    expect(shownPicture()).not.toBeVisible()
+    goHome()
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toHaveLength(1)
+  })
+
+  it('makes one player under React’s strict mode', async () => {
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </StrictMode>,
+    )
+    await screen.findByRole('button', { name: "voir l'image" })
+    expect(FakePlayer.players).toHaveLength(1)
+    heard()
+    expect(playButton()).toHaveAccessibleName('pause')
   })
 
   it('goes on from page to page in the same player, floating away from the home page, and back in its box once home', async () => {
     await home()
-    await heard()
+    heard()
     expect(shownPicture()).toHaveClass('docked')
     expect(floating()).not.toBeInTheDocument()
     // What YouTube's player is in, which may never be taken out of the page, since an iframe that is loads again.
     const frame = document.querySelector('.youtube-frame')!
     const element = player().element
+    const calls = player().calls.length
     const inPlace = () => {
       expect(document.querySelector('.youtube-frame')).toBe(frame)
       expect(frame.isConnected).toBe(true)
@@ -1005,10 +1022,8 @@ describe("the radio's picture", () => {
     leaveHome()
     inPlace()
     expect(floating()).toBe(shownPicture())
-    expect(within(floating()!).getByRole('button', { name: "masquer l'image" })).toBeInTheDocument()
-    expect(player().destroyed).toBe(false)
-    expect(player().calls).toHaveLength(1)
-    expect(silent()).toBe(true)
+    expect(within(floating()!).getByRole('button', { name: 'arrêter la radio' })).toBeInTheDocument()
+    expect(player().calls).toHaveLength(calls)
 
     goHome()
     inPlace()
@@ -1017,18 +1032,7 @@ describe("the radio's picture", () => {
     // The box doesn't show its cover under it.
     expect(document.querySelector('.youtube-player .youtube-cover')).not.toBeInTheDocument()
     expect(FakePlayer.players).toHaveLength(1)
-    expect(player().calls).toHaveLength(1)
-    expect(silent()).toBe(true)
-  })
-
-  it('only loads YouTube’s API once the home page shows the picture’s cover', async () => {
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
-    renderSite('/contribuer')
-    await startRadio()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(loadYouTubeApi).not.toHaveBeenCalled()
-    goHome()
-    await waitFor(() => expect(loadYouTubeApi).toHaveBeenCalled())
+    expect(player().calls).toHaveLength(calls)
   })
 
   it('never floats while the picture is off', async () => {
@@ -1039,9 +1043,11 @@ describe("the radio's picture", () => {
     expect(floating()).not.toBeInTheDocument()
     expect(shownPicture()).not.toBeVisible()
 
-    // Nor once it's turned off by pausing the radio.
+    // Nor once the radio is paused.
     goHome()
-    await heard()
+    expect(shownPicture()).toHaveClass('docked', 'idle')
+    fireEvent.click(playButton())
+    heard()
     leaveHome()
     expect(floating()).toBeInTheDocument()
     fireEvent.click(playButton())
@@ -1069,7 +1075,8 @@ describe("the radio's picture", () => {
 
     it('floats while less than half of the box is on screen, and goes back in it once more than half of it is', async () => {
       await home()
-      await heard()
+      heard()
+      const calls = player().calls.length
       visible(0.5)
       expect(floating()).toBe(shownPicture())
       // The box shows the set's cover meanwhile.
@@ -1078,7 +1085,15 @@ describe("the radio's picture", () => {
       expect(floating()).not.toBeInTheDocument()
       expect(shownPicture()).toHaveClass('docked')
       expect(FakePlayer.players).toHaveLength(1)
-      expect(player().calls).toHaveLength(1)
+      expect(player().calls).toHaveLength(calls)
+    })
+
+    it('stays over the box, unseen, while the picture is off, wherever the box is', async () => {
+      await home()
+      visible(0)
+      expect(floating()).not.toBeInTheDocument()
+      expect(shownPicture()).toHaveClass('docked', 'idle')
+      expect(cover()).toBeInTheDocument()
     })
 
     it('only counts the box as on screen where it isn’t under the navigation bar or the player’s bar, as they are', async () => {
@@ -1112,7 +1127,7 @@ describe("the radio's picture", () => {
         return DOMRect.fromRect({ x: 0, y: 100 - scrolled, width: 700, height: 400 })
       })
       await home()
-      await heard()
+      heard()
       leaveHome()
       scrolled = 3000
 
@@ -1126,33 +1141,33 @@ describe("the radio's picture", () => {
   it('cuts to the next set’s video while it floats, without ceasing to float meanwhile', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
+    heard()
     leaveHome()
     const changes = new MutationObserver(() => {})
     changes.observe(shownPicture(), { attributes: true, attributeFilter: ['hidden', 'class'] })
 
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
-    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
-    // Still loading it, after more than the 4 seconds it has to start in.
-    await act(() => vi.advanceTimersByTimeAsync(5 * 1000))
+    // Still loading it, 5 seconds later.
+    await later(5 * 1000)
     player().plays()
     expect(FakePlayer.players).toHaveLength(1)
     expect(floating()).toBeInTheDocument()
     expect(changes.takeRecords()).toEqual([])
   })
 
-  it('doesn’t float while the set’s cover would show in place of YouTube’s player, e.g. once the video has ended, until the next set’s video', async () => {
+  it('doesn’t float while YouTube’s player isn’t shown, e.g. once the video has ended, until the next set’s video', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
+    heard()
     leaveHome()
     player().report(PlayerState.ENDED)
     expect(floating()).not.toBeInTheDocument()
-    expect(silent()).toBe(false)
+    await waitFor(() => expect(streamPlays()).toBe(true))
 
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
-    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     expect(floating()).toBeInTheDocument()
   })
@@ -1160,14 +1175,14 @@ describe("the radio's picture", () => {
   it('stops floating once the radio goes off air', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
-    await heard()
+    heard()
     leaveHome()
 
     mockFetch({ [SETS_URL]: OFF_AIR })
-    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await later(30 * 1000)
     await waitFor(() => expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument())
     expect(floating()).not.toBeInTheDocument()
-    expect(player().destroyed).toBe(true)
+    expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
   })
 
   it('floats on the admin pages too', async () => {
@@ -1183,7 +1198,7 @@ describe("the radio's picture", () => {
       </MemoryRouter>,
     )
     await screen.findByRole('button', { name: "voir l'image" })
-    await heard()
+    heard()
     fireEvent.click(screen.getByRole('button', { name: 'admin' }))
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
     expect(floating()).toBeInTheDocument()
@@ -1200,7 +1215,7 @@ describe("the radio's picture", () => {
       return getBoundingClientRect.call(this)
     })
     await home()
-    await heard()
+    heard()
     leaveHome()
     const bar = floating()!.querySelector('.picture-bar')!
     expect(floating()).toHaveStyle({ '--x': '1', '--y': '1' })
@@ -1215,87 +1230,23 @@ describe("the radio's picture", () => {
     expect(JSON.parse(localStorage.getItem('parking-picture-position')!)).toEqual({ x: 0.5, y: 0 })
 
     // The « × » doesn't drag it.
-    fireEvent.pointerDown(within(floating()!).getByRole('button', { name: "masquer l'image" }), { pointerId: 2, button: 0, clientX: 0, clientY: 0 })
+    fireEvent.pointerDown(within(floating()!).getByRole('button', { name: 'arrêter la radio' }), { pointerId: 2, button: 0, clientX: 0, clientY: 0 })
     expect(floating()).not.toHaveClass('dragging')
   })
 
   it('floats where the browser remembers it was put, or at the bottom right', async () => {
     localStorage.setItem('parking-picture-position', JSON.stringify({ x: 0.25, y: 0.75 }))
     await home()
-    await heard()
+    heard()
     leaveHome()
     expect(floating()).toHaveStyle({ '--x': '0.25', '--y': '0.75' })
-  })
-
-  it('has the silent stream follow the video’s sound, so that it picks up from the same point once it’s heard again', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    // Where the radio is in FILMED, which goes on air a minute before.
-    const start = Date.now()
-    const clock = () => 60 + (Date.now() - start) / 1000
-    await home()
-    await heard()
-    // The video's sound is where the radio is, 4.5 seconds into the video.
-    Object.defineProperty(player(), 'time', { get: () => clock() + 4.5, set: () => {} })
-    // The stream plays from `base`, since `since`, but not while it's put elsewhere, until it says it's there.
-    let base = clock() + 0.1
-    let since: number | null = Date.now()
-    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false)
-    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => base + (since === null ? 0 : (Date.now() - since) / 1000))
-    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((time: number) => {
-      seekedTo = time
-      base = time
-      since = null
-    })
-    const seeked = () => {
-      since = Date.now()
-      fire('seeked')
-    }
-    const streamMinusVideo = () => audio()!.currentTime - clock()
-    const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-
-    // A little ahead, it's put there once the video plays, silently, which takes 200 ms.
-    seekedTo = null
-    await later(1000)
-    expect(seekedTo).not.toBeNull()
-    await later(200)
-    seeked()
-    expect(streamMinusVideo()).toBeCloseTo(-0.2, 1)
-
-    // It's put there again, but no sooner than 5 seconds later, and further by as long as that took.
-    seekedTo = null
-    await later(1000)
-    expect(seekedTo).toBeNull()
-    await later(3800)
-    expect(seekedTo).not.toBeNull()
-    await later(200)
-    seeked()
-    expect(streamMinusVideo()).toBeCloseTo(0, 1)
-
-    // From then on, only once it's more than 0.3 seconds away, e.g. once it waited for the network.
-    seekedTo = null
-    base -= 0.2
-    await later(6000)
-    expect(seekedTo).toBeNull()
-    base -= 0.3
-    await later(1000)
-    expect(seekedTo).not.toBeNull()
-    seeked()
-    expect(audio()!.playbackRate).toBe(1)
-
-    // It's only heard again once the picture is off, from where it is.
-    seekedTo = null
-    turnOff()
-    expect(silent()).toBe(false)
-    expect(seekedTo).toBeNull()
-    expect(audio()!.playbackRate).toBe(1)
-    expect(playButton()).toHaveAccessibleName('pause')
   })
 
   it('says « hors ondes » while the radio is off air', async () => {
     mockSets({ onAir: OFF_AIR })
     renderSite('/')
     expect(await screen.findByText('hors ondes')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
+    expect(cover()).not.toBeInTheDocument()
   })
 })
 

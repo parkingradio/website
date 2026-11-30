@@ -5,7 +5,7 @@ import './radio-picture.css'
 /**
  * The radio's picture's box, on the home page (see "The radio's picture" in docs/design/client/home.md): YouTube's
  * player, which every page shares, is laid over it while it's shown there (see PictureProvider). Otherwise, the box shows
- * the set's cover, which turns the picture on while it's off.
+ * the set's cover, which turns the picture on, while it's off, once YouTube's player can start its video at once.
  */
 export function RadioPicture() {
   const { radio, current, picture: on, showPicture } = usePlayer()
@@ -13,12 +13,13 @@ export function RadioPicture() {
 
   const video = current?.track.video ?? null
   const cover = video && <img src={`https://i.ytimg.com/vi/${video.id}/maxresdefault.jpg`} alt="" />
+  const playable = !on && video !== null && view.readyVideo === video.id
   return (
     <div className="youtube">
       <div ref={dock} className="youtube-player">
         {!docked && radio.kind === 'off-air' && !current && <div className="youtube-offline">hors ondes</div>}
-        {!docked && current && on && <div className="youtube-cover">{cover}</div>}
-        {!docked && current && !on && (
+        {!docked && current && !playable && <div className="youtube-cover">{cover}</div>}
+        {!docked && current && playable && (
           <button type="button" className="youtube-cover playable" aria-label="voir l'image" onClick={showPicture}>
             {cover}
             <div className="youtube-cover-button">
@@ -29,7 +30,6 @@ export function RadioPicture() {
           </button>
         )}
       </div>
-      {docked && view.waiting && <p className="youtube-hint">Écouter le stream.</p>}
     </div>
   )
 }

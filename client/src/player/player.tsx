@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { PlayerContext } from './player-context'
 import type { Player } from './player-context'
-import { RadioPlayer } from './radio-player'
+import { RadioPlayer, shownSet } from './radio-player'
 
 /**
  * The audio player shared by every page: it's mounted once, above the pages, so that it keeps playing from one page to
@@ -17,13 +17,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Player>(
     () => ({
       ...state,
-      current: state.playing ?? (state.radio.kind === 'on-air' ? state.radio.onAir : null),
+      current: shownSet(state),
       toggleRadio: player.toggleRadio,
       pause: player.pause,
       setLevel: player.setLevel,
       toggleMute: player.toggleMute,
       showPicture: player.showPicture,
-      hidePicture: player.hidePicture,
       attachPicture: player.attachPicture,
     }),
     [state, player],
