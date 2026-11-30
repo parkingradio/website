@@ -5,6 +5,7 @@ import { useAssetUrl, useEnvironmentStamp } from './config-context'
 import { LivePill } from './player/live-pill'
 import { PlayerProvider } from './player/player'
 import { PlayerBar } from './player/player-bar'
+import { PictureProvider } from './video/picture-provider'
 import './layout.css'
 
 const MERCH_URL = 'https://parkingdotradio.bigcartel.com'
@@ -12,10 +13,24 @@ const MERCH_URL = 'https://parkingdotradio.bigcartel.com'
 // Every page's title, as in index.html, which shows it until the app knows whether to put the environment first.
 const TITLE = 'parking.radio'
 
+// Another page opens at its top. Not when going back or forward, where the browser puts the page back where it was, nor
+// when only the query changes, like the admin lists' search. It comes before the pages, so that it's done before what
+// they show is measured, e.g. the home page's box for the radio's picture (see PictureProvider).
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+  const shownPath = useRef(pathname)
+  useLayoutEffect(() => {
+    if (pathname === shownPath.current) return
+    shownPath.current = pathname
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
+  return null
+}
+
 export function Layout() {
   const assetUrl = useAssetUrl()
   const location = useLocation()
-  const navigationType = useNavigationType()
   const menuButton = useRef<HTMLButtonElement>(null)
   const stamp = useEnvironmentStamp()
 
@@ -23,15 +38,6 @@ export function Layout() {
   useEffect(() => {
     document.title = stamp ? `[${stamp}] ${TITLE}` : TITLE
   }, [stamp])
-
-  // Another page opens at its top. Not when going back or forward, where the browser puts the page back where it was, nor
-  // when only the query changes, like the admin lists' search.
-  const shownPath = useRef(location.pathname)
-  useLayoutEffect(() => {
-    if (location.pathname === shownPath.current) return
-    shownPath.current = location.pathname
-    if (navigationType !== 'POP') window.scrollTo(0, 0)
-  }, [location.pathname, navigationType])
 
   // On narrow screens the links collapse into a menu. Remembering which location the menu was opened
   // at (rather than a plain boolean) closes it on any navigation, including the browser's back button.
@@ -49,6 +55,7 @@ export function Layout() {
   return (
     // The player sits above the pages, so that it keeps playing from one page to the next.
     <PlayerProvider>
+      <ScrollToTop />
       <div className="layout">
         <nav className={menuOpen ? 'navbar menu-open' : 'navbar'} onKeyDown={onKeyDown}>
           <button
@@ -94,9 +101,12 @@ export function Layout() {
               (including over iframes, which would swallow a document-level click listener's events). */}
           <div className="menu-backdrop" aria-hidden="true" onClick={closeMenu} />
         </nav>
-        <main className="page">
-          <Outlet />
-        </main>
+        {/* The radio's picture comes after the page, and before the player's bar, so that it's drawn between them. */}
+        <PictureProvider>
+          <main className="page">
+            <Outlet />
+          </main>
+        </PictureProvider>
         <PlayerBar />
       </div>
     </PlayerProvider>

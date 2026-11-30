@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerProvider } from '../player/player'
+import { PictureProvider } from '../video/picture-provider'
 import { Home } from './home'
 
 describe('Home', () => {
@@ -13,7 +14,9 @@ describe('Home', () => {
     const { container } = render(
       <StrictMode>
         <PlayerProvider>
-          <Home />
+          <PictureProvider>
+            <Home />
+          </PictureProvider>
         </PlayerProvider>
       </StrictMode>,
     )

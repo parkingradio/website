@@ -10,7 +10,7 @@ The player plays what's on air on the rotation of sets (see
 [The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the same position as every other listener: the sets
 of the rotation can't be played on their own, from their start. The radio can be paused and played again from the player
 or from the system's own controls (e.g. its media keys, or AirPods taken out and put back in), which show the artist,
-except while the radio is heard from the home page's video (see [Sound and picture](#sound-and-picture)): playing it
+except while the radio is heard from the radio's picture (see [Sound and picture](#sound-and-picture)): playing it
 again joins the radio where it's at by then, rather than where it was paused. When the set it plays ends, it
 goes on with the one on air by then. Pressing play doesn't wait for the server to say what's on air, since Safari only
 starts sound in answer to a click: it plays what the page last heard was on air, unless that has ended by the browser's
@@ -26,11 +26,11 @@ When the radio is off air (see below for when it is), the bar doesn't show, and 
 
 ### Sound and picture
 
-The radio is heard from SoundCloud, or, while the home page shows the radio's picture, from the picture's own video (see
+The radio is heard from SoundCloud, or, while the radio's picture is on, from the picture's own video (see
 [The radio's picture](home.md#the-radios-picture)), never both at once. The bar and the navigation bar's button play,
-pause and show the radio whichever it's heard from, and the volume is the video's too. Pausing or stopping the radio,
-from anywhere, turns the picture off. Leaving the home page has the radio heard from SoundCloud, and the picture comes
-back once the home page is shown again, unless the radio was paused meanwhile.
+pause and show the radio whichever it's heard from, and the volume is the video's too. The picture goes on from page to
+page (see [The floating picture](home.md#the-floating-picture)). Pausing or stopping the radio, from anywhere, turns the
+picture off, and so does the floating picture's « × », which leaves the radio playing, from SoundCloud.
 
 Both join the radio where it's at by the clock. While the video is heard, SoundCloud's stream keeps playing, silent, so
 that its sound comes back at once when the video stops being heard, and it follows the video's sound, so that it picks

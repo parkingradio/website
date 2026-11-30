@@ -1,4 +1,4 @@
-/* The radio's picture, as the YouTube widget of the combined widget looked (see radio-picture.tsx). */
+/* The radio's picture's box, as the YouTube widget of the combined widget looked (see radio-picture.tsx). */
 
 .youtube { width: 100%; }
 
@@ -10,18 +10,6 @@
   background: #111;
   position: relative;
   overflow: hidden;
-}
-
-.youtube-frame {
-  position: absolute;
-  inset: 0;
-}
-
-.youtube-frame iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: none;
 }
 
 .youtube-cover {

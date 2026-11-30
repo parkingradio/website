@@ -5,6 +5,7 @@ import type { Announcements } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { closestVertically, nextPlaceCoordinates, withinList } from './sortable-places'
 import type { SortableHandle } from './use-sortable'
+import { GripIcon } from '../../grip-icon'
 
 // Lists that are reordered by dragging their items by a handle, with a mouse, a finger or the keyboard, e.g. a set's
 // performers (see "Reordering" in docs/design/client/admin/layout.md). Each item takes `useSortableItem`
@@ -109,10 +110,7 @@ export function SortableList({
 export function DragHandle({ handle: { ref, props, disabled }, label }: { handle: SortableHandle; label: string }) {
   return (
     <button type="button" ref={ref} className="admin-handle" aria-label={label} aria-disabled={disabled || undefined} {...props}>
-      {/* Six dots, in two columns. */}
-      <svg aria-hidden="true" viewBox="0 0 10 16" width="10" height="16" fill="currentColor">
-        {[3, 8, 13].flatMap((y) => [2.5, 7.5].map((x) => <circle key={`${x},${y}`} cx={x} cy={y} r="1.5" />))}
-      </svg>
+      <GripIcon />
     </button>
   )
 }

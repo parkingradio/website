@@ -15,8 +15,10 @@ All pages share a common navigation bar at the top, from which all pages can be 
 screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short screens, like a phone
 held sideways, where it scrolls away to leave the page room. The navigation bar and the player's bar stay over the page:
 nothing a page shows, like the suggestions under a field, is drawn over them, except what covers the whole screen on
-purpose, like the Synth Meetups lightbox. On narrow screens like phones, the navigation links move into a drawer that
-slides in from the left, opened by a menu button to the left of the logo.
+purpose, like the Synth Meetups lightbox. While the radio's picture floats, it's drawn over whatever the pages show, but
+clear of both bars, and under what covers the whole screen on purpose (see
+[The floating picture](home.md#the-floating-picture)). On narrow screens like phones, the navigation links move into a
+drawer that slides in from the left, opened by a menu button to the left of the logo.
 
 The navigation bar also has the player's "en ondes" button (see [Navigation bar
 button](player.md#navigation-bar-button)), and outside production, the environment's stamp (see

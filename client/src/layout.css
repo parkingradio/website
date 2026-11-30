@@ -24,10 +24,12 @@
   font-size: 13px;
 }
 
-/* The navigation bar's height, which the home page's picture goes by to tell how much of it is on screen. What's
-   scrolled into view, e.g. a field that gets focus, stops a little below the bar rather than behind it. */
+/* The navigation bar's height, and what it covers of the screen, which the radio's picture goes by to tell how much of
+   the home page's box is on screen, and stays clear of while it floats. What's scrolled into view, e.g. a field that
+   gets focus, stops a little below the bar rather than behind it. */
 :root {
   --navbar-height: 55px;
+  --navbar-cover: var(--navbar-height);
   scroll-padding-top: calc(var(--navbar-height) + 0.5rem);
 }
 
@@ -39,6 +41,7 @@
   }
 
   :root {
+    --navbar-cover: 0px;
     scroll-padding-top: 0;
   }
 }
@@ -142,6 +145,8 @@
     bottom: 0;
     left: 0;
     visibility: hidden;
+    /* Not while it closes either, so that it doesn't take what's touched or clicked meanwhile, e.g. the floating picture. */
+    pointer-events: none;
     transition:
       transform 0.2s ease,
       opacity 0.2s ease,
@@ -171,6 +176,7 @@
 
   .menu-open :is(.nav-links, .menu-backdrop) {
     visibility: visible;
+    pointer-events: auto;
     transform: none;
     opacity: 1;
   }
