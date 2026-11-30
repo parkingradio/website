@@ -9,7 +9,8 @@ export type PictureSource = {
   // Shows `onAir`'s video, from where the radio is, with its sound at `volume`, or follows what changed of it, e.g.
   // another set, or the same set with another video or offset.
   show(onAir: OnAir, volume: Volume): void
-  // Stops the video at once, without reporting anything of it, e.g. once the picture is turned off.
+  // Stops the video at once, without reporting anything of it, e.g. once the picture is turned off, or the page goes
+  // away.
   hide(): void
   // Where the video's sound is while it plays, in seconds into the set's track, or else null.
   heardAt(): number | null
@@ -24,6 +25,7 @@ export type PictureHandle = {
   loading(loading: boolean): void
   // The video was paused otherwise than by the page, e.g. by a click on YouTube's player, which stops the radio.
   paused(): void
-  // The page no longer shows the picture, which turns it off.
+  // The page no longer shows the picture: the radio is heard from its stream, and the picture stays on, if it was,
+  // until a page shows it again.
   detach(): void
 }

@@ -727,7 +727,7 @@ describe("the radio's picture", () => {
   const MAX_STREAM_RETRIES = 2
   // The cover, which turns the picture on while it's off.
   const showPicture = () => fireEvent.click(screen.getByRole('button', { name: "voir l'image" }))
-  // Goes to another page, which turns the picture off.
+  // Goes to another page, which no longer shows the picture.
   async function leaveHome() {
     fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
     await waitFor(() => expect(player().destroyed).toBe(true))
@@ -774,7 +774,7 @@ describe("the radio's picture", () => {
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('playing')
     expect(silent()).toBe(false)
-    // Nothing turns it off but the radio being paused, or the page going away.
+    // There's nothing to turn it off with but the radio's own controls.
     expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "masquer l'image" })).not.toBeInTheDocument()
 

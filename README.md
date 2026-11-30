@@ -101,6 +101,9 @@ it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-t
 which only a preview plays when its name ends with `-preview`. It gives no streams, so nothing plays: the player shows
 the set on air of the rotation that the seed fills, but can't play it. The integration and browser tests use it too.
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials on the Configuration page.
+The home page's picture only shows while the radio plays, so trying it takes SoundCloud itself: once the seed has filled
+the rotation, remove the stand-in and enter credentials as above, then take Onde Commune's sets out of the rotation,
+since their tracks and videos are made up.
 
 ### YouTube
 
@@ -114,16 +117,6 @@ curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the li
 ```
 
 It must never be set in a deployment, where anyone could then start a live.
-
-### The radio's picture
-
-The home page's picture plays the videos of the sets from YouTube itself, whose player the browser loads:
-`YOUTUBE_STAND_IN` only stands in for what the server reads. Most of the sets of the seed's rotation have Parking
-Radio's real tracks and their real videos, but Onde Commune's have made-up ones, which can't be played. The radio has to
-play for the picture to be on, though, and the stand-in for SoundCloud gives no streams. To try it, seed with the
-stand-in, then remove `SOUNDCLOUD_STAND_IN` from `.env`, restart `npm run dev`, and enter a SoundCloud app's credentials
-on the Configuration page: the radio then plays the seeded tracks from SoundCloud, and « voir l'image » plays their
-videos, with their sound.
 
 ### Several checkouts
 
