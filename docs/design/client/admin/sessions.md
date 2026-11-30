@@ -348,9 +348,8 @@ When the set can't be moved, the panel stays open and says why, naming what's in
 
 ## Applications
 
-A set or a session can come from an application (see [Applications](../../server/sessions.md#applications)), to
-which the application's page can also link it (see [Candidatures](candidatures.md#adding-or-linking-sets-and-sessions)).
-Its form picks that application in "Candidature", which offers "Aucune candidature" first, then:
+A set or a session can come from an application (see [Applications](../../server/sessions.md#applications)). Its form
+picks that application in "Candidature", which offers "Aucune candidature" first, then:
 
 - in a set's form, its performers' applications, artist by artist, in the order of the performers;
 - in a takeover's form, its collective's applications.

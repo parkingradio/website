@@ -2048,7 +2048,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore et Brume/ }))
     fireEvent.click(linkSet())
     expect(spaced(confirm.mock.lastCall![0]!)).toBe(
-      "Le set de Aurore et Brume, LE 17, jeu. 17 déc. 2026, vient déjà d'une autre candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ?",
+      "Le set de Aurore et Brume, LE 17, jeu. 17 déc. 2026, est déjà lié à une autre candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ?",
     )
     expect(requestsTo('PATCH', '/api/admin/sets/set-both')).toHaveLength(0)
     expect(setPicker()).toBeInTheDocument()
@@ -2152,7 +2152,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     mockFetch({ ...COLLECTIVE_PAGE, 'PATCH /api/admin/sessions/session-takeover': { ok: true, session: TAKEOVER }, '/api/admin/applications/application-1': { ok: true, application: linked } })
     fireEvent.click(screen.getByRole('button', { name: 'lier la session' }))
     expect(spaced(confirm.mock.lastCall![0]!)).toBe(
-      "La session ONDES TAKEOVER, sam. 14 nov. 2026, vient déjà d'une autre candidature, reçue le 1 septembre 2026. La lier plutôt à celle-ci ?",
+      "La session ONDES TAKEOVER, sam. 14 nov. 2026, est déjà liée à une autre candidature, reçue le 1 septembre 2026. La lier plutôt à celle-ci ?",
     )
     await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument())
     expect(requestsTo('PATCH', '/api/admin/sessions/session-takeover').map(jsonBody)).toEqual([{ application: 'application-1' }])

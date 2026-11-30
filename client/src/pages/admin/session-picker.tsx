@@ -273,6 +273,7 @@ const LINK_WORDS = {
     none: 'Aucun set de cet artiste à lier.',
     pickFirst: "Choisissez d'abord un set.",
     button: 'lier le set',
+    already: 'est déjà lié',
     again: 'Le lier plutôt à celle-ci ?',
     failed: "Le set n'a pas pu être lié",
     unreloaded: "Le set a été lié, mais la candidature n'a pas pu être rechargée",
@@ -285,6 +286,7 @@ const LINK_WORDS = {
     none: 'Aucune session de ce collectif à lier.',
     pickFirst: "Choisissez d'abord une session.",
     button: 'lier la session',
+    already: 'est déjà liée',
     again: 'La lier plutôt à celle-ci ?',
     failed: "La session n'a pas pu être liée",
     unreloaded: "La session a été liée, mais la candidature n'a pas pu être rechargée",
@@ -327,7 +329,7 @@ function LinkPicker({
 
   const link = async () => {
     const { option, application: other, named } = target!
-    if (other && !window.confirm(`${named}, vient déjà d'une autre candidature, ${receivedOn(other)}. ${words.again}`)) return
+    if (other && !window.confirm(`${named}, ${words.already} à une autre candidature, ${receivedOn(other)}. ${words.again}`)) return
     setBusy(true)
     setError(null)
     const params = { path: { id: option.key } }

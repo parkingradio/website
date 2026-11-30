@@ -86,27 +86,16 @@ does. "créer le set" then leads to the session's page, or to "nouvelle session"
 and only offers "nouvelle session". A collective's application's "Sessions" has "créer une session", which leads to
 "nouvelle session" with the application.
 
-"lier un set existant", in "Sets", and "lier une session existante", in "Sessions", open a field in place of the
-buttons, like "créer un set", that picks a set the artist plays in, or a takeover of the collective, other than those
-that already come from the application. They're offered as
-[Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set by its own status,
-and a session's sets in their order. A set is named as outside its session's page, and a session as among others (see
-[Names](sessions.md#names)), and they're searched by their performers and their session, as the list searches sessions.
-When there's nothing to pick, the field says « Aucun set de cet artiste à lier. » or « Aucune session de ce collectif à
-lier. », and when the sessions can't be loaded, it says so.
-
-"lier le set" or "lier la session" makes the application theirs (see
-[Applications, in Sessions](../../server/sessions.md#applications)): it can't be used until one is picked, saying
-« Choisissez d'abord un set. » or « Choisissez d'abord une session. ». When one already comes from another application,
-linking it takes it from that one, whose status can change too (see
-[Status, in Applications](../../server/applications.md#status)), after confirming, e.g. « Le set de Aurore et Brume,
-HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, vient déjà d'une autre candidature, reçue le 1 septembre 2026. Le lier plutôt à
-celle-ci ? », or « La session HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, vient déjà d'une autre candidature, reçue le
-1 septembre 2026. La lier plutôt à celle-ci ? ». When it can't be linked, the field stays open and says why, « Le set
-n'a pas pu être lié : … » or « La session n'a pas pu être liée : … ». "annuler", or linking one, closes the field and
-gives the focus back to its button. Once one is linked, the page shows the application as the server then has it, or
-else says « Le set a été lié, mais la candidature n'a pas pu être rechargée : … » (« La session a été liée, … »), until
-the application changes, e.g. once its status is changed.
+"lier un set existant", in "Sets", and "lier une session existante", in "Sessions", open a field like "créer un set"'s
+that picks a set the artist plays in, or a takeover of the collective, other than those already from the application:
+they're offered as [Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set
+by its own status, named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le
+set" or "lier la session" makes the application theirs (see
+[Applications, in Sessions](../../server/sessions.md#applications)). One that's already linked to another application is
+taken from it, whose status can change too (see [Status, in Applications](../../server/applications.md#status)), after
+confirming, e.g. « Le set de Aurore et Brume, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié à une autre
+candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ? ». Linking one closes the field, and the page then
+shows the application as the server has it.
 
 None of these can be used while the application is rejected, saying « Une candidature refusée ne peut pas avoir de set
 ou de session planifié ou joué. », and rejecting it closes their field.
