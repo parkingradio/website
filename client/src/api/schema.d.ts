@@ -1810,6 +1810,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/applications/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`) */
+        put: operations["update_application_notes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications": {
         parameters: {
             query?: never;
@@ -3896,6 +3913,10 @@ export interface components {
             decision: components["schemas"]["ApplicationDecision"];
             decisionUpdatedBy: string | null;
             decisionUpdatedAt: string | null;
+            /** @description What admins note about the application, for each other, e.g. why they rejected it, as plain text, or "" for none. Artists never see them. They aren't sent when applying or creating an application: only PUT /api/admin/applications/:id/notes changes them */
+            notes: string;
+            notesUpdatedBy: string | null;
+            notesUpdatedAt: string | null;
             /** @description The sets that come from it, which only an artist's application has, in the order of the sessions, then of their sets */
             sets: components["schemas"]["ApplicationSet"][];
             /** @description The sessions that come from it, which only a collective's application has, in the order of the sessions */
@@ -6614,6 +6635,84 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_application_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The application's notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \r\n or \r becomes \n, and it is trimmed, then up to 2000 characters. Empty for none */
+                    notes: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        application: components["schemas"]["Application"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

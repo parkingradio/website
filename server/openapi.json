@@ -736,6 +736,27 @@
               }
             ]
           },
+          "notes": {
+            "type": "string",
+            "description": "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying or creating an application: only PUT /api/admin/applications/:id/notes changes them"
+          },
+          "notesUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notesUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sets": {
             "type": "array",
             "items": {
@@ -769,6 +790,9 @@
           "decision",
           "decisionUpdatedBy",
           "decisionUpdatedAt",
+          "notes",
+          "notesUpdatedBy",
+          "notesUpdatedAt",
           "sets",
           "sessions"
         ],
@@ -9100,6 +9124,124 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/applications/{id}/notes": {
+      "put": {
+        "operationId": "update_application_notes",
+        "summary": "Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
+        "tags": [
+          "Applications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The application's notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 2000 characters. Empty for none"
+                  }
+                },
+                "required": [
+                  "notes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "application": {
+                      "$ref": "#/components/schemas/Application"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "application"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {

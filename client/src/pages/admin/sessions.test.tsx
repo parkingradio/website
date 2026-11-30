@@ -75,6 +75,9 @@ function application(id: string, owner: { artistId: string } | { collectiveId: s
     decision: status === 'planned' || status === 'done' ? 'accepted' : status,
     decisionUpdatedBy: null,
     decisionUpdatedAt: null,
+    notes: '',
+    notesUpdatedBy: null,
+    notesUpdatedAt: null,
     sets: [],
     sessions: [],
   }

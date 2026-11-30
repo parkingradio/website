@@ -1,10 +1,10 @@
 import { Fragment, useId, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
-import { APPLICATION_STATUSES, isDecision, pickableDecisions, statusSession } from '../../application-fields'
+import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, isDecision, pickableDecisions, statusSession } from '../../application-fields'
 import type { Application, ApplicationDecision, ApplicationStatus } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
@@ -34,9 +34,11 @@ import {
   sessionName,
 } from './describe'
 import type { Entry, EntryKind, Owner } from './describe'
+import { FormActions } from './fields'
 import { ApplicationsFailure, ArtistDetails, ArtistsFailure, CollectiveDetails, CollectivesFailure } from './profile-details'
 import { sessionPath } from './session-errors'
 import { ApplicationSessions, ApplicationSets } from './sessions'
+import { useFormOpenedBy } from './use-form-opened-by'
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -277,10 +279,10 @@ export function ApplicationsPage() {
 }
 
 // What an application is searched by, besides its artist or collective (see `Entry`): its performance types, details,
-// and the days the artist would like to play, written out, e.g. "jeudi 10 décembre 2026", so that "décembre" or "jeudi"
-// finds them.
+// notes, and the days the artist would like to play, written out, e.g. "jeudi 10 décembre 2026", so that "décembre" or
+// "jeudi" finds them.
 function applicationSearchFields(application: Application): string[] {
-  return [describePerformanceTypes(application), application.details, ...application.dates.map(formatDay)].filter(Boolean)
+  return [describePerformanceTypes(application), application.details, application.notes, ...application.dates.map(formatDay)].filter(Boolean)
 }
 
 // The list of applications as the address says (see `useListAddress`).
@@ -498,8 +500,11 @@ function ListNavigation({ id, application }: { id: string; application: Applicat
 // An application, with `owner`, the section about who it's for, whose `name` is null until it's known, and who `stays` once
 // it's deleted.
 function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application; name: string | null; owner: ReactNode; stays: string }) {
-  // The application as the last change left it, which replaces the one loaded.
+  // The application as the last change left it, which replaces the one loaded, and as the last change of its notes left
+  // it, which is where they're shown from. The notes and the rest are saved on their own, and can be at the same time,
+  // e.g. a status while the notes are saved: so a response that arrives last doesn't put back what the other one changed.
   const [application, setApplication] = useState(loaded)
+  const [noted, setNoted] = useState(loaded)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -582,6 +587,8 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         </p>
       )}
 
+      <ApplicationNotes application={noted} onSaved={setNoted} />
+
       {owner}
 
       <h2>Candidature</h2>
@@ -613,6 +620,64 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       <button type="button" onClick={remove} disabled={busy}>
         supprimer la candidature
       </button>
+    </>
+  )
+}
+
+// What admins note about `application`, for each other, which « modifier » changes in a field in their place, and
+// `onSaved` gets the application as they're saved. Changing the rest of the application opens its form in place of the
+// whole page, which closes this one, losing what wasn't saved: only one form is open at a time.
+function ApplicationNotes({ application, onSaved }: { application: Application; onSaved: (saved: Application) => void }) {
+  const headingId = useId()
+  const { open, button, openForm, close } = useFormOpenedBy()
+  // What's typed in the field, while it's open.
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const edit = () => {
+    setDraft(application.notes)
+    setError(null)
+    openForm()
+  }
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (draft === application.notes) return close()
+    setBusy(true)
+    setError(null)
+    const result = await api.PUT('/api/admin/applications/{id}/notes', { params: { path: { id: application.id } }, body: { notes: draft } })
+    setBusy(false)
+    if (!result.ok) return setError(`Les notes n'ont pas pu être enregistrées : ${result.error}`)
+    onSaved(result.application)
+    close()
+  }
+
+  return (
+    <>
+      <h2 id={headingId}>Notes</h2>
+      {!open ? (
+        <>
+          <div className="admin-toolbar">
+            <button type="button" ref={button} aria-label="modifier les notes" onClick={edit}>
+              modifier
+            </button>
+          </div>
+          {application.notes ? <p className="admin-text">{application.notes}</p> : <p className="admin-placeholder">Aucune note.</p>}
+          {application.notesUpdatedBy && <p className="admin-meta">{byWhom('Modifiées', application.notesUpdatedBy, application.notesUpdatedAt)}</p>}
+        </>
+      ) : (
+        <form className="admin-form admin-form-wide admin-notes" onSubmit={save}>
+          <textarea
+            value={draft}
+            rows={5}
+            maxLength={NOTES_MAX_LENGTH}
+            aria-labelledby={headingId}
+            autoFocus
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
+        </form>
+      )}
     </>
   )
 }

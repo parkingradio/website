@@ -198,6 +198,31 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
+// With Noé Lavigne's application, which nothing else changes (see seed-data.ts).
+test("an application's notes are saved, as they were written, and the list finds the application by them", async ({ page }) => {
+  await logIn(page, { at: '/admin/candidatures?status=all' })
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('noé lavigne')
+  await page.getByRole('row').filter({ hasText: 'Noé Lavigne' }).getByRole('link').first().click()
+  await expect(page.getByRole('heading', { name: 'Candidature de Noé Lavigne', exact: true })).toBeVisible()
+  await expect(page.getByText('Aucune note.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'modifier les notes' }).click()
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Venu par courriel.\nÀ rappeler au printemps.')
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByRole('button', { name: 'modifier les notes' })).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler au printemps.', { useInnerText: true })
+  await expect(page.getByText(/^Modifiées par/)).toContainText(`Modifiées par ${admin.email}`)
+
+  await page.getByRole('link', { name: '← candidatures' }).click()
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('printemps')
+  const rows = page.getByRole('table').getByRole('row')
+  // The header, and the application.
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(1)).toContainText('Noé Lavigne')
+})
+
 // With Kwame Asante, a seeded artist (see seed-data.ts). The application isn't added, since its form isn't sent.
 test("a date that's only partly typed is wrong, rather than empty, once it's left, and even when Enter sends the form at once", async ({
   page,

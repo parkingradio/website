@@ -209,6 +209,11 @@ export const applications = pgTable(
     decision: text('decision').$type<ApplicationDecision>().notNull().default('new'),
     decisionUpdatedBy: text('decision_updated_by'),
     decisionUpdatedAt: timestamp('decision_updated_at', { withTimezone: true }),
+    // What admins note about the application, for each other, "" for none, and the email of the admin who last changed
+    // it, and when (null until then).
+    notes: text('notes').notNull().default(''),
+    notesUpdatedBy: text('notes_updated_by'),
+    notesUpdatedAt: timestamp('notes_updated_at', { withTimezone: true }),
   },
   (table) => [
     index('applications_artist_id_idx').on(table.artistId),

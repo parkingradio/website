@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { DATE_TIME_DESCRIPTION, EARLIEST_INSTANT, LATEST_INSTANT, QUEBEC_TIME_RULE, instantWith } from '../api/formats.js'
-import { objectError } from '../api/schemas.js'
+import { multilineText, objectError } from '../api/schemas.js'
 import { OTHER_PERFORMANCE_TYPE_MAX_LENGTH, PERFORMANCE_TYPES } from '../applications/fields.js'
 import { GENRES } from '../artists/profile.js'
 import { raEventId, soundcloudTrackLink, youtubeVideoId } from './links.js'
@@ -126,15 +126,9 @@ const NAME_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const DESCRIPTION = `The description must be text, up to ${DESCRIPTION_MAX_LENGTH} characters`
 
-// Plain text on several lines: each \r\n or \r becomes \n, and it's trimmed, but its spaces and line breaks are kept.
-const description = z
-  .string({ error: DESCRIPTION })
-  .overwrite((value) => value.replace(/\r\n?/g, '\n'))
-  .trim()
-  .max(DESCRIPTION_MAX_LENGTH, DESCRIPTION)
-  .meta({
-    description: `Its own description, as plain text, which replaces the one its type gives it: send back the session's \`description\`, not its \`effectiveDescription\`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${DESCRIPTION_MAX_LENGTH} characters. Empty for none`,
-  })
+const description = multilineText(DESCRIPTION_MAX_LENGTH, DESCRIPTION).meta({
+  description: `Its own description, as plain text, which replaces the one its type gives it: send back the session's \`description\`, not its \`effectiveDescription\`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${DESCRIPTION_MAX_LENGTH} characters. Empty for none`,
+})
 
 // The rule involving several fields of a session or a set that it breaks, if any: its message, and the field it's
 // about. The schemas below check them, and so does the store, on what a change would make of the session or the set,

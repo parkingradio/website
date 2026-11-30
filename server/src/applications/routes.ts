@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { queryDay, toNotBeforeFrom } from '../api/formats.js'
-import { ApiError, ById, Day, Ok, Timestamp, Total, changesTo, firstIssue, objectError, repeatable, zodRoutes } from '../api/schemas.js'
+import { ApiError, ById, Day, Ok, Timestamp, Total, changesTo, firstIssue, multilineText, objectError, repeatable, zodRoutes } from '../api/schemas.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
 import { ApplicationLinks, NO_LINKS, linksByApplication } from '../sessions/routes.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
@@ -44,6 +44,12 @@ const Application = z
     decision: ApplicationDecision,
     decisionUpdatedBy: z.string().nullable(),
     decisionUpdatedAt: Timestamp.nullable(),
+    notes: z.string().meta({
+      description:
+        "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying or creating an application: only PUT /api/admin/applications/:id/notes changes them",
+    }),
+    notesUpdatedBy: z.string().nullable(),
+    notesUpdatedAt: Timestamp.nullable(),
     ...ApplicationLinks,
   })
   .meta({ id: 'Application' })
@@ -100,9 +106,20 @@ function application(row: StoredApplication, links: ApplicationLinks): Applicati
     decision: row.decision,
     decisionUpdatedBy: row.decisionUpdatedBy,
     decisionUpdatedAt: row.decisionUpdatedAt?.toISOString() ?? null,
+    notes: row.notes,
+    notesUpdatedBy: row.notesUpdatedBy,
+    notesUpdatedAt: row.notesUpdatedAt?.toISOString() ?? null,
     ...links,
   }
 }
+
+// What admins note about an application, which only they write, so its error is in English. The client has its own copy
+// of the length, for its field (see client/src/application-fields.ts).
+const NOTES_MAX_LENGTH = 2000
+const BAD_NOTES = `The notes must be text, up to ${NOTES_MAX_LENGTH} characters`
+const Notes = multilineText(NOTES_MAX_LENGTH, BAD_NOTES).meta({
+  description: `The application's notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${NOTES_MAX_LENGTH} characters. Empty for none`,
+})
 
 // The client has its own copy, for its form (see client/src/pages/admin/configuration/recipients.tsx).
 const MAX_RECIPIENTS = 10
@@ -345,6 +362,28 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
         if (error instanceof RejectedWhileBooked) return reply.status(409).send(REJECTED_WHILE_BOOKED)
         throw error
       }
+    },
+  )
+
+  // Unlike changing the application, this doesn't set `updatedBy` and `updatedAt`: noting something about it isn't
+  // changing what the artist asked for.
+  api.put(
+    '/api/admin/applications/:id/notes',
+    {
+      config: { admin: true, tool: { title: "Modifier les notes d'une candidature" } },
+      schema: {
+        operationId: 'update_application_notes',
+        summary:
+          "Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
+        tags: ['Applications'],
+        params: ById,
+        body: z.strictObject({ notes: Notes }, { error: objectError(BAD_NOTES) }),
+        response: { 200: ApplicationResponse, 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const change = { notes: request.body.notes, notesUpdatedBy: request.user!.email, notesUpdatedAt: new Date() }
+      return respond(reply, request.params.id, store.writeNotes(request.params.id, change))
     },
   )
 

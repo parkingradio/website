@@ -892,6 +892,11 @@ dl.admin-record {
   max-width: 600px;
 }
 
+/* An application's notes, whose field has no label of its own, since the section's heading names it. */
+.admin-notes textarea {
+  align-self: stretch;
+}
+
 .admin-form fieldset {
   display: flex;
   flex-direction: column;

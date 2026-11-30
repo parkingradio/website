@@ -71,6 +71,8 @@ export function statusSession({ status, sets, sessions }: Application): Applicat
 
 export const OTHER_PERFORMANCE_TYPE_MAX_LENGTH = 60
 export const DETAILS_MAX_LENGTH = 2000
+// What admins note about an application, which the server checks (see applications/routes.ts): they change together.
+export const NOTES_MAX_LENGTH = 2000
 
 // Whether `value` is a "YYYY-MM-DD" day that exists (not e.g. 2026-02-30).
 export function isDay(value: string): boolean {

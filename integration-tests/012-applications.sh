@@ -3,6 +3,7 @@
 # The admin routes for applications work with a real database. The server's unit tests fake the database, so this is
 # where we check:
 # - the applications table, and that the database takes every decision, but not the statuses it works out
+# - that an application's notes are saved, with their line breaks, without counting as changing the application
 # - that dates come back from the database as "YYYY-MM-DD"
 # - that an application belongs to either an artist or a collective who exists, which the database checks too
 # - that applications are listed by when they were received, the most recent first, and that an application was received
@@ -147,6 +148,14 @@ for decision in maybe planned done scheduled; do
     expect_status 400
     expect_body_contains '"error":"The decision must be one of new, accepted, rejected"'
 done
+
+echo "  an application's notes are saved, with their line breaks, without counting as changing it"
+json PUT "${BASE_URL}/api/admin/applications/${second}/notes" '{"notes":" Belle démo.\r\nÀ rappeler. "}'
+expect_status 200
+expect_body_contains '"notes":"Belle démo.\nÀ rappeler."'
+expect_body_contains "\"notesUpdatedBy\":\"${ADMIN_EMAIL}\""
+[ "$(sql "select notes = E'Belle démo.\\nÀ rappeler.' and notes_updated_by = '${ADMIN_EMAIL}' and notes_updated_at is not null and updated_by is null from applications where id = '${second}'")" = t ] \
+    || fail "expected the notes to be saved, without changing who last changed the application"
 
 echo "  an application is deleted"
 json DELETE "${BASE_URL}/api/admin/applications/${first}"
