@@ -598,7 +598,11 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         <dd className="admin-text">{application.details || '—'}</dd>
       </dl>
 
-      {application.collectiveId === null ? <ApplicationSets application={application} /> : <ApplicationSessions application={application} />}
+      {application.collectiveId === null ? (
+        <ApplicationSets application={application} onLinked={setApplication} />
+      ) : (
+        <ApplicationSessions application={application} onLinked={setApplication} />
+      )}
 
       <h2>Supprimer</h2>
       <p>
