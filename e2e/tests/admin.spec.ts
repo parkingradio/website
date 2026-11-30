@@ -198,29 +198,38 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
-// With Noé Lavigne's application, which nothing else changes (see seed-data.ts).
-test("an application's notes are saved, as they were written, and the list finds the application by them", async ({ page }) => {
-  await logIn(page, { at: '/admin/candidatures?status=all' })
-  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('noé lavigne')
-  await page.getByRole('row').filter({ hasText: 'Noé Lavigne' }).getByRole('link').first().click()
-  await expect(page.getByRole('heading', { name: 'Candidature de Noé Lavigne', exact: true })).toBeVisible()
-  await expect(page.getByText('Aucune note.')).toBeVisible()
+test("an application's notes are saved, as they were written, and the list finds the application by them", async ({ page }, testInfo) => {
+  // An artist and an application of the test's own, so that it doesn't change the seeded ones, which every project shares.
+  const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
+  const name = `Artiste e2e ${unique}`
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
+  expect(artist.ok()).toBe(true)
+  const artistId: string = (await artist.json()).artist.id
+  const fields = { artistId, dates: ['2026-12-10'], timeSlots: [], performanceTypes: ['dj'], otherPerformanceType: '', details: '' }
+  const created = await page.request.post('/api/admin/applications', { data: fields })
+  expect(created.ok()).toBe(true)
 
+  await page.goto(`/admin/candidatures/${(await created.json()).application.id}`)
+  await expect(page.getByRole('heading', { name: `Candidature de ${name}`, exact: true })).toBeVisible()
+  await expect(page.getByText('Aucune note.')).toBeVisible()
   await page.getByRole('button', { name: 'modifier les notes' }).click()
-  await page.getByRole('textbox', { name: 'Notes' }).fill('Venu par courriel.\nÀ rappeler au printemps.')
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Venu par courriel.\nÀ rappeler aux giboulées.')
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await expect(page.getByRole('button', { name: 'modifier les notes' })).toBeFocused()
 
   await page.reload()
-  await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler au printemps.', { useInnerText: true })
+  await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler aux giboulées.', { useInnerText: true })
   await expect(page.getByText(/^Modifiées par/)).toContainText(`Modifiées par ${admin.email}`)
 
-  await page.getByRole('link', { name: '← candidatures' }).click()
-  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('printemps')
-  const rows = page.getByRole('table').getByRole('row')
-  // The header, and the application.
-  await expect(rows).toHaveCount(2)
-  await expect(rows.nth(1)).toContainText('Noé Lavigne')
+  await page.goto('/admin/candidatures?status=all')
+  // A word that's only in its notes.
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('giboulees')
+  await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible()
+
+  // Deleting the artist deletes their application.
+  expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
 })
 
 // With Kwame Asante, a seeded artist (see seed-data.ts). The application isn't added, since its form isn't sent.
