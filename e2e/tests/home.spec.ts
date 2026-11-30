@@ -4,9 +4,10 @@ import { test, expect, follow, isOnAirRequest, NARROW } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's picture (see docs/design/client/home.md), through the stand-in for YouTube's IFrame Player API (see
-// `stubYouTube` in fixtures.ts). How it goes from one way of being heard to another is tested by the client's own tests
-// (client/src/player/player.test.tsx and client/src/video/youtube-picture.test.ts): these check that it works in a
-// browser, once, and that it's laid out as it should, which they can't check.
+// `stubYouTube` in fixtures.ts). How the radio goes from being heard from its stream to being heard from the video, and
+// back, is tested by the client's own tests (client/src/player/player.test.tsx and
+// client/src/video/youtube-picture.test.ts): these check that it works in a browser, once, and that it's laid out as it
+// should, which they can't check.
 
 test('the radio’s picture shows the cover of the video of the set on air', async ({ page }) => {
   // What the page itself was told, since the set on air moves along with time, and other tests change it.
@@ -76,11 +77,11 @@ function standInMedia() {
   media.load = () => {}
 }
 
-// Whether the stream the player plays is silent: at volume 0, or muted.
-const streamSilent = (page: Page) => () =>
+// Whether the player's stream plays.
+const streamPlays = (page: Page) => () =>
   page.evaluate(() => {
     const audio = (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)
-    return audio && (audio.muted || audio.volume === 0)
+    return !!audio && audio.src !== '' && !audio.paused
   })
 
 // Has SET on air, which the browser plays as `standInMedia` has it.
@@ -102,9 +103,17 @@ const videoPlays = (page: Page) => page.evaluate(() => (window as unknown as { y
 async function pictureOn(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: "voir l'image" }).click()
-  await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-video', VIDEO)
+  await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', /, play$/)
   await videoPlays(page)
-  await expect.poll(streamSilent(page)).toBe(true)
+}
+
+// Has the page hidden, as when the phone locks, or shown again.
+async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    Object.defineProperty(document, 'visibilityState', { value: hidden ? 'hidden' : 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
 }
 
 const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })
@@ -125,48 +134,84 @@ async function expectDocked(page: Page) {
   await expect.poll(() => boxOf(page.locator('.youtube-stand-in'))).toEqual(box)
 }
 
+// Checks that YouTube's player is laid over the home page's box before the cover is clicked, at least 200 px by 200 px,
+// which YouTube's players have to be to play, but unseen, and that the click reaches the cover, under it.
+async function expectReadyUnderTheCover(page: Page) {
+  await filmedOnAir(page)
+  await page.goto('/')
+  const cover = page.getByRole('button', { name: "voir l'image" })
+  const picture = page.locator('.youtube-stand-in')
+  await expect(cover).toBeVisible()
+  await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5`)
+  await expectDocked(page)
+  await expect(picture).toBeHidden()
+  const { width, height } = await boxOf(picture)
+  expect(width).toBeGreaterThanOrEqual(200)
+  expect(height).toBeGreaterThanOrEqual(200)
+  await cover.click()
+  await expect(picture).toBeVisible()
+  await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5, seek 64.5, play`)
+}
+
 // How far the floating picture stays from the screen's edges and from the bars, and how high the bars are.
 const GUTTER = 8
 async function bars(page: Page) {
   return { navbar: (await boxOf(page.locator('.navbar'))).height, player: (await boxOf(page.getByRole('region', { name: 'lecteur' }))).height }
 }
 
-test('the radio is heard from the picture’s video, where the radio is, while it’s on, and from its stream once it’s off', async ({ page, hasDrawer }) => {
+test('YouTube’s player waits under the cover, unseen, with the video cued, for a click on the cover', async ({ page }) => {
+  await expectReadyUnderTheCover(page)
+})
+
+test('the radio is heard from the picture’s video, where the radio is, started by a click on the cover, until « × » stops it', async ({ page, hasDrawer }) => {
   await filmedOnAir(page)
   await page.goto('/')
-
-  await page.getByRole('button', { name: "voir l'image" }).click()
   const picture = page.locator('.youtube-stand-in')
   // A minute in, plus 4.5 seconds, as a stream, from YouTube's player without its cookies.
-  await expect(picture).toHaveAttribute('data-video', VIDEO)
-  await expect(picture).toHaveAttribute('data-time', '64.5')
+  await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5`)
   await expect(picture).toHaveAttribute('data-host', 'https://www.youtube-nocookie.com')
   expect(JSON.parse((await picture.getAttribute('data-player-vars'))!)).toMatchObject({ controls: 0, disablekb: 1, fs: 0, playsinline: 1 })
-  // The radio plays from its stream until the video does.
+
+  // The click puts the video where the radio is and plays it, at the radio's volume, and the stream doesn't play.
+  await page.getByRole('button', { name: "voir l'image" }).click()
+  await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5, seek 64.5, play`)
+  await expect(picture).toHaveAttribute('data-volume', '100')
   const bar = page.getByRole('region', { name: 'lecteur' })
   await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
-  await expect.poll(streamSilent(page)).toBe(false)
-
-  // Silent until it plays, then at the radio's volume.
-  await expect(picture).toHaveAttribute('data-volume', '0')
   await videoPlays(page)
-  await expect.poll(streamSilent(page)).toBe(true)
-  await expect(picture).toHaveAttribute('data-volume', '100')
   await expectDocked(page)
+  expect(await streamPlays(page)()).toBe(false)
 
-  // It floats on other pages, as it was, until its « × » turns it off, and the radio goes on from its stream.
+  // It floats on other pages, as it was, until its « × » stops the radio.
   await follow(page, hasDrawer, 'contribuer')
   await expect(floatingPicture(page)).toBeVisible()
-  await expect(picture).toHaveAttribute('data-loads', '1')
-  await expect.poll(streamSilent(page)).toBe(true)
-  await floatingPicture(page).getByRole('button', { name: "masquer l'image" }).click()
+  await floatingPicture(page).getByRole('button', { name: 'arrêter la radio' }).click()
   await expect(floatingPicture(page)).toHaveCount(0)
-  await expect(picture).toHaveCount(0)
-  await expect.poll(streamSilent(page)).toBe(false)
-  await expect(bar.getByRole('button', { name: 'pause' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'écouter la radio en ondes' })).toBeVisible()
+  await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5, seek 64.5, play, cue ${VIDEO} at 64.5`)
+  await expect(picture).toHaveAttribute('data-loads', '1')
 
+  // Played again, it's heard from its stream.
+  await bar.getByRole('button', { name: 'écouter la radio en ondes' }).click()
+  await expect.poll(streamPlays(page)).toBe(true)
+  await expect(floatingPicture(page)).toHaveCount(0)
   await follow(page, hasDrawer, 'parking.radio')
   await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
+})
+
+test('the radio goes on from its stream once the page is hidden, and the video can be started again once it’s shown', async ({ page }) => {
+  await filmedOnAir(page)
+  await pictureOn(page)
+  await setHidden(page, true)
+  await expect.poll(streamPlays(page)).toBe(true)
+  // YouTube's player is destroyed once the stream plays, and made again once the page is shown, and nothing plays but
+  // the stream.
+  await expect(page.locator('.youtube-stand-in')).toHaveCount(0)
+  await setHidden(page, false)
+  await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5`)
+  await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
+  expect(await streamPlays(page)()).toBe(true)
+  await expect(page.getByRole('region', { name: 'lecteur' }).getByRole('button', { name: 'pause' })).toBeVisible()
 })
 
 test('the picture floats at the bottom right, above the player’s bar, from page to page, and back in its box on the home page, without loading again', async ({ page, hasDrawer }) => {
@@ -206,7 +251,7 @@ test('the picture floats at the bottom right, above the player’s bar, from pag
   await expectDocked(page)
 
   await expect(picture).toHaveAttribute('data-loads', '1')
-  await expect.poll(streamSilent(page)).toBe(true)
+  expect(await streamPlays(page)()).toBe(false)
 })
 
 test('the picture stays over the home page’s box when the box moves, e.g. once the rotation banner goes away', async ({ page, hasDrawer }) => {
@@ -274,6 +319,10 @@ test('the floating picture is dragged by its bar anywhere clear of the bars, and
 
 test.describe('on a narrow screen', () => {
   test.use({ viewport: NARROW })
+
+  test('YouTube’s player waits under the cover, unseen, with the video cued, for a click on the cover', async ({ page }) => {
+    await expectReadyUnderTheCover(page)
+  })
 
   test('the floating picture is as wide as the screen leaves room for, 8 px from its edges, and 200 px high', async ({ page }) => {
     await filmedOnAir(page)

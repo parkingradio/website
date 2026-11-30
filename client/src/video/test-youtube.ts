@@ -16,7 +16,7 @@ export class FakePlayer implements YouTubePlayer {
   volume = 100
   muted = false
   destroyed = false
-  // What it was asked to do, e.g. "load aurore-vid1 at 754.5", "cue …", "seek 760" or "stop".
+  // What it was asked to do, e.g. "cue aurore-vid1 at 754.5", "seek 760", "play", "load …", "stop" or "destroy".
   readonly calls: string[] = []
 
   constructor(element: HTMLElement, options: PlayerOptions) {
@@ -38,15 +38,27 @@ export class FakePlayer implements YouTubePlayer {
     this.calls.push(`load ${videoId} at ${startSeconds}`)
   }
 
+  // Cued once the page has asked, as YouTube's is once its iframe answers, unless it was given another video meanwhile.
   cueVideoById({ videoId, startSeconds }: { videoId: string; startSeconds: number }) {
     this.video = videoId
     this.time = startSeconds
-    this.state = PlayerState.CUED
+    this.state = PlayerState.UNSTARTED
     this.calls.push(`cue ${videoId} at ${startSeconds}`)
+    const calls = this.calls.length
+    queueMicrotask(() => {
+      if (this.calls.length === calls && !this.destroyed) this.report(PlayerState.CUED)
+    })
   }
 
+  // It reports nothing on its own: tests report what YouTube would, e.g. that it `plays()`.
+  playVideo() {
+    this.calls.push('play')
+  }
+
+  // As YouTube's does, it leaves the video cued at its start.
   stopVideo() {
-    this.state = PlayerState.UNSTARTED
+    this.state = PlayerState.CUED
+    this.time = 0
     this.calls.push('stop')
   }
 
@@ -59,7 +71,6 @@ export class FakePlayer implements YouTubePlayer {
     this.volume = volume
   }
 
-  getVolume = () => this.volume
   isMuted = () => this.muted
   getCurrentTime = () => this.time
   getPlayerState = () => this.state
@@ -67,6 +78,7 @@ export class FakePlayer implements YouTubePlayer {
 
   destroy() {
     this.destroyed = true
+    this.calls.push('destroy')
   }
 
   // Reports that it's in `state`, as YouTube does.
@@ -83,8 +95,15 @@ export class FakePlayer implements YouTubePlayer {
     this.report(PlayerState.PLAYING)
   }
 
+  // Reports what YouTube reports on its way to playing another video, without a click, in a player that played one:
+  // pauses, which aren't the visitor's, before it plays.
+  playsAnother() {
+    for (const state of [PlayerState.PAUSED, PlayerState.UNSTARTED, PlayerState.BUFFERING, PlayerState.UNSTARTED, PlayerState.BUFFERING]) this.report(state)
+    this.report(PlayerState.PLAYING)
+  }
+
   // Reports that the browser didn't let it play with its sound.
-  blocked() {
+  refuses() {
     act(() => this.options.events.onAutoplayBlocked())
   }
 

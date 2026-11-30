@@ -26,22 +26,17 @@ When the radio is off air (see below for when it is), the bar doesn't show, and 
 
 ### Sound and picture
 
-The radio is heard from SoundCloud, or, while the radio's picture is on, from the picture's own video (see
-[The radio's picture](home.md#the-radios-picture)), never both at once. The bar and the navigation bar's button play,
-pause and show the radio whichever it's heard from, and the volume is the video's too. The picture goes on from page to
-page (see [The floating picture](home.md#the-floating-picture)). Pausing or stopping the radio, from anywhere, turns the
-picture off, and so does the floating picture's « × », which leaves the radio playing, from SoundCloud.
-
-Both join the radio where it's at by the clock. While the video is heard, SoundCloud's stream keeps playing, silent, so
-that its sound comes back at once when the video stops being heard, and it follows the video's sound, so that it picks
-up from the same point rather than jumping: it's put there once the video plays, which isn't heard, then again when it's
-more than 0.3 seconds away, at most every 5 seconds. Once heard again, it's only put back where the radio is if it's
-more than 2 seconds away. While the video is heard, the stream stopping working doesn't stop the radio: the player asks
-for it again once it's to be heard. The bar then shows the radio waiting for the network when the video does, rather
-than when SoundCloud's stream does.
+The radio is heard from SoundCloud, or, while the radio's picture is on and its player shows (see
+[The radio's picture](home.md#the-radios-picture)), from the picture's own video, never both at once. Whichever takes
+over starts where the radio is by the clock, once the other has stopped, so there can be a short silence. The bar and
+the navigation bar's button play, pause and show the radio whichever it's heard from, and show it waiting for the
+network when the video does; the volume is the video's too. The picture goes on from page to page (see
+[The floating picture](home.md#the-floating-picture)). Pausing or stopping the radio from anywhere turns the picture
+off, the floating picture's « × » included.
 
 While the video is heard, the browser can give the system's controls to YouTube's player, which then shows the video's
-own title: pausing the video from them pauses the radio, as pausing it from YouTube's player does.
+own title: pausing the video from them pauses the radio, as pausing it from YouTube's player does. Once the picture is
+off, they show the radio again.
 
 ### Asking what's on air
 

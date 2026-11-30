@@ -10,7 +10,8 @@ import { YouTubePicture } from './youtube-picture'
 import type { PictureView } from './youtube-picture'
 import './picture.css'
 
-// YouTube's player docks into the home page's box while more than half of the box is on screen, and floats otherwise.
+// While it's shown, YouTube's player docks into the home page's box as long as more than half of the box is on screen,
+// and floats otherwise.
 const ON_SCREEN_RATIO = 0.5
 
 // What the navigation bar and the player's bar cover of the screen, at its top and at its bottom, in pixels (see
@@ -43,16 +44,19 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
 /**
  * The radio's picture, which every page shares (see "The radio's picture" in docs/design/client/home.md): YouTube's
  * player, made once for the whole site, since an iframe that's moved elsewhere in the page loads again. It's laid over
- * the home page's box, which the page gives through `dock` (see RadioPicture), while more than half of the box is on
- * screen, and floats otherwise, while it's shown. It's rendered after `children`, the page, so that it's drawn over it.
+ * the home page's box, which the page gives through `dock` (see RadioPicture): unseen while it isn't shown, so that it's
+ * ready to play there, and while it's shown, as long as more than half of the box is on screen. Otherwise it floats while
+ * it's shown. It's rendered after `children`, the page, so that it's drawn over it.
  */
 export function PictureProvider({ children }: { children: ReactNode }) {
-  const { attachPicture } = usePlayer()
+  const { attachPicture, current } = usePlayer()
   const [picture] = useState(() => new YouTubePicture())
   const view = useSyncExternalStore(picture.subscribe, picture.getView)
   const frame = useRef<HTMLDivElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<HTMLElement | null>(null)
+  // Whether the home page's box has shown, which YouTube's player is made once it has.
+  const [homeShown, setHomeShown] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
 
   useEffect(() => picture.connect(frame.current!, attachPicture(picture)), [picture, attachPicture])
@@ -61,13 +65,16 @@ export function PictureProvider({ children }: { children: ReactNode }) {
   // page, once the page opens at its top (see ScrollToTop in layout.tsx), then followed as it scrolls and changes size.
   const dock = useCallback((box: HTMLElement | null) => {
     setBox(box)
-    if (box) setOnScreen(onScreenRatio(box) > ON_SCREEN_RATIO)
+    if (!box) return
+    setHomeShown(true)
+    setOnScreen(onScreenRatio(box) > ON_SCREEN_RATIO)
   }, [])
 
-  // Once the home page's box shows, YouTube's API is loaded ahead of time, so that turning the picture on doesn't wait.
+  // From the time the home page's box shows, YouTube's player has the video of the set the page shows ready, so that a
+  // click on the cover can start it at once.
   useEffect(() => {
-    if (box) picture.preload()
-  }, [box, picture])
+    if (homeShown) picture.cue(current)
+  }, [homeShown, current, picture])
 
   // Laid over the box before the page is drawn.
   useLayoutEffect(() => {
@@ -110,7 +117,7 @@ export function PictureProvider({ children }: { children: ReactNode }) {
   return (
     <PictureContext value={value}>
       {children}
-      <PictureWindow container={container} frame={frame} view={view} docked={docked} />
+      <PictureWindow container={container} frame={frame} view={view} docked={docked} parked={!view.player && box !== null} />
     </PictureContext>
   )
 }
@@ -120,14 +127,16 @@ type PictureWindowProps = {
   frame: RefObject<HTMLDivElement | null>
   view: PictureView
   docked: boolean
+  // Whether YouTube's player is laid over the home page's box, unseen, while it isn't shown.
+  parked: boolean
 }
 
 // Where a drag started: the pointer, where the picture was, its box and the room it has, and where it's dragged to.
 type Drag = { pointerId: number; x: number; y: number; from: FloatingPosition; box: DOMRect; room: DOMRect; to: FloatingPosition }
 
-// YouTube's player, laid over the home page's box, or floating, under a bar that drags it and turns the picture off.
-function PictureWindow({ container, frame, view, docked }: PictureWindowProps) {
-  const { hidePicture } = usePlayer()
+// YouTube's player, laid over the home page's box, or floating, under a bar that drags it and stops the radio.
+function PictureWindow({ container, frame, view, docked, parked }: PictureWindowProps) {
+  const { pause } = usePlayer()
   const floating = view.player && !docked
   const [position, setPosition] = useState(loadPosition)
   const [dragging, setDragging] = useState(false)
@@ -170,7 +179,7 @@ function PictureWindow({ container, frame, view, docked }: PictureWindowProps) {
     savePosition(current.to)
   }
 
-  const className = ['picture', docked && 'docked', floating && 'floating', dragging && 'dragging'].filter(Boolean).join(' ')
+  const className = ['picture', (docked || parked) && 'docked', parked && 'idle', floating && 'floating', dragging && 'dragging'].filter(Boolean).join(' ')
   return (
     <>
       {/* Neither YouTube's player nor what holds it may ever change place among the elements, nor be made again, e.g.
@@ -179,7 +188,7 @@ function PictureWindow({ container, frame, view, docked }: PictureWindowProps) {
       <div
         ref={container}
         className={className}
-        hidden={!view.player}
+        hidden={!view.player && !parked}
         role={floating ? 'region' : undefined}
         aria-label={floating ? 'image de la radio' : undefined}
         style={{ '--x': position.x, '--y': position.y } as CSSProperties}
@@ -195,8 +204,7 @@ function PictureWindow({ container, frame, view, docked }: PictureWindowProps) {
           onLostPointerCapture={(event) => event.target === event.currentTarget && onDragEnd(event)}
         >
           <GripIcon className="picture-grip" />
-          {view.waiting && <span className="picture-hint">Écouter le stream.</span>}
-          <button type="button" className="picture-close" aria-label="masquer l'image" onClick={hidePicture}>
+          <button type="button" className="picture-close" aria-label="arrêter la radio" onClick={pause}>
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
               <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" />
             </svg>
