@@ -1163,6 +1163,25 @@ describe('An application’s page', () => {
     expect(add).not.toHaveAttribute('aria-disabled')
   })
 
+  it('does not take clicking « ajouter une date » from a date for leaving the dates, even where a clicked button is not focused', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const add = screen.getByRole('button', { name: 'ajouter une date' })
+    // As in Safari: pressing the button moves the focus from the date to the page, then the click adds a date.
+    act(() => screen.getByLabelText('Date 4').focus())
+    fireEvent.pointerDown(add, { button: 0 })
+    act(() => screen.getByLabelText('Date 4').blur())
+    fireEvent.click(add)
+    expect(screen.getByLabelText('Date 5')).toHaveFocus()
+    expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
+
+    // Leaving them then is leaving them.
+    act(() => screen.getByLabelText('Date 5').blur())
+    expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
+  })
+
   it('only adds a time slot once the last one has something in it, and focuses its start, but always when there is none', async () => {
     mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, timeSlots: [] } } })
     renderAt('/admin/candidatures/application-1')

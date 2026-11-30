@@ -1,13 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FocusEvent, FormEvent, ReactNode } from 'react'
+import type { FocusEvent, FormEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 
 // How the admin forms check their fields and send them (see "Forms" in docs/design/client/admin/layout.md).
 
-// A blur handler that calls `onLeave` once the focus leaves the element and everything in it, rather than moving
-// within it, e.g. from one of a fieldset's inputs to another.
+// The groups in which the mouse, a finger or a pen was just pressed, until the press is a click, or the focus moves into
+// the group.
+const pressed = new WeakSet<Element>()
+
+// The handlers of an element, e.g. a fieldset, that call `onLeave` once the focus leaves it and everything in it, rather
+// than moving within it, e.g. from one of its inputs to another. Safari, and Firefox on macOS, don't focus a button or a
+// checkbox that's clicked: pressing one moves the focus from where it was to the page, before the click, e.g. one that
+// adds a field, which then gets the focus. So the focus going to the page while the group is pressed in isn't leaving
+// it. A press that doesn't end in a click nor in the focus moving into the group, e.g. one released elsewhere, could
+// keep the next time the focus goes to the page from counting as leaving it, which is rare enough not to matter.
 export function leaving(onLeave: () => void) {
-  return (event: FocusEvent<HTMLElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) onLeave()
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.button === 0) pressed.add(event.currentTarget)
+    },
+    onClick: (event: MouseEvent<HTMLElement>) => pressed.delete(event.currentTarget),
+    onFocus: (event: FocusEvent<HTMLElement>) => pressed.delete(event.currentTarget),
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      const group = event.currentTarget
+      if (group.contains(event.relatedTarget)) return
+      if (event.relatedTarget === null && pressed.delete(group)) return
+      onLeave()
+    },
   }
 }
 

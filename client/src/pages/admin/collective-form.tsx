@@ -199,7 +199,7 @@ function MembersField({
   }
 
   return (
-    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
+    <fieldset className="admin-fields" {...leaving(onLeave)}>
       <legend>Artistes du collectif</legend>
       <p className="admin-hint">Les genres du collectif sont ceux de ses artistes.</p>
       <OrderedList

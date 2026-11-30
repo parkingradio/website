@@ -103,7 +103,7 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
         onChange={(application) => update({ application })}
       />
 
-      <div onBlur={leaving(leave('duration'))}>
+      <div {...leaving(leave('duration'))}>
         <DurationField label="Durée" value={form.duration} onChange={(duration) => update({ duration })} error={shown('duration')} />
       </div>
 
@@ -220,7 +220,7 @@ function PerformersField({
     if (artist) onChange([...performers, { id, name: artist.name }])
   }
   return (
-    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
+    <fieldset className="admin-fields" {...leaving(onLeave)}>
       <legend>Artistes</legend>
       <OrderedList items={performers} keyOf={(performer) => performer.id} label={(performer) => performer.name} onChange={onChange} nextFocus={pickerId} />
       <div className="admin-field">

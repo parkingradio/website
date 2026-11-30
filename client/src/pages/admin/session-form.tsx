@@ -225,7 +225,7 @@ function TimesField({
     onChange(undated && 'start' in dated ? { undated, duration: durationOf(dated.durationMinutes) } : { undated })
   }
   return (
-    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
+    <fieldset className="admin-fields" {...leaving(onLeave)}>
       <legend>Quand</legend>
       <div className="admin-choices">
         <label>
@@ -334,7 +334,7 @@ function DayAndTime({
 export function TypeField({ type, onChange, error, onLeave }: GroupProps<SessionType> & { type: SessionType | null }) {
   const name = useId()
   return (
-    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
+    <fieldset className="admin-fields" {...leaving(onLeave)}>
       <legend>Type</legend>
       <div className="admin-choices">
         {SESSION_TYPES.map((value) => (
