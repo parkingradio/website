@@ -27,12 +27,14 @@ import { search } from './list'
 import { SessionsFailure } from './profile-details'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 
-// Picking a session or a set: on an artist's application's page, "créer un set", the session to add a set to, picked
-// among the planned ones, or a new one, which then opens with a new set's form filled in from the application (see "From
-// an application" in docs/design/client/admin/sessions.md), and "lier un set existant", the set to link to the
-// application, or on a collective's, "lier une session existante", the session (see "Adding or linking sets and
-// sessions" in docs/design/client/admin/candidatures.md), and on a session's page, the session to move one of its sets to
-// (see "Moving a set to another session" in docs/design/client/admin/sessions.md).
+// Picking a session or a set:
+// - On an artist's application's page, "créer un set", the session to add a set to, picked among the planned ones, or a
+//   new one, which then opens with a new set's form filled in from the application (see "From an application" in
+//   docs/design/client/admin/sessions.md).
+// - On an application's page, "lier un set existant" or "lier une session existante", the set or the session to link to
+//   the application (see "Adding or linking sets and sessions" in docs/design/client/admin/candidatures.md).
+// - On a session's page, the session to move one of its sets to (see "Moving a set to another session" in
+//   docs/design/client/admin/sessions.md).
 
 // A session, as the fields offer it: by its title and its day, with its times in short.
 function sessionOption(session: Session): ComboboxOption {
@@ -99,8 +101,11 @@ type Open = 'create' | 'link' | null
 // session from it, or link an existing one to it, which then goes to `onLinked` with the application as it then is.
 export function ApplicationBookings({ application, onLinked }: { application: Application; onLinked: (application: Application) => void }) {
   const [open, setOpen] = useState<Open>(null)
-  // What couldn't be shown once a set or a session was linked, which stays until the next one is.
-  const [unreloaded, setUnreloaded] = useState<ReactNode>(null)
+  // Closed once the application is rejected, which can't then be given one, without giving the focus back to its button.
+  if (open !== null && application.decision === 'rejected') setOpen(null)
+  // What couldn't be shown once a set or a session was linked to `application`, which only shows until the application
+  // is replaced, e.g. by another one being linked, or its status being changed.
+  const [unreloaded, setUnreloaded] = useState<{ application: Application; message: ReactNode } | null>(null)
   // The button whose field was closed, which then gets the focus back.
   const closed = useRef<Open>(null)
   const createButton = useRef<HTMLButtonElement>(null)
@@ -116,13 +121,11 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
   const kind = applicationOwner(application).kind === 'collective' ? 'session' : 'set'
   const words = LINK_WORDS[kind]
   const create = kind === 'session' ? 'créer une session' : 'créer un set'
-  // Closed once the application is rejected, which can't then be given one.
-  const shown = application.decision === 'rejected' ? null : open
 
   let content
-  if (shown === 'create') {
+  if (open === 'create') {
     content = <SessionPicker application={application} onClose={close} />
-  } else if (shown === 'link') {
+  } else if (open === 'link') {
     content = (
       <LinkPicker
         application={application}
@@ -130,7 +133,7 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
         onClose={close}
         onLinked={(linked, failed) => {
           if (linked) onLinked(linked)
-          setUnreloaded(failed)
+          else setUnreloaded({ application, message: failed })
           close()
         }}
       />
@@ -163,9 +166,9 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
   return (
     <>
       {content}
-      {unreloaded && (
+      {unreloaded?.application === application && (
         <p className="admin-error" role="alert">
-          {unreloaded}
+          {unreloaded.message}
         </p>
       )}
     </>

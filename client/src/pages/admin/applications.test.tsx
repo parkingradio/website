@@ -2074,6 +2074,45 @@ describe('Adding or linking a set or a session from an application’s page', ()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le set a été lié, mais la candidature n'a pas pu être rechargée : Boom"))
     expect(screen.queryByRole('combobox', { name: 'Set' })).not.toBeInTheDocument()
     expect(rows()).toEqual([])
+
+    // Until the application is replaced, e.g. once its status is changed.
+    mockFetch({ ...LINKING, 'PUT /api/admin/applications/application-1/decision': { ok: true, application: { ...LINKED, decision: 'accepted' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'retenue' }))
+    await waitFor(() => expect(rows()).toEqual([['jeu. 10 déc. 2026', '1 h', 'LE 10', 'planifié']]))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('closes either field, giving the focus back to its button, or once the application is rejected, for good', async () => {
+    for (const [open, field] of [
+      ['créer un set', 'Session'],
+      ['lier un set existant', 'Set'],
+    ]) {
+      mockFetch({ ...LINKING, ...WITH_SESSIONS })
+      const { unmount } = renderAt('/admin/candidatures/application-1')
+
+      fireEvent.click(await screen.findByRole('button', { name: open }))
+      fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: open })).toHaveFocus()
+
+      fireEvent.click(screen.getByRole('button', { name: open }))
+      const decided = (decision: string) => ({
+        ...LINKING,
+        ...WITH_SESSIONS,
+        'PUT /api/admin/applications/application-1/decision': { ok: true, application: { ...APPLICATION, status: decision, decision } },
+      })
+      mockFetch(decided('rejected'))
+      fireEvent.click(screen.getByRole('button', { name: 'refusée' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: open })).toHaveAttribute('aria-disabled', 'true'))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      // Made new again, the application shows the buttons, not the field.
+      mockFetch(decided('new'))
+      fireEvent.click(screen.getByRole('button', { name: 'nouvelle' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: open })).not.toHaveAttribute('aria-disabled'))
+      expect(screen.queryByRole('combobox', { name: field })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: open })).not.toHaveFocus()
+      unmount()
+    }
   })
 
   it("links one of a collective's takeovers, but not those of the application, after confirming when it's another application's", async () => {
