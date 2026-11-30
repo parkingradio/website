@@ -272,10 +272,17 @@ describe('the radio’s picture', () => {
       expect(player().calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
 
       await later(5000)
+      // Where it was ready is 5 seconds behind by then: it's put where the radio is before its sound comes up.
+      const volumes: string[] = []
+      const setVolume = player().setVolume.bind(player())
+      player().setVolume = (volume) => {
+        volumes.push(`${volume} after ${player().calls.at(-1)}`)
+        setVolume(volume)
+      }
       player().plays()
       expect(handle.heard).toHaveBeenLastCalledWith(true)
-      // Where it was ready is 5 seconds behind by then.
       expect(player().calls.at(-1)).toBe('seek 759.5')
+      expect(volumes).toEqual(['50 after seek 759.5'])
       expect(picture.getView()).toEqual({ player: true, waiting: false })
     })
 

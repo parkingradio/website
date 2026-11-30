@@ -6,8 +6,8 @@ import './radio-picture.css'
 /**
  * The radio's picture, on the home page (see "The radio's picture" in docs/design/client/home.md): the video of the set
  * the radio plays, where the radio is, which the radio is heard from while it's on, or else the set's cover, which turns
- * it on. YouTubePicture (youtube-picture.ts) plays it in YouTube's player, which nothing is
- * ever drawn over: the cover takes its place instead.
+ * it on. YouTubePicture (youtube-picture.ts) plays it in YouTube's player, over which the picture draws nothing: the
+ * cover takes its place instead. The navigation bar and the player's bar can still cover part of it for now (see #383).
  */
 export function RadioPicture() {
   const { radio, current, picture: on, showPicture, attachPicture } = usePlayer()

@@ -983,6 +983,10 @@ describe("the radio's picture", () => {
     fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
     await waitFor(() => expect(FakePlayer.players).toHaveLength(2))
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load aurore-vid1 at /))
+    const [, at] = /^load aurore-vid1 at ([\d.]+)$/.exec(player().calls.at(-1)!)!
+    // A minute in, plus 4.5 seconds.
+    expect(Number(at)).toBeGreaterThanOrEqual(64.5)
+    expect(Number(at)).toBeLessThan(70)
     expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
     expect(silent()).toBe(false)
     player().plays()
@@ -996,6 +1000,38 @@ describe("the radio's picture", () => {
     expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(FakePlayer.players).toHaveLength(2)
+  })
+
+  it('shows the set on air once the home page is shown again, though another one went on air meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await heard()
+    await leaveHome()
+
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+    expect(FakePlayer.players).toHaveLength(1)
+
+    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+    await waitFor(() => expect(FakePlayer.players).toHaveLength(2))
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+  })
+
+  it('is off once the home page is shown again, when the radio went off air meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await heard()
+    await leaveHome()
+
+    mockFetch({ [SETS_URL]: OFF_AIR })
+    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+    await waitFor(() => expect(document.querySelector('.youtube-offline')).toHaveTextContent('hors ondes'))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(FakePlayer.players).toHaveLength(1)
   })
 
   it('has the silent stream follow the video’s sound, so that it picks up from the same point once it’s heard again', async () => {
@@ -1021,7 +1057,7 @@ describe("the radio's picture", () => {
       since = Date.now()
       fire('seeked')
     }
-    const streamMinusVideo = () => audio()!.currentTime - (clock() + 4.5 - 4.5)
+    const streamMinusVideo = () => audio()!.currentTime - clock()
     const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
     // A little ahead, it's put there once the video plays, silently, which takes 200 ms.

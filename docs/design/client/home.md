@@ -18,10 +18,11 @@ The radio's picture is the video on YouTube of the set the radio plays, or else 
 [The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the radio's position: the set's position by the
 clock (see [Player](player.md#playing-the-radio)), plus where its track starts in its video (see
 [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)). It looks like a stream, not a video: visitors can't
-pause it, seek it or see how far it is, since YouTube's controls, its keyboard shortcuts and its fullscreen button are
-hidden. It's in a box of the 16:9 format, the page's whole width, but at least 200 px high, which YouTube asks of its
-players. For now, the navigation bar and the player's bar can cover part of it, e.g. the player's bar its bottom on
-most computers' screens, and the box scrolls under them like the rest of the page.
+seek it or see how far it is, since YouTube's controls, its keyboard shortcuts and its fullscreen button are hidden, and
+clicking it, which pauses it, stops the radio (see below). It's in a box of the 16:9 format, the page's whole width,
+but at least 200 px high, which YouTube asks of its players. For now, the navigation bar and the player's bar can cover
+part of it, e.g. the player's bar its bottom on most computers' screens, and the box scrolls under them like the rest
+of the page.
 
 The radio is heard in one of three ways: not at all (it's stopped), from SoundCloud (the sound only), or from the
 video, while the picture is on. YouTube doesn't let a video be shown with another sound than its own, so while the
@@ -42,7 +43,8 @@ Clicking the cover turns the picture on, and also plays the radio if it's stoppe
 on its own: it goes off with the radio, as below. Then:
 
 - The video joins the radio where it's at, and its sound comes up as the radio's sound from SoundCloud goes silent,
-  once the video plays: until then, it plays silently, so that both are never heard at once.
+  once the video plays: until then, it plays silently, so that both aren't heard at once, where the browser lets the
+  page set the video's volume (iOS doesn't).
 - Pausing or stopping the radio from anywhere, e.g. the player's bar, the navigation bar's button or the system's
   controls, turns the picture off: the picture is only ever on while the radio plays. Playing the radio again from them
   plays it from SoundCloud, with the cover in the box.

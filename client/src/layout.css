@@ -5,8 +5,8 @@
 }
 
 /* The logo is the tallest thing in the bar, so its 36px plus this padding make the bar's height, 55px with its border
-   (--navbar-height, below). Its z-index, which only has to be positive, keeps it over the page (see .page). Since the drawer and its backdrop
-   can't be drawn higher than the bar, it also puts them over the player's bar. */
+   (--navbar-height, below). Its z-index, which only has to be positive, keeps it over the page (see .page). Since the
+   drawer and its backdrop can't be drawn higher than the bar, it also puts them over the player's bar. */
 .navbar {
   position: sticky;
   top: 0;

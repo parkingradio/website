@@ -51,8 +51,8 @@ function sameShowing(a: OnAir, b: OnAir): boolean {
  * The radio's picture, through YouTube's player (see "The radio's picture" in docs/design/client/home.md): it plays the
  * video of the set the radio plays, where the radio is, with its sound, and tells the radio's player when it's heard,
  * since its stream then has to be silent (see PictureSource in player/picture.ts). The player is only made while the
- * picture is on, and nothing is ever shown over it. It knows nothing of React: RadioPicture (radio-picture.tsx) shows
- * its view.
+ * picture is on, and the picture shows nothing over it (see RadioPicture). It knows nothing of React: RadioPicture
+ * (radio-picture.tsx) shows its view.
  */
 export class YouTubePicture implements PictureSource {
   private mode: Mode = 'off'
@@ -263,14 +263,17 @@ export class YouTubePicture implements PictureSource {
         // YouTube played it without its sound, since the browser didn't let it play with it.
         if (player.isMuted()) return this.refused()
         if (this.mode !== 'playing') {
-          // Its sound, at volume 0 until now (see `youtubeVolume`), comes up as the stream goes silent.
           this.setMode('playing')
+          clearTimeout(this.timer)
+          // Where it started can be stale, e.g. that of a video that was ready while it waited for a click: it's put
+          // where the radio is before it's heard, unless that's before the video's start, which shows the cover again.
+          const generation = this.generation
+          this.correct(true)
+          if (generation !== this.generation) return
+          // Its sound, at volume 0 until now (see `youtubeVolume`), comes up as the stream goes silent.
           this.handle?.heard(true)
           this.applyVolume()
           this.handle?.loading(false)
-          clearTimeout(this.timer)
-          // Where it started can be stale, e.g. that of a video that was ready while it waited for a click.
-          this.correct(true)
           this.checks = setInterval(() => this.check(), CHECK_EVERY_MS)
         } else {
           this.handle?.loading(false)

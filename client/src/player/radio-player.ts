@@ -200,7 +200,8 @@ export class RadioPlayer {
    * Shows the radio's picture through `source`, a YouTube player a page shows, until the returned handle's `detach` is
    * called, e.g. when the page goes away: the radio is then heard from its stream, and the picture stays on, to be shown
    * by the next source attached, if the radio still plays by then. The source tells the player what happens to the
-   * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
+   * picture through the handle (see "Sound and picture" in docs/design/client/player.md). Only one source is attached at
+   * a time: a page attaches its own once the one before it was detached.
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source
