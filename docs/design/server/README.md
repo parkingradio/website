@@ -110,7 +110,7 @@ moving along the radio's rotation, is done once.
   A `PATCH` without any field fails with 400. It sets `updatedBy` and `updatedAt`, even when nothing actually changes.
   Likewise, the endpoints of an item's photo or flyer that give, replace or remove it, `PUT` and `DELETE` on `…/photo`
   and `…/flyer`, set them, even when there's no photo or flyer to remove, and the endpoints that change a status,
-  whether a session is announced, or an application's notes, say who changed it and when even when it doesn't change.
+  whether a session is announced, or an application's notes, say who changed them and when even when nothing changes.
 
 Requests and responses are described field by field. A field whose type says "or null" is always there, but can be
 `null`.

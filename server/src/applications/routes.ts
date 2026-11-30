@@ -46,7 +46,7 @@ const Application = z
     decisionUpdatedAt: Timestamp.nullable(),
     notes: z.string().meta({
       description:
-        "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying or creating an application: only PUT /api/admin/applications/:id/notes changes them",
+        "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them",
     }),
     notesUpdatedBy: z.string().nullable(),
     notesUpdatedAt: Timestamp.nullable(),

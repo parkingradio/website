@@ -66,8 +66,8 @@ when, if anyone did. From top to bottom, it then shows:
   artist or the collective stays, and so do the sets or sessions that come from it. When there are some, the page says
   « Les sets associés restent. » or « Les sessions associées restent. ».
 
-Only one form is open at a time on an application's page, the notes' or the application's: opening the application's
-closes the notes', losing what wasn't saved.
+The field of the notes and the form of the application are never open at the same time: opening one closes the other,
+losing what wasn't saved.
 
 "nouvelle candidature" creates an application by hand, at `/admin/candidatures/nouvelle`, e.g. to bring in one that came
 through the original Google Form: a form with the artist or the collective, picked in a single field from those in the
