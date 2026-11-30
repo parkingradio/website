@@ -53,10 +53,12 @@ vi.mock('hls.js/light', () => {
   return { default: Hls }
 })
 
-// The radio's picture plays through a stand-in for YouTube's player (see video/test-youtube.ts).
+// The radio's picture plays through a stand-in for YouTube's player (see video/test-youtube.ts), whose API is loaded
+// through `loadYouTubeApi`.
+const { loadYouTubeApi } = vi.hoisted(() => ({ loadYouTubeApi: vi.fn() }))
 vi.mock('../video/youtube-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../video/youtube-api')>()),
-  loadYouTubeApi: async () => fakeYouTube,
+  loadYouTubeApi,
 }))
 
 // A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
@@ -149,6 +151,7 @@ let play: MockInstance<HTMLMediaElement['play']>
 const audio = () => play.mock.contexts.at(-1) as HTMLMediaElement | undefined
 let seekedTo: number | null
 beforeEach(() => {
+  loadYouTubeApi.mockReset().mockImplementation(async () => fakeYouTube)
   seekedTo = null
   hlsInstances.length = 0
   localStorage.clear()
@@ -990,8 +993,17 @@ describe("the radio's picture", () => {
     await heard()
     expect(shownPicture()).toHaveClass('docked')
     expect(floating()).not.toBeInTheDocument()
+    // What YouTube's player is in, which may never be taken out of the page, since an iframe that is loads again.
+    const frame = document.querySelector('.youtube-frame')!
+    const element = player().element
+    const inPlace = () => {
+      expect(document.querySelector('.youtube-frame')).toBe(frame)
+      expect(frame.isConnected).toBe(true)
+      expect(element.isConnected).toBe(true)
+    }
 
     leaveHome()
+    inPlace()
     expect(floating()).toBe(shownPicture())
     expect(within(floating()!).getByRole('button', { name: "masquer l'image" })).toBeInTheDocument()
     expect(player().destroyed).toBe(false)
@@ -999,6 +1011,7 @@ describe("the radio's picture", () => {
     expect(silent()).toBe(true)
 
     goHome()
+    inPlace()
     expect(shownPicture()).toHaveClass('docked')
     expect(floating()).not.toBeInTheDocument()
     // The box doesn't show its cover under it.
@@ -1006,6 +1019,16 @@ describe("the radio's picture", () => {
     expect(FakePlayer.players).toHaveLength(1)
     expect(player().calls).toHaveLength(1)
     expect(silent()).toBe(true)
+  })
+
+  it('only loads YouTube’s API once the home page shows the picture’s cover', async () => {
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    renderSite('/contribuer')
+    await startRadio()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(loadYouTubeApi).not.toHaveBeenCalled()
+    goHome()
+    await waitFor(() => expect(loadYouTubeApi).toHaveBeenCalled())
   })
 
   it('never floats while the picture is off', async () => {
@@ -1058,12 +1081,19 @@ describe("the radio's picture", () => {
       expect(player().calls).toHaveLength(1)
     })
 
-    it('only counts the box as on screen where it isn’t under the navigation bar or the player’s bar', async () => {
+    it('only counts the box as on screen where it isn’t under the navigation bar or the player’s bar, as they are', async () => {
       document.documentElement.style.setProperty('--navbar-cover', '55px')
       document.documentElement.style.setProperty('--player-height', '78px')
       try {
         await home()
         expect(observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
+
+        // E.g. once the screen is short enough that the navigation bar scrolls away.
+        document.documentElement.style.setProperty('--navbar-cover', '0px')
+        act(() => {
+          window.dispatchEvent(new Event('resize'))
+        })
+        expect(observedWith?.rootMargin).toBe('-0px 0px -78px 0px')
       } finally {
         document.documentElement.style.removeProperty('--navbar-cover')
         document.documentElement.style.removeProperty('--player-height')

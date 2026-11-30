@@ -22,8 +22,7 @@ seek it or see how far it is, since YouTube's controls, its keyboard shortcuts a
 clicking it, which pauses it, stops the radio (see below). It's in a box of the 16:9 format, the page's whole width,
 but at least 200 px high, which YouTube asks of its players. For now, the navigation bar and the player's bar can cover
 part of it, e.g. the player's bar its bottom on most computers' screens, and the box scrolls under them like the rest
-of the page. While YouTube's player shows, it follows the visitor: on any other page, or while less than half of the box
-is on screen, between the navigation bar and the player's bar, it floats (see
+of the page. It can also float, and follow the visitor from page to page (see
 [The floating picture](#the-floating-picture)).
 
 The radio is heard in one of three ways: not at all (it's stopped), from SoundCloud (the sound only), or from the
@@ -56,7 +55,6 @@ on its own: it goes off with the radio, as below, or with the floating picture's
 - When another set goes on air, the picture cuts to its video, with its sound, where the radio is.
 - The video is kept where the radio is: when it plays more than 2 seconds away, e.g. once it has waited for the network,
   it's put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
-- Leaving the page, or scrolling the box away, doesn't stop the video: it floats, as it was.
 
 When the video can't play with its sound, the radio is heard from SoundCloud meanwhile, and the picture waits: the box
 shows YouTube's player, with the video ready at the radio's position and YouTube's own play button, and under the box,
@@ -71,21 +69,22 @@ where the radio is. That happens:
 ### The floating picture
 
 While YouTube's player shows, on any page but the home page, or on the home page while less than half of the box is on
-screen, it floats: it's in a small box of its own over the page, which follows the visitor from page to page, and goes
-back into the home page's box once more than half of that box is on screen again. The video goes on from one to the
+screen, between the navigation bar and the player's bar, it floats: it's in a small box of its own over the page, which
+follows the visitor from page to page, and goes back into the home page's box once more than half of that box is on
+screen again. The video goes on from one to the
 other as it was, without starting again. It never floats while the picture is off, nor while the set's cover would
 show in place of YouTube's player (see above): it floats again once YouTube's player shows again, e.g. with the next
 set's video.
 
 The floating picture's video is 356 × 200 px, or on narrow screens like phones, as wide as the screen leaves room for,
-8 px from either side, and 200 px high. Above it, a slim bar holds a handle, to move it, and « × », which turns the
-picture off: the radio goes on from SoundCloud.
+8 px from either side, and 200 px high. Above it is a slim bar, which drags it, with « × », which turns the picture off:
+the radio goes on from SoundCloud.
 
-It starts at the bottom right of the screen, above the player's bar. It can be dragged anywhere on the screen by its
-bar, with the mouse or a finger, but stays 8 px clear of the screen's edges, of the player's bar, and of the navigation
-bar where it stays on screen. The browser remembers where it was put, as it does the volume, and keeps it in the same
-place relative to the screen when the window changes size. What covers the whole screen on purpose, like the menu's
-drawer on phones or the Synth Meetups lightbox, covers it while it's open.
+It starts at the bottom right of the screen, above the player's bar. It can be dragged anywhere on the screen, with the
+mouse or a finger, but stays 8 px clear of the screen's edges, of the player's bar, and of the navigation bar where it
+stays on screen. The browser remembers where it was put, as it does the volume, and keeps it in the same place relative
+to the screen when the window changes size. What covers the whole screen on purpose, like the menu's drawer on phones
+or the Synth Meetups lightbox, covers it while it's open.
 
 ## Endpoints
 

@@ -117,11 +117,12 @@ async function boxOf(locator: Locator) {
   return { left, top, right, bottom, width: right - left, height: bottom - top }
 }
 
-// Checks that YouTube's player is laid over the home page's box, and nothing floats.
+// Checks that YouTube's player is laid over the home page's box, once it has followed it, and nothing floats.
 async function expectDocked(page: Page) {
   await expect(floatingPicture(page)).toHaveCount(0)
   await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
-  expect(await boxOf(page.locator('.youtube-stand-in'))).toEqual(await boxOf(page.locator('.youtube-player')))
+  const box = await boxOf(page.locator('.youtube-player'))
+  await expect.poll(() => boxOf(page.locator('.youtube-stand-in'))).toEqual(box)
 }
 
 // How far the floating picture stays from the screen's edges and from the bars, and how high the bars are.
@@ -206,6 +207,30 @@ test('the picture floats at the bottom right, above the player’s bar, from pag
 
   await expect(picture).toHaveAttribute('data-loads', '1')
   await expect.poll(streamSilent(page)).toBe(true)
+})
+
+test('the picture stays over the home page’s box when the box moves, e.g. once the rotation banner goes away', async ({ page, hasDrawer }) => {
+  await filmedOnAir(page)
+  await pictureOn(page)
+  await follow(page, hasDrawer, 'contribuer')
+
+  // Back home, the banner's band shows while what's on air is read for it, then goes away when it can't be, which moves
+  // the box up. On phones, the page is shorter than the screen, so nothing else changes size.
+  let fail = () => {}
+  const failed = new Promise<void>((resolve) => (fail = resolve))
+  await page.route(
+    (url) => url.pathname === '/api/on-air' && !url.searchParams.has('upcoming'),
+    async (route) => {
+      await failed
+      await route.fulfill({ status: 500, json: { ok: false, error: 'Boom' } })
+    },
+  )
+  await follow(page, hasDrawer, 'parking.radio')
+  await expect(page.locator('.rotation-banner')).toBeVisible()
+  await expectDocked(page)
+  fail()
+  await expect(page.locator('.rotation-banner')).toHaveCount(0)
+  await expectDocked(page)
 })
 
 test('the floating picture is dragged by its bar anywhere clear of the bars, and is put back where it was left', async ({ page, hasDrawer }) => {

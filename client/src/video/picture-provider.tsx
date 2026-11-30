@@ -64,7 +64,7 @@ export function PictureProvider({ children }: { children: ReactNode }) {
     if (box) setOnScreen(onScreenRatio(box) > ON_SCREEN_RATIO)
   }, [])
 
-  // The page shows the picture's cover, which turns it on.
+  // Once the home page's box shows, YouTube's API is loaded ahead of time, so that turning the picture on doesn't wait.
   useEffect(() => {
     if (box) picture.preload()
   }, [box, picture])
@@ -74,21 +74,31 @@ export function PictureProvider({ children }: { children: ReactNode }) {
     if (!box) return
     const place = () => placeOver(container.current!, box)
     place()
-    const { top, bottom } = bars()
-    const intersection =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver((entries) => setOnScreen(entries.at(-1)!.intersectionRatio > ON_SCREEN_RATIO), {
-            rootMargin: `-${top}px 0px -${bottom}px 0px`,
-            threshold: [ON_SCREEN_RATIO, ON_SCREEN_RATIO + 0.05],
-          })
-    intersection?.observe(box)
-    // The box moves in the page when what's above it changes size, e.g. the rotation banner once it's read, which the
-    // page's size follows.
+    // What's on screen is what the bars leave of it, which changes with the screen's size, e.g. on short screens, where
+    // the navigation bar scrolls away (see --navbar-cover in layout.css): the observer is made again then.
+    let intersection: IntersectionObserver | null = null
+    let covered = ''
+    const observe = () => {
+      const { top, bottom } = bars()
+      const rootMargin = `-${top}px 0px -${bottom}px 0px`
+      if (typeof IntersectionObserver === 'undefined' || rootMargin === covered) return
+      covered = rootMargin
+      intersection?.disconnect()
+      intersection = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)!.intersectionRatio > ON_SCREEN_RATIO), {
+        rootMargin,
+        threshold: [ON_SCREEN_RATIO, ON_SCREEN_RATIO + 0.05],
+      })
+      intersection.observe(box)
+    }
+    observe()
+    window.addEventListener('resize', observe)
+    // The box moves in the page when what's above it changes size, e.g. the rotation banner once it's read, or goes
+    // away, which the page's content follows.
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     resize?.observe(box)
-    resize?.observe(box.closest('.layout') ?? document.body)
+    resize?.observe(box.closest('.page')?.firstElementChild ?? document.body)
     return () => {
+      window.removeEventListener('resize', observe)
       intersection?.disconnect()
       resize?.disconnect()
     }
@@ -171,7 +181,7 @@ function PictureWindow({ container, frame, view, docked }: PictureWindowProps) {
         className={className}
         hidden={!view.player}
         role={floating ? 'region' : undefined}
-        aria-label={floating ? "image de la radio" : undefined}
+        aria-label={floating ? 'image de la radio' : undefined}
         style={{ '--x': position.x, '--y': position.y } as CSSProperties}
       >
         <div

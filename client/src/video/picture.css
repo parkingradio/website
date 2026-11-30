@@ -1,7 +1,7 @@
 /* YouTube's player, which every page shares (see picture-provider.tsx). It comes after the page and before the player's
    bar, without a z-index, so that it's drawn over the page, but under the player's bar, the navigation bar and its
-   drawer, and what covers the whole screen on purpose, which is a modal dialog (see .page in layout.css). */
-/* The floating picture's room: the screen, 8 px clear of its edges and of the bars. */
+   drawer, and what covers the whole screen on purpose, which is a modal dialog (see .page in layout.css). The floating
+   picture's room is the screen, 8 px clear of its edges and of the bars. */
 :root {
   --picture-bar-height: 28px;
   --picture-room-side: 8px;
