@@ -220,11 +220,9 @@ export async function moveWithKeyboard(handle: HTMLElement, by: number, { cancel
   }
 }
 
-/**
- * The date of a session's start or end, `when`, in the session form's « Quand », within `container`, and its time (see
- * `typeTime` and `shownTime`).
- */
+/** The date of a session's start or end, `when`, in the session form's « Quand », within `container`. */
 export const dayInput = (when: 'Début' | 'Fin', container = document.body) => within(within(container).getByRole('group', { name: when })).getByLabelText('date')
+/** The time of a session's start or end, `when`, in the session form's « Quand », within `container` (see `typeTime`). */
 export const timeField = (when: 'Début' | 'Fin', container = document.body) =>
   within(within(container).getByRole('group', { name: when })).getByRole('group', { name: 'heure' })
 

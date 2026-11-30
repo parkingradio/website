@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput as quandDay, held, mockFetch, named, requestsTo, shownTime, spaced, timeField as quandTime, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, held, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, ConflictThing } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -539,10 +539,7 @@ describe('Calendrier', () => {
   describe('a new session', () => {
     // What it sent to add the session.
     const sentSession = () => JSON.parse((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).get('session') as string)
-    // The start's or the end's time, and its date, as in the session form.
-    const timeField = (when: 'Début' | 'Fin') => quandTime(when, newSession()!)
-    const dayInput = (when: 'Début' | 'Fin') => quandDay(when, newSession()!)
-    const time = (label: 'Début' | 'Fin', value: string) => typeTime(timeField(label), value)
+    const time = (when: 'Début' | 'Fin', value: string) => typeTime(timeField(when), value)
     const create = () => fireEvent.click(within(newSession()!).getByRole('button', { name: 'créer' }))
 
     it('is added from the "+" of each day from today on, named by its day', async () => {
@@ -798,6 +795,27 @@ describe('Calendrier', () => {
       // Until the form opens again.
       fireEvent.click(addButton('2026-11-25'))
       expect(within(chosenDay()!).queryByText(/a été ajoutée/)).not.toBeInTheDocument()
+    })
+
+    it('adds a session that starts on another day than the chosen one, which stays chosen', async () => {
+      const added = session('session-9', 'GUEST MIXES', '2026-11-27T18:00:00-05:00', '2026-11-27T22:00:00-05:00')
+      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: added } })
+      renderAt('/admin/calendrier')
+      await loaded()
+      fireEvent.click(addButton('2026-11-25'))
+      const form = newSession()!
+
+      fireEvent.change(dayInput('Début'), { target: { value: '2026-11-27' } })
+      time('Début', '18:00')
+      time('Fin', '22:00')
+      fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
+      create()
+
+      await waitFor(() => expect(newSession()).not.toBeInTheDocument())
+      expect(sentSession()).toMatchObject({ start: '2026-11-27T18:00-05:00', durationMinutes: 240 })
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-25')
+      expect(chosenDay()).toHaveAccessibleName('mercredi 25 novembre 2026')
+      expect(within(chosenDay()!).getByRole('status')).toHaveTextContent('La session GUEST MIXES a été ajoutée.')
     })
 
     it("shows the server's error, naming the session it would overlap", async () => {

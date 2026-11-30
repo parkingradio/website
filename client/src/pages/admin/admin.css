@@ -886,7 +886,8 @@ dl.admin-record {
   margin-top: 0;
 }
 
-/* The forms for artists and applications have more to them than the login form, and longer text. */
+/* The forms for artists, collectives, applications, sessions and sets, and Calendrier's for a new session, have more to
+   them than the login form, and longer text. */
 .admin-form-wide {
   max-width: 600px;
 }
@@ -973,11 +974,6 @@ dl.admin-record {
     min-height: 40px;
     padding-inline: 12px;
   }
-}
-
-/* As close to the times as in the session form's "Quand", e.g. in Calendrier's form for a new session. */
-.admin-form > .admin-slots {
-  margin-top: -0.5rem;
 }
 
 /* The hours and minutes of a duration. */
