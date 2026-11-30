@@ -22,3 +22,11 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false
       - run: terraform validate
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: shellcheck deployment/scripts/*.sh
+      - run: bash deployment/scripts/handover.test.sh

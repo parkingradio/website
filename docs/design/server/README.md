@@ -6,6 +6,10 @@ apps connect to through [OAuth](oauth.md), the calendar feed of the public event
 [`/unavailabilities.ics`](admin-calendars.md) and [`/availability.ics`](admin-calendars.md), and serves the client
 app.
 
+Only one server works on the database at a time, deploys included (see
+[How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)), so what the server does on its own, e.g.
+moving along the radio's rotation, is done once.
+
 ## Conventions
 
 - **JSON.** Requests with a body send JSON (`Content-Type: application/json`), unless said otherwise, and every response
@@ -134,8 +138,8 @@ script, which needs no CORS: it's public, and holds no secrets.
 
 ## `GET /healthz`
 
-Checks that the database answers. Responds `{"ok": true}`, or 500 with `{"ok": false}` when it doesn't. The deploy
-workflow and the integration tests use it. Be careful about polling it continuously (e.g. Docker's `HEALTHCHECK`, or an
+Checks that the database answers. Responds `{"ok": true}`, or 500 with `{"ok": false}` when it doesn't. Deploys and
+the integration tests use it. Be careful about polling it continuously (e.g. Docker's `HEALTHCHECK`, or an
 uptime monitor), since every request queries the database.
 
 ## `GET /api/config`

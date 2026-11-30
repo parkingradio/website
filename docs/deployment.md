@@ -6,20 +6,15 @@ Origin CA certificate so traffic between Cloudflare and the origin is encrypted 
 provisioned with Terraform, split into two modules under `deployment/`:
 
 - `deployment/bootstrap`: creates the S3 bucket that `deployment/main` uses as its remote state backend,
-  and the IAM role the `Deploy` GitHub Actions workflow uses to authenticate to AWS. This is used once on
-  a new AWS deployment. Its own state is kept in the same S3 bucket, next to `main`'s.
+  and the IAM role the GitHub Actions workflows use to authenticate to AWS. It's applied once per AWS account.
 - `deployment/main`: the actual stack configuring networking, RDS, the EC2 instance, and the Cloudflare DNS
   record + Origin CA certificate.
 
 ## One-time bootstrap
 
-The bootstrap creates the `parking-radio-terraform-state` S3 bucket to contain the Terraform state, and
-an IAM role for the deployment pipeline.
-
 ### Account prerequisites
 
-A few things are account-wide singletons which must be created in the account before performing the
-bootstrap. They are not managed by Terraform since they are not tied to this project.
+A few account-wide singletons, not tied to this project, must be created by hand before the bootstrap:
 
 ```sh
 export AWS_PROFILE=your-aws-profile
@@ -35,8 +30,8 @@ aws kms describe-key --region us-east-1 --key-id alias/aws/rds
 aws kms describe-key --region us-east-1 --key-id alias/aws/secretsmanager
 ```
 
-On an account that is already used with GitHub Actions for something else, the OIDC provider already
-exists, so creating it fails harmlessly and can be skipped. Describing the KMS keys is harmless to repeat.
+If the account already has the OIDC provider, e.g. for another project, creating it fails harmlessly. Describing the
+KMS keys is harmless to repeat.
 
 ### Bootstrapping
 
@@ -60,42 +55,33 @@ rm deployment/bootstrap/backend_override.tf
 terraform -chdir=deployment/bootstrap init -migrate-state
 ```
 
-After migrating, the bootstrap state is stored in S3 alongside the `main` state that will be created
-on the first deployment. From then on, `bootstrap` is used like any other module (`init`, then `apply`)
-from any machine with credentials for the account.
+From then on, `bootstrap` is used like any other module (`init`, then `apply`) from any machine with credentials for
+the account.
 
-After applying, the GitHub repository needs to be configured once. We use two GitHub environments
-(`test` and `production`) which allows two different deployments to coexist at once. Each deployment's GitHub
-environment has:
+Then configure the GitHub repository once. Each deployment has a GitHub environment, `test` and `production`, with:
 
-- Secret `AWS_DEPLOY_ROLE_ARN`: This is output by Terraform when doing the one-time CI bootstrap, and is the same
-  for every environment. This allows the CI deployment pipeline to perform operations in the AWS account (e.g.
-  deploy EC2) based on the OIDC trust chain established by the one-time bootstrap. It isn't a credential, but it's
-  a secret so that GitHub masks it in the workflows' logs, which are public, along with the AWS account's id it
-  contains (see `mask-aws-account-id` in the workflows).
-- Secret `CLOUDFLARE_API_TOKEN`: An API token for the account under which the domain name is configured.
-  The token needs the following capabilities, scoped to the domain name zone: `Zone:DNS:Edit`,
-  `Zone:SSL and Certificates:Edit`, and `Zone:Single Redirect:Edit`. It also needs `Account:Turnstile:Edit`,
-  scoped to the account (Turnstile widgets are an account-level concept in Cloudflare).
-- Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: The domain name in use and the Cloudflare zone ID of that domain.
-  Those are not sensitive.
+- Secret `AWS_DEPLOY_ROLE_ARN`: the role the workflows assume through the OIDC provider, output by the bootstrap,
+  the same for every environment. It isn't a credential, but as a secret, GitHub masks it in the workflows' logs, which
+  are public, along with the AWS account's id it contains.
+- Secret `CLOUDFLARE_API_TOKEN`: an API token for the account under which the domain name is configured, with
+  `Zone:DNS:Edit`, `Zone:SSL and Certificates:Edit` and `Zone:Single Redirect:Edit`, scoped to the domain name's zone,
+  and `Account:Turnstile:Edit`, scoped to the account (Turnstile widgets are an account-level concept in Cloudflare).
+- Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: the domain name in use and its Cloudflare zone ID.
 
 ## Building and pushing the app image
 
-A workflow builds the image on all PRs and branch pushes, after running tests. On pushes to `main` (exclusively),
-the built Docker image is pushed to `ghcr.io/parkingradio/website` and tagged with the commit's short SHA. The EC2
-instance pulls it without credentials, so that package must be public.
+The `test.yml` workflow builds the image on every PR and push to `main`. On pushes to `main`, once the tests pass, it
+pushes the image to `ghcr.io/parkingradio/website`, tagged with the commit's short SHA. The EC2 instance pulls it
+without credentials, so that package must be public.
 
 ## Deploying the web app
 
-Deploying is done manually by triggering the `deploy.yml` Github workflow. Select the environment and the
+Deploying is done manually by triggering the `deploy.yml` GitHub workflow. Select the environment and the
 web app image to use, then launch the workflow, which will run `terraform apply` in `deployment/main`
-against that environment's state with that tag. The EC2 instance gets re-created automatically whenever
-required.
+against that environment's state with that tag.
 
-The server is told which deployment it is, as `ENVIRONMENT`, the workspace's name, e.g. `test` or
-`production`. The MCP server tells Claude, so that it knows whether its changes are real (see
-[MCP server](design/server/mcp.md#the-endpoint)), and pages outside production say which deployment they're on (see
+The server is told which deployment it is, as `ENVIRONMENT`: the workspace's name, e.g. `test` or `production` (see
+what it changes in [MCP server](design/server/mcp.md#the-endpoint) and
 [Environment](design/client/architecture.md#environment)).
 
 Alternatively, deployment can be triggered locally without going through the workflow. Note the workspace
@@ -111,36 +97,87 @@ terraform -chdir=deployment/main apply -var="app_image_tag=..."          \
                                        -var="domain=parking.example.com"
 ```
 
+This needs bash, the AWS CLI v2, and credentials that can send SSM commands to the instances, for the handover.
+
+## How a deploy hands over
+
+A deploy that replaces the instance (e.g. for a new image, or new secrets) prepares the new instance while the old one
+still serves, so that the site is only down for a few seconds:
+
+1. The new instance boots. Its user_data installs Docker, pulls the images and creates the containers, but doesn't
+   start them.
+2. `terraform_data.handover` runs `deployment/scripts/handover.sh` where Terraform runs, which, through SSM:
+   - waits for the new instance's user_data to be done;
+   - stops the Docker Compose stack on the environment's old instances (the other running instances named exactly
+     `parking-radio-<environment>`), the one holding the Elastic IP last. Cloudflare then shows its error page;
+   - starts the stack on the new instance, whose server migrates the database, and waits up to 5 minutes for its
+     `/healthz`, or until Docker has restarted the server 3 times.
+3. Terraform moves the Elastic IP to the new instance, then destroys the old one.
+
+Two servers never work on the database at once, and the site is down from when the old stack stops until the Elastic
+IP has moved: about 15 s. Two instances run for most of the deploy, so `tools/create-admin` refuses meanwhile.
+
+Don't cancel a deploy while it hands over: Terraform kills the script outright, so it can't roll back, and the site
+can be left down (see [Recovering from an interrupted handover](#recovering-from-an-interrupted-handover)).
+
+### When the handover fails
+
+The deploy fails, in one of three ways. In the first two, the next deploy starts over with a new instance.
+
+- **Before the script stops the stack holding the Elastic IP**, e.g. because the new instance's user_data couldn't
+  pull the image: it terminates the new instance, and the site stays up. An old instance that SSM can't reach, e.g. a
+  stray `parking-radio-<environment>` instance, fails every deploy this way until it's terminated.
+- **From then on**, e.g. because a migration failed, so the new server kept exiting: it terminates the new instance
+  and, once it's gone, starts the stack again on the instance holding the Elastic IP. The site is back on the previous
+  image within about a minute, or within about 6 minutes for a new server that runs but whose `/healthz` never
+  answers. Since the deploys' logs are public, the new server's log isn't printed: the script prints
+  the command that fetches it from SSM, which works even once the instance is gone.
+- **Interrupted**: the deploy was cancelled or died during the handover, or failed after it (e.g. while moving the
+  Elastic IP), or the rollback couldn't terminate the new instance or start the stack again, as the error says. The
+  site may be down until it's recovered, below.
+
+### Recovering from an interrupted handover
+
+Deploy the same image again, after `terraform force-unlock <lock id>` if the state is still locked, with the lock's
+ID from the error: the apply picks up where it stopped, and runs the handover again if it didn't finish. Then
+terminate any running `parking-radio-<environment>` instance other than the one that
+`terraform -chdir=deployment/main state show aws_instance.app` shows, in the environment's workspace.
+
+Only if deploying isn't possible, bring the site back by hand, through SSM (see
+[The server's log](#the-servers-log)): run `cd /opt/app && docker compose stop` on every running instance of the
+environment but the one holding the Elastic IP, then `cd /opt/app && docker compose start` on that one.
+
+## The server's log
+
+The server that serves the site is on the instance holding the Elastic IP, which is only reachable through SSM, the
+way `tools/create-admin` reaches it:
+
+```sh
+export AWS_PROFILE=your-aws-profile
+instance=$(aws ec2 describe-addresses --region us-east-1 --output text --query 'Addresses[0].InstanceId' \
+             --filters Name=tag:Name,Values=parking-radio-production)
+command=$(aws ssm send-command --region us-east-1 --output text --query Command.CommandId --instance-ids "$instance" \
+            --document-name AWS-RunShellScript \
+            --parameters '{"commands":["cd /opt/app && docker compose logs --tail 50 app"]}')
+aws ssm wait command-executed --region us-east-1 --command-id "$command" --instance-id "$instance"
+aws ssm get-command-invocation --region us-east-1 --output text --query StandardOutputContent \
+                               --command-id "$command" --instance-id "$instance"
+```
+
 ## Database migrations
 
 The server migrates the database when it starts, before it serves anything: it applies the migrations of
 `server/drizzle` that the database doesn't have yet, all of them in a single transaction. If one fails, none of them is
-applied, and the server exits, with the error in its log. Docker then restarts it (`restart: unless-stopped`), so it
-keeps trying and failing, which is harmless since every attempt is rolled back, and the deploy's wait for `/healthz`
-fails. The server's log is on the instance, which is only reachable through SSM, the way `tools/create-admin` reaches
-it:
-
-```sh
-export AWS_PROFILE=your-aws-profile
-instance=$(aws ec2 describe-instances --output text --query 'Reservations[].Instances[].InstanceId' \
-             --filters Name=tag:Name,Values=parking-radio-production Name=instance-state-name,Values=running)
-command=$(aws ssm send-command --output text --query Command.CommandId --instance-ids "$instance" \
-            --document-name AWS-RunShellScript \
-            --parameters '{"commands":["cd /opt/app && docker compose logs --tail 50 app"]}')
-aws ssm wait command-executed --command-id "$command" --instance-id "$instance"
-aws ssm get-command-invocation --output text --query StandardOutputContent \
-                               --command-id "$command" --instance-id "$instance"
-```
-
-Since nothing was applied, deploying the previous image again brings the site back, and the cause can be fixed from
-there before deploying again.
+applied, and the server exits, with the error in its log. Docker restarts it, and it fails the same way, so the
+handover rolls back to the previous image once it has been restarted 3 times. That image still works (see
+[When the handover fails](#when-the-handover-fails)), and the cause can be fixed before deploying again.
 
 Once a migration has succeeded, though, an older image may not work with the database anymore: its server finds no
 migration to apply, but its queries can need what the migration removed. For instance, after `0004_collectives`, which
-turns the artists whose `kind` was `collective` into collectives and removes `kind` and `members`, every query an older
-server makes on artists fails. A problem found after such a migration is fixed forward, with a new image. Before
-deploying a migration like this one, which removes something older images need, take a manual snapshot of the database,
-and wait for it to be ready:
+removes artists' `kind` and `members`, every query an older server makes on artists fails. That's also the case when a
+handover rolls back, or the site is brought back by hand, after the new server migrated the database. A problem found
+after such a migration is fixed forward, with a new image. Before deploying a migration that removes something older
+images need, take a manual snapshot of the database, and wait for it to be ready:
 
 ```sh
 aws rds create-db-snapshot --db-instance-identifier parking-radio-production \
@@ -162,34 +199,31 @@ export AWS_PROFILE=your-aws-profile
 tools/create-admin you@example.com --environment test
 ```
 
-That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once, and nothing is
-emailed, so this works before email is set up. This can also be used to regain admin access after being locked out (e.g.
-forgetting your password).
+That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once. Nothing is
+emailed, so this works before email is set up. This also regains admin access after being locked out (e.g. forgetting
+your password).
 
 ## Tearing down a deployment
 
-The `teardown.yml` workflow destroys everything Terraform manages in an environment. Note that this includes
-the assets buckets, the database, the DNS entries, etc. In practice this is for cleaning up the `test` environment
-after a round of testing. Note that this can take a while since the CloudFront distribution has to be deleted and
-Terraform will wait for that to propagate.
+The `teardown.yml` workflow destroys everything Terraform manages in an environment, including the buckets, the
+database and the DNS entries. In practice this is for cleaning up the `test` environment after a round of testing. It
+can take a while, since Terraform waits for the CloudFront distribution's deletion to propagate.
 
-The workflow doesn't allow tearing down the `production` environment, since that should not be done regularly,
-should be done by hand and by someone who knows exactly what they are doing. Tearing down production requires
-manually turning off the database's deletion protection, emptying the assets and private buckets and running
+A running `parking-radio-<environment>` instance that Terraform doesn't know of, e.g. one left by an interrupted
+deploy, keeps the environment's security group in use, so the teardown fails to delete it: terminate the instance
+first.
+
+The workflow doesn't allow tearing down `production`, which should only be done by hand, by someone who knows exactly
+what they are doing: turn off the database's deletion protection, empty the assets and private buckets, and run
 `terraform destroy`.
 
 ## Static assets
 
-Assets are served from a CloudFront distribution in front of a private S3 bucket, at `assets.<domain>`.
-That name is an alias to the underlying `<id>.cloudfront.net` name assigned by AWS. The purpose of the
-alias is to avoid hardcoding the CloudFront URL in the app.
+Assets are served at `assets.<domain>` from a CloudFront distribution in front of a private S3 bucket (see "Assets" in
+the [README](../README.md) for managing them). The apply that creates the certificate for that name blocks while ACM
+validates it through a DNS record in Cloudflare, usually for a couple of minutes.
 
-The alias needs a certificate, so `terraform apply` provisions an ACM certificate and validates it with a
-DNS record in Cloudflare. The apply blocks while ACM waits for that record to propagate — usually a couple
-of minutes. Both that validation record and the `assets` CNAME are intentionally *not* proxied through
-Cloudflare: ACM has to resolve the former directly, and there's no point putting a proxy in front of a CDN.
-
-Note that the S3 bucket containing assets is versionned, so older versions can be retrieved if needed.
+The bucket keeps each asset's previous version, so one removed or overwritten by mistake can be restored.
 
 ## Private files
 
@@ -197,19 +231,20 @@ Each deployment gets a private S3 bucket for the files only the app reads and wr
 assets. The bucket is versioned and keeps the previous versions of files for as long as the database's backups
 are kept.
 
-Photos and flyers are kept there with their sizes, which the server makes when they're sent (see
-[Photos](design/server/artists.md#photos)). Whenever the server starts, it makes, in the background, one photo at a
-time, the sizes that the photos and flyers it keeps don't have, e.g. those sent before there were sizes, the first time
-an image with them is deployed. Until it's done, pages show those photos and flyers as missing images. Its log, which is
-read as in [Database migrations](#database-migrations), says:
+Photos and flyers are kept there with their sizes (see [Photos](design/server/artists.md#photos)). Whenever the server
+starts, it makes, in the background, the sizes that the photos and flyers it keeps don't have, e.g. the first time an
+image with new sizes is deployed: until it's done, pages show those as missing images. Its log (see
+[The server's log](#the-servers-log)) says:
 
 - When it starts, `Making the missing sizes of photos and flyers`, and when it's done, `Made the missing sizes of photos
   and flyers`, with how many it made, and how many it couldn't, or `Stopped making the missing sizes of photos and
   flyers` when the server stops first. It goes on the next time the server starts.
+- `Failed to make the missing sizes of photos and flyers` when it couldn't go through them at all, e.g. because the
+  database couldn't list them. It's tried again the next time the server starts.
 - For each photo or flyer that it couldn't make the sizes of, what it's of (`of`, e.g. `artist`, and `id`), and its
   `key`, with one of these messages:
-  - `Can't make the sizes of a photo or flyer: it can't be read`. It has no sizes until it's replaced, on the admin
-    pages, which still have it as it was sent. It's read, and logged, again every time the server starts.
+  - `Can't make the sizes of a photo or flyer: it can't be read`. It has no sizes until it's replaced on the admin
+    pages, which still have it as it was sent. It's logged again every time the server starts.
   - `A photo or flyer whose sizes were missing is missing too, e.g. because it was deleted or replaced meanwhile`.
     Unless it was, it's lost from the bucket: the public endpoints, which only ever read sizes, can't tell, so this is
     where it shows.
