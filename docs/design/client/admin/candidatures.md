@@ -24,9 +24,9 @@ stays, with its new status. Only its own dropdown is locked while it's saved. Wh
 says why above it, naming the application, and the row keeps its status.
 
 A field above the list searches the applications (see [Searching lists](layout.md#searching-lists)) by their artist or
-collective, as [Artistes](artistes.md) searches them, their performance types, their questions or details, their notes,
-and the days the artist would like to play, written out (e.g. "jeudi 10 décembre 2026"), so that "décembre" or "jeudi"
-finds the applications with a day in December, or a Thursday, and "26 déc" those with December 26th. Clicking "Reçue le"
+collective, as [Artistes](artistes.md) searches them, their performance types, their questions or details, and the days
+the artist would like to play, written out (e.g. "jeudi 10 décembre 2026"), so that "décembre" or "jeudi" finds the
+applications with a day in December, or a Thursday, and "26 déc" those with December 26th. Clicking "Reçue le"
 (`received`), "Artiste" (`artist`), "Ville" (`city`, by city, then country), "Dates" (`dates`, by the first day the
 artist would like to play) or "Statut" (`status`: nouvelle, retenue, planifiée, jouée, then refusée) sorts the list by
 that column, and clicking it again sorts it the other way around. The status buttons count the applications the search
@@ -41,14 +41,13 @@ when, if anyone did. From top to bottom, it then shows:
   where those it can be given change it (see [Statuses](#statuses)), and the others are greyed out, saying why (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)), e.g. « Une candidature est planifiée quand un de
   ses sets est planifié. ». Under them, which admin last changed what was decided, and when, unless its sets or sessions
-  make it "planifiée" or "jouée", which no admin chose.
-- "Notes": what admins noted about the application, for each other, e.g. why it was rejected (see
-  [Applications](../../server/applications.md)), as it was written, line breaks included, or « Aucune note. », then who
-  last changed them and when, if anyone did. "modifier", which screen readers name "modifier les notes", changes them in
-  a field in their place, which then has the focus, while the rest of the page stays as it is, and the status can still
-  be changed. The field takes up to 2000 characters. "enregistrer" saves them, or only closes the field when they're as
-  they were, and "annuler" closes it without saving: either way, the focus goes back to "modifier". When they can't be
-  saved, the section says why, and keeps the field as it is.
+  make it "planifiée" or "jouée", which no admin chose. Then, the notes admins left about the application for each
+  other (see [Applications](../../server/applications.md)), as they were written, line breaks included, and who last
+  changed them and when, with "modifier" next to that, which screen readers name "modifier les notes", or only
+  "ajouter une note" when there are none. Either opens a field in their place, which then has the focus, while the statuses can still be
+  changed: it takes up to 2000 characters, "enregistrer" saves them, or only closes the field when they're as they
+  were, and "annuler" closes it. The focus then goes back to "modifier" or "ajouter une note", whichever is shown. When
+  they can't be saved, the field stays as it is, and says why.
 - "Artiste" or "Collectif": the artist's or the collective's photo and profile, as their page shows them (see
   [An artist's page](artistes.md#an-artists-page) and [A collective's page](artistes.md#a-collectives-page)), starting
   with their name, which links to their page. It leaves out who added them and who last changed them, and what their

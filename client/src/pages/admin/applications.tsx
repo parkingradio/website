@@ -279,10 +279,10 @@ export function ApplicationsPage() {
 }
 
 // What an application is searched by, besides its artist or collective (see `Entry`): its performance types, details,
-// notes, and the days the artist would like to play, written out, e.g. "jeudi 10 décembre 2026", so that "décembre" or
-// "jeudi" finds them.
+// and the days the artist would like to play, written out, e.g. "jeudi 10 décembre 2026", so that "décembre" or "jeudi"
+// finds them.
 function applicationSearchFields(application: Application): string[] {
-  return [describePerformanceTypes(application), application.details, application.notes, ...application.dates.map(formatDay)].filter(Boolean)
+  return [describePerformanceTypes(application), application.details, ...application.dates.map(formatDay)].filter(Boolean)
 }
 
 // The list of applications as the address says (see `useListAddress`).
@@ -581,13 +581,12 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       {application.decisionUpdatedBy && isDecision(application.status) && (
         <p className="admin-meta">{byWhom('Changé', application.decisionUpdatedBy, application.decisionUpdatedAt)}</p>
       )}
+      <ApplicationNotes application={noted} onSaved={setNoted} />
       {error && (
         <p className="admin-error" role="alert">
           {error}
         </p>
       )}
-
-      <ApplicationNotes application={noted} onSaved={setNoted} />
 
       {owner}
 
@@ -624,11 +623,13 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   )
 }
 
-// What admins note about `application`, for each other, which « modifier » changes in a field in their place, and
+// What admins note about `application`, for each other, under its status, and who last changed them, with « modifier »
+// next to that, or only « ajouter une note » when there are none: either changes them in a field in their place, and
 // `onSaved` gets the application as they're saved. Changing the rest of the application opens its form in place of the
-// whole page, which closes this one, losing what wasn't saved: only one form is open at a time.
+// whole page, which closes this one, losing what wasn't saved: only one of them is open at a time.
 function ApplicationNotes({ application, onSaved }: { application: Application; onSaved: (saved: Application) => void }) {
-  const headingId = useId()
+  // The focus goes back to whichever button is shown once the field closes, « ajouter une note » becoming « modifier »
+  // once there are notes, or the other way around.
   const { open, button, openForm, close } = useFormOpenedBy()
   // What's typed in the field, while it's open.
   const [draft, setDraft] = useState('')
@@ -652,33 +653,33 @@ function ApplicationNotes({ application, onSaved }: { application: Application; 
     close()
   }
 
+  if (open) {
+    return (
+      <form className="admin-form admin-form-wide admin-notes" onSubmit={save}>
+        <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" autoFocus onChange={(event) => setDraft(event.target.value)} />
+        <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
+      </form>
+    )
+  }
+  if (!application.notes) {
+    return (
+      <p className="admin-meta admin-notes">
+        <button type="button" ref={button} onClick={edit}>
+          ajouter une note
+        </button>
+      </p>
+    )
+  }
   return (
-    <>
-      <h2 id={headingId}>Notes</h2>
-      {!open ? (
-        <>
-          <div className="admin-toolbar">
-            <button type="button" ref={button} aria-label="modifier les notes" onClick={edit}>
-              modifier
-            </button>
-          </div>
-          {application.notes ? <p className="admin-text">{application.notes}</p> : <p className="admin-placeholder">Aucune note.</p>}
-          {application.notesUpdatedBy && <p className="admin-meta">{byWhom('Modifiées', application.notesUpdatedBy, application.notesUpdatedAt)}</p>}
-        </>
-      ) : (
-        <form className="admin-form admin-form-wide admin-notes" onSubmit={save}>
-          <textarea
-            value={draft}
-            rows={5}
-            maxLength={NOTES_MAX_LENGTH}
-            aria-labelledby={headingId}
-            autoFocus
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
-        </form>
-      )}
-    </>
+    <div className="admin-notes">
+      <p className="admin-text">{application.notes}</p>
+      <p className="admin-meta">
+        {byWhom('Notes modifiées', application.notesUpdatedBy, application.notesUpdatedAt)}{' '}
+        <button type="button" ref={button} aria-label="modifier les notes" onClick={edit}>
+          modifier
+        </button>
+      </p>
+    </div>
   )
 }
 

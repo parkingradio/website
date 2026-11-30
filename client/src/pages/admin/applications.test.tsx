@@ -318,12 +318,12 @@ describe('Searching the list of applications', () => {
     await expectSearch('autre', ['7 octobre 2026', '28 mars 2026'])
   })
 
-  it('finds applications by their notes', async () => {
+  it('does not find applications by their notes, which are only for the team to read', async () => {
     const noted = SEARCHED.map((application) => (application.id === 'application-3' ? { ...application, notes: 'À rappeler en mars.' } : application))
     mockFetch({ ...LISTED, '/api/admin/applications': { ok: true, applications: noted } })
     renderAt('/admin/candidatures?status=all')
 
-    await expectSearch('rappeler', ['7 octobre 2026'])
+    await expectSearch('rappeler', [])
   })
 
   it('finds applications by the days their artists would like to play, by month, weekday or day', async () => {
@@ -900,7 +900,7 @@ describe('An application’s page', () => {
     expect(screen.getByRole('button', { name: 'nouvelle' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('shows the notes as they were written, line breaks included, and who last changed them, or that there are none', async () => {
+  it('shows the notes under the status, as they were written, line breaks included, and who last changed them, or only « ajouter une note »', async () => {
     const noted = { ...APPLICATION, notes: 'Belle démo.\nÀ rappeler en mars.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
     mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: noted } })
     const { unmount } = renderAt('/admin/candidatures/application-1')
@@ -908,25 +908,28 @@ describe('An application’s page', () => {
     const notes = await screen.findByText(/^Belle démo\./)
     expect(notes.textContent).toBe('Belle démo.\nÀ rappeler en mars.')
     expect(notes).toHaveClass('admin-text')
-    expect(screen.getByText(/^Modifiées par/)).toHaveTextContent(/^Modifiées par other@example.com le 6 octobre 2026/)
-    // Between the status and the artist.
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Statut', 'Notes', 'Artiste', 'Candidature', 'Sets', 'Supprimer'])
+    expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026 .* modifier$/)
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveTextContent(/^modifier$/)
+    expect(screen.queryByRole('button', { name: 'ajouter une note' })).not.toBeInTheDocument()
+    // Within the status, before the artist.
+    expect(screen.getAllByRole('heading', { level: 2 })[1]).toHaveTextContent('Artiste')
+    expect(screen.getByRole('heading', { name: 'Statut' }).compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('heading', { name: 'Artiste' }).compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
     unmount()
 
     mockFetch(PAGE)
     renderAt('/admin/candidatures/application-1')
-    expect(await screen.findByText('Aucune note.')).toBeInTheDocument()
-    expect(screen.queryByText(/^Modifiées par/)).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'ajouter une note' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'modifier les notes' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/modifiées par/)).not.toBeInTheDocument()
   })
 
-  it('changes the notes in their place, then gives the focus back to « modifier », without saying the application changed', async () => {
+  it('adds notes in their place, then gives the focus to « modifier », which replaces « ajouter une note », without saying the application changed', async () => {
     const noted = { ...APPLICATION, notes: 'Refusée : pas de date.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
     mockFetch({ ...PAGE, 'PUT /api/admin/applications/application-1/notes': { ok: true, application: noted } })
     renderAt('/admin/candidatures/application-1')
 
-    const modify = await screen.findByRole('button', { name: 'modifier les notes' })
-    expect(modify).toHaveTextContent(/^modifier$/)
-    fireEvent.click(modify)
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
     const field = screen.getByRole('textbox', { name: 'Notes' })
     expect(field).toHaveValue('')
     expect(field).toHaveFocus()
@@ -939,7 +942,7 @@ describe('An application’s page', () => {
     expect(jsonBody(requestsTo('PUT', '/api/admin/applications/application-1/notes')[0])).toEqual({ notes: 'Refusée : pas de date.' })
     expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus())
-    expect(screen.getByText(/^Modifiées par/)).toHaveTextContent(/^Modifiées par other@example.com le 6 octobre 2026/)
+    expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026/)
     expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
   })
 
@@ -961,11 +964,29 @@ describe('An application’s page', () => {
     expect(requestsTo('PUT', '/api/admin/applications/application-1/notes')).toHaveLength(0)
   })
 
+  it('removes the notes, and gives the focus to « ajouter une note », which replaces « modifier »', async () => {
+    const noted = { ...APPLICATION, notes: 'Belle démo.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({
+      ...PAGE,
+      '/api/admin/applications/application-1': { ok: true, application: noted },
+      'PUT /api/admin/applications/application-1/notes': { ok: true, application: { ...noted, notes: '' } },
+    })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ajouter une note' })).toHaveFocus())
+    expect(screen.queryByText('Belle démo.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/modifiées par/)).not.toBeInTheDocument()
+  })
+
   it('says why the notes could not be saved, and keeps the field as it is', async () => {
     mockFetch({ ...PAGE, 'PUT /api/admin/applications/application-1/notes': { ok: false, error: 'No such application' } })
     renderAt('/admin/candidatures/application-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
@@ -985,7 +1006,7 @@ describe('An application’s page', () => {
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'retenue' }))
-    fireEvent.click(screen.getByRole('button', { name: 'modifier les notes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByText('À rappeler.')).toBeInTheDocument())
@@ -1000,12 +1021,12 @@ describe('An application’s page', () => {
     mockFetch(PAGE)
     renderAt('/admin/candidatures/application-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
-    expect(screen.getByText('Aucune note.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ajouter une note' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
   })
 

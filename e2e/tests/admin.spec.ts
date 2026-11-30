@@ -198,7 +198,7 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
-test("an application's notes are saved, as they were written, and the list finds the application by them", async ({ page }, testInfo) => {
+test("an application's notes are saved, and shown as they were written, with who wrote them", async ({ page }, testInfo) => {
   // An artist and an application of the test's own, so that it doesn't change the seeded ones, which every project shares.
   const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
   const name = `Artiste e2e ${unique}`
@@ -213,20 +213,14 @@ test("an application's notes are saved, as they were written, and the list finds
 
   await page.goto(`/admin/candidatures/${(await created.json()).application.id}`)
   await expect(page.getByRole('heading', { name: `Candidature de ${name}`, exact: true })).toBeVisible()
-  await expect(page.getByText('Aucune note.')).toBeVisible()
-  await page.getByRole('button', { name: 'modifier les notes' }).click()
+  await page.getByRole('button', { name: 'ajouter une note' }).click()
   await page.getByRole('textbox', { name: 'Notes' }).fill('Venu par courriel.\nÀ rappeler aux giboulées.')
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await expect(page.getByRole('button', { name: 'modifier les notes' })).toBeFocused()
 
   await page.reload()
   await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler aux giboulées.', { useInnerText: true })
-  await expect(page.getByText(/^Modifiées par/)).toContainText(`Modifiées par ${admin.email}`)
-
-  await page.goto('/admin/candidatures?status=all')
-  // A word that's only in its notes.
-  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('giboulees')
-  await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible()
+  await expect(page.getByText(/^Notes modifiées par/)).toContainText(`Notes modifiées par ${admin.email}`)
 
   // Deleting the artist deletes their application.
   expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)

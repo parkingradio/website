@@ -892,7 +892,22 @@ dl.admin-record {
   max-width: 600px;
 }
 
-/* An application's notes, whose field has no label of its own, since the section's heading names it. */
+/* An application's notes, under its status, kept light: their text, then who last changed them, with a small button,
+   like the line of who decided, or the field that changes them, as wide as the form. */
+.admin-notes .admin-text {
+  margin: 0.75rem 0 0;
+}
+
+.admin .admin-notes .admin-meta button,
+.admin p.admin-notes button {
+  padding: 0 6px;
+  font-size: 0.85em;
+}
+
+.admin-form.admin-notes {
+  margin-top: 0.75rem;
+}
+
 .admin-notes textarea {
   align-self: stretch;
 }
