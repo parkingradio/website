@@ -6,8 +6,9 @@ iframe), whose look they keep.
 
 - **Rotation banner**: lists the artists of the radio's rotation of sets (see [Radio](../server/radio.md)), from the set
   on air and once per set, named as the player names them (see [Player](player.md#the-set-on-air)), scrolling from
-  right to left in a loop. The rotation is read each time the page is shown. The banner's band shows, empty, while it's
-  read, and goes away if the radio is off air, or if the rotation can't be read.
+  right to left in a loop, except for visitors who asked for less motion. The rotation is read each time the page is
+  shown. The banner's band shows, empty, while it's read, and goes away if the radio is off air, or if the rotation
+  can't be read.
 - **The radio's picture**: the video of the set the radio plays, as if the radio were streamed (see below).
 - **Discord chat**: an embedded WidgetBot widget showing a specific text channel from Parking Radio's Discord
   server, letting visitors follow and join the conversation without leaving the site.
