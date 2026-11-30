@@ -115,7 +115,7 @@ still serves, so that the site is only down for a few seconds:
 3. Terraform moves the Elastic IP to the new instance, then destroys the old one.
 
 Two servers never work on the database at once, and the site is down from when the old stack stops until the Elastic
-IP has moved: roughly 10–25 s. Two instances run for most of the deploy, so `tools/create-admin` refuses meanwhile.
+IP has moved: about 15 s. Two instances run for most of the deploy, so `tools/create-admin` refuses meanwhile.
 
 Don't cancel a deploy while it hands over: Terraform kills the script outright, so it can't roll back, and the site
 can be left down (see [Recovering from an interrupted handover](#recovering-from-an-interrupted-handover)).
@@ -129,7 +129,7 @@ The deploy fails, in one of three ways. In the first two, the next deploy starts
   stray `parking-radio-<environment>` instance, fails every deploy this way until it's terminated.
 - **From then on**, e.g. because a migration failed, so the new server kept exiting: it terminates the new instance
   and, once it's gone, starts the stack again on the instance holding the Elastic IP. The site is back on the previous
-  image within a minute or two, or within about 7 minutes for a new server that runs but whose `/healthz` never
+  image within about a minute, or within about 6 minutes for a new server that runs but whose `/healthz` never
   answers. Since the deploys' logs are public, the new server's log isn't printed: the script prints
   the command that fetches it from SSM, which works even once the instance is gone.
 - **Interrupted**: the deploy was cancelled or died during the handover, or failed after it (e.g. while moving the
