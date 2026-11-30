@@ -220,6 +220,14 @@ export async function moveWithKeyboard(handle: HTMLElement, by: number, { cancel
   }
 }
 
+/**
+ * The date of a session's start or end, `when`, in the session form's « Quand », within `container`, and its time (see
+ * `typeTime` and `shownTime`).
+ */
+export const dayInput = (when: 'Début' | 'Fin', container = document.body) => within(within(container).getByRole('group', { name: when })).getByLabelText('date')
+export const timeField = (when: 'Début' | 'Fin', container = document.body) =>
+  within(within(container).getByRole('group', { name: when })).getByRole('group', { name: 'heure' })
+
 /** A time field's parts (see `TimeInput` in pages/admin/fields.tsx), its hour then its minute, `field` being its group. */
 export const timeParts = (field: HTMLElement) => within(field).getAllByRole('spinbutton')
 

@@ -193,31 +193,25 @@ anything, « Rien ce jour-là. ».
 
 ### A new session
 
-A day's "+" opens a short form for a new session on the chosen day, "Nouvelle session", under the day's things, and puts
-the focus on its heading. It adds the session with only what's needed to add one, without sets, and with its other
-fields empty (see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added
-on its page, which its link on the chosen day leads to. Its fields are:
+A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
+on its heading. It adds the session with only what's needed to add one, without sets, and with its other fields empty
+(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added on its page,
+which its link on the chosen day leads to. Its fields are:
 
-- The start and the end, each a time of day, in Québec time, with « à » between them and no visible label (screen
-  readers name them "Début" and "Fin"), then right under them the programmation's time slots, as in the session form
-  (see [The session form](sessions.md#the-session-form)), which fill both in, then how long the session lasts (see
-  below). The session starts on the chosen day, and ends on that day when the end's time is after the start's, or else
-  the next day, e.g. "21 h – 1 h". An end at the start's time is refused, « La fin doit être après le début. ». A time
-  the clocks skip is refused, and one they show twice is the first one, or for the end, the first one after the start,
-  as in the session form (see [Times, in Sessions](sessions.md#times)). Once they're valid, the form says how long the
-  session lasts, e.g. « Dure 4 h. », or « Dure 4 h, jusqu'au lendemain. ».
+- "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
+  both dates being the chosen day as the form opens.
 - "Type", as in the session form (see [The session form](sessions.md#the-session-form)).
 - "Collectif", only for a takeover, as in the session form. When the collectives can't be loaded, the form says so, and
   none can be picked.
 - "Nom", only for "Autre", which needs one (see [Types and names](../../server/sessions.md#types-and-names)).
 
-It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the
-way as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would
-overlap, linking to it. "créer" adds the session, then closes the form, with the day still chosen and the focus on it in
-the month, reads the calendar again, which then shows the session, and says « La session GUEST MIXES a été ajoutée. »
-under the day's things, until the form opens again, or another day, or none, is chosen, or the list is shown. "annuler"
-closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or showing the list, closes
-it too, and what was typed in it is lost.
+It says what's wrong as the admin forms do (see [Forms](layout.md#forms)), and names what the server says is in the way
+as the session form does (see [Errors, in Sessions](sessions.md#errors)), e.g. the session the new one would overlap,
+linking to it. "créer" adds the session, then closes the form, with the day still chosen and the focus on it in the
+month, reads the calendar again, which then shows the session on its days, and says « La session GUEST MIXES a été
+ajoutée. » under the chosen day's things, until the form opens again, or another day, or none, is chosen, or the list is
+shown. "annuler" closes the form, which puts the focus back on the day's "+". Choosing another day, or none, or showing
+the list, closes it too, and what was typed in it is lost.
 
 ## The list
 

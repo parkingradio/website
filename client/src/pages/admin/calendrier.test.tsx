@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { held, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput as quandDay, held, mockFetch, named, requestsTo, shownTime, spaced, timeField as quandTime, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, ConflictThing } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -539,7 +539,9 @@ describe('Calendrier', () => {
   describe('a new session', () => {
     // What it sent to add the session.
     const sentSession = () => JSON.parse((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).get('session') as string)
-    const timeField = (label: 'Début' | 'Fin') => within(newSession()!).getByRole('group', { name: label })
+    // The start's or the end's time, and its date, as in the session form.
+    const timeField = (when: 'Début' | 'Fin') => quandTime(when, newSession()!)
+    const dayInput = (when: 'Début' | 'Fin') => quandDay(when, newSession()!)
     const time = (label: 'Début' | 'Fin', value: string) => typeTime(timeField(label), value)
     const create = () => fireEvent.click(within(newSession()!).getByRole('button', { name: 'créer' }))
 
@@ -594,10 +596,12 @@ describe('Calendrier', () => {
       expect(document.activeElement).toBe(within(newSession()!).getByRole('heading', { name: 'Nouvelle session' }))
       expect(shownTime(timeField('Début'))).toBe('21 h 00')
 
-      // Another day's "+" opens it there, empty.
+      // Another day's "+" opens it there, empty but for its dates, which are that day's.
       fireEvent.click(addButton('2026-11-25'))
       expect(chosenDay()).toHaveAccessibleName('mercredi 25 novembre 2026')
       expect(shownTime(timeField('Début'))).toBe('–– h ––')
+      expect(dayInput('Début')).toHaveValue('2026-11-25')
+      expect(dayInput('Fin')).toHaveValue('2026-11-25')
 
       // "annuler" closes it, and puts the focus back on the "+".
       fireEvent.click(within(newSession()!).getByRole('button', { name: 'annuler' }))
@@ -644,14 +648,21 @@ describe('Calendrier', () => {
       // Its hour.
       await waitFor(() => expect(document.activeElement).toBe(timeParts(timeField('Début'))[0]))
 
-      // The end the next day, when it's before the start, but not at the start.
+      // Without "date à déterminer". An end that isn't after the start is refused: it's on the next day only once its
+      // date is.
+      expect(within(form).queryByRole('checkbox')).not.toBeInTheDocument()
       time('Début', '21:00')
       time('Fin', '21:00')
       expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
       time('Fin', '23:00')
       expect(within(form).getByRole('status')).toHaveTextContent('Dure 2 h.')
       time('Fin', '01:00')
-      expect(within(form).getByRole('status')).toHaveTextContent("Dure 4 h, jusqu'au lendemain.")
+      expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
+      fireEvent.change(dayInput('Fin'), { target: { value: '2026-11-26' } })
+      expect(within(form).getByRole('status')).toHaveTextContent('Dure 4 h.')
+      // The end's date keeps its distance from the start's.
+      fireEvent.change(dayInput('Début'), { target: { value: '2026-11-27' } })
+      expect(dayInput('Fin')).toHaveValue('2026-11-28')
 
       // A takeover's collective, and "Autre"'s name.
       const types = within(within(form).getByRole('group', { name: 'Type' }))
@@ -675,11 +686,12 @@ describe('Calendrier', () => {
       fireEvent.click(addButton('2026-11-25'))
       const form = newSession()!
 
-      // Going from a time's hour to its minute isn't leaving it.
+      // Going from a time's hour to its minute, or from the end to the start, isn't leaving « Quand ».
       time('Début', '21:00')
       time('Fin', '21:00')
-      expect(within(form).queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
       act(() => timeParts(timeField('Début'))[0].focus())
+      expect(within(form).queryByText('La fin doit être après le début.')).not.toBeInTheDocument()
+      act(() => within(form).getByRole('radio', { name: 'Guest mixes' }).focus())
       expect(within(form).getByText('La fin doit être après le début.')).toBeInTheDocument()
 
       time('Fin', '23:00')
@@ -692,7 +704,7 @@ describe('Calendrier', () => {
       fireEvent.keyDown(minute, { key: 'Backspace' })
       expect(shownTime(timeField('Début'))).toBe('21 h ––')
       expect(within(form).queryByText(/^Dure/)).not.toBeInTheDocument()
-      act(() => timeParts(timeField('Fin'))[0].focus())
+      act(() => within(form).getByRole('radio', { name: 'Guest mixes' }).focus())
       expect(within(form).getByText("L'heure de début est invalide.")).toBeInTheDocument()
       expect(within(form).queryByText("Indiquez l'heure de début.")).not.toBeInTheDocument()
       // The same time again.
@@ -743,6 +755,7 @@ describe('Calendrier', () => {
       const form = newSession()!
 
       time('Début', '21:00')
+      fireEvent.change(dayInput('Fin'), { target: { value: '2026-11-26' } })
       time('Fin', '01:00')
       // A name typed for "Autre" isn't another type's.
       fireEvent.click(within(form).getByRole('radio', { name: 'Autre' }))

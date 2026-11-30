@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, fillTime, logIn, longDay, NARROW, own, scrollsSideways, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -118,19 +118,22 @@ test('a session is in its month, and on its day, where a new session is added', 
   const chosen = chosenDay(page, day)
   await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}`])
 
-  // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start.
+  // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start's date, which
+  // is the day's, as the end's is.
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: `nouvelle session le ${longDay(day)}` })).toBeFocused()
   await page.keyboard.press('Enter')
   const form = chosen.getByRole('form', { name: 'Nouvelle session' })
   await expect(form.getByRole('heading', { name: 'Nouvelle session' })).toBeFocused()
   await page.keyboard.press('Tab')
-  const start = form.getByRole('group', { name: 'Début', exact: true })
-  const end = form.getByRole('group', { name: 'Fin', exact: true })
+  const [start, end] = [timeField(form, 'Début'), timeField(form, 'Fin')]
   const slots = form.getByRole('group', { name: 'Plages horaires' })
-  await expect(start.getByRole('spinbutton').first()).toBeFocused()
+  await expect(dayInput(form, 'Début')).toBeFocused()
+  await expect(dayInput(form, 'Début')).toHaveValue(day)
+  await expect(dayInput(form, 'Fin')).toHaveValue(day)
   // A time slot, under its times, fills them in, even while an hour is typed in part, and takes the focus, so that what's
   // typed in the hour once it has it again isn't the end of the hour typed before, e.g. "1" then "8", for 18.
+  await start.getByRole('spinbutton').first().click()
   await page.keyboard.type('1')
   await slots.getByRole('button', { name: '13 h – 17 h' }).click()
   await expect(slots.getByRole('button', { name: '13 h – 17 h' })).toBeFocused()

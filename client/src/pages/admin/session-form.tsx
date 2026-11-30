@@ -111,6 +111,7 @@ export function SessionForm({
         <TimesField
           form={form}
           times={times}
+          canBeUndated
           onChange={(changes) => {
             update(changes)
             // So that it says right away when an announced session is left without a date.
@@ -202,17 +203,20 @@ export function SessionForm({
   )
 }
 
-// The days and times the session starts and ends at, in Québec time, then how long it lasts, once they're valid. Or only
-// its duration, while its date isn't known.
-function TimesField({
+// « Quand »: the days and times the session starts and ends at, in Québec time, then how long it lasts, once they're
+// valid. Or, when the session can be left undated (`canBeUndated`), "date à déterminer", which, checked, leaves only its
+// duration.
+export function TimesField({
   form,
   times,
+  canBeUndated = false,
   onChange,
   errors,
   onLeave,
 }: {
   form: SessionFormValues
   times: ReturnType<typeof sessionTimes>
+  canBeUndated?: boolean
   onChange: (changes: Partial<SessionFormValues>) => void
   errors: Partial<Record<'undated' | 'day' | 'start' | 'endDay' | 'end' | 'duration', string>>
   onLeave: () => void
@@ -227,18 +231,22 @@ function TimesField({
   return (
     <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
       <legend>Quand</legend>
-      <div className="admin-choices">
-        <label>
-          <input
-            type="checkbox"
-            checked={form.undated}
-            aria-invalid={errors.undated ? true : undefined}
-            onChange={(event) => setUndated(event.target.checked)}
-          />
-          date à déterminer
-        </label>
-      </div>
-      <FieldError message={errors.undated} alert />
+      {canBeUndated && (
+        <>
+          <div className="admin-choices">
+            <label>
+              <input
+                type="checkbox"
+                checked={form.undated}
+                aria-invalid={errors.undated ? true : undefined}
+                onChange={(event) => setUndated(event.target.checked)}
+              />
+              date à déterminer
+            </label>
+          </div>
+          <FieldError message={errors.undated} alert />
+        </>
+      )}
       {form.undated ? (
         <DurationField label="Durée" value={form.duration} onChange={(duration) => onChange({ duration })} error={errors.duration} />
       ) : (
@@ -275,13 +283,13 @@ function TimesField({
 }
 
 // What goes between a session's start and its end, which screen readers name "Début" and "Fin", rather than labels.
-export const To = () => <span className="admin-times-to">à</span>
+const To = () => <span className="admin-times-to">à</span>
 
 // The programmation's time slots, as suggestions under a session's times, which they fill in, with the one `picked`, if
 // any, pressed (see "The session form" in docs/design/client/admin/sessions.md). Pressing one doesn't take the focus, e.g.
 // from a time, whose error would then show and move the slots down before the click lands. The click then takes it, once
 // the times are filled in, so that an hour typed in part (e.g. "1" for 18) isn't finished by what's typed next.
-export function SlotChoices({ picked, onPick }: { picked: TimeSlotId | null; onPick: (slot: TimeSlot) => void }) {
+function SlotChoices({ picked, onPick }: { picked: TimeSlotId | null; onPick: (slot: TimeSlot) => void }) {
   return (
     <div className="admin-slots admin-status-buttons" role="group" aria-label="Plages horaires">
       {TIME_SLOTS.map((slot) => (

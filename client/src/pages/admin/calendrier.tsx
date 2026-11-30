@@ -279,7 +279,8 @@ export function Calendrier() {
                 setAdding(null)
               }}
               onAdded={(session) => {
-                // The day stays chosen, with the focus on it in the month, where the session shows once it's read.
+                // The day stays chosen, with the focus on it in the month, where the session shows once it's read, when it's
+                // on that day.
                 focusNext.current = dayInMonth(chosen)
                 setAdding(null)
                 setAdded({ day: chosen, title: session.title })

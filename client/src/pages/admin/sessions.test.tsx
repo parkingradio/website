@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -279,10 +279,7 @@ async function expectSearch(query: string, found: string[]) {
   await waitFor(() => expect(days()).toEqual(found))
 }
 
-// The date of the session's start or end, in its form, and its time (see `typeTime` and `shownTime`), whose hour is the
-// first of its parts.
-const dayInput = (when: 'Début' | 'Fin') => within(screen.getByRole('group', { name: when })).getByLabelText('date')
-const timeField = (when: 'Début' | 'Fin') => within(screen.getByRole('group', { name: when })).getByRole('group', { name: 'heure' })
+// The hour of the session's start or end, in its form, the first of its time's parts.
 const timeHour = (when: 'Début' | 'Fin') => timeParts(timeField(when))[0]
 // One of the programmation's time slots, in the group named "Plages horaires", e.g. "18 h – 22 h".
 const slot = (label: string) => within(screen.getByRole('group', { name: 'Plages horaires' })).getByRole('button', { name: label })
