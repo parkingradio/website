@@ -105,8 +105,8 @@
   text-transform: lowercase;
 }
 
-/* The waveform's strip, twice in a row (see waveform.tsx), scrolls by half its width while .moving, and otherwise
-   stands still, in grey, where it stopped. */
+/* The waveform's strip, twice in a row, scrolls by half its width while .moving, at the speed set in waveform.tsx,
+   and otherwise stands still, in grey, where it stopped. */
 .player-wave {
   flex: 1 1 3rem;
   min-width: 3rem;
@@ -126,6 +126,12 @@
 
 .player-wave.moving svg {
   animation-play-state: running;
+}
+
+@keyframes player-wave-scroll {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 .player-meta {
@@ -323,12 +329,6 @@
 @media (max-width: 600px) {
   .live-pill-artist {
     display: none;
-  }
-}
-
-@keyframes player-wave-scroll {
-  to {
-    transform: translateX(-50%);
   }
 }
 

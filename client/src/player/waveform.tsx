@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 const BAR_WIDTH = 2
 const BAR_STEP = 4
 const HEIGHT = 26
-// The shape loops every BARS bars: the strip is wider than the waveform's box ever gets (see `maxWidth` below).
+// The shape loops every BARS bars: the strip is at least as wide as the waveform's box ever gets (see `maxWidth`
+// below).
 const BARS = 512
 const STRIP_WIDTH = BARS * BAR_STEP
 // How fast it scrolls while the radio plays, in bars per second.
@@ -34,11 +35,11 @@ function seedOf(id: string): number {
   return seed + 1
 }
 
-// The bars of a set's strip, twice in a row, as an SVG path, in whole pixels so that they stay crisp.
+// The bars of a set's strip, twice in a row, as an SVG path, in whole pixels, so that they're crisp while still.
 function stripPath(seed: number): string {
   let path = ''
   for (let i = 0; i < 2 * BARS; i++) {
-    const height = Math.max(2, Math.round(barHeight(i % BARS, seed) * HEIGHT))
+    const height = Math.round(barHeight(i % BARS, seed) * HEIGHT)
     path += `M${i * BAR_STEP} ${Math.round((HEIGHT - height) / 2)}h${BAR_WIDTH}v${height}h-${BAR_WIDTH}z`
   }
   return path
