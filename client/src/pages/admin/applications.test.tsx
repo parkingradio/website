@@ -1022,7 +1022,7 @@ describe('An application’s page', () => {
     act(() => hour(end).focus())
     expect(screen.queryByText('Une des plages horaires est invalide.')).not.toBeInTheDocument()
     typeTime(end, '21:00')
-    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => screen.getByLabelText('Questions ou détails').focus())
     expect(screen.getByText('Une des plages horaires est invalide.')).toBeInTheDocument()
     expect(hour(start)).toHaveAttribute('aria-invalid', 'true')
     expect(hour(screen.getByRole('group', { name: 'Début de la plage 1' }))).not.toHaveAttribute('aria-invalid')
@@ -1091,9 +1091,10 @@ describe('An application’s page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     for (const index of [4, 3, 2]) fireEvent.click(screen.getByRole('button', { name: `retirer la date ${index}` }))
     const date = screen.getByLabelText('Date 1')
+    act(() => date.focus())
     typeUnreadable(date)
     // Alone, it isn't missing: it's wrong, which shows once it's left.
-    fireEvent.blur(date)
+    act(() => screen.getByLabelText('Questions ou détails').focus())
     expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
     expect(date).toHaveAttribute('aria-invalid', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
@@ -1168,17 +1169,17 @@ describe('An application’s page', () => {
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    const add = screen.getByRole('button', { name: 'ajouter une date' })
     // As in Safari: pressing the button moves the focus from the date to the page, then the click adds a date.
     act(() => screen.getByLabelText('Date 4').focus())
-    fireEvent.pointerDown(add, { button: 0 })
     act(() => screen.getByLabelText('Date 4').blur())
-    fireEvent.click(add)
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une date' }))
     expect(screen.getByLabelText('Date 5')).toHaveFocus()
     expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
 
-    // Leaving them then is leaving them.
+    // The focus going to the page, then a click elsewhere, is leaving them.
     act(() => screen.getByLabelText('Date 5').blur())
+    expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('heading', { level: 1 }))
     expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
   })
 

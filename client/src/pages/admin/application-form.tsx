@@ -172,7 +172,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
       </Labeled>
       <p className="admin-hint">Le jour où l'artiste a envoyé sa candidature.{!application.receivedAt && " Sans date, c'est aujourd'hui."}</p>
 
-      <fieldset className="admin-fields" {...leaving(leave('dates'))}>
+      <fieldset className="admin-fields" onBlur={leaving(leave('dates'))}>
         <legend>Dates souhaitées</legend>
         {dates.map(({ id, date }, index) => (
           <div className="admin-row" key={id}>
@@ -197,7 +197,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
         <FieldError message={shown('dates')} />
       </fieldset>
 
-      <fieldset className="admin-fields" {...leaving(leave('timeSlots'))}>
+      <fieldset className="admin-fields" onBlur={leaving(leave('timeSlots'))}>
         <legend>Plages horaires</legend>
         <p className="admin-hint">Heure du Québec. Sans plage horaire, l'artiste peut jouer à toute heure.</p>
         {timeSlots.map((slot, index) => (

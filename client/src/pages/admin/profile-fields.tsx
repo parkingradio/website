@@ -171,7 +171,7 @@ export function LinksField({
   const parsed = LINK_SITES.map((site) => ({ site, raw: links[site.id] ?? '', ...parseLink(site, links[site.id] ?? '') }))
   // Each link says what's wrong with it, which is what the field's error is about, since admins can leave out the links.
   return (
-    <fieldset className="admin-fields" {...leaving(onLeave)}>
+    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
       <legend>Liens</legend>
       <p className="admin-hint">Un lien ou un nom de profil, qui est tout ce qui en est gardé.</p>
       {parsed.map(({ site, raw, value, error }) => {
@@ -226,7 +226,7 @@ export function GenresField({
   }, [foldable, folded])
   const toggle = (genre: GenreId) => onChange(genres.includes(genre) ? genres.filter((other) => other !== genre) : [...genres, genre])
   return (
-    <fieldset className="admin-fields" {...leaving(onLeave)}>
+    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
       <legend>Genres</legend>
       {folded ? (
         <p className="admin-folded">
