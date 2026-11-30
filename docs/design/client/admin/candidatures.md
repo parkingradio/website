@@ -77,7 +77,12 @@ its midnight in Québec time, then the application itself. An artist's page lead
 (`?artist=<id>`), and a collective's page with that collective (`?collective=<id>`). Either is ignored when it isn't a
 known artist or collective. The application form checks the application as the server does (see
 [Applications](../../server/applications.md)), and says what's wrong as the admin forms do (see
-[Forms](layout.md#forms)).
+[Forms](layout.md#forms)). In the form, "ajouter une date" and "ajouter une plage horaire" add an empty one at the end
+of "Dates souhaitées" or "Plages horaires", which gets the focus. They can't be used while the last one has nothing in
+it (see [Forms](layout.md#forms)), saying « Remplissez d'abord la dernière date. » or « Remplissez d'abord la dernière
+plage horaire. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Each has a "×" that takes it
+out, except the only date. An empty date is wrong next to others, but dates that are all empty are none, which is
+missing, and an empty time slot is left out.
 
 ## Statuses
 

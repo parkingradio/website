@@ -3,11 +3,34 @@ import type { FocusEvent, FormEvent, ReactNode } from 'react'
 
 // How the admin forms check their fields and send them (see "Forms" in docs/design/client/admin/layout.md).
 
+// For each group whose focus went to the page, what stops waiting for where it goes next (see `leaving`).
+const pending = new WeakMap<Element, () => void>()
+
 // A blur handler that calls `onLeave` once the focus leaves the element and everything in it, rather than moving
-// within it, e.g. from one of a fieldset's inputs to another.
+// within it, e.g. from one of a fieldset's inputs to another. When the focus goes to the page instead, what comes next
+// decides: the focus, or a click, elsewhere is leaving it, but not the focus coming back, nor a click in it. Safari, and
+// Firefox on macOS, don't focus a button or a checkbox that's clicked, so clicking one in the group, e.g. one that adds a
+// field, which then gets the focus, moves the focus to the page first.
 export function leaving(onLeave: () => void) {
   return (event: FocusEvent<HTMLElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) onLeave()
+    const group = event.currentTarget
+    if (group.contains(event.relatedTarget)) return
+    if (event.relatedTarget !== null) return onLeave()
+    pending.get(group)?.()
+    const controller = new AbortController()
+    const stop = () => {
+      controller.abort()
+      pending.delete(group)
+    }
+    const decide = (next: Event) => {
+      if (!group.contains(next.target as Node)) {
+        stop()
+        onLeave()
+      } else if (next.type === 'focusin') stop()
+    }
+    document.addEventListener('focusin', decide, { capture: true, signal: controller.signal })
+    document.addEventListener('click', decide, { capture: true, signal: controller.signal })
+    pending.set(group, stop)
   }
 }
 

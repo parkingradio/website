@@ -15,6 +15,7 @@ import type { Collective } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxOption } from '../../combobox'
 import { quebecDateTime, quebecDayAndTime, quebecInstant } from '../../quebec-time'
+import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
 import { KIND_LABELS, artistOption, collectiveOption, entryPath } from './describe'
 import type { Owner } from './describe'
@@ -37,6 +38,9 @@ type Field = keyof ApplicationFields | 'owner' | 'receivedAt'
 // typed in the others where it is, even what can't be read (see `TypedInput`).
 let rowIds = 0
 const row = <T extends object>(fields: T): T & { id: number } => ({ ...fields, id: rowIds++ })
+
+// Whether anything is typed in a time slot, even what can't be read.
+const filled = ({ start, end }: TimeSlot) => start !== '' || end !== ''
 
 type ApplicationFormProps = {
   // The application to change, with when it was received, or nothing for a new one.
@@ -94,12 +98,14 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   const [performanceTypes, setPerformanceTypes] = useState(application.performanceTypes)
   const [otherPerformanceType, setOtherPerformanceType] = useState(application.otherPerformanceType)
   const [details, setDetails] = useState(application.details)
+  // The id of the date or the time slot added last, whose field gets the focus.
+  const [added, setAdded] = useState<number | null>(null)
 
   const fields: ApplicationFields = {
     // An empty date is wrong rather than dropped, unless they're all empty, which is having none.
     dates: dates.every(({ date }) => !date) ? [] : dates.map(({ date }) => date),
     // A slot left entirely empty is dropped, but one that's half filled is wrong.
-    timeSlots: timeSlots.filter(({ start, end }) => start || end).map(({ start, end }) => ({ start, end })),
+    timeSlots: timeSlots.filter(filled).map(({ start, end }) => ({ start, end })),
     // In the order of the list, like the server keeps them.
     performanceTypes: PERFORMANCE_TYPES.filter((id) => performanceTypes.includes(id)),
     otherPerformanceType,
@@ -123,8 +129,19 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
   const changeSlot = (id: number, changes: Partial<TimeSlot>) =>
     setTimeSlots((timeSlots) => timeSlots.map((slot) => (slot.id === id ? { ...slot, ...changes } : slot)))
 
+  const addDate = () => {
+    const date = row({ date: '' })
+    setDates([...dates, date])
+    setAdded(date.id)
+  }
+  const addSlot = () => {
+    const slot = row({ start: '', end: '' })
+    setTimeSlots([...timeSlots, slot])
+    setAdded(slot.id)
+  }
+
   // Whether a slot that's been filled is wrong, to tell which one when the time slots are.
-  const wrongSlot = ({ start, end }: TimeSlot) => !!shown('timeSlots') && (start || end) !== '' && !(isTime(start) && isTime(end) && start < end)
+  const wrongSlot = (slot: TimeSlot) => !!shown('timeSlots') && filled(slot) && !(isTime(slot.start) && isTime(slot.end) && slot.start < slot.end)
 
   return (
     <form ref={form} className="admin-form admin-form-wide" onSubmit={submit} noValidate>
@@ -164,6 +181,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
               aria-label={`Date ${index + 1}`}
               aria-invalid={shown('dates') && (!date || !isDay(date)) ? true : undefined}
               value={date}
+              autoFocus={id === added}
               onChange={(typed) => setDates((dates) => dates.map((other) => (other.id === id ? { id, date: typed } : other)))}
             />
             {dates.length > 1 && (
@@ -173,9 +191,9 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
             )}
           </div>
         ))}
-        <button type="button" onClick={() => setDates([...dates, row({ date: '' })])}>
+        <Button unavailable={dates.at(-1)!.date ? null : "Remplissez d'abord la dernière date."} onClick={addDate}>
           ajouter une date
-        </button>
+        </Button>
         <FieldError message={shown('dates')} />
       </fieldset>
 
@@ -184,7 +202,13 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
         <p className="admin-hint">Heure du Québec. Sans plage horaire, l'artiste peut jouer à toute heure.</p>
         {timeSlots.map((slot, index) => (
           <div className="admin-row" key={slot.id}>
-            <TimeInput aria-label={`Début de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.start} onChange={(start) => changeSlot(slot.id, { start })} />
+            <TimeInput
+              aria-label={`Début de la plage ${index + 1}`}
+              invalid={wrongSlot(slot)}
+              value={slot.start}
+              autoFocus={slot.id === added}
+              onChange={(start) => changeSlot(slot.id, { start })}
+            />
             à
             <TimeInput aria-label={`Fin de la plage ${index + 1}`} invalid={wrongSlot(slot)} value={slot.end} onChange={(end) => changeSlot(slot.id, { end })} />
             <button type="button" aria-label={`retirer la plage ${index + 1}`} onClick={() => setTimeSlots(timeSlots.filter((_, i) => i !== index))}>
@@ -192,9 +216,9 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
             </button>
           </div>
         ))}
-        <button type="button" onClick={() => setTimeSlots([...timeSlots, row({ start: '', end: '' })])}>
+        <Button unavailable={timeSlots.length === 0 || filled(timeSlots.at(-1)!) ? null : "Remplissez d'abord la dernière plage horaire."} onClick={addSlot}>
           ajouter une plage horaire
-        </button>
+        </Button>
         <FieldError message={shown('timeSlots')} />
       </fieldset>
 
