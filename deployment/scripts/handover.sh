@@ -240,7 +240,7 @@ until curl -fsk --max-time 5 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/hea
     echo 'No healthy /healthz within $healthz_timeout s'
     exit 1
   fi
-  if [ \"\$(docker inspect -f '{{.RestartCount}}' \$app)\" -ge $max_restarts ]; then
+  if [ -n \"\$app\" ] && [ \"\$(docker inspect -f '{{.RestartCount}}' \$app)\" -ge $max_restarts ]; then
     echo 'The app restarted $max_restarts times without a healthy /healthz'
     exit 1
   fi
