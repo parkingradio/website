@@ -2727,6 +2727,12 @@
               }
             ]
           },
+          "youtubeVideoOffsetMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -2774,6 +2780,7 @@
           "youtubeVideo",
           "cancelled",
           "soundcloudTrack",
+          "youtubeVideoOffsetMs",
           "session"
         ],
         "additionalProperties": false
@@ -4132,6 +4139,12 @@
               }
             ]
           },
+          "youtubeVideoOffsetMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+          },
           "application": {
             "anyOf": [
               {
@@ -4196,6 +4209,7 @@
           "genres",
           "soundcloudTrack",
           "youtubeVideo",
+          "youtubeVideoOffsetMs",
           "application",
           "createdAt",
           "createdBy",
@@ -4317,6 +4331,12 @@
               "null"
             ]
           },
+          "youtubeVideoOffsetMs": {
+            "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+            "type": "integer",
+            "minimum": -86400000,
+            "maximum": 86400000
+          },
           "application": {
             "description": "The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none",
             "type": [
@@ -4423,36 +4443,6 @@
           "end"
         ],
         "description": "In Québec time, ending later the same day"
-      },
-      "Video": {
-        "type": "object",
-        "properties": {
-          "video": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{11}$",
-                    "description": "The video's id on YouTube"
-                  }
-                },
-                "required": [
-                  "id"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "video"
-        ],
-        "additionalProperties": false
       },
       "VideoCredentials": {
         "type": "object",
@@ -5821,50 +5811,10 @@
         }
       }
     },
-    "/api/video": {
-      "get": {
-        "summary": "The video the site shows now",
-        "tags": [
-          "Video"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Video"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/admin/video/credentials": {
       "get": {
         "operationId": "get_youtube_credentials",
-        "summary": "The YouTube channel the site reads its video and lives from, and why the last read failed, if it did",
+        "summary": "The YouTube channel the site reads its lives from, and why the last read failed, if it did",
         "tags": [
           "Video"
         ],
@@ -10688,6 +10638,12 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "youtubeVideoOffsetMs": {
+                    "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+                    "type": "integer",
+                    "minimum": -86400000,
+                    "maximum": 86400000
                   },
                   "application": {
                     "description": "The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none",

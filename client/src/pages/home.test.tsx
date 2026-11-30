@@ -5,11 +5,11 @@ import { PlayerProvider } from '../player/player'
 import { Home } from './home'
 
 describe('Home', () => {
-  // The rotation banner, the YouTube widget and the player ask for what they show (see their own tests): here, they
-  // wait for it.
+  // The rotation banner and the player, whose knowledge of what's on air the radio's picture shows, ask for what they show
+  // (see their own tests): here, they wait for it.
   beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))))
 
-  it('shows the rotation banner, the YouTube widget and the Discord chat', () => {
+  it("shows the rotation banner, the radio's picture and the Discord chat", () => {
     const { container } = render(
       <StrictMode>
         <PlayerProvider>
@@ -18,7 +18,7 @@ describe('Home', () => {
       </StrictMode>,
     )
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
-    expect(container.querySelector('.youtube-cover')).toBeInTheDocument()
+    expect(container.querySelector('.youtube-player')).toBeInTheDocument()
     expect(screen.getByTitle('Parking Radio Discord')).toHaveAttribute(
       'src',
       'https://e.widgetbot.io/channels/1516532918527328428/1516532918527328431',

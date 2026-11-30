@@ -56,13 +56,14 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
     otherPerformanceType: !form.otherPerformanceType.trim(),
     soundcloudTrack: !form.soundcloudTrack.trim(),
     youtubeVideo: !form.youtubeVideo.trim(),
+    videoOffset: !form.videoOffset.trim(),
   }
   const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit(checked.fields!, form))
 
   const candidates = performersApplications(applications, form.performers)
   const artistName = (application: Application) => (artists ?? form.performers).find((artist) => artist.id === application.artistId)?.name
 
-  const input = (field: 'soundcloudTrack' | 'youtubeVideo') => ({
+  const input = (field: 'soundcloudTrack' | 'youtubeVideo' | 'videoOffset') => ({
     value: form[field],
     'aria-invalid': shown(field) ? true : undefined,
     onChange: (event: { target: { value: string } }) => update({ [field]: event.target.value }),
@@ -125,6 +126,11 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
       <Labeled label="YouTube" error={shown('youtubeVideo')}>
         <input {...input('youtubeVideo')} type="url" placeholder="https://www.youtube.com/watch?v=…" />
       </Labeled>
+
+      <Labeled label="Décalage de la vidéo" error={shown('videoOffset')}>
+        <input {...input('videoOffset')} inputMode="decimal" placeholder="0" />
+      </Labeled>
+      <p className="admin-hint">Où la piste commence dans la vidéo, en secondes&nbsp;: négatif quand la vidéo commence après la piste.</p>
 
       <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />
     </form>

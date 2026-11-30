@@ -1,8 +1,7 @@
 import type { Queryable } from '../db/connection.js'
 import { youtubeCredentials } from '../db/schema.js'
 
-// The YouTube channel the server reads the site's video from, and the API key it reads it with, as entered on the admin
-// pages.
+// The YouTube channel the server reads the lives from, and the API key it reads it with, as entered on the admin pages.
 export type YouTubeCredentials = {
   channelId: string
   apiKey: string

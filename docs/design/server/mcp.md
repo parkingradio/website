@@ -28,7 +28,7 @@ site: its data is for testing.". Then they are:
 
 > Parking Radio is an independent non-profit radio. These tools are its admin pages: the artists and collectives it
 > knows of, their applications to play, the sessions at its studio and the sets played during them, the radio's
-> rotation, the YouTube channel the site's video and lives are read from, and the calendars the studio's
+> rotation, the YouTube channel the site's lives are read from, and the calendars the studio's
 > unavailabilities, and the time protected for its sessions, are read from. They act as the admin who connected you, and
 > what you change is saved in their name. Before using an area's tools, read its rules with `read_documentation`. The
 > lists the rules name, e.g. `GENRES`, are the values the tools take, and the files they name aren't available to you.
@@ -120,7 +120,8 @@ Tools can't send photos or flyers: what's added with a tool has none.
 
 In the tools of `POST` endpoints, a field of the body that can be null can be left out, which sends it as null, e.g. a
 new set's `soundcloudTrack`, or a new session's `start`, which makes a session whose date isn't known yet, and so can
-those of the objects in a list in it, e.g. the sets of a new session. The tools of `PATCH` endpoints take every field as
+those of the objects in a list in it, e.g. the sets of a new session. So can the fields that the endpoint itself lets be
+left out, e.g. a new set's `youtubeVideoOffsetMs`. The tools of `PATCH` endpoints take every field as
 optional, as their endpoints do, and their descriptions say that only what they're given changes, and that a list or an
 object they're given replaces the whole one (see [Changes, in Conventions](README.md#conventions)). So what's changed
 with a tool keeps its photo or its flyer, which tools only remove with `delete_artist_photo`, `delete_collective_photo`

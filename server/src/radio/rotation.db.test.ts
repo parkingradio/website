@@ -133,6 +133,7 @@ describe('the rotation of sets', () => {
   it('puts its first set on air once it is filled, and its tracks read, and gives its sets as their events do', async () => {
     const session = await createSession(3)
     const [a, b, c] = setIds(session)
+    await ok('PATCH', `/api/admin/sets/${b}`, { youtubeVideoOffsetMs: -4500 })
     const before = Date.now()
     const changed = (await putRotation([b, a, c])).json()
 
@@ -162,6 +163,7 @@ describe('the rotation of sets', () => {
         cancelled: false,
         soundcloudTrack: { id: session.sets[1].soundcloudTrack!.id, url: linkOf(session, 1) },
         youtubeVideo: { id: video(created - 1), url: `https://www.youtube.com/watch?v=${video(created - 1)}` },
+        youtubeVideoOffsetMs: -4500,
         session: { id: session.id, title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
       },
       startedAt: changed.current.startedAt,
@@ -173,6 +175,7 @@ describe('the rotation of sets', () => {
       [b, 3 * HOUR],
       [a, 4 * HOUR],
     ])
+    expect(now.upcoming[0].set.youtubeVideoOffsetMs).toBe(0)
     // Private links, and their secrets, are never public.
     expect(now.upcoming[0].set.soundcloudTrack.url).toBeNull()
     expect(JSON.stringify(await onAir('?upcoming=100'))).not.toContain('SeCrEt')

@@ -418,7 +418,7 @@ expect_body_contains "\"id\":\"${first}\",\"start\":\"2026-11-14T21:00:00-05:00\
 expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"},{\"id\":\"${ana}\",\"name\":\"Ana\"}]"
 expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"},{\"id\":\"${ana}\",\"name\":\"Ana\"}],\"durationMinutes\":60,\"performanceTypes\""
 expect_body_contains '"performanceTypes":["dj","live-performance"],"otherPerformanceType":"Synthé modulaire","genres":["ambient","techno"],"soundcloudTrack":null'
-expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
+expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0'
 expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\",\"updatedBy\":null,\"updatedAt\":null,\"status\":\"planned\""
 
 echo "  performers have to be artists who exist, a set's session has to exist, and nothing is saved otherwise"
@@ -611,6 +611,14 @@ done
 echo "  a video belongs to at most one set, and the 409 names it and its session"
 json POST "${SESSIONS}/${replacement}/sets" "$(set_json "$(performers "$ana")" null '"youtubeVideo":"dQw4w9WgXcQ"')"
 expect_conflict "This YouTube video is another set's" "$first" "$opening"
+
+echo "  where a set's track starts in its video is kept, either way, up to a day"
+json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":-4500}'
+expect_status 200
+expect_body_contains '"youtubeVideoOffsetMs":-4500'
+json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":86400001}'
+expect_status 400
+[ "$(sql "select youtube_video_offset_ms from sets where id = '${later}'")" = -4500 ] || fail "expected the set to keep its video offset"
 
 echo "  a SoundCloud link has to be on soundcloud.com, and can't be resolved until the SoundCloud app's credentials are entered"
 # Which other checks may have entered (e.g. 033-rotation.sh).

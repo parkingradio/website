@@ -1,18 +1,24 @@
-/* The YouTube widget's styles, as they were in the combined widget (see youtube.tsx). */
+/* The radio's picture, as the YouTube widget of the combined widget looked (see radio-picture.tsx). */
 
 .youtube { width: 100%; }
 
 .youtube-player {
   width: 100%;
   aspect-ratio: 16 / 9;
+  /* YouTube's players are at least 200 px by 200 px: on narrow screens, the video is letterboxed in it. */
+  min-height: 200px;
   background: #111;
   position: relative;
   overflow: hidden;
 }
 
-.youtube-player iframe {
+.youtube-frame {
   position: absolute;
   inset: 0;
+}
+
+.youtube-frame iframe {
+  display: block;
   width: 100%;
   height: 100%;
   border: none;
@@ -24,6 +30,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* A button, while the picture is off. */
+.youtube-cover.playable {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
 
@@ -47,7 +60,7 @@
   justify-content: center;
   transition: background 0.2s;
 }
-.youtube-cover:hover .youtube-cover-button { background: rgba(0,0,0,0.96); }
+.youtube-cover.playable:hover .youtube-cover-button { background: rgba(0,0,0,0.96); }
 .youtube-cover-button svg { margin-left: 4px; }
 
 .youtube-offline {
@@ -60,4 +73,11 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #555;
+}
+
+/* Under the video, never over it. */
+.youtube-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  text-align: right;
 }

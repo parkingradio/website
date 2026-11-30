@@ -315,6 +315,9 @@ top to bottom, the form has:
   have none, replacing those the set had, even genres picked by hand. Genres that differ from the performers' (see
   [Sets](../../server/sessions.md#sets)) are picked once the performers are. Opening a set's form leaves them as they are.
 - "SoundCloud" and "YouTube": links to the set's track and video (see [Links](../../server/sessions.md#links)).
+- "Décalage de la vidéo": where the set's track starts in its video, in seconds, e.g. "4,5", or "-4,5" when the video
+  starts after the track (see [Links](../../server/sessions.md#links)), with up to 3 decimals, after a comma or a
+  point. Empty is 0, which has them in sync, and a new set's starts empty. A line under it says what it is.
 
 When the artists can't be loaded, the form says so: the set's performers stay, but others can't be picked, and changing
 them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, its collective is

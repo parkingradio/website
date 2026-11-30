@@ -25,7 +25,7 @@ const Channels = z.object({
   items: z.array(z.object({ contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }) })).max(1).optional(),
 })
 
-// How many of the newest uploads are read, for the video and the lives (see "Reading YouTube" in
+// How many of the newest uploads are read, for the lives (see "Reading YouTube" in
 // docs/design/server/video.md). Up to 50 cost a single unit, for each of the two requests.
 export const UPLOADS_READ = 20
 
@@ -85,9 +85,8 @@ export type Live = { id: string; title: string; startedAt: Date }
 // A live that's scheduled, and hasn't started: when it's scheduled to start, as it was entered on YouTube.
 export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 
-// What's read of a channel's newest uploads: the id of the newest one, or null when there's none, those that are live, and
-// those that are scheduled.
-export type Uploads = { newest: string | null; lives: Live[]; scheduled: ScheduledLive[] }
+// What's read of a channel's newest uploads: those that are live, and those that are scheduled.
+export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 
 export type YouTube = {
   // The id of the channel's uploads playlist, or null when YouTube finds no such channel. Throws a YouTubeKeyRefused when
@@ -162,7 +161,7 @@ export const youtube: YouTube = {
       // What YouTube answers for the uploads of a channel that has none.
       if (!(error instanceof YouTubeStatusError && error.reason === 'playlistNotFound')) throw error
     }
-    if (ids.length === 0) return { newest: null, lives: [], scheduled: [] }
+    if (ids.length === 0) return { lives: [], scheduled: [] }
 
     const query = { part: 'snippet,liveStreamingDetails', id: ids.join(','), fields: VIDEO_FIELDS }
     const { items } = await get(apiKey, 'videos', query, Videos, signal)
@@ -177,6 +176,6 @@ export const youtube: YouTube = {
         scheduled.push({ id, title: snippet.title, scheduledStart: new Date(details.scheduledStartTime) })
       }
     }
-    return { newest: ids[0], lives, scheduled }
+    return { lives, scheduled }
   },
 }

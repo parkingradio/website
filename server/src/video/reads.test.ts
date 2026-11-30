@@ -25,13 +25,13 @@ const OTHER_CHANNEL: YouTubeCredentials = {
 }
 
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date(NOW - 5 * 60 * 1000) }
-const NO_UPLOADS: Uploads = { newest: null, lives: [], scheduled: [] }
-const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ newest: 'newestVid01', lives: [{ ...LIVE, ...fields }], scheduled: [] })
+const NO_UPLOADS: Uploads = { lives: [], scheduled: [] }
+const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ lives: [{ ...LIVE, ...fields }], scheduled: [] })
 
 function setUp() {
   let entered: YouTubeCredentials | null = CREDENTIALS
   const load = vi.fn(async () => entered)
-  const uploads = vi.fn<YouTube['uploads']>(async () => ({ newest: 'newestVid01', lives: [], scheduled: [] }))
+  const uploads = vi.fn<YouTube['uploads']>(async () => NO_UPLOADS)
   const youtube: YouTube = { channel: vi.fn(), uploads }
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
@@ -61,7 +61,7 @@ describe('reading YouTube', () => {
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(uploads).toHaveBeenCalledExactlyOnceWith(KEY, CREDENTIALS.uploadsPlaylistId, expect.any(AbortSignal))
-    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, video: { id: 'newestVid01' }, live: null, scheduled: [], error: null })
+    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, live: null, scheduled: [], error: null })
 
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS - 1)
     expect(uploads).toHaveBeenCalledOnce()
@@ -83,7 +83,8 @@ describe('reading YouTube', () => {
 
     enter(CREDENTIALS)
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect((await reads.current())?.video).toEqual({ id: 'newestVid01' })
+    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, error: null })
+    expect(uploads).toHaveBeenCalledOnce()
 
     reads.stop()
     await reads.stopped()
@@ -137,7 +138,6 @@ describe('reading YouTube', () => {
     uploads.mockRejectedValue(new Error('YouTube refuses requests for now: Quota exceeded.'))
     await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
     expect(await reads.current()).toMatchObject({
-      video: { id: 'newestVid01' },
       live: LIVE,
       scheduled: [{ id: 'scheduled01' }],
       error: 'YouTube refuses requests for now: Quota exceeded.',
@@ -146,7 +146,7 @@ describe('reading YouTube', () => {
 
     uploads.mockResolvedValue(NO_UPLOADS)
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect(await reads.current()).toMatchObject({ video: null, live: null, scheduled: [], error: null })
+    expect(await reads.current()).toMatchObject({ live: null, scheduled: [], error: null })
 
     reads.stop()
     await reads.stopped()
@@ -157,7 +157,6 @@ describe('reading YouTube', () => {
     const later = { id: 'liveVideo02', title: 'AUTRE DIRECT', startedAt: new Date(NOW - 60 * 1000) }
     const scheduled = (id: string, inMs: number) => ({ id, title: id, scheduledStart: new Date(NOW + inMs) })
     uploads.mockResolvedValue({
-      newest: 'scheduled03',
       lives: [LIVE, later, { ...LIVE, id: 'liveVideo03', startedAt: new Date(NOW - 60 * 60 * 1000) }],
       scheduled: [scheduled('scheduled03', 3000), scheduled('scheduled01', 1000), scheduled('scheduled02', 2000)],
     })
@@ -200,11 +199,11 @@ describe('reading YouTube', () => {
     uploads.mockRejectedValue(new Error('YouTube refused this key: API key not valid.'))
     const newKey = { ...CREDENTIALS, apiKey: 'AIza-new-key', updatedAt: new Date(NOW) }
     enter(newKey)
-    expect(await reads.entered(newKey)).toMatchObject({ credentials: newKey, video: { id: 'newestVid01' }, live: LIVE, error: 'YouTube refused this key: API key not valid.' })
+    expect(await reads.entered(newKey)).toMatchObject({ credentials: newKey, live: LIVE, error: 'YouTube refused this key: API key not valid.' })
     expect(uploads).toHaveBeenLastCalledWith('AIza-new-key', CREDENTIALS.uploadsPlaylistId, expect.any(AbortSignal))
 
     enter(OTHER_CHANNEL)
-    expect(await reads.entered(OTHER_CHANNEL)).toMatchObject({ credentials: OTHER_CHANNEL, video: undefined, live: null, scheduled: [] })
+    expect(await reads.entered(OTHER_CHANNEL)).toMatchObject({ credentials: OTHER_CHANNEL, live: null, scheduled: [] })
     expect(logged().at(-2)).toMatchObject({ msg: 'The YouTube channel is no longer live', videoId: LIVE.id })
   })
 
@@ -225,7 +224,7 @@ describe('reading YouTube', () => {
     await reads.entered(OTHER_CHANNEL)
     endOldRead(live())
     await vi.advanceTimersByTimeAsync(0)
-    expect(await reads.current()).toMatchObject({ credentials: OTHER_CHANNEL, video: null, live: null })
+    expect(await reads.current()).toMatchObject({ credentials: OTHER_CHANNEL, live: null })
 
     // A load that started before they were entered, which gives the older ones.
     load.mockResolvedValueOnce(CREDENTIALS)
@@ -247,7 +246,7 @@ describe('reading YouTube', () => {
     await reads.entered(CREDENTIALS)
     endLoad(null)
     await vi.advanceTimersByTimeAsync(0)
-    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, video: { id: 'newestVid01' } })
+    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, error: null })
 
     reads.stop()
     await reads.stopped()

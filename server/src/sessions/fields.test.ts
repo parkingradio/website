@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_MINUTES, NewSessionFields, SESSION_TYPES, SetFields, SetPosition, brokenSessionRule, sessionTitle } from './fields.js'
+import { MAX_MINUTES, MAX_VIDEO_OFFSET_MS, NewSessionFields, SESSION_TYPES, SetFields, SetPosition, brokenSessionRule, sessionTitle } from './fields.js'
 
 // The rules in sessions/fields.ts, which every session and set has to follow. The server answers with the first error.
 
@@ -314,6 +314,18 @@ describe('SetFields', () => {
     expect(parse({ otherPerformanceType: `${'x'.repeat(60)} ` }).otherPerformanceType).toHaveLength(60)
     for (const otherPerformanceType of ['x'.repeat(61), null, undefined]) {
       expect(setError(setFields({ otherPerformanceType }))).toBe('The other performance type must be text, up to 60 characters')
+    }
+  })
+
+  it("takes where the track starts in the video, in whole milliseconds, up to a day either way, which can be left out", () => {
+    expect(parse()).not.toHaveProperty('youtubeVideoOffsetMs')
+    for (const youtubeVideoOffsetMs of [0, 4500, -4500, MAX_VIDEO_OFFSET_MS, -MAX_VIDEO_OFFSET_MS]) {
+      expect(parse({ youtubeVideoOffsetMs })).toMatchObject({ youtubeVideoOffsetMs })
+    }
+    for (const youtubeVideoOffsetMs of [MAX_VIDEO_OFFSET_MS + 1, -MAX_VIDEO_OFFSET_MS - 1, 4.5, '4500', null]) {
+      expect(setError(setFields({ youtubeVideoOffsetMs })), String(youtubeVideoOffsetMs)).toBe(
+        'The video offset must be a whole number of milliseconds, from -86400000 to 86400000',
+      )
     }
   })
 

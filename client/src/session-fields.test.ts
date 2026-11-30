@@ -52,6 +52,7 @@ function studioSet(fields: Partial<StudioSet>): StudioSet {
     genres: [],
     soundcloudTrack: null,
     youtubeVideo: null,
+    youtubeVideoOffsetMs: 0,
     application: null,
     ...TRACKED,
     ...fields,
@@ -429,9 +430,28 @@ describe('checkSet', () => {
         genres: ['ambient', 'techno'],
         soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
         youtubeVideo: null,
+        youtubeVideoOffsetMs: 0,
         application: 'application-1',
       },
     })
+  })
+
+  it('takes where the track starts in the video in seconds, with up to 3 decimals, after a comma or a point, up to a day either way', () => {
+    const offset = (videoOffset: string) => checkSet({ ...FORM, videoOffset })
+    for (const [typed, ms] of [['', 0], [' 4,5 ', 4500], ['-4.5', -4500], ['-0', 0], ['12', 12000], ['0,001', 1], ['-86400', -86_400_000]] as const) {
+      expect(offset(typed).fields, typed).toMatchObject({ youtubeVideoOffsetMs: ms })
+    }
+    for (const typed of ['4,5 s', '4,5678', '+4', '86400,001', '-', ',5', '4.']) {
+      expect(offset(typed).errors, typed).toEqual({
+        videoOffset: 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.',
+      })
+    }
+  })
+
+  it("shows where the set's track starts in its video in seconds, with a comma, or nothing for 0", () => {
+    expect(setFormValues(studioSet({ youtubeVideoOffsetMs: -4500 })).videoOffset).toBe('-4,5')
+    expect(setFormValues(studioSet({ youtubeVideoOffsetMs: 1 })).videoOffset).toBe('0,001')
+    expect(setFormValues(studioSet({ youtubeVideoOffsetMs: 0 })).videoOffset).toBe('')
   })
 
   it('takes a duration from a minute, or none while it is not known', () => {
@@ -496,6 +516,7 @@ describe("a new session's listed sets", () => {
       genres: [],
       soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
       youtubeVideo: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      videoOffset: '',
       application: { id: 'application-1', receivedAt: '2026-10-01T12:00:00-04:00' },
     })
   })

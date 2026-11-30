@@ -28,8 +28,10 @@ const READ_NEW_TRACKS_MS = 8 * 1000
 
 const SkipReason = z.enum(SKIP_REASONS).meta({ id: 'RotationSkipReason' })
 
-// A set on the radio, as the public sees it: as its event gives it, with a few of its event's fields.
+// A set on the radio, as the public sees it: as its event gives it, with where its track starts in its video, and a few of
+// its event's fields.
 const OnAirSet = EventSet.extend({
+  youtubeVideoOffsetMs: SetBody.shape.youtubeVideoOffsetMs,
   session: Event.pick({ id: true, title: true, start: true, takeover: true }).meta({ description: "Its session's id, title, start and takeover, as its event gives them" }),
 }).meta({ id: 'OnAirSet' })
 type OnAirSet = z.infer<typeof OnAirSet>
@@ -105,7 +107,7 @@ const NOT_A_CANDIDATE = { ok: false as const, error: 'Not a set that can be adde
 
 function onAirSet({ set, session }: { set: StoredSet; session: StoredSession }): OnAirSet {
   // Its session is announced, so it has a start (see `sessions_announced` in db/schema.ts).
-  return { ...eventSet(set), session: { id: session.id, title: sessionTitle(session), start: session.startAt!.toISOString(), takeover: session.takeover } }
+  return { ...eventSet(set), youtubeVideoOffsetMs: set.youtubeVideoOffsetMs, session: { id: session.id, title: sessionTitle(session), start: session.startAt!.toISOString(), takeover: session.takeover } }
 }
 
 // The fields are listed one by one, so that a field added to sets doesn't end up here unless it's added.

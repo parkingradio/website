@@ -4,8 +4,7 @@ import { test, expect, adminMenu, logIn } from './fixtures.ts'
 // « En direct », with the stand-in for YouTube that the server uses (see "YouTube" in the README), whose lives the test
 // schedules, starts and ends, after entering credentials for it on the Configuration page. The credentials and the
 // stand-in's lives are the server's, which every test shares, so this only runs on desktop: the mobile project's would
-// run alongside it. Other tests don't depend on them, e.g. the home page's video, which the browser doesn't load anyway
-// (see `context` in fixtures.ts).
+// run alongside it. Other tests don't depend on them.
 
 type Video = { id: string; title: string }
 

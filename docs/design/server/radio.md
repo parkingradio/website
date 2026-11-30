@@ -117,7 +117,9 @@ What's on air, and what comes next.
 | `upcoming` | list of objects | The sets that come next, in order, each with `set`, `durationMs`, and `startsAt`, when it goes on air if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of `current` and of the sets before it in `upcoming`. Empty when the radio is off air. They can still change |
 
 A set, here, is a set of an event, as [`GET /api/events`](events.md#get-apievents) gives it, so never with a private
-link to its track, with `session`: its session's `id`, `title`, `start` and `takeover`, as its event gives them.
+link to its track, with `youtubeVideoOffsetMs`, where its track starts in its video (see
+[Links, in Sessions](sessions.md#links)), and `session`: its session's `id`, `title`, `start` and `takeover`, as its
+event gives them.
 
 Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
 

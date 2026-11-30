@@ -65,7 +65,19 @@ const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdat
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
 function newSet(sessionId: string, { performers: sent, ...set }: NewSet, position: number): StoredSet {
-  return { id: `set-${++nextId}`, createdAt: CREATED_AT, ...NEW, ...set, sessionId, position, ...performers(sent), application: null, ...application(set.applicationId) }
+  return {
+    id: `set-${++nextId}`,
+    createdAt: CREATED_AT,
+    ...NEW,
+    ...set,
+    // The database's default.
+    youtubeVideoOffsetMs: set.youtubeVideoOffsetMs ?? 0,
+    sessionId,
+    position,
+    ...performers(sent),
+    application: null,
+    ...application(set.applicationId),
+  }
 }
 
 const store: SessionsStore = {
@@ -1350,6 +1362,8 @@ describe('sessions routes', () => {
           genres: ['ambient'],
           soundcloudTrack: { id: '42', url: 'https://soundcloud.com/parkingdotradio/3tons' },
           youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+          // Left out, in sync with its track.
+          youtubeVideoOffsetMs: 0,
           application: null,
           createdAt: '2026-11-01T07:00:00-05:00',
           createdBy: 'admin@example.com',
@@ -1520,6 +1534,18 @@ describe('sessions routes', () => {
         expect(response.json().session.sets[0].soundcloudTrack).toEqual({ id: '42', url: 'https://soundcloud.com/parkingdotradio/3tons' })
       }
       expect(resolveTrack).not.toHaveBeenCalled()
+    })
+
+    it("changes where the set's track starts in its video, and keeps it when other fields change, its video included", async () => {
+      const app = await buildApp()
+      await sessionWithSet(app, { youtubeVideoOffsetMs: -4500 })
+      expect(rows[0].sets[0].youtubeVideoOffsetMs).toBe(-4500)
+
+      const response = await send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideoOffsetMs: 1200 })
+      expect(response.json().session.sets[0]).toMatchObject({ youtubeVideoOffsetMs: 1200 })
+      const changed = await send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideo: 'https://youtu.be/aBcDeFgHiJk', genres: [] })
+      expect(changed.json().session.sets[0]).toMatchObject({ youtubeVideo: { id: 'aBcDeFgHiJk' }, youtubeVideoOffsetMs: 1200 })
+      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideoOffsetMs: 0.5 })).statusCode).toBe(400)
     })
 
     it('resolves the track when it is sent, and changes the performers and the video when they are', async () => {

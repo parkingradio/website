@@ -9,8 +9,9 @@ page to page. The radio is called "en ondes" everywhere on the site.
 The player plays what's on air on the rotation of sets (see
 [The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the same position as every other listener: the sets
 of the rotation can't be played on their own, from their start. The radio can be paused and played again from the player
-or from the system's own controls (e.g. its media keys, or AirPods taken out and put back in), which show the artist:
-playing it again joins the radio where it's at by then, rather than where it was paused. When the set it plays ends, it
+or from the system's own controls (e.g. its media keys, or AirPods taken out and put back in), which show the artist,
+except while the radio is heard from the home page's video (see [Sound and picture](#sound-and-picture)): playing it
+again joins the radio where it's at by then, rather than where it was paused. When the set it plays ends, it
 goes on with the one on air by then. Pressing play doesn't wait for the server to say what's on air, since Safari only
 starts sound in answer to a click: it plays what the page last heard was on air, unless that has ended by the browser's
 clock, in which case it asks the server first.
@@ -22,6 +23,25 @@ picks up where the radio is at. If that keeps failing, or if the browser refuses
 
 When the radio is off air (see below for when it is), the bar doesn't show, and the navigation bar's button reads
 "hors ondes" and can't be clicked, unless a set is still playing.
+
+### Sound and picture
+
+The radio is heard from SoundCloud, or, while the home page shows the radio's picture, from the picture's own video (see
+[The radio's picture](home.md#the-radios-picture)), never both at once. The bar and the navigation bar's button play,
+pause and show the radio whichever it's heard from, and the volume is the video's too. Pausing or stopping the radio,
+from anywhere, turns the picture off. Leaving the home page has the radio heard from SoundCloud, and the picture comes
+back once the home page is shown again, unless the radio was paused meanwhile.
+
+Both join the radio where it's at by the clock. While the video is heard, SoundCloud's stream keeps playing, silent, so
+that its sound comes back at once when the video stops being heard, and it follows the video's sound, so that it picks
+up from the same point rather than jumping: it's put there once the video plays, which isn't heard, then again when it's
+more than 0.3 seconds away, at most every 5 seconds. Once heard again, it's only put back where the radio is if it's
+more than 2 seconds away. While the video is heard, the stream stopping working doesn't stop the radio: the player asks
+for it again once it's to be heard. The bar then shows the radio waiting for the network when the video does, rather
+than when SoundCloud's stream does.
+
+While the video is heard, the browser can give the system's controls to YouTube's player, which then shows the video's
+own title: pausing the video from them pauses the radio, as pausing it from YouTube's player does.
 
 ### Asking what's on air
 

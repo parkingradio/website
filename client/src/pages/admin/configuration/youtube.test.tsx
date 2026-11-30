@@ -39,7 +39,7 @@ describe('The YouTube channel', () => {
     mockFetch(NONE)
     render(<YouTubeCredentials />)
 
-    await waitFor(() => expect(screen.getByText("Aucun identifiant : la page d'accueil ne montre aucune vidéo, et aucun direct n'est détecté.")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Aucun identifiant : aucun direct n'est détecté.")).toBeInTheDocument())
     expect(channelId()).toHaveValue('')
     expect(apiKey()).not.toHaveAttribute('placeholder')
   })

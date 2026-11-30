@@ -4,20 +4,16 @@ import { pause } from '../core/pause.js'
 import type { YouTubeCredentials, YouTubeCredentialsStore } from './credentials.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
-// What the server reads from YouTube on its own: the video the site shows, and the channel's live and scheduled lives,
-// about every 30 seconds, through the credentials entered last, which it loads before each read, and right away when
-// they're entered (see "Reading YouTube" in docs/design/server/video.md). It keeps what it read in memory.
+// What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
+// the credentials entered last, which it loads before each read, and right away when they're entered (see "Reading
+// YouTube" in docs/design/server/video.md). It keeps what it read in memory.
 
 export const READ_INTERVAL_MS = 30 * 1000
 
-// The video shown, or null when there's none.
-export type ShownVideo = { id: string } | null
-
-// What was read through `credentials`: the video as last read successfully, undefined until a read succeeds, the live, null
-// when none is detected, the scheduled lives, the soonest first, and why the last read failed, if it did.
+// What was read through `credentials`: the live, null when none is detected, the scheduled lives, the soonest first, and
+// why the last read failed, if it did.
 export type VideoRead = {
   readonly credentials: YouTubeCredentials
-  readonly video: ShownVideo | undefined
   readonly live: Live | null
   readonly scheduled: readonly ScheduledLive[]
   readonly error: string | null
@@ -78,7 +74,7 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
   // key reads it, while with another channel, it starts over.
   function readThrough(credentials: YouTubeCredentials): Reader {
     const carried = reader?.credentials.channelId === credentials.channelId ? reader : null
-    reader = { credentials, video: carried?.video, live: carried?.live ?? null, scheduled: carried?.scheduled ?? [], error: null, reading: null, read: false }
+    reader = { credentials, live: carried?.live ?? null, scheduled: carried?.scheduled ?? [], error: null, reading: null, read: false }
     report()
     return reader
   }
@@ -87,9 +83,9 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
   function read(through: Reader): Promise<void> {
     through.reading ??= (async () => {
       try {
-        const { newest, lives, scheduled } = await youtube.uploads(through.credentials.apiKey, through.credentials.uploadsPlaylistId, stopping.signal)
+        const { lives, scheduled } = await youtube.uploads(through.credentials.apiKey, through.credentials.uploadsPlaylistId, stopping.signal)
         scheduled.sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
-        Object.assign(through, { video: newest === null ? null : { id: newest }, live: latest(lives), scheduled, error: null })
+        Object.assign(through, { live: latest(lives), scheduled, error: null })
       } catch (error) {
         if (stopping.signal.aborted) return
         // YouTube's own errors never have the key (see youtube.ts).

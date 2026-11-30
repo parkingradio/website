@@ -4,8 +4,7 @@ At `/admin/configuration`: the settings that change what the site does. From top
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.
-- "Connexion YouTube": the YouTube channel the server reads the site's video and lives from, and the key it reads it
-  with.
+- "Connexion YouTube": the YouTube channel the server reads the lives from, and the key it reads it with.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
 - "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
   read from.
@@ -36,12 +35,12 @@ check mark next to it once it went through, until the credentials are changed ag
 
 ## Connexion YouTube
 
-The YouTube channel the server reads the site's video and lives from, and the API key it reads it with (see
+The YouTube channel the server reads the lives from, and the API key it reads it with (see
 [The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says that the channel's id is found in the
 advanced settings of its YouTube account, linking to them (`https://www.youtube.com/account_advanced`), and the key in
 the credentials of a Google Cloud project, linking to them (`https://console.cloud.google.com/apis/credentials`),
-restricted to the YouTube Data API v3. It shows which admin last changed them, and when, or, until they're entered, that
-the home page shows no video, and that no live is detected. When the last read of YouTube failed, it says why.
+restricted to the YouTube Data API v3. It shows which admin last changed them, and when, or, until they're entered,
+that no live is detected. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
 one, and the key, whose field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier"

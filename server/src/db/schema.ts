@@ -8,7 +8,7 @@ import { FEED_KINDS } from '../calendar/fields.js'
 import type { FeedKind } from '../calendar/fields.js'
 import type { PhotoFolder } from '../artists/keys.js'
 import type { Country, GenreId, LinkSiteId } from '../artists/profile.js'
-import { SESSION_TYPES, STATUSES } from '../sessions/fields.js'
+import { MAX_VIDEO_OFFSET_MS, SESSION_TYPES, STATUSES } from '../sessions/fields.js'
 import type { SessionType, Status } from '../sessions/fields.js'
 import { TRACK_STATES } from '../radio/track-states.js'
 import type { TrackState } from '../radio/track-states.js'
@@ -66,8 +66,8 @@ export const soundcloudCredentials = pgTable(
   (table) => [check('soundcloud_credentials_single_row', sql`${table.id} = 1`)],
 )
 
-// The YouTube channel the server reads the site's video from, and the API key it reads it with, as entered on the admin
-// pages. There is only ever one row, and none until they've been entered.
+// The YouTube channel the server reads the lives from, and the API key it reads it with, as entered on the admin pages.
+// There is only ever one row, and none until they've been entered.
 export const youtubeCredentials = pgTable(
   'youtube_credentials',
   {
@@ -310,6 +310,8 @@ export const sets = pgTable(
     soundcloudTrackId: text('soundcloud_track_id'),
     soundcloudTrackUrl: text('soundcloud_track_url'),
     youtubeVideoId: text('youtube_video_id'),
+    // Where the set's track starts in its video, in milliseconds, 0 when they're in sync (see SET_FIELDS).
+    youtubeVideoOffsetMs: integer('youtube_video_offset_ms').notNull().default(0),
     // The application the set comes from, which is one of its performers', as the server checks, under the sessions' lock
     // (see sessions/store.ts). Deleting the application takes it from the set, which stays.
     applicationId: uuid('application_id').references(() => applications.id, { onDelete: 'set null' }),
@@ -331,6 +333,7 @@ export const sets = pgTable(
     check('sets_position', sql`${table.position} >= 0`),
     check('sets_duration', sql`${table.durationMinutes} >= 1`),
     check('sets_soundcloud_track', sql`(${table.soundcloudTrackId} is null) = (${table.soundcloudTrackUrl} is null)`),
+    check('sets_youtube_video_offset', sql`abs(${table.youtubeVideoOffsetMs}) <= ${sql.raw(String(MAX_VIDEO_OFFSET_MS))}`),
     check('sets_status', oneOf(table.status, STATUSES)),
   ],
 )
