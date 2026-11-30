@@ -84,12 +84,13 @@ async function stubTurnstile(context: BrowserContext) {
   )
 }
 
-// Stands in for YouTube's IFrame Player API, which the home page plays the radio's picture through (see
-// client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an element
-// of class `youtube-stand-in`, whose attributes say what it was asked to show: its `data-video`, `data-time`, the
-// position it was asked to be at, `data-state` and `data-volume`. `window.youtubeStandIn` reports to the page what YouTube
-// would: that the last player's video `plays()`, with its sound, or that it's `paused()`. The client's tests have their
-// own, in client/src/video/test-youtube.ts.
+// Stands in for YouTube's IFrame Player API, which the site plays the radio's picture through (see
+// client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an iframe
+// of class `youtube-stand-in`, as YouTube's is, whose attributes say what it was asked to show: its `data-video`,
+// `data-time`, the position it was asked to be at, `data-state` and `data-volume`, and `data-loads`, how many times it
+// loaded, which it does again whenever it's taken out of the page and put back. `window.youtubeStandIn` reports to the page
+// what YouTube would: that the last player's video `plays()`, with its sound, or that it's `paused()`. The client's tests
+// have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
   await context.route('https://www.youtube.com/iframe_api', (route) =>
     route.fulfill({
@@ -98,9 +99,14 @@ async function stubYouTube(context: BrowserContext) {
         const players = []
         class Player {
           constructor(element, options) {
-            Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100 })
-            this.element = document.createElement('div')
+            Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100, loads: 0 })
+            this.element = document.createElement('iframe')
             this.element.className = 'youtube-stand-in'
+            this.element.srcdoc = '<body style="margin: 0; background: #333"></body>'
+            this.element.addEventListener('load', () => {
+              this.loads += 1
+              this.element.dataset.loads = String(this.loads)
+            })
             this.element.dataset.host = options.host
             this.element.dataset.playerVars = JSON.stringify(options.playerVars)
             element.replaceWith(this.element)
@@ -137,6 +143,23 @@ async function stubYouTube(context: BrowserContext) {
       })()`,
     }),
   )
+}
+
+// A link of the navigation bar. Not the logo, which links to the home page too, under the same name. On phones, the
+// links are hidden while the drawer is closed, but they're still the bar's: clicking one still waits for it to show.
+export function navLink(page: Page, name: string) {
+  return page.locator('#nav-links').getByRole('link', { name, exact: true, includeHidden: true })
+}
+
+// The button that opens and closes the drawer, on narrow screens.
+export function menuButton(page: Page) {
+  return page.getByRole('button', { name: 'menu' })
+}
+
+// Clicks a link of the navigation bar, opening the drawer first if there's one.
+export async function follow(page: Page, hasDrawer: boolean, link: string) {
+  if (hasDrawer) await menuButton(page).click()
+  await navLink(page, link).click()
 }
 
 // Whether a request is the player's asking what's on air.

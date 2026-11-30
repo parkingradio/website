@@ -61,9 +61,9 @@ export type PlayerState = {
   // Whether what's playing is waiting for its sound to arrive.
   loading: boolean
   volume: Volume
-  // Whether the radio's picture is on, which it only is while the radio plays, or is about to, also while no page shows
-  // it, until one does again, and whether the radio is heard from it rather than from its stream, which then plays
-  // silently (see "Sound and picture" in docs/design/client/player.md).
+  // Whether the radio's picture is on, which it only is while the radio plays, or is about to, and whether the radio is
+  // heard from it rather than from its stream, which then plays silently (see "Sound and picture" in
+  // docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
 }
@@ -108,7 +108,7 @@ export class RadioPlayer {
   // they show.
   private readonly mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
   private mediaSessionArtist: string | null = null
-  // The radio's picture, while a page shows it (see `attachPicture`), and whether the stream waits for its sound, or for
+  // The radio's picture, once it's attached (see `attachPicture`), and whether the stream waits for its sound, or for
   // the server to say what's on air next, which is what's loading while the radio is heard from it (see `streamWaits`).
   private pictureSource: PictureSource | null = null
   private streamWaiting = false
@@ -189,7 +189,7 @@ export class RadioPlayer {
     this.update({ playing: null, loading: false })
     this.audio.pause()
     // The picture is only on while the radio plays, or is about to.
-    this.pictureOff()
+    this.hidePicture()
   }
 
   setLevel = (level: number) => this.setVolume({ level, muted: false })
@@ -197,20 +197,13 @@ export class RadioPlayer {
   toggleMute = () => this.setVolume(toggledMute(this.state.volume))
 
   /**
-   * Shows the radio's picture through `source`, a YouTube player a page shows, until the returned handle's `detach` is
-   * called, e.g. when the page goes away: the radio is then heard from its stream, and the picture stays on, to be shown
-   * by the next source attached, if the radio still plays by then. The source tells the player what happens to the
-   * picture through the handle (see "Sound and picture" in docs/design/client/player.md). Only one source is attached at
-   * a time: a page attaches its own once the one before it was detached.
+   * Shows the radio's picture through `source`, the YouTube player that every page shares, until the returned handle's
+   * `detach` is called, e.g. when the site goes away, which turns it off. The source tells the player what happens to the
+   * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source
     const attached = () => this.pictureSource === source
-    // Once the page has connected the source to what it shows.
-    queueMicrotask(() => {
-      const { picture, playing } = this.state
-      if (attached() && picture && playing && !this.ended) source.show(playing, this.state.volume)
-    })
     return {
       heard: (heard) => {
         if (!attached() || !this.state.picture || heard === this.state.pictureHeard) return
@@ -226,15 +219,13 @@ export class RadioPlayer {
       },
       detach: () => {
         if (!attached()) return
-        // Its video stops before the stream is heard again.
-        source.hide()
+        this.hidePicture()
         this.pictureSource = null
-        if (this.state.pictureHeard) this.pictureNotHeard()
       },
     }
   }
 
-  /** Turns the radio's picture on, playing the radio if it's stopped, while a page shows it. */
+  /** Turns the radio's picture on, playing the radio if it's stopped. */
   showPicture = () => {
     if (!this.pictureSource || this.state.picture) return
     if (!this.state.playing && !this.state.loading) this.play()
@@ -288,8 +279,8 @@ export class RadioPlayer {
     if (Math.abs(this.audio.currentTime - position) > STREAM_DRIFT_S) this.audio.currentTime = position
   }
 
-  // Turns the picture off, which stops its video at once, so that the stream can be heard right away.
-  private pictureOff() {
+  /** Turns the radio's picture off, which stops its video at once, so that the stream can be heard right away. */
+  hidePicture = () => {
     if (!this.state.picture) return
     this.pictureSource?.hide()
     const heard = this.state.pictureHeard
@@ -475,7 +466,7 @@ export class RadioPlayer {
     this.ended = null
     this.stopPlaying()
     this.update({ playing: null, loading: false })
-    this.pictureOff()
+    this.hidePicture()
   }
 
   private stopPlaying() {

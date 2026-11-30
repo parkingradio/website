@@ -2,7 +2,8 @@ import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
 // Dragging the items of the admin pages' lists by their handles (see "Reordering" in
-// docs/design/client/admin/layout.md), with the mouse, or with a finger on touch screens.
+// docs/design/client/admin/layout.md), and the floating picture by its bar, with the mouse, or with a finger on touch
+// screens.
 
 type Point = { x: number; y: number }
 
@@ -40,14 +41,7 @@ export async function drag(page: Page, handle: Locator, target: Locator, { touch
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
   }
   if (touch) return withFinger(page, dragWith)
-  await dragWith({
-    down: async ({ x, y }) => {
-      await page.mouse.move(x, y)
-      await page.mouse.down()
-    },
-    move: ({ x, y }) => page.mouse.move(x, y),
-    up: () => page.mouse.up(),
-  })
+  await dragWith(mouse(page))
 }
 
 // Picks up the item whose handle is `handle` with the keyboard, and returns what the page announces, after the handle's
@@ -74,6 +68,20 @@ export async function moveWithKeyboard(page: Page, handle: Locator, by: number) 
   await page.keyboard.press('Space')
 }
 
+// Drags what's at `from` by `by`, in one move, with a finger when `touch`, or else with the mouse, and waits for the page
+// to follow it.
+export async function dragBy(page: Page, from: Point, by: Point, { touch }: { touch: boolean }) {
+  const to = { x: from.x + by.x, y: from.y + by.y }
+  const dragWith = async (pointer: Pointer) => {
+    await pointer.down(from)
+    await pointer.move(to)
+    await nextFrames(page)
+    await pointer.up()
+  }
+  if (touch) return withFinger(page, dragWith)
+  await dragWith(mouse(page))
+}
+
 // Moves a finger from `from` to `to`, e.g. to scroll the page, and waits for the page to stop scrolling.
 export async function swipe(page: Page, from: Point, to: Point) {
   await withFinger(page, async (finger) => {
@@ -83,6 +91,18 @@ export async function swipe(page: Page, from: Point, to: Point) {
   })
   const scrolled = () => page.evaluate(() => window.scrollY)
   for (let last = NaN, now = await scrolled(); now !== last; last = now, now = await scrolled()) await nextFrames(page)
+}
+
+// The mouse, as what drags.
+function mouse(page: Page): Pointer {
+  return {
+    down: async ({ x, y }) => {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+    },
+    move: ({ x, y }) => page.mouse.move(x, y),
+    up: () => page.mouse.up(),
+  }
 }
 
 // Puts a finger on the page for `use`. Playwright can only tap, but Chrome's DevTools protocol can move a finger, and

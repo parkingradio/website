@@ -24,14 +24,6 @@ let handle: { [Event in keyof PictureHandle]: Mock<PictureHandle[Event]> }
 let picture: YouTubePicture
 let disconnect: (() => void) | undefined
 
-// Stands in for IntersectionObserver, which jsdom doesn't have: `onScreen` says how much of the player is on screen, and
-// `observedWith` is what the observer was made with.
-let observed: ((ratio: number) => void) | null = null
-let observedWith: IntersectionObserverInit | undefined
-function onScreen(ratio: number) {
-  act(() => observed!(ratio))
-}
-
 // Has the tab hidden, or shown again.
 function hidden(hide: boolean) {
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(hide)
@@ -51,10 +43,8 @@ function connect(loadApi: () => Promise<YouTubeApi>) {
   handle = { heard: vi.fn(), loading: vi.fn(), paused: vi.fn(), detach: vi.fn() }
   picture = new YouTubePicture(loadApi)
   const frame = document.createElement('div')
-  const box = document.createElement('div')
-  box.append(frame)
-  document.body.append(box)
-  disconnect = picture.connect(frame, box, handle)
+  document.body.append(frame)
+  disconnect = picture.connect(frame, handle)
 }
 
 // Shows `onAir`, once the player is ready.
@@ -73,17 +63,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   vi.setSystemTime(NOW)
   FakePlayer.players = []
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: (entries: { intersectionRatio: number }[]) => void, options?: IntersectionObserverInit) {
-        observed = (intersectionRatio) => callback([{ intersectionRatio }])
-        observedWith = options
-      }
-      observe() {}
-      disconnect() {}
-    },
-  )
   connect(async () => fakeYouTube)
 })
 
@@ -268,7 +247,6 @@ describe('the radio’s picture', () => {
       await refused(() => player().blocked())
       // Showing the tab again doesn't start it, since the browser would refuse again.
       hidden(false)
-      onScreen(1)
       expect(player().calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
 
       await later(5000)
@@ -305,35 +283,6 @@ describe('the radio’s picture', () => {
     })
   })
 
-  it('waits while less than half of the player is on screen, and plays once more than half of it is', async () => {
-    onScreen(0.5)
-    await show(aurore(750))
-    expect(player().calls).toEqual(['cue aurore-vid1 at 754.5'])
-    expect(picture.getView()).toEqual({ player: true, waiting: true })
-
-    await later(1000)
-    onScreen(0.55)
-    expect(player().calls.at(-1)).toBe('load aurore-vid1 at 755.5')
-    player().plays()
-
-    // Once it plays, it goes on.
-    onScreen(0)
-    expect(player().calls.at(-1)).toBe('load aurore-vid1 at 755.5')
-    expect(handle.heard).toHaveBeenLastCalledWith(true)
-  })
-
-  it('only counts the player as on screen where it isn’t under the navigation bar or the player’s bar', async () => {
-    document.documentElement.style.setProperty('--navbar-height', '55px')
-    document.documentElement.style.setProperty('--player-height', '78px')
-    try {
-      connect(async () => fakeYouTube)
-      expect(observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
-    } finally {
-      document.documentElement.style.removeProperty('--navbar-height')
-      document.documentElement.style.removeProperty('--player-height')
-    }
-  })
-
   it('stops while the tab is hidden, ignoring the pauses of the browser, and plays again once it is shown', async () => {
     await playing(aurore(750))
     hidden(true)
@@ -350,6 +299,14 @@ describe('the radio’s picture', () => {
     expect(player().calls.at(-1)).toBe('load aurore-vid1 at 756.5')
     player().plays()
     expect(handle.heard).toHaveBeenLastCalledWith(true)
+  })
+
+  it('loads YouTube’s API only once it’s asked to ahead of time, or once it’s shown', async () => {
+    const loadApi = vi.fn(async () => fakeYouTube)
+    connect(loadApi)
+    expect(loadApi).not.toHaveBeenCalled()
+    picture.preload()
+    expect(loadApi).toHaveBeenCalledOnce()
   })
 
   it('destroys the player once it’s hidden, and says nothing of it afterwards', async () => {

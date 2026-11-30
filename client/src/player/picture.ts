@@ -1,10 +1,10 @@
 import type { OnAir } from './radio'
 import type { Volume } from './volume'
 
-// The radio's picture: a YouTube player that a page shows, the home page's for now, through which the radio is heard
-// with its picture, from its own video, while it's on (see "Sound and picture" in docs/design/client/player.md). The
-// player decides when it's on, and what it shows; the source plays it, and says what happens to it through the handle
-// it's given (see `attachPicture` in radio-player.ts).
+// The radio's picture: a YouTube player that every page shares, through which the radio is heard with its picture, from
+// its own video, while it's on (see "Sound and picture" in docs/design/client/player.md). The player decides when it's
+// on, and what it shows; the source plays it, and says what happens to it through the handle it's given (see
+// `attachPicture` in radio-player.ts).
 export type PictureSource = {
   // Shows `onAir`'s video, from where the radio is, with its sound at `volume`, or follows what changed of it, e.g.
   // another set, or the same set with another video or offset.
@@ -25,7 +25,6 @@ export type PictureHandle = {
   loading(loading: boolean): void
   // The video was paused otherwise than by the page, e.g. by a click on YouTube's player, which stops the radio.
   paused(): void
-  // The page no longer shows the picture: the radio is heard from its stream, and the picture stays on, if it was,
-  // until a page shows it again.
+  // The picture is no longer shown, e.g. once the site goes away: it's off, and the radio is heard from its stream.
   detach(): void
 }

@@ -727,10 +727,18 @@ describe("the radio's picture", () => {
   const MAX_STREAM_RETRIES = 2
   // The cover, which turns the picture on while it's off.
   const showPicture = () => fireEvent.click(screen.getByRole('button', { name: "voir l'image" }))
-  // Goes to another page, which no longer shows the picture.
-  async function leaveHome() {
-    fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
-    await waitFor(() => expect(player().destroyed).toBe(true))
+  // Goes to another page, or back to the home page.
+  const leaveHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
+  const goHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+  // The floating picture, if it shows, and what holds YouTube's player, which has the class `docked` while it's in the
+  // home page's box.
+  const floating = () => screen.queryByRole('region', { name: 'image de la radio' })
+  const shownPicture = () => document.querySelector('.picture')!
+  // Turns the picture off with the floating picture's « × », from another page.
+  function turnOff() {
+    leaveHome()
+    fireEvent.click(within(floating()!).getByRole('button', { name: "masquer l'image" }))
+    expect(player().destroyed).toBe(true)
   }
   // The bar's button, which pauses the radio while it plays.
   const playButton = () => within(screen.getByRole('region', { name: 'lecteur' })).getAllByRole('button')[0]
@@ -785,9 +793,13 @@ describe("the radio's picture", () => {
     expect(player().volume).toBe(100)
     expect(playButton()).toHaveAccessibleName('pause')
 
-    await leaveHome()
+    // It's turned off from the floating picture, and the radio goes on from its stream.
+    turnOff()
     expect(silent()).toBe(false)
     expect(playButton()).toHaveAccessibleName('pause')
+    expect(floating()).not.toBeInTheDocument()
+    goHome()
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
   })
 
   it('is turned off when the radio is paused, from anywhere', async () => {
@@ -813,7 +825,7 @@ describe("the radio's picture", () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0.3' } })
     expect(player().volume).toBe(30)
     expect(silent()).toBe(true)
-    await leaveHome()
+    turnOff()
     expect(audio()!.volume).toBe(0.3)
     expect(audio()!.muted).toBe(false)
   })
@@ -823,7 +835,7 @@ describe("the radio's picture", () => {
     await heard()
     expect(audio()!.volume).toBe(0)
     expect(audio()!.muted).toBe(false)
-    await leaveHome()
+    turnOff()
     expect(audio()!.volume).toBe(1)
     cleanup()
 
@@ -834,7 +846,7 @@ describe("the radio's picture", () => {
     await home()
     await heard()
     expect(audio()!.muted).toBe(true)
-    await leaveHome()
+    turnOff()
     expect(audio()!.muted).toBe(false)
   })
 
@@ -863,7 +875,7 @@ describe("the radio's picture", () => {
     expect(playButton()).toHaveAccessibleName('pause')
 
     mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
-    await leaveHome()
+    turnOff()
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     expect(silent()).toBe(false)
     expect(playButton()).toHaveAccessibleName('pause')
@@ -906,7 +918,7 @@ describe("the radio's picture", () => {
     expect(bar()).not.toHaveClass('loading')
 
     // Once the picture is off, the stream waiting shows.
-    await leaveHome()
+    turnOff()
     expect(bar()).toHaveClass('loading')
     fire('playing')
     expect(bar()).not.toHaveClass('loading')
@@ -973,65 +985,216 @@ describe("the radio's picture", () => {
     await waitFor(() => expect(player()?.calls.at(-1)).toMatch(/^load cyan-video1 at /))
   })
 
-  it('comes back once the home page is shown again while the radio still plays, where the radio is, but not once it’s paused', async () => {
+  it('goes on from page to page in the same player, floating away from the home page, and back in its box once home', async () => {
     await home()
     await heard()
-    await leaveHome()
-    expect(playButton()).toHaveAccessibleName('pause')
+    expect(shownPicture()).toHaveClass('docked')
+    expect(floating()).not.toBeInTheDocument()
 
-    // Back home, it plays again, by itself, from where the radio is.
-    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
-    await waitFor(() => expect(FakePlayer.players).toHaveLength(2))
-    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load aurore-vid1 at /))
-    const [, at] = /^load aurore-vid1 at ([\d.]+)$/.exec(player().calls.at(-1)!)!
-    // A minute in, plus 4.5 seconds.
-    expect(Number(at)).toBeGreaterThanOrEqual(64.5)
-    expect(Number(at)).toBeLessThan(70)
-    expect(screen.queryByRole('button', { name: "voir l'image" })).not.toBeInTheDocument()
-    expect(silent()).toBe(false)
-    player().plays()
+    leaveHome()
+    expect(floating()).toBe(shownPicture())
+    expect(within(floating()!).getByRole('button', { name: "masquer l'image" })).toBeInTheDocument()
+    expect(player().destroyed).toBe(false)
+    expect(player().calls).toHaveLength(1)
     expect(silent()).toBe(true)
 
-    // Paused meanwhile, it stays off.
-    await leaveHome()
-    fireEvent.click(playButton())
-    fireEvent.click(playButton())
-    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
-    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(FakePlayer.players).toHaveLength(2)
+    goHome()
+    expect(shownPicture()).toHaveClass('docked')
+    expect(floating()).not.toBeInTheDocument()
+    // The box doesn't show its cover under it.
+    expect(document.querySelector('.youtube-player .youtube-cover')).not.toBeInTheDocument()
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toHaveLength(1)
+    expect(silent()).toBe(true)
   })
 
-  it('shows the set on air once the home page is shown again, though another one went on air meanwhile', async () => {
+  it('never floats while the picture is off', async () => {
+    await home()
+    await startRadio()
+    leaveHome()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(floating()).not.toBeInTheDocument()
+    expect(shownPicture()).not.toBeVisible()
+
+    // Nor once it's turned off by pausing the radio.
+    goHome()
+    await heard()
+    leaveHome()
+    expect(floating()).toBeInTheDocument()
+    fireEvent.click(playButton())
+    expect(floating()).not.toBeInTheDocument()
+  })
+
+  describe('on the home page', () => {
+    // Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
+    // `observedWith` is what the observer was made with.
+    let visible: (ratio: number) => void
+    let observedWith: IntersectionObserverInit | undefined
+    beforeEach(() => {
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: { intersectionRatio: number }[]) => void, options?: IntersectionObserverInit) {
+            visible = (intersectionRatio) => act(() => callback([{ intersectionRatio }]))
+            observedWith = options
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+    })
+
+    it('floats while less than half of the box is on screen, and goes back in it once more than half of it is', async () => {
+      await home()
+      await heard()
+      visible(0.5)
+      expect(floating()).toBe(shownPicture())
+      // The box shows the set's cover meanwhile.
+      expect(document.querySelector('.youtube-player .youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg')
+      visible(0.55)
+      expect(floating()).not.toBeInTheDocument()
+      expect(shownPicture()).toHaveClass('docked')
+      expect(FakePlayer.players).toHaveLength(1)
+      expect(player().calls).toHaveLength(1)
+    })
+
+    it('only counts the box as on screen where it isn’t under the navigation bar or the player’s bar', async () => {
+      document.documentElement.style.setProperty('--navbar-cover', '55px')
+      document.documentElement.style.setProperty('--player-height', '78px')
+      try {
+        await home()
+        expect(observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
+      } finally {
+        document.documentElement.style.removeProperty('--navbar-cover')
+        document.documentElement.style.removeProperty('--player-height')
+      }
+    })
+
+    it('goes back in the box at once on coming back from a page that was scrolled, once the page opens at its top', async () => {
+      // The box is 100 px down the page, and 400 px high, and the page is scrolled `scrolled` px down.
+      let scrolled = 0
+      vi.mocked(window.scrollTo).mockImplementation(() => {
+        scrolled = 0
+      })
+      const getBoundingClientRect = HTMLElement.prototype.getBoundingClientRect
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (!this.classList.contains('youtube-player')) return getBoundingClientRect.call(this)
+        return DOMRect.fromRect({ x: 0, y: 100 - scrolled, width: 700, height: 400 })
+      })
+      await home()
+      await heard()
+      leaveHome()
+      scrolled = 3000
+
+      goHome()
+      expect(scrolled).toBe(0)
+      expect(shownPicture()).toHaveClass('docked')
+      expect(floating()).not.toBeInTheDocument()
+    })
+  })
+
+  it('cuts to the next set’s video while it floats, without ceasing to float meanwhile', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
     await heard()
-    await leaveHome()
+    leaveHome()
+    const changes = new MutationObserver(() => {})
+    changes.observe(shownPicture(), { attributes: true, attributeFilter: ['hidden', 'class'] })
 
     mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-    expect(FakePlayer.players).toHaveLength(1)
-
-    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
-    await waitFor(() => expect(FakePlayer.players).toHaveLength(2))
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+    // Still loading it, after more than the 4 seconds it has to start in.
+    await act(() => vi.advanceTimersByTimeAsync(5 * 1000))
+    player().plays()
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(floating()).toBeInTheDocument()
+    expect(changes.takeRecords()).toEqual([])
   })
 
-  it('is off once the home page is shown again, when the radio went off air meanwhile', async () => {
+  it('doesn’t float while the set’s cover would show in place of YouTube’s player, e.g. once the video has ended, until the next set’s video', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await home()
     await heard()
-    await leaveHome()
+    leaveHome()
+    player().report(PlayerState.ENDED)
+    expect(floating()).not.toBeInTheDocument()
+    expect(silent()).toBe(false)
+
+    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
+    expect(floating()).toBeInTheDocument()
+  })
+
+  it('stops floating once the radio goes off air', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    await heard()
+    leaveHome()
 
     mockFetch({ [SETS_URL]: OFF_AIR })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument())
+    expect(floating()).not.toBeInTheDocument()
+    expect(player().destroyed).toBe(true)
+  })
 
-    fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
-    await waitFor(() => expect(document.querySelector('.youtube-offline')).toHaveTextContent('hors ondes'))
-    await act(() => vi.advanceTimersByTimeAsync(0))
+  it('floats on the admin pages too', async () => {
+    function ToAdmin() {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate('/admin')}>admin</button>
+    }
+    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED), '/api/admin/me': UNAUTHORIZED })
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+        <ToAdmin />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: "voir l'image" })
+    await heard()
+    fireEvent.click(screen.getByRole('button', { name: 'admin' }))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(floating()).toBeInTheDocument()
     expect(FakePlayer.players).toHaveLength(1)
+  })
+
+  it('is dragged by its bar anywhere in the room the screen leaves it, which the browser remembers', async () => {
+    // The room is 1000 px by 500 px, from (8, 63), and the picture is 356 px by 228 px, at the bottom right of it.
+    const room = { x: 8, y: 63, width: 1000, height: 500 }
+    const getBoundingClientRect = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('picture-room')) return DOMRect.fromRect(room)
+      if (this.classList.contains('floating')) return DOMRect.fromRect({ x: 8 + 644, y: 63 + 272, width: 356, height: 228 })
+      return getBoundingClientRect.call(this)
+    })
+    await home()
+    await heard()
+    leaveHome()
+    const bar = floating()!.querySelector('.picture-bar')!
+    expect(floating()).toHaveStyle({ '--x': '1', '--y': '1' })
+
+    // Half way left, and all the way up, though it's dragged further.
+    fireEvent.pointerDown(bar, { pointerId: 1, button: 0, clientX: 900, clientY: 350 })
+    expect(floating()).toHaveClass('dragging')
+    fireEvent.pointerMove(bar, { pointerId: 1, clientX: 900 - 322, clientY: 350 - 1000 })
+    expect(floating()).toHaveStyle({ '--x': '0.5', '--y': '0' })
+    fireEvent.pointerUp(bar, { pointerId: 1 })
+    expect(floating()).not.toHaveClass('dragging')
+    expect(JSON.parse(localStorage.getItem('parking-picture-position')!)).toEqual({ x: 0.5, y: 0 })
+
+    // The « × » doesn't drag it.
+    fireEvent.pointerDown(within(floating()!).getByRole('button', { name: "masquer l'image" }), { pointerId: 2, button: 0, clientX: 0, clientY: 0 })
+    expect(floating()).not.toHaveClass('dragging')
+  })
+
+  it('floats where the browser remembers it was put, or at the bottom right', async () => {
+    localStorage.setItem('parking-picture-position', JSON.stringify({ x: 0.25, y: 0.75 }))
+    await home()
+    await heard()
+    leaveHome()
+    expect(floating()).toHaveStyle({ '--x': '0.25', '--y': '0.75' })
   })
 
   it('has the silent stream follow the video’s sound, so that it picks up from the same point once it’s heard again', async () => {
@@ -1089,9 +1252,9 @@ describe("the radio's picture", () => {
     seeked()
     expect(audio()!.playbackRate).toBe(1)
 
-    // It's only heard again once the page goes away, from where it is.
+    // It's only heard again once the picture is off, from where it is.
     seekedTo = null
-    await leaveHome()
+    turnOff()
     expect(silent()).toBe(false)
     expect(seekedTo).toBeNull()
     expect(audio()!.playbackRate).toBe(1)

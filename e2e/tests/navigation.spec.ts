@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.ts'
+import { test, expect, follow, menuButton, navLink } from './fixtures.ts'
 import type { Locator, Page } from '@playwright/test'
 
 // The site's navigation: the bar at the top of every page, which phones get as a drawer, and unknown URLs.
@@ -15,23 +15,6 @@ const PAGES: { link: string; path: string; content: (page: Page) => Locator }[] 
   { link: 'contribuer', path: '/contribuer', content: (page) => page.getByTitle('Parking Radio Contribuer') },
   { link: 'parking.radio', path: '/', content: (page) => page.getByTitle('Parking Radio Discord') },
 ]
-
-// A link of the navigation bar. Not the logo, which links to the home page too, under the same name. On phones, the
-// links are hidden while the drawer is closed, but they're still the bar's: clicking one still waits for it to show.
-function navLink(page: Page, name: string) {
-  return page.locator('#nav-links').getByRole('link', { name, exact: true, includeHidden: true })
-}
-
-// The button that opens and closes the drawer, on narrow screens.
-function menuButton(page: Page) {
-  return page.getByRole('button', { name: 'menu' })
-}
-
-// Clicks a link of the navigation bar, opening the drawer first if there's one.
-async function follow(page: Page, hasDrawer: boolean, link: string) {
-  if (hasDrawer) await menuButton(page).click()
-  await navLink(page, link).click()
-}
 
 test('every page is reached from the navigation bar, without reloading the app', async ({ page, hasDrawer }) => {
   await page.goto('/')

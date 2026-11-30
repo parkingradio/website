@@ -16,21 +16,10 @@ const CHECK_EVERY_MS = 1000
 const BLOCKED_AFTER_MS = 4 * 1000
 // YouTube's player, without its cookies until the video plays.
 const PLAYER_HOST = 'https://www.youtube-nocookie.com'
-// More than half of the player has to be on screen for the page to start a video, as YouTube's terms say.
-const ON_SCREEN_RATIO = 0.5
-
-// What the navigation bar and the player's bar cover of the screen, at its top and at its bottom, as an
-// IntersectionObserver's `rootMargin`: what's under them isn't on screen (see --navbar-height in layout.css and
-// --player-height in player/player.css).
-function clearOfBars(): string {
-  const style = getComputedStyle(document.documentElement)
-  const height = (name: string) => style.getPropertyValue(name).trim() || '0px'
-  return `-${height('--navbar-height')} 0px -${height('--player-height')} 0px`
-}
 
 // What the page shows of the picture: YouTube's player, or else the set's cover, and whether it says that the video waits
 // for a click in YouTube's player.
-type PictureView = { player: boolean; waiting: boolean }
+export type PictureView = { player: boolean; waiting: boolean }
 
 // What the picture does:
 // - off: nothing, the picture is off;
@@ -38,7 +27,7 @@ type PictureView = { player: boolean; waiting: boolean }
 // - starting: the video was asked to play, with its sound, and the radio is heard from its stream meanwhile;
 // - playing: it plays, with its sound, and the radio is heard from it;
 // - waiting: it's ready at the radio's position, but doesn't play, e.g. until it's clicked, since the browser didn't let
-//   the page start it with its sound (`blocked`), or while it can't be seen.
+//   the page start it with its sound (`blocked`), or while the tab is hidden.
 type Mode = 'off' | 'cover' | 'starting' | 'playing' | 'waiting'
 
 // Whether `a` and `b` show the same thing: the same set from the same start, with the same video at the same offset.
@@ -51,8 +40,8 @@ function sameShowing(a: OnAir, b: OnAir): boolean {
  * The radio's picture, through YouTube's player (see "The radio's picture" in docs/design/client/home.md): it plays the
  * video of the set the radio plays, where the radio is, with its sound, and tells the radio's player when it's heard,
  * since its stream then has to be silent (see PictureSource in player/picture.ts). The player is only made while the
- * picture is on, and the picture shows nothing over it (see RadioPicture). It knows nothing of React: RadioPicture
- * (radio-picture.tsx) shows its view.
+ * picture is on, and nothing is drawn over it (see PictureProvider). It knows nothing of React: PictureProvider
+ * (picture-provider.tsx) and RadioPicture (radio-picture.tsx) show its view.
  */
 export class YouTubePicture implements PictureSource {
   private mode: Mode = 'off'
@@ -76,8 +65,6 @@ export class YouTubePicture implements PictureSource {
   private checks: ReturnType<typeof setInterval> | undefined
   private lastCorrection = -Infinity
   private blocked = false
-  // Whether more than half of the player is on screen. Without a way to tell, it's taken to be.
-  private onScreen = true
 
   private readonly loadApi: () => Promise<YouTubeApi>
 
@@ -93,34 +80,25 @@ export class YouTubePicture implements PictureSource {
   getView = (): PictureView => this.view
 
   /**
-   * Plays the picture in `frame`, where YouTube's player goes, whose box is `box`, from now on, and tells `handle` what
-   * happens to it. Returns a function that stops it.
+   * Plays the picture in `frame`, where YouTube's player goes, from now on, and tells `handle` what happens to it. Returns
+   * a function that stops it.
    */
-  connect(frame: HTMLElement, box: HTMLElement, handle: PictureHandle): () => void {
+  connect(frame: HTMLElement, handle: PictureHandle): () => void {
     this.frame = frame
     this.handle = handle
-    // Loaded ahead of time, so that turning the picture on doesn't wait for it.
-    this.loadApi().catch(() => {})
     document.addEventListener('visibilitychange', this.onVisibilityChange)
-    const observer =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(
-            (entries) => {
-              this.onScreen = entries.at(-1)!.intersectionRatio > ON_SCREEN_RATIO
-              this.retry()
-            },
-            { rootMargin: clearOfBars(), threshold: [ON_SCREEN_RATIO, ON_SCREEN_RATIO + 0.05] },
-          )
-    observer?.observe(box)
     return () => {
-      observer?.disconnect()
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       handle.detach()
       this.hide()
       this.handle = null
       this.frame = null
     }
+  }
+
+  /** Loads YouTube's API ahead of time, e.g. once the page shows the picture's cover, so that turning it on doesn't wait. */
+  preload() {
+    this.loadApi().catch(() => {})
   }
 
   show(onAir: OnAir, volume: Volume) {
@@ -188,7 +166,7 @@ export class YouTubePicture implements PictureSource {
     if (!this.player || !this.ready) return this.whenReady()
     const position = this.position()
     if (position === null || position < 0) return this.begin()
-    if (document.hidden || !this.onScreen) return this.wait()
+    if (document.hidden) return this.wait()
     this.setMode('starting')
     const videoId = this.onAir!.track.video!.id
     this.loaded = videoId
@@ -318,15 +296,12 @@ export class YouTubePicture implements PictureSource {
     this.handle?.heard(false)
   }
 
-  // Starts the video again where it waits only for the page, e.g. once the tab is shown again.
-  private retry() {
-    if (this.mode === 'waiting' && !this.blocked && !document.hidden && this.onScreen) this.start()
-  }
-
   private onVisibilityChange = () => {
-    if (!document.hidden) return this.retry()
-    // YouTube doesn't let a video play where it can't be seen.
-    if (this.mode === 'playing' || this.mode === 'starting') this.wait()
+    // YouTube doesn't let a video play where it can't be seen. It starts again where it waited only for the tab to be
+    // shown again.
+    if (document.hidden) {
+      if (this.mode === 'playing' || this.mode === 'starting') this.wait()
+    } else if (this.mode === 'waiting' && !this.blocked) this.start()
   }
 
   // Shows the set's cover in place of the player, which stops, and has the radio heard from its stream.
