@@ -106,8 +106,12 @@ describe('the radio’s picture, while it’s off', () => {
     await later(1000)
     act(() => picture.cue(aurore(751)))
     expect(player().calls).toEqual(['cue aurore-vid1 at 754.5'])
+    // Only once YouTube says it's cued.
     act(() => picture.cue(cyan(2)))
     expect(player().calls.at(-1)).toBe('cue cyan-video1 at 3')
+    expect(picture.getView()).toEqual({ player: false, readyVideo: null })
+    expect(picture.ready(cyan(2))).toBe(false)
+    await loaded()
     expect(picture.getView()).toEqual({ player: false, readyVideo: 'cyan-video1' })
     expect(FakePlayer.players).toHaveLength(1)
 
@@ -133,6 +137,7 @@ describe('the radio’s picture, while it’s off', () => {
     expect(picture.ready(aurore(750))).toBe(false)
     getReady()
     expect(player().calls).toEqual(['cue aurore-vid1 at 754.5'])
+    await loaded()
     expect(picture.getView().readyVideo).toBe('aurore-vid1')
   })
 
@@ -147,7 +152,11 @@ describe('the radio’s picture, while it’s off', () => {
 
     // Two seconds before the set ends, 3.5 seconds later.
     act(() => picture.cue(cyan(HOUR_MS / 1000 - 5.5)))
+    await loaded()
     expect(picture.getView().readyVideo).toBe('cyan-video1')
+    // Not even when the timer is late, e.g. after the computer slept.
+    vi.setSystemTime(Date.now() + 2000)
+    expect(picture.ready(cyan(HOUR_MS / 1000 - 5.5))).toBe(false)
     await later(2000)
     expect(picture.getView().readyVideo).toBeNull()
   })
@@ -158,7 +167,7 @@ describe('the radio’s picture, while it’s off', () => {
     expect(picture.getView().readyVideo).toBeNull()
     act(() => picture.cue(aurore(751)))
     expect(picture.getView().readyVideo).toBeNull()
-    act(() => picture.cue(cyan(2)))
+    await cued(cyan(2))
     expect(picture.getView().readyVideo).toBe('cyan-video1')
   })
 
@@ -322,6 +331,7 @@ describe('the radio’s picture, while it’s on', () => {
     player().refuses()
     expect(handle.off).toHaveBeenCalledOnce()
     expect(player().calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
+    await loaded()
     expect(picture.getView()).toEqual({ player: false, readyVideo: 'aurore-vid1' })
 
     // YouTube played it without its sound.
@@ -460,12 +470,42 @@ describe('the radio’s picture, while it’s on', () => {
     expect(handle.paused).toHaveBeenCalledTimes(2)
   })
 
+  it('doesn’t stop the radio for a pause just before the next set’s video starts', async () => {
+    await playing(aurore(750))
+    player().report(PlayerState.PAUSED)
+    act(() => picture.show(cyan(2), VOLUME))
+    await later(2000)
+    expect(handle.paused).not.toHaveBeenCalled()
+    expect(player().calls.at(-1)).toBe('load cyan-video1 at 2')
+  })
+
+  it('turns off once the page is hidden while the video starts', async () => {
+    await started(aurore(750))
+    const first = player()
+    hidden(true)
+    expect(handle.off).toHaveBeenCalledOnce()
+    expect(first.destroyed).toBe(true)
+    // Nor does it turn off again once it would have had to play.
+    await later(10 * 1000)
+    expect(handle.off).toHaveBeenCalledOnce()
+  })
+
+  it('can’t be started while another video is being cued, e.g. once another set went on air', async () => {
+    await cued(aurore(750))
+    act(() => picture.cue(cyan(2)))
+    expect(picture.ready(cyan(2))).toBe(false)
+    expect(picture.ready(aurore(750))).toBe(false)
+    await loaded()
+    expect(picture.ready(cyan(2))).toBe(true)
+  })
+
   it('stops at once once it’s turned off, cued where the radio is, in the same player, and says nothing of it', async () => {
     await playing(aurore(750))
     await later(1000)
     act(() => picture.hide())
     expect(player().calls.at(-1)).toBe('cue aurore-vid1 at 755.5')
     expect(player().destroyed).toBe(false)
+    await loaded()
     expect(picture.getView()).toEqual({ player: false, readyVideo: 'aurore-vid1' })
     player().report(PlayerState.PAUSED)
     await later(2000)

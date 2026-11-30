@@ -89,7 +89,8 @@ async function stubTurnstile(context: BrowserContext) {
 // of class `youtube-stand-in`, as YouTube's is, whose attributes say what it was asked to show: its `data-video`,
 // `data-time`, the position it was asked to be at, `data-state` and `data-volume`, `data-calls`, what it was asked to do,
 // in order, e.g. "cue e2eVideo001 at 64.5, seek 64.5, play", and `data-loads`, how many times it loaded, which it does
-// again whenever it's taken out of the page and put back. It reports nothing on its own once it's ready:
+// again whenever it's taken out of the page and put back. It reports nothing on its own but that it's ready, and that a
+// video it was asked to cue is cued:
 // `window.youtubeStandIn` reports to the page what YouTube would, that the last player's video `plays()`, with its sound,
 // or that it's `paused()`. The client's tests have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
@@ -128,7 +129,12 @@ async function stubYouTube(context: BrowserContext) {
             this.options.events.onStateChange({ data: state })
           }
           loadVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: -1 }); this.call('load ' + videoId + ' at ' + startSeconds) }
-          cueVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: 5 }); this.call('cue ' + videoId + ' at ' + startSeconds) }
+          cueVideoById({ videoId, startSeconds }) {
+            Object.assign(this, { video: videoId, time: startSeconds, state: -1 })
+            this.call('cue ' + videoId + ' at ' + startSeconds)
+            const calls = this.calls.length
+            setTimeout(() => this.calls.length === calls && this.report(5))
+          }
           playVideo() { this.call('play') }
           stopVideo() { Object.assign(this, { time: 0, state: 5 }); this.call('stop') }
           seekTo(seconds) { this.time = seconds; this.call('seek ' + seconds) }

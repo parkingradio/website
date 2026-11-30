@@ -835,8 +835,8 @@ describe("the radio's picture", () => {
     fireEvent.click(playButton())
     expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
     expect(player().destroyed).toBe(false)
-    expect(cover()).toBeInTheDocument()
     expect(shownPicture()).toHaveClass('idle')
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
     expect(play).not.toHaveBeenCalled()
   })
 
@@ -913,6 +913,48 @@ describe("the radio's picture", () => {
     expect(audio()!.hasAttribute('src')).toBe(false)
     expect(play).toHaveBeenCalledOnce()
     expect(bar()).toHaveClass('loading')
+  })
+
+  it('plays the stream once, when the next set has no video to show', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await home()
+    heard()
+    const sources: string[] = []
+    const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!
+    vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLMediaElement, url: string) {
+      sources.push(url)
+      src.set!.call(this, url)
+    })
+    mockFetch({ [SETS_URL]: airing(CYAN, 1), ...setStream(FILMED), ...setStream(CYAN) })
+    await later(30 * 1000)
+    await waitFor(() => expect(play).toHaveBeenCalled())
+    await later(100)
+    expect(sources).toEqual(['https://cdn.test/cyan.m3u8'])
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('goes on with the set its video plays while the server can’t be asked as the set ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // It ends 30 seconds from now.
+    await home(airing(FILMED, 60, 90 * 1000))
+    heard()
+    mockFetch({ [SETS_URL]: SERVER_FAILS, ...setStream(FILMED) })
+    await later(32 * 1000)
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(player().calls.filter((call) => call.startsWith('cue'))).toHaveLength(1)
+  })
+
+  it('plays on from the video when the stream of its set ended before the clock says the set has', async () => {
+    await home()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    fire('playing')
+    fire('ended')
+    showPicture()
+    expect(player().calls.at(-1)).toBe('play')
+    player().plays()
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar()).not.toHaveClass('loading')
   })
 
   it('goes on from its stream once the page is hidden, and is ready again once it’s shown, without playing', async () => {

@@ -38,11 +38,16 @@ export class FakePlayer implements YouTubePlayer {
     this.calls.push(`load ${videoId} at ${startSeconds}`)
   }
 
+  // Cued once the page has asked, as YouTube's is once its iframe answers, unless it was given another video meanwhile.
   cueVideoById({ videoId, startSeconds }: { videoId: string; startSeconds: number }) {
     this.video = videoId
     this.time = startSeconds
-    this.state = PlayerState.CUED
+    this.state = PlayerState.UNSTARTED
     this.calls.push(`cue ${videoId} at ${startSeconds}`)
+    const calls = this.calls.length
+    queueMicrotask(() => {
+      if (this.calls.length === calls && !this.destroyed) this.report(PlayerState.CUED)
+    })
   }
 
   // It reports nothing on its own: tests report what YouTube would, e.g. that it `plays()`.

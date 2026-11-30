@@ -34,8 +34,8 @@ What the box shows:
 - Off air: « hors ondes ».
 - While YouTube's player isn't shown: the set's cover, the video's thumbnail on YouTube. The cover is a play button
   while the picture is off, once YouTube's player has loaded with the set's video, and while the video has something to
-  show at this point of the set. YouTube's player loads with the home page, so that a click on the cover starts the
-  video at once, which iPhones require. Until then, or when YouTube can't play the video, the cover isn't a button, and
+  show at this point of the set: from the point at which it starts, until the set ends by the clock. YouTube's player
+  loads with the home page, so that a click on the cover starts the video at once, which iPhones require. Until then, or when YouTube can't play the video, the cover isn't a button, and
   the radio plays from the player's bar.
 - While YouTube's player shows: the player, and nothing else in the box: the page draws nothing over it, but the bars
   (see above) and the navigation bar's menu, once it's opened. While it floats, the box shows the set's cover.

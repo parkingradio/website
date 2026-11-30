@@ -63,8 +63,10 @@ export class YouTubePicture implements PictureSource {
   private creating = false
   private played = false
   private unavailable = false
-  // The video the player was last given, and the last one that YouTube couldn't play, e.g. because it was deleted.
+  // The video the player was last given, whether YouTube says it's cued, and the last video that YouTube couldn't play,
+  // e.g. because it was deleted.
   private video: string | null = null
+  private cued = false
   private failed: string | null = null
   // What the mode waits for, if anything (see `setMode`), and the checks of the video while it plays.
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -112,20 +114,24 @@ export class YouTubePicture implements PictureSource {
     this.prepare()
   }
 
-  // What a click on the cover can start is what the view says, which is only ever a video while the picture is off.
+  // What the view says a click on the cover can start, which is only ever a video while the picture is off, as long as
+  // it's still so by the clock, which the view only follows through timers, e.g. late after the computer slept.
   ready(onAir: OnAir): boolean {
-    return this.view.readyVideo !== null && this.view.readyVideo === onAir.track.video?.id
+    const now = Date.now()
+    const position = videoPositionAt(onAir, now)
+    return this.view.readyVideo === onAir.track.video?.id && position !== null && position >= 0 && untilEnd(onAir, now) > 0
   }
 
   play(onAir: OnAir, volume: Volume) {
-    const position = videoPositionAt(onAir, Date.now())
-    if (!this.player || position === null) return
     this.onAir = onAir
     this.volume = volume
-    this.applyVolume()
-    // A video that's cued starts where it's put, without loading again.
-    this.player.seekTo(position, true)
-    this.player.playVideo()
+    const position = this.position()
+    if (this.player && position !== null) {
+      this.applyVolume()
+      // A video that's cued starts where it's put, without loading again.
+      this.player.seekTo(position, true)
+      this.player.playVideo()
+    }
     this.starting()
   }
 
@@ -159,7 +165,8 @@ export class YouTubePicture implements PictureSource {
   }
 
   // Cues the set's video, while the picture is off, unless the player already has it, and says whether a click on the
-  // cover can start it: only from the video's start until the set ends, and unless YouTube couldn't play it.
+  // cover can start it: once YouTube says it's cued, from the video's start until the set ends, and unless YouTube
+  // couldn't play it.
   private prepare() {
     clearTimeout(this.timer)
     const video = this.onAir?.track.video
@@ -175,7 +182,7 @@ export class YouTubePicture implements PictureSource {
     }
     const position = this.position()!
     const ends = untilEnd(this.onAir!, Date.now())
-    const ready = video.id !== this.failed && position >= 0 && ends > 0
+    const ready = this.cued && video.id !== this.failed && position >= 0 && ends > 0
     this.setView({ ...this.view, readyVideo: ready ? video.id : null })
     const changes = position < 0 ? -position * 1000 : ends
     if (changes > 0) this.timer = setTimeout(() => this.prepare(), changes)
@@ -228,6 +235,7 @@ export class YouTubePicture implements PictureSource {
     this.playerReady = false
     this.played = false
     this.video = null
+    this.cued = false
     this.frame?.replaceChildren()
     this.setView({ ...this.view, readyVideo: null })
   }
@@ -248,6 +256,7 @@ export class YouTubePicture implements PictureSource {
     this.handle?.heard(true)
     const videoId = this.onAir!.track.video!.id
     this.video = videoId
+    this.cued = false
     this.applyVolume()
     this.player!.loadVideoById({ videoId, startSeconds: position })
     this.starting()
@@ -309,6 +318,12 @@ export class YouTubePicture implements PictureSource {
       }, PAUSE_GRACE_MS)
     } else if (state === PlayerState.ENDED) {
       if (this.mode === 'starting' || this.mode === 'playing') this.away(null)
+    } else if (state === PlayerState.CUED) {
+      // Not for a video it was given before the one it has now.
+      const cued = player.getVideoData()?.video_id
+      if (cued !== undefined && cued !== this.video) return
+      this.cued = true
+      if (this.mode === 'idle') this.prepare()
     }
   }
 
@@ -335,6 +350,7 @@ export class YouTubePicture implements PictureSource {
     const video = this.onAir?.track.video
     if (!video) return this.player.stopVideo()
     this.video = video.id
+    this.cued = false
     this.player.cueVideoById({ videoId: video.id, startSeconds: Math.max(0, this.position()!) })
   }
 

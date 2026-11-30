@@ -103,8 +103,10 @@ the set on air of the rotation that the seed fills, but can't play it. The integ
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials on the Configuration page.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
 video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde
-Commune's sets out of the rotation, since their tracks and videos are made up. To try it from a phone, serve the client
-over HTTPS, under a hostname, e.g. the computer's `.local` name: YouTube refuses to play for a page at an IP address.
+Commune's sets out of the rotation, since their tracks and videos are made up. Nothing here serves it to a phone: to try
+it there, e.g. with a local Vite config that extends `client/vite.config.ts` with `server.host` and `server.https`, the
+page has to be on HTTPS, under a hostname such as the computer's `.local` name, since YouTube refuses to play for a page
+at an IP address.
 
 ### YouTube
 

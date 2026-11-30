@@ -212,14 +212,16 @@ export class RadioPlayer {
    * Turns the radio's picture on, in answer to a click on its cover, and plays the radio from its video, where the radio
    * is, in place of its stream. Everything that starts the video is done right away, before anything else can run, since
    * iPhones only start a video with its sound in answer to a click. It does nothing unless the video can start at once
-   * (see `PictureSource.ready`), e.g. once its set has ended.
+   * (see `PictureSource.ready`), e.g. once its set has ended by the clock. A set whose stream ended before that plays
+   * on from its video.
    */
   showPicture = () => {
     const source = this.pictureSource
     const onAir = shownSet(this.state)
-    if (!source || this.state.picture || !onAir || this.ended || !source.ready(onAir)) return
+    if (!source || this.state.picture || !onAir || !source.ready(onAir)) return
     this.run += 1
     this.paused = null
+    this.ended = null
     this.retries = 0
     // The radio's audio element is loaded in answer to the click too, even when it has nothing to play, so that its
     // stream can be played later without one, e.g. once the page is hidden (see `pictureOff`), which iPhones require.
@@ -323,8 +325,9 @@ export class RadioPlayer {
     this.update({ radio: onAir ? { kind: 'on-air', onAir } : { kind: 'off-air' } })
     this.askLater()
     if (!onAir) {
-      // Unless the server can't say, and a set still plays, e.g. because the browser's clock is behind.
-      if (answer.ok || !(playing && this.stopStream)) this.stop()
+      // Unless the server can't say, and a set still plays, from its stream or its picture, e.g. because the browser's
+      // clock is behind.
+      if (answer.ok || !(playing && (this.stopStream || this.state.pictureHeard))) this.stop()
       return
     }
     // Kept ready, so that pressing play can start it right away, which some browsers require (see `playStream`).
@@ -449,8 +452,11 @@ export class RadioPlayer {
   // Plays `onAir`'s track, once its stream is known, unless its picture, which is on, plays it (see `update`).
   private playOnAir(onAir: OnAir) {
     this.ended = null
+    // Showing it can have its picture play it, or have its stream played already, when its picture has nothing to show
+    // (see `streamHeard`).
+    const run = this.run
     this.update({ playing: onAir, loading: true })
-    if (this.state.pictureHeard) return
+    if (this.state.pictureHeard || run !== this.run) return
     const ready = this.readyStream(onAir.track.id)
     if (ready) return this.playFrom(onAir, ready)
     this.playWhenFetched(onAir, false)
