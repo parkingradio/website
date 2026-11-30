@@ -204,7 +204,8 @@ test('the radio goes on from its stream once the page is hidden, and the video c
   await pictureOn(page)
   await setHidden(page, true)
   await expect.poll(streamPlays(page)).toBe(true)
-  // YouTube's player is made again once the page is shown, and nothing plays but the stream.
+  // YouTube's player is destroyed once the stream plays, and made again once the page is shown, and nothing plays but
+  // the stream.
   await expect(page.locator('.youtube-stand-in')).toHaveCount(0)
   await setHidden(page, false)
   await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5`)

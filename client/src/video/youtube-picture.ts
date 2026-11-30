@@ -17,6 +17,9 @@ const START_WITHIN_MS = 10 * 1000
 // How long the video that's heard has been paused before that stops the radio. iOS pauses it itself a little before the
 // page is hidden, e.g. as the phone locks, which turns the picture off instead (see `onVisibilityChange`).
 const PAUSE_GRACE_MS = 1000
+// How long after the radio's stream plays the player the picture let go of as the page was hidden is destroyed (see
+// `release`).
+const RELEASE_AFTER_MS = 500
 // YouTube's player, without its cookies until the video plays.
 const PLAYER_HOST = 'https://www.youtube-nocookie.com'
 
@@ -68,6 +71,10 @@ export class YouTubePicture implements PictureSource {
   private video: string | null = null
   private cued = false
   private failed: string | null = null
+  // The player that the picture let go of, stopped, as the page was hidden while it was on, until it's destroyed, and
+  // when it will be (see `release`).
+  private released: YouTubePlayer | null = null
+  private releaseTimer: ReturnType<typeof setTimeout> | undefined
   // What the mode waits for, if anything (see `setMode`), and the checks of the video while it plays.
   private timer: ReturnType<typeof setTimeout> | undefined
   private checks: ReturnType<typeof setInterval> | undefined
@@ -99,6 +106,7 @@ export class YouTubePicture implements PictureSource {
       this.handle = null
       handle.detach()
       this.setMode('idle')
+      this.destroyReleased()
       this.destroyPlayer()
       this.frame = null
     }
@@ -156,6 +164,15 @@ export class YouTubePicture implements PictureSource {
   setVolume(volume: Volume) {
     this.volume = volume
     this.applyVolume()
+  }
+
+  // Destroying YouTube's player right as iOS stops its video, e.g. as the phone locks, can keep the radio's stream,
+  // played right after, from being heard: the player it let go of is only destroyed once the stream plays, or the page is
+  // shown again.
+  release() {
+    if (!this.released) return
+    clearTimeout(this.releaseTimer)
+    this.releaseTimer = setTimeout(() => this.destroyReleased(), RELEASE_AFTER_MS)
   }
 
   // The video's position, where the radio is, in seconds, which is before its start when it's negative, or null when the
@@ -229,14 +246,36 @@ export class YouTubePicture implements PictureSource {
     )
   }
 
+  // Lets go of the player, stopped, until it's destroyed (see `release`). A new one is made once the page is shown again.
+  private letGo() {
+    this.destroyReleased()
+    this.stopVideo()
+    this.released = this.player
+    this.player = null
+    this.forgetPlayer()
+  }
+
+  private destroyReleased() {
+    clearTimeout(this.releaseTimer)
+    if (!this.released) return
+    this.released.destroy()
+    this.released = null
+    // Unless another player took its place.
+    if (!this.player) this.frame?.replaceChildren()
+  }
+
   private destroyPlayer() {
     this.player?.destroy()
     this.player = null
+    this.frame?.replaceChildren()
+    this.forgetPlayer()
+  }
+
+  private forgetPlayer() {
     this.playerReady = false
     this.played = false
     this.video = null
     this.cued = false
-    this.frame?.replaceChildren()
     this.setView({ ...this.view, readyVideo: null })
   }
 
@@ -329,18 +368,21 @@ export class YouTubePicture implements PictureSource {
 
   // YouTube doesn't let a video play where it can't be seen: once the page is hidden, the picture turns off. The player is
   // destroyed then, if it has played, so that the system's controls, e.g. on the lock screen, show the radio again rather
-  // than the video, and made again once the page is shown.
+  // than the video, once the radio's stream plays if the picture was on (see `release`), and made again once the page is
+  // shown.
   private onVisibilityChange = () => {
     if (!document.hidden) {
       this.unavailable = false
+      this.destroyReleased()
       if (this.mode === 'idle' && !this.player) this.prepare()
       return
     }
     const on = this.mode !== 'idle'
     if (!on && !this.played) return
     this.setMode('idle')
-    this.destroyPlayer()
-    if (on) this.handle?.off()
+    if (!on) return this.destroyPlayer()
+    this.letGo()
+    this.handle?.off()
   }
 
   // Stops the video, if it plays, by cueing the set's video where the radio is, which leaves no paused video that the

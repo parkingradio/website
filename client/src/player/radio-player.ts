@@ -109,6 +109,7 @@ export class RadioPlayer {
       // The browser may have given the system's controls to YouTube's player while the radio was heard from its picture:
       // they're taken back.
       this.showInMediaSession(true)
+      this.pictureSource?.release()
     })
     audio.addEventListener('waiting', () => {
       if (this.stopStream) this.update({ loading: true })
@@ -259,6 +260,7 @@ export class RadioPlayer {
 
   // Turns the radio's picture off as the radio is paused or stopped, which stops its video at once.
   private stopPicture() {
+    this.pictureSource?.release()
     if (!this.state.picture) return
     this.pictureSource?.hide()
     this.update({ picture: false, pictureHeard: false })

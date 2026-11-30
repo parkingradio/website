@@ -18,6 +18,9 @@ export type PictureSource = {
   // Stops the video at once, without reporting anything of it, once the picture is turned off.
   hide(): void
   setVolume(volume: Volume): void
+  // The radio is heard from its stream, or not at all: what the picture kept of its video once it turned itself off (see
+  // `PictureHandle.off`) can go.
+  release(): void
 }
 
 export type PictureHandle = {

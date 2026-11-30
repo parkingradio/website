@@ -479,12 +479,37 @@ describe('the radio’s picture, while it’s on', () => {
     expect(player().calls.at(-1)).toBe('load cyan-video1 at 2')
   })
 
+  it('destroys the player it let go of as the page was hidden once the page is shown again, if the stream hasn’t played', async () => {
+    await playing(aurore(750))
+    const first = player()
+    hidden(true)
+    act(() => picture.release())
+    expect(first.destroyed).toBe(false)
+    hidden(false)
+    expect(first.destroyed).toBe(true)
+    await loaded()
+    expect(FakePlayer.players).toHaveLength(2)
+    // Nothing more of the first one.
+    await later(1000)
+    expect(player().destroyed).toBe(false)
+    expect(player().element.isConnected).toBe(true)
+  })
+
+  it('destroys the player it let go of as the page was hidden once the page no longer shows it', async () => {
+    await playing(aurore(750))
+    const first = player()
+    hidden(true)
+    act(() => disconnect!())
+    disconnect = undefined
+    expect(first.destroyed).toBe(true)
+  })
+
   it('turns off once the page is hidden while the video starts', async () => {
     await started(aurore(750))
     const first = player()
     hidden(true)
     expect(handle.off).toHaveBeenCalledOnce()
-    expect(first.destroyed).toBe(true)
+    expect(first.calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
     // Nor does it turn off again once it would have had to play.
     await later(10 * 1000)
     expect(handle.off).toHaveBeenCalledOnce()
@@ -522,16 +547,25 @@ describe('the radio’s picture, while it’s on', () => {
     await later(100)
     hidden(true)
     expect(handle.off).toHaveBeenCalledOnce()
-    expect(first.destroyed).toBe(true)
+    // Stopped, but only destroyed once the radio's stream plays.
+    expect(first.calls.at(-1)).toBe('cue aurore-vid1 at 754.6')
+    expect(first.destroyed).toBe(false)
     expect(picture.getView()).toEqual({ player: false, readyVideo: null })
     await later(2000)
     expect(handle.paused).not.toHaveBeenCalled()
+    expect(first.destroyed).toBe(false)
+    act(() => picture.release())
+    await later(499)
+    expect(first.destroyed).toBe(false)
+    await later(1)
+    expect(first.destroyed).toBe(true)
+    expect(first.element.isConnected).toBe(false)
 
     // Nothing plays once it's shown again.
     hidden(false)
     await loaded()
     expect(FakePlayer.players).toHaveLength(2)
-    expect(player().calls).toEqual(['cue aurore-vid1 at 756.6'])
+    expect(player().calls).toEqual(['cue aurore-vid1 at 757.1'])
     expect(picture.getView()).toEqual({ player: false, readyVideo: 'aurore-vid1' })
     expect(handle.heard).not.toHaveBeenCalled()
   })

@@ -963,8 +963,12 @@ describe("the radio's picture", () => {
     const first = player()
     tabShown('hidden')
     await waitFor(() => expect(streamPlays()).toBe(true))
-    expect(first.destroyed).toBe(true)
     expect(playButton()).toHaveAccessibleName('pause')
+    // YouTube's player is only destroyed once the stream plays.
+    expect(first.destroyed).toBe(false)
+    expect(first.calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
+    fire('playing')
+    await waitFor(() => expect(first.destroyed).toBe(true))
 
     tabShown('visible')
     expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
