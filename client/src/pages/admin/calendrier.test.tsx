@@ -792,15 +792,15 @@ describe('Calendrier', () => {
       expect((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).has('flyer')).toBe(false)
     })
 
-    // Adds a Guest mixes from the "+" of 2026-11-25, on `day`, from 18 h to 22 h, which the calendar read from `read`
-    // then has, along with what `calendar` has.
-    async function addOn(day: string, read: string, calendar: Calendar) {
+    // Adds a Guest mixes from the "+" of `plus`, on `day`, from 18 h to 22 h, which the calendar read from `read` then has,
+    // along with what `calendar` has.
+    async function addOn(plus: string, day: string, read: string, calendar: Calendar) {
       const added = session('session-9', 'GUEST MIXES', `${day}T18:00:00-05:00`, `${day}T22:00:00-05:00`)
       const POST = { 'POST /api/admin/sessions': { ok: true, session: added } }
       mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier')
       await loaded()
-      fireEvent.click(addButton('2026-11-25'))
+      fireEvent.click(addButton(plus))
       const form = newSession()!
       fireEvent.change(dayInput('Début'), { target: { value: day } })
       time('Début', '18:00')
@@ -813,7 +813,7 @@ describe('Calendrier', () => {
     }
 
     it('chooses the day the session starts on, rather than the one whose "+" opened the form, with the focus on it', async () => {
-      await addOn('2026-11-27', NOVEMBER, CALENDAR)
+      await addOn('2026-11-25', '2026-11-27', NOVEMBER, CALENDAR)
 
       // Without a step in the history, as when a day is chosen in the month.
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-27')
@@ -824,13 +824,26 @@ describe('Calendrier', () => {
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-27')
     })
 
-    it('shows the month the session starts in, which adds a step to the history', async () => {
-      await addOn('2026-12-05', DECEMBER, EMPTY)
+    it("chooses a day of the next month that's in the month's grid there, without showing its month", async () => {
+      await addOn('2026-12-05', '2026-12-05', NOVEMBER, CALENDAR)
 
-      expect(path()).toBe('/admin/calendrier?month=2026-12&day=2026-12-05')
-      expect(screen.getByRole('heading', { name: 'décembre 2026' })).toBeInTheDocument()
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-12-05')
+      expect(screen.getByRole('heading', { name: 'novembre 2026' })).toBeInTheDocument()
       expect(chosenDay()).toHaveAccessibleName('samedi 5 décembre 2026')
       expect(document.activeElement).toBe(dayButton('2026-12-05'))
+      await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'GUEST MIXES' })).toHaveAttribute('href', '/admin/sessions/session-9'))
+      // Without a step in the history.
+      back()
+      expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-12-05')
+    })
+
+    it("shows the month the session starts in when it's outside the month's grid, which adds a step to the history", async () => {
+      await addOn('2026-11-25', '2026-12-07', DECEMBER, EMPTY)
+
+      expect(path()).toBe('/admin/calendrier?month=2026-12&day=2026-12-07')
+      expect(screen.getByRole('heading', { name: 'décembre 2026' })).toBeInTheDocument()
+      expect(chosenDay()).toHaveAccessibleName('lundi 7 décembre 2026')
+      expect(document.activeElement).toBe(dayButton('2026-12-07'))
       await waitFor(() => expect(within(chosenDay()!).getByRole('link', { name: 'GUEST MIXES' })).toHaveAttribute('href', '/admin/sessions/session-9'))
       // Going back finds the day whose "+" opened the form, with the form closed.
       back()

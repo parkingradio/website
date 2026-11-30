@@ -145,8 +145,8 @@ export function Calendrier() {
   }
   const showMonth = (shown: string) => change({ month: shown, day: null })
   const showDay = (shown: string) => change({ view: null, month: monthOf(shown), day: shown }, { replace: view === 'month' && monthOf(shown) === month })
-  // The same, from a row of "À régler" or of the list, or once a session is added, with the focus on the day, and the
-  // chosen day in view.
+  // The same, from a row of "À régler" or of the list, or once a session that starts outside the month's grid is added,
+  // with the focus on the day, and the chosen day in view.
   const goToDay = (shown: string) => {
     focusNext.current = dayInMonth(shown)
     scrollTo.current = shown
@@ -276,10 +276,17 @@ export function Calendrier() {
                 setAdding(null)
               }}
               onAdded={(session) => {
-                // The day it starts on is chosen, in its month, with the focus on it, and shows it once it's read. The form
-                // always gives it a start.
+                // The day it starts on is chosen, with the focus on it, and shows it once it's read: in the month's grid, or
+                // else in its own month, which is shown. The form always gives it a start.
+                const start = quebecDayAndTime(new Date(session.start!)).day
                 setAdding(null)
-                goToDay(quebecDayAndTime(new Date(session.start!)).day)
+                if (grid.includes(start)) {
+                  focusNext.current = dayInMonth(start)
+                  scrollTo.current = start
+                  choose(start)
+                } else {
+                  goToDay(start)
+                }
                 changed()
               }}
             />
