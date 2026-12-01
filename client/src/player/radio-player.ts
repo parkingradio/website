@@ -352,8 +352,11 @@ export class RadioPlayer {
       if (!this.ended) this.update({ playing: onAir })
       return
     }
-    // The server hasn't moved along yet: it's asked again later.
-    if (sameSet(this.ended, onAir) || untilEnd(onAir, now) === 0) return
+    // The server hasn't moved along yet: it's asked again later. A live that ended doesn't go on meanwhile.
+    if (sameSet(this.ended, onAir) || untilEnd(onAir, now) === 0) {
+      if (isLive(playing)) this.stop()
+      return
+    }
     this.restart(onAir)
   }
 

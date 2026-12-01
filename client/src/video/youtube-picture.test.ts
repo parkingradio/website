@@ -632,8 +632,9 @@ describe('the radio’s picture, during a live', () => {
     act(() => picture.show(live(), VOLUME))
     expect(player().calls.at(-1)).toBe('load liveVideo01')
     player().plays()
+    const calls = player().calls.length
     act(() => picture.show(live(), VOLUME))
-    expect(player().calls.at(-1)).toBe('load liveVideo01')
+    expect(player().calls).toHaveLength(calls)
     act(() => picture.show(live('liveVideo02'), VOLUME))
     expect(player().calls.at(-1)).toBe('load liveVideo02')
   })
@@ -657,5 +658,27 @@ describe('the radio’s picture, during a live', () => {
     await later(1000)
     expect(handle.paused).toHaveBeenCalledOnce()
     expect(handle.off).not.toHaveBeenCalled()
+  })
+
+  it('starts a live while the page is hidden, making YouTube’s player then if there’s none', async () => {
+    hidden(true)
+    act(() => picture.start(live(), VOLUME))
+    await loaded()
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toEqual(['load liveVideo01'])
+  })
+
+  it('turns off when the set that goes on air once the live ends is to show while the page is hidden', async () => {
+    await playing(live())
+    hidden(true)
+    act(() => picture.show(aurore(750), VOLUME))
+    expect(handle.off).toHaveBeenCalledOnce()
+    expect(picture.getView().player).toBe(false)
+    // Stopped, cued with the set's video, and only destroyed once the radio's stream plays (see `release`).
+    expect(player().calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
+    expect(player().calls).not.toContain('load aurore-vid1 at 754.5')
+    act(() => picture.release())
+    await later(500)
+    expect(player().destroyed).toBe(true)
   })
 })

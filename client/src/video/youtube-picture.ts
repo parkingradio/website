@@ -170,6 +170,8 @@ export class YouTubePicture implements PictureSource {
     const previous = this.onAir
     this.onAir = shown
     if (previous && sameShowing(previous, shown)) return
+    // E.g. the set that goes on air as a live ends while the page is hidden.
+    if (document.hidden && !this.playsHidden()) return this.offWhileHidden()
     // The same video at another offset only has to be put where the radio is.
     if (this.mode === 'playing' && sameSet(previous, shown) && videoOf(shown) === this.video) return this.correct(true)
     this.begin()
@@ -242,8 +244,9 @@ export class YouTubePicture implements PictureSource {
     this.loadApi().then(
       (api) => {
         this.creating = false
-        // Not once the page no longer shows the picture, nor while it's hidden: it's made once it's shown again.
-        if (!this.frame || this.player || document.hidden) return
+        // Not once the page no longer shows the picture, nor while it's hidden, unless it plays on (see `playsHidden`): it's
+        // made once it's shown again.
+        if (!this.frame || this.player || (document.hidden && !this.playsHidden())) return
         const element = document.createElement('div')
         this.frame.replaceChildren(element)
         // Nothing comes from a player that was destroyed.
@@ -417,17 +420,22 @@ export class YouTubePicture implements PictureSource {
       return
     }
     if (this.playsHidden()) return
-    const on = this.mode !== 'idle'
-    if (!on && !this.played) return
+    if (this.mode !== 'idle') return this.offWhileHidden()
+    if (!this.played) return
     this.setMode('idle')
-    if (!on) return this.destroyPlayer()
+    this.destroyPlayer()
+  }
+
+  // Turns the picture off while the page is hidden, letting go of its player, and the radio goes on from its stream.
+  private offWhileHidden() {
+    this.setMode('idle')
     this.letGo()
     this.handle?.off()
   }
 
-  // During a live, the page goes on playing it while it's hidden, e.g. once the phone locks, rather than turning the
-  // picture off as it does for a set's video (see "The live" in docs/design/client/player.md): only the browser pausing
-  // it then stops the radio, as any other pause does.
+  // During a live, the page goes on playing it while it's hidden, e.g. once the phone locks, and starts it then too,
+  // rather than turning the picture off as it does for a set's video (see "The live" in docs/design/client/player.md):
+  // only the browser pausing it, or refusing to play it, stops the radio.
   private playsHidden(): boolean {
     return this.mode !== 'idle' && isLive(this.onAir)
   }

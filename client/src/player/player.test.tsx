@@ -1467,6 +1467,35 @@ describe('during a live', () => {
     expect(floating()).not.toBeInTheDocument()
   })
 
+  it('goes on from the set’s stream once the live ends while the page is hidden', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(LIVE, FILMED)
+    renderSite('/')
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    tabShown('hidden')
+    answer(null, FILMED)
+    await later(30 * 1000)
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    expect(player().calls.filter((call) => call.startsWith('load'))).toEqual([])
+    expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('stops once the live ends while it plays, when the set on air has ended by the clock, until the server moves along', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    // It started an hour and a minute ago, and lasted an hour.
+    mockFetch({ [SETS_URL]: { ...airing(AURORE, 61 * 60), live: null } })
+    await later(30 * 1000)
+    await waitFor(() => expect(playButton()).toHaveAccessibleName('écouter la radio'))
+    expect(floating()).not.toBeInTheDocument()
+  })
+
   it('drops the stream of a paused set once a live starts, and stays paused', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     answer(null)

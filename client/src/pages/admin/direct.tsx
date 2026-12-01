@@ -82,7 +82,7 @@ function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
         <p className="admin-placeholder">Aucun direct détecté.</p>
       )}
       {error !== null && (
-        <p className="admin-error">La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, mais un direct 5 minutes au plus&nbsp;: {error}</p>
+        <p className="admin-error">La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, sauf un direct, au-delà d'environ 5 minutes&nbsp;: {error}</p>
       )}
       {scheduled.length > 0 && (
         <>
