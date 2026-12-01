@@ -25,6 +25,11 @@ terraform {
 # uses for the AWS CLI (see terraform_data.handover in ec2.tf). Credentials set here wouldn't reach it.
 provider "aws" {
   region = "us-east-1"
+
+  # Attempts per AWS call, 25 by default. A launch AWS has no capacity for (InsufficientInstanceCapacity)
+  # is retried this many times, so the deploy fails within a few minutes rather than about 50. A
+  # `timeouts { create }` on the instance wouldn't bound those retries, only the wait for it to run.
+  max_retries = 12
 }
 
 provider "cloudflare" {

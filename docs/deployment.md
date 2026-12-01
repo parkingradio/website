@@ -104,8 +104,9 @@ This needs bash, the AWS CLI v2, and credentials that can send SSM commands to t
 A deploy that replaces the instance (e.g. for a new image, or new secrets) prepares the new instance while the old one
 still serves, so that the site is only down for a few seconds:
 
-1. The new instance boots. Its user_data installs Docker, pulls the images and creates the containers, but doesn't
-   start them.
+1. The new instance boots, in a zone AWS chooses. Its user_data installs Docker, pulls the images and creates the
+   containers, but doesn't start them. If AWS has no capacity for the instance's type, the deploy fails within a few
+   minutes instead, before anything is handed over, and the site stays up.
 2. `terraform_data.handover` runs `deployment/scripts/handover.sh` where Terraform runs, which, through SSM:
    - waits for the new instance's user_data to be done;
    - stops the Docker Compose stack on the environment's old instances (the other running instances named exactly
