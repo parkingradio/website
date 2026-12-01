@@ -1,10 +1,13 @@
 import type { Page } from '@playwright/test'
 import { test, expect, adminMenu, logIn } from './fixtures.ts'
 
-// « En direct », with the stand-in for YouTube that the server uses (see "YouTube" in the README), whose lives the test
-// schedules, starts and ends, after entering credentials for it on the Configuration page. The credentials and the
-// stand-in's lives are the server's, which every test shares, so this only runs on desktop: the mobile project's would
-// run alongside it. Other tests don't depend on them.
+// The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
+// start and end, after entering credentials for it on the Configuration page: « En direct » shows them, and the site
+// plays them. The credentials and the stand-in's lives are the server's, and a live is on the radio, which every page
+// would show, so these tests run one after the other, on desktop only, once every other test has run (see the `lives`
+// project in playwright.config.ts).
+
+test.describe.configure({ mode: 'serial' })
 
 type Video = { id: string; title: string }
 
@@ -17,9 +20,7 @@ async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' 
 
 const watch = ({ id }: Video) => `https://www.youtube.com/watch?v=${id}`
 
-test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', "the YouTube credentials and the stand-in's lives are shared by every test")
-
+test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page }) => {
   await logIn(page, { at: '/admin/configuration' })
   const form = page.locator('form').filter({ has: page.getByLabel('ID de la chaîne') })
   await form.getByLabel('ID de la chaîne').fill('UCvMw4qUIPPwkcZmBRRS0vNA')
@@ -50,4 +51,22 @@ test('« En direct » shows the live the server detects, and the scheduled ones,
   await page.reload()
   await expect(page.getByText('Aucun direct détecté.')).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)
+})
+
+test('a live the server detects is on the radio, on every page, until it ends', async ({ page }) => {
+  // The credentials the test above entered.
+  const live = (await standIn(page, 'post', 'live'))!
+  try {
+    await page.goto('/contribuer')
+    const bar = page.getByRole('region', { name: 'lecteur' })
+    await expect(bar.locator('.player-label')).toHaveText('en ondes')
+    await expect(bar.locator('.player-artist')).toHaveText(live.title)
+    await bar.getByRole('button', { name: 'écouter la radio' }).click()
+    await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', `cue ${live.id}, play`)
+    await expect(page.getByRole('region', { name: 'image de la radio' })).toBeVisible()
+  } finally {
+    await standIn(page, 'delete', 'live')
+  }
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).not.toHaveText('en ondes')
 })

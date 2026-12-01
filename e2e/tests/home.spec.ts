@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { dragBy } from './drag.ts'
-import { test, expect, follow, isOnAirRequest, NARROW } from './fixtures.ts'
+import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, NARROW, videoPlays } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's picture (see docs/design/client/home.md), through the stand-in for YouTube's IFrame Player API (see
@@ -20,23 +20,10 @@ test('the radio’s picture shows the cover of the video of the set on air', asy
   await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
 })
 
-// A set of its own on air, rather than the rotation's, which other tests change: it started a minute before NOW, and its
-// track starts 4.5 seconds into its video.
+// FILMED_SET is on air, rather than the rotation's set, which other tests change: it started a minute before NOW.
 const NOW = new Date('2026-11-29T20:00:00Z')
-const VIDEO = 'e2eVideo001'
-const SET: Schemas['OnAirSet'] = {
-  id: '00000000-0000-4000-8000-0000000e2e01',
-  performers: [{ id: '00000000-0000-4000-8000-0000000e2e02', name: 'Aurore' }],
-  durationMinutes: 60,
-  performanceTypes: ['dj'],
-  otherPerformanceType: '',
-  genres: [],
-  cancelled: false,
-  soundcloudTrack: { id: '1', url: null },
-  youtubeVideo: { id: VIDEO, url: `https://www.youtube.com/watch?v=${VIDEO}` },
-  youtubeVideoOffsetMs: 4500,
-  session: { id: '00000000-0000-4000-8000-0000000e2e03', title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
-}
+const VIDEO = FILMED_VIDEO
+const SET = FILMED_SET
 
 // The browser doesn't play the stream, which the stand-in for SoundCloud doesn't give: its audio elements only say what
 // they were asked, and the player's are kept in `window.audios`, since they aren't in the page.
@@ -96,9 +83,6 @@ async function filmedOnAir(page: Page) {
   )
 }
 
-// YouTube's stand-in reports that the video plays.
-const videoPlays = (page: Page) => page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())
-
 // Turns the picture on, from the home page, until its video plays.
 async function pictureOn(page: Page) {
   await page.goto('/')
@@ -115,8 +99,6 @@ async function setHidden(page: Page, hidden: boolean) {
     document.dispatchEvent(new Event('visibilitychange'))
   }, hidden)
 }
-
-const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })
 
 // Where `locator` is on the screen, to the nearest pixel, since the floating picture is placed a fraction of the way
 // along its room.
@@ -187,12 +169,12 @@ test('the radio is heard from the picture’s video, where the radio is, started
   await expect(floatingPicture(page)).toBeVisible()
   await floatingPicture(page).getByRole('button', { name: 'arrêter la radio' }).click()
   await expect(floatingPicture(page)).toHaveCount(0)
-  await expect(bar.getByRole('button', { name: 'écouter la radio en ondes' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'écouter la radio' })).toBeVisible()
   await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5, seek 64.5, play, cue ${VIDEO} at 64.5`)
   await expect(picture).toHaveAttribute('data-loads', '1')
 
   // Played again, it's heard from its stream.
-  await bar.getByRole('button', { name: 'écouter la radio en ondes' }).click()
+  await bar.getByRole('button', { name: 'écouter la radio' }).click()
   await expect.poll(streamPlays(page)).toBe(true)
   await expect(floatingPicture(page)).toHaveCount(0)
   await follow(page, hasDrawer, 'parking.radio')

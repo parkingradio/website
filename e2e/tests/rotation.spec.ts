@@ -421,7 +421,8 @@ test('the player and the banner show the set on air, and playing it asks for its
 
   const bar = page.getByRole('region', { name: 'lecteur' })
   await expect(bar).toContainText(artist)
-  await expect(bar).toContainText(`rediffusion · ${sessionDay.format(new Date(set.session.start))}`)
+  await expect(bar.locator('.player-label')).toHaveText('rediffusion')
+  await expect(bar.locator('.player-meta')).toHaveText(sessionDay.format(new Date(set.session.start)))
   // Phones don't show the event.
   if (testInfo.project.name === 'desktop') {
     if (set.session.takeover) await expect(bar.locator('.player-event')).toHaveText(set.session.title)
@@ -431,9 +432,9 @@ test('the player and the banner show the set on air, and playing it asks for its
 
   // The stand-in gave no stream, so it's asked for again, and since it gives none, the player stops.
   const stream = page.waitForRequest((request) => streamOf(request.url()) === set.id)
-  await bar.getByRole('button', { name: 'écouter la radio en ondes' }).click()
+  await bar.getByRole('button', { name: 'écouter la radio' }).click()
   await stream
-  await expect(bar.getByRole('button', { name: 'écouter la radio en ondes' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'écouter la radio' })).toBeVisible()
 })
 
 test('a page that is open gets what goes on air within 30 seconds', async ({ page }, testInfo) => {
