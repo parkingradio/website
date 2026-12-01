@@ -106,8 +106,8 @@ describe('conflicts', () => {
       [2, 3, 'session x', 'team Early'],
       [2, 5, 'session x', 'team Long'],
     ])
-    // Each session's conflicts together, wherever its unavailabilities are among the sessions, which the sessions' rules
-    // keep from overlapping each other.
+    // Each session's conflicts together, wherever its unavailabilities fall among the sessions. Only overlapping sessions
+    // can tie this way, which the sessions' rules rule out.
     expect(found([session('b', 1, 5), session('a', 1, 5)], [unavailability(0, 5, 'Before'), unavailability(1, 9, 'After')])).toEqual([
       [1, 5, 'session a', 'team Before'],
       [1, 5, 'session a', 'team After'],
