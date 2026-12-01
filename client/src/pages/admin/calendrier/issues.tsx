@@ -38,9 +38,6 @@ type IssuesProps = {
 // have the same, e.g. with two unavailabilities that are the same, its things' names, and what its row says.
 type Row = { key: string; conflict: Conflict; names: [string, string]; text: string }
 
-// What the focus goes to once the page shows a change: a conflict's "approuver", by its row's key, or one of the conflicts
-// to settle, by its place, or the one before when there's none there anymore, or else the approved conflicts' heading.
-type FocusNext = { approveKey: string } | { place: number }
 
 export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, onApprove, onUnapprove }: IssuesProps) {
   const titleId = useId()
@@ -63,40 +60,40 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   const [approvedOpen, setApprovedOpen] = useState(false)
   // What screen readers are told once a conflict is approved or un-approved.
   const [said, setSaid] = useState('')
-  const focusNext = useRef<FocusNext | null>(null)
+  // What gets the focus once the box shows a change, by its selector.
+  const focusNext = useRef<string | null>(null)
   useLayoutEffect(() => {
     const next = focusNext.current
     focusNext.current = null
-    if (!next || !box.current) return
-    const find = (selector: string) => box.current!.querySelector<HTMLElement>(selector)
-    let target: HTMLElement | null
-    if ('approveKey' in next) target = find(`[data-approve-key="${next.approveKey}"]`)
-    else {
-      const lines = box.current.querySelectorAll<HTMLElement>('.calendar-conflicts-to-settle .calendar-line')
-      target = lines[next.place] ?? lines[next.place - 1] ?? find(`[aria-controls="${approvedId}"]`)
-    }
-    target?.focus()
+    if (next) box.current?.querySelector<HTMLElement>(next)?.focus()
   })
 
+  // Every conflict with the row's id is approved with it: the focus goes to the next conflict to settle, or else the one
+  // before, or else to the approved conflicts' heading.
   const approve = async (row: Row, reason: string) => {
+    setSaid('')
     const failed = await onApprove(row.conflict.id, reason)
     if (failed === null) {
-      focusNext.current = { place: toSettle.indexOf(row) }
+      const place = toSettle.indexOf(row)
+      const other = ({ conflict }: Row) => conflict.id !== row.conflict.id
+      const next = toSettle.slice(place + 1).find(other) ?? toSettle.slice(0, place).findLast(other)
+      focusNext.current = next ? `[data-line-key="${next.key}"]` : '[data-approved-toggle]'
       setSaid('Conflit approuvé.')
     }
     return failed
   }
+  // The focus goes to its first row's "approuver", since every conflict with its id moves back with it.
   const unapprove = async ({ conflict: { id } }: Row) => {
+    setSaid('')
     const failed = await onUnapprove(id)
     if (failed === null) {
-      // Its first row, since every conflict with its id moves back with it.
-      focusNext.current = { approveKey: `${id}-0` }
+      focusNext.current = `[data-approve-key="${id}-0"]`
       setSaid('Conflit désapprouvé.')
     }
     return failed
   }
   const closeForm = (key: string) => {
-    focusNext.current = { approveKey: key }
+    focusNext.current = `[data-approve-key="${key}"]`
     setApproving(null)
   }
 
@@ -209,8 +206,15 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
           {approved.length > 0 && (
             <div className="calendar-issue-group">
               <h3>
-                <button type="button" className="calendar-group-toggle" aria-expanded={approvedOpen} aria-controls={approvedId} onClick={() => setApprovedOpen(!approvedOpen)}>
-                  <Tag approved>conflits approuvés</Tag> chevauchements attendus
+                <button
+                  type="button"
+                  className="calendar-group-toggle"
+                  data-approved-toggle
+                  aria-expanded={approvedOpen}
+                  aria-controls={approvedOpen ? approvedId : undefined}
+                  onClick={() => setApprovedOpen(!approvedOpen)}
+                >
+                  <Tag approved>conflits approuvés</Tag>
                   <span aria-hidden="true" className="calendar-issues-chevron">
                     {approvedOpen ? '⌄' : '›'}
                   </span>
@@ -360,10 +364,23 @@ function LineText({ when, children }: { when: string; children: ReactNode }) {
 }
 
 // A row about something on a day, which shows the day it starts: that day, then its times in brief on it, and what it is.
-function DayLine({ times, today, onShowDay, children }: { times: { start: string; end: string }; today: string; onShowDay: (day: string) => void; children: ReactNode }) {
+function DayLine({
+  times,
+  today,
+  onShowDay,
+  lineKey,
+  children,
+}: {
+  times: { start: string; end: string }
+  today: string
+  onShowDay: (day: string) => void
+  // What the row is found by, e.g. to put the focus on it.
+  lineKey?: string
+  children: ReactNode
+}) {
   const day = quebecDayAndTime(new Date(times.start)).day
   return (
-    <button type="button" className="calendar-line" onClick={() => onShowDay(day)}>
+    <button type="button" className="calendar-line" data-line-key={lineKey} onClick={() => onShowDay(day)}>
       <LineText when={startDay(times, today)}>
         {briefTimes(times, day)} · {children}
       </LineText>
@@ -372,9 +389,9 @@ function DayLine({ times, today, onShowDay, children }: { times: { start: string
 }
 
 // A conflict's row: when its two things overlap, then their names, in the server's order.
-function ConflictLine({ row: { conflict, names }, today, onShowDay }: { row: Row; today: string; onShowDay: (day: string) => void }) {
+function ConflictLine({ row: { key, conflict, names }, today, onShowDay }: { row: Row; today: string; onShowDay: (day: string) => void }) {
   return (
-    <DayLine times={conflict} today={today} onShowDay={onShowDay}>
+    <DayLine times={conflict} today={today} onShowDay={onShowDay} lineKey={key}>
       <strong>{names[0]}</strong> et <strong>{names[1]}</strong>
     </DayLine>
   )

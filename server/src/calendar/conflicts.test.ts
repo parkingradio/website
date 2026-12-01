@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { STATUSES } from '../sessions/fields.js'
 import type { Status } from '../sessions/fields.js'
-import { CONFLICT_ID, conflictId, conflicts } from './conflicts.js'
+import { conflictId, conflicts } from './conflicts.js'
 import type { CalendarSession, Thing, UnavailabilityThing } from './conflicts.js'
 
 // The calendar's conflicts (see "Conflicts" in docs/design/server/calendar.md).
@@ -204,7 +204,7 @@ describe('conflictId', () => {
   const base = id(sessionThing('a', 1, 3), stay(0, 5))
 
   it('is made from the session and the unavailability, in either order, and has 32 hexadecimal digits', () => {
-    expect(base).toMatch(CONFLICT_ID)
+    expect(base).toMatch(/^[0-9a-f]{32}$/)
     expect(conflictId({ things: [sessionThing('a', 1, 3), stay(0, 5)] })).toBe(base)
   })
 

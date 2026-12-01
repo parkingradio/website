@@ -340,8 +340,11 @@ describe('approving conflicts', () => {
     expect((await approve(app, '0'.repeat(32), { reason: 'Prévu' })).statusCode).toBe(404)
     kept.delete(UNREAD)
     const notRead = { ok: false, error: "Some calendar feeds haven't been read yet, so their conflicts aren't known yet" }
-    expect((await approve(app, '0'.repeat(32), { reason: 'Prévu' })).json()).toEqual(notRead)
-    expect((await unapprove(app, '0'.repeat(32))).statusCode).toBe(503)
+    // Whatever the id looks like.
+    for (const unknown of ['0'.repeat(32), 'not-an-id']) {
+      expect((await approve(app, unknown, { reason: 'Prévu' })).json(), unknown).toEqual(notRead)
+      expect((await unapprove(app, unknown)).statusCode, unknown).toBe(503)
+    }
     // The conflicts that are known can still be approved.
     expect((await approve(app, id, { reason: 'Prévu' })).statusCode).toBe(200)
     expect(approvals.approve).toHaveBeenCalledOnce()

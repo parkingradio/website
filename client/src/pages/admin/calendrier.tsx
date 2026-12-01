@@ -58,28 +58,31 @@ function useCalendar(from: string, to: string, version: number): { last: Calenda
 
 // Reads the conflicts of the year ahead, again whenever `version` changes, and when the tab is shown again, at most once
 // a minute, and tells the menu's badge how many need settling. Only the last request's answer counts, unless a conflict
-// was approved or un-approved since it was made. Returns the conflicts last read, or null until then, why the last request
+// was approved or un-approved since it was made: they're then read again. Returns the conflicts last read, or null until then, why the last request
 // failed, if it did, and `approve` and `unapprove`, which approve a conflict or un-approve it, then show it on every
 // conflict with its id, and resolve with why that failed, or null.
 function useConflicts(version: number) {
   const [state, setState] = useState<{ conflicts: Conflicts | null; error: string | null }>({ conflicts: null, error: null })
   const tabShown = useTabShownCount()
   const report = useReportConflicts()
-  // How many approvals were changed, which a request made before one of them doesn't count after.
+  // How many approvals were changed, which a request made before one of them doesn't count after, and how many times the
+  // conflicts were read again for that.
   const changes = useRef(0)
+  const [rereads, setRereads] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     const made = changes.current
     api.GET('/api/admin/calendar/conflicts').then((result) => {
-      if (cancelled || made !== changes.current) return
+      if (cancelled) return
+      if (made !== changes.current) return setRereads((count) => count + 1)
       if (!result.ok) return setState((state) => ({ ...state, error: result.error }))
       setState({ conflicts: result, error: null })
     })
     return () => {
       cancelled = true
     }
-  }, [version, tabShown])
+  }, [version, tabShown, rereads])
 
   useEffect(() => {
     if (state.conflicts) report(state.conflicts.conflicts.filter(needsSettling).length)
@@ -372,7 +375,7 @@ const LEGEND = [
     tip: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     calendar: { path: 'availability', of: 'disponibilités' },
   },
-  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent.', calendar: null },
+  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
 ] as const
 
 // What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow

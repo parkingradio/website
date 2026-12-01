@@ -20,7 +20,7 @@ the color, something else that tells them apart:
   « Calendrier de l'équipe ». Its title is cut short in the month, after two lines.
 - Available time says "disponible" or "dispo …" (see [Availability](#availability)).
 - Conflicts have a red frame, which doesn't hide a session's bar or an unavailability's dashed border, and "conflit".
-  Approved conflicts (see [À régler](#à-régler)) don't: only the chosen day says them (see
+  Approved conflicts don't: only "À régler" and the chosen day say them (see [À régler](#à-régler) and
   [The chosen day](#the-chosen-day)).
 
 In the legend, "session", "indisponible", "disponible" and "conflit" each have a tooltip that says what it is (see
@@ -75,14 +75,17 @@ closed (see [A new session](#a-new-session)), and going back from a day shown fr
 
 One box under the title, about what needs settling (see [The calendar](../../server/calendar.md#the-calendar)): the
 conflicts that aren't approved (see [Approving conflicts](../../server/calendar.md#approving-conflicts)), the sessions
-outside protected time and the sessions without a date. Its first row has "À régler", then, for each kind there are
-some of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage protégée" and "1 sans date", then, when some
-conflicts are approved, how many, in a grey tag, e.g. "1 approuvé", and a chevron: the row is a button that opens the
-box and closes it. While there's nothing to settle, the row says "rien" in place of the first tags, and while there's
-no approved conflict either, that says why it does nothing: it's greyed out, without its chevron, and screen readers
-announce it as unavailable. It's closed by default. It only says "rien" once both the calendar and the conflicts have
-been read: until then, it has the tags of what was read, and while the conflicts can't be read, it has none of theirs
-(see [Loading and errors](#loading-and-errors)).
+outside protected time and the sessions without a date. Its first row has "À régler", then, for each kind there are some
+of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage protégée" and "1 sans date", then, when some conflicts
+are approved, how many, in a grey tag, e.g. "1 approuvé", and a chevron: the row is a button that opens the box and
+closes it. It's closed by default.
+
+The box is there once the calendar or the conflicts have been read, each as it was last read: when reading one again
+fails, the box keeps what it read before (see [Loading and errors](#loading-and-errors)). Once both have been read, the
+row says "rien" in place of the red tag and the other two when there's nothing to settle. Until both have been read,
+e.g. while the conflicts have never been read successfully, it has the tags of the one that has been, and doesn't say
+"rien". Either way, a row without any tag does nothing: it's greyed out, without its chevron, and screen readers
+announce it as unavailable, "rien", when it's there, saying why.
 
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
 saying why, and that what it affects can be missing or out of date, and linking to Configuration, and about each feed
@@ -119,9 +122,9 @@ them.
 - The sessions without a date: "sans date", "sessions à placer", then each one, the most recently added first. Its row
   has "à déterminer" as when it is, then its title, "·", its sets' performers, set by set, the sets separated by "·",
   and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h ». It opens the session's page.
-- Last, the approved conflicts, which don't need settling, but don't vanish without a trace: "conflits approuvés",
-  "chevauchements attendus", a heading that's a button, with a chevron, which unfolds them and folds them, folded
-  whenever the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved,
+- Last, the approved conflicts, which don't need settling, but don't vanish without a trace: "conflits approuvés", in
+  its grey tag, without a heading after it, a button with a chevron, which unfolds them and folds them, folded whenever
+  the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved,
   then, in grey, who approved it, when, without the year unless it's another year than today's, and why, e.g.
   « approuvé par louis@example.com le sam. 28 nov. : Le DJ est le locataire du Airbnb », then "désapprouver"
   (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it right away, without
@@ -152,9 +155,9 @@ Each day lists what takes some of it, each with its part of the day and its name
 the stretches of its available time (see [Availability](#availability)), in order of when each starts on the day, what
 started on an earlier day first: things by start, then end, and before a stretch that starts when they do. A session
 also has its sets' performers, cut short when they don't fit. A thing that's in a conflict that isn't approved has
-"conflit" on the days the time it overlaps the other thing takes some of. Screen readers read each thing's kind before it, and « , calendrier » or
-« , avec » between its title and its calendar or performers, e.g. « indisponible : RÉPARATION, calendrier Calendrier de
-l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume ».
+"conflit" on the days the time it overlaps the other thing takes some of. Screen readers read each thing's kind before
+it, and « , calendrier » or « , avec » between its title and its calendar or performers, e.g. « indisponible :
+RÉPARATION, calendrier Calendrier de l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume ».
 
 What lasts until the end of the day, 00:00, or later stretches down to fill the room left in the day: things, e.g.
 "toute la journée", "dès 15 h" or "21 h – 1 h", and available time, "disponible" or "dispo dès 11 h". When several do,
@@ -256,10 +259,9 @@ color and with its shape, framed in red when it's in a conflict that isn't appro
   "·" and its sets' performers, set by set, the sets separated by "·", then for a session outside protected time (see
   [À régler](#à-régler)), "·" and "hors plage protégée"; for an unavailability, its title, then its calendar, or its
   calendar's name alone (see [What's shown](#whats-shown));
-- for each other thing it's in a conflict that isn't approved with, "·" and, in red, "conflit avec" that thing's name, as
-  in "À régler", and,
-  when their overlap doesn't take some of the row's day, the day it starts, without its year unless it's another year
-  than the row's day's.
+- for each other thing it's in a conflict that isn't approved with, "·" and, in red, "conflit avec" that thing's name,
+  as in "À régler", and, when their overlap doesn't take some of the row's day, the day it starts, without its year
+  unless it's another year than the row's day's.
 
 E.g. « mar. 1 déc. | indisponible | 15 h → mer. 2 | Airbnb Séjours · conflit avec SYNTH MEETUPS · conflit avec GUEST
 MIXES (mer. 2 déc.) », or « sam. 21 nov. | session | 21 h – 1 h | HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors
@@ -295,8 +297,8 @@ calendar. Likewise, the list only shows what a calendar read for its days has, a
 only shown in conflict once the conflicts are read. Going back to what was shown just before, e.g. from a day shown from
 the list to the list, shows it as it last showed it, while it's read again.
 
-Approving a conflict, or un-approving it, changes what the page shows as soon as the server answers, whatever reading
-of the conflicts was under way, which no longer counts.
+Approving a conflict, or un-approving it, changes what the page shows as soon as the server answers, whatever reading of
+the conflicts was under way, which no longer counts: the conflicts are then read again.
 
 ## Endpoints
 

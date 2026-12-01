@@ -28,6 +28,7 @@ type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
 type CredentialsResponse = paths['/api/admin/radio/credentials']['get']['responses'][200]['content']['application/json']
 type FeedsResponse = paths['/api/admin/calendar/feeds']['get']['responses'][200]['content']['application/json']
+type FeedResponse = paths['/api/admin/calendar/feeds']['post']['responses'][200]['content']['application/json']
 type ConflictsResponse = paths['/api/admin/calendar/conflicts']['get']['responses'][200]['content']['application/json']
 type ApiError = components['schemas']['ApiError']
 
@@ -156,11 +157,13 @@ async function addFeed(server: Server): Promise<void> {
   const link = standInLink('demo', events)
   // Unless it's there already, e.g. when the sessions are seeded again the same day.
   const { feeds } = await server.call<FeedsResponse>('GET', '/api/admin/calendar/feeds')
-  if (!feeds.some((feed) => feed.link === link)) await server.call('POST', '/api/admin/calendar/feeds', { name: SEED_FEED.name, kind: 'unavailabilities', link })
+  const feed =
+    feeds.find((feed) => feed.link === link) ??
+    (await server.call<FeedResponse>('POST', '/api/admin/calendar/feeds', { name: SEED_FEED.name, kind: 'unavailabilities', link })).feed
   const { conflicts } = await server.call<ConflictsResponse>('GET', '/api/admin/calendar/conflicts')
   for (const { title, approval } of SEED_FEED.unavailabilities) {
     if (!approval) continue
-    const conflict = conflicts.find(({ things }) => things.some((thing) => thing.kind === 'unavailability' && thing.title === title))
+    const conflict = conflicts.find(({ things }) => things.some((thing) => thing.kind === 'unavailability' && thing.feedId === feed.id && thing.title === title))
     if (!conflict) throw new Error(`The seed's unavailability ${title} isn't in conflict with any session`)
     await server.call('PUT', `/api/admin/calendar/conflicts/${conflict.id}/approval`, { reason: approval })
   }

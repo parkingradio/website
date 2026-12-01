@@ -285,7 +285,7 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   )
 
   // Among the approved conflicts, folded until they're unfolded, from which it's un-approved.
-  await issues.getByRole('button', { name: 'conflits approuvés chevauchements attendus' }).click()
+  await issues.getByRole('button', { name: 'conflits approuvés' }).click()
   await expect(issues.getByRole('listitem').filter({ hasText: 'approuvé par' })).toContainText('approuvé par admin@example.com le')
   await issues.getByRole('button', { name: new RegExp(`^désapprouver le conflit .* et ${stays}$`) }).click()
   await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
@@ -520,7 +520,7 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
     session: 'Toutes les sessions qui ont une date.',
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
-    conflit: 'Une session et une indisponibilité qui se chevauchent.',
+    conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })

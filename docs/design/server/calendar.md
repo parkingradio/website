@@ -73,6 +73,10 @@ it's read again.
 
 What's given always matches the feed's current link: what was read from its former link is never given.
 
+In development and in tests, `CALENDAR_STAND_IN` has the server use a stand-in for calendars (see "Calendar feeds" in the
+[README](../../../README.md#calendar-feeds)): a link on `calendar.stand-in.invalid` gives the events it names, without
+being read, while other links are still read as usual.
+
 ## Events
 
 What a read keeps of a feed is its events, read as RFC 5545 says, each of which is from its start, included, to its
@@ -110,8 +114,8 @@ e.g. a month, with:
   [sessions outside protected time](#protected-time) of the year ahead, and the
   [sessions without a date](#sessions-without-a-date).
 
-**The year ahead** is from 00:00 on `today`, the day in Québec when the calendar is asked for, to 00:00 on the day 365
-days later.
+**The year ahead** is from 00:00 on today, the day in Québec when the calendar, or the conflicts, are asked for, to 00:00
+on the day 365 days later.
 
 Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
 whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
@@ -245,9 +249,8 @@ when `to` is before `from`, or when there are more than 400 days from `from` to 
 ## `GET /api/admin/calendar/conflicts` (admin)
 
 The [conflicts](#conflicts) of the days from `from` to `to`, both included, in Québec: those whose two things overlap
-during some of them, among the conflicts that end after a year back. Like those of
-[`GET /api/admin/calendar`](#get-apiadmincalendar-admin), `from` and `to` are days, and `to` is included. Without
-them, it's [the year ahead](#the-calendar).
+during some of them, among the conflicts that end after a year back. Without `from` and `to`, it's
+[the year ahead](#the-calendar).
 
 | Query parameter | |
 |---|---|
@@ -277,9 +280,9 @@ approval, as the admin, now (see [Approving conflicts](#approving-conflicts)).
 | `reason` | string | Why the conflict is expected, trimmed, then between 1 and 500 characters |
 
 Responds `{"ok": true, "conflict": <the conflict, approved>}`, the first of those with that id. Fails with 400 when
-`reason` doesn't follow its rules, and when no conflict the server has has that id, with 404, or with 503 while some
+`reason` doesn't follow its rules. When none of the conflicts the server has has that id, fails with 503 while some
 `unavailabilities` feed hasn't been read with the link it has since the server started, whether that read succeeded or
-failed (see [Reading the feeds](#reading-the-feeds)), since its conflicts aren't known yet.
+failed (see [Reading the feeds](#reading-the-feeds)), since its conflicts aren't known yet, and with 404 otherwise.
 
 ## `DELETE /api/admin/calendar/conflicts/:id/approval` (admin)
 

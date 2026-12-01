@@ -7,7 +7,7 @@ import { SessionBody } from '../sessions/routes.js'
 import type { SessionsStore } from '../sessions/store.js'
 import type { Approval, ConflictApprovalsStore } from './approvals.js'
 import { MAX_DAYS, Unavailability, timesBody, unavailabilityBody } from './calendar-routes.js'
-import { CONFLICT_ID, conflictId, sessionOf, unavailabilityOf } from './conflicts.js'
+import { conflictId, sessionOf, unavailabilityOf } from './conflicts.js'
 import type { Conflict, Thing } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
 import { Feed, feedBody } from './feeds-routes.js'
@@ -48,7 +48,7 @@ const ConflictBody = z
   .object({
     id: z.string().meta({
       description:
-        "Made from its session's id, start and end, and its unavailability's feed, start, end, whole days and title, which it stays the same as long as they do: two conflicts with unavailabilities that are the same have the same id",
+        "Made from its session's id, start and end, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id",
     }),
     start: Timestamp.meta({ description: 'When its two things start to overlap' }),
     end: Timestamp.meta({ description: 'When its two things stop overlapping' }),
@@ -109,7 +109,6 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
 
   // The conflict the server has with the id `id` at `now`, the first of them, or the error to fail with.
   async function conflictWithId(id: string, now: Date): Promise<{ conflict: Conflict } | { status: 404 | 503; error: ApiError }> {
-    if (!CONFLICT_ID.test(id)) return { status: 404, error: NO_SUCH_CONFLICT }
     const { unread, found } = await conflictInputs({ feeds, reads, sessions }, { now })
     const conflict = found.find((each) => conflictId(each) === id)
     if (conflict) return { conflict }
@@ -160,7 +159,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
-          'Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling, until its session or its unavailability changes',
+          "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling, until the session's or the unavailability's times change, or the unavailability's title, which makes it another conflict",
         tags: ['Calendar'],
         params: ConflictParams,
         body: ApprovalBody,

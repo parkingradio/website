@@ -48,6 +48,8 @@ describe('the calendar of a stand-in feed', () => {
       { start: '2026-12-01', end: '2026-12-02T11:00', title: '' },
       { start: '2026-12-01 21:00', end: '2026-12-02T11:00', title: '' },
       { start: '', end: '', title: '' },
+      { start: '2026-02-30', end: '2026-03-01', title: '' },
+      { start: '2026-12-01T24:00', end: '2026-12-02T11:00', title: '' },
     ]) {
       expect(() => standInCalendar([event]), JSON.stringify(event)).toThrow(FeedReadError)
     }

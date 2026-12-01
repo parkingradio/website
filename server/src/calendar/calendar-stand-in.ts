@@ -1,3 +1,4 @@
+import { Day, TIME_OF_DAY } from '../api/formats.js'
 import { calendar, date, text } from '../core/icalendar.js'
 import { readLink, refused } from './fetch.js'
 import { standInEvents } from './stand-in-feeds.js'
@@ -8,8 +9,9 @@ import type { StandInEvent } from './stand-in-feeds.js'
 // link on STAND_IN_HOST gives a calendar of the events it says (see stand-in-feeds.ts), without being read, while any
 // other link is read as usual.
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+// Whether `value` is a day that exists, "YYYY-MM-DD", and whether it's a date and time, "YYYY-MM-DDTHH:MM", that does.
+const isDay = (value: string) => Day.safeParse(value).success
+const isDateTime = (value: string) => isDay(value.slice(0, 10)) && value[10] === 'T' && TIME_OF_DAY.test(value.slice(11))
 
 // An event's start or end, as a property of the calendar: a date for a day, and otherwise a time without a time zone,
 // which the server reads in Québec time (see "Events" in docs/design/server/calendar.md).
@@ -18,8 +20,8 @@ const time = (name: string, value: string, wholeDay: boolean) => (wholeDay ? `${
 // The calendar of `events`, or a FeedReadError when one of them isn't as `standInLink` makes them.
 export function standInCalendar(events: StandInEvent[]): string {
   const components = events.map(({ start, end, title }, i) => {
-    const wholeDay = DAY.test(start) && DAY.test(end)
-    if (!wholeDay && !(DATE_TIME.test(start) && DATE_TIME.test(end))) throw refused("the stand-in for calendars can't read one of its events")
+    const wholeDay = isDay(start) && isDay(end)
+    if (!wholeDay && !(isDateTime(start) && isDateTime(end))) throw refused("the stand-in for calendars can't read one of its events")
     return ['BEGIN:VEVENT', `UID:stand-in-${i}@parking.radio`, 'DTSTAMP:20260101T000000Z', time('DTSTART', start, wholeDay), time('DTEND', end, wholeDay), `SUMMARY:${text(title)}`, 'END:VEVENT']
   })
   return calendar({ name: 'Stand-in', refreshInterval: 'PT15M', components })

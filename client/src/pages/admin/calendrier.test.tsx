@@ -347,7 +347,7 @@ describe('Calendrier', () => {
         session: 'Toutes les sessions qui ont une date.',
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
-        conflit: 'Une session et une indisponibilité qui se chevauchent.',
+        conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
       }
       expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual(Object.keys(tips))
       for (const [name, tip] of Object.entries(tips)) {
@@ -1359,7 +1359,7 @@ describe('Calendrier', () => {
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler rien 1 approuvé'))
       expect(header()).not.toHaveAttribute('aria-disabled')
       fireEvent.click(header())
-      const unfold = within(box()).getByRole('button', { name: 'conflits approuvés chevauchements attendus', expanded: false })
+      const unfold = within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false })
       expect(within(box()).queryByRole('listitem')).not.toBeInTheDocument()
       fireEvent.click(unfold)
       expect(unfold).toHaveAttribute('aria-expanded', 'true')
@@ -1412,7 +1412,7 @@ describe('Calendrier', () => {
       fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit/)))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.submit(within(box()).getByRole('textbox', { name: 'Raison' }).closest('form')!)
-      await waitFor(() => expect(document.activeElement).toBe(within(box()).getByRole('button', { name: 'conflits approuvés chevauchements attendus' })))
+      await waitFor(() => expect(document.activeElement).toBe(within(box()).getByRole('button', { name: 'conflits approuvés' })))
     })
 
     it('closes the form with "annuler" or Escape, and says why approving failed', async () => {
@@ -1466,7 +1466,7 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?issues=open')
       await loaded()
 
-      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés chevauchements attendus' })))
+      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
       fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
       expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
@@ -1480,13 +1480,13 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?issues=open')
       await loaded()
 
-      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés chevauchements attendus' })))
+      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
       fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
       expect(await within(box()).findByRole('alert')).toHaveTextContent("Le conflit n'a pas pu être désapprouvé : Internal server error")
       expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé')
     })
 
-    it("doesn't let a reading of the conflicts under way undo an approval", async () => {
+    it("doesn't let a reading of the conflicts under way undo an approval, and reads them again then", async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: true, conflict: approved } })
       renderAt('/admin/calendrier?issues=open')
       await loaded()
@@ -1502,8 +1502,81 @@ describe('Calendrier', () => {
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé'))
+      // As the server has them once approved, with an unavailability added meanwhile, which the read under way missed.
+      const SECOND_APPROVED = conflictsOf([approved, SECOND])
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: SECOND_APPROVED })
       await late.answer(conflictsOf([CONFLICT]))
-      expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé')
+      await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+    })
+
+    it('keeps the conflicts it read when reading them again fails', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      renderAt('/admin/calendrier')
+      await loaded()
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: { ok: false, error: 'Internal server error' } })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(await screen.findByRole('alert')).toHaveTextContent("Les conflits n'ont pas pu être chargés : Internal server error")
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date')
+      expect(cellText('2026-11-21')).toContain('conflit')
+    })
+
+    it('approves every conflict with the same id at once, each in a row of its own', async () => {
+      // The takeover during two stays that are the same, which have the same id, then the second conflict.
+      const twin = { ...CONFLICT }
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, STAY, REPAIR, CLOSED] }, [CONFLICTS]: conflictsOf([CONFLICT, twin, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 3 conflits 1 sans date'))
+      const approves = within(box()).getAllByRole('button', { name: /^approuver le conflit/ })
+      expect(approves.map((button) => button.dataset.approveKey)).toEqual(['conflict-1-0', 'conflict-1-1', 'conflict-2-0'])
+      // From the second one, whose form stays open while the first one's is opened and closed.
+      fireEvent.click(approves[1])
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 2 approuvés'))
+      // Both rows leave: the focus goes to the conflict that's left.
+      expect(document.activeElement).toBe(conflictLines(box())[0])
+      expect(visibleText(conflictLines(box())[0])).toBe('jeu. 26 nov. 12 h – 13 h · RÉPARATION et MIDI')
+    })
+
+    it('greys out its buttons while it approves or un-approves, and says each approval anew', async () => {
+      const put = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: put.body })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./)))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(within(box()).getByRole('button', { name: 'approuver' })).toBeDisabled())
+      expect(within(box()).getByRole('button', { name: 'annuler' })).toBeDisabled()
+      await put.answer({ ok: true, conflict: approved })
+      await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
+
+      // The next approval clears it as it's sent, so that it's said again.
+      const second = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [`PUT ${CONFLICTS}/conflict-2/approval`]: second.body })
+      fireEvent.click(approveButton(/^approuver le conflit jeu\. 26 nov\./))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu aussi' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(within(box()).getByRole('status')).toBeEmptyDOMElement())
+      await second.answer({ ok: true, conflict: { ...SECOND, approval: APPROVAL } })
+      await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
+
+      // Un-approving greys out "désapprouver" until the server answers.
+      const deleted = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [UNAPPROVE]: deleted.body })
+      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
+      const unapprove = within(box()).getByRole('button', { name: named(/^désapprouver le conflit sam\. 21 nov\./) })
+      fireEvent.click(unapprove)
+      await waitFor(() => expect(unapprove).toHaveAttribute('aria-disabled', 'true'))
+      await deleted.answer({ ok: true, conflict: CONFLICT })
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
     })
 
     it("says why the conflicts couldn't be read, and only says there's nothing to settle once they are", async () => {

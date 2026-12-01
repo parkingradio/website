@@ -84,6 +84,3 @@ export function conflictId(conflict: Pick<Conflict, 'things'>): string {
   const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
   return digest([session.id, session.start.toISOString(), session.end.toISOString(), feedId, start.toISOString(), end.toISOString(), wholeDay, title])
 }
-
-// What conflicts' ids look like (see `conflictId`).
-export const CONFLICT_ID = /^[0-9a-f]{32}$/
