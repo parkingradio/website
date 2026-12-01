@@ -7,8 +7,8 @@ import { SessionBody } from '../sessions/routes.js'
 import type { SessionsStore } from '../sessions/store.js'
 import type { Approval, ConflictApprovalsStore } from './approvals.js'
 import { MAX_DAYS, Unavailability, timesBody, unavailabilityBody } from './calendar-routes.js'
-import { conflictId, sessionOf, subjectOf, unavailabilityOf } from './conflicts.js'
-import type { Conflict } from './conflicts.js'
+import { conflictId } from './conflicts.js'
+import type { Conflict, ConflictSubject } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
 import { Feed, feedBody } from './feeds-routes.js'
 import { conflictInputs } from './inputs.js'
@@ -80,13 +80,18 @@ const ConflictResponse = z.object({ ok: z.literal(true), conflict: ConflictBody 
 const NO_SUCH_CONFLICT: ApiError = { ok: false, error: 'No such conflict' }
 const NOT_READ_YET: ApiError = { ok: false, error: "Some calendar feeds haven't been read yet, so their conflicts aren't known yet" }
 
+// What a conflict is about (see `ConflictSubject` in conflicts.ts).
+function subject({ session, unavailability: { feedId, start, end, wholeDay, title } }: Conflict): ConflictSubject {
+  return { sessionId: session.id, unavailability: { feedId, start, end, wholeDay, title } }
+}
+
 function conflictBody(conflict: Conflict, id: string, approval: Approval | null): z.infer<typeof ConflictBody> {
-  const session = sessionOf(conflict)
+  const { session, unavailability } = conflict
   return {
     id,
     ...timesBody(conflict),
     session: { id: session.id, title: session.title, ...timesBody(session), status: session.status },
-    unavailability: unavailabilityBody(unavailabilityOf(conflict)),
+    unavailability: unavailabilityBody(unavailability),
     approval: approval && { ...approval, approvedAt: approval.approvedAt.toISOString() },
   }
 }
@@ -104,7 +109,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   // The conflict the server has with the id `id` at `now`, the first of them, or the error to fail with.
   async function conflictWithId(id: string, now: Date): Promise<{ conflict: Conflict } | { status: 404 | 503; error: ApiError }> {
     const { unread, found } = await conflictInputs({ feeds, reads, sessions }, { now })
-    const conflict = found.find((each) => conflictId(subjectOf(each)) === id)
+    const conflict = found.find((each) => conflictId(subject(each)) === id)
     if (conflict) return { conflict }
     return unread ? { status: 503, error: NOT_READ_YET } : { status: 404, error: NO_SUCH_CONFLICT }
   }
@@ -134,10 +139,10 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const period = { from: dayStart(from), to: dayStart(addDays(to, 1)) }
       const [{ withReads, found }, stored] = await Promise.all([conflictInputs({ feeds, reads, sessions }, { now, period }), approvals.current(yearBack(now))])
       // Matched to the conflicts by what they're about, as their ids are made from it.
-      const approved = new Map(stored.map(({ reason, approvedBy, approvedAt, ...subject }) => [conflictId(subject), { reason, approvedBy, approvedAt }]))
+      const approved = new Map(stored.map(({ reason, approvedBy, approvedAt, ...about }) => [conflictId(about), { reason, approvedBy, approvedAt }]))
       const conflicts = found
         .map((conflict) => {
-          const id = conflictId(subjectOf(conflict))
+          const id = conflictId(subject(conflict))
           return conflictBody(conflict, id, approved.get(id) ?? null)
         })
         .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === (request.query.approved === 'true'))
@@ -167,7 +172,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const { conflict } = found
       const approval = { reason: request.body.reason, approvedBy: request.user!.email, approvedAt: now }
       // Not when the conflict is gone meanwhile: its session was moved away, or deleted, or its feed was removed.
-      if (!(await approvals.approve({ ...subjectOf(conflict), ...approval }, yearBack(now)))) return reply.status(404).send(NO_SUCH_CONFLICT)
+      if (!(await approvals.approve({ ...subject(conflict), ...approval }, yearBack(now)))) return reply.status(404).send(NO_SUCH_CONFLICT)
       request.log.info({ conflict: id, by: approval.approvedBy }, 'Approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(conflict, id, approval) }
     },
@@ -189,7 +194,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const { id } = request.params
       const found = await conflictWithId(id, new Date())
       if ('error' in found) return reply.status(found.status).send(found.error)
-      await approvals.remove(subjectOf(found.conflict))
+      await approvals.remove(subject(found.conflict))
       request.log.info({ conflict: id, by: request.user!.email }, 'Un-approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(found.conflict, id, null) }
     },

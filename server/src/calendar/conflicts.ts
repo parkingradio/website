@@ -12,8 +12,8 @@ export type SessionThing = { kind: 'session'; id: string; title: string; start: 
 export type UnavailabilityThing = { kind: 'unavailability'; feedId: string; start: Date; end: Date; wholeDay: boolean; title: string }
 export type Thing = SessionThing | UnavailabilityThing
 
-// A session and an unavailability that overlap, from `start` to `end`, in their order.
-export type Conflict = { start: Date; end: Date; things: [Thing, Thing] }
+// A session and an unavailability that overlap, from `start` to `end`.
+export type Conflict = { start: Date; end: Date; session: SessionThing; unavailability: UnavailabilityThing }
 
 export type Period = { from: Date; to: Date }
 
@@ -50,41 +50,41 @@ export function countedThings(sessions: CalendarSession[], unavailabilities: Una
 }
 
 // The conflicts of `sessions` and `unavailabilities` whose overlap takes some of `window`: by start, then end, then the
-// places of their two things in the order of things (see `thingOrder`), each conflict's things in that order too.
+// places of their sessions in the order of things (see `thingOrder`), then those of their unavailabilities.
 export function conflicts(sessions: CalendarSession[], unavailabilities: UnavailabilityThing[], window: Period): Conflict[] {
   // The overlap of two things takes some of the window exactly when they overlap, and each one takes some of it.
   const things = countedThings(sessions, unavailabilities).filter(takesSomeOf(window)).sort(thingOrder)
 
   // Going through the things in order, each one overlaps the things before it that haven't ended yet, which started at
   // the same time as it, or before: of those, it's in conflict with the things of the other kind.
-  const found: (Conflict & { places: [number, number] })[] = []
-  const going: Record<Thing['kind'], number[]> = { session: [], unavailability: [] }
+  type Placed<T extends Thing> = { thing: T; place: number }
+  const found: (Conflict & { places: { session: number; unavailability: number } })[] = []
+  const add = (start: Date, session: Placed<SessionThing>, unavailability: Placed<UnavailabilityThing>) => {
+    const end = session.thing.end < unavailability.thing.end ? session.thing.end : unavailability.thing.end
+    found.push({ start, end, session: session.thing, unavailability: unavailability.thing, places: { session: session.place, unavailability: unavailability.place } })
+  }
+  const notEnded = <T extends Thing>(going: Placed<T>[], at: Date) => going.filter(({ thing }) => thing.end > at)
+  let sessionsGoing: Placed<SessionThing>[] = []
+  let unavailabilitiesGoing: Placed<UnavailabilityThing>[] = []
   things.forEach((thing, place) => {
-    const other = thing.kind === 'session' ? 'unavailability' : 'session'
-    going[other] = going[other].filter((before) => things[before].end > thing.start)
-    for (const before of going[other]) {
-      const end = things[before].end < thing.end ? things[before].end : thing.end
-      found.push({ start: thing.start, end, things: [things[before], thing], places: [before, place] })
+    if (thing.kind === 'session') {
+      unavailabilitiesGoing = notEnded(unavailabilitiesGoing, thing.start)
+      for (const before of unavailabilitiesGoing) add(thing.start, { thing, place }, before)
+      sessionsGoing.push({ thing, place })
+    } else {
+      sessionsGoing = notEnded(sessionsGoing, thing.start)
+      for (const before of sessionsGoing) add(thing.start, before, { thing, place })
+      unavailabilitiesGoing.push({ thing, place })
     }
-    going[thing.kind].push(place)
   })
   return found
-    .sort((a, b) => a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime() || a.places[0] - b.places[0] || a.places[1] - b.places[1])
-    .map(({ start, end, things }) => ({ start, end, things }))
+    .sort((a, b) => byStartThenEnd(a, b) || a.places.session - b.places.session || a.places.unavailability - b.places.unavailability)
+    .map(({ start, end, session, unavailability }) => ({ start, end, session, unavailability }))
 }
-
-// A conflict's session, and its unavailability.
-export const sessionOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is SessionThing => thing.kind === 'session')!
-export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is UnavailabilityThing => thing.kind === 'unavailability')!
 
 // What a conflict is about: its session, by its id, whatever its times, and its unavailability's feed, start, end, whether
 // it takes whole days, and title. Its id is made from it, and its approval is kept by it (see approvals.ts).
 export type ConflictSubject = { sessionId: string; unavailability: Omit<UnavailabilityThing, 'kind'> }
-
-export function subjectOf(conflict: Pick<Conflict, 'things'>): ConflictSubject {
-  const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
-  return { sessionId: sessionOf(conflict).id, unavailability: { feedId, start, end, wholeDay, title } }
-}
 
 // A conflict's id, made from what it's about.
 export function conflictId({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }: ConflictSubject): string {
