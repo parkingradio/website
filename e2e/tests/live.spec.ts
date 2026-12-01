@@ -14,10 +14,10 @@ const LIVE: Schemas['LiveVideo'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT',
 const bar = (page: Page) => page.getByRole('region', { name: 'lecteur' })
 const youtube = (page: Page) => page.locator('.youtube-stand-in')
 
-test('during a live, the bar says « ● en ondes », with its title and since when, and plays it from any page, floating', async ({ page, hasDrawer }) => {
+test('during a live, the bar says « ● live », with its title and since when, and plays it from any page, floating', async ({ page, hasDrawer }) => {
   await withLive(page, LIVE)
   await page.goto('/contribuer')
-  await expect(bar(page).locator('.player-label')).toHaveText('en ondes')
+  await expect(bar(page).locator('.player-label')).toHaveText('live')
   await expect(bar(page).locator('.player-artist')).toHaveText('NUIT EN DIRECT')
   await expect(bar(page).locator('.player-meta')).toHaveText('depuis 21 h 04')
   // On phones, when it started is under its title.
@@ -73,7 +73,7 @@ test('a live that starts takes over the set’s video without a click, and the s
   live = LIVE
   await page.clock.runFor(30 * 1000)
   await expect(youtube(page)).toHaveAttribute('data-calls', new RegExp(`, load ${LIVE.id}$`))
-  await expect(bar(page).locator('.player-label')).toHaveText('en ondes')
+  await expect(bar(page).locator('.player-label')).toHaveText('live')
   await videoPlays(page)
 
   live = null

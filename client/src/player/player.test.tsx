@@ -1341,7 +1341,7 @@ describe('during a live', () => {
   it('shows the live in the bar, which plays it from YouTube’s player, from any page, once the live is ready in it', async () => {
     answer(LIVE)
     renderSite()
-    await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('en ondes'))
+    await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('live'))
     expect(bar().querySelector('.player-artist')).toHaveTextContent('NUIT EN DIRECT')
     expect(bar().querySelector('.player-meta')).toHaveTextContent('depuis 21 h 04')
     expect(bar().querySelector('.player-event')).not.toBeInTheDocument()
@@ -1639,7 +1639,7 @@ describe('the radio', () => {
   it('says since when the live is on air, in Québec time', () => {
     const live = { kind: 'live' as const, id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-10-13T01:04:00.000Z' }
     // With non-breaking spaces, as French typography has it.
-    expect(described(live)).toEqual({ id: 'liveVideo01', label: 'en ondes', name: 'NUIT EN DIRECT', event: null, meta: 'depuis 21\u00a0h\u00a004' })
+    expect(described(live)).toEqual({ id: 'liveVideo01', label: 'live', name: 'NUIT EN DIRECT', event: null, meta: 'depuis 21\u00a0h\u00a004' })
     expect(described({ ...live, startedAt: '2026-10-12T13:00:00.000Z' }).meta).toBe('depuis 9\u00a0h')
   })
 })

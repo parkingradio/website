@@ -18,11 +18,11 @@ const PAUSE_ICON = (
 
 /**
  * The player's black bar, at the bottom of every page: a single row with the play/pause button, "● rediffusion", the
- * artist, the event of a takeover, a waveform, the date, and the volume, or during a live, "● en ondes", its title and
- * when it started (see described in radio.ts). While the radio is off air, unless something is still playing, it only
- * says "● hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player
- * has the live ready. Until what's on air is known, it's there, empty and hidden from screen readers, so that nothing
- * moves once it is.
+ * artist, the event of a takeover, a waveform, the date, and the volume, or during a live, "● live", its title and when
+ * it started (see described in radio.ts). While the radio is off air, unless something is still playing, it only says
+ * "● hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player has
+ * the live ready. Until what's on air is known, it's there, empty and hidden from screen readers, so that nothing moves
+ * once it is.
  */
 export function PlayerBar() {
   const { radio, playing, loading, current, toggleRadio } = usePlayer()
