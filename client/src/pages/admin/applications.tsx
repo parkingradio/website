@@ -38,7 +38,7 @@ import { FormActions } from './fields'
 import { ApplicationsFailure, ArtistDetails, ArtistsFailure, CollectiveDetails, CollectivesFailure } from './profile-details'
 import { sessionPath } from './session-errors'
 import { ApplicationSessions, ApplicationSets } from './sessions'
-import { useFormOpenedBy } from './use-form-opened-by'
+import { useFocusBack } from './use-form-opened-by'
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -505,33 +505,16 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   // e.g. a status while the notes are saved: so a response that arrives last doesn't put back what the other one changed.
   const [application, setApplication] = useState(loaded)
   const [noted, setNoted] = useState(loaded)
-  const [editing, setEditing] = useState(false)
+  // The one form open on the page, if any, the notes' or the application's: opening one closes the other, losing what
+  // wasn't saved, and what goes wrong if it was being saved.
+  const [open, setOpen] = useState<'notes' | 'application' | null>(null)
+  // Closes `form` once it's saved or cancelled, unless the other one opened meanwhile.
+  const close = (form: 'notes' | 'application') => setOpen((open) => (open === form ? null : open))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
   const address = useApplicationsAddress()
   const params = { path: { id: application.id } }
-  const title = <h1>{name ? `Candidature de ${name}` : 'Candidature'}</h1>
-
-  if (editing) {
-    return (
-      <>
-        {title}
-        <ApplicationForm
-          application={application}
-          submitLabel="enregistrer"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (fields) => {
-            const result = await api.PATCH('/api/admin/applications/{id}', { params, body: fields })
-            if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
-            setApplication(result.application)
-            setEditing(false)
-            return null
-          }}
-        />
-      </>
-    )
-  }
 
   const decide = async (decision: ApplicationDecision) => {
     setBusy(true)
@@ -557,7 +540,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
 
   return (
     <>
-      {title}
+      <h1>{name ? `Candidature de ${name}` : 'Candidature'}</h1>
       {/* Unless it was received the day it was created, e.g. if it was sent through the form. */}
       {dateFormat.format(new Date(application.receivedAt)) !== dateFormat.format(new Date(application.createdAt)) && (
         <p className="admin-meta">Reçue le {dateFormat.format(new Date(application.receivedAt))}.</p>
@@ -581,7 +564,13 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       {application.decisionUpdatedBy && isDecision(application.status) && (
         <p className="admin-meta">{byWhom('Changé', application.decisionUpdatedBy, application.decisionUpdatedAt)}</p>
       )}
-      <ApplicationNotes application={noted} onSaved={setNoted} />
+      <ApplicationNotes
+        application={noted}
+        open={open === 'notes'}
+        onOpen={() => setOpen('notes')}
+        onSaved={setNoted}
+        onClose={() => close('notes')}
+      />
       {error && (
         <p className="admin-error" role="alert">
           {error}
@@ -591,18 +580,35 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       {owner}
 
       <h2>Candidature</h2>
-      <div className="admin-toolbar">
-        <button type="button" onClick={() => setEditing(true)}>
-          modifier
-        </button>
-      </div>
-      <dl className="admin-record">
-        <ApplicationWishes application={application} />
-        <dt>Type de prestation</dt>
-        <dd>{describePerformanceTypes(application) || '—'}</dd>
-        <dt>Questions ou détails</dt>
-        <dd className="admin-text">{application.details || '—'}</dd>
-      </dl>
+      {open === 'application' ? (
+        <ApplicationForm
+          application={application}
+          submitLabel="enregistrer"
+          onCancel={() => close('application')}
+          onSubmit={async (fields) => {
+            const result = await api.PATCH('/api/admin/applications/{id}', { params, body: fields })
+            if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
+            setApplication(result.application)
+            close('application')
+            return null
+          }}
+        />
+      ) : (
+        <>
+          <div className="admin-toolbar">
+            <button type="button" onClick={() => setOpen('application')}>
+              modifier
+            </button>
+          </div>
+          <dl className="admin-record">
+            <ApplicationWishes application={application} />
+            <dt>Type de prestation</dt>
+            <dd>{describePerformanceTypes(application) || '—'}</dd>
+            <dt>Questions ou détails</dt>
+            <dd className="admin-text">{application.details || '—'}</dd>
+          </dl>
+        </>
+      )}
 
       {application.collectiveId === null ? (
         <ApplicationSets application={application} onLinked={setApplication} />
@@ -625,12 +631,23 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
 
 // What admins note about `application`, for each other, under its status, in a light frame, and who last changed them,
 // with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a field in
-// the frame, and `onSaved` gets the application as they're saved. Changing the rest of the application opens its form in
-// place of the whole page, which closes this one, losing what wasn't saved: only one of them is open at a time.
-function ApplicationNotes({ application, onSaved }: { application: Application; onSaved: (saved: Application) => void }) {
-  // The focus goes back to whichever button is shown once the field closes, « ajouter une note » becoming « modifier »
-  // once there are notes, or the other way around.
-  const { open, button, openForm, close } = useFormOpenedBy()
+// the frame, while it's `open`, and `onSaved` gets the application as they're saved.
+function ApplicationNotes({
+  application,
+  open,
+  onOpen,
+  onSaved,
+  onClose,
+}: {
+  application: Application
+  open: boolean
+  onOpen: () => void
+  onSaved: (saved: Application) => void
+  onClose: () => void
+}) {
+  // The focus goes back to whichever button is shown once the field is saved or cancelled, « ajouter une note » becoming
+  // « modifier » once there are notes, or the other way around, but not when the application's form closes it.
+  const { button, close } = useFocusBack(open, onClose)
   // What's typed in the field, while it's open.
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -639,7 +656,7 @@ function ApplicationNotes({ application, onSaved }: { application: Application; 
   const edit = () => {
     setDraft(application.notes)
     setError(null)
-    openForm()
+    onOpen()
   }
   const save = async (event: FormEvent) => {
     event.preventDefault()

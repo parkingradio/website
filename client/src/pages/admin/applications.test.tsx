@@ -1017,7 +1017,7 @@ describe('An application’s page', () => {
     expect(screen.getByText('À rappeler.')).toBeInTheDocument()
   })
 
-  it('closes the notes, losing what was not saved, when the application is changed, since only one form is open at a time', async () => {
+  it('closes the notes when the application is changed, and the other way around, losing what was not saved, since only one form is open at a time', async () => {
     mockFetch(PAGE)
     renderAt('/admin/candidatures/application-1')
 
@@ -1025,9 +1025,60 @@ describe('An application’s page', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Questions ou détails'), { target: { value: 'Corrigé.' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
+    expect(screen.queryByLabelText('Questions ou détails')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    expect(screen.getByLabelText('Questions ou détails')).toHaveValue('Une question ?\nUne autre.')
     expect(screen.getByRole('button', { name: 'ajouter une note' })).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
+  })
+
+  it("keeps the application's form open when the notes' save answers after it opened, and gives the focus back to the notes only when they're closed", async () => {
+    const saved = held()
+    const noted = { ...APPLICATION, notes: 'À rappeler.', notesUpdatedBy: 'admin@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({ ...PAGE, 'PUT /api/admin/applications/application-1/notes': saved.body })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    const modify = screen.getByRole('button', { name: 'modifier' })
+    modify.focus()
+    fireEvent.click(modify)
+    await saved.answer({ ok: true, application: noted })
+    expect(screen.getByText('À rappeler.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Questions ou détails')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).not.toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier les notes' }))
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus()
+  })
+
+  it('changes the application in a form in place of « Candidature », while the rest of the page stays, and its status can still be changed', async () => {
+    const accepted = { ...APPLICATION, status: 'accepted', decision: 'accepted', decisionUpdatedBy: 'admin@example.com', decisionUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({ ...PAGE, 'PUT /api/admin/applications/application-1/decision': { ok: true, application: accepted } })
+    renderAt('/admin/candidatures/application-1')
+
+    // Once the artist is loaded too.
+    await screen.findByRole('heading', { level: 1, name: 'Candidature de Aurore' })
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    expect(screen.queryByText('Type de prestation', { selector: 'dt' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Candidature de Aurore' })).toBeInTheDocument()
+    for (const section of ['Statut', 'Artiste', 'Candidature', 'Sets', 'Supprimer']) {
+      expect(screen.getByRole('heading', { level: 2, name: section })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('link', { name: 'Aurore' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ajouter une note' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Questions ou détails'), { target: { value: 'Corrigé.' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'retenue' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByLabelText('Questions ou détails')).toHaveValue('Corrigé.')
   })
 
   it('changes the application', async () => {
