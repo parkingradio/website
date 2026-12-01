@@ -198,7 +198,9 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
-test("an application's notes are saved, and shown as they were written, with who wrote them", async ({ page }, testInfo) => {
+test("an application's notes are saved, and shown as they were written, with who wrote them, and its status changes while its form is open, both kept after a reload", async ({
+  page,
+}, testInfo) => {
   // An artist and an application of the test's own, so that it doesn't change the seeded ones, which every project shares.
   const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
   const name = `Artiste e2e ${unique}`
@@ -221,6 +223,18 @@ test("an application's notes are saved, and shown as they were written, with who
   await page.reload()
   await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler aux giboulées.', { useInnerText: true })
   await expect(page.getByText(/^Notes modifiées par/)).toContainText(`Notes modifiées par ${admin.email}`)
+
+  // The form opens in place of « Candidature », and the status, above it, can be changed while it's open.
+  await page.getByRole('button', { name: 'modifier', exact: true }).click()
+  await page.getByLabel('Questions ou détails').fill('Corrigé.')
+  await page.getByRole('button', { name: 'retenue' }).click()
+  await expect(page.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByText('Corrigé.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Corrigé.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true')
 
   // Deleting the artist deletes their application.
   expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
