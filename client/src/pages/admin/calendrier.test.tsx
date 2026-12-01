@@ -4,8 +4,8 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, held, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
-import type { Calendar, ConflictThing } from './calendrier/model'
+import { dayInput, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -57,13 +57,19 @@ const CLOSED = { feedId: 'team', start: '2026-12-02T00:00:00-05:00', end: '2026-
 const STAY = { feedId: 'stays', start: '2026-11-20T15:00:00-05:00', end: '2026-11-22T11:00:00-05:00', wholeDay: false, title: '' }
 // The stay and the takeover, as the server gives them.
 const CONFLICT = {
+  id: 'conflict-1',
   start: TAKEOVER.start!,
   end: TAKEOVER.end!,
-  things: [
-    { kind: 'unavailability', ...STAY },
-    { kind: 'session', id: TAKEOVER.id, title: TAKEOVER.title, start: TAKEOVER.start!, end: TAKEOVER.end!, status: 'planned' },
-  ],
-} as Calendar['conflicts'][number]
+  session: { id: TAKEOVER.id, title: TAKEOVER.title, start: TAKEOVER.start!, end: TAKEOVER.end!, status: 'planned' },
+  unavailability: STAY,
+  approval: null,
+} as Conflict
+// Its approval.
+const APPROVAL = { reason: "L'artiste est l'invité qui séjourne au studio", approvedBy: 'louis@example.com', approvedAt: '2026-11-18T15:00:00-05:00' }
+
+// The conflicts of the year ahead, which the page reads apart from the calendar, as the server gives them.
+const CONFLICTS = '/api/admin/calendar/conflicts'
+const conflictsOf = (conflicts: Conflict[]) => ({ ok: true, from: '2026-11-19', to: '2027-11-18', feeds: [TEAM, STAYS, LOFT], total: conflicts.length, conflicts })
 
 const CALENDAR: Calendar = {
   ok: true,
@@ -78,7 +84,6 @@ const CALENDAR: Calendar = {
     { start: REPAIR.end, end: CLOSED.start },
     { start: CLOSED.end, end: LAST },
   ],
-  conflicts: [CONFLICT],
   unprotectedSessions: [],
   undatedSessions: [UNDATED],
 }
@@ -99,19 +104,21 @@ const DELIVERY = { feedId: 'team', start: '2026-12-15T10:00:00-05:00', end: '202
 const EVENING = session('session-6', 'SOIRÉE DE DÉCEMBRE', '2026-12-15T20:00:00-05:00', '2026-12-15T22:00:00-05:00')
 const CLOSED_LATER = { feedId: 'team', start: '2026-12-09T00:00:00-05:00', end: '2026-12-12T00:00:00-05:00', wholeDay: true, title: 'FERMÉ' }
 const MARATHON = session('session-5', 'MARATHON MODULAIRE', '2027-02-06T18:00:00-05:00', '2027-02-08T01:00:00-05:00')
-const longStay: ConflictThing = { kind: 'unavailability', ...LONG_STAY }
-// A session, as a conflict's thing.
-const asThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
+// A session, as a conflict has it.
+const asConflictSession = ({ id, title, start, end, status }: Session): Conflict['session'] => ({ id, title, start: start!, end: end!, status })
 const LIST_CALENDAR: Calendar = {
   ...CALENDAR,
   sessions: [TAKEOVER, CANCELLED, EVENING, MARATHON],
   unavailabilities: [LONG_STAY, MEETING, REPAIR, CLOSED_LATER, DELIVERY],
-  conflicts: [{ start: TAKEOVER.start!, end: TAKEOVER.end!, things: [longStay, CONFLICT.things[1]] }],
 }
+const LIST_CONFLICTS = conflictsOf([{ ...CONFLICT, unavailability: LONG_STAY }])
 
 // The collectives a new session's form picks a takeover's from.
 const HAUTE_RIVE = { id: 'collective-1', name: 'Haute Rive', members: [] } as unknown as Collective
 const COLLECTIVES = { '/api/admin/collectives': { ok: true, collectives: [HAUTE_RIVE] } }
+
+// What the server answers, with the conflicts of the year ahead: CONFLICT alone, unless `bodies` gives others.
+const mockPage = (bodies: Parameters<typeof mockFetch>[0]) => mockFetch({ [CONFLICTS]: conflictsOf([CONFLICT]), ...bodies })
 
 // Where the page is, and a way back.
 function CurrentPath() {
@@ -137,6 +144,8 @@ function renderAt(path: string) {
 // What an element shows, with its non-breaking spaces as spaces.
 const visibleText = (element: Element) => spaced(shownText(element))
 const path = () => screen.getByTestId('path').textContent
+// The rows of "À régler"'s conflicts, which show their days, without what approves them or un-approves them.
+const conflictLines = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>('.calendar-line-with-action > .calendar-line')]
 const back = () => fireEvent.click(screen.getByTestId('back'))
 const dayButton = (day: string) => document.querySelector<HTMLButtonElement>(`.calendar-month [data-day="${day}"]`)!
 const cell = (day: string) => dayButton(day).closest('td')!
@@ -168,7 +177,7 @@ afterEach(() => {
 describe('Calendrier', () => {
   describe('asks for the days of its grid', () => {
     it("of today's month, unless the address gives one, and the server's", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       const first = renderAt('/admin/calendrier')
       await loaded()
       expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
@@ -181,14 +190,14 @@ describe('Calendrier', () => {
     })
 
     it('ignores a month it does not know', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?month=2026-13')
       await loaded()
       expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
     })
 
     it('within the days the server takes', async () => {
-      mockFetch({ ...LOGGED_IN, '/api/admin/calendar?from=2000-01-01&to=2000-02-05': EMPTY })
+      mockPage({ ...LOGGED_IN, '/api/admin/calendar?from=2000-01-01&to=2000-02-05': EMPTY })
       renderAt('/admin/calendrier?month=2000-01')
       await loaded()
       // The grid starts on Sunday, December 26, 1999, which has no things.
@@ -197,7 +206,7 @@ describe('Calendrier', () => {
     })
 
     it('of the month before and after, which add a step to the history and unchoose the day, and today', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [OCTOBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [OCTOBER]: EMPTY })
       renderAt('/admin/calendrier?day=2026-11-21')
       await loaded()
 
@@ -225,7 +234,7 @@ describe('Calendrier', () => {
 
   describe('the month', () => {
     it('goes from Sunday to Saturday, with the days of the other months faded out, and today', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -239,7 +248,7 @@ describe('Calendrier', () => {
     })
 
     it('shows what takes each day, with its kind, its part of the day, and its status', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -257,7 +266,7 @@ describe('Calendrier', () => {
     })
 
     it("describes each day's button with what's on the day", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -269,7 +278,7 @@ describe('Calendrier', () => {
     })
 
     it('says "conflit" on the days the overlap takes some of', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -280,7 +289,7 @@ describe('Calendrier', () => {
     })
 
     it('stretches what lasts until the end of the day, things and available time, down to its bottom', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -292,7 +301,7 @@ describe('Calendrier', () => {
     })
 
     it("shows the available time of the month's own days, a day that nothing takes as available", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -313,7 +322,7 @@ describe('Calendrier', () => {
         { start: '2026-11-23T11:00:00-05:00', end: tea.start! },
         { start: tea.end!, end: '2026-11-23T18:00:00-05:00' },
       ]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [tea], availability } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [tea], availability } })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -326,7 +335,7 @@ describe('Calendrier', () => {
     })
 
     it('says what each kind is in the legend, in a tooltip, which does nothing else', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -335,7 +344,7 @@ describe('Calendrier', () => {
         session: 'Toutes les sessions qui ont une date.',
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
-        conflit: 'Une session et une indisponibilité qui se chevauchent.',
+        conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
       }
       expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual(Object.keys(tips))
       for (const [name, tip] of Object.entries(tips)) {
@@ -349,7 +358,7 @@ describe('Calendrier', () => {
 
   describe('choosing a day', () => {
     it('by clicking it, or again to unchoose it, without a step in the history', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier?month=2026-12')
       await loaded()
       fireEvent.click(screen.getByRole('button', { name: 'mois précédent' }))
@@ -372,7 +381,7 @@ describe('Calendrier', () => {
     })
 
     it('brings the chosen day, under the month, into view, and the day in the month too, when it is chosen by clicking it', async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier?day=2026-11-20')
       await loaded()
       // Not when the page opens with it.
@@ -392,7 +401,7 @@ describe('Calendrier', () => {
     })
 
     it("but not by clicking a session's link, which opens its page", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -407,7 +416,7 @@ describe('Calendrier', () => {
     })
 
     it('from the address, unless it is not in the grid, and in its own month without one', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       const first = renderAt('/admin/calendrier?month=2026-11&day=2026-12-10')
       await loaded()
       expect(chosenDay()).not.toBeInTheDocument()
@@ -419,7 +428,7 @@ describe('Calendrier', () => {
     })
 
     it('with the keyboard, the grid being one stop, whose arrows move between days and stop at its edges', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -454,7 +463,7 @@ describe('Calendrier', () => {
 
   describe('the chosen day', () => {
     it('lists what takes it, with its times in full and its conflicts there', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?day=2026-11-22')
       await loaded()
 
@@ -468,7 +477,7 @@ describe('Calendrier', () => {
 
     it('says when a session is outside protected time, on each day it takes, and the month does not', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions } })
       renderAt('/admin/calendrier?day=2026-11-21')
       await loaded()
 
@@ -483,7 +492,7 @@ describe('Calendrier', () => {
     })
 
     it('says when nothing takes it', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?day=2026-11-18')
       await loaded()
 
@@ -491,7 +500,7 @@ describe('Calendrier', () => {
     })
 
     it("names an unavailability by its title, then its calendar, and today", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       const first = renderAt('/admin/calendrier?day=2026-11-26')
       await loaded()
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual(["disponiblejusqu'à 10 h", "indisponible10 h – 16 hRÉPARATION, calendrier Calendrier de l'équipe", 'disponibledès 16 h'])
@@ -508,10 +517,10 @@ describe('Calendrier', () => {
       // unavailabilities aren't in conflict with each other.
       const cleaning = { feedId: 'team', start: '2026-11-21T10:00:00-05:00', end: '2026-11-21T12:00:00-05:00', wholeDay: false, title: 'MÉNAGE' }
       const morning = session('session-7', 'MATINÉE', '2026-11-21T11:00:00-05:00', '2026-11-21T12:00:00-05:00')
-      const withMorning = (thing: Calendar['unavailabilities'][number]) =>
-        ({ start: morning.start!, end: morning.end!, things: [{ kind: 'unavailability', ...thing }, asThing(morning)] }) as Calendar['conflicts'][number]
-      const conflicts = [withMorning(STAY), withMorning(cleaning)]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, cleaning], sessions: [morning], conflicts, unprotectedSessions: [] } })
+      const withMorning = (thing: Calendar['unavailabilities'][number], id: string): Conflict =>
+        ({ id, start: morning.start!, end: morning.end!, session: asConflictSession(morning), unavailability: thing, approval: null })
+      const conflicts = [withMorning(STAY, 'stay'), withMorning(cleaning, 'cleaning')]
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, cleaning], sessions: [morning], unprotectedSessions: [] }, [CONFLICTS]: conflictsOf(conflicts) })
       renderAt('/admin/calendrier?day=2026-11-21&issues=open')
       await loaded()
 
@@ -522,11 +531,11 @@ describe('Calendrier', () => {
       ])
       const box = screen.getByRole('region', { name: 'À régler' })
       // By their names alone: an unavailability's title, or its calendar's name when it has none.
-      expect(within(box).getAllByRole('listitem').slice(0, 2).map(visibleText)).toEqual(['sam. 21 nov. 11 h – 12 h · Séjours et MATINÉE', 'sam. 21 nov. 11 h – 12 h · MÉNAGE et MATINÉE'])
+      expect(conflictLines(box).map(visibleText)).toEqual(['sam. 21 nov. 11 h – 12 h · Séjours et MATINÉE', 'sam. 21 nov. 11 h – 12 h · MÉNAGE et MATINÉE'])
     })
 
     it("has its available time, even when it's a day of the month after, which the month doesn't show", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?month=2026-11&day=2026-12-01')
       await loaded()
 
@@ -543,7 +552,7 @@ describe('Calendrier', () => {
     const create = () => fireEvent.click(within(newSession()!).getByRole('button', { name: 'créer' }))
 
     it('is added from the "+" of each day from today on, named by its day', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -556,7 +565,7 @@ describe('Calendrier', () => {
     })
 
     it('is reached with Tab from the day that is the grid\'s stop, whose arrows move from its "+" as from the day', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -572,7 +581,7 @@ describe('Calendrier', () => {
     })
 
     it('opens its form under the chosen day, which only the chosen day has', async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -626,7 +635,7 @@ describe('Calendrier', () => {
     })
 
     it('says what is wrong with its fields, as the session form does, and only shows those its type has', async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton('2026-11-25'))
@@ -677,7 +686,7 @@ describe('Calendrier', () => {
     })
 
     it('takes times in the 24-hour format, which are wrong while only their hour or their minute is typed, and is sent with Enter', async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: false, error: 'Internal Server Error' } })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: false, error: 'Internal Server Error' } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton('2026-11-25'))
@@ -716,7 +725,7 @@ describe('Calendrier', () => {
     })
 
     it("fills its times in from one of the programmation's time slots, which shows as picked while they're its own", async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton('2026-11-25'))
@@ -745,7 +754,7 @@ describe('Calendrier', () => {
 
     it('adds the session, without sets, and with its other fields empty, then shows it on its day, which stays chosen', async () => {
       const added = session('session-9', 'HAUTE RIVE TAKEOVER', '2026-11-25T21:00:00-05:00', '2026-11-26T01:00:00-05:00')
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: added } })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: added } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton('2026-11-25'))
@@ -767,7 +776,7 @@ describe('Calendrier', () => {
       fireEvent.mouseDown(screen.getByRole('option', { name: /^Haute Rive/ }))
       // The calendar as it is once the session is added.
       const POST = { 'POST /api/admin/sessions': { ok: true, session: added } }
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: { ...CALENDAR, sessions: [...CALENDAR.sessions, added] } })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: { ...CALENDAR, sessions: [...CALENDAR.sessions, added] } })
       create()
 
       // The form closes, and the day it starts on stays chosen, with the focus on it.
@@ -797,7 +806,7 @@ describe('Calendrier', () => {
     async function addOn(plus: string, day: string, read: string, calendar: Calendar) {
       const added = session('session-9', 'GUEST MIXES', `${day}T18:00:00-05:00`, `${day}T22:00:00-05:00`)
       const POST = { 'POST /api/admin/sessions': { ok: true, session: added } }
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton(plus))
@@ -806,7 +815,7 @@ describe('Calendrier', () => {
       time('Début', '18:00')
       time('Fin', '22:00')
       fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [read]: { ...calendar, sessions: [...calendar.sessions, added] } })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, ...POST, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [read]: { ...calendar, sessions: [...calendar.sessions, added] } })
       create()
       await waitFor(() => expect(newSession()).not.toBeInTheDocument())
       expect(sentSession()).toMatchObject({ start: `${day}T18:00-05:00`, durationMinutes: 240 })
@@ -875,7 +884,7 @@ describe('Calendrier', () => {
     })
 
     it('says when the collectives cannot be loaded', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, '/api/admin/collectives': { ok: false, error: 'Boom' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, '/api/admin/collectives': { ok: false, error: 'Boom' } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(addButton('2026-11-25'))
@@ -889,7 +898,7 @@ describe('Calendrier', () => {
 
   describe('the views', () => {
     it('ask for the 365 days from today with the list, and the grid otherwise', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
       const first = renderAt('/admin/calendrier?view=list')
       await loaded()
       expect(requestsTo('GET', LIST)).toHaveLength(1)
@@ -905,7 +914,7 @@ describe('Calendrier', () => {
     })
 
     it('add a step to the history, keeping the month and the day, the one shown doing nothing', async () => {
-      mockFetch({ ...LOGGED_IN, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?month=2026-12&day=2026-12-02')
       await loaded()
       const [month, listed] = within(screen.getByRole('group', { name: 'Vue' })).getAllByRole('button')
@@ -934,7 +943,7 @@ describe('Calendrier', () => {
     })
 
     it('close the form for a new session, which stays closed when going back', async () => {
-      mockFetch({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -949,7 +958,7 @@ describe('Calendrier', () => {
 
   describe('the list', () => {
     it('gives every month of its days, each thing once, on the first of them it takes, on one line', async () => {
-      mockFetch({ ...LOGGED_IN, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, [LIST]: LIST_CALENDAR, [CONFLICTS]: LIST_CONFLICTS })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
@@ -982,7 +991,7 @@ describe('Calendrier', () => {
 
     it('says which sessions are outside protected time', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
-      mockFetch({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, unprotectedSessions } })
+      mockPage({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, unprotectedSessions }, [CONFLICTS]: LIST_CONFLICTS })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
@@ -996,11 +1005,11 @@ describe('Calendrier', () => {
       const later = session('session-8', 'ÉPIPHANIE', '2027-01-06T20:00:00-05:00', '2027-01-06T23:00:00-05:00')
       const stay = { ...LONG_STAY, end: '2027-01-02T11:00:00-05:00' }
       const january = { ...LONG_STAY, start: '2027-01-04T15:00:00-05:00', end: '2027-01-08T11:00:00-05:00' }
-      const conflicts: Calendar['conflicts'] = [
-        { start: late.start!, end: late.end!, things: [{ kind: 'unavailability', ...stay }, asThing(late)] },
-        { start: later.start!, end: later.end!, things: [{ kind: 'unavailability', ...january }, asThing(later)] },
+      const conflicts: Conflict[] = [
+        { id: 'late', start: late.start!, end: late.end!, session: asConflictSession(late), unavailability: stay, approval: null },
+        { id: 'later', start: later.start!, end: later.end!, session: asConflictSession(later), unavailability: january, approval: null },
       ]
-      mockFetch({ ...LOGGED_IN, [LIST]: { ...EMPTY, sessions: [late, later], unavailabilities: [stay, january], conflicts } })
+      mockPage({ ...LOGGED_IN, [LIST]: { ...EMPTY, sessions: [late, later], unavailabilities: [stay, january] }, [CONFLICTS]: conflictsOf(conflicts) })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
@@ -1010,7 +1019,7 @@ describe('Calendrier', () => {
     })
 
     it('shows the day of a row, chosen, in the month, as a step in the history, and back finds the list', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
@@ -1024,7 +1033,7 @@ describe('Calendrier', () => {
 
       // The list, as it was, while it's read again.
       const again = held()
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: again.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: again.body })
       back()
       expect(path()).toBe('/admin/calendrier?view=list')
       expect(listRow(/^sam\. 21 nov\./)).toBeInTheDocument()
@@ -1041,7 +1050,7 @@ describe('Calendrier', () => {
     })
 
     it('shows the day of a conflict of "À régler" in the month, as a step in the history', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?view=list&issues=open')
       const box = await loaded()
 
@@ -1059,7 +1068,7 @@ describe('Calendrier', () => {
 
     it('shows nothing before its calendar is read', async () => {
       const read = held()
-      mockFetch({ ...LOGGED_IN, [LIST]: read.body })
+      mockPage({ ...LOGGED_IN, [LIST]: read.body })
       renderAt('/admin/calendrier?view=list')
 
       expect(await screen.findByRole('region', { name: 'À venir' })).toBeEmptyDOMElement()
@@ -1069,7 +1078,7 @@ describe('Calendrier', () => {
 
     it('shows only the view asked for last, whatever order the answers come in', async () => {
       const read = held()
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: read.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: read.body })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1087,7 +1096,7 @@ describe('Calendrier', () => {
 
   describe('on narrow screens', () => {
     it("marks what's on each day, for the eyes only, in the month's order", async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1125,7 +1134,7 @@ describe('Calendrier', () => {
   describe('À régler', () => {
     it('counts what needs settling, closed until it is opened, which the address keeps', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions } })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1144,14 +1153,14 @@ describe('Calendrier', () => {
     it('lists the conflicts and the sessions without a date, each row of which is what is done about it', async () => {
       // A conflict next year, which says its year, between a stay and a session that starts with its day.
       const nextYear = {
+        id: 'next-year',
         start: '2027-01-09T00:00:00-05:00',
         end: '2027-01-09T03:00:00-05:00',
-        things: [
-          { kind: 'unavailability', ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
-          { kind: 'session', id: 'session-8', title: 'NUIT BLANCHE', start: '2027-01-09T00:00:00-05:00', end: '2027-01-09T03:00:00-05:00', status: 'planned' },
-        ],
-      } as Calendar['conflicts'][number]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: { ...EMPTY, conflicts: [CONFLICT, nextYear] } })
+        session: { id: 'session-8', title: 'NUIT BLANCHE', start: '2027-01-09T00:00:00-05:00', end: '2027-01-09T03:00:00-05:00', status: 'planned' },
+        unavailability: { ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
+        approval: null,
+      } as Conflict
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [CONFLICTS]: conflictsOf([CONFLICT, nextYear]) })
       renderAt('/admin/calendrier?month=2026-12&issues=open')
       const box = await screen.findByRole('region', { name: 'À régler' })
 
@@ -1160,12 +1169,15 @@ describe('Calendrier', () => {
       // Without sentences under them.
       expect(box.querySelectorAll('.calendar-issue-group > p')).toHaveLength(0)
       const [conflict, later, undated] = within(box).getAllByRole('listitem')
-      // One line each, a single control, without links of its own.
-      expect(visibleText(conflict)).toBe('sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER')
-      const showDay = within(conflict).getByRole('button')
+      // One line each, a single control, without links of its own, then, for a conflict, what approves it.
+      const [showDay, approve] = within(conflict).getAllByRole('button')
+      expect(visibleText(showDay)).toBe('sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER')
       expect(within(conflict).getByRole('button', { name: named('sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER') })).toBe(showDay)
+      expect(approve).toHaveTextContent(/^approuver$/)
+      expect(within(conflict).getByRole('button', { name: named('approuver le conflit sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER') })).toBe(approve)
       expect(within(conflict).queryByRole('link')).not.toBeInTheDocument()
-      expect(visibleText(later)).toBe('sam. 9 janv. 2027 → 3 h · Séjours et NUIT BLANCHE')
+      expect(visibleText(conflictLines(box)[1])).toBe('sam. 9 janv. 2027 → 3 h · Séjours et NUIT BLANCHE')
+      expect(later).toContainElement(conflictLines(box)[1])
       // Its duration after its sets' performers, which "·" separates.
       expect(visibleText(undated)).toBe('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h')
       expect(within(undated).getByRole('link')).toBe(within(undated).getByRole('link', { name: named('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h') }))
@@ -1181,7 +1193,7 @@ describe('Calendrier', () => {
     it('lists the sessions outside protected time, between the conflicts and the sessions without a date, each row of which shows its day', async () => {
       // In the month after the one shown, and next year.
       const nextYear = session('session-8', 'NOUVEL AN', '2027-01-02T21:00:00-05:00', '2027-01-03T01:00:00-05:00')
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions: [unprotected(EVENING), unprotected(nextYear)] }, [DECEMBER]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions: [unprotected(EVENING), unprotected(nextYear)] }, [DECEMBER]: EMPTY })
       renderAt('/admin/calendrier?issues=open')
       const box = await loaded()
 
@@ -1206,7 +1218,7 @@ describe('Calendrier', () => {
 
     it('is to be opened when the only thing to settle is a session outside protected time', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, conflicts: [], undatedSessions: [], unprotectedSessions } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, undatedSessions: [], unprotectedSessions }, [CONFLICTS]: conflictsOf([]) })
       renderAt('/admin/calendrier')
       const box = await loaded()
 
@@ -1220,18 +1232,18 @@ describe('Calendrier', () => {
       const morning = session('session-5', 'MATINALE', '2026-11-19T09:00:00-05:00', '2026-11-19T11:00:00-05:00', { status: 'done' })
       const repair = { feedId: 'team', start: '2026-11-19T10:00:00-05:00', end: '2026-11-19T12:00:00-05:00', wholeDay: false, title: 'RÉPARATION' }
       const conflict = {
+        id: 'morning',
         start: repair.start,
         end: morning.end!,
-        things: [
-          { kind: 'session', id: morning.id, title: morning.title, start: morning.start!, end: morning.end!, status: 'done' },
-          { kind: 'unavailability', ...repair },
-        ],
-      } as Calendar['conflicts'][number]
+        session: { id: morning.id, title: morning.title, start: morning.start!, end: morning.end!, status: 'done' },
+        unavailability: repair,
+        approval: null,
+      } as Conflict
       const availability = [
         { start: TODAY, end: morning.start! },
         { start: repair.end, end: LAST },
       ]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [morning, CANCELLED], unavailabilities: [repair], conflicts: [conflict], availability } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [morning, CANCELLED], unavailabilities: [repair], availability }, [CONFLICTS]: conflictsOf([conflict]) })
       const first = renderAt('/admin/calendrier?day=2026-11-19&issues=open')
       await loaded()
 
@@ -1241,7 +1253,7 @@ describe('Calendrier', () => {
       expect(played).toHaveClass('calendar-row', 'admin-status-done')
       expect(played).toHaveTextContent('MATINALE jouée')
       const box = screen.getByRole('region', { name: 'À régler' })
-      expect(visibleText(within(box).getAllByRole('listitem')[0])).toBe('jeu. 19 nov. 10 h – 11 h · MATINALE et RÉPARATION')
+      expect(visibleText(conflictLines(box)[0])).toBe('jeu. 19 nov. 10 h – 11 h · RÉPARATION et MATINALE')
       first.unmount()
 
       renderAt('/admin/calendrier?day=2026-11-24')
@@ -1254,7 +1266,7 @@ describe('Calendrier', () => {
 
     it('says when there is nothing to settle, and warns of the feeds that were not read, about conflicts alone without a holds feed', async () => {
       const notRead = { ...TEAM, id: 'new', name: 'Nouveau', readAt: null }
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds: [TEAM, STAYS, notRead], availability: [], conflicts: [], undatedSessions: [] } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds: [TEAM, STAYS, notRead], availability: [], undatedSessions: [] }, [CONFLICTS]: conflictsOf([]) })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1272,7 +1284,7 @@ describe('Calendrier', () => {
     it('warns of the holds feeds that were not read, and of available time with the unavailabilities feeds then', async () => {
       const failed = "The link can't be read: its server fails (503)"
       const feeds = [TEAM, STAYS, { ...TEAM, id: 'new', name: 'Nouveau', readAt: null }, { ...LOFT, error: failed }, { ...LOFT, id: 'blocks', name: 'Blocages', readAt: null }]
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds } })
       renderAt('/admin/calendrier')
       const box = await loaded()
 
@@ -1287,12 +1299,286 @@ describe('Calendrier', () => {
 
     it('has no notice when there are no feeds: with nothing to settle, it only has its row', async () => {
       // Without feeds, there are no unavailabilities, and no conflicts.
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, feeds: [], availability: [], conflicts: [], undatedSessions: [] } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, feeds: [], availability: [], undatedSessions: [] }, [CONFLICTS]: { ...conflictsOf([]), feeds: [] } })
       renderAt('/admin/calendrier')
       await loaded()
 
       const box = screen.getByRole('region', { name: 'À régler' })
       expect(visibleText(box)).toBe('À régler rien')
+    })
+  })
+
+  describe('approving conflicts', () => {
+    const APPROVE = `PUT ${CONFLICTS}/conflict-1/approval`
+    const UNAPPROVE = `DELETE ${CONFLICTS}/conflict-1/approval`
+    // A second conflict, between the repair and a session during it, which comes after the first.
+    const NOON = session('session-9', 'MIDI', '2026-11-26T12:00:00-05:00', '2026-11-26T13:00:00-05:00')
+    const SECOND = { id: 'conflict-2', start: NOON.start!, end: NOON.end!, session: asConflictSession(NOON), unavailability: REPAIR, approval: null } as Conflict
+    const approved = { ...CONFLICT, approval: APPROVAL }
+    const approvedSecond = { ...SECOND, approval: APPROVAL }
+    const box = () => screen.getByRole('region', { name: 'À régler' })
+    const header = () => within(box()).getByRole('button', { name: /^À régler/ })
+    const approveButton = (name: RegExp) => within(box()).getByRole('button', { name: named(name) })
+
+    it('marks approved conflicts nowhere but on the chosen day, which says why, and counts them apart', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]) })
+      renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé'))
+      expect(cellText('2026-11-21')).not.toContain('conflit')
+      expect(cell('2026-11-21').querySelector('.calendar-conflict, .calendar-mark-conflict')).toBeNull()
+      expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
+        "indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit approuvé avec la session HAUTE RIVE TAKEOVER : L'artiste est l'invité qui séjourne au studio",
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit approuvé avec l'indisponibilité Séjours : L'artiste est l'invité qui séjourne au studio",
+      ])
+      expect(chosenDay()!.querySelector('.calendar-conflict')).toBeNull()
+    })
+
+    it('can be opened for the approved conflicts alone, folded until they are unfolded, with who approved them, when and why', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, undatedSessions: [] }, [CONFLICTS]: conflictsOf([approved]) })
+      renderAt('/admin/calendrier')
+      await loaded()
+
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler rien 1 approuvé'))
+      expect(header()).not.toHaveAttribute('aria-disabled')
+      fireEvent.click(header())
+      const unfold = within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false })
+      expect(within(box()).queryByRole('listitem')).not.toBeInTheDocument()
+      fireEvent.click(unfold)
+      expect(unfold).toHaveAttribute('aria-expanded', 'true')
+      const [row] = within(box()).getAllByRole('listitem')
+      expect(visibleText(row)).toBe(
+        "sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVERdésapprouverapprouvé par louis@example.com le mer. 18 nov. : L'artiste est l'invité qui séjourne au studio",
+      )
+      expect(within(row).getByRole('button', { name: named('désapprouver le conflit sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER') })).toBeInTheDocument()
+      // Its row shows its day.
+      fireEvent.click(conflictLines(box())[0])
+      expect(path()).toBe('/admin/calendrier?issues=open&month=2026-11&day=2026-11-21')
+    })
+
+    it('approves a conflict with the reason given in the form under its row, which then goes with the approved ones', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      const approve = await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./))
+      expect(approve).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(approve)
+      expect(approve).toHaveAttribute('aria-expanded', 'true')
+      const reason = within(box()).getByRole('textbox', { name: 'Raison' })
+      expect(document.activeElement).toBe(reason)
+      expect(reason).toHaveAttribute('maxlength', '500')
+      // Sent without a reason, it says so, without sending anything.
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      expect(within(box()).getByText('Indiquez la raison.')).toBeInTheDocument()
+      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(0)
+      fireEvent.change(reason, { target: { value: "  L'artiste est l'invité qui séjourne au studio " } })
+      expect(within(box()).queryByText('Indiquez la raison.')).not.toBeInTheDocument()
+      // The conflicts as the server has them then, which it reads again.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`).map(jsonBody)).toEqual([{ reason: APPROVAL.reason }])
+      await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
+      expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.')
+      // The focus goes to the next conflict, which takes its place.
+      expect(document.activeElement).toBe(conflictLines(box())[0])
+      expect(visibleText(conflictLines(box())[0])).toBe('jeu. 26 nov. 12 h – 13 h · RÉPARATION et MIDI')
+      // Not marked in the month anymore, unlike the other one.
+      expect(cellText('2026-11-21')).not.toContain('conflit')
+    })
+
+    it('puts the focus on the approved conflicts once the last conflict to settle is approved', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: true, conflict: approved } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit/)))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.submit(within(box()).getByRole('textbox', { name: 'Raison' }).closest('form')!)
+      await waitFor(() => expect(document.activeElement).toBe(within(box()).getByRole('button', { name: 'conflits approuvés' })))
+    })
+
+    it('closes the form with "annuler" or Escape, and says why approving failed', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: false, error: 'No such conflict' } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      const approve = await waitFor(() => approveButton(/^approuver le conflit/))
+      fireEvent.click(approve)
+      fireEvent.click(within(box()).getByRole('button', { name: 'annuler' }))
+      expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(approve)
+
+      fireEvent.click(approve)
+      fireEvent.keyDown(within(box()).getByRole('textbox', { name: 'Raison' }), { key: 'Escape' })
+      expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(approve)
+
+      fireEvent.click(approve)
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      expect(await within(box()).findByRole('alert')).toHaveTextContent("Le conflit n'a pas pu être approuvé : No such conflict")
+      expect(within(box()).getByRole('textbox', { name: 'Raison' })).toHaveValue('Prévu')
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date')
+    })
+
+    it('closes the form when its conflict leaves the conflicts to settle once they are read again', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]) })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit jeu\. 26 nov\./)))
+      expect(within(box()).getByRole('textbox', { name: 'Raison' })).toBeInTheDocument()
+      // The first one is gone, and the second one, whose form is open, isn't where it was.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([SECOND]) })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
+      expect(within(box()).getByRole('textbox', { name: 'Raison' })).toBeInTheDocument()
+      expect(approveButton(/^approuver le conflit jeu\. 26 nov\./)).toHaveAttribute('aria-expanded', 'true')
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([]) })
+      vi.setSystemTime(NOW.getTime() + 122 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date'))
+      expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it('un-approves a conflict right away, which goes back with those to settle', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
+      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
+      expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
+      expect(within(box()).getByRole('status')).toHaveTextContent('Conflit désapprouvé.')
+      expect(document.activeElement).toBe(approveButton(/^approuver le conflit/))
+      expect(cellText('2026-11-21')).toContain('conflit')
+    })
+
+    it('says why un-approving failed', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [UNAPPROVE]: { ok: false, error: 'Internal server error' } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
+      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
+      expect(await within(box()).findByRole('alert')).toHaveTextContent("Le conflit n'a pas pu être désapprouvé : Internal server error")
+      expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé')
+    })
+
+    it("reads the conflicts again once one is approved, and doesn't let a reading under way then undo it", async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+      const approve = await waitFor(() => approveButton(/^approuver le conflit/))
+
+      // Read again when the tab is shown, which answers after the approval, with the conflict as it was before it.
+      const late = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: late.body })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
+      // As the server has them once approved, with a conflict added meanwhile.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.click(approve)
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+      await late.answer(conflictsOf([CONFLICT]))
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
+    })
+
+    it('keeps the conflicts it read when reading them again fails', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      renderAt('/admin/calendrier')
+      await loaded()
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: { ok: false, error: 'Internal server error' } })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      expect(await screen.findByRole('alert')).toHaveTextContent("Les conflits n'ont pas pu être chargés : Internal server error")
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date')
+      expect(cellText('2026-11-21')).toContain('conflit')
+    })
+
+    it('approves every conflict with the same id at once, each in a row of its own', async () => {
+      // The takeover during two stays that are the same, which have the same id, then the second conflict.
+      const twin = { ...CONFLICT }
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, STAY, REPAIR, CLOSED] }, [CONFLICTS]: conflictsOf([CONFLICT, twin, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 3 conflits 1 sans date'))
+      const approves = within(box()).getAllByRole('button', { name: /^approuver le conflit/ })
+      expect(approves.map((button) => button.dataset.approveKey)).toEqual(['conflict-1-0', 'conflict-1-1', 'conflict-2-0'])
+      // From the second one, whose form stays open while the first one's is opened and closed.
+      fireEvent.click(approves[1])
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 2 approuvés'))
+      // Both rows leave: the focus goes to the conflict that's left.
+      expect(document.activeElement).toBe(conflictLines(box())[0])
+      expect(visibleText(conflictLines(box())[0])).toBe('jeu. 26 nov. 12 h – 13 h · RÉPARATION et MIDI')
+    })
+
+    it('greys out its buttons while it approves or un-approves, and says each approval anew', async () => {
+      const put = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: put.body })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./)))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(within(box()).getByRole('button', { name: 'approuver' })).toBeDisabled())
+      expect(within(box()).getByRole('button', { name: 'annuler' })).toBeDisabled()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]) })
+      await put.answer({ ok: true, conflict: approved })
+      await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
+
+      // The next approval clears it as it's sent, so that it's said again.
+      const second = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, approvedSecond]), [`PUT ${CONFLICTS}/conflict-2/approval`]: second.body })
+      fireEvent.click(approveButton(/^approuver le conflit jeu\. 26 nov\./))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu aussi' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(within(box()).getByRole('status')).toBeEmptyDOMElement())
+      await second.answer({ ok: true, conflict: approvedSecond })
+      await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
+
+      // Un-approving greys out "désapprouver" until the server answers.
+      const deleted = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, approvedSecond]), [UNAPPROVE]: deleted.body })
+      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
+      const unapprove = within(box()).getByRole('button', { name: named(/^désapprouver le conflit sam\. 21 nov\./) })
+      fireEvent.click(unapprove)
+      await waitFor(() => expect(unapprove).toHaveAttribute('aria-disabled', 'true'))
+      await deleted.answer({ ok: true, conflict: CONFLICT })
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+    })
+
+    it("says why the conflicts couldn't be read, and only says there's nothing to settle once they are", async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, undatedSessions: [] }, [CONFLICTS]: { ok: false, error: 'Internal server error' } })
+      renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Les conflits n'ont pas pu être chargés : Internal server error")
+      expect(header()).toHaveAccessibleName('À régler')
+      expect(header()).toHaveAttribute('aria-disabled', 'true')
+      // The month's things, without conflicts.
+      expect(cellText('2026-11-21')).not.toContain('conflit')
     })
   })
 
@@ -1304,7 +1590,7 @@ describe('Calendrier', () => {
 
     it('reads them, greyed out and keeping the focus meanwhile, then reads the calendar again', async () => {
       const refresh = held()
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: refresh.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: refresh.body })
       renderAt('/admin/calendrier')
       await loaded()
       const button = refreshButton()
@@ -1336,7 +1622,7 @@ describe('Calendrier', () => {
     })
 
     it('says why they could not be read again, without reading the calendar again, until they are read again', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: { ok: false, error: 'Internal server error' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: { ok: false, error: 'Internal server error' } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(refreshButton())
@@ -1348,7 +1634,7 @@ describe('Calendrier', () => {
 
       // Used again, the error goes away as soon as it's clicked.
       const refresh = held()
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: refresh.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: refresh.body })
       fireEvent.click(refreshButton())
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       await refresh.answer({ ok: true, total: 1, feeds: [TEAM] })
@@ -1359,11 +1645,12 @@ describe('Calendrier', () => {
 
   describe('while loading, and when it fails', () => {
     it('says why the calendar could not be read', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ok: false, error: 'Internal server error' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ok: false, error: 'Internal server error' } })
       renderAt('/admin/calendrier?day=2026-11-21')
 
       expect(await screen.findByRole('alert')).toHaveTextContent("Le calendrier n'a pas pu être chargé : Internal server error")
-      expect(screen.queryByRole('region', { name: 'À régler' })).not.toBeInTheDocument()
+      // "À régler" only has the conflicts, which are read apart from the calendar.
+      await waitFor(() => expect(screen.getByRole('button', { name: /^À régler/ })).toHaveAccessibleName('À régler 1 conflit'))
       expect(cellText('2026-11-21')).toBe('21+')
       // The chosen day only has its heading, and the form for a new session, which doesn't wait for the calendar.
       expect(within(chosenDay()!).queryByRole('listitem')).not.toBeInTheDocument()
@@ -1374,7 +1661,7 @@ describe('Calendrier', () => {
 
     it("shows none of the month's things before its calendar is read, but keeps what needs settling", async () => {
       const december = held()
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: december.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: december.body })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1389,7 +1676,7 @@ describe('Calendrier', () => {
     it('shows only the last month asked for, whatever order the answers come in', async () => {
       const december = held()
       const january = '/api/admin/calendar?from=2026-12-27&to=2027-02-06'
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: december.body, [january]: EMPTY })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: december.body, [january]: EMPTY })
       renderAt('/admin/calendrier')
       await loaded()
 
@@ -1403,13 +1690,13 @@ describe('Calendrier', () => {
     })
 
     it('keeps the focus on "À régler"\'s row when there\'s nothing left to settle', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
       const toggle = screen.getByRole('button', { name: /^À régler/ })
       act(() => toggle.focus())
 
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, conflicts: [], undatedSessions: [] } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, undatedSessions: [] }, [CONFLICTS]: conflictsOf([]) })
       vi.setSystemTime(NOW.getTime() + 61 * 1000)
       await act(() => document.dispatchEvent(new Event('visibilitychange')))
       await waitFor(() => expect(toggle).toHaveAccessibleName('À régler rien'))
@@ -1417,14 +1704,14 @@ describe('Calendrier', () => {
     })
 
     it('keeps what it shows when reading it again fails, and reads it again when the tab is shown, at most once a minute', async () => {
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')
       await loaded()
       const shown = () => act(() => document.dispatchEvent(new Event('visibilitychange')))
 
       await shown()
       expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
-      mockFetch({ ...LOGGED_IN, [NOVEMBER]: { ok: false, error: 'Internal server error' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ok: false, error: 'Internal server error' } })
       vi.setSystemTime(NOW.getTime() + 61 * 1000)
       await shown()
 
@@ -1441,7 +1728,7 @@ describe("Calendrier's links to the admin's calendars", () => {
   const webcal = (calendar: string) => `webcal://${location.host}/${calendar}.ics?token=${TOKEN}`
 
   it('are in the legend, after "session", "indisponible" and "disponible", read once whatever the view or the month', async () => {
-    mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
+    mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
     renderAt('/admin/calendrier')
 
     await waitFor(() => link('sessions'))
@@ -1471,7 +1758,7 @@ describe("Calendrier's links to the admin's calendars", () => {
 
   it("aren't there until the token is read, nor when it can't be", async () => {
     const answer = held()
-    mockFetch({ ...LOGGED_IN, [TOKEN_URL]: answer.body, [NOVEMBER]: CALENDAR })
+    mockPage({ ...LOGGED_IN, [TOKEN_URL]: answer.body, [NOVEMBER]: CALENDAR })
     renderAt('/admin/calendrier')
     await loaded()
     expect(within(legend()).getByText('session')).toBeInTheDocument()

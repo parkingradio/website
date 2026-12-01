@@ -8,7 +8,8 @@ import path from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { components, paths } from '../client/src/api/schema.d.ts'
 import { addDays, quebecDateTime, quebecDayAndTime, quebecInstant } from '../client/src/quebec-time.ts'
-import { SEED_ARTISTS, SEED_COLLECTIVES, SEED_SESSIONS } from './seed-data.ts'
+import { standInLink } from '../server/src/calendar/stand-in-feeds.ts'
+import { SEED_ARTISTS, SEED_COLLECTIVES, SEED_FEED, SEED_SESSIONS } from './seed-data.ts'
 import type { Profile, SeedApplication, SeedArtist, SeedCollective, SeedMember, SeedSession } from './seed-data.ts'
 
 export type Credentials = { email: string; password: string }
@@ -26,6 +27,9 @@ type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['c
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
 type CredentialsResponse = paths['/api/admin/radio/credentials']['get']['responses'][200]['content']['application/json']
+type FeedsResponse = paths['/api/admin/calendar/feeds']['get']['responses'][200]['content']['application/json']
+type FeedResponse = paths['/api/admin/calendar/feeds']['post']['responses'][200]['content']['application/json']
+type ConflictsResponse = paths['/api/admin/calendar/conflicts']['get']['responses'][200]['content']['application/json']
 type ApiError = components['schemas']['ApiError']
 
 export type SeedOptions = {
@@ -36,6 +40,9 @@ export type SeedOptions = {
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
   // there, so that they can have them, and be in the radio's rotation of sets.
   soundcloud?: boolean
+  // Whether the server uses the stand-in for calendars (see "Calendar feeds" in the README), which gives the seed's
+  // calendar feed, so that its sessions can be in conflict with its unavailabilities.
+  calendar?: boolean
 }
 
 // Where the seed's requests come from, as far as the server's rate limits are concerned (see
@@ -57,8 +64,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // without an email has their name, whatever its case, and likewise for a collective. Sessions are seeded only while
 // there are none, since their days, counted from the day they're seeded, would otherwise overlap those seeded before.
 // With `soundcloud`, the sessions' sets have their tracks, for which it first enters credentials for the stand-in for
-// SoundCloud, unless some are entered, and the radio's rotation of sets is then made those that are in it.
-export async function seed({ url, credentials, soundcloud = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
+// SoundCloud, unless some are entered, and the radio's rotation of sets is then made those that are in it. With
+// `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same days, whose conflicts with them
+// are approved as it says.
+export async function seed({ url, credentials, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
   const server = await logIn(url, credentials)
   const there = new Set((await server.call<ArtistsResponse>('GET', '/api/admin/artists')).artists.map(seedKey))
   const seeded: string[] = []
@@ -134,7 +143,29 @@ export async function seed({ url, credentials, soundcloud = false }: SeedOptions
     }
   }
   if (soundcloud) await server.call('PUT', '/api/admin/radio/rotation', { sets: rotation })
+  if (calendar) await addFeed(server)
   return { seeded, skipped, sessions: SEED_SESSIONS.length }
+}
+
+// Adds the seed's calendar feed, which the stand-in for calendars gives, with its unavailabilities on the days counted from
+// today, then approves the conflicts it says, with their reasons.
+async function addFeed(server: Server): Promise<void> {
+  const today = quebecDayAndTime(new Date()).day
+  const local = ({ day, time }: { day: number; time?: string }) => (time ? `${addDays(today, day)}T${time}` : addDays(today, day))
+  const events = SEED_FEED.unavailabilities.map(({ from, to, title }) => ({ start: local(from), end: local(to), title }))
+  const link = standInLink('demo', events)
+  // Unless it's there already, e.g. when the sessions are seeded again the same day.
+  const { feeds } = await server.call<FeedsResponse>('GET', '/api/admin/calendar/feeds')
+  const feed =
+    feeds.find((feed) => feed.link === link) ??
+    (await server.call<FeedResponse>('POST', '/api/admin/calendar/feeds', { name: SEED_FEED.name, kind: 'unavailabilities', link })).feed
+  const { conflicts } = await server.call<ConflictsResponse>('GET', '/api/admin/calendar/conflicts')
+  for (const { title, approval } of SEED_FEED.unavailabilities) {
+    if (!approval) continue
+    const conflict = conflicts.find(({ unavailability }) => unavailability.feedId === feed.id && unavailability.title === title)
+    if (!conflict) throw new Error(`The seed's unavailability ${title} isn't in conflict with any session`)
+    await server.call('PUT', `/api/admin/calendar/conflicts/${conflict.id}/approval`, { reason: approval })
+  }
 }
 
 // What tells whether an artist, or a collective, is there already (see `seed`).
@@ -440,10 +471,14 @@ if (import.meta.main) {
   try {
     // The sets only have their tracks on SoundCloud with the stand-in, which finds them (see "SoundCloud" in the README).
     const soundcloud = process.env.SOUNDCLOUD_STAND_IN === 'true'
-    const { seeded, skipped, sessions } = await seed({ url, credentials: await seedAdmin(url), soundcloud })
+    // Likewise, the sessions' conflicts with a calendar feed's unavailabilities need the stand-in for calendars, which
+    // gives the feed (see "Calendar feeds" in the README).
+    const calendar = process.env.CALENDAR_STAND_IN === 'true'
+    const { seeded, skipped, sessions } = await seed({ url, credentials: await seedAdmin(url), soundcloud, calendar })
     console.log(`Seeded ${seeded.length} artists and collectives, and skipped ${skipped.length} that were already there.`)
     console.log(sessions > 0 ? `Seeded ${sessions} sessions, with their sets.` : 'Seeded no sessions, since there were some already.')
     if (sessions > 0 && !soundcloud) console.log("Their sets have no tracks on SoundCloud, and the radio's rotation of sets is empty, since .env has no SOUNDCLOUD_STAND_IN.")
+    if (sessions > 0) console.log(calendar ? 'Seeded a calendar feed, whose unavailabilities are in conflict with some of them.' : 'Seeded no calendar feed, since .env has no CALENDAR_STAND_IN.')
   } catch (error) {
     console.error(`seed: ${messageOf(error)}`)
     process.exitCode = 1

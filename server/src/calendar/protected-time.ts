@@ -37,7 +37,7 @@ export function unprotectedSessions<Session extends CalendarSession>(
       session.status === 'planned' && session.start !== null && session.end !== null && session.end > now && inWindow(session),
   )
   if (judged.length === 0) return []
-  // Only the holds that can protect some of them: reads keep holds from a year before them to two years after them.
+  // Only the holds that can protect some of them: reads keep holds from a year back to two years after them.
   const last = Math.max(...judged.map(({ end }) => end.getTime()))
   const periods = protectedTime(holds.filter(({ start, end }) => end > now && start.getTime() < last))
   // Since the periods don't overlap or follow each other, what's protected is within a single one of them.

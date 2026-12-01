@@ -2969,11 +2969,46 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date */
+        /** The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts */
         get: operations["get_calendar"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/calendar/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The calendar's conflicts, sessions that overlap unavailabilities, over the days from `from` to `to`, both included, in Québec, the next 365 days by default, approved or not, or only those that are, or aren't, with every calendar feed and its status. Those that aren't approved need settling */
+        get: operations["list_calendar_conflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/calendar/conflicts/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling */
+        put: operations["update_calendar_conflict_approval"];
+        post?: never;
+        /** Un-approves a conflict, which then needs settling again, even when it wasn't approved */
+        delete: operations["delete_calendar_conflict_approval"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4026,6 +4061,8 @@ export interface components {
             end: string;
         };
         CalendarConflict: {
+            /** @description Made from its session's id, whatever its times, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id */
+            id: string;
             /**
              * Format: date-time
              * @description When its two things start to overlap
@@ -4036,11 +4073,33 @@ export interface components {
              * @description When its two things stop overlapping
              */
             end: string;
-            /** @description The session and the unavailability that overlap, in their order */
-            things: [
-                components["schemas"]["CalendarThing"],
-                components["schemas"]["CalendarThing"]
-            ];
+            /** @description The session that overlaps the unavailability */
+            session: components["schemas"]["CalendarConflictSession"];
+            /** @description The unavailability that the session overlaps */
+            unavailability: components["schemas"]["CalendarUnavailability"];
+            /** @description Its approval, or null when it is not approved, and needs settling */
+            approval: components["schemas"]["CalendarConflictApproval"] | null;
+        };
+        CalendarConflictApproval: {
+            /** @description Why the conflict is expected */
+            reason: string;
+            /** @description The email of the admin who approved it */
+            approvedBy: string;
+            /**
+             * Format: date-time
+             * @description When it was approved
+             */
+            approvedAt: string;
+        };
+        CalendarConflictSession: {
+            id: string;
+            /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            status: components["schemas"]["SessionStatus"];
         };
         CalendarFeed: {
             id: string;
@@ -4066,31 +4125,6 @@ export interface components {
          * @enum {string}
          */
         CalendarFeedKind: "unavailabilities" | "holds";
-        CalendarThing: {
-            /** @constant */
-            kind: "session";
-            id: string;
-            /** @description What the session is called: its name, or else the one its type gives it. Never empty */
-            title: string;
-            /** Format: date-time */
-            start: string;
-            /** Format: date-time */
-            end: string;
-            status: components["schemas"]["SessionStatus"];
-        } | {
-            /** @constant */
-            kind: "unavailability";
-            /** @description The id of the feed it's read from, one of `feeds` */
-            feedId: string;
-            /** Format: date-time */
-            start: string;
-            /** Format: date-time */
-            end: string;
-            /** @description Whether it takes whole days */
-            wholeDay: boolean;
-            /** @description Its title, empty when it has none */
-            title: string;
-        };
         CalendarUnavailability: {
             /** @description The id of the feed it's read from, one of `feeds` */
             feedId: string;
@@ -8048,7 +8082,7 @@ export interface operations {
                         ok: true;
                         /**
                          * Format: date
-                         * @description The day the conflicts, the sessions outside protected time and the available time are counted from: today, in Québec
+                         * @description The day the sessions outside protected time and the available time are counted from: today, in Québec
                          */
                         today: string;
                         /** @description Every feed, in the order they were added, with when each was last read, and why that failed */
@@ -8059,8 +8093,6 @@ export interface operations {
                         unavailabilities: components["schemas"]["CalendarUnavailability"][];
                         /** @description The available time that takes some of the days, stretch by stretch, by start: the protected time of the next 365 days, from 00:00 today, without any session that isn't cancelled, or unavailability */
                         availability: components["schemas"]["CalendarAvailableStretch"][];
-                        /** @description The conflicts, sessions that overlap unavailabilities, of the next 365 days, from today, whatever the days asked for */
-                        conflicts: components["schemas"]["CalendarConflict"][];
                         /** @description The sessions outside protected time, of the next 365 days, from today, by start, whatever the days asked for */
                         unprotectedSessions: components["schemas"]["CalendarUnprotectedSession"][];
                         /** @description The sessions without a start that aren't cancelled, the most recently added first, whatever the days asked for */
@@ -8088,6 +8120,242 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_calendar_conflicts: {
+        parameters: {
+            query?: {
+                /** @description The first day, in Québec, e.g. "2026-11-01", or today when it is left out */
+                from?: string;
+                /** @description The last day, in Québec, included, e.g. "2027-10-31": at most 400 days from `from`, both included, or, when it is left out, 364 days after `from`, or 2999-12-31 if that is earlier */
+                to?: string;
+                /** @description "true" for only the approved conflicts, "false" for only those that are not: both when it is left out */
+                approved?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description The first day, as it was given, or today */
+                        from: string;
+                        /** @description The last day, as it was given, or worked out from `from` */
+                        to: string;
+                        /** @description Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed */
+                        feeds: components["schemas"]["CalendarFeed"][];
+                        /** @description How many items the list has */
+                        total: number;
+                        /** @description By start, then end */
+                        conflicts: components["schemas"]["CalendarConflict"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_calendar_conflict_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The conflict's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why the conflict is expected, e.g. "L'artiste est l'invité qui séjourne au studio": trimmed, then between 1 and 500 characters */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        conflict: components["schemas"]["CalendarConflict"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_calendar_conflict_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The conflict's id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        conflict: components["schemas"]["CalendarConflict"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

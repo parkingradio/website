@@ -38,11 +38,12 @@ logged-in admin's email and a "se déconnecter" button:
 - [Admins](admins.md)
 - [Configuration](configuration.md)
 
-While there are conflicts (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a red badge with how
-many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits », and it opens Calendrier with
-"À régler" open (`?issues=open`, see [Calendrier](calendrier.md#the-address)). The number is read again each time an
-admin page opens, and when the browser's tab is shown again, at most once a minute; on Calendrier, it's the number of
-conflicts "À régler" shows. When it can't be read, the badge stays as it was, and there's none until it's been read once.
+While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
+red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits », and it
+opens Calendrier with "À régler" open (`?issues=open`, see [Calendrier](calendrier.md#the-address)). The number is read
+again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on Calendrier,
+it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it was, and
+there's none until it's been read once.
 
 When logging out fails, the admin stays logged in, and the menu says so under "se déconnecter". The section itself is
 shown to the right of the menu. On narrow screens like phones, the menu becomes a row above the section instead.
@@ -201,4 +202,4 @@ server's message.
 - `GET /api/admin/me`, to know whether there's a session, and the admin's email.
 - `POST /api/auth/login`, from the login form.
 - `POST /api/auth/logout`, from "se déconnecter".
-- `GET /api/admin/calendar`, for the badge on "calendrier".
+- `GET /api/admin/calendar/conflicts?approved=false`, for the badge on "calendrier": its `total`.

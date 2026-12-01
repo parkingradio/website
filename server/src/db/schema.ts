@@ -477,6 +477,33 @@ export const calendarFeeds = pgTable(
   (table) => [uniqueIndex('calendar_feeds_link_idx').on(table.link), check('calendar_feeds_kind', oneOf(table.kind, FEED_KINDS))],
 )
 
+// The approvals of the calendar's conflicts, each kept by what its conflict is about (see calendar/approvals.ts).
+export const calendarConflictApprovals = pgTable(
+  'calendar_conflict_approvals',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    feedId: uuid('feed_id')
+      .notNull()
+      .references(() => calendarFeeds.id, { onDelete: 'cascade' }),
+    unavailabilityStart: timestamp('unavailability_start', { withTimezone: true }).notNull(),
+    unavailabilityEnd: timestamp('unavailability_end', { withTimezone: true }).notNull(),
+    unavailabilityWholeDay: boolean('unavailability_whole_day').notNull(),
+    unavailabilityTitle: text('unavailability_title').notNull(),
+    reason: text('reason').notNull(),
+    approvedBy: text('approved_by').notNull(), // the email of the admin who last approved it
+    approvedAt: timestamp('approved_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'calendar_conflict_approvals_pk',
+      columns: [table.sessionId, table.feedId, table.unavailabilityStart, table.unavailabilityEnd, table.unavailabilityWholeDay, table.unavailabilityTitle],
+    }),
+    index('calendar_conflict_approvals_feed_id_idx').on(table.feedId),
+  ],
+)
+
 // The apps that admins allowed to act as them, e.g. Claude, through the MCP server (see oauth/store.ts and
 // docs/design/server/oauth.md). An app uses its connection with an access token, whose hash is here, and a refresh token
 // (see oauthRefreshTokens).

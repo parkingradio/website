@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { STATUSES } from '../sessions/fields.js'
 import type { Status } from '../sessions/fields.js'
-import { conflicts } from './conflicts.js'
+import { conflictId, conflicts } from './conflicts.js'
 import type { CalendarSession, Thing, UnavailabilityThing } from './conflicts.js'
 
 // The calendar's conflicts (see "Conflicts" in docs/design/server/calendar.md).
@@ -195,5 +195,28 @@ describe('conflicts', () => {
         { numRuns: 2000 },
       )
     })
+  })
+})
+
+describe('conflictId', () => {
+  const id = (sessionId: string, unavailability: UnavailabilityThing) => conflictId({ sessionId, unavailability })
+  const base = id('a', stay(0, 5))
+
+  it('is made from the session and the unavailability, and has 32 hexadecimal digits', () => {
+    expect(base).toMatch(/^[0-9a-f]{32}$/)
+    // For unavailabilities that are the same.
+    expect(id('a', { ...stay(0, 5) })).toBe(base)
+  })
+
+  it("changes with the session, the unavailability's times, its feed, whole days, or its title", () => {
+    const others = [
+      id('b', stay(0, 5)),
+      id('a', stay(0.5, 5)),
+      id('a', stay(0, 4)),
+      id('a', stay(0, 5, 'team')),
+      id('a', { ...stay(0, 5), wholeDay: true }),
+      id('a', { ...stay(0, 5), title: 'Booking' }),
+    ]
+    expect(new Set([base, ...others]).size).toBe(others.length + 1)
   })
 })

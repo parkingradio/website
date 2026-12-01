@@ -117,6 +117,17 @@ describe('config', () => {
     })
   })
 
+  describe('calendarStandIn', () => {
+    it('is on only when CALENDAR_STAND_IN is true', () => {
+      process.env.CALENDAR_STAND_IN = 'true'
+      expect(config.calendarStandIn).toBe(true)
+      process.env.CALENDAR_STAND_IN = 'false'
+      expect(config.calendarStandIn).toBe(false)
+      delete process.env.CALENDAR_STAND_IN
+      expect(config.calendarStandIn).toBe(false)
+    })
+  })
+
   describe('youtubeStandIn', () => {
     it('is on only when YOUTUBE_STAND_IN is true', () => {
       process.env.YOUTUBE_STAND_IN = 'true'

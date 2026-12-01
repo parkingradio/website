@@ -12,8 +12,8 @@ import { NewSessionForm } from './calendrier/new-session'
 import { Issues } from './calendrier/issues'
 import { List } from './calendrier/list'
 import { Month } from './calendrier/month'
-import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, readDay, readMonth } from './calendrier/model'
-import type { Calendar } from './calendrier/model'
+import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth } from './calendrier/model'
+import type { Calendar, Conflict, Conflicts } from './calendrier/model'
 import './calendrier/calendrier.css'
 
 // The studio's calendar: its sessions and unavailabilities, month by month or as a list, and what needs settling (see
@@ -32,14 +32,12 @@ const VIEW_LABELS: Record<View, string> = { month: 'mois', list: 'liste' }
 type Read = { from: string; to: string; calendar: Calendar }
 
 // Reads the calendar of the days from `from` to `to`, again whenever they change, or `version` does, and when the tab is
-// shown again, at most once a minute, and tells the menu's badge how many conflicts there are. Only the last request's
-// answer counts. Returns the calendar last read, whatever its days, the one read for these days, once it is, and why the
-// last request failed, if it did. The last two reads are kept, whatever their days, so that going back to what was shown
-// just before shows it while it's read again.
+// shown again, at most once a minute. Only the last request's answer counts. Returns the calendar last read, whatever its
+// days, the one read for these days, once it is, and why the last request failed, if it did. The last two reads are
+// kept, whatever their days, so that going back to what was shown just before shows it while it's read again.
 function useCalendar(from: string, to: string, version: number): { last: Calendar | null; shown: Calendar | null; error: string | null } {
   const [reads, setReads] = useState<{ recent: Read[]; error: string | null }>({ recent: [], error: null })
   const tabShown = useTabShownCount()
-  const report = useReportConflicts()
 
   useEffect(() => {
     let cancelled = false
@@ -48,15 +46,60 @@ function useCalendar(from: string, to: string, version: number): { last: Calenda
       if (!result.ok) return setReads((reads) => ({ ...reads, error: result.error }))
       const read = { from, to, calendar: result }
       setReads(({ recent }) => ({ recent: [read, ...recent.filter((other) => other.from !== from || other.to !== to)].slice(0, 2), error: null }))
-      report(result.conflicts.length)
     })
     return () => {
       cancelled = true
     }
-  }, [from, to, version, tabShown, report])
+  }, [from, to, version, tabShown])
 
   const shown = reads.recent.find((read) => read.from === from && read.to === to)
   return { last: reads.recent[0]?.calendar ?? null, shown: shown?.calendar ?? null, error: reads.error }
+}
+
+// Reads the conflicts of the year ahead, again whenever `version` changes, once a conflict is approved or un-approved, and
+// when the tab is shown again, at most once a minute, and tells the menu's badge how many need settling. Only the last
+// request's answer counts. Returns the conflicts last read, or null until then, why the last request failed, if it did,
+// and `approve` and `unapprove`, which approve a conflict or un-approve it, then show it on every conflict with its id,
+// and resolve with why that failed, or null.
+function useConflicts(version: number) {
+  const [state, setState] = useState<{ conflicts: Conflicts | null; error: string | null }>({ conflicts: null, error: null })
+  const tabShown = useTabShownCount()
+  const report = useReportConflicts()
+  // How many times a conflict was approved or un-approved.
+  const [settled, setSettled] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    api.GET('/api/admin/calendar/conflicts').then((result) => {
+      if (cancelled) return
+      if (!result.ok) return setState((state) => ({ ...state, error: result.error }))
+      setState({ conflicts: result, error: null })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [version, tabShown, settled])
+
+  useEffect(() => {
+    if (state.conflicts) report(state.conflicts.conflicts.filter(needsSettling).length)
+  }, [state.conflicts, report])
+
+  // Shows what the server answered, then reads the conflicts again, or says why it failed.
+  const settle = (result: { ok: true; conflict: Conflict } | { ok?: false; error: string }) => {
+    if (!result.ok) return result.error
+    const { id, approval } = result.conflict
+    setState(({ conflicts }) => ({
+      conflicts: conflicts && { ...conflicts, conflicts: conflicts.conflicts.map((each) => (each.id === id ? { ...each, approval } : each)) },
+      error: null,
+    }))
+    setSettled((count) => count + 1)
+    return null
+  }
+  return {
+    ...state,
+    approve: async (id: string, reason: string) => settle(await api.PUT('/api/admin/calendar/conflicts/{id}/approval', { params: { path: { id } }, body: { reason } })),
+    unapprove: async (id: string) => settle(await api.DELETE('/api/admin/calendar/conflicts/{id}/approval', { params: { path: { id } } })),
+  }
 }
 
 // The feeds whose read failed, by their names, e.g. « « Séjours » et « Airbnb » ».
@@ -97,13 +140,20 @@ export function Calendrier() {
   const [changes, setChanges] = useState(0)
   const changed = () => setChanges((count) => count + 1)
   const reads = useCalendar(from, to, changes)
+  const conflicts = useConflicts(changes)
   const feeds = useFeedsRefresh(changed)
   // The token of the legend's links to the admin's calendars, read once, rather than each time the legend is shown again.
   const subscription = useApi('/api/admin/ics-subscription-token')
   // Only a calendar read for the view's days is shown in it, with, for the month, the grid of its own, which depends on
   // the month alone, unlike `grid`, which is made again on each render.
-  const days = useMemo(() => (view === 'month' && reads.shown ? calendarDays(reads.shown, gridDays(month)) : null), [view, reads.shown, month])
-  const months = useMemo(() => (view === 'list' && reads.shown ? listedMonths(reads.shown, from, to) : null), [view, reads.shown, from, to])
+  const days = useMemo(
+    () => (view === 'month' && reads.shown ? calendarDays(reads.shown, conflicts.conflicts, gridDays(month)) : null),
+    [view, reads.shown, conflicts.conflicts, month],
+  )
+  const months = useMemo(
+    () => (view === 'list' && reads.shown ? listedMonths(reads.shown, conflicts.conflicts, from, to) : null),
+    [view, reads.shown, conflicts.conflicts, from, to],
+  )
   const headingId = useId()
 
   // The day the form for a new session was opened on, which shows while it's the chosen day. Choosing another day, or
@@ -163,18 +213,26 @@ export function Calendrier() {
           Le calendrier n'a pas pu être chargé&nbsp;: {reads.error}
         </p>
       )}
+      {conflicts.error !== null && (
+        <p className="admin-error" role="alert">
+          Les conflits n'ont pas pu être chargés&nbsp;: {conflicts.error}
+        </p>
+      )}
       {feeds.error !== null && (
         <p className="admin-error" role="alert">
           Les calendriers externes n'ont pas pu être relus&nbsp;: {feeds.error}
         </p>
       )}
-      {reads.last && (
+      {(reads.last || conflicts.conflicts) && (
         <Issues
           calendar={reads.last}
+          conflicts={conflicts.conflicts}
           today={today}
           open={issuesOpen}
           onToggle={() => change({ issues: issuesOpen ? null : 'open' }, { replace: true })}
           onShowDay={goToDay}
+          onApprove={conflicts.approve}
+          onUnapprove={conflicts.unapprove}
         />
       )}
       {/* One toolbar for both views, whose heading, which screen readers announce, and the views' buttons are the same
@@ -313,7 +371,7 @@ const LEGEND = [
     tip: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     calendar: { path: 'availability', of: 'disponibilités' },
   },
-  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent.', calendar: null },
+  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
 ] as const
 
 // What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow

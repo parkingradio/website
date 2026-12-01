@@ -503,7 +503,9 @@ announced, or its sets, which stay as they are, even when they add up to more th
 it's checked against the other sessions, as the session would then be. Responds like `POST /api/admin/sessions`, with
 the session as it is then, and fails like it, but without the errors about its sets or its flyer, with 400 when there's
 no field, or when it would remove an announced session's start (see [Announced](#announced)), and with 404 when there's
-no such session.
+no such session. Changing its `start` or its `durationMinutes` forgets the approvals of the conflicts it no longer has,
+those of the unavailabilities it no longer overlaps (see
+[Approving conflicts, in Calendar](calendar.md#approving-conflicts)).
 
 ## `PUT /api/admin/sessions/:id/status` (admin)
 

@@ -270,7 +270,7 @@ describe('calendarEvents', () => {
   })
 
   describe('the time a read keeps', () => {
-    it('is from a year before the read to two years after it', () => {
+    it('is the window it is given', () => {
       const text = feed(
         vevent('DTSTART:20251122T110000Z', 'DTEND:20251122T120000Z'),
         vevent('DTSTART:20251122T113000Z', 'DTEND:20251122T123000Z'),
@@ -324,6 +324,10 @@ describe('calendarEvents', () => {
 
   it(`keeps titles on one line, of at most ${TITLE_MAX_LENGTH} characters, cut after a whole word`, () => {
     expect(shortTitle('  Réparation\n du\t toit ')).toBe('Réparation du toit')
+    // Without control characters, e.g. NUL, which the database can't store, and which a feed's SUMMARY can have.
+    expect(shortTitle('Répa\u0000ration \u0007du\u007f toit\u0085')).toBe('Réparation du toit')
+    const withNul = feed(vevent('DTSTART:20261201T190000Z', 'DTEND:20261201T200000Z', 'SUMMARY:Répa\u0000ration'))
+    expect(read(withNul).events.map(({ title }) => title)).toEqual(['Réparation'])
     expect(shortTitle('mot '.repeat(49) + 'mots')).toBe('mot '.repeat(49) + 'mots')
     expect(shortTitle('mot '.repeat(60))).toBe(`${'mot '.repeat(49)}mot…`)
     expect(shortTitle('mot '.repeat(48) + 'mot motlong')).toBe(`${'mot '.repeat(48)}mot…`)
@@ -365,8 +369,11 @@ describe('calendarEvents', () => {
     expect(performance.now() - started).toBeLessThan(5000)
   }, 20_000)
 
-  it('keeps from a year before a read to two years after it', () => {
-    expect(keptTime(new Date('2026-11-22T12:00:00Z'))).toEqual(WINDOW)
-    expect(keptTime(new Date('2028-02-29T12:00:00Z'))).toEqual({ from: new Date('2027-03-01T12:00:00Z'), to: new Date('2030-03-01T12:00:00Z') })
+  it('keeps from a year back at a read, 00:00 on the day 365 days before it in Québec, to two years after it', () => {
+    expect(keptTime(new Date('2026-11-22T12:00:00Z'))).toEqual({ from: new Date('2025-11-22T05:00:00Z'), to: new Date('2028-11-22T12:00:00Z') })
+    // At 22:00 on November 18th in Québec, already the 19th in UTC: a year back is from 00:00 on November 18th, 2025.
+    expect(keptTime(new Date('2026-11-19T03:00:00Z'))).toEqual({ from: new Date('2025-11-18T05:00:00Z'), to: new Date('2028-11-19T03:00:00Z') })
+    // 365 days before February 29th, 2028 is March 1st, 2027.
+    expect(keptTime(new Date('2028-02-29T12:00:00Z'))).toEqual({ from: new Date('2027-03-01T05:00:00Z'), to: new Date('2030-03-01T12:00:00Z') })
   })
 })

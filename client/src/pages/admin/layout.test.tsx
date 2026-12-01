@@ -205,12 +205,13 @@ describe("The menu's badge on calendrier", () => {
   }
   // Today is November 19, 2026, in Québec.
   const NOW = new Date('2026-11-19T12:00:00-05:00')
-  const TODAY = '/api/admin/calendar?from=2026-11-19&to=2026-11-19'
+  // What the badge reads: the conflicts that aren't approved.
+  const TODAY = '/api/admin/calendar/conflicts?approved=false'
+  // What Calendrier reads: the calendar of November's grid, and every conflict of the year ahead.
   const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
+  const CONFLICTS = '/api/admin/calendar/conflicts'
   const ADMINS = { '/api/admin/admins': { ok: true, admins: [] } }
-  // Unavailabilities, each in conflict with a session, in June, outside the days asked for, but in the 365 days from
-  // today.
-  const calendar = (conflicts: number) => ({
+  const calendar = {
     ok: true,
     today: '2026-11-19',
     feeds: [{ ...FEED, id: 'team' }],
@@ -219,15 +220,19 @@ describe("The menu's badge on calendrier", () => {
     availability: [],
     unprotectedSessions: [],
     undatedSessions: [],
-    conflicts: Array.from({ length: conflicts }, (_, i) => ({
+  }
+  // Unavailabilities, each in conflict with a session, in June, then as many that are approved, which don't count.
+  const conflicts = (count: number, approved = 0) => {
+    const listed = Array.from({ length: count + approved }, (_, i) => ({
+      id: `conflict-${i}`,
       start: '2027-06-05T21:00:00-04:00',
       end: '2027-06-05T23:00:00-04:00',
-      things: [
-        { kind: 'unavailability', feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
-        { kind: 'session', id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00', status: 'planned' },
-      ],
-    })),
-  })
+      session: { id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00', status: 'planned' },
+      unavailability: { feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
+      approval: i < count ? null : { reason: 'Prévu', approvedBy: 'admin@example.com', approvedAt: '2026-11-18T12:00:00-05:00' },
+    }))
+    return { ok: true, from: '2026-11-19', to: '2027-11-18', feeds: [{ ...FEED, id: 'team' }], total: listed.length, conflicts: listed }
+  }
   const link = () => within(adminMenu()).getByRole('link', { name: /^calendrier/ })
 
   beforeEach(() => {
@@ -237,7 +242,7 @@ describe("The menu's badge on calendrier", () => {
   afterEach(() => vi.useRealTimers())
 
   it('gives how many conflicts there are, and opens on them', async () => {
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: calendar(2) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(2) })
     const first = renderAt('/admin/admins')
 
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 2 conflits'))
@@ -245,14 +250,12 @@ describe("The menu's badge on calendrier", () => {
     expect(link().querySelector('.admin-badge')).toHaveTextContent('2')
     first.unmount()
 
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: calendar(1) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(1) })
     const second = renderAt('/admin/admins')
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 1 conflit'))
     second.unmount()
 
-    // Only conflicts count, not the sessions outside protected time.
-    const unprotected = { id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00' }
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: { ...calendar(0), unprotectedSessions: [unprotected] } })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(0) })
     renderAt('/admin/admins')
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
     await screen.findByRole('heading', { level: 1, name: 'Admins' })
@@ -266,7 +269,7 @@ describe("The menu's badge on calendrier", () => {
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
     expect(link()).toHaveAccessibleName('calendrier')
 
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: calendar(3) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(3) })
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'rotation radio' }))
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 3 conflits'))
 
@@ -278,32 +281,33 @@ describe("The menu's badge on calendrier", () => {
   })
 
   it("isn't read on Calendrier, or on /admin, which leads to it, but follows what the page reads", async () => {
-    mockFetch({ ...LOGGED_IN, [NOVEMBER]: calendar(2) })
+    // Only those that aren't approved count.
+    mockFetch({ ...LOGGED_IN, [NOVEMBER]: calendar, [CONFLICTS]: conflicts(2, 1) })
     renderAt('/admin')
 
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 2 conflits'))
     expect(requestsTo('GET', TODAY)).toHaveLength(0)
-    expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
+    expect(requestsTo('GET', CONFLICTS)).toHaveLength(1)
   })
 
   it("doesn't take an answer that comes once Calendrier is open", async () => {
     const late = held()
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: late.body, [NOVEMBER]: calendar(1) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: late.body, [NOVEMBER]: calendar, [CONFLICTS]: conflicts(1, 1) })
     renderAt('/admin/admins')
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
 
     fireEvent.click(link())
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 1 conflit'))
-    await late.answer(calendar(5))
+    await late.answer(conflicts(5))
     expect(link()).toHaveAccessibleName('calendrier, 1 conflit')
   })
 
   it('is read again when the tab is shown, at most once a minute', async () => {
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: calendar(1) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(1) })
     renderAt('/admin/admins')
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 1 conflit'))
 
-    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: calendar(2) })
+    mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(2) })
     document.dispatchEvent(new Event('visibilitychange'))
     vi.setSystemTime(NOW.getTime() + 61 * 1000)
     document.dispatchEvent(new Event('visibilitychange'))

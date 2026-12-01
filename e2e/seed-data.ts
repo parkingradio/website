@@ -949,3 +949,20 @@ export const SEED_SESSIONS: SeedSession[] = [
     sets: [],
   },
 ]
+
+// An unavailability of the seed's calendar feed, as days after the day it's seeded, in Québec, and times there, or whole
+// days without them, from `from`, included, to `to`, excluded. With `approval`, the reason its conflict is approved.
+export type SeedUnavailability = { from: { day: number; time?: string }; to: { day: number; time?: string }; title: string; approval?: string }
+
+// The seed's calendar feed, which the stand-in for calendars gives (see "Calendar feeds" in the README), with the
+// sessions seeded with it: a guest's stay during the guest mixes 30 days later, whose DJ is the guest, which is
+// approved, the gear lent out during the live performance 15 days later, and a private workshop during the synth meetup
+// 22 days later, which need settling.
+export const SEED_FEED: { name: string; unavailabilities: SeedUnavailability[] } = {
+  name: 'Séjours et réservations (démo)',
+  unavailabilities: [
+    { from: { day: 29, time: '15:00' }, to: { day: 31, time: '11:00' }, title: 'Séjour', approval: "L'artiste est l'invité qui séjourne au studio" },
+    { from: { day: 15 }, to: { day: 16 }, title: 'Matériel prêté' },
+    { from: { day: 22, time: '17:00' }, to: { day: 22, time: '19:00' }, title: 'Atelier privé' },
+  ],
+}

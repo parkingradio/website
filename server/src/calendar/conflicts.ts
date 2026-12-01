@@ -1,10 +1,8 @@
+import { createHash } from 'node:crypto'
 import type { Status } from '../sessions/fields.js'
 
 // The calendar's conflicts: the sessions that overlap unavailabilities (see "Conflicts" in
 // docs/design/server/calendar.md).
-//
-// The calendar gives every conflict of the 365 days whatever the days asked for, so what `get_calendar` gives apps
-// grows with them, e.g. with whole-day reminders in the team's calendar that overlap sessions, even for a single day.
 
 // A session, as the calendar counts it: one without a start, or that's cancelled, doesn't count.
 export type CalendarSession = { id: string; title: string; start: Date | null; end: Date | null; status: Status }
@@ -73,4 +71,23 @@ export function conflicts(sessions: CalendarSession[], unavailabilities: Unavail
   return found
     .sort((a, b) => a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime() || a.places[0] - b.places[0] || a.places[1] - b.places[1])
     .map(({ start, end, things }) => ({ start, end, things }))
+}
+
+// A conflict's session, and its unavailability.
+export const sessionOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is SessionThing => thing.kind === 'session')!
+export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is UnavailabilityThing => thing.kind === 'unavailability')!
+
+// What a conflict is about: its session, by its id, whatever its times, and its unavailability's feed, start, end, whether
+// it takes whole days, and title. Its id is made from it, and its approval is kept by it (see approvals.ts).
+export type ConflictSubject = { sessionId: string; unavailability: Omit<UnavailabilityThing, 'kind'> }
+
+export function subjectOf(conflict: Pick<Conflict, 'things'>): ConflictSubject {
+  const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
+  return { sessionId: sessionOf(conflict).id, unavailability: { feedId, start, end, wholeDay, title } }
+}
+
+// A conflict's id, made from what it's about.
+export function conflictId({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }: ConflictSubject): string {
+  const about = JSON.stringify([sessionId, feedId, start.toISOString(), end.toISOString(), wholeDay, title])
+  return createHash('sha256').update(about).digest('hex').slice(0, 32)
 }

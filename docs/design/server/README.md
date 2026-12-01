@@ -31,10 +31,11 @@ moving along the radio's rotation, is done once.
   offset, e.g. an application's `dates` and `timeSlots`. RA events' `start` and `end` are instants too: Resident Advisor
   gives them as local times, which the server reads in the time zone of the event's venue (see
   [RA events](ra-events.md#times)).
-- **A year back.** For the calendars that calendar apps subscribe to, [`GET /calendar.ics`](events.md#get-calendarics)
-  and [the admins'](admin-calendars.md), a year back is 00:00 on the day 365 days before the request's, in Québec. They
-  have what ends after it, whole, even when it started before, so that calendar apps keep the past year. How far ahead
-  each one goes is in its section.
+- **A year back.** At a given time, e.g. a request's, a year back is 00:00 on the day 365 days before that day, in
+  Québec. What's kept or given from a year back is what ends after it, whole, even when it started before: e.g. the
+  calendars that calendar apps subscribe to, [`GET /calendar.ics`](events.md#get-calendarics) and
+  [the admins'](admin-calendars.md), have what ends after a year back at their request, so that calendar apps keep the
+  past year. How far ahead each one goes is in its section.
 - **Text.** Text that endpoints keep or look up can't contain the NUL character (U+0000), which the database can't
   store: requests with it fail with 400 rather than having it removed.
 - **Names.** The API's paths, query parameters and fields, and the values they take from fixed lists (e.g. statuses,
@@ -94,12 +95,13 @@ moving along the radio's rotation, is done once.
 - **Lists.** A field that takes one of a list of values, e.g. an artist's genres, only ever holds values of that list,
   in responses as in requests. So removing a value from a list, or renaming one, has to change the stored data that
   still uses it, in the same change: until then, every response that would include the old value fails.
-- **Unknown fields.** The admin endpoints of artists, collectives, applications, sessions, sets, calendar feeds and the
-  radio's rotation refuse the fields they don't take in the JSON they're sent: its body, or the part of a
-  `multipart/form-data` request that has an item's fields, e.g. an artist's profile. Such a request fails with 400, and
-  the error names the field: otherwise, a misspelled field would go unnoticed. That's only the top-level fields of that
-  JSON: the objects in it follow their own rules, e.g. the other fields of a collective's members are ignored. The parts
-  of a `multipart/form-data` request that the endpoint doesn't read are ignored too, e.g. a form's submit button.
+- **Unknown fields.** The admin endpoints of artists, collectives, applications, sessions, sets, calendar feeds,
+  conflicts' approvals and the radio's rotation refuse the fields they don't take in the JSON they're sent: its body, or
+  the part of a `multipart/form-data` request that has an item's fields, e.g. an artist's profile. Such a request fails
+  with 400, and the error names the field: otherwise, a misspelled field would go unnoticed. That's only the top-level
+  fields of that JSON: the objects in it follow their own rules, e.g. the other fields of a collective's members are
+  ignored. The parts of a `multipart/form-data` request that the endpoint doesn't read are ignored too, e.g. a form's
+  submit button.
 - **Changes.** An artist, a collective, an application, a session, a set or a calendar feed is changed with `PATCH`,
   which only changes the fields it's sent, and leaves the others as they are. It takes JSON, never
   `multipart/form-data`, with any of the fields its endpoint lists, at least one, each following the rules it follows
@@ -252,7 +254,10 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /availability.ics`](admin-calendars.md#get-availabilityics) | token | An admin's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
 | [`GET /api/admin/ics-subscription-token`](admin-calendars.md#get-apiadminics-subscription-token-admin) | admin | The token of the links of the admin's calendars |
 | [`POST /api/admin/ics-subscription-token`](admin-calendars.md#post-apiadminics-subscription-token-admin) | admin | Replacing that token, which makes the previous links stop working |
-| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the conflicts and the sessions outside protected time of the next 365 days, and the sessions without a date |
+| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the sessions outside protected time of the next 365 days, and the sessions without a date |
+| [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts-admin) | admin | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
+| [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval-admin) | admin | Approving a conflict that's expected, with the reason, or changing the reason |
+| [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval-admin) | admin | Un-approving a conflict, which then needs settling again |
 | [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds-admin) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
 | [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh-admin) | admin | Reading every calendar feed now, and the feeds once each read has ended |
 | [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds-admin) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |

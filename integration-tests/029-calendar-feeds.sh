@@ -12,7 +12,12 @@
 #   again gives it, with why its read failed; and it can be removed
 # - the links are never logged
 # - the calendar gives the sessions of its days, those without a date, the feeds, and available time and sessions
-#   outside protected time once there's a feed of holds, but never holds, and refuses more than 400 days
+#   outside protected time once there's a feed of holds, but never holds, nor conflicts, and refuses more than 400 days
+# - with a feed of the stand-in for calendars that .env.example has the server use (CALENDAR_STAND_IN), which gives the
+#   events its link says: its conflicts are listed, approved, with their reason, which reading the feeds again keeps,
+#   and listed by whether they're approved; shortening the session keeps it; it no longer applies once the
+#   unavailability changes, and is un-approved; moving the session away forgets it, and moving it back doesn't bring it
+#   back; deleting the feed forgets its approvals
 # - in the image, the server's module that goes through a feed's text (calendar/parse.js) starts its process, gets its
 #   events back, and fails a feed that ical.js would go through without end, when its time is up, or it runs out of
 #   memory. That's checked with the module, in a process of its own, rather than through the server, which can only read
@@ -138,7 +143,8 @@ request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2031-03-10"
 expect_status 200
 expect_body_contains '"feeds":[],"sessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445566"'
 expect_body_contains '"start":"2031-03-10T23:00:00-04:00","end":"2031-03-11T00:00:00-04:00"'
-expect_body_contains '"unavailabilities":[],"availability":[],"conflicts":'
+expect_body_contains '"unavailabilities":[],"availability":[],"unprotectedSessions":'
+expect_body_lacks '"conflicts"'
 expect_body_contains '"unprotectedSessions":[],"undatedSessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445567"'
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2032-04-13"
 expect_status 400
@@ -164,6 +170,110 @@ expect_body_contains '"unavailabilities":[],"availability":[]'
 expect_body_lacks '"holds":'
 sql "delete from sessions where id = '${UPCOMING}'"
 sql "delete from calendar_feeds where id = '${HOLDS}'"
+
+echo "  conflicts require a session, and approving one needs it to be there"
+readonly CONFLICTS="${BASE_URL}/api/admin/calendar/conflicts"
+readonly NO_CONFLICT='00000000000000000000000000000000'
+request "$CONFLICTS"
+expect_status 401
+# Today, and 20 days from now, in Québec.
+today="$(sql "select to_char((now() at time zone 'America/Toronto')::date, 'YYYY-MM-DD')")"
+day="$(sql "select to_char((now() at time zone 'America/Toronto')::date + 20, 'YYYY-MM-DD')")"
+json GET "$CONFLICTS"
+expect_status 200
+expect_body_contains "{\"ok\":true,\"from\":\"${today}\",\"to\":\""
+expect_body_contains '"feeds":[],"total":0,"conflicts":[]}'
+json PUT "${CONFLICTS}/${NO_CONFLICT}/approval" '{"reason":"Prévu"}'
+expect_status 404
+expect_body_contains '{"ok":false,"error":"No such conflict"}'
+
+echo "  a feed of the stand-in for calendars gives its conflicts, which are approved, and un-approved"
+readonly GUESTS='8a6d1f0e-2b3c-4d5e-8f70-112233445569'
+sql "insert into sessions (id, created_by, start_at, duration_minutes, type, name, status)
+     values ('${GUESTS}', '${ADMIN_EMAIL}', ('${day} 20:00'::timestamp at time zone 'America/Toronto'), 120, 'other', 'Invités', 'planned')"
+# stay <end> -- the link of a stand-in feed with a stay on the session's day, from 19:00 to <end>.
+stay() {
+    printf 'https://calendar.stand-in.invalid/stays.ics?event=%sT19:00/%sT%s/Séjour' "$day" "$day" "$1"
+}
+json POST "$URL" "{\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"link\":\"$(stay 23:00)\"}"
+expect_status 200
+feed="$(body_id)"
+expect_body_contains '"error":null'
+# conflict_id -- the id of the first conflict in the body of the last request.
+conflict_id() {
+    printf '%s' "$BODY" | grep -o '"conflicts":\[{"id":"[0-9a-f]*"' | cut -d'"' -f6
+}
+json GET "${CONFLICTS}?approved=false"
+expect_status 200
+expect_body_contains '"total":1,"conflicts":[{"id":"'
+expect_body_contains "\"session\":{\"id\":\"${GUESTS}\",\"title\":\"Invités\""
+expect_body_contains "\"unavailability\":{\"feedId\":\"${feed}\""
+expect_body_contains '"approval":null}]}'
+conflict="$(conflict_id)"
+json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"  Artiste invité au studio "}'
+expect_status 200
+expect_body_contains "\"approval\":{\"reason\":\"Artiste invité au studio\",\"approvedBy\":\"${ADMIN_EMAIL}\",\"approvedAt\":\""
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
+json GET "${CONFLICTS}?approved=false"
+expect_body_contains '"total":0,"conflicts":[]'
+echo "  shortening the session keeps its approval, while it still overlaps the stay"
+readonly SESSIONS="${BASE_URL}/api/admin/sessions"
+json PATCH "${SESSIONS}/${GUESTS}" '{"durationMinutes":60}'
+expect_status 200
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
+echo "  reading the feeds again keeps the approval, which the calendar doesn't give"
+json POST "${URL}/refresh"
+expect_status 200
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
+json GET "${CALENDAR}?from=${day}&to=${day}"
+expect_status 200
+expect_body_contains '"title":"Séjour"'
+expect_body_lacks 'approval'
+echo "  once the stay changes, its conflict is another one, which needs settling, and is un-approved"
+json PATCH "${URL}/${feed}" "{\"link\":\"$(stay 23:30)\"}"
+expect_status 200
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains '"total":0'
+json GET "${CONFLICTS}?approved=false"
+expect_body_contains '"total":1'
+changed="$(conflict_id)"
+[ "$changed" != "$conflict" ] || fail "the conflict kept its id once the stay changed"
+json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"Prévu"}'
+expect_status 404
+json PUT "${CONFLICTS}/${changed}/approval" '{"reason":"Prévu"}'
+expect_status 200
+json DELETE "${CONFLICTS}/${changed}/approval"
+expect_status 200
+expect_body_contains '"approval":null}}'
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains '"total":0'
+echo "  moving the session away forgets its approvals, which moving it back doesn't bring back"
+json PUT "${CONFLICTS}/${changed}/approval" '{"reason":"Prévu"}'
+expect_status 200
+# start_in <interval> -- the session's start, that much later, as requests send it.
+start_in() {
+    sql "set timezone to 'America/Toronto'; select to_char(start_at + interval '$1', 'YYYY-MM-DD\"T\"HH24:MITZH:TZM') from sessions where id = '${GUESTS}'"
+}
+json PATCH "${SESSIONS}/${GUESTS}" "{\"start\":\"$(start_in '2 days')\"}"
+expect_status 200
+[ "$(sql "select count(*) from calendar_conflict_approvals where session_id = '${GUESTS}'")" = 0 ] || fail "moving the session away kept its approvals"
+json PATCH "${SESSIONS}/${GUESTS}" "{\"start\":\"$(start_in '-2 days')\"}"
+expect_status 200
+json GET "${CONFLICTS}?approved=false"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${changed}\""
+echo "  removing the feed forgets its approvals"
+json PUT "${CONFLICTS}/${changed}/approval" '{"reason":"Prévu"}'
+expect_status 200
+[ "$(sql "select count(*) from calendar_conflict_approvals where feed_id = '${feed}'")" = 1 ] || fail "expected the feed's approval"
+json DELETE "${URL}/${feed}"
+expect_status 200
+[ "$(sql "select count(*) from calendar_conflict_approvals")" = 0 ] || fail "removing the feed kept its approvals"
+json GET "${CONFLICTS}"
+expect_body_contains '"total":0'
+sql "delete from sessions where id = '${GUESTS}'"
 
 echo "  the links are never logged"
 if docker logs --since "$since" "$CONTAINER" 2>&1 | grep -qF "$SECRET"; then fail "the server logged a feed's link"; fi

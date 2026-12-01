@@ -1,5 +1,5 @@
 import ICAL from 'ical.js'
-import { dayStart, instantIn, isTimeZone } from '../api/formats.js'
+import { dayStart, instantIn, isTimeZone, yearBack } from '../api/formats.js'
 import { FeedReadError, refused } from './fetch.js'
 
 // What a read keeps of a feed: its events, from the iCalendar text its link gave (see "Events" in
@@ -21,14 +21,12 @@ export type CalendarEvent = { start: Date; end: Date; wholeDay: boolean; title: 
 export const MAX_OCCURRENCES_PER_EVENT = 20_000
 export const MAX_OCCURRENCES_PER_READ = 50_000
 
-// The time a read at `readAt` keeps the events of: from a year before it to two years after it.
+// The time a read at `readAt` keeps the events of: from a year back at the read, as the calendars that calendar apps
+// subscribe to and conflicts' approvals have it, so that what they need is always kept, to two years after it.
 export function keptTime(readAt: Date): { from: Date; to: Date } {
-  const yearsAfter = (years: number) => {
-    const date = new Date(readAt)
-    date.setUTCFullYear(date.getUTCFullYear() + years)
-    return date
-  }
-  return { from: yearsAfter(-1), to: yearsAfter(2) }
+  const to = new Date(readAt)
+  to.setUTCFullYear(to.getUTCFullYear() + 2)
+  return { from: yearBack(readAt), to }
 }
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0')
@@ -81,10 +79,14 @@ function endOf(startDate: ICAL.Time, start: number, tzid: string | null, { days,
 // events are sent to the server (see parse.ts), so this is what bounds their size, with MAX_OCCURRENCES_PER_READ.
 export const TITLE_MAX_LENGTH = 200
 
-// `summary` on one line, trimmed, and cut, with "…", after its last whole word that fits in TITLE_MAX_LENGTH, or within
-// a word when none does, but never within a character.
+// `summary` on one line, without control characters, e.g. NUL, which the database can't store, trimmed, and cut, with
+// "…", after its last whole word that fits in TITLE_MAX_LENGTH, or within a word when none does, but never within a
+// character.
 export function shortTitle(summary: string): string {
-  const title = summary.replace(/\s+/g, ' ').trim()
+  const title = summary
+    .replace(/(?!\s)\p{Cc}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
   if (title.length <= TITLE_MAX_LENGTH) return title
   // With a character more, to tell whether the last word ends in them, taking away the last word and the space before it
   // leaves the words that do, or nothing when none does.

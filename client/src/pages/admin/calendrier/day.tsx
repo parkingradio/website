@@ -61,8 +61,8 @@ export function ChosenDay({ day, today, entries, onClose, children }: ChosenDayP
 }
 
 // A thing on the chosen day: its kind, its times in full, what it is, whether it's a session outside protected time, and
-// its conflicts on that day.
-function ThingRow({ day, dayThing: { thing, conflicts } }: { day: string; dayThing: DayThing }) {
+// its conflicts on that day, those that are approved with their reasons.
+function ThingRow({ day, dayThing: { thing, conflicts, approved } }: { day: string; dayThing: DayThing }) {
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   return (
     <li className={thing.kind === 'session' ? `calendar-row admin-status-${thing.status}` : 'calendar-row'}>
@@ -81,6 +81,11 @@ function ThingRow({ day, dayThing: { thing, conflicts } }: { day: string; dayThi
         {conflicts.map(({ other }, i) => (
           <span key={i} className="calendar-conflict-line">
             conflit avec {inSentence(other)}
+          </span>
+        ))}
+        {approved.map(({ conflict, other }, i) => (
+          <span key={i} className="calendar-approved-line">
+            conflit approuvé avec {inSentence(other)}&nbsp;: {conflict.approval!.reason}
           </span>
         ))}
       </span>

@@ -46,6 +46,7 @@ describe('the tools of the API', () => {
         ...['create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
         ...['list_events', 'get_public_artist', 'get_public_collective'],
         ...['get_calendar', 'list_calendar_feeds', 'refresh_calendar_feeds'],
+        ...['list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval'],
       ].sort(),
     )
   })
@@ -71,6 +72,9 @@ describe('the tools of the API', () => {
       ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
       ...{ list_events: 'events', get_public_artist: 'artists', get_public_collective: 'collectives', list_calendar_feeds: 'calendar', refresh_calendar_feeds: 'calendar' },
       get_calendar: 'calendar',
+      list_calendar_conflicts: 'calendar',
+      update_calendar_conflict_approval: 'calendar',
+      delete_calendar_conflict_approval: 'calendar',
     })
     const update = tools.find(({ name }) => name === 'update_artist')!
     expect(Object.keys(update.inputSchema.properties as object)).toEqual(
@@ -191,6 +195,22 @@ describe('the tools of the API', () => {
     expect(tools.find(({ name }) => name === 'refresh_calendar_feeds')!.description).toBe(
       "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed once each read is done or failed. Calendar feeds' links are never shown.",
     )
+    expect(tools.find(({ name }) => name === 'list_calendar_conflicts')!.description).toMatch(/ Calendar feeds' links are never shown\.$/)
+    // Only those that give feeds say so.
+    for (const name of ['update_calendar_conflict_approval', 'delete_calendar_conflict_approval']) {
+      expect(tools.find((tool) => tool.name === name)!.description, name).not.toContain('Calendar feeds')
+    }
+  })
+
+  it('list the conflicts over days, the year ahead by default, approved or not, and approve them with a reason', async () => {
+    const { tools } = await apiTools()
+    const list = tools.find(({ name }) => name === 'list_calendar_conflicts')!
+    expect(list.inputSchema.required).toEqual([])
+    expect(list.inputSchema.properties).toMatchObject({ from: { type: 'string' }, to: { type: 'string' }, approved: { enum: ['true', 'false'] } })
+    const approve = tools.find(({ name }) => name === 'update_calendar_conflict_approval')!
+    expect(approve).toMatchObject({ title: 'Approuver un conflit', readOnly: false })
+    expect(approve.inputSchema.required).toEqual(['id', 'reason'])
+    expect(tools.find(({ name }) => name === 'delete_calendar_conflict_approval')!.inputSchema.required).toEqual(['id'])
   })
 })
 
@@ -207,6 +227,8 @@ describe('rules', () => {
     expect(sessions).toContain('see Calendar (read_documentation, area `calendar`)')
     expect(sessions).toMatch(/or be\s+outside\s+protected\s+time,\s+while\s+there's\s+a\s+`holds`\s+feed/)
     expect(calendar).toContain('## Conflicts')
+    expect(calendar).toContain('### Approving conflicts')
+    expect(calendar).toContain('(`approved=false`)')
     expect(calendar).toContain('## Protected time')
     expect(calendar).toContain('## Availability')
     expect(calendar).toContain('Sessions are meant to be within protected time (see Rules, in Sessions (read_documentation, area `sessions`)): the calendar gives')

@@ -36,6 +36,8 @@ import { sessionsStore } from './sessions/store.js'
 import { eventsStore } from './events/store.js'
 import { calendarFeedsStore } from './calendar/feeds.js'
 import { calendarReads } from './calendar/reads.js'
+import { conflictApprovalsStore } from './calendar/approvals.js'
+import { readLinkOrStandIn } from './calendar/calendar-stand-in.js'
 import { discordCredentialsStore } from './chat/credentials.js'
 import { discord } from './chat/discord.js'
 import { discordStandIn } from './chat/stand-in.js'
@@ -55,7 +57,7 @@ const backfill = sizesBackfill(() => storedImages(db), privateFiles, photos, app
 // Likewise for the reads of the calendar feeds, whose stopping also cuts short those of the feeds being added, so that
 // their requests end.
 const calendarFeeds = calendarFeedsStore(db)
-const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log })
+const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log, readText: config.calendarStandIn ? readLinkOrStandIn : undefined })
 // And for the reads of the tracks of the radio's rotation of sets, through the SoundCloud app, which the radio and
 // sessions share (see radio/soundcloud-app.ts), and which reaches SoundCloud, or its stand-in (see
 // radio/soundcloud-stand-in.ts).
@@ -79,6 +81,7 @@ app.addHook('onClose', async () => {
 
 if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
 if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
+if (config.calendarStandIn) app.log.info('Using the stand-in for calendars (CALENDAR_STAND_IN)')
 if (config.youtubeStandIn) app.log.info('Using the stand-in for YouTube (YOUTUBE_STAND_IN)')
 
 try {
@@ -112,6 +115,7 @@ await registerRoutes(app, {
   events: eventsStore(db),
   calendarFeeds,
   calendarReads: calendarFeedReads,
+  conflictApprovals: conflictApprovalsStore(db),
   adminCalendars: adminCalendarsStore(db),
   discord: config.chatStandIn ? discordStandIn : discord,
   discordCredentials: discordCredentialsStore(db),

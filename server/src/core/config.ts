@@ -90,6 +90,11 @@ export const config = {
   get soundcloudStandIn() {
     return process.env.SOUNDCLOUD_STAND_IN === 'true'
   },
+  // Whether the server uses a stand-in for calendars, which gives the calendars of links on its own host, without reading
+  // them, e.g. in development and in tests (see "Calendar feeds" in the README): when CALENDAR_STAND_IN is `true`.
+  get calendarStandIn() {
+    return process.env.CALENDAR_STAND_IN === 'true'
+  },
   // Whether the server uses a stand-in for YouTube, so that nothing reaches it, e.g. in development and in tests (see
   // "YouTube" in the README): when YOUTUBE_STAND_IN is `true`.
   get youtubeStandIn() {

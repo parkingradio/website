@@ -164,6 +164,7 @@ const store: SessionsStore = {
   }),
   ofApplications: async () => [],
   forCalendar: async () => ({ given: [], others: [] }),
+  counted: async () => [],
 }
 
 // Sessions' flyers, as the bucket would keep them.
