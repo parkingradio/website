@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, failsInWebKit, failsInWebKit353, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -82,6 +82,16 @@ const reachesCellBottom = (entry: Locator) =>
     return Math.abs(bottom - li.getBoundingClientRect().bottom) <= 1
   })
 
+// How much of `locator` is off the screen, at its top or at its bottom, in pixels. A page scrolled to bring it into view
+// can leave a fraction of a pixel of it off, e.g. WebKit on macOS, which draws phones' screens at three device pixels to
+// the pixel.
+async function offScreen(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect()
+    return Math.max(0, -top) + Math.max(0, bottom - window.innerHeight)
+  })
+}
+
 // Where the navigation bar, which stays at the top of the screen, ends.
 async function underTheBar(page: Page): Promise<number> {
   const bar = (await page.locator('.navbar').boundingBox())!
@@ -89,6 +99,7 @@ async function underTheBar(page: Page): Promise<number> {
 }
 
 test('a session is in its month, and on its day, where a new session is added', async ({ page }, testInfo) => {
+  failsInWebKit(page, 408, 'its first click on a radio, right after a time is typed, is lost')
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
@@ -120,12 +131,12 @@ test('a session is in its month, and on its day, where a new session is added', 
 
   // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start's date, which
   // is the day's, as the end's is.
-  await page.keyboard.press('Tab')
+  await tabToNext(page)
   await expect(page.getByRole('button', { name: `nouvelle session le ${longDay(day)}` })).toBeFocused()
   await page.keyboard.press('Enter')
   const form = chosen.getByRole('form', { name: 'Nouvelle session' })
   await expect(form.getByRole('heading', { name: 'Nouvelle session' })).toBeFocused()
-  await page.keyboard.press('Tab')
+  await tabToNext(page)
   const [start, end] = [timeField(form, 'Début'), timeField(form, 'Fin')]
   const slots = form.getByRole('group', { name: 'Plages horaires' })
   await expect(dayInput(form, 'Début')).toBeFocused()
@@ -138,16 +149,20 @@ test('a session is in its month, and on its day, where a new session is added', 
   await slots.getByRole('button', { name: '13 h – 17 h' }).click()
   await expect(slots.getByRole('button', { name: '13 h – 17 h' })).toBeFocused()
   await expect(slots.getByRole('button', { name: '13 h – 17 h' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(start).toHaveText('\u206613 h 00\u2069')
-  await expect(end).toHaveText('\u206617 h 00\u2069')
+  await failsInWebKit353(page, async () => {
+    await expect(start).toHaveText('\u206613 h 00\u2069')
+    await expect(end).toHaveText('\u206617 h 00\u2069')
+  })
   await start.getByRole('spinbutton').first().click()
   await page.keyboard.type('19')
-  await expect(start).toHaveText('\u206619 h 00\u2069')
+  await failsInWebKit353(page, () => expect(start).toHaveText('\u206619 h 00\u2069'))
   // In the 24-hour format, whatever the browser's settings, between marks that keep it left to right.
   await fillTime(start, '18:00')
   await fillTime(end, '22:00')
-  await expect(start).toHaveText('\u206618 h 00\u2069')
-  await expect(end).toHaveText('\u206622 h 00\u2069')
+  await failsInWebKit353(page, async () => {
+    await expect(start).toHaveText('\u206618 h 00\u2069')
+    await expect(end).toHaveText('\u206622 h 00\u2069')
+  })
   await expect(slots.getByRole('button', { name: '18 h – 22 h' })).toHaveAttribute('aria-pressed', 'true')
   await form.getByRole('radio', { name: 'Autre' }).check()
   await form.getByLabel('Nom').fill(`E2E NEW ${unique}`)
@@ -437,7 +452,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await (isMobile ? last.tap() : last.click())
   await expect(page).toHaveURL(`/admin/calendrier?month=${far.slice(0, 7)}&day=${far}`)
   await expect(dayButton(page, far)).toBeFocused()
-  if (isMobile) await expect(chosenDay(page, far).getByRole('heading', { name: longDay(far) })).toBeInViewport({ ratio: 1 })
+  if (isMobile) await expect.poll(() => offScreen(chosenDay(page, far).getByRole('heading', { name: longDay(far) }))).toBeLessThan(1)
   expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
   await expect(chosenDay(page, far)).toContainText(link)
   // Back to the list, where it was, which the browser puts back once the page shows it at once, while it's read again,
@@ -495,7 +510,7 @@ test('on phones, the month marks the things on each day, with a "+" as large as 
   const number = (await dayButton(page, first).boundingBox())!
   const [x, y] = [number.x + number.width / 2, number.y + number.height / 2]
   await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
-  if (isMobile) await expect(chosenDay(page, first).getByRole('heading', { name: longDay(first) })).toBeInViewport({ ratio: 1 })
+  if (isMobile) await expect.poll(() => offScreen(chosenDay(page, first).getByRole('heading', { name: longDay(first) }))).toBeLessThan(1)
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled)
   expect((await dayCell(page, first).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
 

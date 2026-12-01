@@ -4,8 +4,8 @@ import { test, expect, admin, adminMenu, logIn } from './fixtures.ts'
 
 // The seed that global-setup.ts ran, which every test relies on.
 
-test('the server is seeded, and seeding it again changes nothing', async ({ baseURL }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'seeding is the same whatever the screen')
+test('the server is seeded, and seeding it again changes nothing', async ({ baseURL, oncePerServer }) => {
+  test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   expect(await seed({ url: baseURL!, credentials: admin })).toEqual({
     seeded: [],
     skipped: [...SEED_ARTISTS, ...SEED_COLLECTIVES].map((seeded) => seeded.profile.name),
@@ -17,8 +17,8 @@ test('the server is seeded, and seeding it again changes nothing', async ({ base
 // performers, by their names, and the application's days.
 type Link = { collectiveId?: string; artistIds?: string[]; names: string; days: number[] | string[] }
 
-test('the seeded sets and sessions come from the seeded applications that seed-data.ts says, which list them', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'seeding is the same whatever the screen')
+test('the seeded sets and sessions come from the seeded applications that seed-data.ts says, which list them', async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   // Artists and collectives are named by their email in seed-data.ts, or by their name for those without one.
   const profiles = [...SEED_ARTISTS, ...SEED_COLLECTIVES].map(({ profile }) => profile)
   const nameOf = (key: string) => (key.includes('@') ? profiles.find(({ email }) => email?.toLowerCase() === key.toLowerCase())!.name : key)
@@ -56,8 +56,8 @@ test('the seeded sets and sessions come from the seeded applications that seed-d
   expect(found.map(describe).sort()).toEqual(expected.sort())
 })
 
-test('the seeded applications have the statuses their sets and sessions give them, or else what was decided', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'seeding is the same whatever the screen')
+test('the seeded applications have the statuses their sets and sessions give them, or else what was decided', async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   type Owner = { id: string; name: string }

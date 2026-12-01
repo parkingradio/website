@@ -25,6 +25,7 @@ login "$IP" "$upper_email" "$ADMIN_PASSWORD"
 expect_status 200
 expect_body_contains "\"email\":\"${ADMIN_EMAIL}\""
 expect_header Set-Cookie 'session=[^;]+;.*HttpOnly'
+expect_header Set-Cookie 'session=[^;]+;.*; *Secure(;|$)'
 
 cookie="$(session_cookie)"
 

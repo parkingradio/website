@@ -176,10 +176,50 @@ property-based tests try random sequences of requests: when one fails, it prints
 e.g. `FC_SEED=... FC_PATH=... npm run test:db`, and `FC_NUM_RUNS` sets how many sequences they try.
 
 Both `test:integration` and `test:e2e` build the Docker image from the tree, unless `PARKING_RADIO_IMAGE` names one to
-use instead, and start it against a throwaway Postgres (see `integration-tests/stack.sh`), so they don't need
-`npm run db:up`. The browser tests then seed it, as `npm run seed` does, and run against that data, while the
-integration tests start from an empty database. Both log in, and apply through the "Appliquer" form, with Turnstile
-tokens that the server checks with Cloudflare, so they need Cloudflare to be reachable.
+use instead, and run it against a throwaway Postgres (see `integration-tests/stack.sh`), so they don't need
+`npm run db:up`. The integration tests start a server on an empty database, while the browser tests start one for each
+browser engine, on a database of its own, which they seed, as `npm run seed` does, and run against (see "Browser tests"
+below). Both log in, and apply through the "Appliquer" form, with Turnstile tokens that the server checks with
+Cloudflare, so they need Cloudflare to be reachable.
+
+### Browser tests
+
+`npm run test:e2e` runs every browser test in two browser engines, Chromium and WebKit, each on a desktop and on a
+phone: the projects `chromium-desktop`, `chromium-mobile` (a Pixel 7), `webkit-desktop` and `webkit-mobile` (an iPhone),
+then each engine's `<engine>-lives`, the tests that start lives on the stand-in for YouTube (see
+`e2e/playwright.config.ts`). Each engine's projects run against a server of their own, on a database of its own, seeded
+the same way. The tests that only need to run once per server, e.g. those that check the seed, or those that change the
+radio's rotation, which the engine's other projects read meanwhile, run in `<engine>-desktop`. WebKit's server runs with
+`NODE_ENV=test` rather than the image's `production`, so that its session cookie isn't `Secure`, which WebKit drops over
+the server's `http://127.0.0.1` on some systems, e.g. GitHub's macOS runners. Install Playwright's browsers once, and
+again whenever Playwright is upgraded:
+
+```sh
+npx playwright install chromium webkit    # on Linux, with --with-deps for the libraries they need
+```
+
+`E2E_ENGINES` picks the engines, of which only the servers are started, and Playwright's `--project` picks among their
+projects, e.g.:
+
+```sh
+E2E_ENGINES=webkit npm run test:e2e                                        # every test, in WebKit only
+E2E_ENGINES=webkit npm run test:e2e -- --project webkit-mobile             # on the iPhone only
+E2E_ENGINES=webkit npm run test:e2e -- --project webkit-lives --no-deps   # the lives' tests alone
+```
+
+Playwright's WebKit is Safari's engine, not Safari: it catches what WebKit does, but not everything Safari on macOS or
+iOS does. Its build for Linux is further from Safari than its build for macOS: e.g. it formats times with other `Intl`
+data, and focuses a radio button that's clicked, which Safari doesn't. So CI runs WebKit on macOS, and a test can pass
+in WebKit on Linux and fail on macOS, or the other way around.
+
+GitHub's macOS runners have no Docker, so there, `E2E_STACK=native` has the servers run without it: the tree's build,
+rather than the image, with the image's configuration, against a throwaway Postgres 16, from `PATH`, or else Homebrew's
+`postgresql@16` (see `integration-tests/stack.sh`). It works on any Mac, e.g. to try what CI does:
+
+```sh
+brew install postgresql@16
+E2E_STACK=native E2E_ENGINES=webkit npm run test:e2e
+```
 
 Stop the local database with `npm run db:down` when you're done.
 

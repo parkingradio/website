@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, own, timeField } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, failsInWebKit, fillTime, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -215,7 +215,7 @@ test("a control that can't be used says why in a tooltip, right under it, while 
   await expect(tooltip).toHaveCount(0)
   // With the keyboard, from the heading of the sets, just before it.
   await page.getByRole('heading', { name: 'Sets', exact: true }).focus()
-  await page.keyboard.press('Tab')
+  await tabToNext(page)
   await expect(add).toBeFocused()
   await expect(tooltip).toHaveText(why)
   await page.keyboard.press('Escape')
@@ -338,6 +338,7 @@ test('a takeover and its set are given the applications they come from in their 
 })
 
 test("an artist's sets, and a collective's takeover, are added from the pages of the applications they come from", async ({ page, hasTouch }, testInfo) => {
+  failsInWebKit(page, 408, 'its first click on a radio or a checkbox, right after another field is left, is lost')
   const { unique, day, otherDay } = own(testInfo)
   await logIn(page)
   const mine = await addOwnCollective(page, unique)
@@ -488,6 +489,7 @@ async function mockRaEvents(page: Page) {
 }
 
 test("a collective's takeover is added from its page, overnight, with its sets, then moved, one of its sets deleted, cancelled and deleted", async ({ page, isMobile, hasTouch }, testInfo) => {
+  failsInWebKit(page, 408, 'its first click on a radio or a checkbox, right after another field is left, is lost')
   const { unique, day, otherDay, youtubeVideo } = own(testInfo)
   await logIn(page)
   const mine = await addOwnCollective(page, unique)
@@ -791,6 +793,7 @@ test.describe('in another time zone', () => {
   test.use({ timezoneId: 'Asia/Tokyo' })
 
   test("a session's times are entered and shown in Québec time", async ({ page }, testInfo) => {
+    failsInWebKit(page, 408, 'its first click on a radio or a checkbox, right after another field is left, is lost')
     const { day } = own(testInfo)
     await logIn(page, { at: '/admin/sessions/nouvelle' })
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Asia/Tokyo')
