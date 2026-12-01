@@ -50,6 +50,18 @@ describe('the stand-in for YouTube', () => {
     expect(await standIn.uploads(KEY, 'UU')).toEqual({ lives: [], scheduled: [] })
   })
 
+  it('starts a new live with a video it is given, rather than the one scheduled soonest, ending the one under way', async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    const started = standIn.startLive().id
+    const scheduled = standIn.scheduleLive().id
+
+    expect(standIn.startLive('jfKfPfyJRdk')).toEqual({ id: 'jfKfPfyJRdk', title: expect.any(String) })
+    const { lives, scheduled: still } = await standIn.uploads(KEY, 'UU')
+    expect(lives).toEqual([{ id: 'jfKfPfyJRdk', title: expect.any(String), startedAt: NOW }])
+    expect(still.map(({ id }) => id)).toEqual([scheduled])
+    expect(started).not.toBe('jfKfPfyJRdk')
+  })
+
   it('puts a scheduled live at the top of the uploads once it starts, as YouTube does', async () => {
     const standIn = youTubeStandIn(() => NOW)
     const first = standIn.scheduleLive().id

@@ -9,6 +9,9 @@ import type { Live, ScheduledLive, YouTube } from './youtube.js'
 // YouTube" in docs/design/server/video.md). It keeps what it read in memory.
 
 export const READ_INTERVAL_MS = 30 * 1000
+// How long after the last read that succeeded a read that fails still goes on with the live it found, rather than
+// dropping it, so that a live that ends while YouTube can't be read doesn't hold the radio.
+export const LIVE_KEPT_FOR_MS = 5 * 60 * 1000
 
 // What was read through `credentials`: the live, null when none is detected, the scheduled lives, the soonest first, and
 // why the last read failed, if it did.
@@ -24,6 +27,9 @@ export type VideoReads = {
   // undefined until they've been loaded since the server started, which it tries first. While the first read through them
   // is under way, it waits for it.
   current(): Promise<VideoRead | null | undefined>
+  // The live, as it was read last, without waiting for anything, e.g. for credentials to be loaded, or for the first read
+  // through them: null until then.
+  live(): Live | null
   // Takes in credentials that were just entered, and reads YouTube through them right away, resolving with what it read.
   entered(credentials: YouTubeCredentials): Promise<VideoRead>
   // Reads YouTube now through the credentials it has, if any, with a read that starts after this is called, and resolves
@@ -37,8 +43,9 @@ export type VideoReads = {
   stopped(): Promise<void>
 }
 
-// What's read through a set of credentials, as it's kept, with the read under way, if any, and whether one has ended.
-type Reader = { -readonly [Field in keyof VideoRead]: VideoRead[Field] } & { reading: Promise<void> | null; read: boolean }
+// What's read through a set of credentials, as it's kept, with the read under way, if any, whether one has ended, and
+// when the last one that succeeded started, if one has.
+type Reader = { -readonly [Field in keyof VideoRead]: VideoRead[Field] } & { reading: Promise<void> | null; read: boolean; succeededAt: number | null }
 
 type Options = { youtube: YouTube; credentials: YouTubeCredentialsStore; log: FastifyBaseLogger }
 
@@ -74,7 +81,15 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
   // key reads it, while with another channel, it starts over.
   function readThrough(credentials: YouTubeCredentials): Reader {
     const carried = reader?.credentials.channelId === credentials.channelId ? reader : null
-    reader = { credentials, live: carried?.live ?? null, scheduled: carried?.scheduled ?? [], error: null, reading: null, read: false }
+    reader = {
+      credentials,
+      live: carried?.live ?? null,
+      scheduled: carried?.scheduled ?? [],
+      error: null,
+      succeededAt: carried?.succeededAt ?? null,
+      reading: null,
+      read: false,
+    }
     report()
     return reader
   }
@@ -82,15 +97,17 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
   // Reads YouTube through `through`'s credentials, sharing the read under way, if any.
   function read(through: Reader): Promise<void> {
     through.reading ??= (async () => {
+      const startedAt = Date.now()
       try {
         const { lives, scheduled } = await youtube.uploads(through.credentials.apiKey, through.credentials.uploadsPlaylistId, stopping.signal)
         scheduled.sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
-        Object.assign(through, { live: latest(lives), scheduled, error: null })
+        Object.assign(through, { live: latest(lives), scheduled, error: null, succeededAt: startedAt })
       } catch (error) {
         if (stopping.signal.aborted) return
         // YouTube's own errors never have the key (see youtube.ts).
         log.error(error, 'Failed to read YouTube')
         through.error = errorMessage(error)
+        if (through.succeededAt === null || startedAt - through.succeededAt >= LIVE_KEPT_FOR_MS) through.live = null
       } finally {
         through.reading = null
         through.read = true
@@ -133,6 +150,10 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
       const current = reader
       if (current && !current.read && current.reading) await current.reading
       return current
+    },
+
+    live() {
+      return reader?.live ?? null
     },
 
     async entered(credentials) {

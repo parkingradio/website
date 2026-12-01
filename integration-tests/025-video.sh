@@ -8,8 +8,9 @@
 # - credentials that aren't valid are refused before YouTube is asked about them
 # - a key with a line break in it is refused too, without being quoted in the response or the logs
 # - credentials in the right format are saved, and read through right away
-# - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, and the server logs when
-#   it starts detecting it, and when it stops, but never the key
+# - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, by admins, and publicly
+#   once it has started, without the scheduled lives, and the server logs when it starts detecting it, and when it stops,
+#   but never the key
 # The reads every 30 seconds are tested by the server's own tests (server/src/video/reads.test.ts).
 
 source "$(dirname "$0")/lib.sh"
@@ -19,6 +20,7 @@ readonly CHANNEL_ID='UCvMw4qUIPPwkcZmBRRS0vNA'
 readonly SECRET='AIza-integration-secret-5d2e'
 readonly LIVE_URL="${BASE_URL}/api/admin/video/live"
 readonly STAND_IN="${BASE_URL}/api/youtube-stand-in"
+readonly ON_AIR_URL="${BASE_URL}/api/on-air"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "  the credentials' endpoints, and the live's, require a session"
@@ -84,6 +86,9 @@ live="$(body_id)"
 json GET "$LIVE_URL"
 expect_body_contains "\"live\":null,\"scheduled\":[{\"id\":\"${live}\","
 expect_body_contains '"scheduledStart":"'
+request "$ON_AIR_URL"
+expect_body_contains '{"ok":true,"live":null,'
+expect_body_lacks "$live"
 request --request POST "${STAND_IN}/live"
 expect_status 200
 expect_body_contains "{\"ok\":true,\"video\":{\"id\":\"${live}\",\"title\":\""
@@ -91,11 +96,16 @@ json GET "$LIVE_URL"
 expect_body_contains "\"live\":{\"id\":\"${live}\","
 expect_body_contains '"startedAt":"'
 expect_body_contains '"scheduled":[]'
+request "$ON_AIR_URL"
+expect_status 200
+expect_body "^\\{\"ok\":true,\"live\":\\{\"id\":\"${live}\",\"title\":\"[^\"]+\",\"startedAt\":\"[^\"]+\"\\},\"current\":"
 request --request DELETE "${STAND_IN}/live"
 expect_status 200
 expect_body_contains '{"ok":true}'
 json GET "$LIVE_URL"
 expect_body_contains '"live":null,"scheduled":[]'
+request "$ON_AIR_URL"
+expect_body_contains '{"ok":true,"live":null,'
 logs="$(docker logs --since "$since" "$CONTAINER" 2>&1)"
 grep -F "The YouTube channel is live" <<<"$logs" | grep -qF "\"videoId\":\"${live}\"" || fail "the server didn't log that it detected the live"
 grep -F "The YouTube channel is no longer live" <<<"$logs" | grep -qF "\"videoId\":\"${live}\"" || fail "the server didn't log that the live ended"

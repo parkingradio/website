@@ -7,9 +7,10 @@ import { rotationRoutes } from './rotation-routes.js'
 import type { Rotation, RotationEntry, RotationStore } from './rotation-store.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import type { TrackReads } from './track-reads.js'
+import type { Live } from '../video/youtube.js'
 
-// `GET /api/on-air`, apart from a database: how long it reuses what it read of the rotation. What it gives is tested
-// against a real database, in rotation.db.test.ts and rotation-public.db.test.ts.
+// `GET /api/on-air`, apart from a database: how long it reuses what it read of the rotation, and the live it gives. What
+// it gives of the rotation is tested against a real database, in rotation.db.test.ts and rotation-public.db.test.ts.
 
 const NOW = new Date('2026-11-28T20:00:00Z').getTime()
 const MINUTE = 60 * 1000
@@ -31,15 +32,17 @@ function rotation(startedAt: number): Rotation {
 }
 
 let onAir: ReturnType<typeof vi.fn<RotationStore['onAir']>>
+let live: Live | null
 let app: FastifyInstance
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
   onAir = vi.fn<RotationStore['onAir']>(async () => rotation(NOW - 10 * MINUTE))
+  live = null
   app = Fastify()
   useZodSchemas(app)
   const store = { onAir } as unknown as RotationStore
-  await app.register(rotationRoutes, { soundcloud: {} as SoundCloudApp, store, reads: {} as TrackReads })
+  await app.register(rotationRoutes, { soundcloud: {} as SoundCloudApp, store, reads: {} as TrackReads, video: { live: () => live } })
 })
 afterEach(async () => {
   await app.close()
@@ -82,5 +85,21 @@ describe('GET /api/on-air', () => {
     expect(await ask()).toBe(500)
     expect(await ask()).toBe(200)
     expect(onAir).toHaveBeenCalledTimes(2)
+  })
+
+  it("gives the YouTube channel's live as it was read last, without reusing it like the rotation, whether the rotation is on air or not", async () => {
+    const body = async () => (await app.inject({ method: 'GET', url: '/api/on-air' })).json()
+    expect(await body()).toMatchObject({ live: null, current: { set: {} } })
+
+    live = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date(NOW - 5 * MINUTE) }
+    expect(await body()).toMatchObject({
+      live: { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T14:55:00-05:00' },
+      current: { set: {} },
+    })
+    expect(onAir).toHaveBeenCalledTimes(1)
+
+    onAir.mockResolvedValueOnce({ ...rotation(NOW), saved: { setId: null, trackId: null, startedAt: null, position: null } } as unknown as Rotation)
+    later(5 * 1000)
+    expect(await body()).toEqual({ ok: true, live: { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T14:55:00-05:00' }, current: null, upcoming: [] })
   })
 })

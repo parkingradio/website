@@ -13,6 +13,8 @@ import type { Rotation, RotationStore, SetWithTrack } from './rotation-store.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import { trackStreams } from './streams.js'
 import type { TrackReads } from './track-reads.js'
+import { LiveVideo, liveVideo } from '../video/routes.js'
+import type { VideoReads } from '../video/reads.js'
 
 // The radio's rotation of sets: what's on air on it, where to stream its sets from, and the admin endpoints that show
 // and change it (see "The rotation of sets" in docs/design/server/radio.md).
@@ -41,10 +43,11 @@ const DurationMs = z.number().int().positive().meta({ description: "How long it 
 const OnAirNow = z
   .object({
     ok: z.literal(true),
+    live: LiveVideo.nullable().meta({ description: "The YouTube channel's live, which is on the radio rather than `current` while there's one, or null" }),
     current: z
       .object({ set: OnAirSet, startedAt: Timestamp, durationMs: DurationMs })
       .nullable()
-      .meta({ description: 'The set on air, or null when the radio is off air' }),
+      .meta({ description: 'The set on air of the rotation, which goes on during a live, or null when the rotation is off air' }),
     upcoming: z.array(z.object({ set: OnAirSet, startsAt: Timestamp, durationMs: DurationMs })).meta({
       description: 'The sets that come next, each with when it goes on air if nothing changes until then. Empty when the radio is off air',
     }),
@@ -153,6 +156,8 @@ type RotationOptions = {
   soundcloud: SoundCloudApp
   store: RotationStore
   reads: TrackReads
+  // What's read from YouTube, for the live.
+  video: Pick<VideoReads, 'live'>
   // ON_AIR_REUSE_MS, unless a test needs `GET /api/on-air` to follow every change, e.g. with 0.
   onAirReuseMs?: number
 }
@@ -168,7 +173,7 @@ function onAirReusedUntil(outcome: PromiseSettledResult<Rotation>, startedAt: nu
   return Math.min(startedAt + reuseMs, saved.startedAt + onAir.durationMs!)
 }
 
-export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
+export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, video, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
   const api = zodRoutes(app)
   const streams = trackStreams()
   // What's on air, as `GET /api/on-air` gives it, which can be a few seconds behind changes (see radio.md). Requests made
@@ -186,7 +191,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
       config: { tool: { title: 'Voir ce qui joue à la radio' } },
       schema: {
         operationId: 'get_on_air',
-        summary: "What's on air on the radio's rotation of sets, and what comes next",
+        summary: "What's on the radio: the YouTube channel's live, if any, and the set on air on the rotation of sets, and what comes next",
         tags: ['Radio'],
         querystring: z.object({
           upcoming: z
@@ -201,13 +206,16 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
     },
     async (request) => {
       const rotation = await onAirNow()
+      // Never waits for YouTube, and isn't reused like the rotation: it's what was read last.
+      const live = liveVideo(video.live())
       const { saved } = rotation
-      if (!isOnAir(saved)) return { ok: true as const, current: null, upcoming: [] }
+      if (!isOnAir(saved)) return { ok: true as const, live, current: null, upcoming: [] }
       // What's on air is always a set of the rotation that isn't skipped, which has a length (see `onAirAt`).
       const onAir = rotation.entries.find(({ setId }) => setId === saved.setId)!
       const count = request.query.upcoming === undefined ? undefined : Number(request.query.upcoming)
       return {
         ok: true as const,
+        live,
         current: { set: onAirSet(onAir), startedAt: iso(saved.startedAt), durationMs: onAir.durationMs! },
         upcoming: upcoming(rotation.entries, saved, count).map(({ entry, startsAt }) => ({
           set: onAirSet(entry),

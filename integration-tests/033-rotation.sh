@@ -63,7 +63,7 @@ expect_body_contains '"readError":null,"skipped":["preview"],"startsAt":null'
 echo "  what's on air never has a private link, and its streams can't be had"
 request "${BASE_URL}/api/on-air"
 expect_status 200
-expect_body "^\\{\"ok\":true,\"current\":\\{\"set\":\\{\"id\":\"${playable}\","
+expect_body "^\\{\"ok\":true,\"live\":null,\"current\":\\{\"set\":\\{\"id\":\"${playable}\","
 expect_body_contains '"upcoming":[]'
 expect_body_lacks "$SECRET"
 request "${BASE_URL}/api/radio/sets/${playable}/stream"

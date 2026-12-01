@@ -405,6 +405,16 @@ describe('video routes', () => {
       expect((await liveNow(app)).body.live).toMatchObject({ id: started.body.video.id })
     })
 
+    it('starts a live with a real video it is sent, which must be a video id', async () => {
+      const app = await buildApp({ standIn: true })
+      await liveNow(app)
+      const start = (payload: object) => app.inject({ method: 'POST', url: '/api/youtube-stand-in/live', payload })
+
+      expect((await start({ videoId: 'jfKfPfyJRdk' })).json()).toEqual({ ok: true, video: { id: 'jfKfPfyJRdk', title: expect.any(String) } })
+      expect((await liveNow(app)).body.live).toMatchObject({ id: 'jfKfPfyJRdk' })
+      expect((await start({ videoId: 'not a video' })).statusCode).toBe(400)
+    })
+
     it("doesn't exist without the stand-in", async () => {
       const app = await buildApp()
 

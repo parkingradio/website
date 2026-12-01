@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
 import type { YouTubeCredentials } from './credentials.js'
-import { READ_INTERVAL_MS, videoReads } from './reads.js'
+import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
 import type { Uploads, YouTube } from './youtube.js'
 
 // Reading YouTube on its own, for the video and the lives (see "Reading YouTube" and "Lives" in
@@ -150,6 +150,67 @@ describe('reading YouTube', () => {
 
     reads.stop()
     await reads.stopped()
+  })
+
+  it('drops the live once a read fails 5 minutes or more after the last that succeeded, logging it, until a read finds it again', async () => {
+    const { reads, uploads, logged } = setUp()
+    const lives = () => logged().filter(({ msg }) => String(msg).includes('live')).map(({ msg }) => msg)
+    uploads.mockResolvedValueOnce({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
+    reads.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))
+    await vi.advanceTimersByTimeAsync(LIVE_KEPT_FOR_MS - READ_INTERVAL_MS)
+    expect(await reads.current()).toMatchObject({ live: LIVE, error: 'YouTube cannot be reached: ETIMEDOUT' })
+    expect(reads.live()).toEqual(LIVE)
+
+    // The read 5 minutes after the one that succeeded. The scheduled lives are kept.
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(await reads.current()).toMatchObject({ live: null, scheduled: [{ id: 'scheduled01' }], error: 'YouTube cannot be reached: ETIMEDOUT' })
+    expect(reads.live()).toBeNull()
+    expect(lives()).toEqual(['The YouTube channel is live', 'The YouTube channel is no longer live'])
+
+    uploads.mockResolvedValue(live())
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(reads.live()).toEqual(LIVE)
+    expect(lives()).toEqual(['The YouTube channel is live', 'The YouTube channel is no longer live', 'The YouTube channel is live'])
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it('counts the 5 minutes from the last read that succeeded through the same channel, even with another key since', async () => {
+    const { reads, uploads, enter } = setUp()
+    uploads.mockResolvedValue(live())
+    await reads.current()
+
+    uploads.mockRejectedValue(new Error('YouTube refused this key: API key not valid.'))
+    vi.advanceTimersByTime(LIVE_KEPT_FOR_MS - 1)
+    const newKey = { ...CREDENTIALS, apiKey: 'AIza-new-key', updatedAt: new Date(NOW) }
+    enter(newKey)
+    expect((await reads.entered(newKey)).live).toEqual(LIVE)
+    vi.advanceTimersByTime(1)
+    await reads.refresh()
+    expect(reads.live()).toBeNull()
+  })
+
+  it('gives the live without waiting for the credentials, or the first read through them: none until then', async () => {
+    const { reads, uploads, load } = setUp()
+    let loaded!: (credentials: YouTubeCredentials) => void
+    load.mockImplementationOnce(() => new Promise((resolve) => (loaded = resolve)))
+    let answer!: (uploads: Uploads) => void
+    uploads.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const first = reads.current()
+    expect(reads.live()).toBeNull()
+
+    loaded(CREDENTIALS)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(uploads).toHaveBeenCalledOnce()
+    expect(reads.live()).toBeNull()
+
+    answer(live())
+    await first
+    expect(reads.live()).toEqual(LIVE)
   })
 
   it('takes the live that started last, and the scheduled lives, the soonest first', async () => {
