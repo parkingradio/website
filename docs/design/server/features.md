@@ -16,9 +16,11 @@ The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` 
 |---|---|
 | `evenements-publics` | [Programmation](../client/programmation.md) and [Synth Meetups](../client/synth-meetups.md) read the public events (see [Events](events.md)) rather than Parking Radio's events on RA (see [RA events](ra-events.md)) |
 
-Retiring a flag takes moving it from this list to the retired flags below, and removing it from `FEATURES` and from the
-admin pages (see [Configuration](../client/admin/configuration.md#features)). The server ignores what it saved for flags
-that aren't listed. A retired flag's id isn't reused, since what was saved for it would apply to the new flag.
+Retiring a flag takes moving it from this list to the retired flags below, removing it from `FEATURES` and from the
+admin pages (see [Configuration](../client/admin/configuration.md#features)), and deleting what was saved for it, with a
+migration. The server ignores what's saved for flags that aren't listed. A retired flag's id isn't reused: an older
+image deployed again (see [Database migrations](../../deployment.md#database-migrations)), or a database restored from
+an older backup, would read what was saved for one of the two flags as the other's.
 
 The retired flags are `nouveau-formulaire-candidature`, `nouveau-lecteur` and `rotation-de-sets`.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Checks feature flags against a real database, with a flag saved before it was retired, as production has:
+# Checks feature flags against a real database, with a flag saved before it was retired, as an older backup could have:
 # - `GET /api/config` reads them from the database, off until they're turned on, leaving out the retired one, and is
 #   never cached
 # - the admin endpoints require a session
