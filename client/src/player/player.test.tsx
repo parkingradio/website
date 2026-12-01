@@ -186,6 +186,15 @@ afterEach(() => {
 describe('the player', () => {
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
   const waveform = () => bar().querySelector('.player-wave')
+  // Waits for the bar to show `text`: it's hidden until what's on air is known.
+  const barShows = (text: string) => waitFor(() => within(bar()).getByText(text))
+
+  // Waits for the bar to say the radio is off air: only "● hors ondes", next to a play button that can't be pressed.
+  async function expectOffAir() {
+    await barShows('hors ondes')
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeDisabled()
+    expect(bar().querySelector('.player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
+  }
 
   // Plays the radio until its sound arrives.
   async function playing(id: string) {
@@ -195,36 +204,47 @@ describe('the player', () => {
     fire('playing')
   }
 
-  it("shows the set on air at the bottom of the page and in the navigation bar: its performers, takeover and day in Québec", async () => {
+  it('shows the set on air at the bottom of the page: its performers, takeover and day in Québec', async () => {
     mockSets()
     renderSite()
-    const shown = await screen.findByRole('region', { name: 'lecteur' })
-    expect(shown).toHaveTextContent('Aurore / Brume')
-    expect(shown).toHaveTextContent('HAUTE RIVE TAKEOVER')
-    expect(shown).toHaveTextContent('rediffusion · 19 avril 2026')
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
+    await barShows('Aurore / Brume')
+    expect(bar()).toHaveTextContent('en ondes')
+    expect(bar()).toHaveTextContent('HAUTE RIVE TAKEOVER')
+    expect(bar()).toHaveTextContent('rediffusion · 19 avril 2026')
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
 
     // A set of another kind of session has no event.
     cleanup()
     mockSets({ onAir: airing(CYAN, 60) })
     renderSite()
-    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Cyan')
+    await barShows('Cyan')
     expect(document.querySelector('.player-event')).not.toBeInTheDocument()
+  })
+
+  it("is there, empty and hidden from screen readers, until it knows what's on air", async () => {
+    const { body, answer } = held()
+    mockSets({ onAir: body })
+    renderSite()
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    expect(document.querySelector('.player')).toBeEmptyDOMElement()
+
+    await answer(OFF_AIR)
+    await expectOffAir()
   })
 
   it("plays the radio even when the configuration can't be read", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [SETS_URL]: airing(AURORE, 60) })
     renderSite()
-    expect(await screen.findByRole('region', { name: 'lecteur' })).toHaveTextContent('Aurore / Brume')
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeInTheDocument()
+    await barShows('Aurore / Brume')
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
   })
 
   it("says the radio is off air when what's on air can't be known", async () => {
     mockSets({ onAir: SERVER_FAILS })
     renderSite()
-    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
-    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    await expectOffAir()
   })
 
   it("plays the radio from where it's at, pauses it, and plays it again where it's at by then", async () => {
@@ -239,13 +259,11 @@ describe('the player', () => {
     fire('loadedmetadata')
     fire('playing')
     expectAMinuteIn(seekedTo)
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'true')
     expect(waveform()).toHaveClass('moving')
 
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
     expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
     expect(waveform()).not.toHaveClass('moving')
 
     // Playing again half a minute later goes on with it, half a minute further.
@@ -328,7 +346,6 @@ describe('the player', () => {
     await startRadio()
     await waitFor(() => expect(play).toHaveBeenCalled())
     expect(await screen.findByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('pauses when something else pauses it, e.g. AirPods taken out, and plays again when the system plays it', async () => {
@@ -357,7 +374,7 @@ describe('the player', () => {
     try {
       mockSets()
       renderSite()
-      await screen.findByRole('region', { name: 'lecteur' })
+      await barShows('Aurore / Brume')
 
       act(() => handlers.play!({ action: 'play' }))
       await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
@@ -467,8 +484,7 @@ describe('the player', () => {
 
     mockSets({ onAir: OFF_AIR })
     await later(30 * 1000)
-    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
-    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    await expectOffAir()
     expect(audio()!.hasAttribute('src')).toBe(false)
   })
 
@@ -477,13 +493,13 @@ describe('the player', () => {
     // AURORE ends in a minute.
     mockSets({ onAir: airing(AURORE, 60, 2 * 60 * 1000) })
     renderSite()
-    await screen.findByRole('region', { name: 'lecteur' })
+    await barShows('Aurore / Brume')
 
     mockSets({ onAir: SERVER_FAILS })
     await later(30 * 1000)
     expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
     expect(bar()).toHaveTextContent('Aurore / Brume')
-    expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
 
     // While it plays, too.
     await playing('aurore')
@@ -496,19 +512,19 @@ describe('the player', () => {
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
     fire('ended')
     await later(10 * 1000)
-    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
-    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    await expectOffAir()
   })
 
   it('comes back on air within 30 seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     mockSets({ onAir: OFF_AIR })
     renderSite()
-    expect(await screen.findByRole('button', { name: 'hors ondes' })).toBeDisabled()
+    await expectOffAir()
 
     mockSets()
     await later(30 * 1000)
-    expect(await screen.findByRole('button', { name: 'en ondes · aurore / brume' })).toBeEnabled()
+    await barShows('Aurore / Brume')
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
   })
 
   it("doesn't ask again and again when the browser's clock is ahead", async () => {
@@ -578,7 +594,7 @@ describe('the player', () => {
       ...setStream(AURORE, new Date(Date.now() + 90 * 1000).toISOString()),
     })
     renderSite()
-    await screen.findByRole('region', { name: 'lecteur' })
+    await barShows('Aurore / Brume')
 
     mockSets()
     await later(40 * 1000)
@@ -667,7 +683,7 @@ describe('the player', () => {
     // AURORE ends in 2 seconds.
     mockSets({ onAir: airing(AURORE, 60 * 60 - 2) })
     renderSite()
-    await screen.findByRole('region', { name: 'lecteur' })
+    await barShows('Aurore / Brume')
 
     // The next request takes a while to be answered.
     const late = held()
@@ -1230,7 +1246,7 @@ describe("the radio's picture", () => {
 
     mockFetch({ [SETS_URL]: OFF_AIR })
     await later(30 * 1000)
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument())
+    await within(bar()).findByText('hors ondes')
     expect(floating()).not.toBeInTheDocument()
     expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
   })
@@ -1295,7 +1311,7 @@ describe("the radio's picture", () => {
   it('says « hors ondes » while the radio is off air', async () => {
     mockSets({ onAir: OFF_AIR })
     renderSite('/')
-    expect(await screen.findByText('hors ondes')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.youtube-player')).toHaveTextContent('hors ondes'))
     expect(cover()).not.toBeInTheDocument()
   })
 })

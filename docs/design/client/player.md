@@ -21,16 +21,16 @@ library, which only they load. The player gets the stream of the set on air ahea
 start it right away. When a stream stops working, e.g. because its address expired, the player asks for it again and
 picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the player stops.
 
-When the radio is off air (see below for when it is), the bar doesn't show, and the navigation bar's button reads
-"hors ondes" and can't be clicked, unless a set is still playing.
+When the radio is off air (see below for when it is), unless a set is still playing, the bar only says "● hors ondes",
+with a grey dot, and its play button greyed out, as it can't be pressed.
 
 ### Sound and picture
 
 The radio is heard from SoundCloud, or, while the radio's picture is on and its player shows (see
 [The radio's picture](home.md#the-radios-picture)), from the picture's own video, never both at once. Whichever takes
-over starts where the radio is by the clock, once the other has stopped, so there can be a short silence. The bar and
-the navigation bar's button play, pause and show the radio whichever it's heard from, and show it waiting for the
-network when the video does; the volume is the video's too. The picture goes on from page to page (see
+over starts where the radio is by the clock, once the other has stopped, so there can be a short silence. The bar
+plays, pauses and shows the radio whichever it's heard from, and shows it waiting for the network when the video does;
+the volume is the video's too. The picture goes on from page to page (see
 [The floating picture](home.md#the-floating-picture)). Pausing or stopping the radio from anywhere turns the picture
 off, the floating picture's « × » included.
 
@@ -59,6 +59,9 @@ time.
 
 ## The bar
 
+The bar is on every page, always: until the page knows what's on air, it shows empty, hidden from screen readers, so
+that nothing moves once it knows.
+
 The bar is a single row, from left to right: the play/pause button, "● en ondes", the artist, the event, if the set has
 one (e.g. "qrtz takeover", in a box), a waveform, "rediffusion · " and the date of the session (e.g.
 "rediffusion · 19 avril 2026"), and the volume. Its text is in the site's monospace font, except for the artist, in
@@ -73,13 +76,6 @@ remembers the volume for the next visit.
 On narrow screens like phones, the bar shows "● en ondes" and the artist, with "rediffusion · " and the date under
 them, without the event or the waveform, so that the artist has room, and without the volume: the device's own buttons
 set it (and iOS ignores the volume a page sets).
-
-## Navigation bar button
-
-The navigation bar has an "● en ondes · artiste" button, showing who's on air (in lowercase, like the rest of the
-navigation bar), which plays or pauses the radio from any page. Where the navigation bar is short of room for it,
-between the width at which its links fit on one line and the width at which the whole button fits too, it's only the
-red dot (still named in full for screen readers). On phones, it only shows "● en ondes".
 
 ## Endpoints
 
