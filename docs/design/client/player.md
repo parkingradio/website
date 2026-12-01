@@ -22,7 +22,7 @@ start it right away. When a stream stops working, e.g. because its address expir
 picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the player stops.
 
 When the radio is off air (see below for when it is), unless a set is still playing, the bar only says "● hors ondes",
-with its dot grey and still, and its play button greyed out, as it can't be pressed.
+with a grey dot, and its play button greyed out, as it can't be pressed.
 
 ### Sound and picture
 
@@ -59,8 +59,8 @@ time.
 
 ## The bar
 
-The bar is on every page, always: until the page knows what's on air, it shows empty, so that nothing moves once it
-knows.
+The bar is on every page, always: until the page knows what's on air, it shows empty, hidden from screen readers, so
+that nothing moves once it knows.
 
 The bar is a single row, from left to right: the play/pause button, "● en ondes", the artist, the event, if the set has
 one (e.g. "qrtz takeover", in a box), a waveform, "rediffusion · " and the date of the session (e.g.

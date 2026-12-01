@@ -186,10 +186,12 @@ afterEach(() => {
 describe('the player', () => {
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
   const waveform = () => bar().querySelector('.player-wave')
+  // Waits for the bar to show `text`: it's hidden until what's on air is known.
+  const barShows = (text: string) => waitFor(() => within(bar()).getByText(text))
 
   // Waits for the bar to say the radio is off air: only "● hors ondes", next to a play button that can't be pressed.
   async function expectOffAir() {
-    await within(bar()).findByText('hors ondes')
+    await barShows('hors ondes')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeDisabled()
     expect(bar().querySelector('.player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
   }
@@ -205,7 +207,7 @@ describe('the player', () => {
   it('shows the set on air at the bottom of the page: its performers, takeover and day in Québec', async () => {
     mockSets()
     renderSite()
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
     expect(bar()).toHaveTextContent('en ondes')
     expect(bar()).toHaveTextContent('HAUTE RIVE TAKEOVER')
     expect(bar()).toHaveTextContent('rediffusion · 19 avril 2026')
@@ -215,16 +217,17 @@ describe('the player', () => {
     cleanup()
     mockSets({ onAir: airing(CYAN, 60) })
     renderSite()
-    await within(bar()).findByText('Cyan')
+    await barShows('Cyan')
     expect(document.querySelector('.player-event')).not.toBeInTheDocument()
   })
 
-  it("is there, empty, until it knows what's on air", async () => {
+  it("is there, empty and hidden from screen readers, until it knows what's on air", async () => {
     const { body, answer } = held()
     mockSets({ onAir: body })
     renderSite()
     await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
-    expect(bar()).toBeEmptyDOMElement()
+    expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
+    expect(document.querySelector('.player')).toBeEmptyDOMElement()
 
     await answer(OFF_AIR)
     await expectOffAir()
@@ -234,7 +237,7 @@ describe('the player', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [SETS_URL]: airing(AURORE, 60) })
     renderSite()
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
   })
 
@@ -371,7 +374,7 @@ describe('the player', () => {
     try {
       mockSets()
       renderSite()
-      await within(bar()).findByText('Aurore / Brume')
+      await barShows('Aurore / Brume')
 
       act(() => handlers.play!({ action: 'play' }))
       await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
@@ -490,7 +493,7 @@ describe('the player', () => {
     // AURORE ends in a minute.
     mockSets({ onAir: airing(AURORE, 60, 2 * 60 * 1000) })
     renderSite()
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
 
     mockSets({ onAir: SERVER_FAILS })
     await later(30 * 1000)
@@ -520,7 +523,7 @@ describe('the player', () => {
 
     mockSets()
     await later(30 * 1000)
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
   })
 
@@ -591,7 +594,7 @@ describe('the player', () => {
       ...setStream(AURORE, new Date(Date.now() + 90 * 1000).toISOString()),
     })
     renderSite()
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
 
     mockSets()
     await later(40 * 1000)
@@ -680,7 +683,7 @@ describe('the player', () => {
     // AURORE ends in 2 seconds.
     mockSets({ onAir: airing(AURORE, 60 * 60 - 2) })
     renderSite()
-    await within(bar()).findByText('Aurore / Brume')
+    await barShows('Aurore / Brume')
 
     // The next request takes a while to be answered.
     const late = held()
