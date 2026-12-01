@@ -184,12 +184,17 @@ scenario "hands over from two old instances, the holder listed first" STUB_OLD="
 expect "succeeds" succeeds
 expect "waits for user_data before stopping anything" in_order "ssm $NEW prepare" "ssm $OLD2 stop"
 expect "stops both" called "ssm $OLD1 stop"
+expect "names a one-line command" says "On $OLD1: stopping the stack"
 expect "terminates nothing" not_called "terminate $NEW"
 invariants
 
 scenario "hands over in a new environment" STUB_OLD= STUB_HOLDER=
 expect "succeeds" succeeds
 expect "starts the new stack" called "ssm $NEW up"
+expect "names the user_data wait" says "On $NEW: waiting for user_data"
+expect "names the /healthz wait" says "On $NEW: starting the stack and waiting for /healthz"
+expect "doesn't print the user_data wait's script" doesnt_say "user_data failed"
+expect "doesn't print the /healthz wait's script" doesnt_say "No healthy /healthz"
 invariants
 
 scenario "hands over once the new app recovered from 2 restarts" STUB_RESTARTS=2

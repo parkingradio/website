@@ -65,7 +65,8 @@ named_stack() {
   fi
 }
 
-# Runs a shell command on an instance, and prints its output, unless --quiet is given. Sets ssm_command_id.
+# Runs a shell command on an instance, logged as its description rather than the whole command, and prints its
+# output, unless --quiet is given. Sets ssm_command_id.
 #
 # It's called as `run_ssm ... || ...`, where `set -e` doesn't apply: every failure returns explicitly.
 ssm_command_id=
@@ -75,14 +76,14 @@ run_ssm() {
     quiet=true
     shift
   fi
-  local instance=$1 timeout=$2 command=$3
+  local instance=$1 timeout=$2 description=$3 command=$4
 
   # Encoded, so that the command needs no quoting in JSON.
   local encoded parameters
   encoded=$(printf '%s\n' "$command" | base64 | tr -d '\n') || return 1
   parameters="{\"commands\":[\"echo $encoded | base64 -d | bash 2>&1\"],\"executionTimeout\":[\"$timeout\"]}"
 
-  log "On $instance: $command"
+  log "On $instance: $description"
   ssm_command_id=$(aws ssm send-command --region "$REGION" --instance-ids "$instance" \
     --document-name AWS-RunShellScript --comment "deployment/scripts/handover.sh" \
     --timeout-seconds 30 --parameters "$parameters" --output text --query Command.CommandId) || return 1
@@ -149,7 +150,8 @@ roll_back() {
 
   # SSM keeps the output once the instance is gone. It's not printed here, since it can hold personal
   # data, and deploys' logs are public.
-  if run_ssm --quiet "$INSTANCE_ID" 60 "cd $APP_DIRECTORY && docker compose logs --no-log-prefix --tail 200 app | tail -c 20000"; then
+  if run_ssm --quiet "$INSTANCE_ID" 60 "fetching the new server's log" \
+    "cd $APP_DIRECTORY && docker compose logs --no-log-prefix --tail 200 app | tail -c 20000"; then
     log "The new server's log is the output of SSM command $ssm_command_id on $INSTANCE_ID:"
     log "  aws ssm get-command-invocation --region $REGION --command-id $ssm_command_id --instance-id $INSTANCE_ID --output text --query StandardOutputContent"
   else
@@ -167,7 +169,7 @@ roll_back() {
     log "No old instance holds the Elastic IP, so nothing is started again"
   elif ! named_stack "$holder"; then
     log "error: so nothing is started again on $holder"
-  elif ! run_ssm "$holder" 60 "$START_STACK"; then
+  elif ! run_ssm "$holder" 60 "starting the stack again" "$START_STACK"; then
     log "error: couldn't start the stack again on $holder"
   fi
   exit 1
@@ -188,7 +190,7 @@ while :; do
 done
 
 # cloud-init's status isn't checked: user_data creates .prepared last.
-run_ssm "$INSTANCE_ID" 600 "cloud-init status --wait > /dev/null
+run_ssm "$INSTANCE_ID" 600 "waiting for user_data" "cloud-init status --wait > /dev/null
 test -e $APP_DIRECTORY/.prepared && exit
 echo 'user_data failed:'
 tail -n 30 /var/log/cloud-init-output.log
@@ -219,12 +221,13 @@ log "Old instances, in stopping order:${old_instances:- none}"
 
 # The whole stack, so that nothing on an old instance works on the database anymore.
 for instance in $others; do
-  run_ssm "$instance" 60 "$STOP_STACK" ||
+  run_ssm "$instance" 60 "stopping the stack" "$STOP_STACK" ||
     fail_before_handover "couldn't stop the stack on $instance." \
       "If SSM can't reach it, e.g. a stray $STACK_NAME instance, terminate it: it blocks every deploy."
 done
 if [[ -n $holder ]]; then
-  run_ssm "$holder" 60 "$STOP_STACK" || roll_back "couldn't stop the stack on $holder, which holds the Elastic IP"
+  run_ssm "$holder" 60 "stopping the stack" "$STOP_STACK" ||
+    roll_back "couldn't stop the stack on $holder, which holds the Elastic IP"
 fi
 
 # Migrations can take a while, and the site is down anyway until the new server serves. A server that keeps
@@ -232,7 +235,8 @@ fi
 # once at startup, e.g. reaching the database from a fresh instance, recovers.
 healthz_timeout=300
 max_restarts=3
-run_ssm "$INSTANCE_ID" $((healthz_timeout + 120)) "cd $APP_DIRECTORY && docker compose up -d || exit
+run_ssm "$INSTANCE_ID" $((healthz_timeout + 120)) "starting the stack and waiting for /healthz" \
+  "cd $APP_DIRECTORY && docker compose up -d || exit
 app=\$(docker compose ps -aq app)
 deadline=\$((SECONDS + $healthz_timeout))
 until curl -fsk --max-time 5 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/healthz | grep -q '\"ok\":true'; do
