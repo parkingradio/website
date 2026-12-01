@@ -241,12 +241,12 @@ describe("The menu's badge on calendrier", () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('gives how many conflicts there are, and opens on them', async () => {
+  it('gives how many conflicts there are', async () => {
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(2) })
     const first = renderAt('/admin/admins')
 
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 2 conflits'))
-    expect(link()).toHaveAttribute('href', '/admin/calendrier?issues=open')
+    expect(link()).toHaveAttribute('href', '/admin/calendrier')
     expect(link().querySelector('.admin-badge')).toHaveTextContent('2')
     first.unmount()
 
@@ -260,7 +260,6 @@ describe("The menu's badge on calendrier", () => {
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
     await screen.findByRole('heading', { level: 1, name: 'Admins' })
     expect(link()).toHaveAccessibleName('calendrier')
-    expect(link()).toHaveAttribute('href', '/admin/calendrier')
   })
 
   it("is read again each time another page opens, and stays as it was when it can't be", async () => {

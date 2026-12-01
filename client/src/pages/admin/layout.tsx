@@ -27,9 +27,8 @@ function AdminMenu({ email, loggedOut }: { email: string; loggedOut: () => void 
     <div className="admin-inner">
       <nav className="admin-nav" aria-label="admin">
         <div className="admin-links">
-          {/* While there are conflicts, it opens on them. */}
           <NavLink
-            to={conflicts ? '/admin/calendrier?issues=open' : '/admin/calendrier'}
+            to="/admin/calendrier"
             aria-label={conflicts ? `calendrier, ${conflictCount(conflicts)}` : undefined}
           >
             calendrier

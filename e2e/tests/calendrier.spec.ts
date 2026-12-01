@@ -234,12 +234,12 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await row.click()
   await expect(dayButton(page, day)).toBeFocused()
 
-  // The menu's badge, on another page, which leads back to the conflicts.
+  // The menu's badge, on another page, whose link opens Calendrier with « À régler » closed, though it was left open.
   await adminMenu(page).getByRole('link', { name: 'sessions' }).click()
   const calendar = adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })
-  await expect(calendar).toHaveAttribute('href', '/admin/calendrier?issues=open')
+  await expect(calendar).toHaveAttribute('href', '/admin/calendrier')
   await calendar.click()
-  await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page }, testInfo) => {
