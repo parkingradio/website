@@ -119,13 +119,6 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
-A live started with a real YouTube video, e.g. a public live of another channel, plays on the site, e.g. to try it on a
-phone (see "SoundCloud" above):
-
-```sh
-curl -X POST http://localhost:3000/api/youtube-stand-in/live -H 'Content-Type: application/json' -d '{"videoId": "<id>"}'
-```
-
 It must never be set in a deployment, where anyone could then start a live.
 
 ### Several checkouts
