@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from '../../../session-fields'
 import { spaced } from '../../../test-utils'
 import { addMonths, briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridDays, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts } from './model'
-import type { Calendar, CalendarDay, Conflict, ConflictThing, DayThing, Feed } from './model'
+import type { Calendar, CalendarDay, Conflict, ConflictThing, Conflicts, DayThing, Feed } from './model'
 
 // Québec's clocks go back on 2026-11-01, a 25-hour day, and forward on 2027-03-14, a 23-hour day.
 
@@ -11,7 +11,7 @@ const times = (start: string, end: string) => ({ start, end })
 const thingsOn = (entries: CalendarDay) => entries.filter((entry): entry is DayThing => !isAvailable(entry))
 const availableOf = (entries: CalendarDay) => entries.filter(isAvailable).map(({ part }) => spaced(part))
 // The parts of the day of `day`'s available time, from the server's stretches `availability`.
-const parts = (day: string, availability: { start: string; end: string }[]) => availableOf(calendarDays(calendar({ availability }), [day]).get(day)!)
+const parts = (day: string, availability: { start: string; end: string }[]) => availableOf(calendarDays(calendar({ availability }), null, [day]).get(day)!)
 
 describe('the grid', () => {
   it('runs from the Sunday of the first week to the Saturday of the last', () => {
@@ -249,10 +249,20 @@ function session(id: string, start: string, end: string, status: Session['status
 // nothing takes them.
 const ALWAYS = times('2026-11-19T00:00:00-05:00', '2027-11-19T00:00:00-05:00')
 
+const FEEDS = [feed('q', 'Séjours'), feed('o', 'Équipe'), feed('h', 'Loft', 'holds')]
+
 function calendar(fields: Partial<Calendar>): Calendar {
-  const feeds = [feed('q', 'Séjours'), feed('o', 'Équipe'), feed('h', 'Loft', 'holds')]
-  return { ok: true, today: '2026-11-19', feeds, sessions: [], unavailabilities: [], availability: [], conflicts: [], unprotectedSessions: [], undatedSessions: [], ...fields }
+  return { ok: true, today: '2026-11-19', feeds: FEEDS, sessions: [], unavailabilities: [], availability: [], unprotectedSessions: [], undatedSessions: [], ...fields }
 }
+
+// The conflicts of the year ahead, as the server gives them.
+function conflictsOf(conflicts: Conflict[]): Conflicts {
+  return { ok: true, from: '2026-11-19', to: '2027-11-18', feeds: FEEDS, total: conflicts.length, conflicts }
+}
+
+// A conflict of `things`, from `start` to `end`, approved or not.
+const conflictOf = (id: string, start: string, end: string, things: ConflictThing[], approval: Conflict['approval'] = null): Conflict => ({ id, start, end, things, approval })
+const APPROVAL = { reason: 'Le DJ est le locataire', approvedBy: 'admin@example.com', approvedAt: '2026-11-18T12:00:00-05:00' }
 
 const sessionThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
 // A session, as the server gives it among the sessions outside protected time.
@@ -264,9 +274,9 @@ describe('the days of the month', () => {
   const stay = { feedId: 'q', start: '2026-11-20T15:00:00-05:00', end: '2026-11-22T11:00:00-05:00', wholeDay: false, title: '' }
   const late = session('late', '2026-11-21T21:00:00-05:00', '2026-11-22T01:00:00-05:00')
   const repair = { feedId: 'o', start: '2026-11-25T00:00:00-05:00', end: '2026-11-28T00:00:00-05:00', wholeDay: true, title: 'RÉPARATION' }
-  const conflict: Conflict = { start: late.start!, end: late.end!, things: [{ kind: 'unavailability', ...stay }, sessionThing(late)] }
+  const conflict = conflictOf('c', late.start!, late.end!, [{ kind: 'unavailability', ...stay }, sessionThing(late)])
   const availability = [times(ALWAYS.start, stay.start), times(stay.end, repair.start), times(repair.end, ALWAYS.end)]
-  const days = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, repair], conflicts: [conflict], availability }), gridDays('2026-11'))
+  const days = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, repair], availability }), conflictsOf([conflict]), gridDays('2026-11'))
 
   it('have what takes them, by start, then end, with their names', () => {
     expect(thingsOn(days.get('2026-11-21')!).map(({ thing, part }) => [thing.kind, thing.title, spaced(part)])).toEqual([
@@ -283,6 +293,20 @@ describe('the days of the month', () => {
     expect(conflicts('2026-11-20')).toEqual([[]])
     expect(conflicts('2026-11-21')).toEqual([['session'], ['unavailability']])
     expect(conflicts('2026-11-22')).toEqual([['session'], ['unavailability']])
+  })
+
+  it('have their approved conflicts apart from those that need settling, and none until the conflicts are read', () => {
+    const approved = { ...conflict, approval: APPROVAL }
+    const shown = calendarDays(calendar({ sessions: [late], unavailabilities: [stay] }), conflictsOf([approved]), gridDays('2026-11'))
+    expect(thingsOn(shown.get('2026-11-21')!).map(({ conflicts, approved }) => [conflicts, approved.map(({ conflict }) => conflict.approval)])).toEqual([
+      [[], [APPROVAL]],
+      [[], [APPROVAL]],
+    ])
+    const unread = calendarDays(calendar({ sessions: [late], unavailabilities: [stay] }), null, gridDays('2026-11'))
+    expect(thingsOn(unread.get('2026-11-21')!).map(({ conflicts, approved }) => [conflicts, approved])).toEqual([
+      [[], []],
+      [[], []],
+    ])
   })
 
   it('say what lasts until the end of the day, 00:00 or later, things and available time', () => {
@@ -305,7 +329,7 @@ describe('the days of the month', () => {
     // Until 00:00, and a cancelled session, which still shows, until the next day.
     const sessions = [session('evening', '2026-11-23T20:00:00-05:00', '2026-11-23T22:00:00-05:00'), session('night', '2026-11-23T22:00:00-05:00', '2026-11-24T00:00:00-05:00')]
     const cancelled = session('off', '2026-11-24T22:00:00-05:00', '2026-11-25T02:00:00-05:00', 'cancelled')
-    const shown = calendarDays(calendar({ sessions: [...sessions, cancelled] }), gridDays('2026-11'))
+    const shown = calendarDays(calendar({ sessions: [...sessions, cancelled] }), null, gridDays('2026-11'))
     expect(toDayEnd(shown, '2026-11-23')).toEqual([
       ['20 h – 22 h', false],
       ['22 h – 0 h', true],
@@ -314,19 +338,19 @@ describe('the days of the month', () => {
     expect(toDayEnd(shown, '2026-11-25')).toEqual([["jusqu'à 2 h", false]])
     // All of a 25-hour day, the clocks going back.
     const fall = { feedId: 'o', start: '2026-11-01T00:00:00-04:00', end: '2026-11-02T00:00:00-05:00', wholeDay: true, title: 'RÉPARATION' }
-    expect(toDayEnd(calendarDays(calendar({ unavailabilities: [fall] }), gridDays('2026-11')), '2026-11-01')).toEqual([['toute la journée', true]])
+    expect(toDayEnd(calendarDays(calendar({ unavailabilities: [fall] }), null, gridDays('2026-11')), '2026-11-01')).toEqual([['toute la journée', true]])
   })
 
   it('list what started on an earlier day first, by start, then end, then the available time', () => {
     expect(days.get('2026-11-22')!.map(({ part }) => spaced(part))).toEqual(["jusqu'à 11 h", "jusqu'à 1 h", 'dès 11 h'])
     // A thing before a stretch that starts when it does: a cancelled session, which doesn't count.
     const cancelled = session('off', '2026-11-23T22:00:00-05:00', '2026-11-24T02:00:00-05:00', 'cancelled')
-    const shown = calendarDays(calendar({ sessions: [cancelled], availability: [ALWAYS] }), gridDays('2026-11'))
+    const shown = calendarDays(calendar({ sessions: [cancelled], availability: [ALWAYS] }), null, gridDays('2026-11'))
     expect(shown.get('2026-11-24')!.map(({ part }) => spaced(part))).toEqual(["jusqu'à 2 h", 'toute la journée'])
   })
 
   it('come from each thing with every one of its conflicts, whatever days they take', () => {
-    const [stayed, played, repaired] = thingsWithConflicts(calendar({ sessions: [late], unavailabilities: [repair, stay], conflicts: [conflict] }))
+    const [stayed, played, repaired] = thingsWithConflicts(calendar({ sessions: [late], unavailabilities: [repair, stay] }), conflictsOf([conflict]))
     expect([stayed.thing.kind, played.thing.kind, repaired.thing.kind]).toEqual(['unavailability', 'session', 'unavailability'])
     expect(stayed.conflicts).toEqual([{ conflict, other: { kind: 'session', id: 'late', title: 'LATE', status: 'planned' } }])
     expect(played.conflicts).toEqual([{ conflict, other: { kind: 'unavailability', title: null, calendar: 'Séjours' } }])
@@ -336,11 +360,8 @@ describe('the days of the month', () => {
   it('name each other thing once, even for unavailabilities that are the same', () => {
     // Two stays with the same dates, without titles, each in conflict with the session.
     const stays: ConflictThing[] = [{ kind: 'unavailability', ...stay }, { kind: 'unavailability', ...stay }]
-    const conflicts: Conflict[] = [
-      { start: late.start!, end: late.end!, things: [stays[0], sessionThing(late)] },
-      { start: late.start!, end: late.end!, things: [stays[1], sessionThing(late)] },
-    ]
-    const shown = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, stay], conflicts }), gridDays('2026-11'))
+    const conflicts = [conflictOf('c', late.start!, late.end!, [stays[0], sessionThing(late)]), conflictOf('c', late.start!, late.end!, [stays[1], sessionThing(late)])]
+    const shown = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, stay] }), conflictsOf(conflicts), gridDays('2026-11'))
     const lines = thingsOn(shown.get('2026-11-21')!).map(({ conflicts }) => conflicts.map(({ other }) => inSentence(other)))
     expect(lines).toEqual([['la session LATE'], ['la session LATE'], ["l'indisponibilité Séjours"]])
   })
@@ -352,7 +373,7 @@ describe('the days of the month', () => {
     expect(available('2026-11-19')).toEqual(['toute la journée'])
     // In the month after too, as in its own month's grid.
     expect(available('2026-12-01')).toEqual(['toute la journée'])
-    expect(availableOf(calendarDays(calendar({ availability: [ALWAYS] }), gridDays('2026-12')).get('2026-12-01')!)).toEqual(['toute la journée'])
+    expect(availableOf(calendarDays(calendar({ availability: [ALWAYS] }), null, gridDays('2026-12')).get('2026-12-01')!)).toEqual(['toute la journée'])
     // The stay starts at 15 h.
     expect(available('2026-11-20')).toEqual(["jusqu'à 15 h"])
     // The stay takes all of it.
@@ -369,14 +390,14 @@ describe('the days of the month', () => {
     const repairs = [{ feedId: 'o', start: '2026-11-24T10:00:00-05:00', end: '2026-11-24T16:00:00-05:00', wholeDay: false, title: '' }]
     const evening = session('evening', '2026-11-24T20:00:00-05:00', '2026-11-24T22:00:00-05:00')
     const availability = [times(ALWAYS.start, repairs[0].start), times(repairs[0].end, evening.start!), times(evening.end!, ALWAYS.end)]
-    const shown = calendarDays(calendar({ sessions: [evening], unavailabilities: repairs, availability }), gridDays('2026-11'))
+    const shown = calendarDays(calendar({ sessions: [evening], unavailabilities: repairs, availability }), null, gridDays('2026-11'))
     expect(shown.get('2026-11-24')!.map(({ part }) => spaced(part))).toEqual(["jusqu'à 10 h", '10 h – 16 h', '16 h – 20 h', '20 h – 22 h', 'dès 22 h'])
     expect(availableOf(shown.get('2026-11-24')!)).toEqual(["jusqu'à 10 h", '16 h – 20 h', 'dès 22 h'])
   })
 
   it('say which sessions are outside protected time, on every day they take', () => {
     const unprotectedSessions = [unprotected(late)]
-    const shown = calendarDays(calendar({ sessions: [late], unprotectedSessions }), gridDays('2026-11'))
+    const shown = calendarDays(calendar({ sessions: [late], unprotectedSessions }), null, gridDays('2026-11'))
     const flags = (day: string) => thingsOn(shown.get(day)!).map(({ thing }) => thing.kind === 'session' && thing.unprotected)
     expect(flags('2026-11-21')).toEqual([true])
     expect(flags('2026-11-22')).toEqual([true])
@@ -385,7 +406,7 @@ describe('the days of the month', () => {
 })
 
 describe('the list', () => {
-  it('has the 365 days from today, those conflicts are found in', () => {
+  it('has the 365 days from today, the year ahead', () => {
     expect(listRange('2026-11-19')).toEqual({ from: '2026-11-19', to: '2027-11-18' })
     // Over a 29 February.
     expect(listRange('2027-11-19')).toEqual({ from: '2027-11-19', to: '2028-11-17' })
@@ -400,8 +421,8 @@ describe('the list', () => {
   const marathon = session('marathon', '2027-02-06T18:00:00-05:00', '2027-02-08T01:00:00-05:00')
   const repair = { feedId: 'o', start: '2027-01-05T00:00:00-05:00', end: '2027-01-08T00:00:00-05:00', wholeDay: true, title: 'RÉPARATION' }
   const stayThing = { kind: 'unavailability', ...stay } as const
-  const conflicts: Conflict[] = [{ start: late.start!, end: late.end!, things: [stayThing, sessionThing(late)] }]
-  const months = listedMonths(calendar({ sessions: [late, marathon], unavailabilities: [stay, meeting, repair], conflicts }), from, to)
+  const conflicts = [conflictOf('c', late.start!, late.end!, [stayThing, sessionThing(late)])]
+  const months = listedMonths(calendar({ sessions: [late, marathon], unavailabilities: [stay, meeting, repair] }), conflictsOf(conflicts), from, to)
 
   it('has every month of its days, each thing once, on the first of these days it takes, by start, then end', () => {
     expect(months.map(({ month }) => month)).toEqual(['2026-11', '2026-12', ...Array.from({ length: 11 }, (_, i) => addMonths('2027-01', i))])
@@ -424,9 +445,14 @@ describe('the list', () => {
     expect(played.conflicts.map(({ other, elsewhere }) => [nameOf(other), elsewhere])).toEqual([['Séjours', false]])
   })
 
+  it('leaves out the approved conflicts', () => {
+    const approved = listedMonths(calendar({ sessions: [late], unavailabilities: [stay] }), conflictsOf([{ ...conflicts[0], approval: APPROVAL }]), from, to)
+    expect(approved[0].things.map(({ conflicts }) => conflicts)).toEqual([[], []])
+  })
+
   it('says which sessions are outside protected time', () => {
     const unprotectedSessions = [unprotected(marathon)]
-    const listed = listedMonths(calendar({ sessions: [late, marathon], unprotectedSessions }), from, to).flatMap(({ things }) => things)
+    const listed = listedMonths(calendar({ sessions: [late, marathon], unprotectedSessions }), null, from, to).flatMap(({ things }) => things)
     expect(listed.map(({ thing }) => thing.kind === 'session' && [thing.title, thing.unprotected])).toEqual([
       ['LATE', false],
       ['MARATHON', true],
@@ -435,7 +461,7 @@ describe('the list', () => {
 
   it('leaves out what the calendar has outside its days', () => {
     const played = session('played', '2026-11-07T20:00:00-05:00', '2026-11-07T23:00:00-05:00', 'done')
-    expect(listedMonths(calendar({ sessions: [played] }), from, to).flatMap(({ things }) => things)).toEqual([])
+    expect(listedMonths(calendar({ sessions: [played] }), null, from, to).flatMap(({ things }) => things)).toEqual([])
   })
 
   it("says the day an overlap starts, with its year when it isn't that of the day it's near", () => {

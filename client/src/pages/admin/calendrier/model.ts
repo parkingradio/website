@@ -9,7 +9,8 @@ import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDa
 // are only ever reckoned with as such, or as midnight UTC, never in the browser's time zone.
 
 export type Calendar = Data<'get', '/api/admin/calendar'> & { ok: true }
-export type Conflict = Calendar['conflicts'][number]
+export type Conflicts = Data<'get', '/api/admin/calendar/conflicts'> & { ok: true }
+export type Conflict = Conflicts['conflicts'][number]
 export type ConflictThing = Conflict['things'][number]
 export type Feed = Calendar['feeds'][number]
 
@@ -32,7 +33,7 @@ export const LAST_DAY = '2999-12-31'
 export const FIRST_MONTH = FIRST_DAY.slice(0, 7)
 export const LAST_MONTH = LAST_DAY.slice(0, 7)
 
-// How many days from today the list shows: the 365 days that conflicts and available time are found in.
+// How many days from today the list shows: those of the year ahead, which the page reads the conflicts of.
 const HORIZON_DAYS = 365
 
 // `value` if it's a month the page shows, from 2000-01 to 2999-12, or else null.
@@ -71,7 +72,7 @@ export function gridRange(days: string[]): { from: string; to: string } {
   return { from: days[0] < FIRST_DAY ? FIRST_DAY : days[0], to: days.at(-1)! > LAST_DAY ? LAST_DAY : days.at(-1)! }
 }
 
-// The days the list shows, and asks the server for: the 365 days from `today`, those conflicts are found in.
+// The days the list shows, and asks the server for: the 365 days from `today`, the year ahead.
 export function listRange(today: string): { from: string; to: string } {
   return { from: today, to: addDays(today, HORIZON_DAYS - 1) }
 }
@@ -154,7 +155,7 @@ export function fullTimes(times: Times, day: string): string {
 
 // The day something starts, e.g. "sam. 21 nov.", with its year when it isn't `near`'s, e.g. "sam. 2 janv. 2027", `near`
 // being a day the reader knows the year of, e.g. today.
-export function startDay({ start }: Times, near: string): string {
+export function startDay({ start }: Pick<Times, 'start'>, near: string): string {
   return dayOf(Date.parse(start)).slice(0, 4) === near.slice(0, 4) ? formatQuebecDayInYear(start) : formatQuebecDay(start)
 }
 
@@ -173,13 +174,13 @@ export function thingKey(thing: ConflictThing): string {
   return JSON.stringify([thing.feedId, Date.parse(thing.start), Date.parse(thing.end), thing.wholeDay, thing.title])
 }
 
-// An unavailability's name, with its feed's name from `feeds`, which has it, as the server's calendar has every
-// unavailability's feed.
+// An unavailability's name, with its feed's name from `feeds`, which has it, as the server's calendar, and its conflicts,
+// have every feed of their unavailabilities.
 function unavailabilityName({ feedId, title }: Schema<'CalendarUnavailability'>, feeds: Feed[]): UnavailabilityName {
   return { title: title || null, calendar: feeds.find(({ id }) => id === feedId)!.name }
 }
 
-// A conflict's thing, as the page names it.
+// A conflict's thing, as the page names it, with the feeds the conflicts were given with.
 export function namedThing(thing: ConflictThing, feeds: Feed[]): NamedThing {
   if (thing.kind === 'session') return { kind: 'session', id: thing.id, title: thing.title, status: thing.status }
   return { kind: 'unavailability', ...unavailabilityName(thing, feeds) }
@@ -211,17 +212,21 @@ function thingsOf({ sessions, unavailabilities, feeds, unprotectedSessions }: Ca
 // One of a thing's conflicts, with its other thing, as the page names it.
 export type ThingConflict = { conflict: Conflict; other: NamedThing }
 
-// A thing, with every one of its conflicts.
-export type ThingWithConflicts = { thing: Thing; conflicts: ThingConflict[] }
+// Whether a conflict needs settling, which the page marks: whether it isn't approved.
+export const needsSettling = (conflict: Conflict) => conflict.approval === null
 
-// Every thing of the calendar, by start, then end, with every one of its conflicts, as the server gives them, but each
-// other thing once, even when a session is in conflict with two unavailabilities that are the same.
-export function thingsWithConflicts(calendar: Calendar): ThingWithConflicts[] {
+// A thing, with every one of its conflicts that need settling, and those that are approved.
+export type ThingWithConflicts = { thing: Thing; conflicts: ThingConflict[]; approved: ThingConflict[] }
+
+// Every thing of the calendar, by start, then end, with every one of its conflicts among `found`, the conflicts read
+// apart from it, those that need settling apart from those that are approved, but each other thing once, even when a
+// session is in conflict with two unavailabilities that are the same, or none while the conflicts aren't read.
+export function thingsWithConflicts(calendar: Calendar, found: Conflicts | null): ThingWithConflicts[] {
   // Each thing's conflicts, by its key, each other thing once, by its key: the conflicts with things that are the same
-  // are the same, so the first one stands for them.
+  // are the same, with the same id, so the first one stands for them.
   const conflicts = new Map<string, Map<string, ThingConflict>>()
-  for (const conflict of calendar.conflicts) {
-    const [first, second] = conflict.things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, calendar.feeds) }))
+  for (const conflict of found?.conflicts ?? []) {
+    const [first, second] = conflict.things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, found!.feeds) }))
     for (const [one, other] of [[first, second], [second, first]]) {
       const others = conflicts.get(one.key) ?? new Map<string, ThingConflict>()
       if (!others.has(other.key)) others.set(other.key, { conflict, other: other.named })
@@ -230,12 +235,15 @@ export function thingsWithConflicts(calendar: Calendar): ThingWithConflicts[] {
   }
   return thingsOf(calendar)
     .sort(({ thing: a }, { thing: b }) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end))
-    .map(({ key, thing }) => ({ thing, conflicts: [...(conflicts.get(key)?.values() ?? [])] }))
+    .map(({ key, thing }) => {
+      const all = [...(conflicts.get(key)?.values() ?? [])]
+      return { thing, conflicts: all.filter(({ conflict }) => needsSettling(conflict)), approved: all.filter(({ conflict }) => !needsSettling(conflict)) }
+    })
 }
 
-// A thing on a day: its part of the day, its conflicts whose overlap takes some of the day, and whether it lasts until the
-// end of the day, 00:00 or later.
-export type DayThing = { thing: Thing; part: string; conflicts: ThingConflict[]; toDayEnd: boolean }
+// A thing on a day: its part of the day, its conflicts whose overlap takes some of the day, those that need settling and
+// those that are approved, and whether it lasts until the end of the day, 00:00 or later.
+export type DayThing = { thing: Thing; part: string; conflicts: ThingConflict[]; approved: ThingConflict[]; toDayEnd: boolean }
 
 // What's on a day of the grid, in order of time: what takes some of it, by start, then end, and the stretches of its
 // available time, if it has any (see "Availability" in docs/design/client/admin/calendrier.md), among them.
@@ -244,12 +252,13 @@ export type CalendarDay = DayEntry[]
 
 export const isAvailable = (entry: DayEntry): entry is AvailableStretch => !('thing' in entry)
 
-// The days of a grid, `days`, as they're shown with `calendar`, read for them.
-export function calendarDays(calendar: Calendar, days: string[]): Map<string, CalendarDay> {
+// The days of a grid, `days`, as they're shown with `calendar`, read for them, and `conflicts`, if they're read.
+export function calendarDays(calendar: Calendar, conflicts: Conflicts | null, days: string[]): Map<string, CalendarDay> {
   const byDay = new Map(days.map((day): [string, DayThing[]] => [day, []]))
-  for (const { thing, conflicts } of thingsWithConflicts(calendar)) {
+  for (const { thing, conflicts: toSettle, approved } of thingsWithConflicts(calendar, conflicts)) {
     for (const day of daysOf(thing, [days[0], days.at(-1)!])) {
-      byDay.get(day)!.push({ thing, part: partOfDay(thing, day), conflicts: conflicts.filter(({ conflict }) => takesSomeOf(conflict, day)), toDayEnd: lastsToEndOf(thing, day) })
+      const onDay = (each: ThingConflict[]) => each.filter(({ conflict }) => takesSomeOf(conflict, day))
+      byDay.get(day)!.push({ thing, part: partOfDay(thing, day), conflicts: onDay(toSettle), approved: onDay(approved), toDayEnd: lastsToEndOf(thing, day) })
     }
   }
   return new Map([...byDay].map(([day, dayThings]) => [day, withAvailability(day, dayThings, calendar.availability)]))
@@ -284,25 +293,26 @@ function withAvailability(day: string, dayThings: DayThing[], available: Times[]
 // the day it starts.
 export type ListedConflict = ThingConflict & { elsewhere: boolean }
 
-// A thing in the list, on the first of the list's days it takes some of, `day`, with every one of its conflicts.
+// A thing in the list, on the first of the list's days it takes some of, `day`, with every one of its conflicts that
+// isn't approved.
 export type ListedThing = { day: string; thing: Thing; conflicts: ListedConflict[] }
 
 // A month of the list, with its things, in order.
 export type ListedMonth = { month: string; things: ListedThing[] }
 
-// What the list shows of `calendar`, read for the days from `from` to `to`: every month they take some of, and each
-// thing, once, on the first of these days it takes some of, by start, then end (see "The list" in
-// docs/design/client/admin/calendrier.md).
-export function listedMonths(calendar: Calendar, from: string, to: string): ListedMonth[] {
+// What the list shows of `calendar`, read for the days from `from` to `to`, and of `conflicts`, if they're read: every
+// month they take some of, and each thing, once, on the first of these days it takes some of, by start, then end (see
+// "The list" in docs/design/client/admin/calendrier.md).
+export function listedMonths(calendar: Calendar, conflicts: Conflicts | null, from: string, to: string): ListedMonth[] {
   const months: ListedMonth[] = []
   for (let month = monthOf(from); month <= monthOf(to); month = addMonths(month, 1)) months.push({ month, things: [] })
-  for (const { thing, conflicts } of thingsWithConflicts(calendar)) {
+  for (const { thing, conflicts: toSettle } of thingsWithConflicts(calendar, conflicts)) {
     // Leaving out what's outside these days, which a calendar read for them doesn't have.
     const day = daysOf(thing, [from, to])[0]
     if (day === undefined) continue
     months
       .find(({ month }) => month === monthOf(day))!
-      .things.push({ day, thing, conflicts: conflicts.map((each) => ({ ...each, elsewhere: !takesSomeOf(each.conflict, day) })) })
+      .things.push({ day, thing, conflicts: toSettle.map((each) => ({ ...each, elsewhere: !takesSomeOf(each.conflict, day) })) })
   }
   return months
 }

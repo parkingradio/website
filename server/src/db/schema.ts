@@ -477,6 +477,31 @@ export const calendarFeeds = pgTable(
   (table) => [uniqueIndex('calendar_feeds_link_idx').on(table.link), check('calendar_feeds_kind', oneOf(table.kind, FEED_KINDS))],
 )
 
+// The approvals of the calendar's conflicts that admins expect (see "Approving conflicts" in
+// docs/design/server/calendar.md), by the conflict's id, which is made from what the conflict is about (see `conflictId`
+// in calendar/conflicts.ts): an approval only applies to the conflicts with that id. Deleting its session, or its feed,
+// deletes it. `ends_at`, when its conflict ends, is what says when it's forgotten (see calendar/approvals.ts).
+export const calendarConflictApprovals = pgTable(
+  'calendar_conflict_approvals',
+  {
+    id: text('id').primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    feedId: uuid('feed_id')
+      .notNull()
+      .references(() => calendarFeeds.id, { onDelete: 'cascade' }),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+    approvedBy: text('approved_by').notNull(), // the email of the admin who last approved it
+    approvedAt: timestamp('approved_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('calendar_conflict_approvals_session_id_idx').on(table.sessionId),
+    index('calendar_conflict_approvals_feed_id_idx').on(table.feedId),
+  ],
+)
+
 // The apps that admins allowed to act as them, e.g. Claude, through the MCP server (see oauth/store.ts and
 // docs/design/server/oauth.md). An app uses its connection with an access token, whose hash is here, and a refresh token
 // (see oauthRefreshTokens).

@@ -95,7 +95,13 @@
   border-color: #c62828;
 }
 
-/* The groups, opened: conflicts, then the sessions without a date, each under a divider. */
+/* An approved conflicts' count, or their group's kind, greyed, since they don't need settling. */
+.calendar-tag.calendar-approved-tag {
+  color: #666;
+}
+
+/* The groups, opened: conflicts, then the sessions outside protected time, those without a date, and the approved
+   conflicts, each under a divider. */
 .calendar-issue-group {
   padding: 0.75rem 1rem;
   border-top: 1px solid #000;
@@ -104,6 +110,55 @@
 .admin .calendar-issue-group h3 {
   margin: 0;
   font-size: 13px;
+}
+
+/* The heading of the approved conflicts, a button that unfolds them, which looks like the other groups' headings. */
+.admin .calendar-group-toggle,
+.admin .calendar-group-toggle:hover {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* A conflict's row, then its button of its own, which approves it or un-approves it, at its end. */
+.calendar-line-with-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.calendar-line-with-action > .calendar-line {
+  flex: 1;
+  min-width: 0;
+}
+
+.calendar-line-with-action > button:not(.calendar-line) {
+  flex-shrink: 0;
+}
+
+.calendar-group-toggle .calendar-tag {
+  white-space: nowrap;
+}
+
+/* Who approved a conflict, when and why, under its row, in grey, and the form that approves one. */
+.calendar-approval {
+  margin: 0 0 0.5rem;
+  padding-inline: 0.25rem;
+  color: #666;
+  overflow-wrap: anywhere;
+}
+
+.admin .calendar-approval-form {
+  max-width: 480px;
+  margin: 0.25rem 0 0.75rem;
+  padding-inline: 0.25rem;
 }
 
 /* The rows of "À régler" and of the list. */
@@ -508,8 +563,14 @@
 }
 
 .calendar-conflict-line,
+.calendar-approved-line,
 .calendar-unprotected-line {
   display: block;
+}
+
+/* An approved conflict, which doesn't need settling, in grey. */
+.calendar-approved-line {
+  color: #666;
 }
 
 /* The list: each month, under its name, then its rows. */
@@ -639,6 +700,20 @@
   .admin .calendar-line {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.5rem;
+  }
+
+  /* A conflict's button of its own goes under its row, at its end, so that the row keeps its width. */
+  .calendar-line-with-action {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .calendar-line-with-action > .calendar-line {
+    flex-basis: 100%;
+  }
+
+  .calendar-line-with-action > button:not(.calendar-line) {
+    margin: 0 0 0.5rem auto;
   }
 
   /* What a row of the list is goes under its day, its kind and its times, which take all of the row's width, so that

@@ -110,8 +110,9 @@ export const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.
 // docs/design/server/calendar.md), and those of a year back.
 export const YEAR_DAYS = 365
 
-// A year back at `now`, which the calendars that calendar apps subscribe to keep what ends after: 00:00 on the day 365
-// days before today, in Québec (see "A year back" in docs/design/server/README.md).
+// A year back at `now`: 00:00 on the day 365 days before today, in Québec (see "A year back" in
+// docs/design/server/README.md). What's kept from a year back is what ends after it, e.g. by the calendars that calendar
+// apps subscribe to, by reads of calendar feeds, and by conflicts' approvals.
 export const yearBack = (now: Date) => dayStart(addDays(quebecDay(now), -YEAR_DAYS))
 
 // An instant, as responses give it: an ISO 8601 string, which is written in Québec time (see `inQuebecTime`) whatever the
@@ -142,7 +143,7 @@ export const Day = dayWith('Invalid date')
 // The days that query parameters take, e.g. the calendar's `from` and `to`: those of the years 2000 to 2999, like the
 // instants that requests send (see `EARLIEST_INSTANT` and `LATEST_INSTANT`).
 const FIRST_DAY = '2000-01-01'
-const LAST_DAY = '2999-12-31'
+export const LAST_DAY = '2999-12-31'
 
 // The query parameter `name`, a day, "YYYY-MM-DD", from `FIRST_DAY` to `LAST_DAY`. Its error is a whole sentence, for
 // routes that send their schemas' messages as they are (see `firstIssue`).

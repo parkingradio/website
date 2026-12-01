@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { STATUSES } from '../sessions/fields.js'
 import type { Status } from '../sessions/fields.js'
-import { conflicts } from './conflicts.js'
+import { CONFLICT_ID, conflictId, conflicts } from './conflicts.js'
 import type { CalendarSession, Thing, UnavailabilityThing } from './conflicts.js'
 
 // The calendar's conflicts (see "Conflicts" in docs/design/server/calendar.md).
@@ -195,5 +195,35 @@ describe('conflicts', () => {
         { numRuns: 2000 },
       )
     })
+  })
+})
+
+describe('conflictId', () => {
+  const sessionThing = (id: string, start: number, end: number, status: Status = 'planned', title = `Session ${id}`) => ({ kind: 'session' as const, id, title, start: at(start), end: at(end), status })
+  const id = (session: ReturnType<typeof sessionThing>, unavailability: UnavailabilityThing) => conflictId({ things: [unavailability, session] })
+  const base = id(sessionThing('a', 1, 3), stay(0, 5))
+
+  it('is made from the session and the unavailability, in either order, and has 32 hexadecimal digits', () => {
+    expect(base).toMatch(CONFLICT_ID)
+    expect(conflictId({ things: [sessionThing('a', 1, 3), stay(0, 5)] })).toBe(base)
+  })
+
+  it("stays the same whatever the session's title or status, and for unavailabilities that are the same", () => {
+    expect(id(sessionThing('a', 1, 3, 'done', 'Autre titre'), stay(0, 5))).toBe(base)
+    expect(id(sessionThing('a', 1, 3), { ...stay(0, 5) })).toBe(base)
+  })
+
+  it('changes with the session, the times of either thing, the feed, whole days, or the title', () => {
+    const others = [
+      id(sessionThing('b', 1, 3), stay(0, 5)),
+      id(sessionThing('a', 2, 3), stay(0, 5)),
+      id(sessionThing('a', 1, 4), stay(0, 5)),
+      id(sessionThing('a', 1, 3), stay(0.5, 5)),
+      id(sessionThing('a', 1, 3), stay(0, 4)),
+      id(sessionThing('a', 1, 3), stay(0, 5, 'team')),
+      id(sessionThing('a', 1, 3), { ...stay(0, 5), wholeDay: true }),
+      id(sessionThing('a', 1, 3), { ...stay(0, 5), title: 'Booking' }),
+    ]
+    expect(new Set([base, ...others]).size).toBe(others.length + 1)
   })
 })

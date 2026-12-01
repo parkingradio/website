@@ -16,6 +16,8 @@ import type { CalendarFeedsStore } from './calendar/feeds.js'
 import type { CalendarReads } from './calendar/reads.js'
 import { adminCalendarRoutes } from './calendar/calendar-routes.js'
 import { calendarFeedsRoutes } from './calendar/feeds-routes.js'
+import type { ConflictApprovalsStore } from './calendar/approvals.js'
+import { conflictsRoutes } from './calendar/conflicts-routes.js'
 import type { DiscordCredentialsStore } from './chat/credentials.js'
 import type { Discord } from './chat/discord.js'
 import { chatRoutes } from './chat/routes.js'
@@ -87,6 +89,8 @@ export type Dependencies = {
   calendarFeeds: CalendarFeedsStore
   // What was read from the calendar feeds.
   calendarReads: CalendarReads
+  // The approvals of the calendar's conflicts.
+  conflictApprovals: ConflictApprovalsStore
   // The tokens of admins' calendars, and their sessions.
   adminCalendars: AdminCalendarsStore
   // Discord, or its stand-in (see chat/stand-in.ts).
@@ -127,6 +131,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(calendarRoutes, { store: deps.events, siteOrigin: deps.siteOrigin })
   await app.register(calendarFeedsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads })
   await app.register(adminCalendarRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions })
+  await app.register(conflictsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions, approvals: deps.conflictApprovals })
   await app.register(adminCalendarsRoutes, {
     store: deps.adminCalendars,
     feeds: deps.calendarFeeds,

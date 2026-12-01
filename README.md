@@ -81,7 +81,9 @@ collectives that aren't there, by their email, or by their name for those withou
 collective again, delete them first. It only seeds the sessions while there are none, so to seed them again, delete them
 all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud" below), it
 also gives the sets their tracks, entering the stand-in's credentials if none are entered, and fills the radio's
-rotation of sets.
+rotation of sets. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the stand-in's,
+with unavailabilities during some of the upcoming sessions, and approves one of their conflicts, along with the
+sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,
@@ -107,6 +109,15 @@ Commune's sets out of the rotation, since their tracks and videos are made up. N
 it there, e.g. with a local Vite config that extends `client/vite.config.ts` with `server.host` and `server.https`, the
 page has to be on HTTPS, under a hostname such as the computer's `.local` name, since YouTube refuses to play for a page
 at an IP address.
+
+### Calendar feeds
+
+`CALENDAR_STAND_IN`, which `.env.example` sets, has the server use a stand-in for calendars: the links of calendar feeds
+on `calendar.stand-in.invalid` give the events they name, without being read, e.g.
+`https://calendar.stand-in.invalid/demo.ics?event=2026-12-01T21:00/2026-12-02T11:00/Airbnb&event=2026-12-05/2026-12-07/Fermé`,
+an unavailability from 21:00 to 11:00 the next day, then whole days from the 5th to the 6th, in Québec time (see
+`server/src/calendar/stand-in-feeds.ts`). Other links are still read as usual. The seed adds such a feed, and the
+integration tests use it too. It must never be set in a deployment.
 
 ### YouTube
 

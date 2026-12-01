@@ -87,8 +87,8 @@ one is a `VEVENT` with:
 The unavailabilities, as the server has them from the last reads of the `unavailabilities` calendar feeds (see
 [Reading the feeds, in Calendar](calendar.md#reading-the-feeds)): a feed whose last read failed still gives what it read
 before, as [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does, and nothing when no read of it
-succeeded. It has those that end after a year back (see [A year back, in Conventions](README.md#conventions)), among
-what reads keep, from a year before them to two years after them (see [Events, in Calendar](calendar.md#events)).
+succeeded. It has those that end after a year back (see [A year back, in Conventions](README.md#conventions)), as far
+ahead as reads keep them (see [Events, in Calendar](calendar.md#events)).
 
 Until every `unavailabilities` feed has been read with the link it has, since the server started, whether that read
 succeeded or failed, it fails with 503, rather than give a calendar without the unavailabilities of the feeds that

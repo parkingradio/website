@@ -133,7 +133,7 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
 }
 
 // What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, framed
-// when the thing is in a conflict, then a circle when it has available time. Screen readers leave them out, since the
+// when the thing is in a conflict that needs settling, then a circle when it has available time. Screen readers leave them out, since the
 // words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
@@ -167,7 +167,7 @@ function DayCell({ id, entries }: { id: string; entries: CalendarDay }) {
 }
 
 // A thing, in a day of the month: its part of the day, and what it is, after its kind for screen readers, and "conflit"
-// when one of its conflicts is on that day.
+// when one of its conflicts that need settling is on that day.
 function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThing: DayThing }) {
   const classes = [`calendar-${thing.kind}`, thing.kind === 'session' && `admin-status-${thing.status}`, conflicts.length > 0 && 'calendar-conflict', toDayEnd && 'calendar-to-day-end']
   // A session's performers, which screen readers read after ", avec", or an unavailability's calendar, after its title.

@@ -88,3 +88,16 @@ describe('forCalendar', () => {
     expect(others[0]).not.toHaveProperty('sets')
   })
 })
+
+describe('counted', () => {
+  it("gives the sessions with a start that aren't cancelled and take some of the window, without their sets", async () => {
+    await addSet(await add('in the window', 102, 1, 'done'), 'Artist')
+    await add('across its end', 199, 2)
+    await add('cancelled in the window', 104, 1, 'cancelled')
+    await add('ends at its start', 98, 2)
+    await add('without a start', null, 1)
+    const counted = await sessionsStore(database.db).counted({ from: at(100), to: at(200) })
+    expect(counted.map(({ name }) => name)).toEqual(['across its end', 'in the window'])
+    expect(counted[0]).not.toHaveProperty('sets')
+  })
+})

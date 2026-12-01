@@ -18,8 +18,8 @@ const chosenDay = (page: Page, day: string) => page.getByRole('region', { name: 
 // An instant, at a time of a day in Québec.
 const at = (day: string, time: string) => quebecInstant(day, time)!.toISOString()
 
-// Three days from today in Québec, in the 365 days that conflicts are found in, or four, so that the next day is in its
-// month too.
+// Three days from today in Québec, in the year ahead, whose conflicts the page reads, or four, so that the next day is in
+// its month too.
 function soon(): string {
   const third = addDays(quebecDayAndTime(new Date()).day, 3)
   return addDays(third, 1).slice(0, 7) === third.slice(0, 7) ? third : addDays(third, 1)
@@ -51,8 +51,8 @@ function ownCalendar(unique: string, day: string) {
     sessions: [session],
     // By start, then end, each one's things in the order of things: by start.
     conflicts: [
-      { start: session.start!, end: session.end!, things: [{ kind: 'unavailability', ...repair }, sessionThing] },
-      { start: stay.start, end: session.end!, things: [sessionThing, { kind: 'unavailability', ...stay }] },
+      { id: `repair-${unique}`, start: session.start!, end: session.end!, things: [{ kind: 'unavailability', ...repair }, sessionThing], approval: null },
+      { id: `stay-${unique}`, start: stay.start, end: session.end!, things: [sessionThing, { kind: 'unavailability', ...stay }], approval: null },
     ],
   }
   return { extra, team, stays, title: session.title }
@@ -226,7 +226,9 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   // A row for each, by the things' names alone, which shows its day, chosen.
   await expect(issues.getByRole('listitem').filter({ hasText: unique })).toHaveCount(2)
   await expect(issues.getByRole('listitem').filter({ hasText: unique }).last()).toContainText(`${title} et ${stays}`)
-  const row = issues.getByRole('listitem').first().getByRole('button')
+  // Then a button of its own, which approves it.
+  const row = issues.getByRole('listitem').first().getByRole('button').first()
+  await expect(issues.getByRole('listitem').first().getByRole('button').last()).toHaveText('approuver')
   await expect(row).toContainText(`RÉPARATION ${unique} et ${title}`)
   await expect(row).not.toContainText(team)
   await row.click()
@@ -238,6 +240,57 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await expect(calendar).toHaveAttribute('href', '/admin/calendrier?issues=open')
   await calendar.click()
   await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page }, testInfo) => {
+  const { unique } = own(testInfo)
+  const day = soon()
+  const { extra, stays, title } = ownCalendar(unique, day)
+  await withCalendar(page, extra)
+  // Approving a conflict, or un-approving it, changes the test's own, which `withCalendar` gives, as the server would.
+  await page.route(
+    (url) => /^\/api\/admin\/calendar\/conflicts\/[^/]+\/approval$/.test(url.pathname),
+    async (route) => {
+      const request = route.request()
+      const id = decodeURIComponent(new URL(request.url()).pathname.split('/')[5])
+      const conflict = extra.conflicts.find((each) => each.id === id)
+      if (!conflict) return route.fulfill({ status: 404, json: { ok: false, error: 'No such conflict' } })
+      conflict.approval =
+        request.method() === 'PUT' ? { reason: (request.postDataJSON() as { reason: string }).reason.trim(), approvedBy: 'admin@example.com', approvedAt: new Date().toISOString() } : null
+      await route.fulfill({ json: { ok: true, conflict } })
+    },
+  )
+  await logIn(page, { at: `/admin/calendrier?day=${day}&issues=open` })
+
+  const issues = page.getByRole('region', { name: 'À régler' })
+  const header = issues.getByRole('button', { name: /^À régler/ })
+  await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
+  // The stay's, whose row ends with its name.
+  const approve = issues.getByRole('button', { name: new RegExp(`^approuver le conflit .* et ${stays}$`) })
+  await approve.click()
+  const reason = issues.getByRole('textbox', { name: 'Raison' })
+  await expect(reason).toBeFocused()
+  await reason.fill('  Le DJ est le locataire du Airbnb ')
+  await reason.press('Enter')
+
+  await expect(header).toHaveAccessibleName(/^À régler 1 conflit .*1 approuvé$/)
+  await expect(reason).toBeHidden()
+  // Only the repair's conflict is marked, in the month and in the menu, while the chosen day says why the stay's is approved.
+  const stayInMonth = dayCell(page, day).locator('.calendar-unavailability').filter({ hasText: stays })
+  await expect(stayInMonth).not.toHaveClass(/calendar-conflict/)
+  await expect(stayInMonth).not.toContainText('conflit')
+  await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 1 conflit' })).toBeVisible()
+  await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: /^indisponible/ }).filter({ hasText: stays })).toContainText(
+    `conflit approuvé avec la session ${title} : Le DJ est le locataire du Airbnb`,
+  )
+
+  // Among the approved conflicts, folded until they're unfolded, from which it's un-approved.
+  await issues.getByRole('button', { name: 'conflits approuvés chevauchements attendus' }).click()
+  await expect(issues.getByRole('listitem').filter({ hasText: 'approuvé par' })).toContainText('approuvé par admin@example.com le')
+  await issues.getByRole('button', { name: new RegExp(`^désapprouver le conflit .* et ${stays}$`) }).click()
+  await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
+  await expect(approve).toBeFocused()
+  await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })).toBeVisible()
 })
 
 // A session of a test's own, planned, from `start` to `end`, which the tests fake, as the server would refuse one where

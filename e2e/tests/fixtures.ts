@@ -267,13 +267,15 @@ export type CalendarExtra = {
 }
 
 // Has the page see the studio's calendar (GET /api/admin/calendar) with `extra` added to what the server answers, as if
-// it had read them from feeds, which the server under test has none of: it only reads https links, and couldn't reach a
-// feed of the tests' own. It also adds sessions, which the server would refuse where another test's are. Like the
-// server, it gives only the sessions, unavailabilities and stretches of available time that take some of the days asked
-// for, in its order, by start, then end, but every conflict and session outside protected time, whatever the days.
-// `extra` has to follow the server's other rules (see docs/design/server/calendar.md), e.g. the conflicts' order, since
-// they're added after the server's, which has none, and the sessions outside protected time's and the available time's,
-// which the server, without a holds feed, has none of either.
+// it had read them from feeds, which the server under test has none of: it can't reach a feed of the tests' own, and
+// the feeds of the stand-in for calendars would be every test's. It also adds sessions, which the server would refuse
+// where another test's are. Like the server, it gives only the sessions, unavailabilities and stretches of available time
+// that take some of the days asked for, in its order, by start, then end, but every session outside protected time,
+// whatever the days. The conflicts (GET /api/admin/calendar/conflicts) are `extra`'s alone, in place of the server's,
+// whatever the days, those that are approved or not when that's asked for, so that the tests count their own: they're
+// read whenever they're asked for, so that a test can change them, e.g. to approve one. `extra` has to follow the
+// server's other rules (see docs/design/server/calendar.md), e.g. the conflicts' order, and the sessions outside
+// protected time's and the available time's, which the server, without a holds feed, has none of.
 export async function withCalendar(page: Page, extra: CalendarExtra) {
   await page.route(
     (url) => url.pathname === '/api/admin/calendar',
@@ -293,10 +295,18 @@ export async function withCalendar(page: Page, extra: CalendarExtra) {
           sessions: [...calendar.sessions, ...(extra.sessions ?? []).filter(within)].sort(byTime),
           unavailabilities: [...calendar.unavailabilities, ...extra.unavailabilities.filter(within)].sort(byTime),
           availability: [...calendar.availability, ...(extra.availability ?? []).filter(within)].sort(byTime),
-          conflicts: [...calendar.conflicts, ...extra.conflicts],
           unprotectedSessions: [...calendar.unprotectedSessions, ...(extra.unprotectedSessions ?? [])],
         },
       })
+    },
+  )
+  await page.route(
+    (url) => url.pathname === '/api/admin/calendar/conflicts',
+    async (route) => {
+      const answered = await (await route.fetch()).json()
+      const approved = new URL(route.request().url()).searchParams.get('approved')
+      const conflicts = extra.conflicts.filter(({ approval }) => approved === null || (approval !== null) === (approved === 'true'))
+      await route.fulfill({ json: { ...answered, feeds: [...answered.feeds, ...extra.feeds], total: conflicts.length, conflicts } })
     },
   )
 }

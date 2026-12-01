@@ -179,8 +179,7 @@ function descriptionOf(route: ToolRoute, name: string): string {
   if (route.method === 'PATCH') sentences.push("What it isn't given stays as it is, and a list or an object it's given replaces the whole one.")
   if (route.schema.multipart) sentences.push(`Tools can't send a ${multipartParts(route.schema.multipart).file}.`)
   const hidden = hiddenBy(route)
-  // Not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`.
-  if ((route.schema.response as Record<number, unknown> | undefined)?.[200] !== Ok) sentences.push(...hidden.map(({ said }) => said))
+  sentences.push(...hidden.filter((each) => mayGive(route, each)).map(({ said }) => said))
   if (hidden.includes(CONTACT_DETAILS) && route.method === 'PATCH') sentences.push('Given as null or "", the email or phone is removed.')
   return sentences.join(' ')
 }
@@ -198,6 +197,17 @@ const FEED_LINKS: Hidden = { path: /^\/api\/admin\/calendar(\/|$)/, fields: ['li
 export const HIDDEN = [CONTACT_DETAILS, FEED_LINKS]
 
 const hiddenBy = (route: Pick<ToolRoute, 'url'>) => HIDDEN.filter(({ path }) => path.test(route.url))
+
+// Whether what the tool of `route` gives when it succeeds could have `hidden`'s fields, which its description then says
+// it never gives: not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`, nor for those whose response
+// doesn't have the schema the fields are of, e.g. `update_calendar_conflict_approval`, which gives no feeds.
+function mayGive(route: ToolRoute, { of }: Hidden): boolean {
+  const response = (route.schema.response as Record<number, z.ZodType> | undefined)?.[200]
+  if (response === Ok) return false
+  if (!of || !response) return true
+  const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
+  return json.$defs !== undefined && of in json.$defs
+}
 
 // The fields that the tool of `route` never gives.
 export function hiddenFields(route: Pick<ToolRoute, 'url'>): string[] {

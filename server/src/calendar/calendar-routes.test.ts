@@ -4,12 +4,11 @@ import fastifyCookie from '@fastify/cookie'
 import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
 import { addDays } from '../api/formats.js'
 import { useZodSchemas } from '../api/schemas.js'
-import type { Status } from '../sessions/fields.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { adminCalendarRoutes } from './calendar-routes.js'
-import type { CalendarFeedsStore, StoredFeed } from './feeds.js'
-import type { FeedKind } from './fields.js'
-import type { CalendarReads, FeedRead } from './reads.js'
+import type { StoredFeed } from './feeds.js'
+import type { FeedRead } from './reads.js'
+import { BLOCKED, FEEDS, HOLDS_FEEDS, LOFT, STAYS, TEAM, UNREAD, event, fakeFeeds, overlaps, session } from './test-calendar.js'
 
 // The studio's calendar (see "The calendar" in docs/design/server/calendar.md), with fake stores and reads.
 
@@ -17,84 +16,14 @@ const URL = '/api/admin/calendar'
 // Monday, November 23, 2026, at noon in Québec.
 const NOW = new Date('2026-11-23T17:00:00Z')
 
-const TEAM = '6f1c3c8e-1b7a-4c1e-9d3f-2a1b0c9d8e7f'
-const STAYS = '0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d'
-const UNREAD = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
-const LOFT = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
-const BLOCKED = '3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
-
-const feed = (id: string, name: string, link: string, createdAt: string, kind: FeedKind = 'unavailabilities'): StoredFeed => ({
-  id,
-  name,
-  kind,
-  link,
-  createdBy: 'someone@example.com',
-  createdAt: new Date(createdAt),
-  updatedBy: null,
-  updatedAt: null,
-})
-// The guests' stays, titled by the platform they were booked on.
-const FEEDS: StoredFeed[] = [
-  feed(TEAM, "Calendrier de l'équipe", 'https://example.com/team.ics', '2026-11-01T12:00:00Z'),
-  feed(STAYS, 'Séjours', 'https://example.com/stays.ics', '2026-11-02T12:00:00Z'),
-  feed(UNREAD, 'Autre', 'https://example.com/other.ics', '2026-11-03T12:00:00Z'),
-]
-// The time the loft's calendar keeps for sessions, from two feeds.
-const HOLDS_FEEDS: StoredFeed[] = [
-  feed(LOFT, 'Loft', 'https://example.com/loft.ics', '2026-11-04T12:00:00Z', 'holds'),
-  feed(BLOCKED, 'Bloqué', 'https://example.com/blocked.ics', '2026-11-05T12:00:00Z', 'holds'),
-]
 let listed: StoredFeed[]
-const feeds = { list: vi.fn(async () => listed), withLink: vi.fn(), get: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() } satisfies CalendarFeedsStore
-
-const event = (start: string, end: string, title: string, wholeDay = false) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
-
 let kept: Map<string, FeedRead>
-const reads: CalendarReads = {
-  of: vi.fn(({ id }: { id: string }) => kept.get(id)),
-  read: vi.fn(),
-  added: vi.fn(),
-  changed: vi.fn(),
-  removed: vi.fn(),
-  refresh: vi.fn(),
-  start: vi.fn(),
-  stop: vi.fn(),
-  stopped: async () => {},
-}
-
-// A session, as the store keeps it.
-function session(id: string, startAt: string | null, durationMinutes: number, status: Status = 'planned', createdAt = '2026-10-01T12:00:00Z'): StoredSession {
-  return {
-    id,
-    createdAt: new Date(createdAt),
-    createdBy: 'admin@example.com',
-    startAt: startAt === null ? null : new Date(startAt),
-    durationMinutes,
-    type: 'guest-mixes',
-    name: '',
-    takeoverId: null,
-    applicationId: null,
-    raEventId: null,
-    description: '',
-    flyerKey: null,
-    flyerType: null,
-    updatedBy: null,
-    updatedAt: null,
-    status,
-    statusUpdatedBy: null,
-    statusUpdatedAt: null,
-    announced: false,
-    announcedUpdatedBy: null,
-    announcedUpdatedAt: null,
-    takeover: null,
-    application: null,
-    sets: [],
-  }
-}
+const { feeds, reads } = fakeFeeds(
+  () => listed,
+  () => kept,
+)
 
 let rows: StoredSession[]
-const overlaps = (row: StoredSession, { from, to }: { from: Date; to: Date }) =>
-  row.startAt !== null && row.startAt < to && row.startAt.getTime() + row.durationMinutes * 60_000 > from.getTime()
 // As the store has it, in any order, since the route orders them (see calendar.db.test.ts).
 const forCalendar = vi.fn<SessionsStore['forCalendar']>(async (range, window) => ({
   given: rows.filter((row) => overlaps(row, range) || (row.status !== 'cancelled' && row.startAt === null)),
@@ -133,7 +62,7 @@ describe('GET /api/admin/calendar', () => {
     delete process.env.JWT_SECRET
   })
 
-  it('gives the sessions and the unavailabilities of the days, the feeds, and what needs settling', async () => {
+  it('gives the sessions and the unavailabilities of the days, the feeds, and what needs settling but conflicts', async () => {
     rows = [
       // Started the day before, and still going on at 00:00 on the first day, which takes the day of 25 hours.
       session('overnight', '2026-11-01T03:00:00Z', 180),
@@ -146,7 +75,7 @@ describe('GET /api/admin/calendar', () => {
       session('undated-old', null, 60, 'planned', '2026-09-01T12:00:00Z'),
       session('undated-new', null, 60, 'planned', '2026-10-01T12:00:00Z'),
       session('undated-cancelled', null, 60, 'cancelled'),
-      // In the next 365 days, overlapping a whole-day unavailability.
+      // In the next 365 days, overlapping a whole-day unavailability, a conflict, which the calendar doesn't give.
       session('upcoming', '2026-12-10T00:00:00Z', 120),
     ]
     kept.set(TEAM, {
@@ -195,29 +124,19 @@ describe('GET /api/admin/calendar', () => {
       { feedId: TEAM, start: '2026-11-09T20:00:00-05:00', end: '2026-11-09T22:00:00-05:00', wholeDay: false, title: 'Réparation' },
       { feedId: STAYS, start: '2026-11-20T16:00:00-05:00', end: '2026-11-22T11:00:00-05:00', wholeDay: false, title: 'Airbnb' },
     ])
-    // Only those of the next 365 days: not the done session's, which is before today.
-    expect(body.conflicts).toEqual([
-      {
-        start: '2026-12-09T19:00:00-05:00',
-        end: '2026-12-09T21:00:00-05:00',
-        things: [
-          { kind: 'unavailability', feedId: TEAM, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Anniversaire' },
-          { kind: 'session', id: 'upcoming', title: 'GUEST MIXES', start: '2026-12-09T19:00:00-05:00', end: '2026-12-09T21:00:00-05:00', status: 'planned' },
-        ],
-      },
-    ])
+    expect(body).not.toHaveProperty('conflicts')
     expect(body.undatedSessions.map(({ id }: { id: string }) => id)).toEqual(['undated-new', 'undated-old'])
     // Without a `holds` feed, there's no available time, and nothing is known to be outside protected time.
     expect(body.availability).toEqual([])
     expect(body.unprotectedSessions).toEqual([])
 
-    // Whatever the days asked for, the conflicts and the sessions without a date are the same.
+    // Whatever the days asked for, the sessions without a date are the same.
     const other = (await calendar(app, 'from=2030-01-01&to=2030-01-01')).json()
-    expect(other).toMatchObject({ today: '2026-11-23', sessions: [], unavailabilities: [], conflicts: body.conflicts, undatedSessions: body.undatedSessions })
+    expect(other).toMatchObject({ today: '2026-11-23', sessions: [], unavailabilities: [], undatedSessions: body.undatedSessions })
     expect(reads.of).toHaveBeenCalledTimes(2 * FEEDS.length)
   })
 
-  it("doesn't give the holds of the `holds` feeds, nor their titles, which are neither unavailabilities nor in conflicts, but protect time", async () => {
+  it("doesn't give the holds of the `holds` feeds, nor their titles, which aren't unavailabilities, but protect time", async () => {
     listed = [...FEEDS, ...HOLDS_FEEDS]
     rows = [
       session('in-hold', '2026-11-28T01:00:00Z', 120),
@@ -254,8 +173,6 @@ describe('GET /api/admin/calendar', () => {
       { start: '2026-11-28T15:00:00-05:00', end: '2026-11-30T00:00:00-05:00' },
     ])
     expect(body.unavailabilities.map(({ feedId }: { feedId: string }) => feedId)).toEqual([TEAM])
-    // Only the session and the repair conflict: holds overlap them, and each other, without conflicting.
-    expect(body.conflicts.map(({ things }: { things: { kind: string }[] }) => things.map(({ kind }) => kind))).toEqual([['unavailability', 'session']])
     // What the feed whose last read failed read before still protects sessions.
     expect(body.unprotectedSessions).toEqual([])
     expect(JSON.stringify(body)).not.toContain('Nuit bloquée')
@@ -380,7 +297,7 @@ describe('GET /api/admin/calendar', () => {
     kept.set(LOFT, { events: [event('2026-12-09T05:00:00Z', '2026-12-10T05:00:00Z', 'Gardé', true)], readAt: NOW, error: null })
     listed = [HOLDS_FEEDS[0]]
     const asHolds = (await calendar(await buildApp(), 'from=2026-12-09&to=2026-12-09')).json()
-    expect(asHolds).toMatchObject({ unavailabilities: [], conflicts: [], unprotectedSessions: [] })
+    expect(asHolds).toMatchObject({ unavailabilities: [], unprotectedSessions: [] })
     expect(asHolds.availability).toEqual([
       { start: '2026-12-09T00:00:00-05:00', end: '2026-12-09T19:00:00-05:00' },
       { start: '2026-12-09T21:00:00-05:00', end: '2026-12-10T00:00:00-05:00' },
@@ -389,7 +306,6 @@ describe('GET /api/admin/calendar', () => {
     const asUnavailabilities = (await calendar(await buildApp(), 'from=2026-12-09&to=2026-12-09')).json()
     expect(asUnavailabilities).toMatchObject({ availability: [], unprotectedSessions: [] })
     expect(asUnavailabilities.unavailabilities).toEqual([{ feedId: LOFT, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Gardé' }])
-    expect(asUnavailabilities.conflicts).toHaveLength(1)
   })
 
   it('gives the sessions by start', async () => {
@@ -404,19 +320,14 @@ describe('GET /api/admin/calendar', () => {
     expect(body.sessions.map(({ id }: { id: string }) => id)).toEqual(['z', 'c', 'a', 'b'])
     const stay = { feedId: STAYS, start: '2026-11-23T00:00:00-05:00', end: '2026-11-24T00:00:00-05:00', wholeDay: true, title: '' }
     expect(body.unavailabilities).toEqual([stay])
-    expect(body.conflicts.map(({ things }: { things: { kind: string; id?: string }[] }) => things.map(({ kind, id }) => id ?? kind))).toEqual([['unavailability', 'z'], ['unavailability', 'a']])
-    expect(body.conflicts[0].things[0]).toEqual({ kind: 'unavailability', ...stay })
   })
 
-  it('counts the conflicts from today in Québec, from 00:00', async () => {
+  it('counts the year ahead from today in Québec, from 00:00', async () => {
     // 23:30 on November 23 in Québec, which is already the 24th in UTC.
     vi.setSystemTime(new Date('2026-11-24T04:30:00Z'))
-    rows = [session('this-morning', '2026-11-23T14:00:00Z', 60), session('yesterday', '2026-11-22T14:00:00Z', 60)]
-    kept.set(TEAM, { events: [event('2026-11-22T05:00:00Z', '2026-11-24T05:00:00Z', 'Fermé', true)], readAt: NOW, error: null })
     const body = (await calendar(await buildApp(), 'from=2026-11-23&to=2026-11-23')).json()
     expect(body.today).toBe('2026-11-23')
     expect(forCalendar.mock.calls[0][1]).toEqual({ from: new Date('2026-11-23T05:00:00Z'), to: new Date('2027-11-23T05:00:00Z') })
-    expect(body.conflicts.map(({ things }: { things: { id?: string }[] }) => things[1].id)).toEqual(['this-morning'])
   })
 
   it('refuses days that are missing, given twice, or not days from 2000 to 2999, and more than 400 days', async () => {

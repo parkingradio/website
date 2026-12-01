@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { digest } from '../core/digest.js'
 import { addDays, inQuebecTime, quebecDay } from '../api/formats.js'
 import type { StoredFeed } from '../calendar/feeds.js'
 import type { FeedRead } from '../calendar/reads.js'
@@ -85,10 +85,7 @@ export function unavailabilitiesCalendar(feeds: FeedWithRead[], { siteOrigin, en
 
   const unavailabilities = feeds.flatMap(({ feed, read }) =>
     read.events.map(({ start, end, wholeDay, title }) => {
-      const made = createHash('sha256')
-        .update(JSON.stringify([feed.id, start.toISOString(), end.toISOString(), wholeDay, title]))
-        .digest('hex')
-        .slice(0, 32)
+      const made = digest([feed.id, start.toISOString(), end.toISOString(), wholeDay, title])
       const count = (seen.get(made) ?? 0) + 1
       seen.set(made, count)
       return [

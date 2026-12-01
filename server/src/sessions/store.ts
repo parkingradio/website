@@ -152,6 +152,9 @@ export type SessionsStore = {
   // `range.to`, whatever their status, and those without a start that aren't cancelled, and, without their sets, the
   // others that count toward its conflicts, those with a start that aren't cancelled and take some of `window`.
   forCalendar(range: { from: Date; to: Date }, window: { from: Date; to: Date }): Promise<{ given: StoredSession[]; others: SessionWithoutSets[] }>
+  // The sessions that count toward the calendar's conflicts and take some of `window`, those with a start that aren't
+  // cancelled, without their sets, in the order of `list`.
+  counted(window: { from: Date; to: Date }): Promise<SessionWithoutSets[]>
   get(id: string): Promise<StoredSession | null>
   // Adds a session, as "planned", and `sets` to it, in order, as `addSet` would add each one, all of them or none.
   // Throws a NoSuchReference, a BrokenFields or a Conflict, with the `setIndex` of the set it's about, if it's about
@@ -243,6 +246,12 @@ async function setsOf(db: Queryable, sessionIds: string[]): Promise<Map<string, 
   }
   return found
 }
+
+// Whether a session has a start, and takes some of the time from `from` to `to`.
+const takesSomeOf = ({ from, to }: { from: Date; to: Date }) =>
+  sql`(${sessions.startAt} is not null and session_period(${sessions.startAt}, ${sessions.durationMinutes}) && tstzrange(${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz))`
+
+const notCancelled = ne(sessions.status, 'cancelled')
 
 // Whether a session with a start has ended at `now`: it's past from its end on, which its period excludes.
 export const hasEnded = (now: Date) => sql`upper(session_period(${sessions.startAt}, ${sessions.durationMinutes})) <= ${now.toISOString()}::timestamptz`
@@ -578,10 +587,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
     },
 
     async forCalendar(range, window) {
-      const takesSomeOf = ({ from, to }: { from: Date; to: Date }) =>
-        sql`(${sessions.startAt} is not null and session_period(${sessions.startAt}, ${sessions.durationMinutes}) && tstzrange(${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz))`
       const inRange = takesSomeOf(range)
-      const notCancelled = ne(sessions.status, 'cancelled')
       // Only those the calendar gives in full have their sets loaded, rather than those of a year of sessions.
       const [given, others] = await Promise.all([
         sessionsWhere(db, or(inRange, and(notCancelled, isNull(sessions.startAt)))),
@@ -589,6 +595,8 @@ export function sessionsStore(db: Queryable): SessionsStore {
       ])
       return { given, others }
     },
+
+    counted: (window) => sessionRowsWhere(db, and(notCancelled, takesSomeOf(window))),
 
     async get(id) {
       return isUuid(id) ? sessionWithId(db, id) : null

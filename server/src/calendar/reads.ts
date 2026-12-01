@@ -59,8 +59,9 @@ export type CalendarReads = {
 type Options = {
   feeds: CalendarFeedsStore
   log: FastifyBaseLogger
-  // Reads a link, as readLink does, and goes through its text, as parseFeed does, but for tests.
+  // Reads a link, in place of readLink, e.g. the stand-in for calendars (see calendar-stand-in.ts), or for tests.
   readText?: (link: string, signal: AbortSignal) => Promise<string>
+  // Goes through a feed's text, as parseFeed does, but for tests.
   parse?: typeof parseFeed
 }
 

@@ -16,8 +16,10 @@ Unavailabilities and holds can't be changed on the site, or with the tools: only
 they're read from are added, changed and removed on the admin pages, not with the tools, since their links are secrets.
 
 The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
-[available time](#availability), and what needs settling: its conflicts, the sessions outside protected time, and the
-sessions without a date (see [The calendar](#the-calendar)). It doesn't give holds themselves.
+[available time](#availability), and what needs settling: the sessions outside protected time, and the sessions without
+a date (see [The calendar](#the-calendar)). It gives the calendar's [conflicts](#conflicts) on their own: they need
+settling too, unless an admin approved them because they're expected (see [Approving conflicts](#approving-conflicts)).
+It doesn't give holds themselves.
 
 ## Feeds
 
@@ -86,7 +88,8 @@ sessions (see [Protected time](#protected-time)). Beyond RFC 5545:
 - An event or an occurrence that's cancelled (`STATUS:CANCELLED`) is left out. Whether an event says it's busy or free
   (`TRANSP`) doesn't matter: e.g. Google makes whole-day events free unless told otherwise, and they're still
   unavailabilities, or holds.
-- A read keeps the events and the occurrences that take some of the time from a year before it to two years after it.
+- A read keeps the events and the occurrences that take some of the time from a year back at the read (see
+  [A year back, in Conventions](README.md#conventions)) to two years after it.
 - An event that can't be read, e.g. one without a `DTSTART`, is left out, without failing the read, while a calendar
   that isn't valid iCalendar fails it. A read with too many events fails, rather than leave some out without anyone
   knowing.
@@ -103,7 +106,7 @@ e.g. a month, with:
 - the unavailabilities that take some of it, by start, then end,
 - the stretches of [available time](#availability) that take some of it, by start,
 - every feed, with its kind, when it was last read (`readAt`) and why that failed (`error`),
-- and, whatever the range, what needs settling: the [conflicts](#conflicts) and the
+- and, whatever the range, what needs settling besides the [conflicts](#conflicts), which are given on their own: the
   [sessions outside protected time](#protected-time) of the year ahead, and the
   [sessions without a date](#sessions-without-a-date).
 
@@ -116,7 +119,8 @@ restarts, gives nothing. What the calendar works out from such a feed, its unava
 and sessions outside protected time, can then be wrong or out of date, so apps should tell the admin. They can have
 every feed read again first when they need the calendar to be up to date, e.g. right after the admin changed an event,
 but not before every calendar they ask for, since that waits for every read. Reads also only keep events from a year
-before them to two years after them (see [Events](#events)), so the calendar of days outside that can lack them.
+back to two years after them (see [Events](#events)), so the calendar, and the conflicts, of days outside that can lack
+them.
 
 An unavailability has `feedId`, the id of its feed, one of the calendar's feeds, whose name is how the unavailability
 is known, its `start` and `end`, whether it takes whole days (`wholeDay`), and its `title` (see [Events](#events)).
@@ -131,16 +135,45 @@ guest's stay, and two sessions can't overlap (see [Rules, in Sessions](sessions.
 sessions without a start, don't count; done ones do. A thing that ends when another starts doesn't overlap it, and a
 whole-day unavailability overlaps whatever is on its days.
 
-The conflicts are those of [the year ahead](#the-calendar): a conflict is one of them when its two things overlap during
-some of it, so one that ended this morning is there until midnight, while two things that only overlapped yesterday
-aren't one, even when one of them is still going on.
+The conflicts are given over a range of days, [the year ahead](#the-calendar) unless others are asked for (see
+[`GET /api/admin/calendar/conflicts`](#get-apiadmincalendarconflicts-admin)): a conflict is in a range when its two
+things overlap during some of it, so one that ended this morning is in the year ahead until midnight, while two things
+that only overlapped yesterday aren't one of its conflicts, even when one of them is still going on. Whatever the range,
+the server only has the conflicts that end after a year back (see [A year back, in Conventions](README.md#conventions)):
+older ones are never given, and can't be approved.
 
 There's one conflict for each session and unavailability that overlap. Conflicts are by start, then end, and each
 has:
 
-- `start` and `end`: the time its two things overlap, all of it, even outside the year ahead,
+- `id`: made from what the conflict is about: its session's id, start and end, and its unavailability's feed, start,
+  end, whether it takes whole days, and title. It stays the same as long as these do, whatever else changes, e.g. the
+  session's title or status. A session that overlaps two unavailabilities that are the same in all of these (see
+  [The calendar](#the-calendar)) has two conflicts with the same id.
+- `start` and `end`: the time its two things overlap, all of it, even outside the days asked for,
 - `things`: a session and an unavailability, by start, then end, each with its `kind`: `"session"`, with the session's
-  `id`, `title`, `start`, `end` and `status`, or `"unavailability"`, with the unavailability's fields.
+  `id`, `title`, `start`, `end` and `status`, or `"unavailability"`, with the unavailability's fields,
+- `approval`: null, or its approval (see [Approving conflicts](#approving-conflicts)), with its `reason`, `approvedBy`,
+  the email of the admin who approved it, and `approvedAt`, when.
+
+### Approving conflicts
+
+Some conflicts are expected, and nothing can be done about them, e.g. a session whose DJ is the guest staying at the
+studio during it. An admin approves such a conflict, with the reason, e.g. « Le DJ est le locataire du Airbnb »: it then
+no longer needs settling. Approving it again replaces its reason, and who approved it and when. Un-approving it makes it
+need settling again.
+
+An approval is about the conflict's id: it applies to every conflict with that id, e.g. both of a session's conflicts
+with two unavailabilities that are the same, and to no other. So when the session's start or end changes, or the
+unavailability's, or its title, the conflict, if there's still one, is another one, which needs settling again: the
+approval no longer applies, until they change back, if they do. It's kept until its conflict ends before a year back,
+even while that conflict isn't there, e.g. while its session is cancelled. Deleting the session, or removing the feed,
+forgets it.
+
+Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved
+ones as needing settling, though they can say which ones are approved, and why, when they're asked. They only approve a
+conflict when the admin says that it's expected, with the reason the admin gives, never just to make it go away. The
+conflicts are given with every feed, with when it was last read and why that failed, so that apps can tell the admin
+when some can be missing (see [The calendar](#the-calendar)).
 
 ## Protected time
 
@@ -203,12 +236,57 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 | `sessions` | list of sessions | The sessions with a start that take some of the days, whatever their status, as [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions-admin) gives them, by start |
 | `unavailabilities` | list of unavailabilities | The unavailabilities that take some of the days, by start, then end |
 | `availability` | list | The stretches of [available time](#availability) that take some of the days, by start, each with its `start` and `end` |
-| `conflicts` | list of conflicts | The conflicts of [the year ahead](#the-calendar), whatever the days asked for |
 | `unprotectedSessions` | list | The [sessions outside protected time](#protected-time), by start, whatever the days asked for, each with its `id`, `title`, `start` and `end` |
 | `undatedSessions` | list of sessions | The sessions without a date, as `GET /api/admin/sessions` gives them, the most recently added first, whatever the days asked for |
 
 Fails with 400 when `from` or `to` is missing, is given more than once, or isn't a day from 2000-01-01 to 2999-12-31,
 when `to` is before `from`, or when there are more than 400 days from `from` to `to`, both included.
+
+## `GET /api/admin/calendar/conflicts` (admin)
+
+The [conflicts](#conflicts) of the days from `from` to `to`, both included, in Québec: those whose two things overlap
+during some of them, among the conflicts that end after a year back. Like those of
+[`GET /api/admin/calendar`](#get-apiadmincalendar-admin), `from` and `to` are days, and `to` is included. Without
+them, it's [the year ahead](#the-calendar).
+
+| Query parameter | |
+|---|---|
+| `from` | The first day, `YYYY-MM-DD`, in Québec, or today when it's left out |
+| `to` | The last day, `YYYY-MM-DD`, in Québec, included, or, when it's left out, the day 364 days after `from`, or 2999-12-31 if that's earlier |
+| `approved` | `true` for only the approved conflicts, or `false` for only those that aren't. Both when it's left out |
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `from`, `to` | string | The first and the last day, `YYYY-MM-DD`, as they were given or worked out |
+| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds-admin) gives them, with when it was last read and why that failed, which says whether conflicts can be missing (see [The calendar](#the-calendar)) |
+| `total` | number | How many conflicts there are |
+| `conflicts` | list of conflicts | By start, then end |
+
+Fails with 400 when `from`, `to` or `approved` is given more than once, when `from` or `to` isn't a day from 2000-01-01
+to 2999-12-31, when `approved` is neither `true` nor `false`, when `to` is before `from`, which is today when it's left
+out, or when there are more than 400 days from `from` to `to`, both included.
+
+## `PUT /api/admin/calendar/conflicts/:id/approval` (admin)
+
+Approves the conflict `id`, one the server has, whatever its days (see [Conflicts](#conflicts)), or replaces its
+approval, as the admin, now (see [Approving conflicts](#approving-conflicts)).
+
+| Request field | Type | |
+|---|---|---|
+| `reason` | string | Why the conflict is expected, trimmed, then between 1 and 500 characters |
+
+Responds `{"ok": true, "conflict": <the conflict, approved>}`, the first of those with that id. Fails with 400 when
+`reason` doesn't follow its rules, and when no conflict the server has has that id, with 404, or with 503 while some
+`unavailabilities` feed hasn't been read with the link it has since the server started, whether that read succeeded or
+failed (see [Reading the feeds](#reading-the-feeds)), since its conflicts aren't known yet.
+
+## `DELETE /api/admin/calendar/conflicts/:id/approval` (admin)
+
+Un-approves the conflict `id`, one the server has, whatever its days (see [Conflicts](#conflicts)), which then needs
+settling again. Responds `{"ok": true, "conflict": <the conflict>}`, the first of those with that id, without an
+approval, even when it had none. Fails with 404 or 503 like
+[`PUT /api/admin/calendar/conflicts/:id/approval`](#put-apiadmincalendarconflictsidapproval-admin).
 
 ## `GET /api/admin/calendar/feeds` (admin)
 

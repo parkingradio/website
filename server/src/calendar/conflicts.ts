@@ -1,10 +1,8 @@
+import { digest } from '../core/digest.js'
 import type { Status } from '../sessions/fields.js'
 
 // The calendar's conflicts: the sessions that overlap unavailabilities (see "Conflicts" in
 // docs/design/server/calendar.md).
-//
-// The calendar gives every conflict of the 365 days whatever the days asked for, so what `get_calendar` gives apps
-// grows with them, e.g. with whole-day reminders in the team's calendar that overlap sessions, even for a single day.
 
 // A session, as the calendar counts it: one without a start, or that's cancelled, doesn't count.
 export type CalendarSession = { id: string; title: string; start: Date | null; end: Date | null; status: Status }
@@ -74,3 +72,18 @@ export function conflicts(sessions: CalendarSession[], unavailabilities: Unavail
     .sort((a, b) => a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime() || a.places[0] - b.places[0] || a.places[1] - b.places[1])
     .map(({ start, end, things }) => ({ start, end, things }))
 }
+
+// A conflict's session, and its unavailability.
+export const sessionOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is SessionThing => thing.kind === 'session')!
+export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is UnavailabilityThing => thing.kind === 'unavailability')!
+
+// A conflict's id, made from what it's about: its session's id, start and end, and its unavailability's feed, start,
+// end, whether it takes whole days, and title. Approvals are kept by it (see approvals.ts).
+export function conflictId(conflict: Pick<Conflict, 'things'>): string {
+  const session = sessionOf(conflict)
+  const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
+  return digest([session.id, session.start.toISOString(), session.end.toISOString(), feedId, start.toISOString(), end.toISOString(), wholeDay, title])
+}
+
+// What conflicts' ids look like (see `conflictId`).
+export const CONFLICT_ID = /^[0-9a-f]{32}$/
