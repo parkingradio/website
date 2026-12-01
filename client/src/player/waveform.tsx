@@ -1,7 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useMemo } from 'react'
 
 const BAR_WIDTH = 2
 const BAR_STEP = 4
+const HEIGHT = 26
+// The shape loops every BARS bars: the strip is at least as wide as the waveform's box ever gets (see `maxWidth`
+// below).
+const BARS = 512
+const STRIP_WIDTH = BARS * BAR_STEP
 // How fast it scrolls while the radio plays, in bars per second.
 const BARS_PER_SECOND = 14
 
@@ -11,9 +16,15 @@ function noise(n: number): number {
   return x - Math.floor(x)
 }
 
-// The height of bar `i`, from 0.12 to 1, for a set whose shape is `seed`: smooth waves, with a little noise.
+// A wave that goes through `periods` whole periods over the strip, so that the shape joins up where it loops.
+function wave(i: number, periods: number, phase: number): number {
+  return Math.sin((2 * Math.PI * periods * i) / BARS + phase)
+}
+
+// The height of bar `i` of the strip, from 0.12 to 1, for a set whose shape is `seed`: smooth waves, with a little
+// noise.
 function barHeight(i: number, seed: number): number {
-  const smooth = 0.55 * Math.sin(i * 0.19 + seed) + 0.3 * Math.sin(i * 0.051 + seed * 1.7) + 0.15 * Math.sin(i * 0.9 + seed * 3.1)
+  const smooth = 0.55 * wave(i, 15, seed) + 0.3 * wave(i, 4, seed * 1.7) + 0.15 * wave(i, 73, seed * 3.1)
   return Math.min(1, Math.max(0.12, 0.5 + 0.35 * smooth + 0.35 * (noise(i + seed * 1000) - 0.5)))
 }
 
@@ -24,58 +35,31 @@ function seedOf(id: string): number {
   return seed + 1
 }
 
+// The bars of a set's strip, twice in a row, as an SVG path, in whole pixels, so that they're crisp while still.
+function stripPath(seed: number): string {
+  let path = ''
+  for (let i = 0; i < 2 * BARS; i++) {
+    const height = Math.round(barHeight(i % BARS, seed) * HEIGHT)
+    path += `M${i * BAR_STEP} ${Math.round((HEIGHT - height) / 2)}h${BAR_WIDTH}v${height}h-${BAR_WIDTH}z`
+  }
+  return path
+}
+
 /**
  * A waveform that isn't drawn from the sound (the audio is on SoundCloud's CDN, out of reach of the page): a shape of
  * its own for each track, which scrolls to the left while `moving`, and stands still, dimmed, otherwise. It doesn't
  * scroll for visitors who asked their system for less motion.
+ *
+ * It's drawn once, and scrolled by a CSS animation of its transform (see player.css), which browsers run off the page's
+ * main thread: in Safari, the embedded YouTube player shares that thread, and a waveform drawn on every frame stutters.
  */
 export function Waveform({ trackId, moving }: { trackId: string; moving: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const shift = useRef(0)
-
-  useEffect(() => {
-    const element = canvas.current!
-    const context = element.getContext('2d')
-    if (!context) return
-    const seed = seedOf(trackId)
-    const still = !moving || matchMedia('(prefers-reduced-motion: reduce)').matches
-    let last = performance.now()
-    let frame = 0
-
-    const draw = (now: number) => {
-      if (!still) shift.current += ((now - last) / 1000) * BARS_PER_SECOND
-      last = now
-      const ratio = devicePixelRatio || 1
-      const width = element.clientWidth
-      const height = element.clientHeight
-      // A hidden waveform (e.g. on phones) is drawn again when its size changes, like a still one.
-      if (width === 0) return
-      if (element.width !== Math.round(width * ratio)) element.width = Math.round(width * ratio)
-      if (element.height !== Math.round(height * ratio)) element.height = Math.round(height * ratio)
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      context.clearRect(0, 0, width, height)
-      context.fillStyle = moving ? '#f9f9f9' : '#555'
-      const first = Math.floor(shift.current)
-      const offset = (shift.current - first) * BAR_STEP
-      for (let k = 0; k * BAR_STEP - offset < width; k++) {
-        const barHeightPx = Math.max(2, Math.round(barHeight(first + k, seed) * height))
-        context.fillRect(Math.round(k * BAR_STEP - offset), Math.round((height - barHeightPx) / 2), BAR_WIDTH, barHeightPx)
-      }
-      // A still waveform only has to be drawn again when its size changes.
-      if (!still) frame = requestAnimationFrame(draw)
-    }
-    frame = requestAnimationFrame(draw)
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame)
-      last = performance.now()
-      frame = requestAnimationFrame(draw)
-    })
-    observer.observe(element)
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-    }
-  }, [trackId, moving])
-
-  return <canvas ref={canvas} className="player-wave" aria-hidden="true" />
+  const path = useMemo(() => stripPath(seedOf(trackId)), [trackId])
+  return (
+    <div className={moving ? 'player-wave moving' : 'player-wave'} style={{ maxWidth: STRIP_WIDTH }} aria-hidden="true">
+      <svg width={2 * STRIP_WIDTH} height={HEIGHT} style={{ animationDuration: `${BARS / BARS_PER_SECOND}s` }}>
+        <path d={path} />
+      </svg>
+    </div>
+  )
 }

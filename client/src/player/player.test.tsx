@@ -175,7 +175,6 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((time: number) => {
     seekedTo = time
   })
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 })
 afterEach(() => {
   // Unmounting stops the player, which pauses the audio element: it has to happen while that's still mocked.
@@ -186,6 +185,7 @@ afterEach(() => {
 
 describe('the player', () => {
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
+  const waveform = () => bar().querySelector('.player-wave')
 
   // Plays the radio until its sound arrives.
   async function playing(id: string) {
@@ -233,16 +233,20 @@ describe('the player', () => {
     renderSite()
     await startRadio()
 
+    // The waveform only scrolls once the sound plays.
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    expect(waveform()).not.toHaveClass('moving')
     fire('loadedmetadata')
     fire('playing')
     expectAMinuteIn(seekedTo)
     expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'true')
+    expect(waveform()).toHaveClass('moving')
 
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
     expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
     expect(screen.getByRole('button', { name: 'en ondes · aurore / brume' })).toHaveAttribute('aria-pressed', 'false')
+    expect(waveform()).not.toHaveClass('moving')
 
     // Playing again half a minute later goes on with it, half a minute further.
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))

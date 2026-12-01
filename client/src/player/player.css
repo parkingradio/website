@@ -105,10 +105,33 @@
   text-transform: lowercase;
 }
 
+/* The waveform's strip, twice in a row, scrolls by half its width while .moving, at the speed set in waveform.tsx,
+   and otherwise stands still, in grey, where it stopped. */
 .player-wave {
   flex: 1 1 3rem;
   min-width: 3rem;
-  height: 26px;
+  overflow: hidden;
+  color: #555;
+}
+
+.player-wave svg {
+  display: block;
+  fill: currentColor;
+  animation: player-wave-scroll linear infinite paused;
+}
+
+.player-wave.moving {
+  color: #f9f9f9;
+}
+
+.player-wave.moving svg {
+  animation-play-state: running;
+}
+
+@keyframes player-wave-scroll {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 .player-meta {
@@ -311,6 +334,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .player.loading .player-play svg,
+  .player-wave svg,
   .player-label .on-air-dot,
   .live-pill[aria-pressed='true'] .on-air-dot {
     animation: none;

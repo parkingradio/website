@@ -63,7 +63,8 @@ The bar is a single row, from left to right: the play/pause button, "● en onde
 one (e.g. "qrtz takeover", in a box), a waveform, "rediffusion · " and the date of the session (e.g.
 "rediffusion · 19 avril 2026"), and the volume. Its text is in the site's monospace font, except for the artist, in
 bold Helvetica. There's no cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own
-for each set, which scrolls to the left while the radio plays, and stands still, in grey, while it doesn't.
+for each set, which scrolls to the left while the radio plays, and stands still, in grey, while it doesn't. It doesn't
+scroll for visitors who asked for less motion.
 
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
