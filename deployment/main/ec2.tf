@@ -87,13 +87,13 @@ resource "aws_iam_instance_profile" "app" {
   role = aws_iam_role.app.name
 }
 
-# The default subnet gives the instance a public IPv4 of its own, which it pulls the images through
-# before the Elastic IP moves to it (see #81). Without one, it fails to prepare and is terminated,
-# leaving the site up.
+# With no subnet, AWS puts the instance in the default VPC's default subnet of a zone it chooses, so
+# that a shortage of the instance type in one zone doesn't block deploys. Each default subnet gives
+# the instance a public IPv4 of its own, which it pulls the images through before the Elastic IP
+# moves to it (see #81). Without one, it fails to prepare and is terminated, leaving the site up.
 resource "aws_instance" "app" {
   ami                    = data.aws_ami.al2023.id
   instance_type          = "t4g.micro"
-  subnet_id              = data.aws_subnets.default.ids[0]
   vpc_security_group_ids = [aws_security_group.ec2.id]
   iam_instance_profile   = aws_iam_instance_profile.app.name
 
