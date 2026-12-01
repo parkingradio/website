@@ -81,7 +81,10 @@ export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things
 // it takes whole days, and title. Its id is made from it, and its approval is kept by it (see approvals.ts).
 export type ConflictSubject = { sessionId: string; unavailability: Omit<UnavailabilityThing, 'kind'> }
 
-export const subjectOf = (conflict: Pick<Conflict, 'things'>): ConflictSubject => ({ sessionId: sessionOf(conflict).id, unavailability: unavailabilityOf(conflict) })
+export function subjectOf(conflict: Pick<Conflict, 'things'>): ConflictSubject {
+  const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
+  return { sessionId: sessionOf(conflict).id, unavailability: { feedId, start, end, wholeDay, title } }
+}
 
 // A conflict's id, made from what it's about.
 export function conflictId({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }: ConflictSubject): string {

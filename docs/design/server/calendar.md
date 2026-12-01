@@ -98,7 +98,7 @@ sessions (see [Protected time](#protected-time)). Beyond RFC 5545:
   that isn't valid iCalendar fails it. A read with too many events fails, rather than leave some out without anyone
   knowing.
 
-An unavailability has a title, from its event's `SUMMARY`, on one line, cut to 200
+An unavailability has a title, from its event's `SUMMARY`, on one line, without control characters, cut to 200
 characters, or `""` when it has none. A hold has no title. No event's description or location is ever kept.
 
 ## The calendar
@@ -173,10 +173,10 @@ It covers the session and the unavailability for as long as they overlap:
   the unavailability, and forgets it once it doesn't, or once the session has no start anymore: moving it back then
   makes a conflict that needs settling again (see
   [`PATCH /api/admin/sessions/:id`, in Sessions](sessions.md#patch-apiadminsessionsid-admin)).
-- When the unavailability's start or end changes, or its title, in its own calendar, the conflict, if there's still one,
-  is another one, which needs settling again: the approval no longer applies, until they change back, if they do.
-- Nothing else about the session changes it, e.g. its title, its sets or its status: a cancelled session has no
-  conflicts, but its approvals apply again once it's planned again.
+- When the unavailability's times, whether it takes whole days, or its title change in its own calendar, the conflict,
+  if there's still one, is another one, which needs settling again: the approval no longer applies, until they change
+  back, if they do.
+- Nothing else about the session changes it, e.g. its title, its sets or its status.
 
 An approval stays while its conflict isn't there, e.g. while its session is cancelled, and applies again once it's back,
 but it can't be un-approved meanwhile, since un-approving needs the conflict to be there. Deleting the session, or

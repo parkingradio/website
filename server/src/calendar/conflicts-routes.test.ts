@@ -261,7 +261,7 @@ describe('approving conflicts', () => {
     expect(approvals.approve).toHaveBeenCalledExactlyOnceWith(
       {
         sessionId: 'a',
-        unavailability: { kind: 'unavailability', feedId: STAYS, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: false, title: 'Séjour' },
+        unavailability: { feedId: STAYS, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: false, title: 'Séjour' },
         reason: "L'artiste est l'invité qui séjourne au studio",
         approvedBy: TEST_ADMIN.email,
         approvedAt: NOW,
@@ -282,7 +282,7 @@ describe('approving conflicts', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ ok: true, conflict: await theConflict(app) })
     expect(response.json().conflict.approval).toBeNull()
-    expect(approvals.remove).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', unavailability: expect.objectContaining({ feedId: STAYS, title: 'Séjour' }) })
+    expect(approvals.remove).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', unavailability: { feedId: STAYS, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: false, title: 'Séjour' } })
     expect((await unapprove(app, id)).statusCode).toBe(200)
   })
 

@@ -324,6 +324,10 @@ describe('calendarEvents', () => {
 
   it(`keeps titles on one line, of at most ${TITLE_MAX_LENGTH} characters, cut after a whole word`, () => {
     expect(shortTitle('  Réparation\n du\t toit ')).toBe('Réparation du toit')
+    // Without control characters, e.g. NUL, which the database can't store, and which a feed's SUMMARY can have.
+    expect(shortTitle('Répa\u0000ration \u0007du\u007f toit\u0085')).toBe('Réparation du toit')
+    const withNul = feed(vevent('DTSTART:20261201T190000Z', 'DTEND:20261201T200000Z', 'SUMMARY:Répa\u0000ration'))
+    expect(read(withNul).events.map(({ title }) => title)).toEqual(['Réparation'])
     expect(shortTitle('mot '.repeat(49) + 'mots')).toBe('mot '.repeat(49) + 'mots')
     expect(shortTitle('mot '.repeat(60))).toBe(`${'mot '.repeat(49)}mot…`)
     expect(shortTitle('mot '.repeat(48) + 'mot motlong')).toBe(`${'mot '.repeat(48)}mot…`)

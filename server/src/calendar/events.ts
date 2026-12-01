@@ -79,10 +79,14 @@ function endOf(startDate: ICAL.Time, start: number, tzid: string | null, { days,
 // events are sent to the server (see parse.ts), so this is what bounds their size, with MAX_OCCURRENCES_PER_READ.
 export const TITLE_MAX_LENGTH = 200
 
-// `summary` on one line, trimmed, and cut, with "…", after its last whole word that fits in TITLE_MAX_LENGTH, or within
-// a word when none does, but never within a character.
+// `summary` on one line, without control characters, e.g. NUL, which the database can't store, trimmed, and cut, with
+// "…", after its last whole word that fits in TITLE_MAX_LENGTH, or within a word when none does, but never within a
+// character.
 export function shortTitle(summary: string): string {
-  const title = summary.replace(/\s+/g, ' ').trim()
+  const title = summary
+    .replace(/(?!\s)\p{Cc}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
   if (title.length <= TITLE_MAX_LENGTH) return title
   // With a character more, to tell whether the last word ends in them, taking away the last word and the space before it
   // leaves the words that do, or nothing when none does.

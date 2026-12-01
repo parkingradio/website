@@ -45,23 +45,44 @@ export function conflictApprovalsStore(db: Queryable): ConflictApprovalsStore {
 
     async approve({ sessionId, unavailability: { feedId, start, end, wholeDay, title }, reason, approvedBy, approvedAt }, since) {
       await db.delete(approvals).where(lte(approvals.unavailabilityEnd, since))
+      // A value of the row, for its column `name`, which the database takes as `type`.
+      const value = (given: unknown, type: string, name: string) => sql`${given}::${sql.raw(type)}`.as(name)
       const [from, to] = [start.toISOString(), end.toISOString()]
       try {
         // Only while the session overlaps the unavailability. Locking the session's row waits for a change to it under
-        // way, after which its times are those saved, and has a change that comes later wait for this one, after which it
-        // forgets the approval if they no longer overlap (see `forgetApprovalsNoLongerOverlapping`).
-        const saved = await db.execute(sql`
-          insert into ${approvals} (session_id, feed_id, unavailability_start, unavailability_end, unavailability_whole_day,
-            unavailability_title, reason, approved_by, approved_at)
-          select ${sessions.id}, ${feedId}::uuid, ${from}::timestamptz, ${to}::timestamptz, ${wholeDay}::boolean, ${title}::text,
-            ${reason}::text, ${approvedBy}::text, ${approvedAt.toISOString()}::timestamptz
-          from ${sessions}
-          where ${sessions.id} = ${sessionId}
-            and session_period(${sessions.startAt}, ${sessions.durationMinutes}) && tstzrange(${from}::timestamptz, ${to}::timestamptz)
-          for share
-          on conflict (session_id, feed_id, unavailability_start, unavailability_end, unavailability_whole_day, unavailability_title)
-          do update set reason = excluded.reason, approved_by = excluded.approved_by, approved_at = excluded.approved_at`)
-        return saved.rowCount === 1
+        // way, after which its times are those saved. A change that comes later has its update wait for this one, and,
+        // at READ COMMITTED, where each statement sees what's committed when it starts, its next statement, which
+        // forgets the approvals the session no longer has (see `forgetApprovalsNoLongerOverlapping`), sees this one.
+        const saved = await db
+          .insert(approvals)
+          .select(
+            db
+              .select({
+                sessionId: sessions.id,
+                feedId: value(feedId, 'uuid', 'feed_id'),
+                unavailabilityStart: value(from, 'timestamptz', 'unavailability_start'),
+                unavailabilityEnd: value(to, 'timestamptz', 'unavailability_end'),
+                unavailabilityWholeDay: value(wholeDay, 'boolean', 'unavailability_whole_day'),
+                unavailabilityTitle: value(title, 'text', 'unavailability_title'),
+                reason: value(reason, 'text', 'reason'),
+                approvedBy: value(approvedBy, 'text', 'approved_by'),
+                approvedAt: value(approvedAt.toISOString(), 'timestamptz', 'approved_at'),
+              })
+              .from(sessions)
+              .where(
+                and(
+                  eq(sessions.id, sessionId),
+                  sql`session_period(${sessions.startAt}, ${sessions.durationMinutes}) && tstzrange(${from}::timestamptz, ${to}::timestamptz)`,
+                ),
+              )
+              .for('share'),
+          )
+          .onConflictDoUpdate({
+            target: [approvals.sessionId, approvals.feedId, approvals.unavailabilityStart, approvals.unavailabilityEnd, approvals.unavailabilityWholeDay, approvals.unavailabilityTitle],
+            set: { reason, approvedBy, approvedAt },
+          })
+          .returning({ sessionId: approvals.sessionId })
+        return saved.length === 1
       } catch (error) {
         // The feed was removed meanwhile.
         if (violatesConstraint(error, 'calendar_conflict_approvals_feed_id_calendar_feeds_id_fk')) return false

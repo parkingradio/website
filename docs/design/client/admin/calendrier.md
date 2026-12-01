@@ -80,9 +80,10 @@ of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage protégée" and 
 are approved, how many, in a grey tag, e.g. "1 approuvé", and a chevron: the row is a button that opens the box and
 closes it. It's closed by default.
 
-While there's nothing to settle, the row says "rien" in place of these tags, but only once both the calendar and the
-conflicts have been read (see [Loading and errors](#loading-and-errors)). A row without any tag does nothing: it's
-greyed out, without its chevron, and screen readers announce it as unavailable.
+While there's nothing to settle, the row says "rien" in place of the tags of what needs settling, but only once both the
+calendar and the conflicts have been read (see [Loading and errors](#loading-and-errors)), and keeps the grey tag of the
+approved conflicts. A row without any tag does nothing: it's greyed out, without its chevron, and screen readers
+announce it as unavailable.
 
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
 saying why, and that what it affects can be missing or out of date, and linking to Configuration, and about each feed
