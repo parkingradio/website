@@ -623,10 +623,10 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   )
 }
 
-// What admins note about `application`, for each other, under its status, and who last changed them, with « modifier »
-// next to that, or only « ajouter une note » when there are none: either changes them in a field in their place, and
-// `onSaved` gets the application as they're saved. Changing the rest of the application opens its form in place of the
-// whole page, which closes this one, losing what wasn't saved: only one of them is open at a time.
+// What admins note about `application`, for each other, under its status, in a light frame, and who last changed them,
+// with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a field in
+// the frame, and `onSaved` gets the application as they're saved. Changing the rest of the application opens its form in
+// place of the whole page, which closes this one, losing what wasn't saved: only one of them is open at a time.
 function ApplicationNotes({ application, onSaved }: { application: Application; onSaved: (saved: Application) => void }) {
   // The focus goes back to whichever button is shown once the field closes, « ajouter une note » becoming « modifier »
   // once there are notes, or the other way around.
@@ -655,15 +655,17 @@ function ApplicationNotes({ application, onSaved }: { application: Application; 
 
   if (open) {
     return (
-      <form className="admin-form admin-form-wide admin-notes" onSubmit={save}>
-        <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" autoFocus onChange={(event) => setDraft(event.target.value)} />
-        <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
-      </form>
+      <div className="admin-notes">
+        <form className="admin-form admin-form-wide" onSubmit={save}>
+          <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" autoFocus onChange={(event) => setDraft(event.target.value)} />
+          <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
+        </form>
+      </div>
     )
   }
   if (!application.notes) {
     return (
-      <p className="admin-meta admin-notes">
+      <p className="admin-meta admin-notes-add">
         <button type="button" ref={button} onClick={edit}>
           ajouter une note
         </button>
