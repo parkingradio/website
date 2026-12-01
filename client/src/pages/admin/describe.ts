@@ -4,7 +4,7 @@ import type { Application, ApplicationStatus } from '../../application-fields'
 import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, quebecDayAndTime } from '../../quebec-time'
+import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatTime, hoursAndMinutes, quebecDayAndTime } from '../../quebec-time'
 import type { Session, SessionStatus, SessionType, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
@@ -353,17 +353,6 @@ const UNDATED = 'date à déterminer'
 // E.g. "sam. 14 nov. 2026", the day of `instant` (ISO 8601) in Québec.
 export function formatQuebecDay(instant: string): string {
   return quebecDayFormat(new Date(instant))
-}
-
-// E.g. "21 h", or "21 h 30", for `minutes` (of a day, or of a duration), with non-breaking spaces (see `NBSP`).
-function hoursAndMinutes(minutes: number): string {
-  return `${Math.floor(minutes / 60)}${NBSP}h${minutes % 60 === 0 ? '' : `${NBSP}${String(minutes % 60).padStart(2, '0')}`}`
-}
-
-// E.g. "21 h", or "21 h 30", for a time of day, "HH:MM".
-export function formatTime(time: string): string {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hoursAndMinutes(hours * 60 + minutes)
 }
 
 // E.g. "1 h", "1 h 30" or "45 min".

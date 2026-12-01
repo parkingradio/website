@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { PictureHandle } from '../player/picture'
-import type { OnAir } from '../player/radio'
+import type { Live, OnAir, Programme } from '../player/radio'
 import { FakePlayer, fakeYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
 import type { PlayerOptions, YouTubeApi } from './youtube-api'
@@ -21,6 +21,8 @@ function filmed(id: string, secondsAgo: number, offsetMs: number, video: string 
 }
 const aurore = (secondsAgo: number, offsetMs = 4500, video = 'aurore-vid1') => filmed('aurore', secondsAgo, offsetMs, video)
 const cyan = (secondsAgo: number, offsetMs = 0) => filmed('cyan', secondsAgo, offsetMs, 'cyan-video1')
+// The channel's live, which started an hour ago.
+const live = (id = 'liveVideo01'): Live => ({ kind: 'live', id, title: 'NUIT EN DIRECT', startedAt: new Date(NOW - HOUR_MS).toISOString() })
 
 // What the picture tells the radio's player.
 let handle: { [Event in keyof PictureHandle]: Mock<PictureHandle[Event]> }
@@ -55,20 +57,20 @@ function connect(loadApi: () => Promise<YouTubeApi>) {
 }
 
 // Cues `onAir`, once the player is ready, as the page does once its home page shows it.
-async function cued(onAir: OnAir) {
+async function cued(onAir: Programme) {
   act(() => picture.cue(onAir))
   await loaded()
 }
 
 // Plays `onAir`, as a click on the cover does, once it's cued.
-async function started(onAir: OnAir) {
+async function started(onAir: Programme) {
   await cued(onAir)
   expect(picture.ready(onAir)).toBe(true)
   act(() => picture.play(onAir, VOLUME))
 }
 
 // Plays `onAir` until its video plays.
-async function playing(onAir: OnAir) {
+async function playing(onAir: Programme) {
   await started(onAir)
   player().plays()
 }
@@ -568,5 +570,92 @@ describe('the radio’s picture, while it’s on', () => {
     expect(player().calls).toEqual(['cue aurore-vid1 at 757.1'])
     expect(picture.getView()).toEqual({ player: false, readyVideo: 'aurore-vid1' })
     expect(handle.heard).not.toHaveBeenCalled()
+  })
+})
+
+describe('the radio’s picture, during a live', () => {
+  it('cues the live without a time, to play at its live point, and is ready once it’s cued, whatever the clock says', async () => {
+    await cued(live())
+    expect(player().calls).toEqual(['cue liveVideo01'])
+    expect(picture.getView()).toEqual({ player: false, readyVideo: 'liveVideo01' })
+    await later(2 * HOUR_MS)
+    expect(picture.ready(live())).toBe(true)
+    expect(picture.ready(live('liveVideo02'))).toBe(false)
+
+    // A click plays it where it's cued, without putting it anywhere, then or later.
+    act(() => picture.play(live(), VOLUME))
+    expect(player().calls.slice(-1)).toEqual(['play'])
+    player().plays()
+    player().time = 12
+    await later(20_000)
+    expect(sincePlay()).toEqual([])
+  })
+
+  it('starts the live without a click once YouTube’s player shows, loading it at its live point', async () => {
+    await cued(aurore(750))
+    act(() => picture.start(live(), VOLUME))
+    expect(picture.getView()).toEqual({ player: true, readyVideo: null })
+    expect(handle.loading).toHaveBeenLastCalledWith(true)
+    // Not before the page has drawn YouTube's player.
+    expect(player().calls).toEqual(['cue aurore-vid1 at 754.5'])
+    await later(0)
+    expect(player().calls.at(-1)).toBe('load liveVideo01')
+    expect(handle.heard).toHaveBeenLastCalledWith(true)
+    player().plays()
+    expect(handle.loading).toHaveBeenLastCalledWith(false)
+    expect(handle.off).not.toHaveBeenCalled()
+  })
+
+  it('makes YouTube’s player to start the live, when there’s none, and starts it once it’s ready', async () => {
+    act(() => picture.start(live(), VOLUME))
+    expect(picture.getView()).toEqual({ player: true, readyVideo: null })
+    await loaded()
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toEqual(['load liveVideo01'])
+  })
+
+  it('turns off when the browser doesn’t let the live start without a click, or it doesn’t play within 10 seconds', async () => {
+    act(() => picture.start(live(), VOLUME))
+    await loaded()
+    player().refuses()
+    expect(handle.off).toHaveBeenCalledOnce()
+    // Ready again for a click, at its live point.
+    expect(player().calls.at(-1)).toBe('cue liveVideo01')
+
+    act(() => picture.start(live(), VOLUME))
+    await later(10_000)
+    expect(handle.off).toHaveBeenCalledTimes(2)
+  })
+
+  it('cuts from a set’s video to the live, and from a live to another, without a click', async () => {
+    await playing(aurore(750))
+    act(() => picture.show(live(), VOLUME))
+    expect(player().calls.at(-1)).toBe('load liveVideo01')
+    player().plays()
+    act(() => picture.show(live(), VOLUME))
+    expect(player().calls.at(-1)).toBe('load liveVideo01')
+    act(() => picture.show(live('liveVideo02'), VOLUME))
+    expect(player().calls.at(-1)).toBe('load liveVideo02')
+  })
+
+  it('stops the radio once the live’s video ends, as a pause does, rather than showing its cover', async () => {
+    await playing(live())
+    player().report(PlayerState.ENDED)
+    expect(handle.paused).toHaveBeenCalledOnce()
+    expect(handle.heard).not.toHaveBeenCalledWith(false)
+  })
+
+  it('goes on playing the live while the page is hidden, unless the browser pauses it, which stops the radio', async () => {
+    await playing(live())
+    hidden(true)
+    expect(handle.off).not.toHaveBeenCalled()
+    expect(player().destroyed).toBe(false)
+    expect(picture.getView().player).toBe(true)
+    expect(player().calls.at(-1)).toBe('play')
+
+    player().report(PlayerState.PAUSED)
+    await later(1000)
+    expect(handle.paused).toHaveBeenCalledOnce()
+    expect(handle.off).not.toHaveBeenCalled()
   })
 })

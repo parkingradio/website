@@ -7,7 +7,7 @@ import type { Schema } from '../api/client'
 import App from '../app'
 import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
-import { positionAt, rediffusion, untilEnd, videoPositionAt } from './radio'
+import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { PlayerState } from '../video/youtube-api'
@@ -108,7 +108,7 @@ function renderSite(path = '/contribuer') {
 
 // Presses the bar's play button, once the bar shows.
 async function startRadio() {
-  fireEvent.click(await screen.findByRole('button', { name: 'écouter la radio en ondes' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'écouter la radio' }))
 }
 
 // Has the audio element the player plays through report `type`, e.g. that the set ended.
@@ -192,7 +192,7 @@ describe('the player', () => {
   // Waits for the bar to say the radio is off air: only "● hors ondes", next to a play button that can't be pressed.
   async function expectOffAir() {
     await barShows('hors ondes')
-    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeDisabled()
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeDisabled()
     expect(bar().querySelector('.player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
   }
 
@@ -208,10 +208,10 @@ describe('the player', () => {
     mockSets()
     renderSite()
     await barShows('Aurore / Brume')
-    expect(bar()).toHaveTextContent('en ondes')
+    expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion')
     expect(bar()).toHaveTextContent('HAUTE RIVE TAKEOVER')
-    expect(bar()).toHaveTextContent('rediffusion · 19 avril 2026')
-    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
+    expect(bar().querySelector('.player-meta')).toHaveTextContent(/^19 avril 2026$/)
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
 
     // A set of another kind of session has no event.
     cleanup()
@@ -238,7 +238,7 @@ describe('the player', () => {
     mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [SETS_URL]: airing(AURORE, 60) })
     renderSite()
     await barShows('Aurore / Brume')
-    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
   })
 
   it("says the radio is off air when what's on air can't be known", async () => {
@@ -268,7 +268,7 @@ describe('the player', () => {
 
     // Playing again half a minute later goes on with it, half a minute further.
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(seekedTo).toBeGreaterThanOrEqual(90)
     expect(play).toHaveBeenCalledTimes(2)
     expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1)
@@ -285,7 +285,7 @@ describe('the player', () => {
     fire('error')
     expect(audio()!.hasAttribute('src')).toBe(false)
 
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('loadedmetadata')
     expectAMinuteIn(seekedTo)
@@ -335,7 +335,7 @@ describe('the player', () => {
     fire('error')
     await waitFor(() => expect(play).toHaveBeenCalledTimes(3))
     fire('error')
-    expect(await screen.findByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
     expect(play).toHaveBeenCalledTimes(3)
   })
 
@@ -345,7 +345,7 @@ describe('the player', () => {
     renderSite()
     await startRadio()
     await waitFor(() => expect(play).toHaveBeenCalled())
-    expect(await screen.findByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
   })
 
   it('pauses when something else pauses it, e.g. AirPods taken out, and plays again when the system plays it', async () => {
@@ -357,7 +357,7 @@ describe('the player', () => {
     fire('playing')
 
     fire('pause')
-    expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
     expect(audio()!.src).toBe('https://cdn.test/aurore.m3u8')
 
     // The system plays the element again itself, from where it was paused: it catches up with the radio.
@@ -387,7 +387,7 @@ describe('the player', () => {
 
       act(() => handlers.pause!({ action: 'pause' }))
       expect(session.playbackState).toBe('paused')
-      expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
     } finally {
       cleanup()
       Reflect.deleteProperty(navigator, 'mediaSession')
@@ -499,7 +499,7 @@ describe('the player', () => {
     await later(30 * 1000)
     expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
     expect(bar()).toHaveTextContent('Aurore / Brume')
-    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
 
     // While it plays, too.
     await playing('aurore')
@@ -524,7 +524,7 @@ describe('the player', () => {
     mockSets()
     await later(30 * 1000)
     await barShows('Aurore / Brume')
-    expect(within(bar()).getByRole('button', { name: 'écouter la radio en ondes' })).toBeEnabled()
+    expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
   })
 
   it("doesn't ask again and again when the browser's clock is ahead", async () => {
@@ -582,7 +582,7 @@ describe('the player', () => {
     await later(30 * 1000)
     await waitFor(() => expect(bar()).toHaveTextContent('Cyan'))
     expect(play).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8')
   })
 
@@ -599,7 +599,7 @@ describe('the player', () => {
     mockSets()
     await later(40 * 1000)
     const asked = requestsTo('GET', SETS_URL).length
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8')
     expect(requestsTo('GET', SETS_URL)).toHaveLength(asked)
   })
@@ -693,7 +693,7 @@ describe('the player', () => {
 
     // Playing asks again, since AURORE is over, and that's answered first.
     mockSets({ onAir: airing(CYAN, 0) })
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
 
     await late.answer(airing(AURORE, 0))
@@ -713,7 +713,7 @@ describe('the player', () => {
     mockSets({ onAir: answer({ ...AURORE, performers: [{ id: 'a', name: 'Aurora' }] }) })
     await later(30 * 1000)
     await waitFor(() => expect(bar()).toHaveTextContent('Aurora'))
-    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio en ondes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(play).toHaveBeenCalledTimes(2)
     expect(bar()).toHaveTextContent('Aurora')
 
@@ -798,7 +798,7 @@ describe("the radio's picture", () => {
     const [, cued] = /^cue aurore-vid1 at ([\d.]+)$/.exec(player().calls[0])!
     expectAMinuteIn(Number(cued) - 4.5)
     expect(shownPicture()).toHaveClass('docked', 'idle')
-    expect(screen.getByRole('button', { name: 'écouter la radio en ondes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
 
     // The click puts the video where the radio is and plays it before anything else happens, and loads the radio's audio
     // element, without playing its stream.
@@ -825,7 +825,7 @@ describe("the radio's picture", () => {
     await home()
     heard()
     stopFromFloating()
-    expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
     expect(floating()).not.toBeInTheDocument()
     expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
     expect(player().destroyed).toBe(false)
@@ -866,7 +866,7 @@ describe("the radio's picture", () => {
     heard()
     player().report(PlayerState.PAUSED)
     await later(1000)
-    expect(playButton()).toHaveAccessibleName('écouter la radio en ondes')
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
     expect(player().calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
     expect(play).not.toHaveBeenCalled()
   })
@@ -1316,6 +1316,217 @@ describe("the radio's picture", () => {
   })
 })
 
+describe('during a live', () => {
+  // The channel's live, which started at 21 h 04 in Québec on November 30.
+  const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
+  const FILMED: Schema<'OnAirSet'> = {
+    ...AURORE,
+    youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
+    youtubeVideoOffsetMs: 4500,
+  }
+  const player = () => FakePlayer.last!
+  const bar = () => screen.getByRole('region', { name: 'lecteur' })
+  const playButton = () => within(bar()).getAllByRole('button')[0]
+  const floating = () => screen.queryByRole('region', { name: 'image de la radio' })
+  const shownPicture = () => document.querySelector('.picture')!
+  const streamPlays = () => audio()?.getAttribute('src') === 'https://cdn.test/aurore.m3u8'
+  // What's on air: `live`, if any, over the rotation, which has `set` on air, which started a minute ago.
+  const onAir = (live: Schema<'LiveVideo'> | null, set = AURORE) => ({ ...airing(set, 60), live })
+  const answer = (live: Schema<'LiveVideo'> | null, set = AURORE) => mockFetch({ [SETS_URL]: onAir(live, set), ...setStream(AURORE), ...setStream(FILMED) })
+
+  beforeEach(() => {
+    FakePlayer.players = []
+  })
+
+  it('shows the live in the bar, which plays it from YouTube’s player, from any page, once the live is ready in it', async () => {
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('en ondes'))
+    expect(bar().querySelector('.player-artist')).toHaveTextContent('NUIT EN DIRECT')
+    expect(bar().querySelector('.player-meta')).toHaveTextContent('depuis 21 h 04')
+    expect(bar().querySelector('.player-event')).not.toBeInTheDocument()
+
+    // YouTube's player is made on this page too, unseen where the picture floats, and is cued with the live, at its live
+    // point. The bar's button can only be pressed once it's ready.
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().calls).toEqual(['cue liveVideo01'])
+    expect(shownPicture()).toHaveClass('floating', 'idle')
+    expect(floating()).not.toBeInTheDocument()
+
+    // The click plays it before anything else happens, without a stream.
+    fireEvent.click(playButton())
+    expect(player().calls.at(-1)).toBe('play')
+    expect(floating()).toBeInTheDocument()
+    expect(playButton()).toHaveAccessibleName('pause')
+    player().plays()
+    expect(bar()).not.toHaveClass('loading')
+    expect(play).not.toHaveBeenCalled()
+
+    // Pausing it stops it, and has it ready again at its live point.
+    fireEvent.click(playButton())
+    expect(player().calls.at(-1)).toBe('cue liveVideo01')
+    expect(floating()).not.toBeInTheDocument()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('can’t be played while YouTube’s player can’t be loaded, e.g. because it’s blocked', async () => {
+    loadYouTubeApi.mockRejectedValue(new Error('YouTube could not be loaded'))
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(bar()).toHaveTextContent('NUIT EN DIRECT'))
+    await waitFor(() => expect(loadYouTubeApi).toHaveBeenCalled())
+    expect(playButton()).toBeDisabled()
+  })
+
+  it('shows the live’s cover on the home page, which plays it', async () => {
+    answer(LIVE, FILMED)
+    const site = renderSite('/')
+    const cover = await screen.findByRole('button', { name: "voir l'image" })
+    expect(site.container.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/liveVideo01/hqdefault_live.jpg')
+    fireEvent.click(cover)
+    expect(player().calls).toEqual(['cue liveVideo01', 'play'])
+    expect(shownPicture()).toHaveClass('docked')
+  })
+
+  it('takes over SoundCloud without a click once YouTube’s player shows, and stops the radio when YouTube refuses', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(null)
+    renderSite()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    fire('playing')
+
+    answer(LIVE)
+    await later(30 * 1000)
+    await waitFor(() => expect(player()?.calls).toEqual(['load liveVideo01']))
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(floating()).toBeInTheDocument()
+    expect(bar()).toHaveClass('loading')
+    expect(playButton()).toHaveAccessibleName('pause')
+
+    player().refuses()
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
+    expect(floating()).not.toBeInTheDocument()
+    expect(player().calls.at(-1)).toBe('cue liveVideo01')
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('takes over as soon as play is pressed, while the stream loads', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(null)
+    renderSite()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    answer(LIVE)
+    await later(30 * 1000)
+    await waitFor(() => expect(player()?.calls).toEqual(['load liveVideo01']))
+    player().plays()
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(bar()).not.toHaveClass('loading')
+  })
+
+  it('cuts from the set’s video to the live, and to the next live, without a click, and back to the set’s once it ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(null, FILMED)
+    renderSite('/')
+    fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
+    player().plays()
+
+    answer(LIVE, FILMED)
+    await later(30 * 1000)
+    await waitFor(() => expect(player().calls.at(-1)).toBe('load liveVideo01'))
+    player().plays()
+    answer({ ...LIVE, id: 'liveVideo02', title: 'AUTRE DIRECT' }, FILMED)
+    await later(30 * 1000)
+    await waitFor(() => expect(player().calls.at(-1)).toBe('load liveVideo02'))
+    expect(bar()).toHaveTextContent('AUTRE DIRECT')
+    player().plays()
+
+    answer(null, FILMED)
+    await later(30 * 1000)
+    await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load aurore-vid1 at /))
+    expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion')
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('stops once the live ends while it plays and the rotation is off air', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    mockFetch({ [SETS_URL]: OFF_AIR })
+    await later(30 * 1000)
+    await waitFor(() => expect(bar()).toHaveTextContent('hors ondes'))
+    expect(playButton()).toBeDisabled()
+    expect(floating()).not.toBeInTheDocument()
+  })
+
+  it('drops the stream of a paused set once a live starts, and stays paused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(null)
+    renderSite()
+    await startRadio()
+    await waitFor(() => expect(streamPlays()).toBe(true))
+    fire('playing')
+    fireEvent.click(playButton())
+    expect(audio()!.hasAttribute('src')).toBe(true)
+
+    answer(LIVE)
+    await later(30 * 1000)
+    await waitFor(() => expect(bar()).toHaveTextContent('NUIT EN DIRECT'))
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
+    expect(player()?.calls ?? []).not.toContain('load liveVideo01')
+  })
+
+  it('goes on playing the live while the page is hidden', async () => {
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    tabShown('hidden')
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(player().destroyed).toBe(false)
+    expect(player().calls.at(-1)).toBe('play')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('stops once the live’s video ends, and asks the server what’s on air, no sooner than 10 seconds after its last answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    player().report(PlayerState.ENDED)
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    await later(10 * 1000)
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+  })
+
+  it('goes on with the live while the server can’t be asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answer(LIVE)
+    renderSite()
+    await waitFor(() => expect(playButton()).toBeEnabled())
+    fireEvent.click(playButton())
+    player().plays()
+    mockFetch({ [SETS_URL]: SERVER_FAILS })
+    await later(60 * 1000)
+    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar()).toHaveTextContent('NUIT EN DIRECT')
+  })
+})
+
 describe('the admin pages', () => {
   afterEach(() => {
     vi.doUnmock('../pages/admin/admin-pages')
@@ -1392,8 +1603,15 @@ describe('the radio', () => {
     expect(untilEnd(current, at('21:30:00'))).toBe(0)
   })
 
-  it('says when the set was recorded', () => {
-    expect(rediffusion(track)).toBe('rediffusion · 19 avril 2026')
+  it('says when the set was recorded, as a rediffusion', () => {
+    expect(described(current)).toEqual({ id: 'aurore', label: 'rediffusion', name: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', meta: '19 avril 2026' })
+  })
+
+  it('says since when the live is on air, in Québec time', () => {
+    const live = { kind: 'live' as const, id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-10-13T01:04:00.000Z' }
+    // With non-breaking spaces, as French typography has it.
+    expect(described(live)).toEqual({ id: 'liveVideo01', label: 'en ondes', name: 'NUIT EN DIRECT', event: null, meta: 'depuis 21\u00a0h\u00a004' })
+    expect(described({ ...live, startedAt: '2026-10-12T13:00:00.000Z' }).meta).toBe('depuis 9\u00a0h')
   })
 })
 

@@ -100,12 +100,11 @@ export function Layout() {
           <div className="menu-backdrop" aria-hidden="true" onClick={closeMenu} />
         </nav>
         {/* The radio's picture comes after the page, and before the player's bar, so that it's drawn between them. */}
-        <PictureProvider>
+        <PictureProvider bar={<PlayerBar />}>
           <main className="page">
             <Outlet />
           </main>
         </PictureProvider>
-        <PlayerBar />
       </div>
     </PlayerProvider>
   )

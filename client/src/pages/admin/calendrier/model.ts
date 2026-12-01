@@ -1,8 +1,8 @@
 import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
-import { addDays, daysBetween, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
+import { addDays, daysBetween, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
-import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatTime, formatWeekdayAndNumber, shortTimes } from '../describe'
+import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
 
 // What the Calendrier page shows of the calendar, worked out from what the server gives (see
 // docs/design/client/admin/calendrier.md), without React. Days are "YYYY-MM-DD" in Québec, and months "YYYY-MM", which

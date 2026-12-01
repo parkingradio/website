@@ -7,8 +7,9 @@ export const PlayerState = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
 
 // The parts of a player that the radio's picture uses.
 export type YouTubePlayer = {
-  loadVideoById(options: { videoId: string; startSeconds: number }): void
-  cueVideoById(options: { videoId: string; startSeconds: number }): void
+  // Without `startSeconds`, a live plays at its live point.
+  loadVideoById(options: { videoId: string; startSeconds?: number }): void
+  cueVideoById(options: { videoId: string; startSeconds?: number }): void
   playVideo(): void
   stopVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void

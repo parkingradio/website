@@ -86,3 +86,15 @@ export function addDays(day: string, days: number): string {
 export function daysBetween(from: string, day: string): number {
   return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
 }
+
+// E.g. "21 h", or "21 h 30", for `minutes` (of a day, or of a duration), with non-breaking spaces between the number and
+// its unit, as French typography has it.
+export function hoursAndMinutes(minutes: number): string {
+  return `${Math.floor(minutes / 60)}\u00a0h${minutes % 60 === 0 ? '' : `\u00a0${String(minutes % 60).padStart(2, '0')}`}`
+}
+
+// E.g. "21 h", or "21 h 30", for a time of day, "HH:MM".
+export function formatTime(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hoursAndMinutes(hours * 60 + minutes)
+}

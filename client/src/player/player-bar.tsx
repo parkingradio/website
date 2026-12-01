@@ -1,5 +1,6 @@
+import { usePicture } from '../video/picture-context'
 import { usePlayer } from './player-context'
-import { rediffusion } from './radio'
+import { described, isLive, videoOf } from './radio'
 import { VolumeControl } from './volume-control'
 import { Waveform } from './waveform'
 import './player.css'
@@ -16,24 +17,29 @@ const PAUSE_ICON = (
 )
 
 /**
- * The player's black bar, at the bottom of every page: a single row with the play/pause button, "● en ondes", the artist,
- * the event of a takeover, a waveform, "rediffusion · " and the date, and the volume. While the radio is off air, unless
- * something is still playing, it only says "● hors ondes", next to the play button, which can't be pressed. Until what's
- * on air is known, it's there, empty and hidden from screen readers, so that nothing moves once it is.
+ * The player's black bar, at the bottom of every page: a single row with the play/pause button, "● rediffusion", the
+ * artist, the event of a takeover, a waveform, the date, and the volume, or during a live, "● en ondes", its title and
+ * when it started (see described in radio.ts). While the radio is off air, unless something is still playing, it only
+ * says "● hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player
+ * has the live ready. Until what's on air is known, it's there, empty and hidden from screen readers, so that nothing
+ * moves once it is.
  */
 export function PlayerBar() {
   const { radio, playing, loading, current, toggleRadio } = usePlayer()
+  const { view } = usePicture()
   if (!current && radio.kind === 'loading') return <section className="player" aria-label="lecteur" aria-hidden="true" />
-  const track = current?.track
-  const state = !track ? 'off-air' : loading && playing ? 'loading' : null
+  const shown = current && described(current)
+  const state = !shown ? 'off-air' : loading && playing ? 'loading' : null
+  // A live only plays from the radio's picture, which a click can only start once its video is ready.
+  const playable = current !== null && (playing !== null || !isLive(current) || view.readyVideo === videoOf(current))
 
   return (
     <section className={state ? `player ${state}` : 'player'} aria-label="lecteur">
       <button
         type="button"
         className="player-play"
-        aria-label={playing ? 'pause' : 'écouter la radio en ondes'}
-        disabled={!track}
+        aria-label={playing ? 'pause' : 'écouter la radio'}
+        disabled={!playable}
         onClick={toggleRadio}
       >
         {playing ? PAUSE_ICON : PLAY_ICON}
@@ -42,23 +48,23 @@ export function PlayerBar() {
         <div className="player-info">
           <span className="player-label">
             <span className="on-air-dot" aria-hidden="true" />
-            {track ? 'en ondes' : 'hors ondes'}
+            {shown?.label ?? 'hors ondes'}
           </span>
-          {track && (
+          {shown && (
             <>
-              <p className="player-artist">{track.artist}</p>
-              {track.event && <span className="player-event">{track.event}</span>}
+              <p className="player-artist">{shown.name}</p>
+              {shown.event && <span className="player-event">{shown.event}</span>}
             </>
           )}
         </div>
-        {track && (
+        {shown && (
           <>
-            <Waveform trackId={track.id} moving={playing !== null && !loading} />
-            <span className="player-meta">{rediffusion(track)}</span>
+            <Waveform trackId={shown.id} moving={playing !== null && !loading} />
+            <span className="player-meta">{shown.meta}</span>
           </>
         )}
       </div>
-      {track && <VolumeControl />}
+      {shown && <VolumeControl />}
     </section>
   )
 }

@@ -5,6 +5,8 @@ import type { PlayerOptions, YouTubeApi, YouTubePlayer } from './youtube-api'
 // A stand-in for YouTube's IFrame Player API, for the tests of the radio's picture: the players it makes are kept in
 // `players`, newest last, and record what they're asked to do, which tests report YouTube's answers to. The browser tests
 // have their own, in a script (see `stubYouTube` in e2e/tests/fixtures.ts).
+const at = (startSeconds: number | undefined) => (startSeconds === undefined ? '' : ` at ${startSeconds}`)
+
 export class FakePlayer implements YouTubePlayer {
   static players: FakePlayer[] = []
 
@@ -16,7 +18,8 @@ export class FakePlayer implements YouTubePlayer {
   volume = 100
   muted = false
   destroyed = false
-  // What it was asked to do, e.g. "cue aurore-vid1 at 754.5", "seek 760", "play", "load …", "stop" or "destroy".
+  // What it was asked to do, e.g. "cue aurore-vid1 at 754.5", "seek 760", "play", "load …", "stop" or "destroy". A live's
+  // video is loaded or cued without a time, e.g. "load liveVideo01".
   readonly calls: string[] = []
 
   constructor(element: HTMLElement, options: PlayerOptions) {
@@ -31,19 +34,19 @@ export class FakePlayer implements YouTubePlayer {
     return FakePlayer.players.at(-1)
   }
 
-  loadVideoById({ videoId, startSeconds }: { videoId: string; startSeconds: number }) {
+  loadVideoById({ videoId, startSeconds }: { videoId: string; startSeconds?: number }) {
     this.video = videoId
-    this.time = startSeconds
+    this.time = startSeconds ?? 0
     this.state = PlayerState.UNSTARTED
-    this.calls.push(`load ${videoId} at ${startSeconds}`)
+    this.calls.push(`load ${videoId}${at(startSeconds)}`)
   }
 
   // Cued once the page has asked, as YouTube's is once its iframe answers, unless it was given another video meanwhile.
-  cueVideoById({ videoId, startSeconds }: { videoId: string; startSeconds: number }) {
+  cueVideoById({ videoId, startSeconds }: { videoId: string; startSeconds?: number }) {
     this.video = videoId
-    this.time = startSeconds
+    this.time = startSeconds ?? 0
     this.state = PlayerState.UNSTARTED
-    this.calls.push(`cue ${videoId} at ${startSeconds}`)
+    this.calls.push(`cue ${videoId}${at(startSeconds)}`)
     const calls = this.calls.length
     queueMicrotask(() => {
       if (this.calls.length === calls && !this.destroyed) this.report(PlayerState.CUED)

@@ -1,5 +1,5 @@
 import type { Schema } from '../api/client'
-import { quebecDayAndTime } from '../quebec-time'
+import { formatTime, quebecDayAndTime } from '../quebec-time'
 
 // The set on air, and when it started, as the player plays and shows it, as `onAirSet` makes it: its track, by the set's
 // id, with who played it, its event, if any, the day of its session, "YYYY-MM-DD", its length, and its video on YouTube,
@@ -13,12 +13,38 @@ export type OnAir = {
 // docs/design/server/sessions.md).
 export type SetVideo = { id: string; offsetMs: number }
 
-// What the radio is doing, as far as the page knows (see docs/design/client/player.md).
-export type RadioState = { kind: 'loading' } | { kind: 'off-air' } | { kind: 'on-air'; onAir: OnAir }
+// The YouTube channel's live, as `GET /api/on-air` gives it: its video's id, its title on YouTube, and when it started.
+// It's on the radio rather than the rotation while it lasts, and only heard from the radio's picture (see "The live" in
+// docs/design/client/player.md).
+export type Live = { kind: 'live'; id: string; title: string; startedAt: string }
+
+// What the radio plays: a set of the rotation, or the live.
+export type Programme = OnAir | Live
+
+export const isLive = (programme: Programme | null): programme is Live => programme !== null && 'kind' in programme
+
+// What the radio is doing, as far as the page knows: during a live, the live, whatever the rotation does (see
+// docs/design/client/player.md).
+export type RadioState = { kind: 'loading' } | { kind: 'off-air' } | { kind: 'on-air'; onAir: OnAir } | { kind: 'live'; live: Live }
 
 /** Whether `a` and `b` are the same set from the same start, e.g. in two answers of the server. */
-export function sameSet(a: OnAir | null, b: OnAir | null): boolean {
-  return a !== null && b !== null && a.track.id === b.track.id && a.startedAt === b.startedAt
+export function sameSet(a: Programme | null, b: Programme | null): boolean {
+  return a !== null && b !== null && !isLive(a) && !isLive(b) && a.track.id === b.track.id && a.startedAt === b.startedAt
+}
+
+/** The video on YouTube that `programme` shows, the radio's picture: the live's, or the set's, if it has one. */
+export function videoOf(programme: Programme): string | null {
+  return isLive(programme) ? programme.id : (programme.track.video?.id ?? null)
+}
+
+/** Whether `a` and `b` are the same live, e.g. in two answers of the server. */
+export function sameLive(a: Programme | null, b: Programme | null): boolean {
+  return isLive(a) && isLive(b) && a.id === b.id
+}
+
+/** The live, as `GET /api/on-air` gives it, as the player plays and shows it. */
+export function onAirLive(live: Schema<'LiveVideo'>): Live {
+  return { kind: 'live', ...live }
 }
 
 /** Who played a set of the rotation of sets: its performers, or its session's title when it has none anymore. */
@@ -57,7 +83,17 @@ export function untilEnd(onAir: OnAir, now: number): number {
 // Sessions are days, "YYYY-MM-DD", which are read as midnight UTC: they're formatted in UTC to stay the same day.
 const sessionDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-/** E.g. "rediffusion · 19 avril 2026". */
-export function rediffusion(track: OnAir['track']): string {
-  return `rediffusion · ${sessionDate.format(new Date(track.date))}`
+/**
+ * What the player's bar says of what the radio plays (see "The bar" in docs/design/client/player.md): its label, e.g.
+ * "rediffusion", its name, the set's artist or the live's title, the set's event, if any, and what's said after the
+ * waveform, e.g. the set's date, "19 avril 2026", or when the live started, "depuis 21 h 04", and what its waveform's
+ * shape is drawn from, its `id`.
+ */
+export function described(programme: Programme): { id: string; label: string; name: string; event: string | null; meta: string } {
+  if (isLive(programme)) {
+    const since = formatTime(quebecDayAndTime(new Date(programme.startedAt)).time)
+    return { id: programme.id, label: 'en ondes', name: programme.title, event: null, meta: `depuis ${since}` }
+  }
+  const { id, artist, event, date } = programme.track
+  return { id, label: 'rediffusion', name: artist, event, meta: sessionDate.format(new Date(date)) }
 }

@@ -77,7 +77,7 @@ describe('En direct', () => {
     renderPage()
 
     expect(
-      await screen.findByText('La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant : YouTube refuses requests for now: Quota exceeded.'),
+      await screen.findByText('La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, mais un direct 5 minutes au plus : YouTube refuses requests for now: Quota exceeded.'),
     ).toBeInTheDocument()
   })
 
