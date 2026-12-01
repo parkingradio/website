@@ -1322,6 +1322,7 @@ describe('Calendrier', () => {
     const NOON = session('session-9', 'MIDI', '2026-11-26T12:00:00-05:00', '2026-11-26T13:00:00-05:00')
     const SECOND = { id: 'conflict-2', start: NOON.start!, end: NOON.end!, things: [{ kind: 'unavailability', ...REPAIR }, asThing(NOON)], approval: null } as Conflict
     const approved = { ...CONFLICT, approval: APPROVAL }
+    const approvedSecond = { ...SECOND, approval: APPROVAL }
     const box = () => screen.getByRole('region', { name: 'À régler' })
     const header = () => within(box()).getByRole('button', { name: /^À régler/ })
     const approveButton = (name: RegExp) => within(box()).getByRole('button', { name: named(name) })
@@ -1459,6 +1460,27 @@ describe('Calendrier', () => {
       await act(() => document.dispatchEvent(new Event('visibilitychange')))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date'))
       expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
+    })
+
+    it("keeps a conflict's form open, and its approval, when its session's times change, which keeps its id", async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, approvedSecond]) })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\. 21 h – 1 h/)))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      // Both sessions shortened by an hour, as the server gives their conflicts then, with the same ids.
+      const shorter = (conflict: Conflict, end: string): Conflict => ({
+        ...conflict,
+        end,
+        things: conflict.things.map((thing) => (thing.kind === 'session' ? { ...thing, end } : thing)) as Conflict['things'],
+      })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([shorter(CONFLICT, '2026-11-22T00:00:00-05:00'), shorter(approvedSecond, '2026-11-26T12:30:00-05:00')]) })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(visibleText(conflictLines(box())[0])).toBe('sam. 21 nov. 21 h – 0 h · Séjours et HAUTE RIVE TAKEOVER'))
+      expect(within(box()).getByRole('textbox', { name: 'Raison' })).toHaveValue('Prévu')
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
     })
 
     it('un-approves a conflict right away, which goes back with those to settle', async () => {

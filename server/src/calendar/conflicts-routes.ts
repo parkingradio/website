@@ -48,7 +48,7 @@ const ConflictBody = z
   .object({
     id: z.string().meta({
       description:
-        "Made from its session's id, start and end, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id",
+        "Made from its session's id, whatever its times, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id",
     }),
     start: Timestamp.meta({ description: 'When its two things start to overlap' }),
     end: Timestamp.meta({ description: 'When its two things stop overlapping' }),
@@ -159,7 +159,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
-          "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling, until the session's or the unavailability's times change, or the unavailability's title, which makes it another conflict",
+          "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling. Changing the session's times keeps the approval while the session still overlaps the unavailability, and forgets it once it doesn't, while changing the unavailability's times or title makes it another conflict, which needs settling",
         tags: ['Calendar'],
         params: ConflictParams,
         body: ApprovalBody,
@@ -173,8 +173,16 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       if ('error' in found) return reply.status(found.status).send(found.error)
       const { conflict } = found
       const approval = { reason: request.body.reason, approvedBy: request.user!.email, approvedAt: now }
+      const unavailability = unavailabilityOf(conflict)
       const saved = await approvals.approve(
-        { id, sessionId: sessionOf(conflict).id, feedId: unavailabilityOf(conflict).feedId, endsAt: conflict.end, ...approval },
+        {
+          id,
+          sessionId: sessionOf(conflict).id,
+          feedId: unavailability.feedId,
+          unavailabilityStart: unavailability.start,
+          unavailabilityEnd: unavailability.end,
+          ...approval,
+        },
         yearBack(now),
       )
       // Its session or its feed was deleted meanwhile.

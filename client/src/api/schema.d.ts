@@ -3004,7 +3004,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling, until the session's or the unavailability's times change, or the unavailability's title, which makes it another conflict */
+        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling. Changing the session's times keeps the approval while the session still overlaps the unavailability, and forgets it once it doesn't, while changing the unavailability's times or title makes it another conflict, which needs settling */
         put: operations["update_calendar_conflict_approval"];
         post?: never;
         /** Un-approves a conflict, which then needs settling again, even when it wasn't approved */
@@ -4061,7 +4061,7 @@ export interface components {
             end: string;
         };
         CalendarConflict: {
-            /** @description Made from its session's id, start and end, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id */
+            /** @description Made from its session's id, whatever its times, and its unavailability's feed, start, end, whole days and title: it stays the same as long as they do, and two conflicts with unavailabilities that are the same have the same id */
             id: string;
             /**
              * Format: date-time

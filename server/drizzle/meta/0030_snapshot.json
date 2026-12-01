@@ -1,5 +1,5 @@
 {
-  "id": "397d1f9b-55f5-41d1-b506-ac6e4f5ad9a1",
+  "id": "f267cbee-fb2a-44a4-ad1c-b00992b70519",
   "prevId": "f6ee0bfe-e550-4768-971b-35dfc9b5adf8",
   "version": "7",
   "dialect": "postgresql",
@@ -398,8 +398,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "ends_at": {
-          "name": "ends_at",
+        "unavailability_start": {
+          "name": "unavailability_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unavailability_end": {
+          "name": "unavailability_end",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true

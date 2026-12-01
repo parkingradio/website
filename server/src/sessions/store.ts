@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
+import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
 import type { Reference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
@@ -652,6 +653,8 @@ export function sessionsStore(db: Queryable): SessionsStore {
         await checkTakeover(tx, session.takeoverId)
         await checkSessionApplication(tx, session)
         await checkingSessionRules(tx, id, session, (savepoint) => savepoint.update(sessions).set(changes).where(eq(sessions.id, id)))
+        // The approvals of the conflicts it no longer has (see "Approving conflicts" in docs/design/server/calendar.md).
+        if (changes.startAt !== undefined || changes.durationMinutes !== undefined) await forgetApprovalsNoLongerOverlapping(tx, id)
         return { before, after: (await sessionWithId(tx, id))! }
       })
     },

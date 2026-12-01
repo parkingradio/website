@@ -77,10 +77,9 @@ export function conflicts(sessions: CalendarSession[], unavailabilities: Unavail
 export const sessionOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is SessionThing => thing.kind === 'session')!
 export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is UnavailabilityThing => thing.kind === 'unavailability')!
 
-// A conflict's id, made from what it's about: its session's id, start and end, and its unavailability's feed, start,
+// A conflict's id, made from what it's about: its session's id, whatever its times, and its unavailability's feed, start,
 // end, whether it takes whole days, and title. Approvals are kept by it (see approvals.ts).
 export function conflictId(conflict: Pick<Conflict, 'things'>): string {
-  const session = sessionOf(conflict)
   const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
-  return digest([session.id, session.start.toISOString(), session.end.toISOString(), feedId, start.toISOString(), end.toISOString(), wholeDay, title])
+  return digest([sessionOf(conflict).id, feedId, start.toISOString(), end.toISOString(), wholeDay, title])
 }

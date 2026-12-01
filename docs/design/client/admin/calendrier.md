@@ -124,12 +124,12 @@ them.
   and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h ». It opens the session's page.
 - Last, the approved conflicts, which don't need settling, but don't vanish without a trace: "conflits approuvés", in
   its grey tag, without a heading after it, a button with a chevron, which unfolds them and folds them, folded whenever
-  the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved,
-  then, in grey, who approved it, when, without the year unless it's another year than today's, and why, e.g.
-  « approuvé par louis@example.com le sam. 28 nov. : Le DJ est le locataire du Airbnb », then "désapprouver"
-  (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it right away, without
-  asking to confirm: it moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. », and the
-  focus goes to its "approuver". When that fails, the row says why.
+  the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved, then, in
+  grey, who approved it, when, without the year unless it's another year than today's, and why, e.g. « approuvé par
+  louis@example.com le sam. 28 nov. : Le DJ est le locataire du Airbnb », then "désapprouver" (« désapprouver le conflit
+  », followed by the row's text, for screen readers), which un-approves it right away, without asking to confirm: it
+  moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. », and the focus goes to its
+  "approuver". When that fails, the row says why.
 
 ## The toolbar
 

@@ -208,16 +208,16 @@ describe('conflictId', () => {
     expect(conflictId({ things: [sessionThing('a', 1, 3), stay(0, 5)] })).toBe(base)
   })
 
-  it("stays the same whatever the session's title or status, and for unavailabilities that are the same", () => {
+  it("stays the same whatever the session's times, title or status, and for unavailabilities that are the same", () => {
     expect(id(sessionThing('a', 1, 3, 'done', 'Autre titre'), stay(0, 5))).toBe(base)
+    expect(id(sessionThing('a', 2, 3), stay(0, 5))).toBe(base)
+    expect(id(sessionThing('a', 0, 4), stay(0, 5))).toBe(base)
     expect(id(sessionThing('a', 1, 3), { ...stay(0, 5) })).toBe(base)
   })
 
-  it('changes with the session, the times of either thing, the feed, whole days, or the title', () => {
+  it("changes with the session, the unavailability's times, its feed, whole days, or its title", () => {
     const others = [
       id(sessionThing('b', 1, 3), stay(0, 5)),
-      id(sessionThing('a', 2, 3), stay(0, 5)),
-      id(sessionThing('a', 1, 4), stay(0, 5)),
       id(sessionThing('a', 1, 3), stay(0.5, 5)),
       id(sessionThing('a', 1, 3), stay(0, 4)),
       id(sessionThing('a', 1, 3), stay(0, 5, 'team')),

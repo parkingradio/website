@@ -1,11 +1,13 @@
 -- Conflicts can be approved (#274): their approvals are kept in a table of their own. It only adds that table, which
--- older images ignore: deleting a session or a calendar feed still deletes its approvals, through their foreign keys.
--- Nothing is removed, so no snapshot is needed before deploying it.
+-- older images ignore: deleting a session or a calendar feed still deletes its approvals, through their foreign keys,
+-- but changing a session's times doesn't forget those of the unavailabilities it no longer overlaps. Nothing is
+-- removed, so no snapshot is needed before deploying it.
 CREATE TABLE "calendar_conflict_approvals" (
 	"id" text PRIMARY KEY NOT NULL,
 	"session_id" uuid NOT NULL,
 	"feed_id" uuid NOT NULL,
-	"ends_at" timestamp with time zone NOT NULL,
+	"unavailability_start" timestamp with time zone NOT NULL,
+	"unavailability_end" timestamp with time zone NOT NULL,
 	"reason" text NOT NULL,
 	"approved_by" text NOT NULL,
 	"approved_at" timestamp with time zone NOT NULL

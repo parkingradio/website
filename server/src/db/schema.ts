@@ -478,9 +478,10 @@ export const calendarFeeds = pgTable(
 )
 
 // The approvals of the calendar's conflicts that admins expect (see "Approving conflicts" in
-// docs/design/server/calendar.md), by the conflict's id, which is made from what the conflict is about (see `conflictId`
-// in calendar/conflicts.ts): an approval only applies to the conflicts with that id. Deleting its session, or its feed,
-// deletes it. `ends_at`, when its conflict ends, is what says when it's forgotten (see calendar/approvals.ts).
+// docs/design/server/calendar.md), by the conflict's id, which is made from its session and its unavailability (see
+// `conflictId` in calendar/conflicts.ts): an approval only applies to the conflicts with that id. Deleting its session, or
+// its feed, deletes it. The unavailability's start and end say when it's forgotten: once the session no longer overlaps
+// it, or it ends before a year back (see calendar/approvals.ts).
 export const calendarConflictApprovals = pgTable(
   'calendar_conflict_approvals',
   {
@@ -491,7 +492,8 @@ export const calendarConflictApprovals = pgTable(
     feedId: uuid('feed_id')
       .notNull()
       .references(() => calendarFeeds.id, { onDelete: 'cascade' }),
-    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    unavailabilityStart: timestamp('unavailability_start', { withTimezone: true }).notNull(),
+    unavailabilityEnd: timestamp('unavailability_end', { withTimezone: true }).notNull(),
     reason: text('reason').notNull(),
     approvedBy: text('approved_by').notNull(), // the email of the admin who last approved it
     approvedAt: timestamp('approved_at', { withTimezone: true }).notNull(),

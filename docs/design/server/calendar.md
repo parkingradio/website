@@ -73,9 +73,9 @@ it's read again.
 
 What's given always matches the feed's current link: what was read from its former link is never given.
 
-In development and in tests, `CALENDAR_STAND_IN` has the server use a stand-in for calendars (see "Calendar feeds" in the
-[README](../../../README.md#calendar-feeds)): a link on `calendar.stand-in.invalid` gives the events it names, without
-being read, while other links are still read as usual.
+In development and in tests, `CALENDAR_STAND_IN` has the server use a stand-in for calendars (see "Calendar feeds" in
+the [README](../../../README.md#calendar-feeds)): a link on `calendar.stand-in.invalid` gives the events it names,
+without being read, while other links are still read as usual.
 
 ## Events
 
@@ -114,8 +114,8 @@ e.g. a month, with:
   [sessions outside protected time](#protected-time) of the year ahead, and the
   [sessions without a date](#sessions-without-a-date).
 
-**The year ahead** is from 00:00 on today, the day in Québec when the calendar, or the conflicts, are asked for, to 00:00
-on the day 365 days later.
+**The year ahead** is from 00:00 on today, the day in Québec when the calendar, or the conflicts, are asked for, to
+00:00 on the day 365 days later.
 
 Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
 whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
@@ -149,9 +149,9 @@ older ones are never given, and can't be approved.
 There's one conflict for each session and unavailability that overlap. Conflicts are by start, then end, and each
 has:
 
-- `id`: made from what the conflict is about: its session's id, start and end, and its unavailability's feed, start,
-  end, whether it takes whole days, and title. It stays the same as long as these do, whatever else changes, e.g. the
-  session's title or status. A session that overlaps two unavailabilities that are the same in all of these (see
+- `id`: made from what the conflict is about: its session's id, and its unavailability's feed, start, end, whether it
+  takes whole days, and title. It stays the same as long as these do, whatever else changes, e.g. the session's times,
+  title or status. A session that overlaps two unavailabilities that are the same in all of these (see
   [The calendar](#the-calendar)) has two conflicts with the same id.
 - `start` and `end`: the time its two things overlap, all of it, even outside the days asked for,
 - `things`: a session and an unavailability, by start, then end, each with its `kind`: `"session"`, with the session's
@@ -167,10 +167,20 @@ no longer needs settling. Approving it again replaces its reason, and who approv
 need settling again.
 
 An approval is about the conflict's id: it applies to every conflict with that id, e.g. both of a session's conflicts
-with two unavailabilities that are the same, and to no other. So when the session's start or end changes, or the
-unavailability's, or its title, the conflict, if there's still one, is another one, which needs settling again: the
-approval no longer applies, until they change back, if they do. It's kept until its conflict ends before a year back,
-even while that conflict isn't there, e.g. while its session is cancelled. Deleting the session, or removing the feed,
+with two unavailabilities that are the same, and to no other. It covers the session and the unavailability for as long
+as they overlap:
+
+- Changing the session's times, e.g. shortening it, or moving it, keeps the approval while the session still overlaps
+  the unavailability, and forgets it once it doesn't, or once the session has no start anymore: moving it back then
+  makes a conflict that needs settling again (see
+  [`PATCH /api/admin/sessions/:id`, in Sessions](sessions.md#patch-apiadminsessionsid-admin)).
+- When the unavailability's start or end changes, or its title, in its own calendar, the conflict, if there's still one,
+  is another one, which needs settling again: the approval no longer applies, until they change back, if they do.
+- Nothing else about the session changes it, e.g. its title, its sets or its status: a cancelled session has no
+  conflicts, but its approvals apply again once it's planned again.
+
+An approval is kept until its unavailability ends before a year back, so for as long as its conflict can be given, even
+while that conflict isn't there, e.g. while its session is cancelled. Deleting the session, or removing the feed,
 forgets it.
 
 Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved

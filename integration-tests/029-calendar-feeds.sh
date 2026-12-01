@@ -15,8 +15,9 @@
 #   outside protected time once there's a feed of holds, but never holds, nor conflicts, and refuses more than 400 days
 # - with a feed of the stand-in for calendars that .env.example has the server use (CALENDAR_STAND_IN), which gives the
 #   events its link says: its conflicts are listed, approved, with their reason, which reading the feeds again keeps,
-#   and listed by whether they're approved; an approval no longer applies once the unavailability changes, and is
-#   un-approved; deleting the feed forgets its approvals
+#   and listed by whether they're approved; shortening the session keeps it; it no longer applies once the
+#   unavailability changes, and is un-approved; moving the session away forgets it, and moving it back doesn't bring it
+#   back; deleting the feed forgets its approvals
 # - in the image, the server's module that goes through a feed's text (calendar/parse.js) starts its process, gets its
 #   events back, and fails a feed that ical.js would go through without end, when its time is up, or it runs out of
 #   memory. That's checked with the module, in a process of its own, rather than through the server, which can only read
@@ -232,6 +233,12 @@ json GET "${CONFLICTS}?approved=true"
 expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 json GET "${CONFLICTS}?approved=false"
 expect_body_contains '"total":0,"conflicts":[]'
+echo "  shortening the session keeps its approval, while it still overlaps the stay"
+readonly SESSIONS="${BASE_URL}/api/admin/sessions"
+json PATCH "${SESSIONS}/${GUESTS}" '{"durationMinutes":60}'
+expect_status 200
+json GET "${CONFLICTS}?approved=true"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 echo "  reading the feeds again keeps the approval, which the calendar doesn't give"
 json POST "${URL}/refresh"
 expect_status 200
@@ -260,10 +267,24 @@ expect_status 200
 expect_body_contains '"approval":null}}'
 json GET "${CONFLICTS}?approved=true"
 expect_body_contains '"total":0'
+echo "  moving the session away forgets its approvals, which moving it back doesn't bring back"
+json PUT "${CONFLICTS}/${changed}/approval" '{"reason":"Prévu"}'
+expect_status 200
+# start_in <interval> -- the session's start, that much later, as requests send it.
+start_in() {
+    sql "set timezone to 'America/Toronto'; select to_char(start_at + interval '$1', 'YYYY-MM-DD\"T\"HH24:MITZH:TZM') from sessions where id = '${GUESTS}'"
+}
+json PATCH "${SESSIONS}/${GUESTS}" "{\"start\":\"$(start_in '2 days')\"}"
+expect_status 200
+[ "$(sql "select count(*) from calendar_conflict_approvals where session_id = '${GUESTS}'")" = 0 ] || fail "moving the session away kept its approvals"
+json PATCH "${SESSIONS}/${GUESTS}" "{\"start\":\"$(start_in '-2 days')\"}"
+expect_status 200
+json GET "${CONFLICTS}?approved=false"
+expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${changed}\""
 echo "  removing the feed forgets its approvals"
 json PUT "${CONFLICTS}/${changed}/approval" '{"reason":"Prévu"}'
 expect_status 200
-[ "$(sql "select count(*) from calendar_conflict_approvals where feed_id = '${feed}'")" = 2 ] || fail "expected the feed's two approvals"
+[ "$(sql "select count(*) from calendar_conflict_approvals where feed_id = '${feed}'")" = 1 ] || fail "expected the feed's approval"
 json DELETE "${URL}/${feed}"
 expect_status 200
 [ "$(sql "select count(*) from calendar_conflict_approvals")" = 0 ] || fail "removing the feed kept its approvals"

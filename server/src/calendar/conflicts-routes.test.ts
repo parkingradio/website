@@ -199,7 +199,7 @@ describe('GET /api/admin/calendar/conflicts', () => {
     expect((await list(app, 'approved=false')).json()).toMatchObject({ total: 1, conflicts: [{ id: b.id, approval: null }] })
   })
 
-  it('gives conflicts the same id as long as their things are the same, whatever their titles and statuses', async () => {
+  it("gives conflicts the same id as long as their session and their unavailability are, whatever the session's times, title and status", async () => {
     rows = [session('a', '2026-12-01T00:00:00Z', 60)]
     // Two stays that are the same, and one that ends a minute later.
     const stay = event('2026-11-30T05:00:00Z', '2026-12-03T05:00:00Z', 'Airbnb')
@@ -211,10 +211,9 @@ describe('GET /api/admin/calendar/conflicts', () => {
     expect(ids[2]).not.toBe(ids[0])
     rows = [{ ...session('a', '2026-12-01T00:00:00Z', 60, 'done'), name: 'Autre titre' }]
     expect((await list(app)).json().conflicts.map(({ id }: ConflictBody) => id)).toEqual(ids)
-    // Another start, or another title, is another conflict.
     rows = [session('a', '2026-12-01T00:30:00Z', 30)]
-    expect((await list(app)).json().conflicts[0].id).not.toBe(ids[0])
-    rows = [session('a', '2026-12-01T00:00:00Z', 60)]
+    expect((await list(app)).json().conflicts.map(({ id }: ConflictBody) => id)).toEqual(ids)
+    // Another title of the unavailability is another conflict.
     kept.set(STAYS, { events: [{ ...stay, title: 'Booking' }], readAt: NOW, error: null })
     expect((await list(app)).json().conflicts[0].id).not.toBe(ids[0])
   })
@@ -265,13 +264,22 @@ describe('approving conflicts', () => {
 
   it("approves a conflict with its reason, trimmed, as the admin, now, or replaces its approval, which the next lists give", async () => {
     const app = await buildApp()
-    const { id, end } = await theConflict(app)
+    const { id } = await theConflict(app)
     const response = await approve(app, id, { reason: '  Le DJ est le locataire du Airbnb ' })
     expect(response.statusCode).toBe(200)
     const approval = { reason: 'Le DJ est le locataire du Airbnb', approvedBy: TEST_ADMIN.email, approvedAt: '2026-11-23T12:00:00-05:00' }
     expect(response.json()).toEqual({ ok: true, conflict: { ...(await theConflict(app)), approval } })
     expect(approvals.approve).toHaveBeenCalledExactlyOnceWith(
-      { id, sessionId: 'a', feedId: STAYS, endsAt: new Date(end), reason: 'Le DJ est le locataire du Airbnb', approvedBy: TEST_ADMIN.email, approvedAt: NOW },
+      {
+        id,
+        sessionId: 'a',
+        feedId: STAYS,
+        unavailabilityStart: new Date('2026-11-30T05:00:00Z'),
+        unavailabilityEnd: new Date('2026-12-03T05:00:00Z'),
+        reason: 'Le DJ est le locataire du Airbnb',
+        approvedBy: TEST_ADMIN.email,
+        approvedAt: NOW,
+      },
       YEAR_BACK,
     )
     expect((await theConflict(app)).approval).toEqual(approval)
