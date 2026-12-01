@@ -87,6 +87,16 @@ export function repeatable<Item extends z.ZodType>(item: Item) {
   return z.preprocess((sent) => (typeof sent === 'string' ? [sent] : sent), z.array(item))
 }
 
+// Plain text on several lines, e.g. a session's description, whose error is `error`: each \r\n or \r becomes \n, and it's
+// trimmed, but its spaces and line breaks are kept, then up to `maxLength` characters. Empty for none.
+export function multilineText(maxLength: number, error: string) {
+  return z
+    .string({ error })
+    .overwrite((value) => value.replace(/\r\n?/g, '\n'))
+    .trim()
+    .max(maxLength, error)
+}
+
 // A credential of a service the server reads, e.g. the SoundCloud app's client ID, or a YouTube API key. The client has its
 // own copy of the length, for its forms (see client/src/pages/admin/configuration/credentials-form.tsx).
 const CREDENTIAL_MAX_LENGTH = 200

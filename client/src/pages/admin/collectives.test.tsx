@@ -123,6 +123,9 @@ const APPLICATION: Application = {
   decision: 'accepted',
   decisionUpdatedBy: null,
   decisionUpdatedAt: null,
+  notes: '',
+  notesUpdatedBy: null,
+  notesUpdatedAt: null,
   sets: [],
   sessions: [],
 }

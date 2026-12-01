@@ -52,6 +52,8 @@ export type ApplicationsStore = {
   // Changes what admins decided about the application, and returns the updated application. Throws a RejectedWhileBooked
   // when it's rejected while it has a set or a session that's planned or done.
   decide(id: string, change: { decision: ApplicationDecision; decisionUpdatedBy: string; decisionUpdatedAt: Date }): Promise<StoredApplication | null>
+  // Replaces what admins note about the application, and returns the updated application.
+  writeNotes(id: string, change: { notes: string; notesUpdatedBy: string; notesUpdatedAt: Date }): Promise<StoredApplication | null>
   // Returns false if the application didn't exist. Its sets and sessions stay, without it.
   delete(id: string): Promise<boolean>
 }
@@ -117,6 +119,8 @@ export function applicationsStore(db: Queryable): ApplicationsStore {
         return changeIn(tx, id, change)
       })
     },
+
+    writeNotes: (id, change) => changeIn(db, id, change),
 
     async delete(id) {
       if (!isUuid(id)) return false

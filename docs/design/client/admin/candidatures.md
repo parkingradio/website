@@ -41,7 +41,13 @@ when, if anyone did. From top to bottom, it then shows:
   where those it can be given change it (see [Statuses](#statuses)), and the others are greyed out, saying why (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)), e.g. « Une candidature est planifiée quand un de
   ses sets est planifié. ». Under them, which admin last changed what was decided, and when, unless its sets or sessions
-  make it "planifiée" or "jouée", which no admin chose.
+  make it "planifiée" or "jouée", which no admin chose. Then, in a light frame, the notes admins left about the
+  application for each other (see [Applications](../../server/applications.md)), as they were written, line breaks
+  included, and who last changed them and when, with "modifier" next to that, which screen readers name "modifier les
+  notes", or only "ajouter une note" when there are none. Either opens a field in their place, which then has the focus,
+  while the statuses can still be changed: it takes up to 2000 characters, "enregistrer" saves them, or only closes the
+  field when they're as they were, and "annuler" closes it. The focus then goes back to "modifier" or "ajouter une
+  note", whichever is shown. When they can't be saved, the field stays as it is, and says why.
 - "Artiste" or "Collectif": the artist's or the collective's photo and profile, as their page shows them (see
   [An artist's page](artistes.md#an-artists-page) and [A collective's page](artistes.md#a-collectives-page)), starting
   with their name, which links to their page. It leaves out who added them and who last changed them, and what their
@@ -58,6 +64,9 @@ when, if anyone did. From top to bottom, it then shows:
 - "Supprimer": deletes the application for good, after confirming, then shows the list as "← candidatures" does. The
   artist or the collective stays, and so do the sets or sessions that come from it. When there are some, the page says
   « Les sets associés restent. » or « Les sessions associées restent. ».
+
+The field of the notes and the form of the application are never open at the same time: opening one closes the other,
+losing what wasn't saved.
 
 "nouvelle candidature" creates an application by hand, at `/admin/candidatures/nouvelle`, e.g. to bring in one that came
 through the original Google Form: a form with the artist or the collective, picked in a single field from those in the
@@ -117,9 +126,9 @@ or the collectives, can't be loaded, the page says so in place of « précédent
 
 - `GET /api/admin/applications`, for the list, and on an application's page, for « précédente » and « suivante », and
   `PUT /api/admin/applications/:id/decision`, to change a status from the list.
-- `GET /api/admin/applications/:id`, `PATCH /api/admin/applications/:id`, `PUT /api/admin/applications/:id/decision` and
-  `DELETE /api/admin/applications/:id`, for an application's page, and `GET /api/admin/applications/:id` again once a
-  set or a session is linked to it.
+- `GET /api/admin/applications/:id`, `PATCH /api/admin/applications/:id`, `PUT /api/admin/applications/:id/decision`,
+  `PUT /api/admin/applications/:id/notes` and `DELETE /api/admin/applications/:id`, for an application's page, and
+  `GET /api/admin/applications/:id` again once a set or a session is linked to it.
 - `GET /api/admin/sessions`, on an artist's application's page, to pick the session to add a set to, each time
   "créer un set" opens the field.
 - `GET /api/admin/sessions?artist=<id>`, on an artist's application's page, or `GET /api/admin/sessions?takeover=<id>`,

@@ -54,6 +54,9 @@ const store: ApplicationsStore = {
       decision: 'new',
       decisionUpdatedBy: null,
       decisionUpdatedAt: null,
+      notes: '',
+      notesUpdatedBy: null,
+      notesUpdatedAt: null,
       artistId: null,
       collectiveId: null,
       ...application,
@@ -63,6 +66,7 @@ const store: ApplicationsStore = {
   }),
   update: async (id, changes) => change(id, changes),
   decide: async (id, decision) => change(id, decision),
+  writeNotes: async (id, notes) => change(id, notes),
   delete: async (id) => {
     const before = rows.length
     rows = rows.filter((row) => row.id !== id)
@@ -272,6 +276,9 @@ describe('applications routes', () => {
           decision: 'new',
           decisionUpdatedBy: null,
           decisionUpdatedAt: null,
+          notes: '',
+          notesUpdatedBy: null,
+          notesUpdatedAt: null,
           sets: [],
           sessions: [],
         },
@@ -692,6 +699,68 @@ describe('applications routes', () => {
       const response = await send(app, 'PUT', '/api/admin/applications/application-1/decision', { decision: 'accepted' })
       expect(response.json().application).toMatchObject({ status: 'planned', decision: 'accepted', decisionUpdatedBy: 'admin@example.com' })
       expect(rows[0].decision).toBe('accepted')
+    })
+  })
+
+  describe('PUT /api/admin/applications/:id/notes', () => {
+    const URL = '/api/admin/applications/application-1/notes'
+
+    it('replaces the notes, as plain text, or removes them, and says who changed them, but not that the application changed', async () => {
+      const app = await buildApp()
+      await create(app)
+      const response = await send(app, 'PUT', URL, { notes: '  Refusée :\r\n  pas de date.\r\rÀ revoir. \n' })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().application).toMatchObject({
+        notes: 'Refusée :\n  pas de date.\n\nÀ revoir.',
+        notesUpdatedBy: 'admin@example.com',
+        updatedBy: null,
+        updatedAt: null,
+        decisionUpdatedBy: null,
+      })
+      expect(response.json().application.notesUpdatedAt).toEqual(expect.any(String))
+      expect((await send(app, 'GET', '/api/admin/applications/application-1')).json().application.notes).toBe('Refusée :\n  pas de date.\n\nÀ revoir.')
+
+      // Blank notes are none.
+      expect((await send(app, 'PUT', URL, { notes: ' \n ' })).json().application).toMatchObject({ notes: '', notesUpdatedBy: 'admin@example.com' })
+    })
+
+    it('takes up to 2000 characters, once trimmed', async () => {
+      const app = await buildApp()
+      await create(app)
+      expect((await send(app, 'PUT', URL, { notes: ` ${'x'.repeat(2000)} ` })).json().application.notes).toHaveLength(2000)
+      const response = await send(app, 'PUT', URL, { notes: 'x'.repeat(2001) })
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toEqual({ ok: false, error: 'The notes must be text, up to 2000 characters' })
+    })
+
+    it('refuses anything but notes', async () => {
+      const app = await buildApp()
+      await create(app)
+      const cookies = await sessionCookies()
+      const refused = [
+        ...[{}, { notes: null }, { notes: 3 }, { notes: ['x'] }].map((payload) => send(app, 'PUT', URL, payload)),
+        app.inject({ method: 'PUT', url: URL, payload: 'null', headers: { 'content-type': 'application/json' }, cookies }),
+      ]
+      for (const response of await Promise.all(refused)) {
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error: 'The notes must be text, up to 2000 characters' })
+      }
+      const extra = await send(app, 'PUT', URL, { notes: 'x', details: 'x' })
+      expect(extra.json()).toEqual({ ok: false, error: 'Unknown field: `details`' })
+      expect(rows[0]).toMatchObject({ notes: '', notesUpdatedBy: null })
+    })
+
+    it('responds 404 for an application that does not exist', async () => {
+      const app = await buildApp()
+      expect((await send(app, 'PUT', '/api/admin/applications/nothing/notes', { notes: 'x' })).statusCode).toBe(404)
+    })
+
+    it('is the only way to change the notes: creating or changing an application refuses them', async () => {
+      const app = await buildApp()
+      expect((await create(app, { notes: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `notes`' })
+      await create(app)
+      expect((await send(app, 'PATCH', '/api/admin/applications/application-1', { notes: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `notes`' })
+      expect(rows[0].notes).toBe('')
     })
   })
 

@@ -875,14 +875,17 @@ dl.admin-record {
   cursor: grab;
 }
 
-/* Creating a session's event on RA, under its "Événement RA". */
-.admin-ra-panel {
+/* Creating a session's event on RA, under its "Événement RA", and an application's notes, under its status: light
+   frames. */
+.admin-ra-panel,
+.admin-notes {
   margin-top: 0.5rem;
   padding: 1rem;
   border: 1px solid #ddd;
 }
 
-.admin-ra-panel > :first-child {
+.admin-ra-panel > :first-child,
+.admin-notes > :first-child {
   margin-top: 0;
 }
 
@@ -890,6 +893,28 @@ dl.admin-record {
    them than the login form, and longer text. */
 .admin-form-wide {
   max-width: 600px;
+}
+
+/* An application's notes, in a compact frame (see `.admin-ra-panel`): their text, then who last changed them, with a
+   small button, like the line of who decided, or the form that changes them, as wide as the frame. Without notes, only
+   that small button, without a frame. */
+.admin-notes {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.admin-notes .admin-form {
+  max-width: none;
+}
+
+.admin .admin-notes .admin-meta button,
+.admin .admin-notes-add button {
+  padding: 0 6px;
+  font-size: 0.85em;
+}
+
+.admin-notes textarea {
+  align-self: stretch;
 }
 
 .admin-form fieldset {

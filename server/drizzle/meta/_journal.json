@@ -197,6 +197,13 @@
       "when": 1795984667397,
       "tag": "0027_set_video_offsets",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796013991177,
+      "tag": "0028_application_notes",
+      "breakpoints": true
     }
   ]
 }

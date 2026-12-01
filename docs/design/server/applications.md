@@ -11,7 +11,7 @@ schema). These rules only make sure the data is valid: every field below has to 
 with its type, even when it's empty, while a change only sends the fields it changes, which follow the same rules.
 Suggestions and limits, like which dates or time slots to offer, are up to the forms. Error messages are in French, like
 for [profiles](artists.md#profiles), because artists see them, and as in profiles, a text field that's too long only gets
-that error.
+that error. The notes are the exception: only admins write them, and their error is in English.
 
 Applications are created in two ways:
 
@@ -43,10 +43,12 @@ The endpoints below also return these fields:
 | `receivedAt` | string | When the artist sent the application, which isn't always when it was created: one that came by email, or through the original Google Form, can be brought in long after. For one sent through `POST /api/applications`, that's when it was created. For one an admin created, it's what the admin said, or else when it was created. Admins can change it either way |
 | `createdAt` | string | When the application was created |
 | `createdBy` | string or null | The email of the admin who created the application, or null if the artist sent it themselves |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the application (an admin's email), and when. Changes to its `decision` don't count, and neither do changes to its sets and sessions |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the application (an admin's email), and when. Changes to its `decision` and its `notes` don't count, and neither do changes to its sets and sessions |
 | `status` | `"new"`, `"accepted"`, `"planned"`, `"done"` or `"rejected"` | Worked out from its `decision` and from its sets or sessions: see [Status](#status) |
 | `decision` | `"new"`, `"accepted"` or `"rejected"` | What admins decided about it: see [Status](#status) |
 | `decisionUpdatedBy`, `decisionUpdatedAt` | string or null | Who last changed its `decision` (an admin's email), and when |
+| `notes` | string | What admins note about the application, for each other, e.g. why they rejected it, as plain text. Artists never see them, and they aren't sent when applying, or when creating or changing the application: only `PUT /api/admin/applications/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
+| `notesUpdatedBy`, `notesUpdatedAt` | string or null | Who last changed its `notes` (an admin's email), and when |
 | `sets` | list of objects | The sets that come from the application, which only an artist's has: see below |
 | `sessions` | list of objects | The sessions that come from the application, which only a collective's has: see below |
 
@@ -154,9 +156,10 @@ isn't the id of an artist or a collective that exists (in English, since only ad
 
 Changes the fields of an application it's sent, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It takes any of the fields that `POST /api/admin/applications` takes
-but `artistId` and `collectiveId`: the artist or the collective and what admins decided don't change. `receivedAt` can't
-be null, as for `POST`. The response is the same as for `POST /api/admin/applications`, with the updated application.
-Fails with 400 if a field isn't valid, or if there's no field, and 404 if the application doesn't exist.
+but `artistId` and `collectiveId`: the artist or the collective doesn't change, and neither do what admins decided or
+their notes, which have endpoints of their own. `receivedAt` can't be null, as for `POST`. The response is the same as
+for `POST /api/admin/applications`, with the updated application. Fails with 400 if a field isn't valid, or if there's
+no field, and 404 if the application doesn't exist.
 
 ## `PUT /api/admin/applications/:id/decision` (admin)
 
@@ -169,6 +172,17 @@ Changes an application's `decision` (see [Status](#status)). The response is the
 sessions make it so. Fails with 400 if `decision` isn't one of these values, e.g. `"planned"`, 404 if the application
 doesn't exist, or 409 (`"A rejected application has no set or session that's planned or done"`) when it's rejected
 while it has a set or a session that's planned or done.
+
+## `PUT /api/admin/applications/:id/notes` (admin)
+
+| Request field | Type | |
+|---|---|---|
+| `notes` | string | What admins note about the application, as its `notes` are (see above) |
+
+Replaces an application's `notes` as a whole, whatever they were, e.g. if another admin changed them in the meantime, and
+says who changed them and when, but not that the application changed (`updatedBy` and `updatedAt`). The response is the
+same as for `POST /api/admin/applications`. Fails with 400 if `notes` isn't a string, or is too long, and 404 if the
+application doesn't exist.
 
 ## `DELETE /api/admin/applications/:id` (admin)
 

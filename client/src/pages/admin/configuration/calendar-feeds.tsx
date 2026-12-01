@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { everyOne } from '../../../checks'
 import { FEED_KIND_LABELS, byWhom, dateTimeFormat } from '../describe'
+import { useFormOpenedBy } from '../use-form-opened-by'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
 // docs/design/client/admin/configuration.md).
@@ -93,28 +94,6 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
       )}
     </>
   )
-}
-
-// A form that a button opens, in place of something else, e.g. a feed's row, and which, once it's closed, saved or not,
-// gives the focus back to the button, in a layout effect (see LoadedSession in sessions.tsx), since it also closes once
-// the server answers.
-function useFormOpenedBy() {
-  const [open, setOpen] = useState(false)
-  const closed = useRef(false)
-  const button = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    if (!open && closed.current) button.current?.focus()
-    closed.current = false
-  }, [open])
-  return {
-    open,
-    button,
-    openForm: () => setOpen(true),
-    close: () => {
-      closed.current = true
-      setOpen(false)
-    },
-  }
 }
 
 // What's changed in `fields`, the form's, from `feed`, and only that, so that a form opened before another admin changed

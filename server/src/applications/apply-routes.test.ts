@@ -41,6 +41,9 @@ function addApplication(fields: ApplicationFields, owner: { artistId: string } |
     decision: 'new',
     decisionUpdatedBy: null,
     decisionUpdatedAt: null,
+    notes: '',
+    notesUpdatedBy: null,
+    notesUpdatedAt: null,
     ...fields,
     ...owner,
   }
@@ -400,6 +403,13 @@ describe('POST /api/applications', () => {
     expect(artists).toHaveLength(1)
     expect(artists[0]).not.toHaveProperty('members')
     expect(collectives).toHaveLength(0)
+  })
+
+  it("ignores notes sent with the application, which only admins write", async () => {
+    const app = await buildApp()
+    expect((await apply(app, { application: { ...fields(), notes: 'Retenez-moi.' } })).statusCode).toBe(200)
+    expect(applications).toHaveLength(1)
+    expect(applications[0].notes).toBe('')
   })
 
   it('forgets the photos already stored when one of them cannot be', async () => {

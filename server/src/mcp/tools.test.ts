@@ -39,7 +39,7 @@ describe('the tools of the API', () => {
         'get_youtube_live',
         ...['list_artists', 'get_artist', 'create_artist', 'update_artist', 'delete_artist_photo', 'delete_artist'],
         ...['list_collectives', 'get_collective', 'create_collective', 'update_collective', 'delete_collective_photo', 'delete_collective'],
-        ...['list_applications', 'get_application', 'create_application', 'update_application', 'update_application_decision'],
+        ...['list_applications', 'get_application', 'create_application', 'update_application', 'update_application_decision', 'update_application_notes'],
         ...['delete_application', 'get_application_recipients'],
         ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced'],
         ...['delete_session_flyer', 'delete_session'],

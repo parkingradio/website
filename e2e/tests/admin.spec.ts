@@ -198,6 +198,34 @@ test("a collective's application is listed with its city and its artists' genres
   await expect(page.getByRole('combobox', { name: 'Artiste ou collectif' })).toHaveValue('Onde Commune')
 })
 
+test("an application's notes are saved, and shown as they were written, with who wrote them", async ({ page }, testInfo) => {
+  // An artist and an application of the test's own, so that it doesn't change the seeded ones, which every project shares.
+  const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
+  const name = `Artiste e2e ${unique}`
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
+  expect(artist.ok()).toBe(true)
+  const artistId: string = (await artist.json()).artist.id
+  const fields = { artistId, dates: ['2026-12-10'], timeSlots: [], performanceTypes: ['dj'], otherPerformanceType: '', details: '' }
+  const created = await page.request.post('/api/admin/applications', { data: fields })
+  expect(created.ok()).toBe(true)
+
+  await page.goto(`/admin/candidatures/${(await created.json()).application.id}`)
+  await expect(page.getByRole('heading', { name: `Candidature de ${name}`, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'ajouter une note' }).click()
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Venu par courriel.\nÀ rappeler aux giboulées.')
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByRole('button', { name: 'modifier les notes' })).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler aux giboulées.', { useInnerText: true })
+  await expect(page.getByText(/^Notes modifiées par/)).toContainText(`Notes modifiées par ${admin.email}`)
+
+  // Deleting the artist deletes their application.
+  expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
+})
+
 // With Kwame Asante, a seeded artist (see seed-data.ts). The application isn't added, since its form isn't sent.
 test("a date that's only partly typed is wrong, rather than empty, once it's left, and even when Enter sends the form at once", async ({
   page,
