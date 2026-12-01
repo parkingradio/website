@@ -11,7 +11,8 @@ import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDa
 export type Calendar = Data<'get', '/api/admin/calendar'> & { ok: true }
 export type Conflicts = Data<'get', '/api/admin/calendar/conflicts'> & { ok: true }
 export type Conflict = Conflicts['conflicts'][number]
-export type ConflictThing = Conflict['things'][number]
+// A conflict's session or its unavailability, with its kind.
+export type ConflictThing = ({ kind: 'session' } & Conflict['session']) | ({ kind: 'unavailability' } & Conflict['unavailability'])
 export type Feed = Calendar['feeds'][number]
 
 // An unavailability as the page names it: its title, or null when it has none, and its feed's name, `calendar`, which
@@ -226,7 +227,8 @@ export function thingsWithConflicts(calendar: Calendar, found: Conflicts | null)
   // are the same, with the same id, so the first one stands for them.
   const conflicts = new Map<string, Map<string, ThingConflict>>()
   for (const conflict of found?.conflicts ?? []) {
-    const [first, second] = conflict.things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, found!.feeds) }))
+    const things: ConflictThing[] = [{ kind: 'session', ...conflict.session }, { kind: 'unavailability', ...conflict.unavailability }]
+    const [first, second] = things.map((thing) => ({ key: thingKey(thing), named: namedThing(thing, found!.feeds) }))
     for (const [one, other] of [[first, second], [second, first]]) {
       const others = conflicts.get(one.key) ?? new Map<string, ThingConflict>()
       if (!others.has(other.key)) others.set(other.key, { conflict, other: other.named })

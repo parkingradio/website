@@ -3004,7 +3004,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling. Changing the session's times keeps the approval while the session still overlaps the unavailability, and forgets it once it doesn't, while changing the unavailability's times or title makes it another conflict, which needs settling */
+        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling */
         put: operations["update_calendar_conflict_approval"];
         post?: never;
         /** Un-approves a conflict, which then needs settling again, even when it wasn't approved */
@@ -4073,11 +4073,10 @@ export interface components {
              * @description When its two things stop overlapping
              */
             end: string;
-            /** @description The session and the unavailability that overlap, in their order */
-            things: [
-                components["schemas"]["CalendarThing"],
-                components["schemas"]["CalendarThing"]
-            ];
+            /** @description The session that overlaps the unavailability */
+            session: components["schemas"]["CalendarConflictSession"];
+            /** @description The unavailability that the session overlaps */
+            unavailability: components["schemas"]["CalendarUnavailability"];
             /** @description Its approval, or null when it is not approved, and needs settling */
             approval: components["schemas"]["CalendarConflictApproval"] | null;
         };
@@ -4091,6 +4090,16 @@ export interface components {
              * @description When it was approved
              */
             approvedAt: string;
+        };
+        CalendarConflictSession: {
+            id: string;
+            /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            status: components["schemas"]["SessionStatus"];
         };
         CalendarFeed: {
             id: string;
@@ -4116,31 +4125,6 @@ export interface components {
          * @enum {string}
          */
         CalendarFeedKind: "unavailabilities" | "holds";
-        CalendarThing: {
-            /** @constant */
-            kind: "session";
-            id: string;
-            /** @description What the session is called: its name, or else the one its type gives it. Never empty */
-            title: string;
-            /** Format: date-time */
-            start: string;
-            /** Format: date-time */
-            end: string;
-            status: components["schemas"]["SessionStatus"];
-        } | {
-            /** @constant */
-            kind: "unavailability";
-            /** @description The id of the feed it's read from, one of `feeds` */
-            feedId: string;
-            /** Format: date-time */
-            start: string;
-            /** Format: date-time */
-            end: string;
-            /** @description Whether it takes whole days */
-            wholeDay: boolean;
-            /** @description Its title, empty when it has none */
-            title: string;
-        };
         CalendarUnavailability: {
             /** @description The id of the feed it's read from, one of `feeds` */
             feedId: string;
@@ -8225,7 +8209,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Why the conflict is expected, e.g. "Le DJ est le locataire du Airbnb": trimmed, then between 1 and 500 characters */
+                    /** @description Why the conflict is expected, e.g. "L'artiste est l'invité qui séjourne au studio": trimmed, then between 1 and 500 characters */
                     reason: string;
                 };
             };

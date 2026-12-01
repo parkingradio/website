@@ -1,5 +1,5 @@
 {
-  "id": "f267cbee-fb2a-44a4-ad1c-b00992b70519",
+  "id": "e506ce33-9a47-45c2-a118-5a9e080b8b9c",
   "prevId": "f6ee0bfe-e550-4768-971b-35dfc9b5adf8",
   "version": "7",
   "dialect": "postgresql",
@@ -380,12 +380,6 @@
       "name": "calendar_conflict_approvals",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
         "session_id": {
           "name": "session_id",
           "type": "uuid",
@@ -410,6 +404,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "unavailability_whole_day": {
+          "name": "unavailability_whole_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unavailability_title": {
+          "name": "unavailability_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -430,21 +436,6 @@
         }
       },
       "indexes": {
-        "calendar_conflict_approvals_session_id_idx": {
-          "name": "calendar_conflict_approvals_session_id_idx",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "calendar_conflict_approvals_feed_id_idx": {
           "name": "calendar_conflict_approvals_feed_id_idx",
           "columns": [
@@ -489,7 +480,19 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "calendar_conflict_approvals_pk": {
+          "name": "calendar_conflict_approvals_pk",
+          "columns": [
+            "session_id",
+            "feed_id",
+            "unavailability_start",
+            "unavailability_end",
+            "unavailability_whole_day",
+            "unavailability_title"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

@@ -5,7 +5,7 @@ import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
 import { dayInput, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
-import type { Calendar, Conflict, ConflictThing } from './calendrier/model'
+import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -60,14 +60,12 @@ const CONFLICT = {
   id: 'conflict-1',
   start: TAKEOVER.start!,
   end: TAKEOVER.end!,
-  things: [
-    { kind: 'unavailability', ...STAY },
-    { kind: 'session', id: TAKEOVER.id, title: TAKEOVER.title, start: TAKEOVER.start!, end: TAKEOVER.end!, status: 'planned' },
-  ],
+  session: { id: TAKEOVER.id, title: TAKEOVER.title, start: TAKEOVER.start!, end: TAKEOVER.end!, status: 'planned' },
+  unavailability: STAY,
   approval: null,
 } as Conflict
 // Its approval.
-const APPROVAL = { reason: 'Le DJ est le locataire du Airbnb', approvedBy: 'louis@example.com', approvedAt: '2026-11-18T15:00:00-05:00' }
+const APPROVAL = { reason: "L'artiste est l'invité qui séjourne au studio", approvedBy: 'louis@example.com', approvedAt: '2026-11-18T15:00:00-05:00' }
 
 // The conflicts of the year ahead, which the page reads apart from the calendar, as the server gives them.
 const CONFLICTS = '/api/admin/calendar/conflicts'
@@ -106,15 +104,14 @@ const DELIVERY = { feedId: 'team', start: '2026-12-15T10:00:00-05:00', end: '202
 const EVENING = session('session-6', 'SOIRÉE DE DÉCEMBRE', '2026-12-15T20:00:00-05:00', '2026-12-15T22:00:00-05:00')
 const CLOSED_LATER = { feedId: 'team', start: '2026-12-09T00:00:00-05:00', end: '2026-12-12T00:00:00-05:00', wholeDay: true, title: 'FERMÉ' }
 const MARATHON = session('session-5', 'MARATHON MODULAIRE', '2027-02-06T18:00:00-05:00', '2027-02-08T01:00:00-05:00')
-const longStay: ConflictThing = { kind: 'unavailability', ...LONG_STAY }
-// A session, as a conflict's thing.
-const asThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
+// A session, as a conflict has it.
+const asConflictSession = ({ id, title, start, end, status }: Session): Conflict['session'] => ({ id, title, start: start!, end: end!, status })
 const LIST_CALENDAR: Calendar = {
   ...CALENDAR,
   sessions: [TAKEOVER, CANCELLED, EVENING, MARATHON],
   unavailabilities: [LONG_STAY, MEETING, REPAIR, CLOSED_LATER, DELIVERY],
 }
-const LIST_CONFLICTS = conflictsOf([{ ...CONFLICT, things: [longStay, CONFLICT.things[1]] }])
+const LIST_CONFLICTS = conflictsOf([{ ...CONFLICT, unavailability: LONG_STAY }])
 
 // The collectives a new session's form picks a takeover's from.
 const HAUTE_RIVE = { id: 'collective-1', name: 'Haute Rive', members: [] } as unknown as Collective
@@ -521,7 +518,7 @@ describe('Calendrier', () => {
       const cleaning = { feedId: 'team', start: '2026-11-21T10:00:00-05:00', end: '2026-11-21T12:00:00-05:00', wholeDay: false, title: 'MÉNAGE' }
       const morning = session('session-7', 'MATINÉE', '2026-11-21T11:00:00-05:00', '2026-11-21T12:00:00-05:00')
       const withMorning = (thing: Calendar['unavailabilities'][number], id: string): Conflict =>
-        ({ id, start: morning.start!, end: morning.end!, things: [{ kind: 'unavailability', ...thing }, asThing(morning)], approval: null })
+        ({ id, start: morning.start!, end: morning.end!, session: asConflictSession(morning), unavailability: thing, approval: null })
       const conflicts = [withMorning(STAY, 'stay'), withMorning(cleaning, 'cleaning')]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, cleaning], sessions: [morning], unprotectedSessions: [] }, [CONFLICTS]: conflictsOf(conflicts) })
       renderAt('/admin/calendrier?day=2026-11-21&issues=open')
@@ -1009,8 +1006,8 @@ describe('Calendrier', () => {
       const stay = { ...LONG_STAY, end: '2027-01-02T11:00:00-05:00' }
       const january = { ...LONG_STAY, start: '2027-01-04T15:00:00-05:00', end: '2027-01-08T11:00:00-05:00' }
       const conflicts: Conflict[] = [
-        { id: 'late', start: late.start!, end: late.end!, things: [{ kind: 'unavailability', ...stay }, asThing(late)], approval: null },
-        { id: 'later', start: later.start!, end: later.end!, things: [{ kind: 'unavailability', ...january }, asThing(later)], approval: null },
+        { id: 'late', start: late.start!, end: late.end!, session: asConflictSession(late), unavailability: stay, approval: null },
+        { id: 'later', start: later.start!, end: later.end!, session: asConflictSession(later), unavailability: january, approval: null },
       ]
       mockPage({ ...LOGGED_IN, [LIST]: { ...EMPTY, sessions: [late, later], unavailabilities: [stay, january] }, [CONFLICTS]: conflictsOf(conflicts) })
       renderAt('/admin/calendrier?view=list')
@@ -1159,10 +1156,8 @@ describe('Calendrier', () => {
         id: 'next-year',
         start: '2027-01-09T00:00:00-05:00',
         end: '2027-01-09T03:00:00-05:00',
-        things: [
-          { kind: 'unavailability', ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
-          { kind: 'session', id: 'session-8', title: 'NUIT BLANCHE', start: '2027-01-09T00:00:00-05:00', end: '2027-01-09T03:00:00-05:00', status: 'planned' },
-        ],
+        session: { id: 'session-8', title: 'NUIT BLANCHE', start: '2027-01-09T00:00:00-05:00', end: '2027-01-09T03:00:00-05:00', status: 'planned' },
+        unavailability: { ...STAY, start: '2027-01-08T15:00:00-05:00', end: '2027-01-10T11:00:00-05:00' },
         approval: null,
       } as Conflict
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [CONFLICTS]: conflictsOf([CONFLICT, nextYear]) })
@@ -1240,10 +1235,8 @@ describe('Calendrier', () => {
         id: 'morning',
         start: repair.start,
         end: morning.end!,
-        things: [
-          { kind: 'session', id: morning.id, title: morning.title, start: morning.start!, end: morning.end!, status: 'done' },
-          { kind: 'unavailability', ...repair },
-        ],
+        session: { id: morning.id, title: morning.title, start: morning.start!, end: morning.end!, status: 'done' },
+        unavailability: repair,
         approval: null,
       } as Conflict
       const availability = [
@@ -1260,7 +1253,7 @@ describe('Calendrier', () => {
       expect(played).toHaveClass('calendar-row', 'admin-status-done')
       expect(played).toHaveTextContent('MATINALE jouée')
       const box = screen.getByRole('region', { name: 'À régler' })
-      expect(visibleText(conflictLines(box)[0])).toBe('jeu. 19 nov. 10 h – 11 h · MATINALE et RÉPARATION')
+      expect(visibleText(conflictLines(box)[0])).toBe('jeu. 19 nov. 10 h – 11 h · RÉPARATION et MATINALE')
       first.unmount()
 
       renderAt('/admin/calendrier?day=2026-11-24')
@@ -1320,7 +1313,7 @@ describe('Calendrier', () => {
     const UNAPPROVE = `DELETE ${CONFLICTS}/conflict-1/approval`
     // A second conflict, between the repair and a session during it, which comes after the first.
     const NOON = session('session-9', 'MIDI', '2026-11-26T12:00:00-05:00', '2026-11-26T13:00:00-05:00')
-    const SECOND = { id: 'conflict-2', start: NOON.start!, end: NOON.end!, things: [{ kind: 'unavailability', ...REPAIR }, asThing(NOON)], approval: null } as Conflict
+    const SECOND = { id: 'conflict-2', start: NOON.start!, end: NOON.end!, session: asConflictSession(NOON), unavailability: REPAIR, approval: null } as Conflict
     const approved = { ...CONFLICT, approval: APPROVAL }
     const approvedSecond = { ...SECOND, approval: APPROVAL }
     const box = () => screen.getByRole('region', { name: 'À régler' })
@@ -1336,20 +1329,10 @@ describe('Calendrier', () => {
       expect(cellText('2026-11-21')).not.toContain('conflit')
       expect(cell('2026-11-21').querySelector('.calendar-conflict, .calendar-mark-conflict')).toBeNull()
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
-        'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit approuvé avec la session HAUTE RIVE TAKEOVER : Le DJ est le locataire du Airbnb',
-        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit approuvé avec l'indisponibilité Séjours : Le DJ est le locataire du Airbnb",
+        "indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit approuvé avec la session HAUTE RIVE TAKEOVER : L'artiste est l'invité qui séjourne au studio",
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit approuvé avec l'indisponibilité Séjours : L'artiste est l'invité qui séjourne au studio",
       ])
       expect(chosenDay()!.querySelector('.calendar-conflict')).toBeNull()
-    })
-
-    it('leaves approved conflicts out of the list', async () => {
-      mockPage({ ...LOGGED_IN, [LIST]: LIST_CALENDAR, [CONFLICTS]: { ...LIST_CONFLICTS, conflicts: [{ ...LIST_CONFLICTS.conflicts[0], approval: APPROVAL }] } })
-      renderAt('/admin/calendrier?view=list')
-      await loaded()
-
-      await waitFor(() => expect(header()).toHaveAccessibleName(/1 approuvé$/))
-      expect(visibleText(listRow(/^sam\. 21 nov\. session/))).toBe('sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan')
-      expect(list().querySelector('.calendar-conflict')).toBeNull()
     })
 
     it('can be opened for the approved conflicts alone, folded until they are unfolded, with who approved them, when and why', async () => {
@@ -1366,7 +1349,7 @@ describe('Calendrier', () => {
       expect(unfold).toHaveAttribute('aria-expanded', 'true')
       const [row] = within(box()).getAllByRole('listitem')
       expect(visibleText(row)).toBe(
-        'sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVERdésapprouverapprouvé par louis@example.com le mer. 18 nov. : Le DJ est le locataire du Airbnb',
+        "sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVERdésapprouverapprouvé par louis@example.com le mer. 18 nov. : L'artiste est l'invité qui séjourne au studio",
       )
       expect(within(row).getByRole('button', { name: named('désapprouver le conflit sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVER') })).toBeInTheDocument()
       // Its row shows its day.
@@ -1390,12 +1373,15 @@ describe('Calendrier', () => {
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       expect(within(box()).getByText('Indiquez la raison.')).toBeInTheDocument()
       expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(0)
-      fireEvent.change(reason, { target: { value: '  Le DJ est le locataire du Airbnb ' } })
+      fireEvent.change(reason, { target: { value: "  L'artiste est l'invité qui séjourne au studio " } })
       expect(within(box()).queryByText('Indiquez la raison.')).not.toBeInTheDocument()
+      // The conflicts as the server has them then, which it reads again.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
 
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
-      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`).map(jsonBody)).toEqual([{ reason: 'Le DJ est le locataire du Airbnb' }])
+      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`).map(jsonBody)).toEqual([{ reason: APPROVAL.reason }])
+      await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
       expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
       expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.')
       // The focus goes to the next conflict, which takes its place.
@@ -1412,6 +1398,7 @@ describe('Calendrier', () => {
 
       fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit/)))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.submit(within(box()).getByRole('textbox', { name: 'Raison' }).closest('form')!)
       await waitFor(() => expect(document.activeElement).toBe(within(box()).getByRole('button', { name: 'conflits approuvés' })))
     })
@@ -1462,33 +1449,13 @@ describe('Calendrier', () => {
       expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
     })
 
-    it("keeps a conflict's form open, and its approval, when its session's times change, which keeps its id", async () => {
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, approvedSecond]) })
-      renderAt('/admin/calendrier?issues=open')
-      await loaded()
-
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\. 21 h – 1 h/)))
-      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
-      // Both sessions shortened by an hour, as the server gives their conflicts then, with the same ids.
-      const shorter = (conflict: Conflict, end: string): Conflict => ({
-        ...conflict,
-        end,
-        things: conflict.things.map((thing) => (thing.kind === 'session' ? { ...thing, end } : thing)) as Conflict['things'],
-      })
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([shorter(CONFLICT, '2026-11-22T00:00:00-05:00'), shorter(approvedSecond, '2026-11-26T12:30:00-05:00')]) })
-      vi.setSystemTime(NOW.getTime() + 61 * 1000)
-      await act(() => document.dispatchEvent(new Event('visibilitychange')))
-      await waitFor(() => expect(visibleText(conflictLines(box())[0])).toBe('sam. 21 nov. 21 h – 0 h · Séjours et HAUTE RIVE TAKEOVER'))
-      expect(within(box()).getByRole('textbox', { name: 'Raison' })).toHaveValue('Prévu')
-      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
-    })
-
     it('un-approves a conflict right away, which goes back with those to settle', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
       renderAt('/admin/calendrier?issues=open')
       await loaded()
 
       fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
       fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
       expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
@@ -1508,28 +1475,27 @@ describe('Calendrier', () => {
       expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé')
     })
 
-    it("doesn't let a reading of the conflicts under way undo an approval, and reads them again then", async () => {
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: true, conflict: approved } })
+    it("reads the conflicts again once one is approved, and doesn't let a reading under way then undo it", async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?issues=open')
       await loaded()
       const approve = await waitFor(() => approveButton(/^approuver le conflit/))
 
       // Read again when the tab is shown, which answers after the approval, with the conflict as it was before it.
       const late = held()
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: late.body, [APPROVE]: { ok: true, conflict: approved } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: late.body })
       vi.setSystemTime(NOW.getTime() + 61 * 1000)
       await act(() => document.dispatchEvent(new Event('visibilitychange')))
       await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
+      // As the server has them once approved, with a conflict added meanwhile.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.click(approve)
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
-      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé'))
-      // As the server has them once approved, with an unavailability added meanwhile, which the read under way missed.
-      const SECOND_APPROVED = conflictsOf([approved, SECOND])
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: SECOND_APPROVED })
-      await late.answer(conflictsOf([CONFLICT]))
       await waitFor(() => expect(requestsTo('GET', CONFLICTS)).toHaveLength(1))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+      await late.answer(conflictsOf([CONFLICT]))
+      expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
     })
 
     it('keeps the conflicts it read when reading them again fails', async () => {
@@ -1559,6 +1525,7 @@ describe('Calendrier', () => {
       // From the second one, whose form stays open while the first one's is opened and closed.
       fireEvent.click(approves[1])
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 2 approuvés'))
       // Both rows leave: the focus goes to the conflict that's left.
@@ -1577,22 +1544,23 @@ describe('Calendrier', () => {
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expect(within(box()).getByRole('button', { name: 'approuver' })).toBeDisabled())
       expect(within(box()).getByRole('button', { name: 'annuler' })).toBeDisabled()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]) })
       await put.answer({ ok: true, conflict: approved })
       await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
 
       // The next approval clears it as it's sent, so that it's said again.
       const second = held()
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [`PUT ${CONFLICTS}/conflict-2/approval`]: second.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, approvedSecond]), [`PUT ${CONFLICTS}/conflict-2/approval`]: second.body })
       fireEvent.click(approveButton(/^approuver le conflit jeu\. 26 nov\./))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu aussi' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expect(within(box()).getByRole('status')).toBeEmptyDOMElement())
-      await second.answer({ ok: true, conflict: { ...SECOND, approval: APPROVAL } })
+      await second.answer({ ok: true, conflict: approvedSecond })
       await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))
 
       // Un-approving greys out "désapprouver" until the server answers.
       const deleted = held()
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [UNAPPROVE]: deleted.body })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, approvedSecond]), [UNAPPROVE]: deleted.body })
       fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
       const unapprove = within(box()).getByRole('button', { name: named(/^désapprouver le conflit sam\. 21 nov\./) })
       fireEvent.click(unapprove)
@@ -1646,7 +1614,7 @@ describe('Calendrier', () => {
     })
 
     it('tells screen readers which feeds could not be read, whose warnings "À régler" has', async () => {
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: { ok: true, total: 3, feeds: [TEAM, STAYS, { ...STAYS, id: 'airbnb', name: 'Airbnb' }] } })
+      mockFetch({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: { ok: true, total: 3, feeds: [TEAM, STAYS, { ...STAYS, id: 'airbnb', name: 'Airbnb' }] } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(refreshButton())

@@ -961,7 +961,7 @@ export type SeedUnavailability = { from: { day: number; time?: string }; to: { d
 export const SEED_FEED: { name: string; unavailabilities: SeedUnavailability[] } = {
   name: 'Séjours et réservations (démo)',
   unavailabilities: [
-    { from: { day: 29, time: '15:00' }, to: { day: 31, time: '11:00' }, title: 'Airbnb', approval: 'Le DJ est le locataire du Airbnb' },
+    { from: { day: 29, time: '15:00' }, to: { day: 31, time: '11:00' }, title: 'Séjour', approval: "L'artiste est l'invité qui séjourne au studio" },
     { from: { day: 15 }, to: { day: 16 }, title: 'Matériel prêté' },
     { from: { day: 22, time: '17:00' }, to: { day: 22, time: '19:00' }, title: 'Atelier privé' },
   ],

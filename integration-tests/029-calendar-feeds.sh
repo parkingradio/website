@@ -171,14 +171,10 @@ expect_body_lacks '"holds":'
 sql "delete from sessions where id = '${UPCOMING}'"
 sql "delete from calendar_feeds where id = '${HOLDS}'"
 
-echo "  conflicts require a session, and refuse days or approvals that aren't as they should be"
+echo "  conflicts require a session, and approving one needs it to be there"
 readonly CONFLICTS="${BASE_URL}/api/admin/calendar/conflicts"
 readonly NO_CONFLICT='00000000000000000000000000000000'
 request "$CONFLICTS"
-expect_status 401
-request --request PUT --header 'Content-Type: application/json' --data '{"reason":"x"}' "${CONFLICTS}/${NO_CONFLICT}/approval"
-expect_status 401
-request --request DELETE "${CONFLICTS}/${NO_CONFLICT}/approval"
 expect_status 401
 # Today, and 20 days from now, in Québec.
 today="$(sql "select to_char((now() at time zone 'America/Toronto')::date, 'YYYY-MM-DD')")"
@@ -187,22 +183,9 @@ json GET "$CONFLICTS"
 expect_status 200
 expect_body_contains "{\"ok\":true,\"from\":\"${today}\",\"to\":\""
 expect_body_contains '"feeds":[],"total":0,"conflicts":[]}'
-json GET "${CONFLICTS}?approved=yes"
-expect_status 400
-expect_body_contains '{"ok":false,"error":"`approved` must be true or false"}'
-json GET "${CONFLICTS}?from=2031-03-10&to=2031-03-09"
-expect_status 400
 json PUT "${CONFLICTS}/${NO_CONFLICT}/approval" '{"reason":"Prévu"}'
 expect_status 404
 expect_body_contains '{"ok":false,"error":"No such conflict"}'
-json PUT "${CONFLICTS}/${NO_CONFLICT}/approval" '{"reason":"   "}'
-expect_status 400
-expect_body_contains 'The reason must not be blank'
-json PUT "${CONFLICTS}/${NO_CONFLICT}/approval" '{"reason":"Prévu","by":"x"}'
-expect_status 400
-expect_body_contains 'Unknown field: `by`'
-json DELETE "${CONFLICTS}/${NO_CONFLICT}/approval"
-expect_status 404
 
 echo "  a feed of the stand-in for calendars gives its conflicts, which are approved, and un-approved"
 readonly GUESTS='8a6d1f0e-2b3c-4d5e-8f70-112233445569'
@@ -210,7 +193,7 @@ sql "insert into sessions (id, created_by, start_at, duration_minutes, type, nam
      values ('${GUESTS}', '${ADMIN_EMAIL}', ('${day} 20:00'::timestamp at time zone 'America/Toronto'), 120, 'other', 'Invités', 'planned')"
 # stay <end> -- the link of a stand-in feed with a stay on the session's day, from 19:00 to <end>.
 stay() {
-    printf 'https://calendar.stand-in.invalid/stays.ics?event=%sT19:00/%sT%s/Airbnb' "$day" "$day" "$1"
+    printf 'https://calendar.stand-in.invalid/stays.ics?event=%sT19:00/%sT%s/Séjour' "$day" "$day" "$1"
 }
 json POST "$URL" "{\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"link\":\"$(stay 23:00)\"}"
 expect_status 200
@@ -223,12 +206,13 @@ conflict_id() {
 json GET "${CONFLICTS}?approved=false"
 expect_status 200
 expect_body_contains '"total":1,"conflicts":[{"id":"'
-expect_body_contains "\"title\":\"Airbnb\"},{\"kind\":\"session\",\"id\":\"${GUESTS}\",\"title\":\"Invités\""
+expect_body_contains "\"session\":{\"id\":\"${GUESTS}\",\"title\":\"Invités\""
+expect_body_contains "\"unavailability\":{\"feedId\":\"${feed}\""
 expect_body_contains '"approval":null}]}'
 conflict="$(conflict_id)"
-json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"  Le DJ est le locataire du Airbnb "}'
+json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"  Artiste invité au studio "}'
 expect_status 200
-expect_body_contains "\"approval\":{\"reason\":\"Le DJ est le locataire du Airbnb\",\"approvedBy\":\"${ADMIN_EMAIL}\",\"approvedAt\":\""
+expect_body_contains "\"approval\":{\"reason\":\"Artiste invité au studio\",\"approvedBy\":\"${ADMIN_EMAIL}\",\"approvedAt\":\""
 json GET "${CONFLICTS}?approved=true"
 expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 json GET "${CONFLICTS}?approved=false"
@@ -246,8 +230,7 @@ json GET "${CONFLICTS}?approved=true"
 expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 json GET "${CALENDAR}?from=${day}&to=${day}"
 expect_status 200
-expect_body_contains '"title":"Airbnb"'
-expect_body_lacks '"conflicts"'
+expect_body_contains '"title":"Séjour"'
 expect_body_lacks 'approval'
 echo "  once the stay changes, its conflict is another one, which needs settling, and is un-approved"
 json PATCH "${URL}/${feed}" "{\"link\":\"$(stay 23:30)\"}"

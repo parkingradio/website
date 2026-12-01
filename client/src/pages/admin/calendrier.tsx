@@ -32,9 +32,9 @@ const VIEW_LABELS: Record<View, string> = { month: 'mois', list: 'liste' }
 type Read = { from: string; to: string; calendar: Calendar }
 
 // Reads the calendar of the days from `from` to `to`, again whenever they change, or `version` does, and when the tab is
-// shown again, at most once a minute. Only the last request's answer counts. Returns the calendar last read, whatever its days, the one read for these days, once it is, and why the
-// last request failed, if it did. The last two reads are kept, whatever their days, so that going back to what was shown
-// just before shows it while it's read again.
+// shown again, at most once a minute. Only the last request's answer counts. Returns the calendar last read, whatever its
+// days, the one read for these days, once it is, and why the last request failed, if it did. The last two reads are
+// kept, whatever their days, so that going back to what was shown just before shows it while it's read again.
 function useCalendar(from: string, to: string, version: number): { last: Calendar | null; shown: Calendar | null; error: string | null } {
   const [reads, setReads] = useState<{ recent: Read[]; error: string | null }>({ recent: [], error: null })
   const tabShown = useTabShownCount()
@@ -56,47 +56,43 @@ function useCalendar(from: string, to: string, version: number): { last: Calenda
   return { last: reads.recent[0]?.calendar ?? null, shown: shown?.calendar ?? null, error: reads.error }
 }
 
-// Reads the conflicts of the year ahead, again whenever `version` changes, and when the tab is shown again, at most once
-// a minute, and tells the menu's badge how many need settling. Only the last request's answer counts, unless a conflict
-// was approved or un-approved since it was made: they're then read again. Returns the conflicts last read, or null until then, why the last request
-// failed, if it did, and `approve` and `unapprove`, which approve a conflict or un-approve it, then show it on every
-// conflict with its id, and resolve with why that failed, or null.
+// Reads the conflicts of the year ahead, again whenever `version` changes, once a conflict is approved or un-approved, and
+// when the tab is shown again, at most once a minute, and tells the menu's badge how many need settling. Only the last
+// request's answer counts. Returns the conflicts last read, or null until then, why the last request failed, if it did,
+// and `approve` and `unapprove`, which approve a conflict or un-approve it, then show it on every conflict with its id,
+// and resolve with why that failed, or null.
 function useConflicts(version: number) {
   const [state, setState] = useState<{ conflicts: Conflicts | null; error: string | null }>({ conflicts: null, error: null })
   const tabShown = useTabShownCount()
   const report = useReportConflicts()
-  // How many approvals were changed, which a request made before one of them doesn't count after, and how many times the
-  // conflicts were read again for that.
-  const changes = useRef(0)
-  const [rereads, setRereads] = useState(0)
+  // How many times a conflict was approved or un-approved.
+  const [settled, setSettled] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    const made = changes.current
     api.GET('/api/admin/calendar/conflicts').then((result) => {
       if (cancelled) return
-      if (made !== changes.current) return setRereads((count) => count + 1)
       if (!result.ok) return setState((state) => ({ ...state, error: result.error }))
       setState({ conflicts: result, error: null })
     })
     return () => {
       cancelled = true
     }
-  }, [version, tabShown, rereads])
+  }, [version, tabShown, settled])
 
   useEffect(() => {
     if (state.conflicts) report(state.conflicts.conflicts.filter(needsSettling).length)
   }, [state.conflicts, report])
 
-  // Shows what the server answered, or says why it failed.
+  // Shows what the server answered, then reads the conflicts again, or says why it failed.
   const settle = (result: { ok: true; conflict: Conflict } | { ok?: false; error: string }) => {
     if (!result.ok) return result.error
-    changes.current++
     const { id, approval } = result.conflict
     setState(({ conflicts }) => ({
       conflicts: conflicts && { ...conflicts, conflicts: conflicts.conflicts.map((each) => (each.id === id ? { ...each, approval } : each)) },
       error: null,
     }))
+    setSettled((count) => count + 1)
     return null
   }
   return {

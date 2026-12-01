@@ -7,8 +7,8 @@ import { SessionBody } from '../sessions/routes.js'
 import type { SessionsStore } from '../sessions/store.js'
 import type { Approval, ConflictApprovalsStore } from './approvals.js'
 import { MAX_DAYS, Unavailability, timesBody, unavailabilityBody } from './calendar-routes.js'
-import { conflictId, sessionOf, unavailabilityOf } from './conflicts.js'
-import type { Conflict, Thing } from './conflicts.js'
+import { conflictId, sessionOf, subjectOf, unavailabilityOf } from './conflicts.js'
+import type { Conflict } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
 import { Feed, feedBody } from './feeds-routes.js'
 import { conflictInputs } from './inputs.js'
@@ -29,12 +29,9 @@ const ConflictsQuery = z.object({
     .meta({ description: '"true" for only the approved conflicts, "false" for only those that are not: both when it is left out' }),
 })
 
-const Thing = z
-  .discriminatedUnion('kind', [
-    z.object({ kind: z.literal('session'), ...SessionBody.pick({ id: true, title: true }).shape, start: Timestamp, end: Timestamp, status: Status }),
-    z.object({ kind: z.literal('unavailability'), ...Unavailability.shape }),
-  ])
-  .meta({ id: 'CalendarThing' })
+const ConflictSession = z
+  .object({ ...SessionBody.pick({ id: true, title: true }).shape, start: Timestamp, end: Timestamp, status: Status })
+  .meta({ id: 'CalendarConflictSession' })
 
 const ConflictApproval = z
   .object({
@@ -52,7 +49,8 @@ const ConflictBody = z
     }),
     start: Timestamp.meta({ description: 'When its two things start to overlap' }),
     end: Timestamp.meta({ description: 'When its two things stop overlapping' }),
-    things: z.tuple([Thing, Thing]).meta({ description: 'The session and the unavailability that overlap, in their order' }),
+    session: ConflictSession.meta({ description: 'The session that overlaps the unavailability' }),
+    unavailability: Unavailability.meta({ description: 'The unavailability that the session overlaps' }),
     approval: ConflictApproval.nullable().meta({ description: 'Its approval, or null when it is not approved, and needs settling' }),
   })
   .meta({ id: 'CalendarConflict' })
@@ -74,7 +72,7 @@ const Reason = z
   .trim()
   .min(1, 'The reason must not be blank')
   .max(REASON_MAX_LENGTH, `The reason must be at most ${REASON_MAX_LENGTH} characters`)
-  .meta({ description: `Why the conflict is expected, e.g. "Le DJ est le locataire du Airbnb": trimmed, then between 1 and ${REASON_MAX_LENGTH} characters` })
+  .meta({ description: `Why the conflict is expected, e.g. "L'artiste est l'invité qui séjourne au studio": trimmed, then between 1 and ${REASON_MAX_LENGTH} characters` })
 const ApprovalBody = z.strictObject({ reason: Reason }, { error: objectError('The approval must be an object with its reason') })
 
 const ConflictResponse = z.object({ ok: z.literal(true), conflict: ConflictBody })
@@ -82,17 +80,13 @@ const ConflictResponse = z.object({ ok: z.literal(true), conflict: ConflictBody 
 const NO_SUCH_CONFLICT: ApiError = { ok: false, error: 'No such conflict' }
 const NOT_READ_YET: ApiError = { ok: false, error: "Some calendar feeds haven't been read yet, so their conflicts aren't known yet" }
 
-function thingBody(thing: Thing): z.infer<typeof Thing> {
-  if (thing.kind === 'unavailability') return { kind: thing.kind, ...unavailabilityBody(thing) }
-  const { kind, id, title, start, end, status } = thing
-  return { kind, id, title, ...timesBody({ start, end }), status }
-}
-
-function conflictBody({ start, end, things: [first, second] }: Conflict, id: string, approval: Approval | null): z.infer<typeof ConflictBody> {
+function conflictBody(conflict: Conflict, id: string, approval: Approval | null): z.infer<typeof ConflictBody> {
+  const session = sessionOf(conflict)
   return {
     id,
-    ...timesBody({ start, end }),
-    things: [thingBody(first), thingBody(second)],
+    ...timesBody(conflict),
+    session: { id: session.id, title: session.title, ...timesBody(session), status: session.status },
+    unavailability: unavailabilityBody(unavailabilityOf(conflict)),
     approval: approval && { ...approval, approvedAt: approval.approvedAt.toISOString() },
   }
 }
@@ -110,7 +104,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   // The conflict the server has with the id `id` at `now`, the first of them, or the error to fail with.
   async function conflictWithId(id: string, now: Date): Promise<{ conflict: Conflict } | { status: 404 | 503; error: ApiError }> {
     const { unread, found } = await conflictInputs({ feeds, reads, sessions }, { now })
-    const conflict = found.find((each) => conflictId(each) === id)
+    const conflict = found.find((each) => conflictId(subjectOf(each)) === id)
     if (conflict) return { conflict }
     return unread ? { status: 503, error: NOT_READ_YET } : { status: 404, error: NO_SUCH_CONFLICT }
   }
@@ -133,18 +127,17 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const from = request.query.from ?? quebecDay(now)
       const yearAhead = addDays(from, YEAR_DAYS - 1)
       const to = request.query.to ?? (yearAhead < LAST_DAY ? yearAhead : LAST_DAY)
-      if (to < from) {
-        const error = request.query.from === undefined ? "`to` can't be before today, which `from` is when it's left out" : "`to` can't be before `from`"
-        return reply.status(400).send({ ok: false, error })
-      }
+      if (to < from) return reply.status(400).send({ ok: false, error: "`to` can't be before `from`" })
       if (daysBetween(from, to) >= MAX_DAYS) {
         return reply.status(400).send({ ok: false, error: `The conflicts can be asked for at most ${MAX_DAYS} days, \`from\` and \`to\` included` })
       }
       const period = { from: dayStart(from), to: dayStart(addDays(to, 1)) }
-      const [{ withReads, found }, approved] = await Promise.all([conflictInputs({ feeds, reads, sessions }, { now, period }), approvals.current(yearBack(now))])
+      const [{ withReads, found }, stored] = await Promise.all([conflictInputs({ feeds, reads, sessions }, { now, period }), approvals.current(yearBack(now))])
+      // Matched to the conflicts by what they're about, as their ids are made from it.
+      const approved = new Map(stored.map(({ reason, approvedBy, approvedAt, ...subject }) => [conflictId(subject), { reason, approvedBy, approvedAt }]))
       const conflicts = found
         .map((conflict) => {
-          const id = conflictId(conflict)
+          const id = conflictId(subjectOf(conflict))
           return conflictBody(conflict, id, approved.get(id) ?? null)
         })
         .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === (request.query.approved === 'true'))
@@ -159,7 +152,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
-          "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling. Changing the session's times keeps the approval while the session still overlaps the unavailability, and forgets it once it doesn't, while changing the unavailability's times or title makes it another conflict, which needs settling",
+          'Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling',
         tags: ['Calendar'],
         params: ConflictParams,
         body: ApprovalBody,
@@ -173,20 +166,8 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       if ('error' in found) return reply.status(found.status).send(found.error)
       const { conflict } = found
       const approval = { reason: request.body.reason, approvedBy: request.user!.email, approvedAt: now }
-      const unavailability = unavailabilityOf(conflict)
-      const saved = await approvals.approve(
-        {
-          id,
-          sessionId: sessionOf(conflict).id,
-          feedId: unavailability.feedId,
-          unavailabilityStart: unavailability.start,
-          unavailabilityEnd: unavailability.end,
-          ...approval,
-        },
-        yearBack(now),
-      )
-      // Its session or its feed was deleted meanwhile.
-      if (!saved) return reply.status(404).send(NO_SUCH_CONFLICT)
+      // Not when the conflict is gone meanwhile: its session was moved away, or deleted, or its feed was removed.
+      if (!(await approvals.approve({ ...subjectOf(conflict), ...approval }, yearBack(now)))) return reply.status(404).send(NO_SUCH_CONFLICT)
       request.log.info({ conflict: id, by: approval.approvedBy }, 'Approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(conflict, id, approval) }
     },
@@ -208,7 +189,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const { id } = request.params
       const found = await conflictWithId(id, new Date())
       if ('error' in found) return reply.status(found.status).send(found.error)
-      await approvals.remove(id)
+      await approvals.remove(subjectOf(found.conflict))
       request.log.info({ conflict: id, by: request.user!.email }, 'Un-approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(found.conflict, id, null) }
     },

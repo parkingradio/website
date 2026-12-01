@@ -1,4 +1,4 @@
-import { digest } from '../core/digest.js'
+import { createHash } from 'node:crypto'
 import type { Status } from '../sessions/fields.js'
 
 // The calendar's conflicts: the sessions that overlap unavailabilities (see "Conflicts" in
@@ -77,9 +77,14 @@ export function conflicts(sessions: CalendarSession[], unavailabilities: Unavail
 export const sessionOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is SessionThing => thing.kind === 'session')!
 export const unavailabilityOf = ({ things }: Pick<Conflict, 'things'>) => things.find((thing): thing is UnavailabilityThing => thing.kind === 'unavailability')!
 
-// A conflict's id, made from what it's about: its session's id, whatever its times, and its unavailability's feed, start,
-// end, whether it takes whole days, and title. Approvals are kept by it (see approvals.ts).
-export function conflictId(conflict: Pick<Conflict, 'things'>): string {
-  const { feedId, start, end, wholeDay, title } = unavailabilityOf(conflict)
-  return digest([sessionOf(conflict).id, feedId, start.toISOString(), end.toISOString(), wholeDay, title])
+// What a conflict is about: its session, by its id, whatever its times, and its unavailability's feed, start, end, whether
+// it takes whole days, and title. Its id is made from it, and its approval is kept by it (see approvals.ts).
+export type ConflictSubject = { sessionId: string; unavailability: Omit<UnavailabilityThing, 'kind'> }
+
+export const subjectOf = (conflict: Pick<Conflict, 'things'>): ConflictSubject => ({ sessionId: sessionOf(conflict).id, unavailability: unavailabilityOf(conflict) })
+
+// A conflict's id, made from what it's about.
+export function conflictId({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }: ConflictSubject): string {
+  const about = JSON.stringify([sessionId, feedId, start.toISOString(), end.toISOString(), wholeDay, title])
+  return createHash('sha256').update(about).digest('hex').slice(0, 32)
 }

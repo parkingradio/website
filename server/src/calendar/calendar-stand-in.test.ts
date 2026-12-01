@@ -12,7 +12,7 @@ const WINDOW = { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2028-01-0
 describe('the links of stand-in feeds', () => {
   it('give back their events, titles with "/" and accents included, once the server has kept the link', () => {
     const events = [
-      { start: '2026-12-01T21:00', end: '2026-12-02T11:00', title: 'Airbnb / Booking' },
+      { start: '2026-12-01T21:00', end: '2026-12-02T11:00', title: 'Séjour / réservation' },
       { start: '2026-12-05', end: '2026-12-07', title: 'Fermé, pour réparations; 50% & plus' },
       { start: '2026-12-08', end: '2026-12-09', title: '' },
     ]
@@ -31,12 +31,12 @@ describe('the links of stand-in feeds', () => {
 describe('the calendar of a stand-in feed', () => {
   it('has its events, in Québec time, whole days as such', () => {
     const text = standInCalendar([
-      { start: '2026-12-01T21:00', end: '2026-12-02T11:00', title: 'Airbnb / Booking' },
+      { start: '2026-12-01T21:00', end: '2026-12-02T11:00', title: 'Séjour / réservation' },
       { start: '2026-12-05', end: '2026-12-07', title: 'Fermé, pour réparations; à revoir\\' },
     ])
     expect(calendarEvents(text, WINDOW)).toEqual({
       events: [
-        { start: new Date('2026-12-02T02:00:00Z'), end: new Date('2026-12-02T16:00:00Z'), wholeDay: false, title: 'Airbnb / Booking' },
+        { start: new Date('2026-12-02T02:00:00Z'), end: new Date('2026-12-02T16:00:00Z'), wholeDay: false, title: 'Séjour / réservation' },
         { start: new Date('2026-12-05T05:00:00Z'), end: new Date('2026-12-07T05:00:00Z'), wholeDay: true, title: 'Fermé, pour réparations; à revoir\\' },
       ],
       skipped: 0,

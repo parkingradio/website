@@ -8,13 +8,17 @@ import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { adminCalendarRoutes } from './calendar-routes.js'
 import type { StoredFeed } from './feeds.js'
 import type { FeedRead } from './reads.js'
-import { BLOCKED, FEEDS, HOLDS_FEEDS, LOFT, STAYS, TEAM, UNREAD, event, fakeFeeds, overlaps, session } from './test-calendar.js'
+import { FEEDS, LOFT, LOFT_FEED, STAYS, TEAM, UNREAD, event, feed, fakeFeeds, overlaps, session } from './test-calendar.js'
 
 // The studio's calendar (see "The calendar" in docs/design/server/calendar.md), with fake stores and reads.
 
 const URL = '/api/admin/calendar'
 // Monday, November 23, 2026, at noon in Québec.
 const NOW = new Date('2026-11-23T17:00:00Z')
+
+// The time the loft's calendar keeps for sessions, from two feeds.
+const BLOCKED = '3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
+const HOLDS_FEEDS: StoredFeed[] = [LOFT_FEED, feed(BLOCKED, 'Bloqué', 'https://example.com/blocked.ics', '2026-11-05T12:00:00Z', 'holds')]
 
 let listed: StoredFeed[]
 let kept: Map<string, FeedRead>

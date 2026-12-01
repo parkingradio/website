@@ -96,11 +96,12 @@ moving along the radio's rotation, is done once.
   in responses as in requests. So removing a value from a list, or renaming one, has to change the stored data that
   still uses it, in the same change: until then, every response that would include the old value fails.
 - **Unknown fields.** The admin endpoints of artists, collectives, applications, sessions, sets, calendar feeds,
-  conflicts' approvals and the radio's rotation refuse the fields they don't take in the JSON they're sent: its body, or the part of a
-  `multipart/form-data` request that has an item's fields, e.g. an artist's profile. Such a request fails with 400, and
-  the error names the field: otherwise, a misspelled field would go unnoticed. That's only the top-level fields of that
-  JSON: the objects in it follow their own rules, e.g. the other fields of a collective's members are ignored. The parts
-  of a `multipart/form-data` request that the endpoint doesn't read are ignored too, e.g. a form's submit button.
+  conflicts' approvals and the radio's rotation refuse the fields they don't take in the JSON they're sent: its body, or
+  the part of a `multipart/form-data` request that has an item's fields, e.g. an artist's profile. Such a request fails
+  with 400, and the error names the field: otherwise, a misspelled field would go unnoticed. That's only the top-level
+  fields of that JSON: the objects in it follow their own rules, e.g. the other fields of a collective's members are
+  ignored. The parts of a `multipart/form-data` request that the endpoint doesn't read are ignored too, e.g. a form's
+  submit button.
 - **Changes.** An artist, a collective, an application, a session, a set or a calendar feed is changed with `PATCH`,
   which only changes the fields it's sent, and leaves the others as they are. It takes JSON, never
   `multipart/form-data`, with any of the fields its endpoint lists, at least one, each following the rules it follows

@@ -133,8 +133,8 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
 }
 
 // What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, framed
-// when the thing is in a conflict that needs settling, then a circle when it has available time. Screen readers leave them out, since the
-// words describe the day.
+// when the thing is in a conflict that needs settling, then a circle when it has available time. Screen readers leave
+// them out, since the words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
   return (

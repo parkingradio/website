@@ -1,54 +1,87 @@
-import { eq, gt, lte, sql } from 'drizzle-orm'
+import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import type { Queryable } from '../db/connection.js'
 import { calendarConflictApprovals, sessions } from '../db/schema.js'
+import type { ConflictSubject } from './conflicts.js'
 
-// The approvals of the calendar's conflicts (see "Approving conflicts" in docs/design/server/calendar.md), by their
-// conflicts' ids (see `conflictId` in conflicts.ts). An approval is kept until its unavailability ends before a year
-// back, even while no conflict has its id, e.g. while its session is cancelled, or until its session's times no longer
-// overlap its unavailability (see `forgetApprovalsNoLongerOverlapping`). Deleting its session or its feed deletes it,
-// through their foreign keys.
+// The approvals of the calendar's conflicts (see "Approving conflicts" in docs/design/server/calendar.md), each kept by
+// what its conflict is about (see `ConflictSubject` in conflicts.ts), which conflicts are matched to it by. An approval
+// holds while its session overlaps its unavailability: it's only saved while they do (see `approve`), and changing the
+// session's times forgets it once they don't (see `forgetApprovalsNoLongerOverlapping`). Otherwise, it stays while its
+// conflict isn't there, e.g. while its session is cancelled, until its unavailability ends before a year back, when no
+// conflict can have it anymore. Deleting its session or its feed deletes it, through their foreign keys.
 
 export type Approval = { reason: string; approvedBy: string; approvedAt: Date }
 
-// What approving a conflict saves: its id, its session and its feed, which the approval goes with, and when its
-// unavailability starts and ends.
-export type NewApproval = Approval & { id: string; sessionId: string; feedId: string; unavailabilityStart: Date; unavailabilityEnd: Date }
+export type StoredApproval = ConflictSubject & Approval
 
 export type ConflictApprovalsStore = {
-  // The approvals of the unavailabilities that end after `since`, a year back, by their conflicts' ids.
-  current(since: Date): Promise<Map<string, Approval>>
-  // Approves a conflict, or replaces its approval, once the approvals of the unavailabilities that end at `since`, a year
-  // back, or before, are forgotten. Returns false when its session or its feed doesn't exist anymore.
-  approve(approval: NewApproval, since: Date): Promise<boolean>
-  // Forgets the approval of the conflict `id`, if it has one.
-  remove(id: string): Promise<void>
+  // The approvals whose unavailabilities end after `since`, a year back.
+  current(since: Date): Promise<StoredApproval[]>
+  // Approves a conflict, or replaces its approval, while its session still overlaps its unavailability, once the
+  // approvals whose unavailabilities end at `since`, a year back, or before, are forgotten. Returns false, saving
+  // nothing, when they no longer overlap, or its session or its feed doesn't exist anymore.
+  approve(approval: StoredApproval, since: Date): Promise<boolean>
+  // Forgets the approval of what `subject` is about, if there's one.
+  remove(subject: ConflictSubject): Promise<void>
 }
 
+const approvals = calendarConflictApprovals
+
 export function conflictApprovalsStore(db: Queryable): ConflictApprovalsStore {
-  const { id, unavailabilityEnd } = calendarConflictApprovals
   return {
     async current(since) {
-      const rows = await db.select().from(calendarConflictApprovals).where(gt(unavailabilityEnd, since))
-      return new Map(rows.map(({ id, reason, approvedBy, approvedAt }) => [id, { reason, approvedBy, approvedAt }]))
+      // The others can't be any conflict's: the server has the conflicts that end after a year back, and a conflict ends
+      // when its unavailability does, or before.
+      const rows = await db.select().from(approvals).where(gt(approvals.unavailabilityEnd, since))
+      return rows.map(({ sessionId, feedId, unavailabilityStart, unavailabilityEnd, unavailabilityWholeDay, unavailabilityTitle, reason, approvedBy, approvedAt }) => ({
+        sessionId,
+        unavailability: { feedId, start: unavailabilityStart, end: unavailabilityEnd, wholeDay: unavailabilityWholeDay, title: unavailabilityTitle },
+        reason,
+        approvedBy,
+        approvedAt,
+      }))
     },
 
-    async approve(approval, since) {
-      await db.delete(calendarConflictApprovals).where(lte(unavailabilityEnd, since))
-      const { reason, approvedBy, approvedAt } = approval
+    async approve({ sessionId, unavailability: { feedId, start, end, wholeDay, title }, reason, approvedBy, approvedAt }, since) {
+      await db.delete(approvals).where(lte(approvals.unavailabilityEnd, since))
+      const [from, to] = [start.toISOString(), end.toISOString()]
       try {
-        await db.insert(calendarConflictApprovals).values(approval).onConflictDoUpdate({ target: id, set: { reason, approvedBy, approvedAt } })
-        return true
+        // Only while the session overlaps the unavailability. Locking the session's row waits for a change to it under
+        // way, after which its times are those saved, and has a change that comes later wait for this one, after which it
+        // forgets the approval if they no longer overlap (see `forgetApprovalsNoLongerOverlapping`).
+        const saved = await db.execute(sql`
+          insert into ${approvals} (session_id, feed_id, unavailability_start, unavailability_end, unavailability_whole_day,
+            unavailability_title, reason, approved_by, approved_at)
+          select ${sessions.id}, ${feedId}::uuid, ${from}::timestamptz, ${to}::timestamptz, ${wholeDay}::boolean, ${title}::text,
+            ${reason}::text, ${approvedBy}::text, ${approvedAt.toISOString()}::timestamptz
+          from ${sessions}
+          where ${sessions.id} = ${sessionId}
+            and session_period(${sessions.startAt}, ${sessions.durationMinutes}) && tstzrange(${from}::timestamptz, ${to}::timestamptz)
+          for share
+          on conflict (session_id, feed_id, unavailability_start, unavailability_end, unavailability_whole_day, unavailability_title)
+          do update set reason = excluded.reason, approved_by = excluded.approved_by, approved_at = excluded.approved_at`)
+        return saved.rowCount === 1
       } catch (error) {
-        // The session or the feed was deleted meanwhile.
-        const gone = ['calendar_conflict_approvals_session_id_sessions_id_fk', 'calendar_conflict_approvals_feed_id_calendar_feeds_id_fk']
-        if (gone.some((constraint) => violatesConstraint(error, constraint))) return false
+        // The feed was removed meanwhile.
+        if (violatesConstraint(error, 'calendar_conflict_approvals_feed_id_calendar_feeds_id_fk')) return false
         throw error
       }
     },
 
-    async remove(conflict) {
-      await db.delete(calendarConflictApprovals).where(eq(id, conflict))
+    async remove({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }) {
+      await db
+        .delete(approvals)
+        .where(
+          and(
+            eq(approvals.sessionId, sessionId),
+            eq(approvals.feedId, feedId),
+            eq(approvals.unavailabilityStart, start),
+            eq(approvals.unavailabilityEnd, end),
+            eq(approvals.unavailabilityWholeDay, wholeDay),
+            eq(approvals.unavailabilityTitle, title),
+          ),
+        )
     },
   }
 }
@@ -56,7 +89,6 @@ export function conflictApprovalsStore(db: Queryable): ConflictApprovalsStore {
 // Forgets the approvals of the session `sessionId` whose unavailabilities its times no longer overlap, e.g. once it was
 // moved, or every one of them once it has no start, as the database has it, e.g. within the transaction that changed it.
 export async function forgetApprovalsNoLongerOverlapping(db: Queryable, sessionId: string): Promise<void> {
-  const approvals = calendarConflictApprovals
   await db.execute(sql`
     delete from ${approvals} using ${sessions}
     where ${approvals.sessionId} = ${sessionId} and ${sessions.id} = ${approvals.sessionId}

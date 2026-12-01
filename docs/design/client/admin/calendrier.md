@@ -80,12 +80,9 @@ of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage protégée" and 
 are approved, how many, in a grey tag, e.g. "1 approuvé", and a chevron: the row is a button that opens the box and
 closes it. It's closed by default.
 
-The box is there once the calendar or the conflicts have been read, each as it was last read: when reading one again
-fails, the box keeps what it read before (see [Loading and errors](#loading-and-errors)). Once both have been read, the
-row says "rien" in place of the red tag and the other two when there's nothing to settle. Until both have been read,
-e.g. while the conflicts have never been read successfully, it has the tags of the one that has been, and doesn't say
-"rien". Either way, a row without any tag does nothing: it's greyed out, without its chevron, and screen readers
-announce it as unavailable, "rien", when it's there, saying why.
+While there's nothing to settle, the row says "rien" in place of these tags, but only once both the calendar and the
+conflicts have been read (see [Loading and errors](#loading-and-errors)). A row without any tag does nothing: it's
+greyed out, without its chevron, and screen readers announce it as unavailable.
 
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
 saying why, and that what it affects can be missing or out of date, and linking to Configuration, and about each feed
@@ -102,19 +99,18 @@ them.
 
 - The conflicts that aren't approved: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its
   row has the day it starts, without its year unless it's another year than today's, then the time its two things
-  overlap, in brief on that day (see [What's shown](#whats-shown)), then "·" and its two things' names, in the server's
-  order, joined by "et": the session's title, and the unavailability's, or its calendar's name when it has none, e.g.
-  « sam. 21 nov. 21 h – 1 h · Airbnb et HAUTE RIVE TAKEOVER ». It shows that day, chosen, in the month, with the focus
-  on it, whichever view is shown. After it, "approuver" (« approuver le conflit », followed by the row's text, for screen
-  readers) opens a short form under the row, with the focus on its field, « Raison », of at most 500 characters, then
-  "approuver", which approves the conflict with that reason (see
-  [Approving conflicts](../../server/calendar.md#approving-conflicts)), and "annuler", which closes it, as Escape does,
-  and puts the focus back on the row's "approuver". It says what's wrong as the admin forms do (see
-  [Forms](layout.md#forms)), e.g. « Indiquez la raison. » when it's sent empty, and its buttons are greyed out while
-  it's sent. Only one conflict's form is open at a time: opening another one's closes it, and so does its conflict
-  leaving the group, e.g. when the conflicts are read again, and what was typed in it is lost. Once the conflict is
-  approved, it moves to the approved conflicts, screen readers announce « Conflit approuvé. », and the focus goes to the
-  next conflict's row, or else the one before, or else to the approved conflicts' heading.
+  overlap, in brief on that day (see [What's shown](#whats-shown)), then "·" and its two things' names, joined by "et":
+  the unavailability's, or its calendar's name without one, then the session's title, e.g. « sam. 21 nov. 21 h – 1 h ·
+  Airbnb et HAUTE RIVE TAKEOVER ». It shows that day, chosen, in the month, with the focus on it, whichever view is
+  shown. After it, "approuver" (« approuver le conflit », followed by the row's text, for screen readers) opens a short
+  form under the row, with the focus on its field, « Raison », of at most 500 characters, then "approuver", which
+  approves the conflict with that reason (see [Approving conflicts](../../server/calendar.md#approving-conflicts)), and
+  "annuler", which closes it, as Escape does, and puts the focus back on the row's "approuver". It says what's wrong as
+  the admin forms do (see [Forms](layout.md#forms)), e.g. « Indiquez la raison. » when it's sent empty, and its buttons
+  are greyed out while it's sent. Only one conflict's form is open at a time: opening another one's closes it, and so
+  does its conflict leaving the group, e.g. when the conflicts are read again, and what was typed in it is lost. Once
+  the conflict is approved, it moves to the approved conflicts, screen readers announce « Conflit approuvé. », and the
+  focus goes to the next conflict's row, or else the one before, or else to the approved conflicts' heading.
 - The sessions outside protected time (see [Protected time](../../server/calendar.md#protected-time)): "hors plage
   protégée", "sessions à protéger ou à déplacer", then each one, in the server's order. Its row has the day the session
   starts, without its year unless it's another year than today's, then its times in brief on that day, "·" and its
@@ -126,10 +122,10 @@ them.
   its grey tag, without a heading after it, a button with a chevron, which unfolds them and folds them, folded whenever
   the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved, then, in
   grey, who approved it, when, without the year unless it's another year than today's, and why, e.g. « approuvé par
-  louis@example.com le sam. 28 nov. : Le DJ est le locataire du Airbnb », then "désapprouver" (« désapprouver le conflit
-  », followed by the row's text, for screen readers), which un-approves it right away, without asking to confirm: it
-  moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. », and the focus goes to its
-  "approuver". When that fails, the row says why.
+  louis@example.com le sam. 28 nov. : L'artiste est l'invité qui séjourne au studio », then "désapprouver"
+  (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it right away,
+  without asking to confirm: it moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. »,
+  and the focus goes to its "approuver". When that fails, the row says why.
 
 ## The toolbar
 
@@ -216,7 +212,7 @@ A thing's row has:
 - for each other thing it's in conflict with, during some of the day, "conflit avec" that thing, e.g. « conflit avec la
   session HAUTE RIVE TAKEOVER », « conflit avec l'indisponibilité RÉPARATION (Calendrier de l'équipe) », or, in grey
   when that conflict is approved, "conflit approuvé avec" that thing, then its reason, e.g. « conflit approuvé avec
-  l'indisponibilité Airbnb (Séjours) : Le DJ est le locataire du Airbnb ».
+  l'indisponibilité Séjour (Séjours) : L'artiste est l'invité qui séjourne au studio ».
 
 A stretch's row has "disponible", and the stretch, "toute la journée", or e.g. "jusqu'à 15 h". On a day without
 anything, « Rien ce jour-là. ».
@@ -297,8 +293,8 @@ calendar. Likewise, the list only shows what a calendar read for its days has, a
 only shown in conflict once the conflicts are read. Going back to what was shown just before, e.g. from a day shown from
 the list to the list, shows it as it last showed it, while it's read again.
 
-Approving a conflict, or un-approving it, changes what the page shows as soon as the server answers, whatever reading of
-the conflicts was under way, which no longer counts: the conflicts are then read again.
+Approving a conflict, or un-approving it, shows what the server answers right away, then reads the conflicts again: a
+reading of them that was under way no longer counts.
 
 ## Endpoints
 
@@ -306,8 +302,8 @@ the conflicts was under way, which no longer counts: the conflicts are then read
   to 364 days later. It's read when the page opens, when the view or the month changes, when a new session is added,
   once the feeds have been read again with "↻", and when the browser's tab is shown again, at most once a minute.
 - `GET /api/admin/calendar/conflicts`, for the conflicts of the year ahead, approved or not. They're read when the page
-  opens, when a new session is added, once the feeds have been read again with "↻", and when the browser's tab is shown
-  again, at most once a minute.
+  opens, when a new session is added, once the feeds have been read again with "↻", once a conflict is approved or
+  un-approved, and when the browser's tab is shown again, at most once a minute.
 - `PUT /api/admin/calendar/conflicts/:id/approval`, from a conflict's "approuver", and
   `DELETE /api/admin/calendar/conflicts/:id/approval`, from "désapprouver".
 - `POST /api/admin/calendar/feeds/refresh`, from "↻".

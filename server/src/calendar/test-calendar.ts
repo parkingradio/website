@@ -12,7 +12,6 @@ export const TEAM = '6f1c3c8e-1b7a-4c1e-9d3f-2a1b0c9d8e7f'
 export const STAYS = '0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d'
 export const UNREAD = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
 export const LOFT = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
-export const BLOCKED = '3d4e5f6a-7b8c-4d9e-8f1a-2b3c4d5e6f7a'
 
 export const feed = (id: string, name: string, link: string, createdAt: string, kind: FeedKind = 'unavailabilities'): StoredFeed => ({
   id,
@@ -31,11 +30,8 @@ export const FEEDS: StoredFeed[] = [
   feed(STAYS, 'Séjours', 'https://example.com/stays.ics', '2026-11-02T12:00:00Z'),
   feed(UNREAD, 'Autre', 'https://example.com/other.ics', '2026-11-03T12:00:00Z'),
 ]
-// The time the loft's calendar keeps for sessions, from two feeds.
-export const HOLDS_FEEDS: StoredFeed[] = [
-  feed(LOFT, 'Loft', 'https://example.com/loft.ics', '2026-11-04T12:00:00Z', 'holds'),
-  feed(BLOCKED, 'Bloqué', 'https://example.com/blocked.ics', '2026-11-05T12:00:00Z', 'holds'),
-]
+// The time the loft's calendar keeps for sessions.
+export const LOFT_FEED = feed(LOFT, 'Loft', 'https://example.com/loft.ics', '2026-11-04T12:00:00Z', 'holds')
 
 export const event = (start: string, end: string, title: string, wholeDay = false) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
 

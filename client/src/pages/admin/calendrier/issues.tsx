@@ -38,7 +38,6 @@ type IssuesProps = {
 // have the same, e.g. with two unavailabilities that are the same, its things' names, and what its row says.
 type Row = { key: string; conflict: Conflict; names: [string, string]; text: string }
 
-
 export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, onApprove, onUnapprove }: IssuesProps) {
   const titleId = useId()
   const contentId = useId()
@@ -162,7 +161,10 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
       {open && !empty && (
         <div id={contentId}>
           {toSettle.length > 0 && (
-            <IssueGroup tag={<Tag conflict>conflits</Tag>} heading="chevauchements à résoudre" className="calendar-conflicts-to-settle">
+            <IssueGroup
+              tag={<Tag conflict>conflits</Tag>}
+              heading="chevauchements à résoudre"
+            >
               {toSettle.map((row) => (
                 <ConflictToSettle
                   key={row.key}
@@ -189,7 +191,10 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
             </IssueGroup>
           )}
           {undated.length > 0 && (
-            <IssueGroup tag={<Tag>sans date</Tag>} heading="sessions à placer">
+            <IssueGroup
+              tag={<Tag>sans date</Tag>}
+              heading="sessions à placer"
+            >
               {undated.map((session) => (
                 <li key={session.id} className={`admin-status-${session.status}`}>
                   <Link to={sessionPath(session)} className="calendar-line">
@@ -235,14 +240,15 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   )
 }
 
-// The rows of `conflicts`, in the server's order, their things named with the feeds the conflicts were read with, which
-// have every one of theirs.
+// The rows of `conflicts`, in the server's order, each with its unavailability's name, with the feeds the conflicts were
+// read with, which have every one of theirs, then its session's title.
 function conflictRows(conflicts: Conflicts | null, today: string): Row[] {
   const seen = new Map<string, number>()
   return (conflicts?.conflicts ?? []).map((conflict) => {
     const place = seen.get(conflict.id) ?? 0
     seen.set(conflict.id, place + 1)
-    const [a, b] = conflict.things.map((thing) => nameOf(namedThing(thing, conflicts!.feeds)))
+    const a = nameOf(namedThing({ kind: 'unavailability', ...conflict.unavailability }, conflicts!.feeds))
+    const b = conflict.session.title
     const day = quebecDayAndTime(new Date(conflict.start)).day
     return { key: `${conflict.id}-${place}`, conflict, names: [a, b], text: `${startDay(conflict, today)} ${briefTimes(conflict, day)} · ${a} et ${b}` }
   })
@@ -388,7 +394,7 @@ function DayLine({
   )
 }
 
-// A conflict's row: when its two things overlap, then their names, in the server's order.
+// A conflict's row: when its two things overlap, then their names.
 function ConflictLine({ row: { key, conflict, names }, today, onShowDay }: { row: Row; today: string; onShowDay: (day: string) => void }) {
   return (
     <DayLine times={conflict} today={today} onShowDay={onShowDay} lineKey={key}>
@@ -403,9 +409,9 @@ function Tag({ conflict = false, approved = false, children }: { conflict?: bool
 }
 
 // A kind of thing to settle: its tag and its heading, then a row for each one.
-function IssueGroup({ tag, heading, className, children }: { tag: ReactNode; heading: string; className?: string; children: ReactNode }) {
+function IssueGroup({ tag, heading, children }: { tag: ReactNode; heading: string; children: ReactNode }) {
   return (
-    <div className={className ? `calendar-issue-group ${className}` : 'calendar-issue-group'}>
+    <div className="calendar-issue-group">
       <h3>
         {tag} {heading}
       </h3>

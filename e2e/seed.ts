@@ -41,8 +41,7 @@ export type SeedOptions = {
   // there, so that they can have them, and be in the radio's rotation of sets.
   soundcloud?: boolean
   // Whether the server uses the stand-in for calendars (see "Calendar feeds" in the README), which gives the seed's
-  // calendar feed, so that its sessions can be in conflict with its unavailabilities. The end-to-end tests don't seed it,
-  // since its conflicts would be every test's.
+  // calendar feed, so that its sessions can be in conflict with its unavailabilities.
   calendar?: boolean
 }
 
@@ -163,7 +162,7 @@ async function addFeed(server: Server): Promise<void> {
   const { conflicts } = await server.call<ConflictsResponse>('GET', '/api/admin/calendar/conflicts')
   for (const { title, approval } of SEED_FEED.unavailabilities) {
     if (!approval) continue
-    const conflict = conflicts.find(({ things }) => things.some((thing) => thing.kind === 'unavailability' && thing.feedId === feed.id && thing.title === title))
+    const conflict = conflicts.find(({ unavailability }) => unavailability.feedId === feed.id && unavailability.title === title)
     if (!conflict) throw new Error(`The seed's unavailability ${title} isn't in conflict with any session`)
     await server.call('PUT', `/api/admin/calendar/conflicts/${conflict.id}/approval`, { reason: approval })
   }

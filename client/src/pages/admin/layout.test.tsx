@@ -227,10 +227,8 @@ describe("The menu's badge on calendrier", () => {
       id: `conflict-${i}`,
       start: '2027-06-05T21:00:00-04:00',
       end: '2027-06-05T23:00:00-04:00',
-      things: [
-        { kind: 'unavailability', feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
-        { kind: 'session', id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00', status: 'planned' },
-      ],
+      session: { id: 'session-1', title: 'SOIRÉE', start: '2027-06-05T21:00:00-04:00', end: '2027-06-05T23:00:00-04:00', status: 'planned' },
+      unavailability: { feedId: 'team', start: '2027-06-05T20:00:00-04:00', end: '2027-06-06T00:00:00-04:00', wholeDay: false, title: `RÉPARATION ${i + 1}` },
       approval: i < count ? null : { reason: 'Prévu', approvedBy: 'admin@example.com', approvedAt: '2026-11-18T12:00:00-05:00' },
     }))
     return { ok: true, from: '2026-11-19', to: '2027-11-18', feeds: [{ ...FEED, id: 'team' }], total: listed.length, conflicts: listed }

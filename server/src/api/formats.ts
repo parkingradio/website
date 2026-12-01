@@ -111,8 +111,7 @@ export const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.
 export const YEAR_DAYS = 365
 
 // A year back at `now`: 00:00 on the day 365 days before today, in Québec (see "A year back" in
-// docs/design/server/README.md). What's kept from a year back is what ends after it, e.g. by the calendars that calendar
-// apps subscribe to, by reads of calendar feeds, and by conflicts' approvals.
+// docs/design/server/README.md).
 export const yearBack = (now: Date) => dayStart(addDays(quebecDay(now), -YEAR_DAYS))
 
 // An instant, as responses give it: an ISO 8601 string, which is written in Québec time (see `inQuebecTime`) whatever the

@@ -477,15 +477,10 @@ export const calendarFeeds = pgTable(
   (table) => [uniqueIndex('calendar_feeds_link_idx').on(table.link), check('calendar_feeds_kind', oneOf(table.kind, FEED_KINDS))],
 )
 
-// The approvals of the calendar's conflicts that admins expect (see "Approving conflicts" in
-// docs/design/server/calendar.md), by the conflict's id, which is made from its session and its unavailability (see
-// `conflictId` in calendar/conflicts.ts): an approval only applies to the conflicts with that id. Deleting its session, or
-// its feed, deletes it. The unavailability's start and end say when it's forgotten: once the session no longer overlaps
-// it, or it ends before a year back (see calendar/approvals.ts).
+// The approvals of the calendar's conflicts, each kept by what its conflict is about (see calendar/approvals.ts).
 export const calendarConflictApprovals = pgTable(
   'calendar_conflict_approvals',
   {
-    id: text('id').primaryKey(),
     sessionId: uuid('session_id')
       .notNull()
       .references(() => sessions.id, { onDelete: 'cascade' }),
@@ -494,12 +489,17 @@ export const calendarConflictApprovals = pgTable(
       .references(() => calendarFeeds.id, { onDelete: 'cascade' }),
     unavailabilityStart: timestamp('unavailability_start', { withTimezone: true }).notNull(),
     unavailabilityEnd: timestamp('unavailability_end', { withTimezone: true }).notNull(),
+    unavailabilityWholeDay: boolean('unavailability_whole_day').notNull(),
+    unavailabilityTitle: text('unavailability_title').notNull(),
     reason: text('reason').notNull(),
     approvedBy: text('approved_by').notNull(), // the email of the admin who last approved it
     approvedAt: timestamp('approved_at', { withTimezone: true }).notNull(),
   },
   (table) => [
-    index('calendar_conflict_approvals_session_id_idx').on(table.sessionId),
+    primaryKey({
+      name: 'calendar_conflict_approvals_pk',
+      columns: [table.sessionId, table.feedId, table.unavailabilityStart, table.unavailabilityEnd, table.unavailabilityWholeDay, table.unavailabilityTitle],
+    }),
     index('calendar_conflict_approvals_feed_id_idx').on(table.feedId),
   ],
 )

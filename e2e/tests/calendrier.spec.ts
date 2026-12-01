@@ -44,15 +44,15 @@ function ownCalendar(unique: string, day: string) {
   const repair = { feedId: `team-${unique}`, start: at(day, '10:00'), end: at(day, '16:00'), wholeDay: false, title: `RÉPARATION ${unique}` }
   const stay = { feedId: `stays-${unique}`, start: at(day, '12:00'), end: at(addDays(day, 1), '11:00'), wholeDay: false, title: '' }
   const session = ownSession(`session-${unique}`, `E2E ${unique}`, at(day, '11:00'), at(day, '13:00'))
-  const sessionThing = { kind: 'session' as const, id: session.id, title: session.title, start: session.start!, end: session.end!, status: session.status }
+  const conflictSession = { id: session.id, title: session.title, start: session.start!, end: session.end!, status: session.status }
   const extra: CalendarExtra = {
     feeds: [ownFeed(`team-${unique}`, team, day), ownFeed(`stays-${unique}`, stays, day, { error: FAILED })],
     unavailabilities: [repair, stay],
     sessions: [session],
-    // By start, then end, each one's things in the order of things: by start.
+    // By start, then end.
     conflicts: [
-      { id: `repair-${unique}`, start: session.start!, end: session.end!, things: [{ kind: 'unavailability', ...repair }, sessionThing], approval: null },
-      { id: `stay-${unique}`, start: stay.start, end: session.end!, things: [sessionThing, { kind: 'unavailability', ...stay }], approval: null },
+      { id: `repair-${unique}`, start: session.start!, end: session.end!, session: conflictSession, unavailability: repair, approval: null },
+      { id: `stay-${unique}`, start: stay.start, end: session.end!, session: conflictSession, unavailability: stay, approval: null },
     ],
   }
   return { extra, team, stays, title: session.title }
@@ -225,7 +225,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await expect(page).toHaveURL(/[?&]issues=open/)
   // A row for each, by the things' names alone, which shows its day, chosen.
   await expect(issues.getByRole('listitem').filter({ hasText: unique })).toHaveCount(2)
-  await expect(issues.getByRole('listitem').filter({ hasText: unique }).last()).toContainText(`${title} et ${stays}`)
+  await expect(issues.getByRole('listitem').filter({ hasText: unique }).last()).toContainText(`${stays} et ${title}`)
   // Then a button of its own, which approves it.
   const row = issues.getByRole('listitem').first().getByRole('button').first()
   await expect(issues.getByRole('listitem').first().getByRole('button').last()).toHaveText('approuver')
@@ -265,12 +265,12 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   const issues = page.getByRole('region', { name: 'À régler' })
   const header = issues.getByRole('button', { name: /^À régler/ })
   await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
-  // The stay's, whose row ends with its name.
-  const approve = issues.getByRole('button', { name: new RegExp(`^approuver le conflit .* et ${stays}$`) })
+  // The stay's.
+  const approve = issues.getByRole('button', { name: new RegExp(`^approuver le conflit .* ${stays} et ${title}$`) })
   await approve.click()
   const reason = issues.getByRole('textbox', { name: 'Raison' })
   await expect(reason).toBeFocused()
-  await reason.fill('  Le DJ est le locataire du Airbnb ')
+  await reason.fill("  L'artiste est l'invité qui séjourne au studio ")
   await reason.press('Enter')
 
   await expect(header).toHaveAccessibleName(/^À régler 1 conflit .*1 approuvé$/)
@@ -281,13 +281,13 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   await expect(stayInMonth).not.toContainText('conflit')
   await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 1 conflit' })).toBeVisible()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: /^indisponible/ }).filter({ hasText: stays })).toContainText(
-    `conflit approuvé avec la session ${title} : Le DJ est le locataire du Airbnb`,
+    `conflit approuvé avec la session ${title} : L'artiste est l'invité qui séjourne au studio`,
   )
 
   // Among the approved conflicts, folded until they're unfolded, from which it's un-approved.
   await issues.getByRole('button', { name: 'conflits approuvés' }).click()
   await expect(issues.getByRole('listitem').filter({ hasText: 'approuvé par' })).toContainText('approuvé par admin@example.com le')
-  await issues.getByRole('button', { name: new RegExp(`^désapprouver le conflit .* et ${stays}$`) }).click()
+  await issues.getByRole('button', { name: new RegExp(`^désapprouver le conflit .* ${stays} et ${title}$`) }).click()
   await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
   await expect(approve).toBeFocused()
   await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })).toBeVisible()

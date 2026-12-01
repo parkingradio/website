@@ -5,8 +5,8 @@ import { useTabShownCount } from '../../api/use-tab-shown'
 // The number of conflicts that aren't approved, which the menu's badge on "calendrier" shows (see
 // docs/design/client/admin/layout.md).
 
-// What Calendrier tells the badge the number of conflicts is, each time it reads them, or changes an approval. Nothing outside the
-// layout, e.g. in tests of the page alone.
+// What Calendrier tells the badge the number of conflicts is, each time it reads them, or changes an approval. Nothing
+// outside the layout, e.g. in tests of the page alone.
 const ReportConflicts = createContext<(count: number) => void>(() => {})
 export const ConflictCountReporter = ReportConflicts.Provider
 export const useReportConflicts = () => useContext(ReportConflicts)

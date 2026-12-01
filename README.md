@@ -114,10 +114,9 @@ at an IP address.
 
 `CALENDAR_STAND_IN`, which `.env.example` sets, has the server use a stand-in for calendars: the links of calendar feeds
 on `calendar.stand-in.invalid` give the events they name, without being read, e.g.
-`https://calendar.stand-in.invalid/demo.ics?event=2026-12-01T21:00/2026-12-02T11:00/Airbnb&event=2026-12-05/2026-12-07/Fermé`,
-an unavailability from 21:00 to 11:00 the next day, then whole days from the 5th to the 6th, in Québec time (see
-`server/src/calendar/stand-in-feeds.ts`). Other links are still read as usual. The seed adds such a feed, and the
-integration tests use it too. It must never be set in a deployment.
+`https://calendar.stand-in.invalid/demo.ics?event=2026-12-01T21:00/2026-12-02T11:00/Séjour&event=2026-12-05/2026-12-07/Fermé`,
+an unavailability from 21:00 to 11:00 the next day, then whole days from the 5th to the 6th, in Québec time. Other links
+are still read as usual. The integration tests use it. It must never be set in a deployment.
 
 ### YouTube
 

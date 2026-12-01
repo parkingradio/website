@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from '../../../session-fields'
 import { spaced } from '../../../test-utils'
 import { addMonths, briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridDays, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts } from './model'
-import type { Calendar, CalendarDay, Conflict, ConflictThing, Conflicts, DayThing, Feed } from './model'
+import type { Calendar, CalendarDay, Conflict, Conflicts, DayThing, Feed } from './model'
 
 // Québec's clocks go back on 2026-11-01, a 25-hour day, and forward on 2027-03-14, a 23-hour day.
 
@@ -260,11 +260,17 @@ function conflictsOf(conflicts: Conflict[]): Conflicts {
   return { ok: true, from: '2026-11-19', to: '2027-11-18', feeds: FEEDS, total: conflicts.length, conflicts }
 }
 
-// A conflict of `things`, from `start` to `end`, approved or not.
-const conflictOf = (id: string, start: string, end: string, things: ConflictThing[], approval: Conflict['approval'] = null): Conflict => ({ id, start, end, things, approval })
+// The conflict of `unavailability` and `session`, which is within it, as the server gives it.
+const conflictOf = (id: string, unavailability: Conflict['unavailability'], { id: sessionId, title, start, end, status }: Session): Conflict => ({
+  id,
+  start: start!,
+  end: end!,
+  session: { id: sessionId, title, start: start!, end: end!, status },
+  unavailability,
+  approval: null,
+})
 const APPROVAL = { reason: 'Le DJ est le locataire', approvedBy: 'admin@example.com', approvedAt: '2026-11-18T12:00:00-05:00' }
 
-const sessionThing = ({ id, title, start, end, status }: Session): ConflictThing => ({ kind: 'session', id, title, start: start!, end: end!, status })
 // A session, as the server gives it among the sessions outside protected time.
 const unprotected = ({ id, title, start, end }: Session) => ({ id, title, start: start!, end: end! })
 
@@ -274,7 +280,7 @@ describe('the days of the month', () => {
   const stay = { feedId: 'q', start: '2026-11-20T15:00:00-05:00', end: '2026-11-22T11:00:00-05:00', wholeDay: false, title: '' }
   const late = session('late', '2026-11-21T21:00:00-05:00', '2026-11-22T01:00:00-05:00')
   const repair = { feedId: 'o', start: '2026-11-25T00:00:00-05:00', end: '2026-11-28T00:00:00-05:00', wholeDay: true, title: 'RÉPARATION' }
-  const conflict = conflictOf('c', late.start!, late.end!, [{ kind: 'unavailability', ...stay }, sessionThing(late)])
+  const conflict = conflictOf('c', stay, late)
   const availability = [times(ALWAYS.start, stay.start), times(stay.end, repair.start), times(repair.end, ALWAYS.end)]
   const days = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, repair], availability }), conflictsOf([conflict]), gridDays('2026-11'))
 
@@ -359,8 +365,7 @@ describe('the days of the month', () => {
 
   it('name each other thing once, even for unavailabilities that are the same', () => {
     // Two stays with the same dates, without titles, each in conflict with the session.
-    const stays: ConflictThing[] = [{ kind: 'unavailability', ...stay }, { kind: 'unavailability', ...stay }]
-    const conflicts = [conflictOf('c', late.start!, late.end!, [stays[0], sessionThing(late)]), conflictOf('c', late.start!, late.end!, [stays[1], sessionThing(late)])]
+    const conflicts = [conflictOf('c', { ...stay }, late), conflictOf('c', { ...stay }, late)]
     const shown = calendarDays(calendar({ sessions: [late], unavailabilities: [stay, stay] }), conflictsOf(conflicts), gridDays('2026-11'))
     const lines = thingsOn(shown.get('2026-11-21')!).map(({ conflicts }) => conflicts.map(({ other }) => inSentence(other)))
     expect(lines).toEqual([['la session LATE'], ['la session LATE'], ["l'indisponibilité Séjours"]])
@@ -420,8 +425,7 @@ describe('the list', () => {
   const late = session('late', '2026-11-21T21:00:00-05:00', '2026-11-22T01:00:00-05:00')
   const marathon = session('marathon', '2027-02-06T18:00:00-05:00', '2027-02-08T01:00:00-05:00')
   const repair = { feedId: 'o', start: '2027-01-05T00:00:00-05:00', end: '2027-01-08T00:00:00-05:00', wholeDay: true, title: 'RÉPARATION' }
-  const stayThing = { kind: 'unavailability', ...stay } as const
-  const conflicts = [conflictOf('c', late.start!, late.end!, [stayThing, sessionThing(late)])]
+  const conflicts = [conflictOf('c', stay, late)]
   const months = listedMonths(calendar({ sessions: [late, marathon], unavailabilities: [stay, meeting, repair] }), conflictsOf(conflicts), from, to)
 
   it('has every month of its days, each thing once, on the first of these days it takes, by start, then end', () => {

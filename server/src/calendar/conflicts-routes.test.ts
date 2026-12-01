@@ -5,11 +5,12 @@ import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessi
 import { addDays } from '../api/formats.js'
 import { useZodSchemas } from '../api/schemas.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
-import type { Approval, ConflictApprovalsStore } from './approvals.js'
+import type { ConflictApprovalsStore, StoredApproval } from './approvals.js'
+import { conflictId } from './conflicts.js'
 import { conflictsRoutes } from './conflicts-routes.js'
 import type { StoredFeed } from './feeds.js'
 import type { FeedRead } from './reads.js'
-import { FEEDS, HOLDS_FEEDS, LOFT, STAYS, TEAM, UNREAD, event, fakeFeeds, overlaps, session } from './test-calendar.js'
+import { FEEDS, LOFT, LOFT_FEED, STAYS, TEAM, UNREAD, event, fakeFeeds, overlaps, session } from './test-calendar.js'
 
 // The calendar's conflicts and their approvals (see "Conflicts" and "Approving conflicts" in
 // docs/design/server/calendar.md), with fake stores and reads.
@@ -30,18 +31,19 @@ let rows: StoredSession[]
 const counted = vi.fn<SessionsStore['counted']>(async (window) => rows.filter((row) => row.status !== 'cancelled' && overlaps(row, window)))
 const sessions = { counted } as unknown as SessionsStore
 
-// The approvals, as the store keeps them, whatever their conflicts' ends, which the store itself checks.
-let approved: Map<string, Approval>
-let sessionOrFeedGone: boolean
+// The approvals, as the store keeps them, by their conflicts' ids, whatever their ends and their sessions' times, which
+// the store itself checks.
+let approved: Map<string, StoredApproval>
+let conflictGone: boolean
 const approvals = {
-  current: vi.fn<ConflictApprovalsStore['current']>(async () => new Map(approved)),
-  approve: vi.fn<ConflictApprovalsStore['approve']>(async ({ id, reason, approvedBy, approvedAt }) => {
-    if (sessionOrFeedGone) return false
-    approved.set(id, { reason, approvedBy, approvedAt })
+  current: vi.fn<ConflictApprovalsStore['current']>(async () => [...approved.values()]),
+  approve: vi.fn<ConflictApprovalsStore['approve']>(async (approval) => {
+    if (conflictGone) return false
+    approved.set(conflictId(approval), approval)
     return true
   }),
-  remove: vi.fn<ConflictApprovalsStore['remove']>(async (id) => {
-    approved.delete(id)
+  remove: vi.fn<ConflictApprovalsStore['remove']>(async (subject) => {
+    approved.delete(conflictId(subject))
   }),
 } satisfies ConflictApprovalsStore
 
@@ -55,7 +57,7 @@ async function buildApp() {
 }
 
 type App = Awaited<ReturnType<typeof buildApp>>
-type ConflictBody = { id: string; start: string; end: string; things: { kind: string; id?: string; title: string }[]; approval: unknown }
+type ConflictBody = { id: string; start: string; end: string; session: { id: string }; unavailability: { title: string }; approval: unknown }
 
 async function list(app: App, query = '') {
   return app.inject({ method: 'GET', url: query ? `${URL}?${query}` : URL, cookies: await sessionCookies() })
@@ -70,7 +72,7 @@ async function unapprove(app: App, id: string) {
 }
 
 // The ids of the sessions of a list of conflicts, in its order.
-const sessionsOf = (conflicts: ConflictBody[]) => conflicts.map(({ things }) => things.find(({ kind }) => kind === 'session')!.id)
+const sessionsOf = (conflicts: ConflictBody[]) => conflicts.map(({ session }) => session.id)
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -81,7 +83,7 @@ beforeEach(() => {
   kept = new Map()
   listed = FEEDS
   approved = new Map()
-  sessionOrFeedGone = false
+  conflictGone = false
   // Every unavailabilities feed is read, without any unavailability unless a test gives it some.
   for (const { id } of FEEDS) kept.set(id, { events: [], readAt: NOW, error: null })
 })
@@ -115,7 +117,7 @@ describe('GET /api/admin/calendar/conflicts', () => {
       error: null,
     })
     // Its last read failed: what it read before still counts.
-    kept.set(STAYS, { events: [event('2026-12-10T21:00:00Z', '2026-12-12T16:00:00Z', 'Airbnb')], readAt: NOW, error: 'It failed' })
+    kept.set(STAYS, { events: [event('2026-12-10T21:00:00Z', '2026-12-12T16:00:00Z', 'Séjour')], readAt: NOW, error: 'It failed' })
     const response = await list(await buildApp())
     expect(response.statusCode).toBe(200)
     const body = response.json()
@@ -131,20 +133,16 @@ describe('GET /api/admin/calendar/conflicts', () => {
         id: expect.stringMatching(/^[0-9a-f]{32}$/),
         start: '2026-12-09T19:00:00-05:00',
         end: '2026-12-09T21:00:00-05:00',
-        things: [
-          { kind: 'unavailability', feedId: TEAM, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Anniversaire' },
-          { kind: 'session', id: 'birthday', title: 'GUEST MIXES', start: '2026-12-09T19:00:00-05:00', end: '2026-12-09T21:00:00-05:00', status: 'planned' },
-        ],
+        session: { id: 'birthday', title: 'GUEST MIXES', start: '2026-12-09T19:00:00-05:00', end: '2026-12-09T21:00:00-05:00', status: 'planned' },
+        unavailability: { feedId: TEAM, start: '2026-12-09T00:00:00-05:00', end: '2026-12-10T00:00:00-05:00', wholeDay: true, title: 'Anniversaire' },
         approval: null,
       },
       {
         id: expect.stringMatching(/^[0-9a-f]{32}$/),
         start: '2026-12-10T19:00:00-05:00',
         end: '2026-12-10T23:00:00-05:00',
-        things: [
-          { kind: 'unavailability', feedId: STAYS, start: '2026-12-10T16:00:00-05:00', end: '2026-12-12T11:00:00-05:00', wholeDay: false, title: 'Airbnb' },
-          { kind: 'session', id: 'stay', title: 'GUEST MIXES', start: '2026-12-10T19:00:00-05:00', end: '2026-12-10T23:00:00-05:00', status: 'planned' },
-        ],
+        session: { id: 'stay', title: 'GUEST MIXES', start: '2026-12-10T19:00:00-05:00', end: '2026-12-10T23:00:00-05:00', status: 'planned' },
+        unavailability: { feedId: STAYS, start: '2026-12-10T16:00:00-05:00', end: '2026-12-12T11:00:00-05:00', wholeDay: false, title: 'Séjour' },
         approval: null,
       },
     ])
@@ -190,40 +188,31 @@ describe('GET /api/admin/calendar/conflicts', () => {
     const app = await buildApp()
     const [a, b] = (await list(app)).json().conflicts
     const approval = { reason: 'Prévu', approvedBy: 'someone@example.com', approvedAt: new Date('2026-11-20T17:00:00Z') }
-    approved.set(a.id, approval)
-    // An approval of a conflict that isn't there, e.g. before its session was moved.
-    approved.set('0'.repeat(32), approval)
+    const closed = { feedId: TEAM, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: true, title: 'Fermé' }
+    approved.set(a.id, { sessionId: 'a', unavailability: closed, ...approval })
+    // An approval of a conflict that isn't there, e.g. while its session is cancelled.
+    approved.set('other', { sessionId: 'cancelled', unavailability: closed, ...approval })
     const given = { reason: 'Prévu', approvedBy: 'someone@example.com', approvedAt: '2026-11-20T12:00:00-05:00' }
     expect((await list(app)).json().conflicts.map(({ approval }: ConflictBody) => approval)).toEqual([given, null])
     expect((await list(app, 'approved=true')).json()).toMatchObject({ total: 1, conflicts: [{ id: a.id, approval: given }] })
     expect((await list(app, 'approved=false')).json()).toMatchObject({ total: 1, conflicts: [{ id: b.id, approval: null }] })
   })
 
-  it("gives conflicts the same id as long as their session and their unavailability are, whatever the session's times, title and status", async () => {
+  it('gives conflicts with unavailabilities that are the same the same id', async () => {
     rows = [session('a', '2026-12-01T00:00:00Z', 60)]
-    // Two stays that are the same, and one that ends a minute later.
-    const stay = event('2026-11-30T05:00:00Z', '2026-12-03T05:00:00Z', 'Airbnb')
-    kept.set(STAYS, { events: [stay, stay, event('2026-11-30T05:00:00Z', '2026-12-03T05:01:00Z', 'Airbnb')], readAt: NOW, error: null })
-    const app = await buildApp()
-    const ids = (await list(app)).json().conflicts.map(({ id }: ConflictBody) => id)
-    expect(ids).toHaveLength(3)
-    expect(ids[0]).toBe(ids[1])
-    expect(ids[2]).not.toBe(ids[0])
-    rows = [{ ...session('a', '2026-12-01T00:00:00Z', 60, 'done'), name: 'Autre titre' }]
-    expect((await list(app)).json().conflicts.map(({ id }: ConflictBody) => id)).toEqual(ids)
-    rows = [session('a', '2026-12-01T00:30:00Z', 30)]
-    expect((await list(app)).json().conflicts.map(({ id }: ConflictBody) => id)).toEqual(ids)
-    // Another title of the unavailability is another conflict.
-    kept.set(STAYS, { events: [{ ...stay, title: 'Booking' }], readAt: NOW, error: null })
-    expect((await list(app)).json().conflicts[0].id).not.toBe(ids[0])
+    const stay = event('2026-11-30T05:00:00Z', '2026-12-03T05:00:00Z', 'Séjour')
+    kept.set(STAYS, { events: [stay, stay], readAt: NOW, error: null })
+    const [first, second] = (await list(await buildApp())).json().conflicts
+    expect(first.id).toMatch(/^[0-9a-f]{32}$/)
+    expect(second.id).toBe(first.id)
   })
 
   it("counts what was read from a feed as its kind's: holds never conflict", async () => {
     rows = [session('upcoming', '2026-12-10T00:00:00Z', 120)]
     kept.set(LOFT, { events: [event('2026-12-09T05:00:00Z', '2026-12-10T05:00:00Z', 'Gardé', true)], readAt: NOW, error: null })
-    listed = [HOLDS_FEEDS[0]]
+    listed = [LOFT_FEED]
     expect((await list(await buildApp())).json().conflicts).toEqual([])
-    listed = [{ ...HOLDS_FEEDS[0], kind: 'unavailabilities' }]
+    listed = [{ ...LOFT_FEED, kind: 'unavailabilities' }]
     expect((await list(await buildApp())).json().conflicts).toHaveLength(1)
   })
 
@@ -239,7 +228,7 @@ describe('GET /api/admin/calendar/conflicts', () => {
       ['approved=yes', '`approved` must be true or false'],
       ['approved=true&approved=false', '`approved` must be true or false'],
       ['from=2026-11-30&to=2026-11-29', "`to` can't be before `from`"],
-      ['to=2026-11-22', "`to` can't be before today, which `from` is when it's left out"],
+      ['to=2026-11-22', "`to` can't be before `from`"],
       [`from=2026-01-01&to=${addDays('2026-01-01', 400)}`, 'The conflicts can be asked for at most 400 days, `from` and `to` included'],
       [`to=${addDays('2026-11-23', 400)}`, 'The conflicts can be asked for at most 400 days, `from` and `to` included'],
     ] as const
@@ -257,7 +246,7 @@ describe('approving conflicts', () => {
   // A session during a stay, whose conflict is approved or not.
   beforeEach(() => {
     rows = [session('a', '2026-12-01T00:00:00Z', 60)]
-    kept.set(STAYS, { events: [event('2026-11-30T05:00:00Z', '2026-12-03T05:00:00Z', 'Airbnb')], readAt: NOW, error: null })
+    kept.set(STAYS, { events: [event('2026-11-30T05:00:00Z', '2026-12-03T05:00:00Z', 'Séjour')], readAt: NOW, error: null })
   })
 
   const theConflict = async (app: App): Promise<ConflictBody> => (await list(app)).json().conflicts[0]
@@ -265,18 +254,15 @@ describe('approving conflicts', () => {
   it("approves a conflict with its reason, trimmed, as the admin, now, or replaces its approval, which the next lists give", async () => {
     const app = await buildApp()
     const { id } = await theConflict(app)
-    const response = await approve(app, id, { reason: '  Le DJ est le locataire du Airbnb ' })
+    const response = await approve(app, id, { reason: "  L'artiste est l'invité qui séjourne au studio " })
     expect(response.statusCode).toBe(200)
-    const approval = { reason: 'Le DJ est le locataire du Airbnb', approvedBy: TEST_ADMIN.email, approvedAt: '2026-11-23T12:00:00-05:00' }
+    const approval = { reason: "L'artiste est l'invité qui séjourne au studio", approvedBy: TEST_ADMIN.email, approvedAt: '2026-11-23T12:00:00-05:00' }
     expect(response.json()).toEqual({ ok: true, conflict: { ...(await theConflict(app)), approval } })
     expect(approvals.approve).toHaveBeenCalledExactlyOnceWith(
       {
-        id,
         sessionId: 'a',
-        feedId: STAYS,
-        unavailabilityStart: new Date('2026-11-30T05:00:00Z'),
-        unavailabilityEnd: new Date('2026-12-03T05:00:00Z'),
-        reason: 'Le DJ est le locataire du Airbnb',
+        unavailability: { kind: 'unavailability', feedId: STAYS, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: false, title: 'Séjour' },
+        reason: "L'artiste est l'invité qui séjourne au studio",
         approvedBy: TEST_ADMIN.email,
         approvedAt: NOW,
       },
@@ -296,7 +282,7 @@ describe('approving conflicts', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ ok: true, conflict: await theConflict(app) })
     expect(response.json().conflict.approval).toBeNull()
-    expect(approvals.remove).toHaveBeenCalledExactlyOnceWith(id)
+    expect(approvals.remove).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', unavailability: expect.objectContaining({ feedId: STAYS, title: 'Séjour' }) })
     expect((await unapprove(app, id)).statusCode).toBe(200)
   })
 
@@ -344,7 +330,7 @@ describe('approving conflicts', () => {
       expect((await unapprove(app, unknown)).statusCode, unknown).toBe(404)
     }
     // A holds feed that isn't read yet doesn't matter.
-    listed = [...FEEDS, HOLDS_FEEDS[0]]
+    listed = [...FEEDS, LOFT_FEED]
     expect((await approve(app, '0'.repeat(32), { reason: 'Prévu' })).statusCode).toBe(404)
     kept.delete(UNREAD)
     const notRead = { ok: false, error: "Some calendar feeds haven't been read yet, so their conflicts aren't known yet" }
@@ -358,10 +344,10 @@ describe('approving conflicts', () => {
     expect(approvals.approve).toHaveBeenCalledOnce()
   })
 
-  it('fails with 404 when the session or the feed is deleted meanwhile', async () => {
+  it('fails with 404 when the conflict is gone meanwhile, e.g. its session was moved away', async () => {
     const app = await buildApp()
     const { id } = await theConflict(app)
-    sessionOrFeedGone = true
+    conflictGone = true
     const response = await approve(app, id, { reason: 'Prévu' })
     expect(response.statusCode).toBe(404)
     expect(response.json()).toEqual({ ok: false, error: 'No such conflict' })

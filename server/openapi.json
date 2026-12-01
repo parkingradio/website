@@ -1219,20 +1219,13 @@
             "format": "date-time",
             "description": "When its two things stop overlapping"
           },
-          "things": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "$ref": "#/components/schemas/CalendarThing"
-              },
-              {
-                "$ref": "#/components/schemas/CalendarThing"
-              }
-            ],
-            "items": false,
-            "minItems": 2,
-            "maxItems": 2,
-            "description": "The session and the unavailability that overlap, in their order"
+          "session": {
+            "description": "The session that overlaps the unavailability",
+            "$ref": "#/components/schemas/CalendarConflictSession"
+          },
+          "unavailability": {
+            "description": "The unavailability that the session overlaps",
+            "$ref": "#/components/schemas/CalendarUnavailability"
           },
           "approval": {
             "anyOf": [
@@ -1250,7 +1243,8 @@
           "id",
           "start",
           "end",
-          "things",
+          "session",
+          "unavailability",
           "approval"
         ],
         "additionalProperties": false
@@ -1276,6 +1270,37 @@
           "reason",
           "approvedBy",
           "approvedAt"
+        ],
+        "additionalProperties": false
+      },
+      "CalendarConflictSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the session is called: its name, or else the one its type gives it. Never empty"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start",
+          "end",
+          "status"
         ],
         "additionalProperties": false
       },
@@ -1363,84 +1388,6 @@
           "holds"
         ],
         "description": "What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions"
-      },
-      "CalendarThing": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "session"
-              },
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string",
-                "description": "What the session is called: its name, or else the one its type gives it. Never empty"
-              },
-              "start": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "end": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "status": {
-                "$ref": "#/components/schemas/SessionStatus"
-              }
-            },
-            "required": [
-              "kind",
-              "id",
-              "title",
-              "start",
-              "end",
-              "status"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "unavailability"
-              },
-              "feedId": {
-                "type": "string",
-                "description": "The id of the feed it's read from, one of `feeds`"
-              },
-              "start": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "end": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "wholeDay": {
-                "type": "boolean",
-                "description": "Whether it takes whole days"
-              },
-              "title": {
-                "type": "string",
-                "description": "Its title, empty when it has none"
-              }
-            },
-            "required": [
-              "kind",
-              "feedId",
-              "start",
-              "end",
-              "wholeDay",
-              "title"
-            ],
-            "additionalProperties": false
-          }
-        ]
       },
       "CalendarUnavailability": {
         "type": "object",
@@ -12581,7 +12528,7 @@
     "/api/admin/calendar/conflicts/{id}/approval": {
       "put": {
         "operationId": "update_calendar_conflict_approval",
-        "summary": "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling. Changing the session's times keeps the approval while the session still overlaps the unavailability, and forgets it once it doesn't, while changing the unavailability's times or title makes it another conflict, which needs settling",
+        "summary": "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling",
         "tags": [
           "Calendar"
         ],
@@ -12596,7 +12543,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500,
-                    "description": "Why the conflict is expected, e.g. \"Le DJ est le locataire du Airbnb\": trimmed, then between 1 and 500 characters"
+                    "description": "Why the conflict is expected, e.g. \"L'artiste est l'invité qui séjourne au studio\": trimmed, then between 1 and 500 characters"
                   }
                 },
                 "required": [

@@ -154,21 +154,20 @@ has:
   title or status. A session that overlaps two unavailabilities that are the same in all of these (see
   [The calendar](#the-calendar)) has two conflicts with the same id.
 - `start` and `end`: the time its two things overlap, all of it, even outside the days asked for,
-- `things`: a session and an unavailability, by start, then end, each with its `kind`: `"session"`, with the session's
-  `id`, `title`, `start`, `end` and `status`, or `"unavailability"`, with the unavailability's fields,
+- `session`: its session's `id`, `title`, `start`, `end` and `status`,
+- `unavailability`: its unavailability, with its fields (see [The calendar](#the-calendar)),
 - `approval`: null, or its approval (see [Approving conflicts](#approving-conflicts)), with its `reason`, `approvedBy`,
   the email of the admin who approved it, and `approvedAt`, when.
 
 ### Approving conflicts
 
 Some conflicts are expected, and nothing can be done about them, e.g. a session whose DJ is the guest staying at the
-studio during it. An admin approves such a conflict, with the reason, e.g. « Le DJ est le locataire du Airbnb »: it then
-no longer needs settling. Approving it again replaces its reason, and who approved it and when. Un-approving it makes it
-need settling again.
+studio during it. An admin approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
+studio »: it then no longer needs settling. Approving it again replaces its reason, and who approved it and when.
+Un-approving it makes it need settling again.
 
-An approval is about the conflict's id: it applies to every conflict with that id, e.g. both of a session's conflicts
-with two unavailabilities that are the same, and to no other. It covers the session and the unavailability for as long
-as they overlap:
+An approval is about what its conflict's id is made from, so it applies to every conflict with that id, and to no other.
+It covers the session and the unavailability for as long as they overlap:
 
 - Changing the session's times, e.g. shortening it, or moving it, keeps the approval while the session still overlaps
   the unavailability, and forgets it once it doesn't, or once the session has no start anymore: moving it back then
@@ -179,15 +178,13 @@ as they overlap:
 - Nothing else about the session changes it, e.g. its title, its sets or its status: a cancelled session has no
   conflicts, but its approvals apply again once it's planned again.
 
-An approval is kept until its unavailability ends before a year back, so for as long as its conflict can be given, even
-while that conflict isn't there, e.g. while its session is cancelled. Deleting the session, or removing the feed,
-forgets it.
+An approval stays while its conflict isn't there, e.g. while its session is cancelled, and applies again once it's back,
+but it can't be un-approved meanwhile, since un-approving needs the conflict to be there. Deleting the session, or
+removing the feed, forgets it.
 
 Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved
 ones as needing settling, though they can say which ones are approved, and why, when they're asked. They only approve a
-conflict when the admin says that it's expected, with the reason the admin gives, never just to make it go away. The
-conflicts are given with every feed, with when it was last read and why that failed, so that apps can tell the admin
-when some can be missing (see [The calendar](#the-calendar)).
+conflict when the admin says that it's expected, with the reason the admin gives, never just to make it go away.
 
 ## Protected time
 
