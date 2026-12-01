@@ -59,7 +59,7 @@ test('a live the server detects is on the radio, on every page, until it ends', 
   try {
     await page.goto('/contribuer')
     const bar = page.getByRole('region', { name: 'lecteur' })
-    await expect(bar.locator('.player-label')).toHaveText('en ondes')
+    await expect(bar.locator('.player-label')).toHaveText('live')
     await expect(bar.locator('.player-artist')).toHaveText(live.title)
     await bar.getByRole('button', { name: 'écouter la radio' }).click()
     await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', `cue ${live.id}, play`)
@@ -68,5 +68,6 @@ test('a live the server detects is on the radio, on every page, until it ends', 
     await standIn(page, 'delete', 'live')
   }
   await page.reload()
-  await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).not.toHaveText('en ondes')
+  // The rotation may be on or off air, depending on the tests that ran before.
+  await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
 })

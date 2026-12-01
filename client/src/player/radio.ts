@@ -92,7 +92,7 @@ const sessionDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'l
 export function described(programme: Programme): { id: string; label: string; name: string; event: string | null; meta: string } {
   if (isLive(programme)) {
     const since = formatTime(quebecDayAndTime(new Date(programme.startedAt)).time)
-    return { id: programme.id, label: 'en ondes', name: programme.title, event: null, meta: `depuis ${since}` }
+    return { id: programme.id, label: 'live', name: programme.title, event: null, meta: `depuis ${since}` }
   }
   const { id, artist, event, date } = programme.track
   return { id, label: 'rediffusion', name: artist, event, meta: sessionDate.format(new Date(date)) }

@@ -215,7 +215,7 @@
   outline-offset: 3px;
 }
 
-/* The red dot of "en ondes", which pulses next to the bar's label. Off air, it's grey and still. */
+/* The red dot next to the bar's label, which pulses. Off air, it's grey and still. */
 .on-air-dot {
   flex: none;
   width: 7px;
@@ -236,8 +236,9 @@
   animation: none;
 }
 
-/* Phones: "● en ondes" and the artist, with the date under them. The event, the waveform and the volume are left out,
-   so that the artist has room (the device's own buttons set the volume, and iOS ignores the one a page sets). */
+/* Phones: the label and the artist, or the live's title, with the date, or since when, under them. The event, the
+   waveform and the volume are left out, so that the artist has room (the device's own buttons set the volume, and iOS
+   ignores the one a page sets). */
 @media (max-width: 760px) {
   .player {
     gap: 0.75rem;

@@ -95,20 +95,20 @@ that nothing moves once it knows.
 
 The bar is a single row, from left to right: the play/pause button, "● rediffusion", since the rotation's sets were
 recorded before, the artist, the event, if the set has one (e.g. "qrtz takeover", in a box), a waveform, the date of the
-session (e.g. "19 avril 2026"), and the volume. During a live, it's "● en ondes", the live's title on YouTube in place
-of the artist, without an event, and when the live started, in Québec time, in place of the date (e.g.
-"depuis 21 h 04"). Its text is in the site's monospace font, except for the artist, or the live's title, in bold
-Helvetica. There's no cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own for
-each set and each live, which scrolls to the left while the radio plays, and stands still, in grey, while it doesn't. It
-doesn't scroll for visitors who asked for less motion.
+session (e.g. "19 avril 2026"), and the volume. During a live, it's "● live", the live's title on YouTube in place of
+the artist, without an event, and when the live started, in Québec time, in place of the date (e.g. "depuis 21 h 04").
+Its text is in the site's monospace font, except for the artist, or the live's title, in bold Helvetica. There's no
+cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own for each set and each live,
+which scrolls to the left while the radio plays, and stands still, in grey, while it doesn't. It doesn't scroll for
+visitors who asked for less motion.
 
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
 remembers the volume for the next visit.
 
 On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
-"● en ondes" and its title, with when it started under them, without the event or the waveform, so that the artist has
-room, and without the volume: the device's own buttons set it (and iOS ignores the volume a page sets).
+"● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
+and without the volume: the device's own buttons set it (and iOS ignores the volume a page sets).
 
 ## Endpoints
 
