@@ -17,20 +17,22 @@ const PAUSE_ICON = (
 
 /**
  * The player's black bar, at the bottom of every page: a single row with the play/pause button, "● en ondes", the artist,
- * the event of a takeover, a waveform, "rediffusion · " and the date, and the volume. It doesn't show while the radio is
- * off air, unless something is still playing.
+ * the event of a takeover, a waveform, "rediffusion · " and the date, and the volume. While the radio is off air, unless
+ * something is still playing, it only says "● hors ondes", next to the play button, which can't be pressed. Until what's
+ * on air is known, it's there, empty, so that nothing moves once it is.
  */
 export function PlayerBar() {
-  const { playing, loading, current, toggleRadio } = usePlayer()
-  if (!current) return null
-  const { track } = current
+  const { radio, playing, loading, current, toggleRadio } = usePlayer()
+  if (!current && radio.kind === 'loading') return <section className="player" aria-label="lecteur" />
+  const track = current?.track
 
   return (
-    <section className={loading && playing ? 'player loading' : 'player'} aria-label="lecteur">
+    <section className={!track ? 'player off-air' : loading && playing ? 'player loading' : 'player'} aria-label="lecteur">
       <button
         type="button"
         className="player-play"
         aria-label={playing ? 'pause' : 'écouter la radio en ondes'}
+        disabled={!track}
         onClick={toggleRadio}
       >
         {playing ? PAUSE_ICON : PLAY_ICON}
@@ -39,15 +41,23 @@ export function PlayerBar() {
         <div className="player-info">
           <span className="player-label">
             <span className="on-air-dot" aria-hidden="true" />
-            en ondes
+            {track ? 'en ondes' : 'hors ondes'}
           </span>
-          <p className="player-artist">{track.artist}</p>
-          {track.event && <span className="player-event">{track.event}</span>}
+          {track && (
+            <>
+              <p className="player-artist">{track.artist}</p>
+              {track.event && <span className="player-event">{track.event}</span>}
+            </>
+          )}
         </div>
-        <Waveform trackId={track.id} moving={playing !== null && !loading} />
-        <span className="player-meta">{rediffusion(track)}</span>
+        {track && (
+          <>
+            <Waveform trackId={track.id} moving={playing !== null && !loading} />
+            <span className="player-meta">{rediffusion(track)}</span>
+          </>
+        )}
       </div>
-      <VolumeControl />
+      {track && <VolumeControl />}
     </section>
   )
 }

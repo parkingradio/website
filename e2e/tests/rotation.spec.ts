@@ -427,7 +427,6 @@ test('the player and the banner show the set on air, and playing it asks for its
     if (set.session.takeover) await expect(bar.locator('.player-event')).toHaveText(set.session.title)
     else await expect(bar.locator('.player-event')).toHaveCount(0)
   }
-  await expect(page.locator('nav').getByRole('button', { name: `en ondes · ${artist.toLowerCase()}` })).toBeEnabled()
   await expect(page.locator('.rotation-banner-track').first()).toContainText(`${artist} · `)
 
   // The stand-in gave no stream, so it's asked for again, and since it gives none, the player stops.
@@ -449,14 +448,14 @@ test('a page that is open gets what goes on air within 30 seconds', async ({ pag
     await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[0].id)
     await page.clock.install()
     await page.goto('/')
-    const pill = page.locator('nav').getByRole('button', { name: /^en ondes · / })
-    await expect(pill).toHaveAccessibleName(`en ondes · ${artistOf(seeded.sets[0]).toLowerCase()}`)
+    const artist = page.getByRole('region', { name: 'lecteur' }).locator('.player-artist')
+    await expect(artist).toHaveText(artistOf(seeded.sets[0]))
 
     const changed = await page.request.put(ROTATION, { data: { sets: [...seeded.sets.slice(next), ...seeded.sets.slice(0, next)].map((set) => set.id) } })
     expect(changed.ok()).toBe(true)
     await expect.poll(publicOnAir(page), { timeout: 10 * 1000 }).toBe(seeded.sets[next].id)
     await page.clock.fastForward(30 * 1000)
-    await expect(pill).toHaveAccessibleName(`en ondes · ${artistOf(seeded.sets[next]).toLowerCase()}`)
+    await expect(artist).toHaveText(artistOf(seeded.sets[next]))
   } finally {
     const restored = await page.request.put(ROTATION, { data: { sets: seeded.sets.map((set) => set.id) } })
     expect(restored.ok()).toBe(true)

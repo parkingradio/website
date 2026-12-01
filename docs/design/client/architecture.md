@@ -20,9 +20,7 @@ clear of both bars, and under what covers the whole screen on purpose (see
 [The floating picture](home.md#the-floating-picture)). On narrow screens like phones, the navigation links move into a
 drawer that slides in from the left, opened by a menu button to the left of the logo.
 
-The navigation bar also has the player's "en ondes" button (see [Navigation bar
-button](player.md#navigation-bar-button)), and outside production, the environment's stamp (see
-[Environment](#environment)).
+Outside production, the navigation bar also has the environment's stamp (see [Environment](#environment)).
 
 The "merch" entry isn't a page within the app: it's a direct external link to Parking Radio's Bigcartel store
 (`https://parkingdotradio.bigcartel.com`), which handles the merch catalog, checkout, and payment entirely on its own.

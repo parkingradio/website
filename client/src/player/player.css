@@ -35,9 +35,15 @@
   cursor: pointer;
 }
 
-.player-play:hover {
+.player-play:enabled:hover {
   background: #f9f9f9;
   color: #000;
+}
+
+/* Off air, it can't be pressed. */
+.player-play:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .player-play svg {
@@ -209,18 +215,13 @@
   outline-offset: 3px;
 }
 
-/* The red dot of "en ondes", which pulses next to the bar's label, and in the navigation bar's button while the radio
-   plays. */
+/* The red dot of "en ondes", which pulses next to the bar's label. Off air, it's grey and still. */
 .on-air-dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #e0301e;
-}
-
-.player-label .on-air-dot,
-.live-pill[aria-pressed='true'] .on-air-dot {
   animation: on-air-pulse 1.6s ease-in-out infinite;
 }
 
@@ -230,51 +231,9 @@
   }
 }
 
-/* The navigation bar's "● en ondes · ARTISTE" button. */
-.live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 16rem;
-  padding: 4.5px 10px;
-  border: 1px solid #1c1c1c;
-  background: none;
-  color: #1c1c1c;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.live-pill:enabled:hover,
-.live-pill[aria-pressed='true'] {
-  background: #000;
-  color: #f9f9f9;
-}
-
-.live-pill-text {
-  display: flex;
-  min-width: 0;
-}
-
-/* Its text starts with the space before "·", which would be dropped at the start of a flex item otherwise. */
-.live-pill-artist {
-  max-width: 9rem;
-  white-space: pre;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.live-pill.unknown {
-  visibility: hidden;
-}
-
-.live-pill:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.live-pill:disabled .on-air-dot {
-  background: #bbb;
+.player.off-air .on-air-dot {
+  background: #555;
+  animation: none;
 }
 
 /* Phones: "● en ondes" and the artist, with the date under them. The event, the waveform and the volume are left out,
@@ -308,35 +267,10 @@
   }
 }
 
-/* The links need about 880px on a single line, up to the 900px at which they move into the menu (see layout.css), and
-   the whole button up to about 280px more. In between, it's only the red dot, still named "en ondes · artiste" for
-   screen readers, and the links get closer to make room for it. Below that, the links move into the menu, which leaves
-   room for "● en ondes" and the artist again. */
-@media (min-width: 901px) and (max-width: 1179px) {
-  .navbar:has(.live-pill) .nav-links {
-    gap: 6px;
-  }
-
-  .live-pill-text {
-    display: none;
-  }
-
-  .live-pill {
-    min-height: 28px;
-  }
-}
-
-@media (max-width: 600px) {
-  .live-pill-artist {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .player.loading .player-play svg,
   .player-wave svg,
-  .player-label .on-air-dot,
-  .live-pill[aria-pressed='true'] .on-air-dot {
+  .on-air-dot {
     animation: none;
   }
 }

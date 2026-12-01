@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useAssetUrl, useEnvironmentStamp } from './config-context'
-import { LivePill } from './player/live-pill'
 import { PlayerProvider } from './player/player'
 import { PlayerBar } from './player/player-bar'
 import { PictureProvider } from './video/picture-provider'
@@ -96,7 +95,6 @@ export function Layout() {
               merch
             </a>
           </div>
-          <LivePill />
           {/* Dims the page while the menu is open, so tapping anywhere outside the menu closes it
               (including over iframes, which would swallow a document-level click listener's events). */}
           <div className="menu-backdrop" aria-hidden="true" onClick={closeMenu} />

@@ -54,9 +54,9 @@ other. Then:
 
 The picture turns off:
 
-- when the radio is paused or stopped from anywhere: the player's bar, the navigation bar's button, the system's
-  controls, the floating picture's « × », or YouTube's player (a click in it pauses the video). So does a visitor
-  playing another video from YouTube's player, e.g. one it suggests once the video ends: they've taken the player over;
+- when the radio is paused or stopped from anywhere: the player's bar, the system's controls, the floating picture's
+  « × », or YouTube's player (a click in it pauses the video). So does a visitor playing another video from YouTube's
+  player, e.g. one it suggests once the video ends: they've taken the player over;
 - when the page is hidden, e.g. for another tab or app, or once the phone locks: YouTube doesn't let a video play where
   it can't be seen. The radio goes on from SoundCloud, and coming back shows the cover;
 - when YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play with its sound,
