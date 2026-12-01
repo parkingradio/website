@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react'
 import { GripIcon } from '../grip-icon'
 import { usePlayer } from '../player/player-context'
+import { isLive } from '../player/radio'
 import { PictureContext } from './picture-context'
 import type { Picture } from './picture-context'
 import { draggedTo, loadPosition, savePosition } from './floating-position'
@@ -46,17 +47,21 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
  * player, made once for the whole site, since an iframe that's moved elsewhere in the page loads again. It's laid over
  * the home page's box, which the page gives through `dock` (see RadioPicture): unseen while it isn't shown, so that it's
  * ready to play there, and while it's shown, as long as more than half of the box is on screen. Otherwise it floats while
- * it's shown. It's rendered after `children`, the page, so that it's drawn over it.
+ * it's shown, and during a live, it waits unseen where it floats, ready to play from any page. It's rendered after
+ * `children`, the page, so that it's drawn over it, and before `bar`, the player's bar, which needs to know whether the
+ * live is ready, so that it's drawn under it.
  */
-export function PictureProvider({ children }: { children: ReactNode }) {
+export function PictureProvider({ children, bar }: { children: ReactNode; bar: ReactNode }) {
   const { attachPicture, current } = usePlayer()
   const [picture] = useState(() => new YouTubePicture())
   const view = useSyncExternalStore(picture.subscribe, picture.getView)
   const frame = useRef<HTMLDivElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<HTMLElement | null>(null)
-  // Whether the home page's box has shown, which YouTube's player is made once it has.
-  const [homeShown, setHomeShown] = useState(false)
+  // Whether YouTube's player is made: once the home page's box has shown, or once there's a live, on any page.
+  const [wanted, setWanted] = useState(false)
+  const live = isLive(current)
+  if (live && !wanted) setWanted(true)
   const [onScreen, setOnScreen] = useState(true)
 
   useEffect(() => picture.connect(frame.current!, attachPicture(picture)), [picture, attachPicture])
@@ -66,15 +71,15 @@ export function PictureProvider({ children }: { children: ReactNode }) {
   const dock = useCallback((box: HTMLElement | null) => {
     setBox(box)
     if (!box) return
-    setHomeShown(true)
+    setWanted(true)
     setOnScreen(onScreenRatio(box) > ON_SCREEN_RATIO)
   }, [])
 
-  // From the time the home page's box shows, YouTube's player has the video of the set the page shows ready, so that a
-  // click on the cover can start it at once.
+  // From the time it's wanted, YouTube's player has the video of the set or the live the page shows ready, so that a
+  // click on the cover, or during a live on the player's bar, can start it at once.
   useEffect(() => {
-    if (homeShown) picture.cue(current)
-  }, [homeShown, current, picture])
+    if (wanted) picture.cue(current)
+  }, [wanted, current, picture])
 
   // Laid over the box before the page is drawn.
   useLayoutEffect(() => {
@@ -117,7 +122,8 @@ export function PictureProvider({ children }: { children: ReactNode }) {
   return (
     <PictureContext value={value}>
       {children}
-      <PictureWindow container={container} frame={frame} view={view} docked={docked} parked={!view.player && box !== null} />
+      <PictureWindow container={container} frame={frame} view={view} docked={docked} parked={view.player ? null : box !== null ? 'docked' : live ? 'floating' : null} />
+      {bar}
     </PictureContext>
   )
 }
@@ -127,8 +133,9 @@ type PictureWindowProps = {
   frame: RefObject<HTMLDivElement | null>
   view: PictureView
   docked: boolean
-  // Whether YouTube's player is laid over the home page's box, unseen, while it isn't shown.
-  parked: boolean
+  // Where YouTube's player waits unseen while it isn't shown, if it does: laid over the home page's box, or during a live
+  // without it, where it floats.
+  parked: 'docked' | 'floating' | null
 }
 
 // Where a drag started: the pointer, where the picture was, its box and the room it has, and where it's dragged to.
@@ -179,7 +186,15 @@ function PictureWindow({ container, frame, view, docked, parked }: PictureWindow
     savePosition(current.to)
   }
 
-  const className = ['picture', (docked || parked) && 'docked', parked && 'idle', floating && 'floating', dragging && 'dragging'].filter(Boolean).join(' ')
+  const className = [
+    'picture',
+    (docked || parked === 'docked') && 'docked',
+    parked && 'idle',
+    (floating || parked === 'floating') && 'floating',
+    dragging && 'dragging',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <>
       {/* Neither YouTube's player nor what holds it may ever change place among the elements, nor be made again, e.g.

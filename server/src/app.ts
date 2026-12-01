@@ -109,7 +109,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(adminRoutes, { store: deps.admins, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
   await app.register(raEventsRoutes)
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
-  await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads })
+  await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
   await app.register(artistsRoutes, { store: deps.artists, photos: deps.photos })
   await app.register(collectivesRoutes, { store: deps.collectives, photos: deps.photos })

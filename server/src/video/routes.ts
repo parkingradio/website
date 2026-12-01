@@ -6,7 +6,7 @@ import { YOUTUBE_VIDEO_ID } from '../sessions/links.js'
 import type { YouTubeCredentials, YouTubeCredentialsStore } from './credentials.js'
 import type { VideoRead, VideoReads } from './reads.js'
 import { API_KEY, NOT_AN_API_KEY, YouTubeKeyRefused } from './youtube.js'
-import type { YouTube } from './youtube.js'
+import type { Live, YouTube } from './youtube.js'
 
 // The YouTube channel's lives, and the credentials they're read with (see docs/design/server/video.md).
 
@@ -22,6 +22,15 @@ const CredentialsRequest = z.object({
     .meta({ description: "The channel's id, trimmed: UC then 22 letters, digits, - or _" }),
   apiKey: Credential.regex(API_KEY, NOT_AN_API_KEY).meta({ description: `The API key, only letters, digits, - or _. ${Credential.description}` }),
 })
+
+// The channel's live, as the admin endpoints and `GET /api/on-air` give it.
+export const LiveVideo = z
+  .object({ id: VideoId, title: VideoTitle, startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
+  .meta({ id: 'LiveVideo' })
+
+export function liveVideo(live: Live | null): z.infer<typeof LiveVideo> | null {
+  return live && { ...live, startedAt: live.startedAt.toISOString() }
+}
 
 const ReadError = z.string().nullable().meta({ description: 'Why the last read of YouTube failed, or null' })
 
@@ -46,10 +55,9 @@ const VideoLive = z
   .object({
     ok: z.literal(true),
     credentialsEntered: z.boolean().meta({ description: 'Whether the YouTube credentials have been entered. Until they are, no live is detected' }),
-    live: z
-      .object({ id: VideoId, title: VideoTitle, startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
-      .nullable()
-      .meta({ description: 'The live, or null when none is detected, e.g. while no read has succeeded' }),
+    live: LiveVideo.nullable().meta({
+      description: 'The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did',
+    }),
     scheduled: z
       .array(
         z.object({
@@ -123,7 +131,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
       return {
         ok: true as const,
         credentialsEntered: read !== null,
-        live: read?.live ? { ...read.live, startedAt: read.live.startedAt.toISOString() } : null,
+        live: liveVideo(read?.live ?? null),
         scheduled: (read?.scheduled ?? []).map((live) => ({ ...live, scheduledStart: live.scheduledStart.toISOString() })),
         error: read?.error ?? null,
       }

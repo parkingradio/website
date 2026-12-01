@@ -1,0 +1,84 @@
+import type { Page } from '@playwright/test'
+import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withLive } from './fixtures.ts'
+import type { Schemas } from './fixtures.ts'
+
+// The live, which is on the radio while it lasts (see "The live" in docs/design/client/player.md), as the page sees it
+// with `withLive`, through the stand-in for YouTube's IFrame Player API (see `stubYouTube` in fixtures.ts). How the radio
+// goes from the rotation to the live, and back, is tested by the client's own tests (client/src/player/player.test.tsx
+// and client/src/video/youtube-picture.test.ts): these check that it works in a browser, and that it's laid out as it
+// should. stand-in-lives.spec.ts checks it with a live of the server's.
+
+// A live that started at 21 h 04 in Québec, on November 30, 2026.
+const LIVE: Schemas['LiveVideo'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT', startedAt: '2026-11-30T21:04:00-05:00' }
+
+const bar = (page: Page) => page.getByRole('region', { name: 'lecteur' })
+const youtube = (page: Page) => page.locator('.youtube-stand-in')
+
+test('during a live, the bar says « ● en ondes », with its title and since when, and plays it from any page, floating', async ({ page, hasDrawer }) => {
+  await withLive(page, LIVE)
+  await page.goto('/contribuer')
+  await expect(bar(page).locator('.player-label')).toHaveText('en ondes')
+  await expect(bar(page).locator('.player-artist')).toHaveText('NUIT EN DIRECT')
+  await expect(bar(page).locator('.player-meta')).toHaveText('depuis 21 h 04')
+  // On phones, when it started is under its title.
+  if (hasDrawer) {
+    const title = (await bar(page).locator('.player-artist').boundingBox())!
+    expect((await bar(page).locator('.player-meta').boundingBox())!.y).toBeGreaterThanOrEqual(title.y + title.height)
+  }
+
+  // YouTube's player waits, unseen, where the picture floats, with the live cued at its live point, which the bar's
+  // button starts.
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}`)
+  await expect(youtube(page)).toBeHidden()
+  expect((await youtube(page).boundingBox())!.height).toBeGreaterThanOrEqual(200)
+  await bar(page).getByRole('button', { name: 'écouter la radio' }).click()
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play`)
+  await expect(floatingPicture(page)).toBeVisible()
+  await videoPlays(page)
+
+  // It goes on from page to page, until it's paused, which has it ready at its live point again.
+  await follow(page, hasDrawer, 'archives')
+  await expect(floatingPicture(page)).toBeVisible()
+  await bar(page).getByRole('button', { name: 'pause' }).click()
+  await expect(floatingPicture(page)).toHaveCount(0)
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play, cue ${LIVE.id}`)
+  await expect(youtube(page)).toHaveAttribute('data-loads', '1')
+})
+
+test('during a live, the home page’s box shows its cover, which plays it there', async ({ page }) => {
+  await withLive(page, LIVE)
+  await page.goto('/')
+  await expect(page.locator('.youtube-cover img')).toHaveAttribute('src', `https://i.ytimg.com/vi/${LIVE.id}/hqdefault_live.jpg`)
+  await page.getByRole('button', { name: "voir l'image" }).click()
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play`)
+  await expect(youtube(page)).toBeVisible()
+  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  await expect(floatingPicture(page)).toHaveCount(0)
+})
+
+test('a live that starts takes over the set’s video without a click, and the set’s video comes back once it ends', async ({ page }) => {
+  // FILMED_SET is on air, rather than the rotation's set, which other tests change, since a minute before NOW.
+  const NOW = new Date('2026-11-29T20:00:00Z')
+  let live: Schemas['LiveVideo'] | null = null
+  await page.clock.install({ time: NOW })
+  await page.route(isOnAirRequest, (route) =>
+    route.fulfill({ json: { ok: true, live, current: { set: FILMED_SET, startedAt: new Date(NOW.getTime() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 }, upcoming: [] } }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: "voir l'image" }).click()
+  await expect(youtube(page)).toHaveAttribute('data-calls', /, play$/)
+  await videoPlays(page)
+
+  // The player asks what's on air every 30 seconds.
+  live = LIVE
+  await page.clock.runFor(30 * 1000)
+  await expect(youtube(page)).toHaveAttribute('data-calls', new RegExp(`, load ${LIVE.id}$`))
+  await expect(bar(page).locator('.player-label')).toHaveText('en ondes')
+  await videoPlays(page)
+
+  live = null
+  await page.clock.runFor(30 * 1000)
+  await expect(youtube(page)).toHaveAttribute('data-calls', new RegExp(`, load ${FILMED_VIDEO} at [\\d.]+$`))
+  await expect(bar(page).locator('.player-label')).toHaveText('rediffusion')
+  await expect(youtube(page)).toHaveAttribute('data-loads', '1')
+})

@@ -14,8 +14,10 @@ import { TURNSTILE_TOKEN } from '../seed.ts'
 // changes or deletes seeded ones. No test assumes that the seeded entities are all there is, either. The radio's rotation
 // of sets is the exception: there's only one, which the tests of rotation.spec.ts change, then put back. The set on air,
 // which the player shows on every page, can therefore change at any time, besides moving along with time: no other test
-// depends on which set it is. So are the YouTube credentials and the lives of the stand-in for YouTube, which
-// direct.spec.ts enters and changes: no other test depends on them.
+// depends on which set it is. The YouTube credentials and the lives of the stand-in for YouTube are the other exception:
+// a live is on the radio, so every page would show one, and only the tests of stand-in-lives.spec.ts start them, once
+// every other test has run (see playwright.config.ts). A test that needs a live fakes it for its own page instead (see
+// `withLive`).
 //
 // In particular, feature flags apply to every visitor at once: tests assume they're all off, as they are until an admin
 // turns one on. A test that needs a flag on fakes it for its own page instead, with the configuration the server gives
@@ -98,6 +100,7 @@ async function stubYouTube(context: BrowserContext) {
       contentType: 'text/javascript',
       body: `(() => {
         const players = []
+        const at = (startSeconds) => (startSeconds === undefined ? '' : ' at ' + startSeconds)
         class Player {
           constructor(element, options) {
             Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100, loads: 0, calls: [] })
@@ -126,10 +129,11 @@ async function stubYouTube(context: BrowserContext) {
             this.state = state
             this.options.events.onStateChange({ data: state })
           }
-          loadVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds, state: -1 }); this.call('load ' + videoId + ' at ' + startSeconds) }
+          // A live's video is given without a time, to play at its live point.
+          loadVideoById({ videoId, startSeconds }) { Object.assign(this, { video: videoId, time: startSeconds ?? 0, state: -1 }); this.call('load ' + videoId + at(startSeconds)) }
           cueVideoById({ videoId, startSeconds }) {
-            Object.assign(this, { video: videoId, time: startSeconds, state: -1 })
-            this.call('cue ' + videoId + ' at ' + startSeconds)
+            Object.assign(this, { video: videoId, time: startSeconds ?? 0, state: -1 })
+            this.call('cue ' + videoId + at(startSeconds))
             const calls = this.calls.length
             setTimeout(() => this.calls.length === calls && this.report(5))
           }
@@ -308,3 +312,41 @@ export async function withFeature(page: Page, id: components['schemas']['Feature
     },
   )
 }
+
+// Has the page see `live` as the YouTube channel's live, from the next request it makes, by answering `GET /api/on-air`
+// with what the server answers and the live, as if the server had read it from YouTube, while other tests see none.
+// Returns a function that changes it, e.g. to null once it ends.
+export async function withLive(page: Page, live: Schemas['LiveVideo'] | null): Promise<(live: Schemas['LiveVideo'] | null) => void> {
+  let current = live
+  await page.route(
+    (url) => url.pathname === '/api/on-air',
+    async (route) => {
+      const onAir = await (await route.fetch()).json()
+      await route.fulfill({ json: { ...onAir, live: current } })
+    },
+  )
+  return (live) => (current = live)
+}
+
+// A set of the tests' own, rather than one of the rotation's, which other tests change, for a page to have on air, e.g.
+// with `page.route`: its track starts 4.5 seconds into its video.
+export const FILMED_VIDEO = 'e2eVideo001'
+export const FILMED_SET: Schemas['OnAirSet'] = {
+  id: '00000000-0000-4000-8000-0000000e2e01',
+  performers: [{ id: '00000000-0000-4000-8000-0000000e2e02', name: 'Aurore' }],
+  durationMinutes: 60,
+  performanceTypes: ['dj'],
+  otherPerformanceType: '',
+  genres: [],
+  cancelled: false,
+  soundcloudTrack: { id: '1', url: null },
+  youtubeVideo: { id: FILMED_VIDEO, url: `https://www.youtube.com/watch?v=${FILMED_VIDEO}` },
+  youtubeVideoOffsetMs: 4500,
+  session: { id: '00000000-0000-4000-8000-0000000e2e03', title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
+}
+
+// The floating picture, while the radio's picture floats.
+export const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })
+
+// Has YouTube's stand-in report that the last player's video plays (see `stubYouTube`).
+export const videoPlays = (page: Page) => page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())

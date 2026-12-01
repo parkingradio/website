@@ -185,7 +185,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/connections`](oauth.md#get-apiadminconnections-admin) | admin | The logged-in admin's connected apps |
 | [`DELETE /api/admin/connections/:id`](oauth.md#delete-apiadminconnectionsid-admin) | admin | Disconnecting one of them |
 | [`POST /mcp`](mcp.md#the-endpoint) | app | The MCP server, for connected apps |
-| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on the radio, and what comes next |
+| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
 | [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | public | Where to stream a set of the rotation of sets from |
 | [`GET /api/admin/radio/rotation`](radio.md#get-apiadminradiorotation-admin) | admin | The rotation of sets, from the play head, and the sets that are skipped, and why |
 | [`PUT /api/admin/radio/rotation`](radio.md#put-apiadminradiorotation-admin) | admin | Changing the rotation of sets, which changes what's on air right away |

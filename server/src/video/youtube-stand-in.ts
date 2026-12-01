@@ -4,15 +4,16 @@ import type { Live, ScheduledLive, YouTube } from './youtube.js'
 // What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing reaches
 // YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format of, and finds
 // any channel, which has no uploads until it has lives. Lives are simulated: they can be scheduled, started and ended (see
-// `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, which goes at the top of the
-// uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory.
+// `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, or a real video's, so that
+// the site can play it, which goes at the top of the uploads when it's scheduled, and again when it starts, as on YouTube.
+// They're only kept in memory.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
   scheduleLive(): StandInLive
-  // Starts the soonest scheduled live, or else a new one, ending the one under way, if any, and gives its video's id and
-  // title.
-  startLive(): StandInLive
+  // Starts the soonest scheduled live, or else a new one, or a new one with the video `videoId` when it's given, ending the
+  // one under way, if any, and gives its video's id and title.
+  startLive(videoId?: string): StandInLive
   // Ends the live under way, and says whether there was one.
   endLive(): boolean
 }
@@ -28,10 +29,11 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
   const videos: Video[] = []
   let made = 0
 
-  // A video of its own for a live, at the top of the uploads: its id is 11 characters, as YouTube's are.
-  function newLive(): Video {
+  // A video of its own for a live, at the top of the uploads, unless it's given one: its id is 11 characters, as YouTube's
+  // are.
+  function newLive(id?: string): Video {
     made += 1
-    const video = { id: `standin${made.toString(36).padStart(4, '0')}`, title: `Stand-in live ${made}` }
+    const video = { id: id ?? `standin${made.toString(36).padStart(4, '0')}`, title: `Stand-in live ${made}` }
     videos.unshift(video)
     return video
   }
@@ -65,10 +67,10 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       return { id: video.id, title: video.title! }
     },
 
-    startLive() {
+    startLive(videoId) {
       endLive()
       const scheduled = videos.filter(isScheduled).sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
-      const video = scheduled[0] ?? newLive()
+      const video = videoId === undefined ? (scheduled[0] ?? newLive()) : newLive(videoId)
       video.startedAt = now()
       // At the top of the uploads, as YouTube puts it when it starts.
       videos.splice(videos.indexOf(video), 1)

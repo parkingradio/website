@@ -1,6 +1,6 @@
 import type { PictureHandle, PictureSource } from '../player/picture'
-import { sameSet, untilEnd, videoPositionAt } from '../player/radio'
-import type { OnAir } from '../player/radio'
+import { isLive, sameLive, sameSet, untilEnd, videoOf, videoPositionAt } from '../player/radio'
+import type { Programme } from '../player/radio'
 import { isSilent } from '../player/volume'
 import type { Volume } from '../player/volume'
 import { PlayerState, loadYouTubeApi } from './youtube-api'
@@ -35,18 +35,29 @@ export type PictureView = { player: boolean; readyVideo: string | null }
 //   shows, and the radio is heard from its stream, until it can show again.
 type Mode = 'idle' | 'starting' | 'playing' | 'away'
 
-// Whether `a` and `b` show the same thing: the same set from the same start, with the same video at the same offset.
-function sameShowing(a: OnAir, b: OnAir): boolean {
+// Whether `a` and `b` show the same thing: the same set from the same start, with the same video at the same offset, or
+// the same live.
+function sameShowing(a: Programme, b: Programme): boolean {
+  if (isLive(a) || isLive(b)) return sameLive(a, b)
   const [x, y] = [a.track.video, b.track.video]
   return sameSet(a, b) && x?.id === y?.id && x?.offsetMs === y?.offsetMs
 }
 
+// Whether `shown`'s video has something to show at `now`: a live's always does, and a set's from where it starts until
+// the set ends.
+function showsAt(shown: Programme, now: number): boolean {
+  if (isLive(shown)) return true
+  const position = videoPositionAt(shown, now)
+  return position !== null && position >= 0 && untilEnd(shown, now) > 0
+}
+
 /**
  * The radio's picture, through YouTube's player (see "The radio's picture" in docs/design/client/home.md): it plays the
- * video of the set the radio plays, where the radio is, with its sound, from which the radio is heard while it's on (see
- * PictureSource in player/picture.ts). The player is made once the home page shows, with the video cued, so that a
- * click on the cover starts it at once, as iPhones require, and is only made again once the page has been hidden. It
- * knows nothing of React: PictureProvider (picture-provider.tsx) and RadioPicture (radio-picture.tsx) show its view.
+ * video of the set the radio plays, where the radio is, or the live, with its sound, from which the radio is heard while
+ * it's on (see PictureSource in player/picture.ts). The player is made once the home page shows, or a live is on the
+ * radio, with the video cued, so that a click on the cover starts it at once, as iPhones require, and is only made again
+ * once the page has been hidden. It knows nothing of React: PictureProvider (picture-provider.tsx) and RadioPicture
+ * (radio-picture.tsx) show its view.
  */
 export class YouTubePicture implements PictureSource {
   private mode: Mode = 'idle'
@@ -55,8 +66,8 @@ export class YouTubePicture implements PictureSource {
   private handle: PictureHandle | null = null
   private frame: HTMLElement | null = null
 
-  // The set the picture shows, or is cued with while it's off, at which volume.
-  private onAir: OnAir | null = null
+  // The set or the live the picture shows, or is cued with while it's off, at which volume.
+  private onAir: Programme | null = null
   private volume: Volume = { level: 1, muted: false }
 
   private player: YouTubePlayer | null = null
@@ -77,6 +88,8 @@ export class YouTubePicture implements PictureSource {
   private releaseTimer: ReturnType<typeof setTimeout> | undefined
   // What the mode waits for, if anything (see `setMode`), and the checks of the video while it plays.
   private timer: ReturnType<typeof setTimeout> | undefined
+  // The video that `start` asked for, which only begins once YouTube's player shows.
+  private beginning: ReturnType<typeof setTimeout> | undefined
   private checks: ReturnType<typeof setInterval> | undefined
   private lastCorrection = -Infinity
 
@@ -114,43 +127,53 @@ export class YouTubePicture implements PictureSource {
 
   /**
    * Gets `onAir`'s video ready where the radio is, while the picture is off, so that a click on the cover can start it at
-   * once, making YouTube's player if it isn't made yet. It's the set the page shows, or null when there's none.
+   * once, making YouTube's player if it isn't made yet. It's the set or the live the page shows, or null when there's none.
    */
-  cue(onAir: OnAir | null) {
+  cue(onAir: Programme | null) {
     if (this.mode !== 'idle') return
     this.onAir = onAir
     this.prepare()
   }
 
   // What the view says a click on the cover can start, which is only ever a video while the picture is off, as long as
-  // it's still so by the clock, which the view only follows through timers, e.g. late after the computer slept.
-  ready(onAir: OnAir): boolean {
-    const now = Date.now()
-    const position = videoPositionAt(onAir, now)
-    return this.view.readyVideo === onAir.track.video?.id && position !== null && position >= 0 && untilEnd(onAir, now) > 0
+  // a set's is still so by the clock, which the view only follows through timers, e.g. late after the computer slept.
+  ready(shown: Programme): boolean {
+    const video = videoOf(shown)
+    return video !== null && this.view.readyVideo === video && showsAt(shown, Date.now())
   }
 
-  play(onAir: OnAir, volume: Volume) {
-    this.onAir = onAir
+  play(shown: Programme, volume: Volume) {
+    this.onAir = shown
     this.volume = volume
-    const position = this.position()
-    if (this.player && position !== null) {
+    const video = this.toLoad()
+    if (this.player && video) {
       this.applyVolume()
-      // A video that's cued starts where it's put, without loading again.
-      this.player.seekTo(position, true)
+      // A video that's cued starts where it's put, without loading again, and a live at its live point.
+      if (video.startSeconds !== undefined) this.player.seekTo(video.startSeconds, true)
       this.player.playVideo()
     }
     this.starting()
   }
 
-  show(onAir: OnAir, volume: Volume) {
+  start(shown: Programme, volume: Volume) {
+    this.onAir = shown
+    this.volume = volume
+    this.starting()
+    // YouTube's player shows from now on: its video begins once the page has drawn it, or once it's made (see `onReady`).
+    if (this.player) this.beginning = setTimeout(() => this.begin())
+    else if (!this.unavailable) this.createPlayer()
+  }
+
+  show(shown: Programme, volume: Volume) {
     this.volume = volume
     if (this.mode === 'idle') return
     const previous = this.onAir
-    this.onAir = onAir
-    if (previous && sameShowing(previous, onAir)) return
+    this.onAir = shown
+    if (previous && sameShowing(previous, shown)) return
+    // E.g. the set that goes on air as a live ends while the page is hidden.
+    if (document.hidden && !this.playsHidden()) return this.offWhileHidden()
     // The same video at another offset only has to be put where the radio is.
-    if (this.mode === 'playing' && sameSet(previous, onAir) && onAir.track.video?.id === this.video) return this.correct(true)
+    if (this.mode === 'playing' && sameSet(previous, shown) && videoOf(shown) === this.video) return this.correct(true)
     this.begin()
   }
 
@@ -175,33 +198,43 @@ export class YouTubePicture implements PictureSource {
     this.releaseTimer = setTimeout(() => this.destroyReleased(), RELEASE_AFTER_MS)
   }
 
-  // The video's position, where the radio is, in seconds, which is before its start when it's negative, or null when the
-  // set has no video.
+  // A set's video's position, where the radio is, in seconds, which is before its start when it's negative, or null when
+  // the set has no video, or for a live.
   private position(): number | null {
-    return this.onAir && videoPositionAt(this.onAir, Date.now())
+    return this.onAir && !isLive(this.onAir) ? videoPositionAt(this.onAir, Date.now()) : null
   }
 
-  // Cues the set's video, while the picture is off, unless the player already has it, and says whether a click on the
-  // cover can start it: once YouTube says it's cued, from the video's start until the set ends, and unless YouTube
-  // couldn't play it.
+  // What YouTube's player is given to load or cue the video, if there's one: a set's where the radio is, and a live's
+  // without a start, which plays at its live point.
+  private toLoad(): { videoId: string; startSeconds?: number } | null {
+    const videoId = this.onAir && videoOf(this.onAir)
+    if (!videoId) return null
+    const position = this.position()
+    return position === null ? { videoId } : { videoId, startSeconds: Math.max(0, position) }
+  }
+
+  // Cues the video of the set, or of the live, while the picture is off, unless the player already has it, and says
+  // whether a click on the cover can start it: once YouTube says it's cued, for a set from the video's start until the set
+  // ends, and unless YouTube couldn't play it.
   private prepare() {
     clearTimeout(this.timer)
-    const video = this.onAir?.track.video
+    const onAir = this.onAir
+    const video = onAir && videoOf(onAir)
     if (!video || !this.frame) return this.setView({ ...this.view, readyVideo: null })
     if (!this.player) {
       if (!this.unavailable) this.createPlayer()
       return
     }
     if (!this.playerReady) return
-    if (video.id !== this.video) {
+    if (video !== this.video) {
       this.failed = null
       this.stopVideo()
     }
+    const now = Date.now()
+    this.setView({ ...this.view, readyVideo: this.cued && video !== this.failed && showsAt(onAir, now) ? video : null })
+    if (isLive(onAir)) return
     const position = this.position()!
-    const ends = untilEnd(this.onAir!, Date.now())
-    const ready = this.cued && video.id !== this.failed && position >= 0 && ends > 0
-    this.setView({ ...this.view, readyVideo: ready ? video.id : null })
-    const changes = position < 0 ? -position * 1000 : ends
+    const changes = position < 0 ? -position * 1000 : untilEnd(onAir, now)
     if (changes > 0) this.timer = setTimeout(() => this.prepare(), changes)
   }
 
@@ -211,8 +244,9 @@ export class YouTubePicture implements PictureSource {
     this.loadApi().then(
       (api) => {
         this.creating = false
-        // Not once the page no longer shows the picture, nor while it's hidden: it's made once it's shown again.
-        if (!this.frame || this.player || document.hidden) return
+        // Not once the page no longer shows the picture, nor while it's hidden, unless it plays on (see `playsHidden`): it's
+        // made once it's shown again.
+        if (!this.frame || this.player || (document.hidden && !this.playsHidden())) return
         const element = document.createElement('div')
         this.frame.replaceChildren(element)
         // Nothing comes from a player that was destroyed.
@@ -230,6 +264,8 @@ export class YouTubePicture implements PictureSource {
               this.playerReady = true
               this.applyVolume()
               if (this.mode === 'idle') this.prepare()
+              // What `start` asked for, which waited for the player.
+              else if (this.mode === 'starting') this.begin()
             },
             onStateChange: ({ data }) => current() && this.onStateChange(data),
             // E.g. the video was deleted, made private, or can't be embedded.
@@ -286,18 +322,21 @@ export class YouTubePicture implements PictureSource {
     this.timer = setTimeout(() => this.fail(), START_WITHIN_MS)
   }
 
-  // Shows the video where the radio is, or else the set's cover until it can, e.g. from the video's start.
+  // Shows the video where the radio is, or the live at its live point, or else the set's cover until it can, e.g. from the
+  // video's start.
   private begin() {
+    const video = this.toLoad()
     const position = this.position()
-    if (position === null || position < 0) return this.away(position === null ? null : -position * 1000)
+    if (!video || (position !== null && position < 0)) return this.away(position === null ? null : -position * 1000)
     // Without a click, which YouTube allows once the visitor has started the video: the radio is heard from it as soon as
     // it's asked to play, and its stream stops.
     this.handle?.heard(true)
-    const videoId = this.onAir!.track.video!.id
-    this.video = videoId
+    // Once YouTube's player is ready, while it's still being made (see `start`).
+    if (!this.player || !this.playerReady) return this.starting()
+    this.video = video.videoId
     this.cued = false
     this.applyVolume()
-    this.player!.loadVideoById({ videoId, startSeconds: position })
+    this.player.loadVideoById(video)
     this.starting()
   }
 
@@ -349,14 +388,17 @@ export class YouTubePicture implements PictureSource {
       if (this.mode === 'playing') this.handle?.loading(true)
     } else if (state === PlayerState.PAUSED) {
       // Before it plays, YouTube pauses it on its way to playing it. While the page is hidden, it's the browser's pause,
-      // which turns the picture off (see `onVisibilityChange`).
-      if (this.mode !== 'playing' || document.hidden) return
+      // which turns the picture off (see `onVisibilityChange`), unless it plays on (see `playsHidden`).
+      if (this.mode !== 'playing' || (document.hidden && !this.playsHidden())) return
       clearTimeout(this.timer)
       this.timer = setTimeout(() => {
         if (this.player?.getPlayerState() === PlayerState.PAUSED) this.handle?.paused()
       }, PAUSE_GRACE_MS)
     } else if (state === PlayerState.ENDED) {
-      if (this.mode === 'starting' || this.mode === 'playing') this.away(null)
+      if (this.mode !== 'starting' && this.mode !== 'playing') return
+      // A live's video ends with the live, which stops the radio, as a pause does.
+      if (isLive(this.onAir)) this.handle?.paused()
+      else this.away(null)
     } else if (state === PlayerState.CUED) {
       // Not for a video it was given before the one it has now.
       const cued = player.getVideoData()?.video_id
@@ -377,26 +419,39 @@ export class YouTubePicture implements PictureSource {
       if (this.mode === 'idle' && !this.player) this.prepare()
       return
     }
-    const on = this.mode !== 'idle'
-    if (!on && !this.played) return
+    if (this.playsHidden()) return
+    if (this.mode !== 'idle') return this.offWhileHidden()
+    if (!this.played) return
     this.setMode('idle')
-    if (!on) return this.destroyPlayer()
+    this.destroyPlayer()
+  }
+
+  // Turns the picture off while the page is hidden, letting go of its player, and the radio goes on from its stream.
+  private offWhileHidden() {
+    this.setMode('idle')
     this.letGo()
     this.handle?.off()
   }
 
-  // Stops the video, if it plays, by cueing the set's video where the radio is, which leaves no paused video that the
-  // system's controls could play again.
-  private stopVideo() {
-    if (!this.player || !this.playerReady) return
-    const video = this.onAir?.track.video
-    if (!video) return this.player.stopVideo()
-    this.video = video.id
-    this.cued = false
-    this.player.cueVideoById({ videoId: video.id, startSeconds: Math.max(0, this.position()!) })
+  // During a live, the page goes on playing it while it's hidden, e.g. once the phone locks, and starts it then too,
+  // rather than turning the picture off as it does for a set's video (see "The live" in docs/design/client/player.md):
+  // only the browser pausing it, or refusing to play it, stops the radio.
+  private playsHidden(): boolean {
+    return this.mode !== 'idle' && isLive(this.onAir)
   }
 
-  // Puts the video back where the radio is when it's more than MAX_DRIFT_S away, unless it was put back less than
+  // Stops the video, if it plays, by cueing the set's video where the radio is, or the live's, which leaves no paused
+  // video that the system's controls could play again, and has a live start again at its live point.
+  private stopVideo() {
+    if (!this.player || !this.playerReady) return
+    const video = this.toLoad()
+    if (!video) return this.player.stopVideo()
+    this.video = video.videoId
+    this.cued = false
+    this.player.cueVideoById(video)
+  }
+
+  // Puts a set's video back where the radio is when it's more than MAX_DRIFT_S away, unless it was put back less than
   // MIN_CORRECTION_INTERVAL_MS ago and it isn't `now`.
   private correct(now: boolean) {
     const position = this.position()
@@ -423,6 +478,7 @@ export class YouTubePicture implements PictureSource {
   // What the picture does from now on, which drops what it waited for before.
   private setMode(mode: Mode) {
     clearTimeout(this.timer)
+    clearTimeout(this.beginning)
     clearInterval(this.checks)
     this.mode = mode
     this.setView({ player: mode === 'starting' || mode === 'playing', readyVideo: mode === 'idle' ? this.view.readyVideo : null })

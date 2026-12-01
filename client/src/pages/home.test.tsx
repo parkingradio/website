@@ -14,7 +14,7 @@ describe('Home', () => {
     const { container } = render(
       <StrictMode>
         <PlayerProvider>
-          <PictureProvider>
+          <PictureProvider bar={null}>
             <Home />
           </PictureProvider>
         </PlayerProvider>

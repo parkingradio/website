@@ -1,19 +1,22 @@
 import { usePlayer } from '../player/player-context'
+import { isLive, videoOf } from '../player/radio'
 import { usePicture } from './picture-context'
 import './radio-picture.css'
 
 /**
  * The radio's picture's box, on the home page (see "The radio's picture" in docs/design/client/home.md): YouTube's
  * player, which every page shares, is laid over it while it's shown there (see PictureProvider). Otherwise, the box shows
- * the set's cover, which turns the picture on, while it's off, once YouTube's player can start its video at once.
+ * the cover of the set or of the live, which turns the picture on, while it's off, once YouTube's player can start its
+ * video at once.
  */
 export function RadioPicture() {
   const { radio, current, picture: on, showPicture } = usePlayer()
   const { view, docked, dock } = usePicture()
 
-  const video = current?.track.video ?? null
-  const cover = video && <img src={`https://i.ytimg.com/vi/${video.id}/maxresdefault.jpg`} alt="" />
-  const playable = !on && video !== null && view.readyVideo === video.id
+  const video = current && videoOf(current)
+  // YouTube's thumbnail of a live under way.
+  const cover = video && <img src={`https://i.ytimg.com/vi/${video}/${isLive(current) ? 'hqdefault_live' : 'maxresdefault'}.jpg`} alt="" />
+  const playable = !on && video !== null && view.readyVideo === video
   return (
     <div className="youtube">
       <div ref={dock} className="youtube-player">

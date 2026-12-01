@@ -2349,6 +2349,31 @@
         ],
         "additionalProperties": false
       },
+      "LiveVideo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "description": "The video's id on YouTube"
+          },
+          "title": {
+            "type": "string",
+            "description": "The video's title on YouTube"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When YouTube says it started"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "startedAt"
+        ],
+        "additionalProperties": false
+      },
       "LoggedIn": {
         "type": "object",
         "properties": {
@@ -2555,6 +2580,17 @@
             "type": "boolean",
             "const": true
           },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveVideo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The YouTube channel's live, which is on the radio rather than `current` while there's one, or null"
+          },
           "current": {
             "anyOf": [
               {
@@ -2585,7 +2621,7 @@
                 "type": "null"
               }
             ],
-            "description": "The set on air, or null when the radio is off air"
+            "description": "The set on air of the rotation, which goes on during a live, or null when the rotation is off air"
           },
           "upcoming": {
             "type": "array",
@@ -2618,6 +2654,7 @@
         },
         "required": [
           "ok",
+          "live",
           "current",
           "upcoming"
         ],
@@ -4532,35 +4569,13 @@
           "live": {
             "anyOf": [
               {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{11}$",
-                    "description": "The video's id on YouTube"
-                  },
-                  "title": {
-                    "type": "string",
-                    "description": "The video's title on YouTube"
-                  },
-                  "startedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "When YouTube says it started"
-                  }
-                },
-                "required": [
-                  "id",
-                  "title",
-                  "startedAt"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/LiveVideo"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The live, or null when none is detected, e.g. while no read has succeeded"
+            "description": "The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did"
           },
           "scheduled": {
             "type": "array",
@@ -5428,7 +5443,7 @@
     "/api/on-air": {
       "get": {
         "operationId": "get_on_air",
-        "summary": "What's on air on the radio's rotation of sets, and what comes next",
+        "summary": "What's on the radio: the YouTube channel's live, if any, and the set on air on the rotation of sets, and what comes next",
         "tags": [
           "Radio"
         ],

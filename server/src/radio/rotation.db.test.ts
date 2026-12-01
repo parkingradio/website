@@ -126,7 +126,7 @@ async function rewind(ms: number) {
 
 describe('the rotation of sets', () => {
   it('is empty at first, and the radio off air', async () => {
-    expect(await onAir()).toEqual({ ok: true, current: null, upcoming: [] })
+    expect(await onAir()).toEqual({ ok: true, live: null, current: null, upcoming: [] })
     expect(await rotation()).toEqual({ ok: true, updatedBy: null, updatedAt: null, current: null, sets: [] })
   })
 
@@ -242,7 +242,7 @@ describe('the rotation of sets', () => {
     const announced = (value: boolean) => ok('PUT', `/api/admin/sessions/${session.id}/announced`, { announced: value })
     await announced(false)
     // Nothing is public anymore.
-    expect(await onAir()).toEqual({ ok: true, current: null, upcoming: [] })
+    expect(await onAir()).toEqual({ ok: true, live: null, current: null, upcoming: [] })
     // From where it comes back on air: after a, the set that was on air last.
     expect((await rotation()).sets.map(({ id, skipped }: { id: string; skipped: string[] }) => [id, skipped])).toEqual([
       [b, ['not-announced']],
@@ -374,7 +374,7 @@ describe('the rotation of sets', () => {
     const [, failed] = (await rotation()).sets
     expect(failed).toMatchObject({ skipped: ['unread'], readError: "SoundCloud can't be reached, or answered unexpectedly" })
     expect(JSON.stringify(await rotation())).not.toContain('Something quoting')
-    expect(await onAir()).toEqual({ ok: true, current: null, upcoming: [] })
+    expect(await onAir()).toEqual({ ok: true, live: null, current: null, upcoming: [] })
   })
 
   it("streams a private set's track with the secret it was read with, a public one's without one, and says when it can't", async () => {

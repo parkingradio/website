@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { PlayerContext } from './player-context'
 import type { Player } from './player-context'
-import { RadioPlayer, shownSet } from './radio-player'
+import { RadioPlayer, shown } from './radio-player'
 
 /**
  * The audio player shared by every page: it's mounted once, above the pages, so that it keeps playing from one page to
- * the next. It plays the radio's rotation of sets.
+ * the next. It plays the radio's rotation of sets, or the live.
  */
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [player] = useState(() => new RadioPlayer())
@@ -17,7 +17,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Player>(
     () => ({
       ...state,
-      current: shownSet(state),
+      current: shown(state),
       toggleRadio: player.toggleRadio,
       pause: player.pause,
       setLevel: player.setLevel,

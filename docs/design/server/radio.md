@@ -1,7 +1,8 @@
 # Radio
 
 The radio plays the **rotation of sets**, which admins choose and order among the sets of announced sessions, and whose
-tracks it streams from SoundCloud (see [The SoundCloud app](#the-soundcloud-app)).
+tracks it streams from SoundCloud (see [The SoundCloud app](#the-soundcloud-app)), except while Parking Radio's YouTube
+channel is live: the live takes over the radio while it lasts (see [The live](#the-live)).
 
 ## The rotation of sets
 
@@ -87,6 +88,13 @@ been read stay `unread`.
 Private tracks play like the others: they're read and streamed through their private link, which ends with its secret,
 and which is never handed out (see [What's public, in Events](events.md#whats-public)).
 
+## The live
+
+While the YouTube channel is live (see [Lives, in Video](video.md#lives)), the live is on the radio, rather than the
+rotation, even while the rotation is off air: it's heard from its video on YouTube, at its live point, since there's no
+stream of it. The rotation goes on underneath all the same, as if nothing else were on: the set on air moves along as
+sets end, and when the live ends, the radio is back on the set on air by then, where it's at.
+
 ## The SoundCloud app
 
 The server reads the tracks of the rotation's sets and of the sets that can be added to it, gets the streams of the
@@ -113,7 +121,8 @@ What's on air, and what comes next.
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `current` | object or null | The set on air, or null when the radio is off air: `set`, a set (below), `startedAt`, when it went on air, and `durationMs`, how long it lasts, in milliseconds: its track's length. It's played from the current time minus `startedAt`, and on air until `startedAt` plus `durationMs` |
+| `live` | object or null | The YouTube channel's live, while there's one, which is on the radio rather than `current` (see [The live](#the-live)): its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/admin/video/live`](video.md#get-apiadminvideolive-admin) gives it. Null otherwise, including while the YouTube credentials haven't been entered, or until YouTube has been read since the server started |
+| `current` | object or null | The set on air of the rotation, which goes on during a live, or null when the rotation is off air: `set`, a set (below), `startedAt`, when it went on air, and `durationMs`, how long it lasts, in milliseconds: its track's length. It's played from the current time minus `startedAt`, and on air until `startedAt` plus `durationMs` |
 | `upcoming` | list of objects | The sets that come next, in order, each with `set`, `durationMs`, and `startsAt`, when it goes on air if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of `current` and of the sets before it in `upcoming`. Empty when the radio is off air. They can still change |
 
 A set, here, is a set of an event, as [`GET /api/events`](events.md#get-apievents) gives it, so never with a private
@@ -124,9 +133,10 @@ event gives them.
 Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
 
 What's on air can change at any time, e.g. when admins change the rotation (see [On air](#on-air)), and the set that
-was on air can then stop being streamed, so a client playing the radio has to ask again regularly, not only when
-`current` ends, and play what `current` says. What it gives can be a few seconds behind such changes, but never gives
-a set that has ended.
+was on air can then stop being streamed, or when a live starts or ends, so a client playing the radio has to ask again
+regularly, not only when `current` ends, and play the live while there's one, and otherwise what `current` says. What it
+gives can be a few seconds behind changes to the rotation, and a live starts and ends within about 30 seconds of
+YouTube saying so (see [Reading YouTube](video.md#reading-youtube)), but it never gives a set that has ended.
 
 ## `GET /api/radio/sets/:id/stream`
 

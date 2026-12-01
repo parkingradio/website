@@ -1,8 +1,8 @@
 import { api } from '../api/client'
 import type { Schema } from '../api/client'
 import { playStream, preloadHls, resumeStream } from './hls'
-import { onAirSet, positionAt, sameSet, untilEnd } from './radio'
-import type { OnAir, RadioState } from './radio'
+import { described, isLive, onAirLive, onAirSet, positionAt, sameLive, sameSet, untilEnd } from './radio'
+import type { Live, OnAir, Programme, RadioState } from './radio'
 import type { PictureHandle, PictureSource } from './picture'
 import { isSilent, loadVolume, saveVolume, toggledMute } from './volume'
 import type { Volume } from './volume'
@@ -24,12 +24,13 @@ const MAX_STREAM_RETRIES = 2
 // Where to stream a set from, until `expiresAt`.
 type Stream = Schema<'SetStream'>
 
-// What the server says is on air: a set, or null when the radio is off air. Not ok when it can't say.
-type OnAirAnswer = { ok: true; onAir: OnAir | null } | { ok: false }
+// What the server says is on air: the live, if any, and the set on air of the rotation, or null when it's off air. Not ok
+// when it can't say.
+type OnAirAnswer = { ok: true; live: Live | null; onAir: OnAir | null } | { ok: false }
 
 async function askOnAir(): Promise<OnAirAnswer> {
   const result = await api.GET('/api/on-air', { params: { query: { upcoming: '0' } } })
-  return result.ok ? { ok: true, onAir: result.current && onAirSet(result.current) } : { ok: false }
+  return result.ok ? { ok: true, live: result.live && onAirLive(result.live), onAir: result.current && onAirSet(result.current) } : { ok: false }
 }
 
 // Null when it can't be had.
@@ -40,9 +41,9 @@ async function askStream(id: string): Promise<Stream | null> {
 
 export type PlayerState = {
   radio: RadioState
-  // What's playing, or null when nothing is. It can differ from what's on air for a moment, e.g. while the server hasn't
-  // moved along yet once the set that's playing ends.
-  playing: OnAir | null
+  // What's playing, a set or the live, or null when nothing is. It can differ from what's on air for a moment, e.g. while
+  // the server hasn't moved along yet once the set that's playing ends.
+  playing: Programme | null
   // Whether what's playing is waiting for its sound to arrive.
   loading: boolean
   volume: Volume
@@ -53,13 +54,13 @@ export type PlayerState = {
 }
 
 /** What the player shows: what's playing, or else what's on air. Null while the radio is off air and nothing plays. */
-export function shownSet({ playing, radio }: PlayerState): OnAir | null {
-  return playing ?? (radio.kind === 'on-air' ? radio.onAir : null)
+export function shown({ playing, radio }: PlayerState): Programme | null {
+  return playing ?? (radio.kind === 'on-air' ? radio.onAir : radio.kind === 'live' ? radio.live : null)
 }
 
 /**
- * Plays the radio, "en ondes": what's on air, from where it's at, like every other listener (see
- * docs/design/client/player.md). It knows nothing of React: PlayerProvider (player.tsx) shows its
+ * Plays the radio: what's on air, from where it's at, like every other listener, or the live, from the radio's picture
+ * (see docs/design/client/player.md). It knows nothing of React: PlayerProvider (player.tsx) shows its
  * state, which it hands out through `subscribe` and `getState`, and calls its methods.
  */
 export class RadioPlayer {
@@ -91,10 +92,10 @@ export class RadioPlayer {
   private readonly pendingStreams = new Map<string, Promise<Stream | null>>()
 
   private readonly audio: HTMLAudioElement
-  // The system's media controls (e.g. media keys, AirPods, the lock screen), where the browser has them, and the artist
-  // they show.
+  // The system's media controls (e.g. media keys, AirPods, the lock screen), where the browser has them, and the name
+  // they show: the set's artist, or the live's title.
   private readonly mediaSession = 'mediaSession' in navigator ? navigator.mediaSession : null
-  private mediaSessionArtist: string | null = null
+  private mediaSessionName: string | null = null
   // The radio's picture, once it's attached (see `attachPicture`).
   private pictureSource: PictureSource | null = null
 
@@ -164,10 +165,11 @@ export class RadioPlayer {
    * its picture, it's stopped instead, and so is a radio that's waiting for the server to say what to play.
    */
   pause = () => {
-    if (!this.state.playing && !this.state.loading) return
-    if (!this.state.playing || !this.stopStream) return this.stop()
+    const { playing } = this.state
+    if (!playing && !this.state.loading) return
+    if (!playing || isLive(playing) || !this.stopStream) return this.stop()
     this.run += 1
-    this.paused = this.state.playing
+    this.paused = playing
     this.update({ playing: null, loading: false })
     this.audio.pause()
     // The picture is only on while the radio plays, or is about to.
@@ -196,7 +198,11 @@ export class RadioPlayer {
         if (attached() && this.state.pictureHeard) this.update({ loading })
       },
       paused: () => {
-        if (attached() && this.state.picture) this.pause()
+        if (!attached() || !this.state.picture) return
+        const live = isLive(this.state.playing)
+        this.pause()
+        // The live's video may have stopped because the live ended, which the server says.
+        if (live) this.askLater(0)
       },
       off: () => {
         if (attached()) this.pictureOff()
@@ -218,7 +224,7 @@ export class RadioPlayer {
    */
   showPicture = () => {
     const source = this.pictureSource
-    const onAir = shownSet(this.state)
+    const onAir = shown(this.state)
     if (!source || this.state.picture || !onAir || !source.ready(onAir)) return
     this.run += 1
     this.paused = null
@@ -241,11 +247,12 @@ export class RadioPlayer {
   }
 
   // The radio is heard from its stream again, from where the radio is, unless the set has ended: it then waits for the
-  // server to say what's on air next (see `playNext`).
+  // server to say what's on air next (see `playNext`). A live, which has no stream, stops.
   private streamHeard() {
     this.update({ pictureHeard: false })
     const { playing } = this.state
     if (!playing) return
+    if (isLive(playing)) return this.stop()
     if (this.ended || untilEnd(playing, Date.now()) === 0) return this.playNext(this.ended ?? playing)
     this.restart(playing)
   }
@@ -285,10 +292,11 @@ export class RadioPlayer {
     const session = this.mediaSession
     if (!session) return
     const { playing } = this.state
-    const artist = (playing ?? this.paused)?.track.artist ?? null
-    if (again || artist !== this.mediaSessionArtist) {
-      this.mediaSessionArtist = artist
-      session.metadata = artist !== null ? new MediaMetadata({ title: artist, artist: 'parking.radio · en ondes' }) : null
+    const shown = playing ?? this.paused
+    const { name, label } = shown ? described(shown) : { name: null, label: null }
+    if (again || name !== this.mediaSessionName) {
+      this.mediaSessionName = name
+      session.metadata = name !== null ? new MediaMetadata({ title: name, artist: `parking.radio · ${label}` }) : null
     }
     session.playbackState = playing ? 'playing' : this.paused ? 'paused' : 'none'
   }
@@ -316,12 +324,15 @@ export class RadioPlayer {
     if (this.connected && asked === this.asks) this.follow(answer)
   }
 
-  // What's on air takes over right away: the radio, if it plays or is about to, cuts to it. When the server can't say,
-  // the radio goes on with what it last said until that set ends by the browser's clock.
+  // What's on air takes over right away: the radio, if it plays or is about to, cuts to it. During a live, it's the live
+  // (see `followLive`). When the server can't say, the radio goes on with what it last said: the live, or the set until
+  // it ends by the browser's clock.
   private follow(answer: OnAirAnswer) {
     const now = Date.now()
     this.answeredAt = now
     const { radio, playing, loading } = this.state
+    const live = answer.ok ? answer.live : radio.kind === 'live' ? radio.live : null
+    if (live) return this.followLive(live)
     const known = radio.kind === 'on-air' && untilEnd(radio.onAir, now) > 0 ? radio.onAir : null
     const onAir = answer.ok ? answer.onAir : known
     this.update({ radio: onAir ? { kind: 'on-air', onAir } : { kind: 'off-air' } })
@@ -341,9 +352,38 @@ export class RadioPlayer {
       if (!this.ended) this.update({ playing: onAir })
       return
     }
-    // The server hasn't moved along yet: it's asked again later.
-    if (sameSet(this.ended, onAir) || untilEnd(onAir, now) === 0) return
+    // The server hasn't moved along yet: it's asked again later. A live that ended doesn't go on meanwhile.
+    if (sameSet(this.ended, onAir) || untilEnd(onAir, now) === 0) {
+      if (isLive(playing)) this.stop()
+      return
+    }
     this.restart(onAir)
+  }
+
+  // The live takes over the radio: if it plays, or is about to, from its stream or its picture, it cuts to the live,
+  // without a click (see "The live" in docs/design/client/player.md).
+  private followLive(live: Live) {
+    this.update({ radio: { kind: 'live', live } })
+    this.askLater()
+    const { playing, loading } = this.state
+    // Paused, its stream is dropped, so that the system's controls can't play the rotation again.
+    if (!playing && !loading) {
+      if (this.paused) this.stop()
+      return
+    }
+    // What's shown of it is updated, e.g. its new title.
+    if (sameLive(playing, live)) return this.update({ playing: live })
+    this.run += 1
+    this.retries = 0
+    this.paused = null
+    this.ended = null
+    this.stopPlaying()
+    const source = this.pictureSource
+    if (!source) return this.stop()
+    // The picture cuts to it (see `update`), from its stream too, while the set's video has nothing to show.
+    if (this.state.picture) return this.update({ playing: live, loading: true })
+    source.start(live, this.state.volume)
+    this.update({ picture: true, pictureHeard: true, playing: live, loading: true })
   }
 
   // Plays `onAir` from where the radio is, in place of what plays, and of what was under way to play it.
@@ -402,6 +442,8 @@ export class RadioPlayer {
   // Plays the radio, where it's at by then. The paused track picks up where the radio is at in it, if it's still on air.
   private play = () => {
     if (this.state.playing) return
+    // The live is only heard from the radio's picture, which starts at once, as the cover does.
+    if (this.state.radio.kind === 'live') return this.showPicture()
     this.run += 1
     const { paused } = this
     this.paused = null
@@ -503,8 +545,9 @@ export class RadioPlayer {
 
   // A track that ends is followed by whatever is on air by then.
   private onEnded = () => {
-    if (!this.state.playing || !this.stopStream) return
+    const { playing } = this.state
+    if (!playing || isLive(playing) || !this.stopStream) return
     this.stopPlaying()
-    this.playNext(this.state.playing)
+    this.playNext(playing)
   }
 }

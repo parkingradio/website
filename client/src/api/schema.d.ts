@@ -744,7 +744,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What's on air on the radio's rotation of sets, and what comes next */
+        /** What's on the radio: the YouTube channel's live, if any, and the set on air on the rotation of sets, and what comes next */
         get: operations["get_on_air"];
         put?: never;
         post?: never;
@@ -4246,6 +4246,17 @@ export interface components {
             /** @description The token of the links of the admin's calendars */
             token: string;
         };
+        LiveVideo: {
+            /** @description The video's id on YouTube */
+            id: string;
+            /** @description The video's title on YouTube */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When YouTube says it started
+             */
+            startedAt: string;
+        };
         LoggedIn: {
             /** @constant */
             ok: true;
@@ -4305,7 +4316,9 @@ export interface components {
         OnAirNow: {
             /** @constant */
             ok: true;
-            /** @description The set on air, or null when the radio is off air */
+            /** @description The YouTube channel's live, which is on the radio rather than `current` while there's one, or null */
+            live: components["schemas"]["LiveVideo"] | null;
+            /** @description The set on air of the rotation, which goes on during a live, or null when the rotation is off air */
             current: {
                 set: components["schemas"]["OnAirSet"];
                 /** Format: date-time */
@@ -4683,18 +4696,8 @@ export interface components {
             ok: true;
             /** @description Whether the YouTube credentials have been entered. Until they are, no live is detected */
             credentialsEntered: boolean;
-            /** @description The live, or null when none is detected, e.g. while no read has succeeded */
-            live: {
-                /** @description The video's id on YouTube */
-                id: string;
-                /** @description The video's title on YouTube */
-                title: string;
-                /**
-                 * Format: date-time
-                 * @description When YouTube says it started
-                 */
-                startedAt: string;
-            } | null;
+            /** @description The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did */
+            live: components["schemas"]["LiveVideo"] | null;
             /** @description The scheduled lives, the soonest first */
             scheduled: {
                 /** @description The video's id on YouTube */

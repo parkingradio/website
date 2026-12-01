@@ -1,7 +1,8 @@
 # En direct
 
 At `/admin/direct`: whether Parking Radio's YouTube channel is live, as the server detects it, and its scheduled lives
-(see [Lives](../../server/video.md#lives)), so that admins can check that it does. Nothing public uses them yet.
+(see [Lives](../../server/video.md#lives)), so that admins can check that it does. The site plays the live while it
+lasts (see [The live, in Radio](../../server/radio.md#the-live)).
 
 Until the YouTube credentials have been entered, a line at the top says that lives can't be detected until then, and
 links to [Configuration](configuration.md), where they're entered.
@@ -10,7 +11,8 @@ While the channel is live, the page says so, and since when, « La chaîne est e
 then gives the live's title on YouTube, which links to its page there (`https://www.youtube.com/watch?v=<id>`), and
 shows its video under it, as wide as the section, muted, and only playing once it's clicked. Otherwise, it says that no
 live is detected: « Aucun direct détecté. ». When the last read of YouTube failed, it says why, and that what was read
-before is shown (see [Reading YouTube](../../server/video.md#reading-youtube)).
+before is shown, except a live once a read has failed 5 minutes or more after the last one that succeeded (see
+[Reading YouTube](../../server/video.md#reading-youtube)).
 
 Under that, while there are scheduled lives, « Prochains directs » lists them, the soonest first, each with the day and
 time it's scheduled to start, and its title, which links to its page on YouTube, without showing its video. While there
