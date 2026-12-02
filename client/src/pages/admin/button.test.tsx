@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { FormEvent } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from './button'
 
@@ -187,6 +188,51 @@ describe('Button', () => {
     expect(button).not.toHaveAttribute('aria-describedby')
     fireEvent.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it("can't be used for a moment while it's busy, without a tooltip, but keeps the focus, even when it's disabled", () => {
+    const onClick = vi.fn()
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault())
+    const { rerender } = render(
+      <Button type="submit" busy disabled onClick={onClick}>
+        enregistrer
+      </Button>,
+      { wrapper: ({ children }) => <form onSubmit={onSubmit}>{children}</form> },
+    )
+    const button = screen.getByRole('button', { name: 'enregistrer' })
+    // Only aria-disabled, rather than disabled.
+    expect(button).toBeEnabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).not.toHaveAttribute('aria-describedby')
+    keyboardFocus(button)
+    expect(button).toHaveFocus()
+    tap(button)
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
+
+    // A rule that keeps it from being used still says why.
+    rerender(
+      <Button type="submit" busy unavailable="La session est annulée." onClick={onClick}>
+        enregistrer
+      </Button>,
+    )
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('La session est annulée.')
+    expect(tooltip()).toBeVisible()
+
+    // Once it can be used, it's the same button, which keeps the focus.
+    rerender(
+      <Button type="submit" busy={false} onClick={onClick}>
+        enregistrer
+      </Button>,
+    )
+    expect(button).toHaveFocus()
+    expect(button).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
   it('places its tooltip under the button, within the page, or above it when there is no room below, as the page scrolls', () => {

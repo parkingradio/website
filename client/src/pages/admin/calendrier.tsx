@@ -272,17 +272,9 @@ export function Calendrier() {
               </button>
             ))}
           </div>
-          {/* Greyed out while the feeds are read, but keeping the focus (see "Controls that can't be used" in
-              docs/design/client/admin/layout.md). */}
-          <button
-            type="button"
-            className="calendar-refresh"
-            aria-label="relire les calendriers externes"
-            aria-disabled={feeds.reading || undefined}
-            onClick={feeds.reading ? undefined : feeds.refresh}
-          >
+          <Button className="calendar-refresh" aria-label="relire les calendriers externes" busy={feeds.reading} onClick={feeds.refresh}>
             <span aria-hidden="true">↻</span>
-          </button>
+          </Button>
         </div>
       </div>
       <p className="visually-hidden" role="status">

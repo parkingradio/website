@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../../api/client'
+import { Button } from '../button'
 
 // Replacing the links to the admin's calendars, which Calendrier's legend has, in the integrations section (see
 // docs/design/client/admin/integrations.md).
@@ -14,9 +15,6 @@ export function CalendarLinks() {
     setStatus(result.ok ? { kind: 'done' } : { kind: 'error', message: result.error })
   }
 
-  // Greyed out while the links are replaced, keeping the focus (see "Controls that can't be used" in
-  // docs/design/client/admin/layout.md).
-  const sending = status.kind === 'sending'
   return (
     <>
       <p>
@@ -24,9 +22,9 @@ export function CalendarLinks() {
         les a voit ces calendriers. Les régénérer arrête la mise à jour des calendriers abonnés avec les liens actuels.
       </p>
       <p>
-        <button type="button" aria-disabled={sending || undefined} onClick={sending ? undefined : regenerate}>
+        <Button busy={status.kind === 'sending'} onClick={regenerate}>
           régénérer les liens
-        </button>
+        </Button>
       </p>
       {status.kind === 'done' && (
         <p className="admin-notice" role="status">

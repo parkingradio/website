@@ -2,13 +2,15 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, MouseEvent, PointerEvent } from 'react'
 
 // A button of the admin pages, which can have a tooltip, `tip`, a sentence per line, or be greyed out, `unavailable`
-// saying why in its tooltip (see "Tooltips" and "Controls that can't be used" in docs/design/client/admin/layout.md).
-// A greyed-out button is only aria-disabled, so that it keeps the focus and its tooltip can be read. Clicking a button
-// with a tooltip does nothing, except that tapping it toggles the tooltip, which is why only buttons that do nothing
-// else when clicked have one.
+// saying why in its tooltip, or `busy`, for a moment, without one (see "Tooltips" and "Controls that can't be used" in
+// docs/design/client/admin/layout.md). A greyed-out button is only aria-disabled, so that it keeps the focus, and its
+// tooltip can be read. Clicking it does nothing, nor does Enter in the form it sends, which clicks it. Clicking a button
+// with a tooltip does nothing either, except that tapping it toggles the tooltip, which is why only buttons that do
+// nothing else when clicked have one.
 export function Button({
   tip,
   unavailable,
+  busy = false,
   type = 'button',
   disabled,
   onClick,
@@ -18,8 +20,11 @@ export function Button({
   // Why the button can't be used, or null when it can. It then ignores `disabled`, e.g. while a change is saved, so
   // that it keeps the focus and its tooltip.
   unavailable?: string | null
+  // Whether it can't be used for a moment, e.g. while a change is saved. It then ignores `disabled` too.
+  busy?: boolean
 }) {
   const lines = unavailable ? [unavailable] : typeof tip === 'string' ? [tip] : (tip ?? [])
+  const greyed = !!unavailable || busy
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -73,9 +78,9 @@ export function Button({
     if (event.pointerType === 'mouse') setHovered(hovered)
   }
   const click = (event: MouseEvent<HTMLButtonElement>) => {
-    if (lines.length === 0) return onClick?.(event)
+    if (!greyed && lines.length === 0) return onClick?.(event)
     event.preventDefault()
-    if (tapping.current) setPinned((pinned) => !pinned)
+    if (tapping.current && lines.length > 0) setPinned((pinned) => !pinned)
     tapping.current = false
   }
   // The same elements whether there's a tooltip or not, so that the button keeps the focus when it comes or goes.
@@ -85,8 +90,8 @@ export function Button({
         {...props}
         ref={button}
         type={type}
-        disabled={unavailable ? undefined : disabled}
-        aria-disabled={unavailable ? true : undefined}
+        disabled={greyed ? undefined : disabled}
+        aria-disabled={greyed || undefined}
         aria-describedby={lines.length > 0 ? id : undefined}
         onPointerDown={(event) => (tapping.current = event.pointerType !== 'mouse')}
         onClick={click}

@@ -76,9 +76,9 @@
   opacity: 1;
 }
 
-/* A greyed-out button, which can't be used, but keeps the focus (see button.tsx), isn't black when hovered, unless it's
-   pressed. */
-.admin button[aria-disabled='true']:not([aria-pressed='true']):hover {
+/* A greyed-out button keeps its colours when hovered: it doesn't turn black, unless it's pressed, nor white, when it's
+   black to begin with, e.g. a form's « enregistrer ». */
+.admin button[aria-disabled='true']:not([aria-pressed='true'], :where(.admin-form [type='submit'], .admin-primary)):hover {
   background: none;
   color: #1c1c1c;
 }
