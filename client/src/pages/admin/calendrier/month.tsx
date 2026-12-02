@@ -151,7 +151,7 @@ function DayMarks({ entries }: { entries: CalendarDay }) {
         ]
         return (
           <span key={i} className={classes.filter(Boolean).join(' ')}>
-            {mine && thing.kind === 'session' && (thing.status === 'cancelled' ? '☆' : '★')}
+            {mine && (thing.status === 'cancelled' ? '☆' : '★')}
           </span>
         )
       })}

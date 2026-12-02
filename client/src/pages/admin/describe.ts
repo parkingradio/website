@@ -437,11 +437,6 @@ export function sessionSearchFields(session: Session): string[] {
   return searchFieldsWith(session, session.sets)
 }
 
-// Whether a session's assignee is the logged-in admin, whose id is `you`, if there's one.
-export function isAssignedTo({ assignee }: Pick<Session, 'assignee'>, you: string | undefined): boolean {
-  return assignee !== null && assignee.id === you
-}
-
 // An admin as the admin pages name them: by their email, with "(vous)" for the logged-in admin, whose id is `you`.
 export function adminName({ id, email }: { id: string; email: string }, you: string | undefined): string {
   return id === you ? `${email} (vous)` : email

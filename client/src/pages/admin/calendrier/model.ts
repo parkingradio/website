@@ -2,7 +2,7 @@ import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
 import { addDays, daysBetween, formatQuebecTime, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
-import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, isAssignedTo, shortTimes } from '../describe'
+import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
 
 // What the Calendrier page shows of the calendar, worked out from what the server gives (see
 // docs/design/client/admin/calendrier.md), without React. Days are "YYYY-MM-DD" in Québec, and months "YYYY-MM", which
@@ -159,7 +159,8 @@ export function startDay({ start }: Pick<Times, 'start'>, near: string): string 
 }
 
 // Whether a thing is one of the admin's own sessions, those whose assignee is the admin whose id is `you`.
-export const isMine = (thing: Thing, you: string | undefined): boolean => thing.kind === 'session' && isAssignedTo(thing, you)
+export const isMine = (thing: Thing, you: string | undefined): thing is Extract<Thing, { kind: 'session' }> =>
+  thing.kind === 'session' && thing.assignee !== null && thing.assignee.id === you
 
 // What the admin's own sessions are called, in place of their kind.
 export const MINE = 'ma session'

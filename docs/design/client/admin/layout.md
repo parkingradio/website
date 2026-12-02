@@ -39,9 +39,8 @@ logged-in admin's email and a "se déconnecter" button:
 - [Configuration](configuration.md)
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
-red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». It only
-counts those conflicts, not the other things to settle (see [À régler, in Calendrier](calendrier.md#à-régler)). The
-number is read again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on
+red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
+is read again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on
 Calendrier, it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it
 was, and there's none until it's been read once.
 

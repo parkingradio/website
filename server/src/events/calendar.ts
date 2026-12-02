@@ -31,9 +31,10 @@ type VeventOptions = {
   url: string
   // When the feed is made, which is every event's DTSTAMP.
   now: Date
-  // What its title is marked with, after CANCELLED for a cancelled event, and before it, `leading`.
+  // What its title is marked with, after CANCELLED for a cancelled event.
   marks?: string[]
-  leading?: string[]
+  // What its title is marked with first, before CANCELLED, e.g. the ★ of an admin's own sessions in their calendar.
+  leading?: string
   // Whether calendar apps show the subscriber as busy then, which they only are during the sessions they're assigned to,
   // in their calendar of sessions.
   busy?: boolean
@@ -41,7 +42,7 @@ type VeventOptions = {
 
 // An event's VEVENT, as this feed has it, or as an admin's calendar of sessions has it, with a UID, a URL and marks of its
 // own (see admin-calendars/calendars.ts), so that both give sessions the same way.
-export function eventVevent(event: Event, { uid, url, now, marks = [], leading = [], busy = false }: VeventOptions): string[] {
+export function eventVevent(event: Event, { uid, url, now, marks = [], leading, busy = false }: VeventOptions): string[] {
   const about = description(event)
   return [
     'BEGIN:VEVENT',
@@ -49,7 +50,7 @@ export function eventVevent(event: Event, { uid, url, now, marks = [], leading =
     `DTSTAMP:${dateTime(now)}`,
     `DTSTART:${dateTime(event.start)}`,
     `DTEND:${dateTime(event.end)}`,
-    `SUMMARY:${text([...leading, ...(event.cancelled ? [CANCELLED] : []), ...marks, event.title].join(' '))}`,
+    `SUMMARY:${text([...(leading ? [leading] : []), ...(event.cancelled ? [CANCELLED] : []), ...marks, event.title].join(' '))}`,
     ...(event.cancelled ? ['STATUS:CANCELLED'] : []),
     busy ? OPAQUE : TRANSPARENT,
     `LOCATION:${LOCATION}`,

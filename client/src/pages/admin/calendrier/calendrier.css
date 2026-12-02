@@ -9,7 +9,6 @@
   color: #12305f;
 }
 
-
 .calendar-unavailability,
 .calendar-mark-unavailability {
   border: 1px dashed #6a3fb5;
@@ -442,7 +441,6 @@
   line-height: 12px;
 }
 
-
 /* What lasts until the end of the day stretches down to fill the room left in it, sharing it equally with the rest that
    does (see "The month" in docs/design/client/admin/calendrier.md). */
 .calendar-to-day-end {
@@ -503,13 +501,13 @@
    does their kind, in the rows of the chosen day and the list. */
 .calendar-session.admin-status-done,
 .admin-status-done .calendar-session {
-  background-color: #f0f0f0;
+  background: #f0f0f0;
   color: #666;
 }
 
 .calendar-session.admin-status-cancelled,
 .admin-status-cancelled .calendar-session {
-  background-color: #fff8db;
+  background: #fff8db;
   color: #8a6d00;
 }
 
@@ -691,15 +689,14 @@
     border: 1px solid #1d4fa3;
   }
 
-
   .calendar-mark-session.calendar-mark-done {
     border-color: #767676;
-    background-color: #767676;
+    background: #767676;
   }
 
   .calendar-mark-session.calendar-mark-cancelled {
     border: 2px solid #8a6d00;
-    background-color: transparent;
+    background: none;
   }
 
   /* The admin's own sessions are a « ★ » in place of a square: blue, grey once done, and hollow once cancelled. */
@@ -713,12 +710,10 @@
   }
 
   .calendar-mark-session.calendar-mark-mine.calendar-mark-done {
-    background: none;
     color: #767676;
   }
 
   .calendar-mark-session.calendar-mark-mine.calendar-mark-cancelled {
-    border: none;
     color: #8a6d00;
   }
 

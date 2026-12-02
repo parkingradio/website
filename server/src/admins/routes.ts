@@ -7,7 +7,7 @@ import type { SendEmail } from '../core/email.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
 
 // Admin routes for the admins themselves: see them, invite them, and revoke them. Logging in is in
-// admins/auth-routes.ts. Only seeing them is a tool of the MCP server (see docs/design/server/mcp.md).
+// admins/auth-routes.ts.
 
 const Admin = z
   .object({

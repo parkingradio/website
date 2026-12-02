@@ -45,7 +45,7 @@ export function sessionsCalendar(rows: StoredSession[], adminId: string, { siteO
       url: `${siteOrigin}/admin/sessions/${row.id}`,
       now,
       marks: row.announced ? [] : [UNANNOUNCED],
-      leading: assigned ? [ASSIGNED] : [],
+      leading: assigned ? ASSIGNED : undefined,
       busy: assigned && row.status !== 'cancelled',
     })
   }

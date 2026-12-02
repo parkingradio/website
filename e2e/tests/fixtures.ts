@@ -317,8 +317,8 @@ export function adminMenu(page: Page) {
 export type Schemas = components['schemas']
 
 // What `withCalendar` adds to the studio's calendar: unavailabilities and conflicts, as if they were read from feeds,
-// sessions, with those of them that are outside protected time, and without an assignee, and the available time they
-// leave, as if holds were read too.
+// sessions, with those of them that are outside protected time, and the available time they leave, as if holds were
+// read too.
 export type CalendarExtra = {
   feeds: Schemas['CalendarFeed'][]
   unavailabilities: Schemas['CalendarUnavailability'][]
@@ -326,19 +326,17 @@ export type CalendarExtra = {
   availability?: Schemas['CalendarAvailableStretch'][]
   sessions?: Schemas['Session'][]
   unprotectedSessions?: Schemas['CalendarUnprotectedSession'][]
-  unassignedSessions?: Schemas['CalendarUnassignedSession'][]
 }
 
 // Has the page see the studio's calendar (GET /api/admin/calendar) with `extra` added to what the server answers, as if
 // it had read them from feeds, which the server under test has none of: it only reads https links, and couldn't reach a
 // feed of the tests' own. It also adds sessions, which the server would refuse where another test's are. Like the
 // server, it gives only the sessions, unavailabilities and stretches of available time that take some of the days asked
-// for, in its order, by start, then end, but every session outside protected time, or without an assignee, whatever the
-// days. The conflicts (GET /api/admin/calendar/conflicts) are `extra`'s alone, whatever the days, and only those
-// approved, or not, when that's asked for. They're read on each request, so that a test can change them, e.g. to
-// approve one. `extra` has to follow the server's other rules (see docs/design/server/calendar.md), e.g. the conflicts'
-// order, and the sessions outside protected time's and the available time's, which the server, without a holds feed,
-// has none of.
+// for, in its order, by start, then end, but every session outside protected time, whatever the days. The conflicts
+// (GET /api/admin/calendar/conflicts) are `extra`'s alone, whatever the days, and only those approved, or not, when
+// that's asked for. They're read on each request, so that a test can change them, e.g. to approve one. `extra` has to
+// follow the server's other rules (see docs/design/server/calendar.md), e.g. the conflicts' order, and the sessions
+// outside protected time's and the available time's, which the server, without a holds feed, has none of.
 export async function withCalendar(page: Page, extra: CalendarExtra) {
   await page.route(
     (url) => url.pathname === '/api/admin/calendar',
@@ -359,7 +357,6 @@ export async function withCalendar(page: Page, extra: CalendarExtra) {
           unavailabilities: [...calendar.unavailabilities, ...extra.unavailabilities.filter(within)].sort(byTime),
           availability: [...calendar.availability, ...(extra.availability ?? []).filter(within)].sort(byTime),
           unprotectedSessions: [...calendar.unprotectedSessions, ...(extra.unprotectedSessions ?? [])],
-          unassignedSessions: [...calendar.unassignedSessions, ...(extra.unassignedSessions ?? [])],
         },
       })
     },

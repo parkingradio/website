@@ -1,8 +1,7 @@
 import { Link } from 'react-router'
 import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
-import type { SessionStatus } from '../../../session-fields'
-import type { AdminReference } from '../../../session-fields'
+import type { AdminReference, SessionStatus } from '../../../session-fields'
 import { MINE } from './model'
 import type { Thing, UnavailabilityName } from './model'
 
@@ -55,7 +54,7 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
 // A thing's kind, "session", "★ session" for the admin's own (`mine`), which screen readers read "ma session", or
 // "indisponible", in its color and with its shape, framed in red when it's in a conflict.
 export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
-  const classes = ['calendar-kind', `calendar-${kind}`, mine && 'calendar-mine', conflict && 'calendar-conflict']
+  const classes = ['calendar-kind', `calendar-${kind}`, conflict && 'calendar-conflict']
   return (
     <span className={classes.filter(Boolean).join(' ')}>
       {mine ? (
