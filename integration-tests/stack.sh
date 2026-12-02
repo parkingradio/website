@@ -2,23 +2,13 @@
 #
 # Sourced by the scripts that start the servers they test: run.sh here, and e2e/run.sh.
 #
-#   [PARKING_RADIO_IMAGE=<image>] start_stack
+#   [PARKING_RADIO_IMAGE=<image>] start_stack                 # one server (integration tests)
+#   start_database; start_server <database> [<NODE_ENV>]...   # several, e.g. one per engine
 #
-# Starts the image PARKING_RADIO_IMAGE names against a throwaway Postgres, building one from the
-# tree if it isn't set, and exports where the server is reachable (BASE_URL) and what it was started
-# with. Everything is created here and torn down when the script that sourced this exits, so this
-# behaves the same on a laptop as on a CI runner and needs neither `npm run db:up` nor a Postgres
-# service container.
-#
-# A script that needs several servers, e.g. one per browser engine, calls start_database, then
-# start_server for each one, each with a database of its own in the same Postgres, rather than
-# start_stack.
-#
-# Where there's no Docker, e.g. on GitHub's macOS runners, E2E_STACK=native has the browser tests
-# run the servers without it: the tree's build, rather than the image, run with Node, against a
-# throwaway Postgres 16, from PATH, or else Homebrew's postgresql@16, in a temporary directory.
-# The servers get the configuration the image's would. The integration tests, which reach into the
-# containers, need Docker.
+# Runs the image PARKING_RADIO_IMAGE names, or else one built from the tree, against a throwaway
+# Postgres, all torn down when the script that sourced this exits. E2E_STACK=native, for the
+# browser tests where there's no Docker (GitHub's macOS runners), runs the tree's build with Node
+# rather than the image, against a throwaway Postgres 16 (PATH or Homebrew's postgresql@16).
 #
 # The script that sources this must be in strict mode (`set -euo pipefail`), which is what stops it
 # when starting something fails. It must not set an EXIT trap of its own either, since
@@ -31,10 +21,6 @@ case "$STACK" in
     docker | native) ;;
     *) echo "Unknown E2E_STACK: ${STACK} (known: docker, native)" >&2; exit 2 ;;
 esac
-if [ "$STACK" = native ] && [ -n "${PARKING_RADIO_IMAGE:-}" ]; then
-    echo "E2E_STACK=native runs the tree's build, not an image: unset PARKING_RADIO_IMAGE" >&2
-    exit 2
-fi
 
 # Docker objects are named uniquely for each run, so that concurrent runs (e.g. from different
 # worktrees) don't remove each other's. They're also labelled, so that anything left behind by a
@@ -47,21 +33,19 @@ export PG="parking-radio-integration-db-${RUN_ID}"
 # The image built from the tree, when PARKING_RADIO_IMAGE isn't set.
 BUILT_IMAGE="parking-radio-integration:${RUN_ID}"
 
-# Without Docker, the directory that has Postgres's data, its socket and its log, each server's log
-# and the files it keeps, and the port Postgres is on, once start_database has made them.
-NATIVE_DIR=""
-PG_BIN=""
-PG_PORT=""
-
 # What the servers are started with, which the tests use too.
 export ASSETS_DOMAIN="assets.integration.test"
 export ADMIN_EMAIL="admin@integration.test"
 export ADMIN_PASSWORD="integration-password"
 
-# The image the servers run, once start_database has picked or built it.
+# Set by start_database: the image the servers run, or without Docker, the directory that has
+# Postgres's data and log and the servers' logs and files, and Postgres's binaries and port. And
+# SERVERS, space-separated, for cleanup to stop, including those still starting: their containers,
+# or without Docker, their processes.
 IMAGE=""
-# The servers, space-separated, for cleanup to stop, including those still starting: their
-# containers, or without Docker, their processes.
+NATIVE_DIR=""
+PG_BIN=""
+PG_PORT=""
 SERVERS=""
 
 # wait_until <tries> <command...> -- run command once a second until it succeeds. Exported for the checks too.
@@ -96,9 +80,6 @@ cleanup() {
 # PARKING_RADIO_IMAGE isn't set, or without Docker, build the tree.
 start_database() {
     trap cleanup EXIT
-    # So that being interrupted, e.g. with Ctrl-C, tears everything down too.
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
 
     if [ "$STACK" = native ]; then
         start_native_database
@@ -164,7 +145,6 @@ start_native_database() {
         cat "${NATIVE_DIR}/postgres.log" >&2
         exit 1
     fi
-    "${PG_BIN}/createdb" --host 127.0.0.1 --port "$PG_PORT" --username parking_radio parking_radio
 
     echo "Building the tree..."
     (cd "$ROOT" && npm run build -w client -w server)
@@ -175,10 +155,9 @@ free_port() {
     node -e "const server = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(server.address().port); server.close() })"
 }
 
-# native_node <database> <port> <NODE_ENV> <args...> -- become node, in the tree, with the
-# configuration a server on that database and that port gets without Docker: the image's, i.e.
-# .env.example's, and the image's own environment, but for NODE_ENV. In a subshell, which it
-# replaces.
+# native_node <database> <port> <NODE_ENV> <args...> -- run node in the tree, with the configuration
+# the image gives a server on that database and port, but for NODE_ENV. Call it in a subshell, e.g.
+# (native_node …) &: it cds and execs, so that $! is node's pid, which cleanup kills.
 native_node() {
     local database="$1" port="$2" node_env="$3"
     shift 3
@@ -191,19 +170,18 @@ native_node() {
 }
 
 # start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
-# unless it's parking_radio, the one Postgres starts with, with that NODE_ENV rather than the
-# image's, production, and create the admin the tests log in as. Sets SERVER_URL, where it's
+# unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
+# the image's, production, and create the admin the tests log in as. Sets SERVER_URL, where it's
 # reachable. Not to be called in $(...), whose subshell would keep the server from cleanup.
 start_server() {
     local database="$1" node_env="${2:-production}"
-    local container="" url port pid=""
+    local container="" url port
     if [ "$STACK" = native ]; then
-        [ "$database" = parking_radio ] || "${PG_BIN}/createdb" --host 127.0.0.1 --port "$PG_PORT" --username parking_radio "$database"
+        "${PG_BIN}/createdb" --host 127.0.0.1 --port "$PG_PORT" --username parking_radio "$database"
         port="$(free_port)"
         echo "Starting the server on database ${database}..."
         (native_node "$database" "$port" "$node_env" server/dist/index.js) >"${NATIVE_DIR}/server-${database}.log" 2>&1 &
-        pid="$!"
-        SERVERS="${SERVERS} ${pid}"
+        SERVERS="${SERVERS} $!"
         url="http://127.0.0.1:${port}"
     else
         container="$(server_container "$database")"
@@ -229,17 +207,11 @@ start_server() {
         url="http://$(docker port "$container" 3000/tcp)"
     fi
 
-    # For up to a minute, or without Docker, until the server's process is gone.
-    local tries=60
-    until curl --silent --fail "${url}/healthz" >/dev/null 2>&1; do
-        tries=$((tries - 1))
-        if [ "$tries" -eq 0 ] || { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; }; then
-            echo "Server never became reachable at ${url}/healthz" >&2
-            server_log "$database" >&2
-            exit 1
-        fi
-        sleep 1
-    done
+    if ! wait_until 60 curl --silent --fail "${url}/healthz"; then
+        echo "Server never became reachable at ${url}/healthz" >&2
+        server_log "$database" >&2
+        exit 1
+    fi
 
     # The admin the tests log in as, created the way a deployment's first admin is: with the create-admin command (see
     # tools/create-admin), whose invite is then accepted.

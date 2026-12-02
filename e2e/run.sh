@@ -23,9 +23,6 @@ for engine in $E2E_ENGINES; do
         *" $engine "*) ;;
         *) echo "Unknown engine in E2E_ENGINES: ${engine} (known: ${KNOWN_ENGINES})" >&2; exit 2 ;;
     esac
-    case " $engines " in
-        *" $engine "*) echo "E2E_ENGINES names ${engine} twice" >&2; exit 2 ;;
-    esac
     engines="${engines:+$engines }${engine}"
 done
 export E2E_ENGINES="$engines"

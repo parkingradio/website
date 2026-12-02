@@ -68,8 +68,8 @@ session_cookie() {
     printf '%s' "$HEADERS" | sed -n 's/^[Ss]et-[Cc]ookie: *\(session=[^;]*\).*/\1/p'
 }
 
-# server_node <args...> -- run node where the server runs, with its configuration, e.g. for one of its commands: in its
-# container, or for a server stack.sh started without Docker, as stack.sh replaces this, with the server's environment.
+# server_node <args...> -- run node in the server's container, with its configuration, e.g. for one of its commands.
+# stack.sh overrides it for the servers it runs without Docker.
 server_node() {
     docker exec "$CONTAINER" node "$@"
 }
