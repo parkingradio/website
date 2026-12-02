@@ -69,6 +69,20 @@ describe('sessionsCalendar', () => {
     expect(onlyEvent(assigned).value('description')).not.toMatch(/admin-1/)
   })
 
+  it("marks the sessions the admin is assigned to with a ★, before everything else, even when they're cancelled", () => {
+    const summary = (fields: Partial<StoredSession>) => onlyEvent(fields).value('summary')
+    const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
+    expect(summary(assigned)).toBe('★ GUEST MIXES')
+    expect(summary({ ...assigned, announced: false })).toBe('★ [UNANNOUNCED] GUEST MIXES')
+    expect(summary({ ...assigned, status: 'cancelled', name: 'LES NUITS BASSES TAKEOVER' })).toBe('★ [CANCELLED] LES NUITS BASSES TAKEOVER')
+    expect(summary({ assigneeId: 'admin-2', assignee: { id: 'admin-2', email: 'admin-2@example.com' } })).toBe('GUEST MIXES')
+    // Folded between characters, never inside the ★'s octets.
+    const long = sessionsCalendar([session({ ...assigned, name: 'X'.repeat(64) })], ADMIN, OPTIONS)
+    // SUMMARY:, then the ★, of 3 octets, and a space: 12 octets, then 63 X, which make 75.
+    expect(long).toContain(`\r\nSUMMARY:★ ${'X'.repeat(63)}\r\n X\r\n`)
+    expect(onlyEvent({ ...assigned, name: 'X'.repeat(64) }).value('summary')).toBe(`★ ${'X'.repeat(64)}`)
+  })
+
   it('marks a cancelled session, then one that is not announced, before its title', () => {
     const summary = (fields: Partial<StoredSession>) => onlyEvent(fields).value('summary')
     const status = (fields: Partial<StoredSession>) => onlyEvent(fields).value('status')

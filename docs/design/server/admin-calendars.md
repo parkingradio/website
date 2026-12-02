@@ -77,7 +77,7 @@ one is a `VEVENT` with:
 |---|---|
 | `UID` | `session-<id>@parking.radio`, from its `id`: not the `UID` of its event in `/calendar.ics`, which is another calendar's |
 | `DTSTART`, `DTEND` | Its `start` and `end` |
-| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, and before that, `[CANCELLED] ` for a cancelled one, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES` |
+| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, before that, `[CANCELLED] ` for a cancelled one, and before all of it, `★ ` for a session the token's admin is assigned to, even cancelled, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES`, or `★ [CANCELLED] LES NUITS BASSES TAKEOVER` |
 | `STATUS` | `CANCELLED` for a cancelled session, which stays in the calendar. Other sessions don't have one |
 | `TRANSP` | `OPAQUE` for the sessions the token's admin is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless they're cancelled, so that calendar apps show the admin as busy then: running them is their own time. `TRANSPARENT` for the others |
 | `LOCATION` | `parking.radio` |

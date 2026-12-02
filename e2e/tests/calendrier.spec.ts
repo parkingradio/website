@@ -213,7 +213,7 @@ test("the admin's own sessions stand out, another admin's say whose they are on 
 
   await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
-    `★ ma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
+    `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
     `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
   ])
   // The month tells the admin's own apart, without naming the other admin.

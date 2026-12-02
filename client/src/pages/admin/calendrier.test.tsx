@@ -500,11 +500,13 @@ describe('Calendrier', () => {
       await loaded()
 
       const row = within(chosenDay()!).getAllByRole('listitem')[1]
-      expect(visibleText(row)).toBe("★ ma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanresponsable : vousconflit avec l'indisponibilité Séjours")
-      // Screen readers only read "ma session".
+      // Its kind, which shows « ★ session », then what screen readers read in its place.
+      expect(visibleText(row)).toBe("★ sessionma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanresponsable : vousconflit avec l'indisponibilité Séjours")
+      // Which screen readers read "ma session".
       const kind = row.querySelector('.calendar-kind')!
       expect(kind).toHaveClass('calendar-session', 'calendar-mine')
-      expect(within(kind as HTMLElement).getByText('★')).toHaveAttribute('aria-hidden', 'true')
+      expect(within(kind as HTMLElement).getByText('★ session')).toHaveAttribute('aria-hidden', 'true')
+      expect(within(kind as HTMLElement).getByText('ma session')).toHaveClass('visually-hidden')
       // The month tells it apart, with its « ★ », and screen readers say so, but never names another admin.
       const month = cell('2026-11-21').querySelector('li.calendar-session')!
       expect(month).toHaveClass('calendar-mine')
@@ -1042,6 +1044,7 @@ describe('Calendrier', () => {
       await loaded()
 
       const assignee = (row: HTMLElement) => visibleText(row.querySelector('.calendar-note-line')!)
+      // Named "ma session" for screen readers, in place of « ★ session ».
       expect(assignee(listRow(/^sam\. 21 nov\. ma session/))).toBe('responsable : vous')
       expect(assignee(listRow(/^mar\. 15 déc\. session/))).toBe('responsable : louis@example.com')
       expect(assignee(listRow(/^sam\. 6 févr\. session/))).toBe('sans responsable')

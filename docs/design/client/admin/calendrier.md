@@ -17,8 +17,9 @@ Sessions, unavailabilities, available time and conflicts each have their own col
   out.
 - The admin's own sessions, those they're assigned to (see [Assignees](../../server/sessions.md#assignees)), are "ma
   session", with a « ★ » in their colors, in the top right corner of their block in the month, without taking room from
-  their words, and before their kind elsewhere, « ★ ma session ». Screen readers only read "ma session". Other admins'
-  sessions don't say whose they are in the month: the chosen day and the list do.
+  their words, and before their kind elsewhere, « ★ session ». Screen readers read "ma session" as their kind, in place
+  of the « ★ » and "session", in the month too. Other admins' sessions don't say whose they are in the month: the chosen
+  day and the list do.
 - Unavailabilities have a dashed border. An unavailability is named by its title, then the name of its feed, its
   calendar, e.g. « Airbnb », « Séjours », or by its calendar's name alone, as it's written, when it has no title, e.g.
   « Calendrier de l'équipe ». Its title is cut short in the month, after two lines.
@@ -217,7 +218,7 @@ day of the month before or after, in the month's order.
 
 A thing's row has:
 
-- its kind: "session", "★ ma session" or "indisponible";
+- its kind: "session", "★ session" or "indisponible";
 - its times, in full on that day (see [What's shown](#whats-shown));
 - for a session, its title, linking to its page, its sets' performers, and its status; for an unavailability, its name;
 - for a session, on a line of its own, who's responsible for it (see [Assignees](../../server/sessions.md#assignees)):
@@ -262,7 +263,7 @@ at, « La liste s'arrête au jeudi 18 novembre 2027. ». Available time isn't li
 
 Each thing is listed once, on the first of these days it takes some of: the day it starts, or today for something that
 started before. Things are in order of their start, then of their end. A thing's row is in columns, which start at the
-same place on every row: the day, without its year, which its month gives; its kind, "session", "★ ma session" or
+same place on every row: the day, without its year, which its month gives; its kind, "session", "★ session" or
 "indisponible", in its colors and with its shape, a session's in its status colors, framed in red when it's in a
 conflict that isn't approved; its times in brief on that day (see [What's shown](#whats-shown)); then what it is, which
 goes under the rest on narrow screens like phones:

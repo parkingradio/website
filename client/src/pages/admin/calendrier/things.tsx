@@ -52,7 +52,7 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
   )
 }
 
-// A thing's kind, "session", "★ ma session" for the admin's own (`mine`), whose « ★ » screen readers leave out, or
+// A thing's kind, "session", "★ session" for the admin's own (`mine`), which screen readers read "ma session", or
 // "indisponible", in its color and with its shape, framed in red when it's in a conflict.
 export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
   const classes = ['calendar-kind', `calendar-${kind}`, mine && 'calendar-mine', conflict && 'calendar-conflict']
@@ -60,8 +60,8 @@ export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine:
     <span className={classes.filter(Boolean).join(' ')}>
       {mine ? (
         <>
-          <span aria-hidden="true">★ </span>
-          {MINE}
+          <span aria-hidden="true">★ {THING_KIND_LABELS[kind]}</span>
+          <span className="visually-hidden">{MINE}</span>
         </>
       ) : (
         THING_KIND_LABELS[kind]
