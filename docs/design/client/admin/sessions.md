@@ -58,14 +58,13 @@ Durations are entered in hours and minutes, as two numbers.
 The section lists the sessions, each with its day ("Date"), linking to its page, its times, in short ("Heure", see
 [Times](#times)), its title ("Nom"), its type ("Type"), which for a takeover links to its collective, its sets'
 performers ("Artistes"), set by set in their order, the sets separated by "·", each artist linking to their page, its
-assignee ("Responsable"), or "-" when it has none, its status ("Statut"), as a dropdown, "planifiée", "jouée" or
-"annulée", that changes it as soon as another status is picked, first asking to confirm as its page's buttons do (see
-[A session's page](#a-sessions-page)), and whether it's announced ("Annonce"), as a dropdown, "non annoncée" or
-"annoncée", that announces it or un-announces it as soon as the other value is picked, without confirming, except that
-un-announcing a session that has an event on RA first asks to confirm, saying « L'événement sur RA ne sera pas
-modifié. » (see [Events on RA](../../server/sessions.md#events-on-ra)). When a change isn't confirmed, its row keeps its
-value. A session without a date can't be announced: its « Annonce » dropdown can't be used, and says « La session n'a
-pas de date. » (see
+status ("Statut"), as a dropdown, "planifiée", "jouée" or "annulée", that changes it as soon as another status is picked,
+first asking to confirm as its page's buttons do (see [A session's page](#a-sessions-page)), and whether it's announced
+("Annonce"), as a dropdown, "non annoncée" or "annoncée", that announces it or un-announces it as soon as the other value
+is picked, without confirming, except that un-announcing a session that has an event on RA first asks to confirm, saying
+« L'événement sur RA ne sera pas modifié. » (see [Events on RA](../../server/sessions.md#events-on-ra)). When a change
+isn't confirmed, its row keeps its value. A session without a date can't be announced: its « Annonce » dropdown can't
+be used, and says « La session n'a pas de date. » (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 Buttons above the list show only the sessions with a status, or all of them ("toutes"), with how many there are of each.
 It opens on "planifiées", its default view (see [Searching lists](layout.md#searching-lists)), by date, the earliest
@@ -73,19 +72,17 @@ first, past ones included, then those without a date, the first added first. Wit
 without a date come first, the most recently added first, then the others, the latest first. Another group of buttons,
 "Annonce", shows only the sessions that are announced ("annoncées"), or those that aren't ("non annoncées"), or both
 ("toutes"), which it opens on, and which its address leaves out (`announced=true`, `announced=false`, or nothing).
-A third group, "Responsable", shows only the sessions the admin is assigned to ("moi"), or all of them ("toutes"), which
-it opens on, and which its address leaves out (`assignee=me`, or nothing).
 A session whose status, or whether it's announced, no longer matches what the buttons show leaves the list as soon as
 that's saved. With "toutes", it stays. Only the dropdown that changed is locked while it's saved. When a session's
 status, or whether it's announced, can't be changed, the list says why above it, naming the session (see
 [Names](#names)), and its row keeps its value.
 
 A field above the list searches the sessions (see [Searching lists](layout.md#searching-lists)) by their title, their
-type, their takeover's collective, their sets' performers, their assignee's email, and their day, written out (e.g. "samedi 14 novembre 2026",
+type, their takeover's collective, their sets' performers, and their day, written out (e.g. "samedi 14 novembre 2026",
 which "14 nov" finds), or "date à déterminer". Clicking "Date" (`date`, by start, sessions without a date being later
 than any other, then by when they were added), "Nom" (`name`, by title) or "Statut" (`status`: planifiée, jouée, then
 annulée) sorts the list by that column, and clicking it again sorts it the other way around. The buttons of each group
-count the sessions that the search, and the other groups' buttons, find.
+count the sessions that the search, and the other group's buttons, find.
 
 ## A session's page
 

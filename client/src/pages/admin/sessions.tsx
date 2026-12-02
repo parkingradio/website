@@ -41,7 +41,6 @@ import {
   flyerUrl,
   formatDuration,
   genreNames,
-  isAssignedTo,
   performersGenres,
   raEventKept,
   receivedOn,
@@ -90,9 +89,8 @@ function BackToSessions({ to = '/admin/sessions' }: { to?: string }) {
 // What the list of sessions opens on.
 const DEFAULT_STATUS: SessionStatus = 'planned'
 
-// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced` and
-// `assignee`.
-const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced', 'assignee'])
+// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced`.
+const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced'])
 
 // The list's filters of announced sessions, after "toutes", and the buttons that announce a session or un-announce it.
 const ANNOUNCED_FILTERS: readonly Announced[] = ['true', 'false']
@@ -102,12 +100,6 @@ const announcedOf = (session: Session): Announced => (session.announced ? 'true'
 const withStatus = (sessions: Session[], status: SessionStatus | null) => (status ? sessions.filter((session) => session.status === status) : sessions)
 const withAnnounced = (sessions: Session[], announced: Announced | null) =>
   announced ? sessions.filter((session) => announcedOf(session) === announced) : sessions
-// The list's filter of the admin's own sessions, after "toutes": those whose assignee is the admin whose id is `you`.
-type AssigneeFilter = 'me'
-const ASSIGNEE_FILTERS: readonly AssigneeFilter[] = ['me']
-const ASSIGNEE_PLURALS: Record<AssigneeFilter, string> = { me: 'moi' }
-const withAssignee = (sessions: Session[], assignee: AssigneeFilter | null, you: string | undefined) =>
-  assignee ? sessions.filter((session) => isAssignedTo(session, you)) : sessions
 // Why a session can't be announced, if it can't (see "Announced" in docs/design/server/sessions.md).
 const cantAnnounce = (session: Session): string | null => (session.start === null ? "La session n'a pas de date." : null)
 
@@ -160,7 +152,6 @@ function SessionsTable({
   labelledBy?: string
   withType?: boolean
 }) {
-  const you = useLoggedInAdmin()?.id
   const header = (column: SessionColumn, label: string) =>
     sorting ? (
       <SortHeader column={column} sorting={sorting}>
@@ -178,7 +169,6 @@ function SessionsTable({
           {header('name', 'Nom')}
           {withType && <th>Type</th>}
           <th>Artistes</th>
-          <th>Responsable</th>
           {header('status', 'Statut')}
           <th>Annonce</th>
         </tr>
@@ -199,7 +189,6 @@ function SessionsTable({
             <td>
               <SessionArtists session={session} />
             </td>
-            <td>{session.assignee ? adminName(session.assignee, you) : MISSING}</td>
             <td>
               <StatusSelect
                 label={`Statut : ${sessionName(session)}`}
@@ -419,40 +408,26 @@ function useSessionList() {
   const { query } = useSearchQuery()
   const address = useSessionsAddress()
   const [announced, setAnnounced] = useQueryFilter('announced', ANNOUNCED_FILTERS)
-  const [assignee, setAssignee] = useQueryFilter('assignee', ASSIGNEE_FILTERS)
-  const you = useLoggedInAdmin()?.id
   const sorting = useSort(sessionColumns(address.status), 'date')
-  // Those of `sessions` that every filter keeps, but `except`, whose buttons count what the others keep.
-  const filtered = (sessions: Session[], except?: 'status' | 'announced' | 'assignee') => {
-    let kept = sessions
-    if (except !== 'status') kept = withStatus(kept, address.status)
-    if (except !== 'announced') kept = withAnnounced(kept, announced)
-    if (except !== 'assignee') kept = withAssignee(kept, assignee, you)
-    return kept
-  }
   return {
     sessions,
     address,
     announced,
     setAnnounced,
-    assignee,
-    setAssignee,
-    you,
     sorting,
-    filtered,
     list(all: Session[], kept?: Session) {
       const found = search(all, query, sessionSearchFields)
-      return { found, listed: listedWith(all, new Set(filtered(found)), sorting.sorted, kept) }
+      const shown = new Set(withStatus(withAnnounced(found, announced), address.status))
+      return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
     },
   }
 }
 
-// The sessions with the status in the `status` query parameter, the default view without one, or every session, those
-// that are announced, or not, as the `announced` query parameter says, and only the admin's own with `assignee`, or
-// those of them that the search finds. Each filter's buttons count the sessions that the search and the other filters
-// find.
+// The sessions with the status in the `status` query parameter, the default view without one, or every session, and
+// those that are announced, or not, as the `announced` query parameter says, or those of them that the search finds. Each
+// filter's buttons count the sessions that the search and the other filter find.
 function SessionsList() {
-  const { sessions, address, announced, setAnnounced, assignee, setAssignee, you, sorting, filtered, list } = useSessionList()
+  const { sessions, address, announced, setAnnounced, sorting, list } = useSessionList()
   const changes = useSessionChanges()
 
   if (sessions.kind === 'error') return <SessionsFailure message={sessions.message} />
@@ -460,10 +435,13 @@ function SessionsList() {
 
   const all = changes.current(sessions.value.sessions)
   const { found, listed } = list(all)
+  // What the search finds with each filter, which the other one's buttons count.
+  const foundAnnounced = withAnnounced(found, announced)
+  const foundWithStatus = withStatus(found, address.status)
   let empty = 'Aucune session ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucune session.'
-  else if (listed.length === 0 && filtered(all).length === 0)
-    empty = announced || assignee ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
+  else if (listed.length === 0 && withStatus(withAnnounced(all, announced), address.status).length === 0)
+    empty = announced ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
   return (
     <>
       <StatusFilters
@@ -471,7 +449,7 @@ function SessionsList() {
         statuses={STATUSES}
         labels={SESSION_STATUS_PLURALS}
         status={address.status}
-        count={(status) => withStatus(filtered(found, 'status'), status).length}
+        count={(status) => withStatus(foundAnnounced, status).length}
         onChange={address.setStatus}
       />
       <StatusFilters
@@ -480,17 +458,8 @@ function SessionsList() {
         statuses={ANNOUNCED_FILTERS}
         labels={ANNOUNCED_PLURALS}
         status={announced}
-        count={(announced) => withAnnounced(filtered(found, 'announced'), announced).length}
+        count={(announced) => withAnnounced(foundWithStatus, announced).length}
         onChange={setAnnounced}
-      />
-      <StatusFilters
-        label="Responsable"
-        all="toutes"
-        statuses={ASSIGNEE_FILTERS}
-        labels={ASSIGNEE_PLURALS}
-        status={assignee}
-        count={(assignee) => withAssignee(filtered(found, 'assignee'), assignee, you).length}
-        onChange={setAssignee}
       />
       <ErrorMessage error={changes.error} />
       {listed.length === 0 ? (

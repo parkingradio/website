@@ -1,9 +1,9 @@
 import { Fragment } from 'react'
 import { formatDay, formatDayInYear, formatMonth, sessionPerformers } from '../describe'
 import { useLoggedInAdmin } from '../logged-in'
-import { assigneeLine, briefTimes, isMine, nameOf, startDay } from './model'
+import { briefTimes, isMine, nameOf, startDay } from './model'
 import type { ListedMonth, ListedThing } from './model'
-import { SessionStatus, ThingKind, UnavailabilityLabel } from './things'
+import { SessionAssignee, SessionStatus, ThingKind, UnavailabilityLabel } from './things'
 
 // The list: the sessions and unavailabilities of the 365 days from today, month by month, each thing once, in columns
 // (see "The list" in docs/design/client/admin/calendrier.md).
@@ -45,13 +45,12 @@ export function List({ nameId, to, months, onShowDay }: ListProps) {
   )
 }
 
-// A thing's row, in columns: its day, its kind, its times in brief on that day, then what it is, another admin's session's
-// assignee, whether it's a session outside protected time or without an assignee, and each of its conflicts, with the day
-// it starts when it's on another day, which alone wraps.
+// A thing's row, in columns: its day, its kind, its times in brief on that day, then what it is, whether it's a session
+// outside protected time, and each of its conflicts, with the day it starts when it's on another day, then a session's
+// assignee, on a line of its own, which alone wrap.
 function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing }) {
   const you = useLoggedInAdmin()?.id
   const performers = thing.kind === 'session' && sessionPerformers(thing)
-  const assignee = assigneeLine(thing, you)
   return (
     <>
       <span className="calendar-line-when">{formatDayInYear(day)}</span> <ThingKind kind={thing.kind} mine={isMine(thing, you)} conflict={conflicts.length > 0} />{' '}
@@ -62,9 +61,7 @@ function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing
             <strong>{thing.title}</strong>
             <SessionStatus status={thing.status} />
             {performers && ` · ${performers}`}
-            {assignee && ` · ${assignee}`}
             {thing.unprotected && ' · hors plage protégée'}
-            {thing.unassigned && ' · sans responsable'}
           </>
         ) : (
           <UnavailabilityLabel title={thing.title} calendar={thing.calendar} />
@@ -78,6 +75,7 @@ function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing
             </span>
           </Fragment>
         ))}
+        {thing.kind === 'session' && <SessionAssignee assignee={thing.assignee} you={you} />}
       </span>
     </>
   )

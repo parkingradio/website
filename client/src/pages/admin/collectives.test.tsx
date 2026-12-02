@@ -731,7 +731,7 @@ describe('A collective’s page', () => {
     renderAt('/admin/artistes/collectifs/collective-1')
     expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toHaveAttribute('href', '/admin/sessions/session-1')
     const table = screen.getByRole('table', { name: 'Sessions' })
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Heure', 'Nom', 'Artistes', 'Responsable', 'Statut', 'Annonce'])
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Heure', 'Nom', 'Artistes', 'Statut', 'Annonce'])
     expect(within(table).getAllByRole('row')[1]).toHaveClass('admin-status-done')
     expect(within(table).getAllByRole('cell')[2]).toHaveTextContent('ONDES TAKEOVER')
 

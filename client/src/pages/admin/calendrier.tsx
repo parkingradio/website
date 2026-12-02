@@ -350,7 +350,7 @@ export function Calendrier() {
 // The legend's entries, with their tooltips, and the admin's calendar that each links to, if any: its path, and what its
 // link says it's the calendar of. The admin's own sessions are in the calendar of every session.
 const LEGEND = [
-  { kind: 'session', name: 'session', tip: 'Les sessions qui ont une date, sauf les vôtres.', calendar: { path: 'sessions', of: 'sessions' } },
+  { kind: 'session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
   { kind: 'session', mine: true, name: MINE, tip: 'Les sessions dont vous êtes responsable.', calendar: null },
   {
     kind: 'unavailability',

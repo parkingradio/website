@@ -20,9 +20,9 @@ export type Feed = Calendar['feeds'][number]
 export type UnavailabilityName = { title: string | null; calendar: string }
 
 // Something on the studio's calendar, as the page shows it: a session, with a start, and whether it's one of the
-// sessions outside protected time, and of those without an assignee, or an unavailability.
+// sessions outside protected time, or an unavailability.
 export type Thing =
-  | ({ kind: 'session' } & Omit<Session, 'start' | 'end'> & { start: string; end: string; unprotected: boolean; unassigned: boolean })
+  | ({ kind: 'session' } & Omit<Session, 'start' | 'end'> & { start: string; end: string; unprotected: boolean })
   | ({ kind: 'unavailability'; start: string; end: string } & UnavailabilityName)
 
 // What the page names a conflict's thing by: a session, by its title, or an unavailability.
@@ -164,11 +164,6 @@ export const isMine = (thing: Thing, you: string | undefined): boolean => thing.
 // What the admin's own sessions are called, in place of their kind.
 export const MINE = 'ma session'
 
-// Another admin's session's assignee, written out, but not the admin's own's, which their kind says.
-export function assigneeLine(thing: Thing, you: string | undefined): string | null {
-  return thing.kind === 'session' && thing.assignee !== null && !isMine(thing, you) ? `responsable\u00a0: ${thing.assignee.email}` : null
-}
-
 // A thing's name alone, without its calendar's: a session's title, or an unavailability's, or its calendar's name when
 // it has none.
 export const nameOf = (thing: NamedThing) => (thing.kind === 'session' ? thing.title : (thing.title ?? thing.calendar))
@@ -204,13 +199,12 @@ export function inSentence(thing: NamedThing): string {
 }
 
 // Every thing of the calendar, sessions and unavailabilities, with their keys.
-function thingsOf({ sessions, unavailabilities, feeds, unprotectedSessions, unassignedSessions }: Calendar): { key: string; thing: Thing }[] {
+function thingsOf({ sessions, unavailabilities, feeds, unprotectedSessions }: Calendar): { key: string; thing: Thing }[] {
   const unprotected = new Set(unprotectedSessions.map(({ id }) => id))
-  const unassigned = new Set(unassignedSessions.map(({ id }) => id))
   return [
     ...sessions.flatMap(({ start, end, ...session }) => {
       if (start === null || end === null) return []
-      const thing = { kind: 'session' as const, ...session, start, end, unprotected: unprotected.has(session.id), unassigned: unassigned.has(session.id) }
+      const thing = { kind: 'session' as const, ...session, start, end, unprotected: unprotected.has(session.id) }
       return [{ key: thingKey(thing), thing }]
     }),
     ...unavailabilities.map((unavailability) => {

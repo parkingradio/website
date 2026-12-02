@@ -126,7 +126,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   const chosen = chosenDay(page, day)
-  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}sans responsable`])
 
   // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start's date, which
   // is the day's, as the end's is.
@@ -174,7 +174,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(chosen.getByRole('form')).toHaveCount(0)
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   await expect(dayButton(page, day)).toBeFocused()
-  await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}`, `session21 h – 1 hE2E ${unique}`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}sans responsable`, `session21 h – 1 hE2E ${unique}sans responsable`])
   await expect(dayCell(page, day)).toContainText('18 h – 21 h')
   // Its link leads to its page.
   const link = chosen.getByRole('link', { name: `E2E NEW ${unique}` })
@@ -213,7 +213,7 @@ test("the admin's own sessions stand out, another admin's say whose they are on 
 
   await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
-    `ma session13 h – 15 hE2E MINE ${unique}`,
+    `ma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
     `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
   ])
   // The month tells the admin's own apart, without naming the other admin.
@@ -261,7 +261,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   // By start, among the test's own things, whatever else takes the day.
   await expect(chosen.getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible10 h – 16 hRÉPARATION ${unique}, calendrier ${team}conflit avec la session ${title}`,
-    `session11 h – 13 h${title}conflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
+    `session11 h – 13 h${title}sans responsableconflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
     `indisponible12 h – ${dayInYear(addDays(day, 1))}, 11 h${stays}conflit avec la session ${title}`,
   ])
 
@@ -425,17 +425,17 @@ test('available time shows the protected time without sessions or unavailabiliti
   await (isMobile ? row.tap() : row.click())
   await expect(page).toHaveURL(new RegExp(`[?&]day=${next}`))
   await expect(dayButton(page, next)).toBeFocused()
-  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}hors plage protégée`])
+  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}sans responsablehors plage protégée`])
   await dayButton(page, day).click()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
-    `session15 h – 17 h${inside.title}`,
+    `session15 h – 17 h${inside.title}sans responsable`,
   ])
 
   // The list says so too.
   await page.getByRole('button', { name: 'liste' }).click()
   await expect(page.getByRole('region', { name: 'À venir' }).getByRole('button').filter({ hasText: outside.title })).toHaveText(
-    `${dayInYear(next)} session 13 h – 17 h ${outside.title} · hors plage protégée`,
+    `${dayInYear(next)} session 13 h – 17 h ${outside.title} · hors plage protégéesans responsable`,
   )
   expect(await scrollsSideways(page)).toBe(false)
 })
@@ -463,7 +463,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   const rows = list.getByRole('button')
   await expect(rows.filter({ hasText: unique }).filter({ hasNotText: /INDISPONIBLE \d/ })).toHaveText([
     `${dayInYear(day)} indisponible 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${title}`,
-    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}`,
+    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}sans responsable`,
     `${dayInYear(day)} indisponible 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec ${title}`,
     `${dayInYear(closed)} indisponible → ${weekdayAndNumber(addDays(closed, 2))} FERMÉ ${unique}, calendrier ${team}`,
     `${dayInYear(far)} indisponible 10 h – 12 h ${link}, calendrier ${team}`,
@@ -565,7 +565,7 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   // Once the links to the admin's calendars, which move the words, are there.
   await expect(legend.getByRole('link')).toHaveCount(3)
   const tips = {
-    session: 'Les sessions qui ont une date, sauf les vôtres.',
+    session: 'Toutes les sessions qui ont une date.',
     'ma session': 'Les sessions dont vous êtes responsable.',
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
@@ -582,16 +582,16 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
     }
   }
 
-  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. session's, over "conflit".
+  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. session's, over "disponible".
   if (isMobile) {
-    const conflit = legend.getByRole('button', { name: 'conflit' })
-    await conflit.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
+    const covered = legend.getByRole('button', { name: 'disponible', exact: true })
+    await covered.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
     await legend.getByRole('button', { name: 'session', exact: true }).tap()
-    const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(conflit)]
-    expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "conflit"').toBe(true)
+    const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(covered)]
+    expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "disponible"').toBe(true)
     await tooltip.tap({ position: { x: center.x - tip.x, y: center.y - tip.y } })
     await expect(tooltip).toHaveCount(0)
-    await expect(conflit).not.toHaveAttribute('data-clicked')
+    await expect(covered).not.toHaveAttribute('data-clicked')
   }
 
   // On phones, its words and links are targets as large as a finger needs, none of which overlaps another, even on the

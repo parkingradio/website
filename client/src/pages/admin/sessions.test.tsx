@@ -250,23 +250,8 @@ const SESSIONS: Session[] = [
       })],
     status: 'done',
     announced: true,
-    assignee: { id: 'admin-id', email: 'admin@example.com' },
   },
-  {
-    ...SESSION,
-    id: 'session-4',
-    start: '2026-09-01T00:00:00.000Z',
-    end: '2026-09-01T01:00:00.000Z',
-    durationMinutes: 60,
-    type: 'live-performance',
-    takeover: null,
-    name: '',
-    title: 'LIVE PERFORMANCE',
-    raEvent: null,
-    sets: [],
-    status: 'cancelled',
-    assignee: { id: 'admin-2', email: 'louis@example.com' },
-  },
+  { ...SESSION, id: 'session-4', start: '2026-09-01T00:00:00.000Z', end: '2026-09-01T01:00:00.000Z', durationMinutes: 60, type: 'live-performance', takeover: null, name: '', title: 'LIVE PERFORMANCE', raEvent: null, sets: [], status: 'cancelled' },
 ]
 // The list of sessions, with all of them.
 const LIST = { ...LOGGED_IN, '/api/admin/sessions': { ok: true, sessions: SESSIONS } }
@@ -343,10 +328,10 @@ describe('The list of sessions', () => {
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
     expect(rows()).toEqual([
-      ['date à déterminer', '3 h 00 min', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', '-', 'planifiée', 'non annoncée'],
-      ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'Takeover', 'Aurore, Brume · Cyan', '-', 'planifiée', 'non annoncée'],
-      ['ven. 2 oct. 2026', '20 h – 21 h', 'SOIRÉE', 'Autre', 'Brume', 'admin@example.com (vous)', 'jouée', 'annoncée'],
-      ['lun. 31 août 2026', '20 h – 21 h', 'LIVE PERFORMANCE', 'Live performance', '', 'louis@example.com', 'annulée', 'non annoncée'],
+      ['date à déterminer', '3 h 00 min', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', 'planifiée', 'non annoncée'],
+      ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'Takeover', 'Aurore, Brume · Cyan', 'planifiée', 'non annoncée'],
+      ['ven. 2 oct. 2026', '20 h – 21 h', 'SOIRÉE', 'Autre', 'Brume', 'jouée', 'annoncée'],
+      ['lun. 31 août 2026', '20 h – 21 h', 'LIVE PERFORMANCE', 'Live performance', '', 'annulée', 'non annoncée'],
     ])
     // Done sessions are greyed out, and cancelled ones faded out in their own color.
     const sessionRows = screen.getAllByRole('row').slice(1)
@@ -399,26 +384,6 @@ describe('The list of sessions', () => {
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=planned$/)
   })
 
-  it("lists only the admin's own sessions, once picked, which the other groups of buttons count, and which the address keeps", async () => {
-    mockFetch(LIST)
-    renderAt('/admin/sessions?status=all')
-
-    const statuses = within(await screen.findByRole('group', { name: 'Statut' }))
-    const assignee = within(screen.getByRole('group', { name: 'Responsable' }))
-    const labels = (group: typeof statuses) => group.getAllByRole('button').map((button) => button.textContent)
-    expect(labels(assignee)).toEqual(['toutes (4)', 'moi (1)'])
-    expect(assignee.getByRole('button', { name: 'toutes (4)' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(assignee.getByRole('button', { name: 'moi (1)' }))
-    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&assignee=me$/)
-    expect(days()).toEqual(['ven. 2 oct. 2026'])
-    expect(labels(statuses)).toEqual(['toutes (1)', 'planifiées (0)', 'jouées (1)', 'annulées (0)'])
-    expect(screen.getByRole('link', { name: named('ven. 2 oct. 2026') })).toHaveAttribute('href', '/admin/sessions/session-3?status=all&assignee=me')
-
-    fireEvent.click(statuses.getByRole('button', { name: 'planifiées (0)' }))
-    expect(screen.getByText('Aucune session ne correspond à ces filtres.')).toBeInTheDocument()
-    expect(labels(assignee)).toEqual(['toutes (2)', 'moi (0)'])
-  })
-
   it('searches the sessions by title, type, takeover, performer, and day, written out or as the list shows it', async () => {
     mockFetch(LIST)
     renderAt('/admin/sessions?status=all')
@@ -432,7 +397,6 @@ describe('The list of sessions', () => {
     await expectSearch('14 nov', ['sam. 14 nov. 2026'])
     await expectSearch('nov 14', ['sam. 14 nov. 2026'])
     await expectSearch('31 août 2026', ['lun. 31 août 2026'])
-    await expectSearch('louis', ['lun. 31 août 2026'])
     // What the list shows can be typed back.
     await expectSearch('sam 14', ['sam. 14 nov. 2026'])
     await expectSearch('ven. 2 oct.', ['ven. 2 oct. 2026'])
@@ -455,7 +419,7 @@ describe('The list of sessions', () => {
     expect(rows().map((row) => row[2])).toEqual(['GUEST MIXES', 'LIVE PERFORMANCE', 'ONDES TAKEOVER', 'SOIRÉE'])
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&sort=name&order=asc$/)
     fireEvent.click(screen.getByRole('button', { name: 'Statut' }))
-    expect(rows().map((row) => row[6])).toEqual(['planifiée', 'planifiée', 'jouée', 'annulée'])
+    expect(rows().map((row) => row[5])).toEqual(['planifiée', 'planifiée', 'jouée', 'annulée'])
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&sort=status&order=asc$/)
   })
 

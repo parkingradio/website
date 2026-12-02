@@ -431,11 +431,10 @@ export function compareStarts(a: Pick<Session, 'start' | 'createdAt'>, b: Pick<S
   return start(a) - start(b) || Date.parse(a.createdAt) - Date.parse(b.createdAt)
 }
 
-// What a session is searched by: its title, its type, its takeover's collective, its sets' performers, its assignee's
-// email, and its day, written out, e.g. "samedi 14 novembre 2026", so that "novembre" or "samedi" finds it, or "date à
-// déterminer".
+// What a session is searched by: its title, its type, its takeover's collective, its sets' performers, and its day,
+// written out, e.g. "samedi 14 novembre 2026", so that "novembre" or "samedi" finds it, or "date à déterminer".
 export function sessionSearchFields(session: Session): string[] {
-  return [...searchFieldsWith(session, session.sets), ...(session.assignee ? [session.assignee.email] : [])]
+  return searchFieldsWith(session, session.sets)
 }
 
 // Whether a session's assignee is the logged-in admin, whose id is `you`, if there's one.
