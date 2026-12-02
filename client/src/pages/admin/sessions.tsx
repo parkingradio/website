@@ -841,9 +841,9 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
-      <button type="button" onClick={remove} disabled={busy}>
+      <Button onClick={remove} busy={busy}>
         supprimer la session
-      </button>
+      </Button>
     </>
   )
 }
@@ -985,9 +985,9 @@ function SetRow({
         <button type="button" aria-label={`modifier : ${setName(set)}`} onClick={onEdit}>
           modifier
         </button>{' '}
-        <button type="button" data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} disabled={busy} onClick={onDelete}>
+        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} busy={busy} onClick={onDelete}>
           ×
-        </button>
+        </Button>
       </td>
     </tr>
   )

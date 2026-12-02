@@ -132,7 +132,7 @@ function CollectiveById({ id }: { id: string }) {
           {error}
         </p>
       )}
-      <Button unavailable={hasTakeovers ? 'Un collectif avec des takeovers ne peut pas être supprimé.' : null} onClick={remove} disabled={busy}>
+      <Button unavailable={hasTakeovers ? 'Un collectif avec des takeovers ne peut pas être supprimé.' : null} onClick={remove} busy={busy}>
         supprimer le collectif
       </Button>
     </>

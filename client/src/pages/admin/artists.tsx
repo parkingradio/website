@@ -13,6 +13,7 @@ import { compareText, search, useSearchQuery, useSort } from './list'
 import type { SortColumn } from './list'
 import { SearchField, SortHeader } from './list-controls'
 import { ArtistDetails, ArtistsFailure, BackToArtists, CollectivesFailure, LoadFailure } from './profile-details'
+import { Button } from './button'
 
 // The artists section: every artist and collective, each artist's page, where they're changed or deleted, and adding one
 // by hand, e.g. to bring in an artist who applied through the original Google Form. Collectives' pages are in
@@ -210,9 +211,9 @@ function ArtistById({ id }: { id: string }) {
           {error}
         </p>
       )}
-      <button type="button" onClick={remove} disabled={busy}>
+      <Button onClick={remove} busy={busy}>
         supprimer l'artiste
-      </button>
+      </Button>
     </>
   )
 }

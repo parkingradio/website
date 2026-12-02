@@ -1715,7 +1715,7 @@ describe("A session's page", () => {
     expect(handle).toHaveFocus()
     for (const each of screen.getAllByRole('button', { name: /^réordonner : / })) expect(each).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'supprimer : Set de Cyan' })).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
     // Picking it up again does nothing.
     await moveWithKeyboard(handle, -1)
     expect(rows(setsTable()).map((row) => row[1])).toEqual(['Cyan', '-', 'Aurore, Brume'])
@@ -2184,12 +2184,12 @@ describe("A session's event on RA", () => {
     // RA's page can't reach the session's.
     expect(tab.opener).toBeNull()
     await waitFor(() => expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1))
-    expect(screen.getByRole('button', { name: 'Publier sur RA' })).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'Publier sur RA' }))
     expect(tab.location.replace).not.toHaveBeenCalled()
 
     await token.answer({ ok: true, token: 'the-token' })
     expect(tab.location.replace).toHaveBeenCalledWith('https://ra.co/pro/event/create#parking-radio=the-token')
-    expect(screen.getByRole('button', { name: 'Publier sur RA' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
     expect(tab.close).not.toHaveBeenCalled()
   })
 
@@ -2210,7 +2210,7 @@ describe("A session's event on RA", () => {
     await waitFor(() => expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1))
     tab.closed = true
     await token.answer({ ok: true, token: 'the-token' })
-    expect(screen.getByRole('button', { name: 'Publier sur RA' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
     expect(tab.location.replace).not.toHaveBeenCalled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 

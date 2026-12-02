@@ -6,6 +6,7 @@ import { useApi } from '../../../api/use-api'
 import { everyOne } from '../../../checks'
 import { FEED_KIND_LABELS, byWhom, formatDateTime } from '../describe'
 import { useFormOpenedBy } from '../use-form-opened-by'
+import { Button } from '../button'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
 // docs/design/client/admin/configuration.md).
@@ -171,12 +172,12 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <td>{FEED_KIND_LABELS[feed.kind]}</td>
           <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? formatDateTime(feed.readAt) : 'pas encore lu'}</td>
           <td>
-            <button ref={editButton} type="button" aria-label={`modifier : ${feed.name}`} disabled={busy} onClick={edit}>
+            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} busy={busy} onClick={edit}>
               modifier
-            </button>{' '}
-            <button type="button" aria-label={`retirer : ${feed.name}`} disabled={busy} onClick={remove}>
+            </Button>{' '}
+            <Button aria-label={`retirer : ${feed.name}`} busy={busy} onClick={remove}>
               retirer
-            </button>
+            </Button>
           </td>
         </tr>
       )}
@@ -256,12 +257,12 @@ function FeedForm({
           <input value={link} autoComplete="off" spellCheck={false} onChange={(event) => setLink(event.target.value)} required />
         </label>
         <div className="admin-row">
-          <button type="submit" disabled={busy || !complete}>
+          <Button type="submit" busy={busy} disabled={!complete}>
             {action}
-          </button>
-          <button type="button" disabled={busy} onClick={onCancel}>
+          </Button>
+          <Button busy={busy} onClick={onCancel}>
             annuler
-          </button>
+          </Button>
           {busy && reads && <span className="admin-meta">Lecture du calendrier…</span>}
         </div>
       </form>

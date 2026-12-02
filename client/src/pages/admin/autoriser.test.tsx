@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { UNAUTHORIZED, jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { UNAUTHORIZED, expectBusy, expectUsable, jsonBody, mockFetch, requestsTo } from '../../test-utils'
 import { browser } from '../../browser'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -91,11 +91,11 @@ describe('Autoriser une application', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'autoriser' }))
     // Until the answer is sent, so that it's only sent once.
-    expect(screen.getByRole('button', { name: 'autoriser' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'refuser' })).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'autoriser' }))
+    expectBusy(screen.getByRole('button', { name: 'refuser' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent("La réponse n'a pas pu être envoyée : Boom")
-    expect(screen.getByRole('button', { name: 'autoriser' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'autoriser' }))
     expect(go).not.toHaveBeenCalled()
   })
 

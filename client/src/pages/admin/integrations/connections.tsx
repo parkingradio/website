@@ -3,6 +3,7 @@ import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { formatDateTime } from '../describe'
+import { Button } from '../button'
 
 // Connecting Claude to the admin pages, and the apps the admin connected, in the integrations section (see
 // docs/design/client/admin/integrations.md).
@@ -74,9 +75,9 @@ function ConnectionRow({ connection, onChange }: { connection: Schema<'Connectio
       <td>{formatDateTime(connection.createdAt)}</td>
       <td>{formatDateTime(connection.lastUsedAt)}</td>
       <td>
-        <button type="button" disabled={status.kind === 'sending'} onClick={disconnect}>
+        <Button busy={status.kind === 'sending'} onClick={disconnect}>
           déconnecter
-        </button>
+        </Button>
         {status.kind === 'error' && (
           <p className="admin-error" role="alert">
             L'application n'a pas pu être déconnectée&nbsp;: {status.message}

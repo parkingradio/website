@@ -6,6 +6,7 @@ import { useApi } from '../../../api/use-api'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../../artist-profile'
 import { byWhom } from '../describe'
 import { FieldError } from '../fields'
+import { Button } from '../button'
 
 // Who the applications artists send are emailed to, in the configuration section.
 
@@ -46,7 +47,7 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
     setBusy(false)
     setError(result.ok ? null : result.error)
     if (result.ok) setSaved(result)
-    // The button that was used is disabled while saving, or gone with its address, so the focus would be lost.
+    // The focus goes to the field: to type the next address, or because the × of a removed address is gone, if it was.
     input.current?.focus()
     return result.ok
   }
@@ -87,14 +88,13 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
               {saved.recipients.map((recipient) => (
                 <li key={recipient}>
                   {recipient}
-                  <button
-                    type="button"
+                  <Button
                     aria-label={`retirer ${recipient}`}
-                    disabled={busy}
+                    busy={busy}
                     onClick={() => save(saved.recipients.filter((other) => other !== recipient))}
                   >
                     ×
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -112,9 +112,9 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
                 setEntryError(null)
               }}
             />
-            <button type="submit" aria-label="ajouter ce destinataire" disabled={busy || full}>
+            <Button type="submit" aria-label="ajouter ce destinataire" busy={busy} disabled={full}>
               +
-            </button>
+            </Button>
           </div>
           <FieldError message={entryError} />
           <p className="admin-hint">Jusqu'à {MAX_RECIPIENTS} adresses.</p>

@@ -6,6 +6,7 @@ import { useApi } from '../../api/use-api'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../artist-profile'
 import { dateFormat, formatDateTime } from './describe'
 import { Labeled } from './fields'
+import { Button } from './button'
 
 // The admins section: inviting admins, and the admins there are, who can be invited again until they accept, and revoked.
 
@@ -61,14 +62,14 @@ function AdminRow({ admin, onChange }: { admin: Schema<'Admin'>; onChange: () =>
       </td>
       <td>
         {pending && (
-          <button type="button" disabled={status.kind === 'sending'} onClick={reinvite}>
+          <Button busy={status.kind === 'sending'} onClick={reinvite}>
             renvoyer
-          </button>
+          </Button>
         )}{' '}
         {!admin.you && (
-          <button type="button" disabled={status.kind === 'sending'} onClick={revoke}>
+          <Button busy={status.kind === 'sending'} onClick={revoke}>
             révoquer
-          </button>
+          </Button>
         )}
         {status.kind === 'success' && <p className="admin-notice">Invitation renvoyée.</p>}
         {status.kind === 'error' && (
@@ -158,9 +159,9 @@ export function Admins() {
             }}
           />
         </Labeled>
-        <button type="submit" disabled={status.kind === 'sending'}>
+        <Button type="submit" busy={status.kind === 'sending'}>
           envoyer l'invitation
-        </button>
+        </Button>
       </form>
       {status.kind === 'success' && <p className="admin-notice">Invitation envoyée.</p>}
       {status.kind === 'error' && (

@@ -5,6 +5,7 @@ import type { Data, Schema } from '../../api/client'
 import { browser } from '../../browser'
 import { SCOPE_DESCRIPTIONS } from './describe'
 import { RequireSession } from './session'
+import { Button } from './button'
 
 // The page where an admin allows an app, e.g. Claude, to act as them (see docs/design/client/admin/autoriser.md). Apps send
 // the admin's browser here with their request in the address, and the page sends it back to them with the answer.
@@ -130,12 +131,12 @@ function Consent({ email }: { email: string }) {
         refusez.
       </p>
       <div className="admin-actions">
-        <button type="button" className="admin-primary" disabled={sending} onClick={() => answer(asked, true)}>
+        <Button className="admin-primary" busy={sending} onClick={() => answer(asked, true)}>
           autoriser
-        </button>
-        <button type="button" disabled={sending} onClick={() => answer(asked, false)}>
+        </Button>
+        <Button busy={sending} onClick={() => answer(asked, false)}>
           refuser
-        </button>
+        </Button>
       </div>
       {error !== undefined && (
         <p className="admin-error" role="alert">

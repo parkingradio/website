@@ -885,8 +885,8 @@ describe('Rotation', () => {
 
       // The dialog stays open, and Escape doesn't close it.
       const sending = screen.getByRole('button', { name: 'enregistrement…' })
-      expect(sending).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'revenir' })).toBeDisabled()
+      expectBusy(sending)
+      expectBusy(screen.getByRole('button', { name: 'revenir' }))
       fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
       expect(screen.getByRole('dialog')).toHaveAttribute('open')
       expect(screen.getByRole('button', { name: /^réordonner Set de Aurore/ })).toHaveAttribute('aria-disabled', 'true')

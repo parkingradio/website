@@ -74,7 +74,7 @@ export function RaEventPanel({ session, onSaved, onCancel }: { session: Session;
   return (
     <div className="admin-ra-panel">
       <div className="admin-toolbar">
-        <Button unavailable={whyNotPublished(session)} disabled={publishing} onClick={publish}>
+        <Button unavailable={whyNotPublished(session)} busy={publishing} onClick={publish}>
           Publier sur RA
         </Button>
       </div>
