@@ -139,7 +139,7 @@
   min-width: 0;
 }
 
-.calendar-line-with-action > button:not(.calendar-line) {
+.calendar-line-with-action > :not(.calendar-line) {
   flex-shrink: 0;
 }
 
@@ -712,7 +712,7 @@
     flex-basis: 100%;
   }
 
-  .calendar-line-with-action > button:not(.calendar-line) {
+  .calendar-line-with-action > :not(.calendar-line) {
     margin: 0 0 0.5rem auto;
   }
 

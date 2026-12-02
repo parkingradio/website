@@ -1565,6 +1565,9 @@ describe('Calendrier', () => {
       const unapprove = within(box()).getByRole('button', { name: named(/^désapprouver le conflit sam\. 21 nov\./) })
       fireEvent.click(unapprove)
       await waitFor(() => expect(unapprove).toHaveAttribute('aria-disabled', 'true'))
+      // Clicking it again meanwhile does nothing.
+      fireEvent.click(unapprove)
+      expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
       await deleted.answer({ ok: true, conflict: CONFLICT })
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
     })

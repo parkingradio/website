@@ -127,7 +127,8 @@ them.
   louis@example.com le sam. 28 nov. : L'artiste est l'invité qui séjourne au studio », then "désapprouver"
   (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it right away,
   without asking to confirm: it moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. »,
-  and the focus goes to its "approuver". When that fails, the row says why.
+  and the focus goes to its "approuver". While the un-approval is sent, "désapprouver" is greyed out (see
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)). When that fails, the row says why.
 
 ## The toolbar
 

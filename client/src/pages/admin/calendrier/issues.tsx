@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { quebecDayAndTime } from '../../../quebec-time'
 import { conflictCount, formatDuration, sessionPerformers } from '../describe'
 import { useCheckedForm } from '../checked-form'
+import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
@@ -329,7 +330,6 @@ function ApprovedConflict({ row, today, onShowDay, onUnapprove }: { row: Row; to
   const [error, setError] = useState<string | null>(null)
   const { approvedBy, approvedAt, reason } = row.conflict.approval!
   const unapprove = async () => {
-    if (busy) return
     setBusy(true)
     setError(null)
     const failed = await onUnapprove()
@@ -343,9 +343,9 @@ function ApprovedConflict({ row, today, onShowDay, onUnapprove }: { row: Row; to
     <li>
       <div className="calendar-line-with-action">
         <ConflictLine row={row} today={today} onShowDay={onShowDay} />
-        <button type="button" aria-label={`désapprouver le conflit ${row.text}`} aria-disabled={busy || undefined} onClick={unapprove}>
+        <Button aria-label={`désapprouver le conflit ${row.text}`} busy={busy} onClick={unapprove}>
           désapprouver
-        </button>
+        </Button>
       </div>
       <p className="calendar-approval">
         approuvé par {approvedBy} le {startDay({ start: approvedAt }, today)}&nbsp;: {reason}
