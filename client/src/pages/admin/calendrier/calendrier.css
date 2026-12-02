@@ -1,7 +1,7 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color, the same in the
    legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light blue, the
-   admin's own with a dark blue bar on their left, unavailabilities light violet with a dashed violet border, available
-   time green, and conflicts a red frame, inside the bar and the border, so that they stay seen. */
+   admin's own with a « ★ », unavailabilities light violet with a dashed violet border, available time green, and
+   conflicts a red frame, inside the border, so that it stays seen. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -9,11 +9,6 @@
   color: #12305f;
 }
 
-/* The admin's own sessions, whose bar keeps its width, but takes the status colors (see below). */
-.calendar-session.calendar-mine,
-.calendar-mark-session.calendar-mark-mine {
-  border-left: 3px solid #1d4fa3;
-}
 
 .calendar-unavailability,
 .calendar-mark-unavailability {
@@ -432,6 +427,28 @@
   overflow-wrap: anywhere;
 }
 
+/* The admin's own sessions' « ★ », in their top right corner, in their colors, inside the red frame of a conflict, above
+   their words, which keep their width, however long their times are, rather than wrap more. */
+.calendar-things li.calendar-mine {
+  position: relative;
+  padding-top: 15px;
+}
+
+.calendar-things .calendar-star {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 16px;
+  line-height: 12px;
+}
+
+/* In the legend, in place of a swatch. */
+.calendar-legend .calendar-star-swatch {
+  color: #1d4fa3;
+  font-size: 15px;
+  line-height: 1;
+}
+
 /* What lasts until the end of the day stretches down to fill the room left in it, sharing it equally with the rest that
    does (see "The month" in docs/design/client/admin/calendrier.md). */
 .calendar-to-day-end {
@@ -488,18 +505,16 @@
   color: #fff;
 }
 
-/* Done and cancelled sessions take their status's colors (see admin.css), with the bar of the admin's own in the same
-   color, and so does their kind, in the rows of the chosen day and the list. */
+/* Done and cancelled sessions take their status's colors (see admin.css), the « ★ » of the admin's own included, and so
+   does their kind, in the rows of the chosen day and the list. */
 .calendar-session.admin-status-done,
 .admin-status-done .calendar-session {
-  border-left-color: #999;
   background-color: #f0f0f0;
   color: #666;
 }
 
 .calendar-session.admin-status-cancelled,
 .admin-status-cancelled .calendar-session {
-  border-left-color: #c9a400;
   background-color: #fff8db;
   color: #8a6d00;
 }
@@ -682,10 +697,6 @@
     border: 1px solid #1d4fa3;
   }
 
-  .calendar-mark-session.calendar-mark-mine,
-  .calendar-legend .calendar-session.calendar-mine {
-    border-left-width: 3px;
-  }
 
   .calendar-mark-session.calendar-mark-done {
     border-color: #767676;
@@ -697,8 +708,24 @@
     background-color: transparent;
   }
 
+  /* The admin's own sessions are a « ★ » in place of a square: blue, grey once done, and hollow once cancelled. */
+  .calendar-mark-session.calendar-mark-mine {
+    border: none;
+    background: none;
+    color: #1d4fa3;
+    font-size: 17px;
+    line-height: 12px;
+    text-align: center;
+  }
+
+  .calendar-mark-session.calendar-mark-mine.calendar-mark-done {
+    background: none;
+    color: #767676;
+  }
+
   .calendar-mark-session.calendar-mark-mine.calendar-mark-cancelled {
-    border-left-width: 3px;
+    border: none;
+    color: #8a6d00;
   }
 
   .calendar-mark-available,

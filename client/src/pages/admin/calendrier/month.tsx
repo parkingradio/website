@@ -133,22 +133,27 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
   )
 }
 
-// What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, the admin's
-// own sessions' with a double bar, framed when the thing is in a conflict that needs settling, then a circle when it has
-// available time. Screen readers leave them out, since the words describe the day.
+// What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, a « ★ » for
+// the admin's own sessions, hollow once cancelled, framed when the thing is in a conflict that needs settling, then a
+// circle when it has available time. Screen readers leave them out, since the words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
   const you = useLoggedInAdmin()?.id
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
   return (
     <span className="calendar-marks" aria-hidden="true">
       {things.map(({ thing, conflicts }, i) => {
+        const mine = isMine(thing, you)
         const classes = [
           `calendar-mark calendar-mark-${thing.kind}`,
           thing.kind === 'session' && `calendar-mark-${thing.status}`,
-          isMine(thing, you) && 'calendar-mark-mine',
+          mine && 'calendar-mark-mine',
           conflicts.length > 0 && 'calendar-mark-conflict',
         ]
-        return <span key={i} className={classes.filter(Boolean).join(' ')} />
+        return (
+          <span key={i} className={classes.filter(Boolean).join(' ')}>
+            {mine && thing.kind === 'session' && (thing.status === 'cancelled' ? '☆' : '★')}
+          </span>
+        )
       })}
       {entries.some(isAvailable) && <span className="calendar-mark calendar-mark-available" />}
     </span>
@@ -195,6 +200,11 @@ function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThi
   )
   return (
     <li className={classes.filter(Boolean).join(' ')}>
+      {mine && (
+        <span className="calendar-star" aria-hidden="true">
+          ★
+        </span>
+      )}
       <span className="calendar-part">{part}</span>
       <span className="calendar-title">
         <span className="visually-hidden">{mine ? MINE : THING_KIND_LABELS[thing.kind]}&nbsp;: </span>

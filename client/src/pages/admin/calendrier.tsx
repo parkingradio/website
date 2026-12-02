@@ -375,7 +375,13 @@ function Legend({ token }: { token: string | null }) {
     <ul className="calendar-legend" aria-label="Légende">
       {LEGEND.map(({ kind, name, tip, calendar, ...entry }) => (
         <li key={name}>
-          <span className={`calendar-swatch calendar-${kind}${'mine' in entry ? ' calendar-mine' : ''}`} />
+          {'mine' in entry ? (
+            <span className="calendar-star-swatch" aria-hidden="true">
+              ★
+            </span>
+          ) : (
+            <span className={`calendar-swatch calendar-${kind}`} />
+          )}
           <Button className="calendar-legend-tip" tip={tip}>
             {name}
           </Button>

@@ -501,13 +501,20 @@ describe('Calendrier', () => {
       await loaded()
 
       const row = within(chosenDay()!).getAllByRole('listitem')[1]
-      expect(visibleText(row)).toBe("ma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanresponsable : vousconflit avec l'indisponibilité Séjours")
-      expect(row.querySelector('.calendar-kind')).toHaveClass('calendar-session', 'calendar-mine')
-      // The month tells it apart, with its bar, and screen readers say so, but never names another admin.
+      expect(visibleText(row)).toBe("★ ma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanresponsable : vousconflit avec l'indisponibilité Séjours")
+      // Screen readers only read "ma session".
+      const kind = row.querySelector('.calendar-kind')!
+      expect(kind).toHaveClass('calendar-session', 'calendar-mine')
+      expect(within(kind as HTMLElement).getByText('★')).toHaveAttribute('aria-hidden', 'true')
+      // The month tells it apart, with its « ★ », and screen readers say so, but never names another admin.
       const month = cell('2026-11-21').querySelector('li.calendar-session')!
       expect(month).toHaveClass('calendar-mine')
+      expect(month.querySelector('.calendar-star')).toHaveAttribute('aria-hidden', 'true')
       expect(visibleText(month)).toContain('ma session : HAUTE RIVE TAKEOVER')
+      expect(cell('2026-11-07').querySelector('.calendar-star')).toBeNull()
+      // On phones, its mark is a « ★ » rather than a square.
       expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveClass('calendar-mark-mine')
+      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveTextContent('★')
       expect(cellText('2026-11-07')).not.toContain('louis')
       expect(cell('2026-11-07').querySelector('li.calendar-session')).not.toHaveClass('calendar-mine')
 
