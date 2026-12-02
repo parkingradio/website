@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, fillTime, holdBack, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -14,21 +14,6 @@ const statusOf = (row: Locator) => row.getByRole('cell').nth(6)
 // What the session's record says for `label`.
 const value = (page: Page, label: string) =>
   page.getByLabel('Session', { exact: true }).locator(':scope > dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd')
-// The date a session starts or ends on, in its form, and its time (see `fillTime`).
-// Holds back the server's answers to the requests to `url`, until what this returns is called, and lets the requests go
-// through as usual afterwards.
-async function holdBack(page: Page, url: string): Promise<() => Promise<void>> {
-  let answer!: () => void
-  const answered = new Promise<void>((resolve) => (answer = resolve))
-  await page.route(url, async (route) => {
-    await answered
-    await route.continue()
-  })
-  return async () => {
-    answer()
-    await page.unroute(url)
-  }
-}
 
 test('the seeded sessions are listed, searched and filtered, and on the pages of their artists and collectives', async ({ page }) => {
   await logIn(page, { at: '/admin/sessions?status=all' })

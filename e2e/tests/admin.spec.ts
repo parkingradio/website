@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, logIn, NARROW, scrollsSideways, submitLogin, PHOTO } from './fixtures.ts'
+import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, scrollsSideways, submitLogin, tabToNext, PHOTO } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -106,6 +106,43 @@ test('an artist is added, shown, has their photo removed, and is deleted', async
   // Once the list is loaded, rather than while it's loading.
   await expect(page.getByRole('table').or(page.getByText('Aucun artiste ni collectif.'))).toBeVisible()
   await expect(page.getByRole('link', { name, exact: true })).toBeHidden()
+})
+
+// With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them fails without reaching the server.
+test("a button that can't be used for a moment, e.g. an artist's « enregistrer » while it's saved, keeps the focus, and sends nothing more", async ({
+  page,
+}) => {
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH' && /^\/api\/admin\/artists\/[^/]+$/.test(new URL(request.url()).pathname)) sent.push(request.url())
+  })
+  await logIn(page, { at: '/admin/artistes' })
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('Kwame Asante')
+  await page.getByRole('link', { name: 'Kwame Asante', exact: true }).click()
+  await page.getByRole('button', { name: 'modifier' }).click()
+  const save = page.getByRole('button', { name: 'enregistrer' })
+  // With the keyboard, from the field before it, since WebKit, like Safari, doesn't focus a button that's clicked.
+  const toSave = async () => {
+    await page.getByLabel('Photo', { exact: true }).focus()
+    await tabToNext(page)
+    await expect(save).toBeFocused()
+  }
+
+  const answer = await holdBack(page, '**/api/admin/artists/*')
+  await toSave()
+  await page.keyboard.press('Enter')
+  await expect(save).toHaveAttribute('aria-disabled', 'true')
+  await expect(save).toBeFocused()
+  // Neither pressing it again, nor Enter in the form, sends it again meanwhile.
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Ville', { exact: true }).press('Enter')
+  // It can still be tabbed to meanwhile, and keeps the focus once the answer comes.
+  await toSave()
+  await answer('Boom')
+  await expect(page.getByRole('alert')).toContainText('Boom')
+  expect(sent).toHaveLength(1)
+  await expect(save).not.toHaveAttribute('aria-disabled')
+  await expect(save).toBeFocused()
 })
 
 // With the seeded artists, of whom two have close names.

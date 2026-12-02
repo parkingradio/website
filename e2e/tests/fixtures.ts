@@ -289,6 +289,26 @@ export async function submitLogin(page: Page, { email = admin.email, password = 
   await page.getByRole('button', { name: 'se connecter' }).click()
 }
 
+// Holds back the server's answers to the requests to `url`, until what this returns is called, and lets the requests go
+// through as usual afterwards. Called with `error`, it answers those held back with that error instead, as the server
+// does when it fails, without them reaching it, e.g. so that a test can try to change what other tests read.
+export async function holdBack(page: Page, url: string): Promise<(error?: string) => Promise<void>> {
+  let answer!: (error: string | undefined) => void
+  const answered = new Promise<string | undefined>((resolve) => (answer = resolve))
+  // They're answered before the route is removed, which would let through those it still holds.
+  const held: Promise<void>[] = []
+  await page.route(url, (route) => {
+    const handled = answered.then((error) => (error === undefined ? route.continue() : route.fulfill({ status: 500, json: { ok: false, error } })))
+    held.push(handled)
+    return handled
+  })
+  return async (error) => {
+    answer(error)
+    await Promise.all(held)
+    await page.unroute(url)
+  }
+}
+
 // The admin menu, which the admin pages show once logged in.
 export function adminMenu(page: Page) {
   return page.getByRole('navigation', { name: 'admin' })
