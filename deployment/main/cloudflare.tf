@@ -4,7 +4,8 @@
 #    for the EC2 instance to read at boot.
 # 2. Point the domain at the instance: an A record, proxied through Cloudflare so TLS terminates
 #    at their edge.
-# 3. Redirect `www.<domain>` to `<domain>`, when the site is served at the zone apex.
+# 3. When the site is served at the zone apex, manage what's zone-wide: redirect `www.<domain>` to
+#    `<domain>`, and have browsers follow the server's Cache-Control.
 # 4. Create the Turnstile widget that keeps bots from sending artist applications, and from
 #    guessing admins' passwords (its name predates that). Its site key is public, and handed to the
 #    client through /api/config. Its secret key goes to the server through Secrets Manager.
@@ -13,10 +14,10 @@ data "cloudflare_zone" "this" {
 }
 
 locals {
-  # Whether to serve a `www.<domain>` redirect. Only when the site is at the zone apex: a `www.` name
-  # in front of a subdomain deployment (e.g. www.parking.example.com) is meaningless, and it wouldn't
-  # work anyway.
-  www_redirect = var.domain == data.cloudflare_zone.this.name
+  # Whether this deployment manages what's zone-wide: the `www` redirect and the zone's settings. Only
+  # the deployment at the zone apex does. Others, at a subdomain (e.g. the test deployment), share the
+  # zone with it and leave those alone (a `www.` name in front of a subdomain wouldn't work anyway).
+  owns_zone = var.domain == data.cloudflare_zone.this.name
 }
 
 resource "tls_private_key" "origin" {
@@ -50,7 +51,7 @@ resource "cloudflare_dns_record" "app" {
 
 # Set up the `www` redirect.
 resource "cloudflare_dns_record" "www" {
-  count = local.www_redirect ? 1 : 0
+  count = local.owns_zone ? 1 : 0
 
   zone_id = var.cloudflare_zone_id
   name    = "www.${var.domain}"
@@ -61,7 +62,7 @@ resource "cloudflare_dns_record" "www" {
 }
 
 resource "cloudflare_ruleset" "www_redirect" {
-  count = local.www_redirect ? 1 : 0
+  count = local.owns_zone ? 1 : 0
 
   zone_id = var.cloudflare_zone_id
   name    = "Redirect www to the apex domain"
@@ -86,6 +87,17 @@ resource "cloudflare_ruleset" "www_redirect" {
       }
     }
   }]
+}
+
+# Browser Cache TTL: "Respect existing headers" (0), so that browsers follow the server's Cache-Control
+# rather than keeping files Cloudflare caches by default, e.g. /ra-bookmarklet.js, for 4 hours (see
+# "Serving the client" in docs/design/server/README.md). Destroying this leaves the setting as it is.
+resource "cloudflare_zone_setting" "browser_cache_ttl" {
+  count = local.owns_zone ? 1 : 0
+
+  zone_id    = var.cloudflare_zone_id
+  setting_id = "browser_cache_ttl"
+  value      = 0
 }
 
 resource "cloudflare_turnstile_widget" "applications" {
