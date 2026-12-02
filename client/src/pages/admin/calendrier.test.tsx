@@ -1178,9 +1178,9 @@ describe('Calendrier', () => {
       expect(within(conflict).queryByRole('link')).not.toBeInTheDocument()
       expect(visibleText(conflictLines(box)[1])).toBe('sam. 9 janv. 2027 → 3 h · Séjours et NUIT BLANCHE')
       expect(later).toContainElement(conflictLines(box)[1])
-      // Its duration after its sets' performers, which "·" separates.
-      expect(visibleText(undated)).toBe('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h')
-      expect(within(undated).getByRole('link')).toBe(within(undated).getByRole('link', { name: named('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h') }))
+      // Its duration after its sets' performers, which "·" separates, ending in "min" among the other lines' times.
+      expect(visibleText(undated)).toBe('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h 00 min')
+      expect(within(undated).getByRole('link')).toBe(within(undated).getByRole('link', { name: named('à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h 00 min') }))
       expect(within(undated).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-4')
 
       // A conflict shows its day, chosen, in its month, with the focus on it.

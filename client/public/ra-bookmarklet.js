@@ -269,7 +269,8 @@
     show(
       paragraph(`Connecté à RA en tant que ${checks.user.username}. Vérifiez l’événement avant de le créer :`),
       paragraph([label(input.title)]),
-      paragraph(`${when(input.startTime)} → ${when(input.endTime)}`),
+      // The "→" stays with the start (see "Dates, times and durations" in docs/design/client/architecture.md).
+      paragraph(`${when(input.startTime)}\u00a0→ ${when(input.endTime)}`),
       paragraph(checks.venue.name),
       paragraph([label('Line-up'), lines(input.lineup)]),
       paragraph([label('Description'), lines(input.content || '-')]),

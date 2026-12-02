@@ -119,7 +119,8 @@ them.
   title, e.g. « sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER ». It shows that day, as a conflict's row does.
 - The sessions without a date: "sans date", "sessions à placer", then each one, the most recently added first. Its row
   has "à déterminer" as when it is, then its title, "·", its sets' performers, set by set, the sets separated by "·",
-  and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h ». It opens the session's page.
+  and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h 00 min ». It opens the session's
+  page.
 - Last, the approved conflicts, which don't need settling, but don't vanish without a trace: "conflits approuvés", in
   its grey tag, without a heading after it, a button with a chevron, which unfolds them and folds them, folded whenever
   the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved, then, in

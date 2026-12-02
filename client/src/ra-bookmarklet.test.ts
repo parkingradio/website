@@ -144,7 +144,8 @@ describe('The bookmarklet', () => {
     run()
     expect(await screen.findByText('Connecté à RA en tant que parkingradio. Vérifiez l’événement avant de le créer :')).toBeInTheDocument()
     expect(panel()).toHaveTextContent('GUEST MIXES')
-    expect(panel()).toHaveTextContent('vendredi 20 novembre 2026 à 21 h → samedi 21 novembre 2026 à 1 h 05')
+    // Its times never break across lines, and its "→" stays with the start.
+    expect(screen.getByText(/^vendredi 20 novembre 2026/).textContent).toBe('vendredi 20 novembre 2026 à 21\u00a0h\u00a0→ samedi 21 novembre 2026 à 1\u00a0h\u00a005')
     expect(panel()).toHaveTextContent('Parking Radio')
     expect(panel()).toHaveTextContent('Line-upAurore Brume')
     expect(panel()).toHaveTextContent('Liens promotionnelsparking.radio : https://parking.radio instagram : https://www.instagram.com/parking.radio')

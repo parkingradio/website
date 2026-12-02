@@ -1502,7 +1502,7 @@ describe('An application’s page', () => {
         .map((row) => within(row).queryAllByRole('cell').map((cell) => spaced(cell.textContent)))
         .slice(1)
       expect(rows).toEqual([
-        ['date à déterminer', '4 h', 'ONDES TAKEOVER', 'planifiée'],
+        ['date à déterminer', '4 h 00 min', 'ONDES TAKEOVER', 'planifiée'],
         ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'jouée'],
       ])
       expect(within(table).getByRole('link', { name: 'date à déterminer' })).toHaveAttribute('href', '/admin/sessions/session-1')
@@ -2079,7 +2079,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
       'LE 17, jeu. 17 déc. 202620 h – 21 h · date souhaitée',
       'PASSÉE, lun. 31 août 202620 h – 21 h',
       'LE 9, mer. 9 déc. 202622 h – 23 h',
-      'SANS DATE, date à déterminer1 h',
+      'SANS DATE, date à déterminer1 h 00 min',
     ])
     // Searched as the list of sessions is.
     fireEvent.change(picker(), { target: { value: 'mercredi' } })
@@ -2207,7 +2207,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     expect(options()).toEqual([
       'Set de Aurore, LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30',
       'Set de Aurore et Brume, LE 17, jeu. 17 déc. 202620 h – 21 h',
-      'Set de Aurore, SANS DATE, date à déterminer1 h',
+      'Set de Aurore, SANS DATE, date à déterminer1 h 00 min',
       'Set de Aurore, LE 9, mer. 9 déc. 202622 h – 23 h · annulé',
       'Set de Aurore, JOUÉE, dim. 1 nov. 202620 h – 21 h · joué',
     ])

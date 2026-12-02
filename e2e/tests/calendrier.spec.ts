@@ -187,6 +187,8 @@ test('a session is in its month, and on its day, where a new session is added', 
   const issues = page.getByRole('region', { name: 'À régler' })
   await issues.getByRole('button', { name: /sans date/ }).click()
   const undated = issues.getByRole('link', { name: /^à déterminer\s?LES SŒURS ONDES TAKEOVER · / })
+  // Its duration ends in "min", among the other lines' times.
+  await expect(undated).toContainText(', 3 h 00 min')
   await expect(undated).toHaveAttribute('href', /^\/admin\/sessions\//)
   await undated.click()
   await expect(page.getByRole('heading', { level: 1, name: 'LES SŒURS ONDES TAKEOVER' })).toBeVisible()

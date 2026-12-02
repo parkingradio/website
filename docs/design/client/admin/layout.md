@@ -54,8 +54,7 @@ the country, when the other one is, and in place of a collective's genres when i
 
 The admin pages take dates and times in Québec time, as they show them (see
 [Dates, times and durations](../architecture.md#dates-times-and-durations)). Short days never break across lines either,
-e.g. "mer. 2 déc.": lines only break between times, durations and days, and "–" and "→" stay with what comes before
-them, as in "15 h – mer. 2 déc., 11 h".
+e.g. "mer. 2 déc.", so that lines only break between times, durations and days, as in "15 h – mer. 2 déc., 11 h".
 
 ## Searching lists
 

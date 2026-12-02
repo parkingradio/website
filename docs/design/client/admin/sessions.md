@@ -24,7 +24,7 @@ deleted.
 Times and durations are shown and entered as everywhere on the site (see
 [Dates, times and durations](../architecture.md#dates-times-and-durations)). A session whose date isn't known yet (see
 [Times](../../server/sessions.md#times)) shows "date à déterminer" in place of its day, and its duration in place of its
-times, e.g. "4 h". Sets have no times, only their order and their durations (see
+times, e.g. "4 h 00 min". Sets have no times, only their order and their durations (see
 [Sets' order](../../server/sessions.md#sets-order)): a set's duration is shown e.g. "1 h 30", or "à déterminer" when it
 isn't known.
 
