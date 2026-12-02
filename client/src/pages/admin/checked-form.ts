@@ -10,7 +10,8 @@ const pending = new WeakMap<Element, () => void>()
 // within it, e.g. from one of a fieldset's inputs to another. When the focus goes to the page instead, what comes next
 // decides: the focus, or a click, elsewhere is leaving it, but not the focus coming back, nor a click in it. Safari, and
 // Firefox on macOS, don't focus a button or a checkbox that's clicked, so clicking one in the group, e.g. one that adds a
-// field, which then gets the focus, moves the focus to the page first.
+// field, which then gets the focus, moves the focus to the page first. A click elsewhere calls `onLeave` once it's done:
+// a state update during the click would undo its checking of a radio or a checkbox that React controls.
 export function leaving(onLeave: () => void) {
   return (event: FocusEvent<HTMLElement>) => {
     const group = event.currentTarget
@@ -25,7 +26,8 @@ export function leaving(onLeave: () => void) {
     const decide = (next: Event) => {
       if (!group.contains(next.target as Node)) {
         stop()
-        onLeave()
+        if (next.type === 'click') setTimeout(onLeave)
+        else onLeave()
       } else if (next.type === 'focusin') stop()
     }
     document.addEventListener('focusin', decide, { capture: true, signal: controller.signal })

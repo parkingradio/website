@@ -1368,11 +1368,11 @@ describe('An application’s page', () => {
     expect(screen.getByLabelText('Date 5')).toHaveFocus()
     expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
 
-    // The focus going to the page, then a click elsewhere, is leaving them.
+    // The focus going to the page, then a click elsewhere, is leaving them, once the click is done.
     act(() => screen.getByLabelText('Date 5').blur())
     expect(screen.queryByText('Une des dates est invalide.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('heading', { level: 1 }))
-    expect(screen.getByText('Une des dates est invalide.')).toBeInTheDocument()
+    expect(await screen.findByText('Une des dates est invalide.')).toBeInTheDocument()
   })
 
   it('only adds a time slot once the last one has something in it, and focuses its start, but always when there is none', async () => {
