@@ -9,7 +9,7 @@ import { UNAUTHORIZED, held, mockFetch, requestsTo } from '../../test-utils'
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
 const LOGGED_OUT = { '/api/admin/me': UNAUTHORIZED }
 const SESSION_ENDED = 'La session a pris fin. Connectez-vous à nouveau pour continuer.'
 
@@ -63,7 +63,7 @@ describe('Admin pages', () => {
   })
 
   it('shows the login form in place of the page while logged out, then the page once logged in', async () => {
-    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, email: 'admin@example.com' }, '/api/admin/invite': { ok: true } })
+    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/invite': { ok: true } })
     renderAt('/admin/admins')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument())
@@ -123,7 +123,7 @@ describe('Admin pages', () => {
       '/api/admin/applications': { ok: true, applications: [] },
       '/api/admin/artists': { ok: true, artists: [] },
       '/api/admin/collectives': { ok: true, collectives: [] },
-      '/api/auth/login': { ok: true, email: 'admin@example.com' },
+      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' },
     })
     logIn()
 
@@ -219,6 +219,7 @@ describe("The menu's badge on calendrier", () => {
     unavailabilities: [],
     availability: [],
     unprotectedSessions: [],
+    unassignedSessions: [],
     undatedSessions: [],
   }
   // Unavailabilities, each in conflict with a session, in June, then as many that are approved, which don't count.

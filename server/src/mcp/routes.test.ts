@@ -624,7 +624,7 @@ describe('the MCP server', () => {
       expect(text).toBe(`${instructions('test')}\n\n${rules(await readFile(path.join(DOCUMENTS, 'sessions.md'), 'utf8'))}`)
       expect(text).toMatch(/^This is Parking Radio's test environment, .*\n\n# Sessions\n/)
       expect(text).not.toContain('## `')
-      const wrong = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_documentation', arguments: { area: 'admins' } } })
+      const wrong = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_documentation', arguments: { area: 'oauth' } } })
       expect(wrong.json().result.isError).toBe(true)
     })
   })

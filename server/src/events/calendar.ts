@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { yearBack } from '../api/formats.js'
-import { TRANSPARENT, calendar as icalendar, dateTime, text } from '../core/icalendar.js'
+import { OPAQUE, TRANSPARENT, calendar as icalendar, dateTime, text } from '../core/icalendar.js'
 import { SYNTH_MEETUP_LINEUP } from '../sessions/lineup.js'
 import { event } from './routes.js'
 import type { Event } from './routes.js'
@@ -33,11 +33,14 @@ type VeventOptions = {
   now: Date
   // What its title is marked with, after CANCELLED for a cancelled event.
   marks?: string[]
+  // Whether calendar apps show the subscriber as busy then, which they only are during the sessions they're assigned to,
+  // in their calendar of sessions.
+  busy?: boolean
 }
 
 // An event's VEVENT, as this feed has it, or as an admin's calendar of sessions has it, with a UID, a URL and marks of its
 // own (see admin-calendars/calendars.ts), so that both give sessions the same way.
-export function eventVevent(event: Event, { uid, url, now, marks = [] }: VeventOptions): string[] {
+export function eventVevent(event: Event, { uid, url, now, marks = [], busy = false }: VeventOptions): string[] {
   const about = description(event)
   return [
     'BEGIN:VEVENT',
@@ -47,7 +50,7 @@ export function eventVevent(event: Event, { uid, url, now, marks = [] }: VeventO
     `DTEND:${dateTime(event.end)}`,
     `SUMMARY:${text([...(event.cancelled ? [CANCELLED] : []), ...marks, event.title].join(' '))}`,
     ...(event.cancelled ? ['STATUS:CANCELLED'] : []),
-    TRANSPARENT,
+    busy ? OPAQUE : TRANSPARENT,
     `LOCATION:${LOCATION}`,
     ...(about === '' ? [] : [`DESCRIPTION:${text(about)}`]),
     `URL:${url}`,

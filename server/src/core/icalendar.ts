@@ -4,8 +4,10 @@
 
 const PRODUCT = '-//Parking Radio//Calendrier//FR'
 // The line every event of the site's calendars has, so that calendar apps leave the time it takes free, rather than busy,
-// as they make it by default: none of these calendars is about the subscriber's own time.
+// as they make it by default: none of these calendars is about the subscriber's own time, but for the sessions an admin
+// is assigned to, in their calendar of sessions, which have OPAQUE (see docs/design/server/admin-calendars.md).
 export const TRANSPARENT = 'TRANSP:TRANSPARENT'
+export const OPAQUE = 'TRANSP:OPAQUE'
 // Lines are at most this many octets long, without their CRLF.
 const MAX_LINE_OCTETS = 75
 

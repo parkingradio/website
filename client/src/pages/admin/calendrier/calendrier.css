@@ -1,13 +1,24 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color and its shape, the
    same in the legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light
-   blue with a dark blue bar on their left, unavailabilities light violet with a dashed violet border, available time
-   green, and conflicts a red frame, inside the bar and the border, so that the shapes stay seen. */
+   blue with a dark blue bar on their left, the admin's own in a deeper blue with a double bar, unavailabilities light
+   violet with a dashed violet border, available time green, and conflicts a red frame, inside the bar and the border, so
+   that the shapes stay seen. */
 
 .calendar-session,
 .calendar-mark-session {
   border-left: 3px solid #1d4fa3;
   background: #e4eefb;
   color: #12305f;
+}
+
+/* Before the status colors, which replace its colors, but not its double bar, nor its background's clip, which keeps the
+   background out of the bar, so that the bar's gap shows even on a filled mark. */
+.calendar-session.calendar-mine,
+.calendar-mark-session.calendar-mark-mine {
+  border-left: 7px double #0b2f6b;
+  background-color: #c9dcf6;
+  background-clip: padding-box;
+  color: #0b2f6b;
 }
 
 .calendar-unavailability,
@@ -486,13 +497,13 @@
 /* Done and cancelled sessions take their status's colors (see admin.css), with a bar in the same color. */
 .calendar-session.admin-status-done {
   border-left-color: #999;
-  background: #f0f0f0;
+  background-color: #f0f0f0;
   color: #666;
 }
 
 .calendar-session.admin-status-cancelled {
   border-left-color: #c9a400;
-  background: #fff8db;
+  background-color: #fff8db;
   color: #8a6d00;
 }
 
@@ -564,7 +575,8 @@
 
 .calendar-conflict-line,
 .calendar-approved-line,
-.calendar-unprotected-line {
+.calendar-unprotected-line,
+.calendar-assignee-line {
   display: block;
 }
 
@@ -665,12 +677,16 @@
      filled grey, cancelled ones are hollow, and available time is a circle with a border. */
   .calendar-mark-session.calendar-mark-done {
     border-left-color: #767676;
-    background: #767676;
+    background-color: #767676;
   }
 
   .calendar-mark-session.calendar-mark-cancelled {
     border: 2px solid #8a6d00;
-    background: none;
+    background-color: transparent;
+  }
+
+  .calendar-mark-session.calendar-mark-mine.calendar-mark-cancelled {
+    border-left: 7px double #8a6d00;
   }
 
   .calendar-mark-available,

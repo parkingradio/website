@@ -39,6 +39,15 @@ function application(applicationId: string | null | undefined) {
   return { application: applicationId === null ? null : { id: applicationId, receivedAt: RECEIVED_AT } }
 }
 
+// The assignee of a session, as the database would find it: every id that starts with "admin" is an admin's, who has
+// accepted their invite, unless it's "admin-invited".
+function assignee(assigneeId: string | null | undefined) {
+  if (assigneeId === undefined) return {}
+  if (assigneeId !== null && !assigneeId.startsWith('admin')) throw new NoSuchReference('No such admin')
+  if (assigneeId === 'admin-invited') throw new BrokenFields('The assignee must be an admin who has accepted their invite')
+  return { assignee: assigneeId === null ? null : { id: assigneeId, email: `${assigneeId}@example.com` } }
+}
+
 // Like the database, which leaves a column as it is when it's given undefined.
 function defined<T extends object>(changes: T): Partial<T> {
   return Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) as Partial<T>
@@ -100,6 +109,8 @@ const store: SessionsStore = {
       ...takeover(session.takeoverId),
       application: null,
       ...application(session.applicationId),
+      assignee: null,
+      ...assignee(session.assigneeId),
       sets: [],
     }
     row.sets = sets.map((set, position) => newSet(row.id, set, position))
@@ -110,7 +121,7 @@ const store: SessionsStore = {
     const row = rows.find((session) => session.id === id)
     if (!row) return null
     const before = { ...row }
-    Object.assign(row, defined(changes), flyer === undefined ? {} : flyerColumns(flyer), changes.takeoverId !== undefined && takeover(changes.takeoverId), application(changes.applicationId))
+    Object.assign(row, defined(changes), flyer === undefined ? {} : flyerColumns(flyer), changes.takeoverId !== undefined && takeover(changes.takeoverId), application(changes.applicationId), assignee(changes.assigneeId))
     return { before, after: row }
   }),
   setStatus: vi.fn<SessionsStore['setStatus']>(async (id, change) => changeSession(id, change)),
@@ -184,6 +195,7 @@ function session(changes: object = {}) {
     application: null,
     raEvent: '6683745',
     description: '',
+    assignee: null,
     ...changes,
   }
 }
@@ -411,6 +423,7 @@ describe('sessions routes', () => {
           announced: false,
           announcedUpdatedBy: null,
           announcedUpdatedAt: null,
+          assignee: null,
         },
       })
     })
@@ -671,6 +684,38 @@ describe('sessions routes', () => {
       expect(set.json()).toEqual({ ok: false, error: "A set's application is one of its performers'" })
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatchObject({ application: null, updatedBy: null, sets: [{ application: null, updatedBy: null }] })
+    })
+  })
+
+  describe('assignees', () => {
+    it('saves the assignee, an admin, and returns it with their email, until a change takes it with null, or a blank string', async () => {
+      const app = await buildApp()
+      const added = await createSession(app, { assignee: ' Admin-1 ' })
+      expect(added.json().session.assignee).toEqual({ id: 'admin-1', email: 'admin-1@example.com' })
+      expect(store.create).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeId: 'admin-1' }), [])
+      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.assignee).toMatchObject({ id: 'admin-1' })
+      const changed = await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'admin-2' })
+      expect(changed.json().session).toMatchObject({ assignee: { id: 'admin-2', email: 'admin-2@example.com' }, updatedBy: 'admin@example.com' })
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: 'admin-2', updatedBy: 'admin@example.com' }))
+      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: ' ' })).json().session.assignee).toBeNull()
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: null }))
+    })
+
+    it("needs it, or null, to add a session, and refuses anything else, or an admin who doesn't exist or hasn't accepted their invite", async () => {
+      const app = await buildApp()
+      await createSession(app)
+      for (const [response, error] of [
+        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be an admin's id, or null"],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be an admin's id, or null"],
+        [await createSession(app, { assignee: 'nobody' }), 'No such admin'],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'nobody' }), 'No such admin'],
+        [await createSession(app, { assignee: 'admin-invited' }), 'The assignee must be an admin who has accepted their invite'],
+      ] as const) {
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error })
+      }
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ assignee: null, updatedBy: null })
     })
   })
 

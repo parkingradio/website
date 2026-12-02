@@ -17,7 +17,7 @@ const FEEDS = ['team', 'other-team', 'stays']
 const WINDOW = { from: at(0), to: at(100) }
 
 function session(id: string, start: number | null, end: number, status: Status = 'planned'): CalendarSession {
-  return { id, title: `Session ${id}`, start: start === null ? null : at(start), end: start === null ? null : at(end), status }
+  return { id, title: `Session ${id}`, start: start === null ? null : at(start), end: start === null ? null : at(end), status, assigneeId: null }
 }
 
 function unavailability(start: number, end: number, title = 'Réparation', feedId = 'team', wholeDay = false): UnavailabilityThing {
@@ -71,7 +71,7 @@ describe('conflicts', () => {
   it('give one conflict per session and unavailability, even for unavailabilities that are the same', () => {
     // E.g. two guests' stays with the same dates, of the same feed.
     const [first, second] = [stay(1, 2), stay(1, 2)]
-    const a = { kind: 'session', ...session('a', 1, 2) }
+    const a = { kind: 'session', id: 'a', title: 'Session a', start: at(1), end: at(2), status: 'planned' }
     expect(conflicts([session('a', 1, 2)], [first, second], WINDOW)).toEqual([
       { start: at(1), end: at(2), session: a, unavailability: first },
       { start: at(1), end: at(2), session: a, unavailability: second },

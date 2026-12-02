@@ -2,16 +2,18 @@ import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull,
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
-import type { Reference } from '../api/schemas.js'
+import type { AdminReference, Reference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
 import type { Queryable } from '../db/connection.js'
-import { applications, artists, collectives, sessions, setPerformers, sets, setTrackReads } from '../db/schema.js'
+import { applications, artists, collectives, sessions, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 import {
+  NOT_AN_ACTIVE_ADMIN,
   NOT_THE_SESSIONS_APPLICATION,
   NOT_THE_SETS_APPLICATION,
+  NO_SUCH_ADMIN,
   NO_SUCH_APPLICATION,
   NO_SUCH_ARTIST,
   NO_SUCH_COLLECTIVE,
@@ -30,9 +32,15 @@ export type StoredApplicationLink = { id: string; receivedAt: Date }
 export type SetRow = typeof sets.$inferSelect
 export type StoredSet = SetRow & { performers: Reference[]; application: StoredApplicationLink | null }
 
-// A session, as the database keeps it, with the collective whose takeover it is, its application, and its sets, in order.
+// A session, as the database keeps it, with the collective whose takeover it is, its application, its assignee, and its
+// sets, in order.
 export type SessionRow = typeof sessions.$inferSelect
-export type StoredSession = SessionRow & { takeover: Reference | null; application: StoredApplicationLink | null; sets: StoredSet[] }
+export type StoredSession = SessionRow & {
+  takeover: Reference | null
+  application: StoredApplicationLink | null
+  assignee: AdminReference | null
+  sets: StoredSet[]
+}
 // A session without its sets, which the calendar only counts (see `forCalendar`).
 export type SessionWithoutSets = Omit<StoredSession, 'sets'>
 
@@ -44,7 +52,10 @@ export function flyerColumns(flyer: Pick<NewPhoto, 'key' | 'type'> | null) {
 
 // What's saved of a session, or a set, when it's added or changed: everything but who did it, and its status, a
 // session's flyer (see `flyerColumns`), and a set's position, which the store gives it.
-export type SessionChanges = Pick<SessionRow, 'startAt' | 'durationMinutes' | 'type' | 'name' | 'takeoverId' | 'applicationId' | 'raEventId' | 'description'>
+export type SessionChanges = Pick<
+  SessionRow,
+  'startAt' | 'durationMinutes' | 'type' | 'name' | 'takeoverId' | 'applicationId' | 'raEventId' | 'description' | 'assigneeId'
+>
 export type SetChanges = Pick<
   SetRow,
   | 'durationMinutes'
@@ -70,13 +81,14 @@ class Refused extends Error {
   setIndex?: number
 }
 
-// Thrown when a session or a set can't be saved because the takeover's collective, one of its performers, or its
-// application, doesn't exist. The message says which.
+// Thrown when a session or a set can't be saved because the takeover's collective, one of its performers, its
+// application, or its assignee, doesn't exist. The message says which.
 export class NoSuchReference extends Refused {}
 
 // Thrown when a change would make a session or a set break a rule that involves several of its fields, with the fields
-// it doesn't change as they are (see `brokenSessionRule` in sessions/fields.ts, and `checkAnnounced`), or its application
-// (see `checkSessionApplication` and `checkSetApplication`). The message says which.
+// it doesn't change as they are (see `brokenSessionRule` in sessions/fields.ts, and `checkAnnounced`), its application
+// (see `checkSessionApplication` and `checkSetApplication`), or its assignee (see `checkAssignee`). The message says
+// which.
 export class BrokenFields extends Refused {}
 
 // `row` as `changes` would leave it: a field they don't have, or have as undefined, stays as it is, as Drizzle leaves a
@@ -270,17 +282,19 @@ export async function sessionsWhere(db: Queryable, where: SQL | undefined, limit
 // Like `sessionsWhere`, but without their sets.
 async function sessionRowsWhere(db: Queryable, where: SQL | undefined, limit?: number): Promise<Omit<StoredSession, 'sets'>[]> {
   const query = db
-    .select({ session: sessions, takeoverName: collectives.name, receivedAt: applications.receivedAt })
+    .select({ session: sessions, takeoverName: collectives.name, receivedAt: applications.receivedAt, assigneeEmail: users.email })
     .from(sessions)
     .leftJoin(collectives, eq(collectives.id, sessions.takeoverId))
     .leftJoin(applications, eq(applications.id, sessions.applicationId))
+    .leftJoin(users, eq(users.id, sessions.assigneeId))
     .where(where)
     .orderBy(sql`${sessions.startAt} desc nulls first`, desc(sessions.createdAt))
   const rows = await (limit === undefined ? query : query.limit(limit))
-  return rows.map(({ session, takeoverName, receivedAt }) => ({
+  return rows.map(({ session, takeoverName, receivedAt, assigneeEmail }) => ({
     ...session,
     takeover: session.takeoverId === null ? null : { id: session.takeoverId, name: takeoverName! },
     application: storedApplicationLink(session.applicationId, receivedAt),
+    assignee: session.assigneeId === null ? null : { id: session.assigneeId, email: assigneeEmail! },
   }))
 }
 
@@ -314,15 +328,17 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
 
 // Every transaction that writes sessions, sets or their performers takes this lock first, and so do deleting an artist,
 // which writes them too, by deleting the artist's rows in set_performers, and their applications (see below), deleting a
-// collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions, and
-// changing what admins decided about an application, since a rejected one mustn't have sets or sessions that are planned
-// or done (see artists/store.ts, collectives/store.ts and applications/store.ts). They're done one at a time, so that:
+// collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions, revoking
+// an admin, which takes them from the sessions they're assigned to, and changing what admins decided about an
+// application, since a rejected one mustn't have sets or sessions that are planned or done (see artists/store.ts,
+// collectives/store.ts, applications/store.ts and admins/store.ts). They're done one at a time, so that:
 // - Two sessions that would overlap can't both be inserted into the index of the exclusion constraint sessions_no_overlap,
 //   then each wait for the other to end before it could tell whether they overlap, which Postgres would end as a
-//   deadlock, rather than with the constraint's error. Taking an application from a session rewrites its row, which
-//   checks the constraint again too.
+//   deadlock, rather than with the constraint's error. Taking an application, or an assignee, from a session rewrites
+//   its row, which checks the constraint again too.
 // - What a write reads can't change until it's done: the rule that spans sessions and sets (a cancelled session only has
-//   cancelled sets), whether the session, the set, the takeover's collective, the performers and the application exist,
+//   cancelled sets), whether the session, the set, the takeover's collective, the performers, the application and the
+//   assignee exist,
 //   and so whether the foreign keys hold, rather than failing unexpectedly once they're checked, without locking their
 //   rows, which would keep their profiles from being changed in the meantime, whether a collective that's deleted has
 //   takeovers, the statuses of a session's sets, which its own follows (see `followSets`), who an application belongs
@@ -331,9 +347,9 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
 //   sets' positions and how many there are, which adding, moving and deleting a set work from, so that the positions stay
 //   0 to n - 1 (see "sets" in db/schema.ts).
 // - Deleting a session and deleting an artist can't take the artist's rows in set_performers in opposite orders, and
-//   deadlock. Nor can saving a set or a session, which takes a lock on its application's row to check its foreign key
-//   once its own row is written, and deleting that application, which writes the set's or the session's row once it has
-//   locked its own.
+//   deadlock. Nor can saving a set or a session, which takes a lock on its application's row, or its assignee's, to check
+//   its foreign key once its own row is written, and deleting that application, or revoking that admin, which writes the
+//   set's or the session's row once it has locked its own.
 // Every transaction that takes it takes it before any other lock, so it can't be part of a deadlock itself. The
 // constraints still hold for anything that doesn't take it.
 const SESSIONS_LOCK = 0x5e55 // "sess"
@@ -349,6 +365,17 @@ async function checkAll(tx: Queryable, table: typeof artists | typeof collective
   if (!ids.every(isUuid)) throw new NoSuchReference(error)
   const found = await tx.select({ id: table.id }).from(table).where(inArray(table.id, ids))
   if (found.length < ids.length) throw new NoSuchReference(error)
+}
+
+// Checks that a session's assignee, if it has one, is an admin who has accepted their invite, which they stay until the
+// transaction `tx`, which holds the sessions' lock, ends, since revoking them takes it too (see `lockSessions`), and
+// accepting an invite never makes an admin who had chosen their password lose it. Throws a NoSuchReference or a
+// BrokenFields.
+async function checkAssignee(tx: Queryable, assigneeId: string | null) {
+  if (assigneeId === null) return
+  const [found] = isUuid(assigneeId) ? await tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, assigneeId)) : []
+  if (!found) throw new NoSuchReference(NO_SUCH_ADMIN)
+  if (found.passwordHash === null) throw new BrokenFields(NOT_AN_ACTIVE_ADMIN)
 }
 
 // Checks that the collective whose takeover a session is, if any, exists (see `checkAll`).
@@ -612,6 +639,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         await checkTakeover(tx, session.takeoverId)
         // A new session is planned.
         await checkSessionApplication(tx, { ...session, status: 'planned' })
+        await checkAssignee(tx, session.assigneeId)
         const [row] = await checkingSessionRules(tx, null, session, (savepoint) => savepoint.insert(sessions).values(session).returning({ id: sessions.id }))
         // The sets added so far, by id, with their place among them.
         const added = new Map<string, number>()
@@ -652,6 +680,8 @@ export function sessionsStore(db: Queryable): SessionsStore {
         checkAnnounced(session)
         await checkTakeover(tx, session.takeoverId)
         await checkSessionApplication(tx, session)
+        // One it keeps is still an admin who has accepted their invite (see `checkAssignee`).
+        if (changes.assigneeId !== undefined) await checkAssignee(tx, changes.assigneeId)
         await checkingSessionRules(tx, id, session, (savepoint) => savepoint.update(sessions).set(changes).where(eq(sessions.id, id)))
         // The approvals of the conflicts it no longer has (see "Approving conflicts" in docs/design/server/calendar.md).
         if (changes.startAt !== undefined || changes.durationMinutes !== undefined) await forgetApprovalsNoLongerOverlapping(tx, id)

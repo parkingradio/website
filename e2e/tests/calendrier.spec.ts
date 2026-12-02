@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, colleague, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -103,7 +103,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   // From 21 h to 1 h the next day.
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '' }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -194,6 +194,41 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(page.getByRole('heading', { level: 1, name: 'LES SŒURS ONDES TAKEOVER' })).toBeVisible()
 
   for (const added of [id, newId]) expect((await page.request.delete(`/api/admin/sessions/${added}`)).ok()).toBe(true)
+})
+
+test("the admin's own sessions stand out, another admin's say whose they are on their day, and those to come without one need one", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const { id: you } = await (await page.request.get('/api/admin/me')).json()
+  const { admins } = await (await page.request.get('/api/admin/admins')).json()
+  const other: string = admins.find(({ email }: { email: string }) => email === colleague).id
+  const add = async (name: string, start: string, assignee: string) => {
+    const fields = { start: `${day}T${start}-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee }
+    const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+    expect(created.ok()).toBe(true)
+    return (await created.json()).session.id as string
+  }
+  const ids = [await add(`E2E MINE ${unique}`, '13:00', you), await add(`E2E THEIRS ${unique}`, '18:00', other)]
+
+  await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
+  await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
+    `ma session13 h – 15 hE2E MINE ${unique}`,
+    `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
+  ])
+  // The month tells the admin's own apart, without naming the other admin.
+  await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText(`E2E MINE ${unique}`)
+  await expect(dayCell(page, day)).not.toContainText(colleague)
+
+  // The seeded marathon, to come, has no assignee, and leads to its page.
+  const issues = page.getByRole('region', { name: 'À régler' })
+  await issues.getByRole('button', { name: /sans responsable/ }).click()
+  const marathon = issues.getByRole('link', { name: /MARATHON MODULAIRE$/ })
+  await expect(marathon).toHaveAttribute('href', /^\/admin\/sessions\//)
+  await marathon.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'MARATHON MODULAIRE' })).toBeVisible()
+
+  for (const id of ids) expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
 
 test('unavailabilities and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, isMobile }, testInfo) => {
@@ -323,6 +358,7 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
     description: '',
     effectiveDescription: '',
     hasFlyer: false,
+    assignee: null,
     sets: [],
     createdAt: start,
     createdBy: 'admin@example.com',
@@ -529,7 +565,8 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   // Once the links to the admin's calendars, which move the words, are there.
   await expect(legend.getByRole('link')).toHaveCount(3)
   const tips = {
-    session: 'Toutes les sessions qui ont une date.',
+    session: 'Les sessions qui ont une date, sauf les vôtres.',
+    'ma session': 'Les sessions dont vous êtes responsable.',
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
@@ -549,7 +586,7 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   if (isMobile) {
     const conflit = legend.getByRole('button', { name: 'conflit' })
     await conflit.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
-    await legend.getByRole('button', { name: 'session' }).tap()
+    await legend.getByRole('button', { name: 'session', exact: true }).tap()
     const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(conflit)]
     expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "conflit"').toBe(true)
     await tooltip.tap({ position: { x: center.x - tip.x, y: center.y - tip.y } })
@@ -561,7 +598,7 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   // legend's next row.
   if (isMobile) {
     const boxes = await Promise.all((await legend.locator('button, a').all()).map(async (target) => (await target.boundingBox())!))
-    expect(boxes.map(fingerSized)).toEqual(Array(7).fill(true))
+    expect(boxes.map(fingerSized)).toEqual(Array(8).fill(true))
     for (const [i, box] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(overlap(box, other)).toBe(false)
   }
 

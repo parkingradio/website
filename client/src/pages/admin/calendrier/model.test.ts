@@ -242,7 +242,7 @@ function feed(id: string, name: string, kind: Feed['kind'] = 'unavailabilities')
 
 // A session of the calendar, with what the page shows of it.
 function session(id: string, start: string, end: string, status: Session['status'] = 'planned'): Session {
-  return { id, title: id.toUpperCase(), start, end, status, sets: [] } as unknown as Session
+  return { id, title: id.toUpperCase(), start, end, status, sets: [], assignee: null } as unknown as Session
 }
 
 // Available time over the 365 days from the calendars' today, as the server gives it when they're all protected and
@@ -252,7 +252,7 @@ const ALWAYS = times('2026-11-19T00:00:00-05:00', '2027-11-19T00:00:00-05:00')
 const FEEDS = [feed('q', 'Séjours'), feed('o', 'Équipe'), feed('h', 'Loft', 'holds')]
 
 function calendar(fields: Partial<Calendar>): Calendar {
-  return { ok: true, today: '2026-11-19', feeds: FEEDS, sessions: [], unavailabilities: [], availability: [], unprotectedSessions: [], undatedSessions: [], ...fields }
+  return { ok: true, today: '2026-11-19', feeds: FEEDS, sessions: [], unavailabilities: [], availability: [], unprotectedSessions: [], unassignedSessions: [], undatedSessions: [], ...fields }
 }
 
 // The conflicts of the year ahead, as the server gives them.

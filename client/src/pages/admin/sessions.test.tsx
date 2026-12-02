@@ -12,7 +12,14 @@ import type { Body } from '../../test-utils'
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' } }
+// An admin, who has accepted their invite unless they're `status` otherwise.
+function admin(id: string, email: string, status: 'active' | 'invited' = 'active') {
+  return { id, email, status, inviteExpiresAt: null, invitedBy: null, createdAt: '2026-10-01T16:00:00.000Z', you: id === 'admin-id' }
+}
+const ADMINS = [admin('admin-id', 'admin@example.com'), admin('admin-2', 'louis@example.com'), admin('admin-3', 'nouveau@example.com', 'invited')]
+
+// Logged in, with the admins the session form picks the assignee from.
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/admins': { ok: true, total: ADMINS.length, admins: ADMINS } }
 
 function artist(id: string, name: string, genres: Artist['genres']): Artist {
   return {
@@ -169,6 +176,7 @@ const SESSION: Session = {
   description: '',
   effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
   hasFlyer: false,
+  assignee: null,
   sets: [
     studioSet('set-1', {
       performers: [
@@ -242,8 +250,23 @@ const SESSIONS: Session[] = [
       })],
     status: 'done',
     announced: true,
+    assignee: { id: 'admin-id', email: 'admin@example.com' },
   },
-  { ...SESSION, id: 'session-4', start: '2026-09-01T00:00:00.000Z', end: '2026-09-01T01:00:00.000Z', durationMinutes: 60, type: 'live-performance', takeover: null, name: '', title: 'LIVE PERFORMANCE', raEvent: null, sets: [], status: 'cancelled' },
+  {
+    ...SESSION,
+    id: 'session-4',
+    start: '2026-09-01T00:00:00.000Z',
+    end: '2026-09-01T01:00:00.000Z',
+    durationMinutes: 60,
+    type: 'live-performance',
+    takeover: null,
+    name: '',
+    title: 'LIVE PERFORMANCE',
+    raEvent: null,
+    sets: [],
+    status: 'cancelled',
+    assignee: { id: 'admin-2', email: 'louis@example.com' },
+  },
 ]
 // The list of sessions, with all of them.
 const LIST = { ...LOGGED_IN, '/api/admin/sessions': { ok: true, sessions: SESSIONS } }
@@ -320,10 +343,10 @@ describe('The list of sessions', () => {
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
     expect(rows()).toEqual([
-      ['date à déterminer', '3 h 00 min', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', 'planifiée', 'non annoncée'],
-      ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'Takeover', 'Aurore, Brume · Cyan', 'planifiée', 'non annoncée'],
-      ['ven. 2 oct. 2026', '20 h – 21 h', 'SOIRÉE', 'Autre', 'Brume', 'jouée', 'annoncée'],
-      ['lun. 31 août 2026', '20 h – 21 h', 'LIVE PERFORMANCE', 'Live performance', '', 'annulée', 'non annoncée'],
+      ['date à déterminer', '3 h 00 min', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', '-', 'planifiée', 'non annoncée'],
+      ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'Takeover', 'Aurore, Brume · Cyan', '-', 'planifiée', 'non annoncée'],
+      ['ven. 2 oct. 2026', '20 h – 21 h', 'SOIRÉE', 'Autre', 'Brume', 'admin@example.com (vous)', 'jouée', 'annoncée'],
+      ['lun. 31 août 2026', '20 h – 21 h', 'LIVE PERFORMANCE', 'Live performance', '', 'louis@example.com', 'annulée', 'non annoncée'],
     ])
     // Done sessions are greyed out, and cancelled ones faded out in their own color.
     const sessionRows = screen.getAllByRole('row').slice(1)
@@ -376,6 +399,26 @@ describe('The list of sessions', () => {
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=planned$/)
   })
 
+  it("lists only the admin's own sessions, once picked, which the other groups of buttons count, and which the address keeps", async () => {
+    mockFetch(LIST)
+    renderAt('/admin/sessions?status=all')
+
+    const statuses = within(await screen.findByRole('group', { name: 'Statut' }))
+    const assignee = within(screen.getByRole('group', { name: 'Responsable' }))
+    const labels = (group: typeof statuses) => group.getAllByRole('button').map((button) => button.textContent)
+    expect(labels(assignee)).toEqual(['toutes (4)', 'moi (1)'])
+    expect(assignee.getByRole('button', { name: 'toutes (4)' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(assignee.getByRole('button', { name: 'moi (1)' }))
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&assignee=me$/)
+    expect(days()).toEqual(['ven. 2 oct. 2026'])
+    expect(labels(statuses)).toEqual(['toutes (1)', 'planifiées (0)', 'jouées (1)', 'annulées (0)'])
+    expect(screen.getByRole('link', { name: named('ven. 2 oct. 2026') })).toHaveAttribute('href', '/admin/sessions/session-3?status=all&assignee=me')
+
+    fireEvent.click(statuses.getByRole('button', { name: 'planifiées (0)' }))
+    expect(screen.getByText('Aucune session ne correspond à ces filtres.')).toBeInTheDocument()
+    expect(labels(assignee)).toEqual(['toutes (2)', 'moi (0)'])
+  })
+
   it('searches the sessions by title, type, takeover, performer, and day, written out or as the list shows it', async () => {
     mockFetch(LIST)
     renderAt('/admin/sessions?status=all')
@@ -389,6 +432,7 @@ describe('The list of sessions', () => {
     await expectSearch('14 nov', ['sam. 14 nov. 2026'])
     await expectSearch('nov 14', ['sam. 14 nov. 2026'])
     await expectSearch('31 août 2026', ['lun. 31 août 2026'])
+    await expectSearch('louis', ['lun. 31 août 2026'])
     // What the list shows can be typed back.
     await expectSearch('sam 14', ['sam. 14 nov. 2026'])
     await expectSearch('ven. 2 oct.', ['ven. 2 oct. 2026'])
@@ -411,7 +455,7 @@ describe('The list of sessions', () => {
     expect(rows().map((row) => row[2])).toEqual(['GUEST MIXES', 'LIVE PERFORMANCE', 'ONDES TAKEOVER', 'SOIRÉE'])
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&sort=name&order=asc$/)
     fireEvent.click(screen.getByRole('button', { name: 'Statut' }))
-    expect(rows().map((row) => row[5])).toEqual(['planifiée', 'planifiée', 'jouée', 'annulée'])
+    expect(rows().map((row) => row[6])).toEqual(['planifiée', 'planifiée', 'jouée', 'annulée'])
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&sort=status&order=asc$/)
   })
 
@@ -1179,6 +1223,52 @@ describe("A session's page", () => {
     expect(alert).toHaveTextContent(/^Le statut de « Set de Aurore et Brume » n'a pas pu être changé : This session is cancelled$/)
   })
 
+  it("shows its assignee, and lets the admin take a session that has none, which only changes that", async () => {
+    const assigned = { ...SESSION, assignee: { id: 'admin-id', email: 'admin@example.com' }, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
+    const answer = held()
+    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': answer.body })
+    renderAt('/admin/sessions/session-1')
+
+    await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    expect(value('Responsable')).toHaveTextContent(/^- m'attribuer$/)
+    fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
+    expectBusy(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ assignee: 'admin-id' })
+    await answer.answer({ ok: true, session: assigned })
+    await waitFor(() => expect(value('Responsable')).toHaveTextContent(/^admin@example.com \(vous\)$/))
+    expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it("names another admin who's its assignee, whom only the form replaces", async () => {
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } } } })
+    renderAt('/admin/sessions/session-1')
+    await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    expect(value('Responsable')).toHaveTextContent(/^louis@example.com$/)
+    expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it("says why the admin couldn't take a session", async () => {
+    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'No such admin' } })
+    renderAt('/admin/sessions/session-1')
+    await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
+    expect(await within(value('Responsable')).findByRole('alert')).toHaveTextContent("La session n'a pas pu vous être attribuée")
+    expect(value('Responsable')).toHaveTextContent(/^- m'attribuer/)
+  })
+
+  it("keeps the session's assignee when the admins couldn't be loaded, which it says", async () => {
+    const session = { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } }
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/admins': { ok: false, error: 'Boom' } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    expect(await screen.findByText(/^Les admins n'ont pas pu être chargés/)).toHaveTextContent('Boom')
+    const assignee = screen.getByRole('combobox', { name: 'Responsable' })
+    expect(assignee).toBeDisabled()
+    expect(assignee).toHaveValue('admin-2')
+  })
+
   it('changes the session in a form in its place, sending its start back as it was', async () => {
     const changed = { ...SESSION, name: 'AUTRE', title: 'AUTRE', updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: changed } })
@@ -1209,6 +1299,12 @@ describe("A session's page", () => {
     ])
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Événement RA' }), { key: 'Escape' })
 
+    // Picked from the admins who have accepted their invite.
+    const assignee = screen.getByRole('combobox', { name: 'Responsable' })
+    expect(assignee).toHaveValue('')
+    expect(within(assignee).getAllByRole('option').map((option) => option.textContent)).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
+    fireEvent.change(assignee, { target: { value: 'admin-2' } })
+
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'AUTRE' })).toBeInTheDocument()
@@ -1222,6 +1318,7 @@ describe("A session's page", () => {
       name: 'AUTRE',
       raEvent: '6683745',
       description: '',
+      assignee: 'admin-2',
     })
   })
 
@@ -1832,6 +1929,7 @@ describe("A session's page", () => {
       name: '',
       raEvent: null,
       description: '',
+      assignee: null,
     })
     expect(await screen.findByText('samedi 14 novembre 2026, de 21 h à 0 h le lendemain')).toBeInTheDocument()
   })
@@ -3179,6 +3277,7 @@ describe('Adding a session', () => {
       name: 'HAUTE RIVE',
       raEvent: null,
       description: '',
+      assignee: null,
       sets: [],
     })
   })

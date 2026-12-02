@@ -12,7 +12,7 @@ import { NewSessionForm } from './calendrier/new-session'
 import { Issues } from './calendrier/issues'
 import { List } from './calendrier/list'
 import { Month } from './calendrier/month'
-import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth } from './calendrier/model'
+import { FIRST_MONTH, LAST_MONTH, MINE, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth } from './calendrier/model'
 import type { Calendar, Conflict, Conflicts } from './calendrier/model'
 import './calendrier/calendrier.css'
 
@@ -348,9 +348,10 @@ export function Calendrier() {
 }
 
 // The legend's entries, with their tooltips, and the admin's calendar that each links to, if any: its path, and what its
-// link says it's the calendar of.
+// link says it's the calendar of. The admin's own sessions are in the calendar of every session.
 const LEGEND = [
-  { kind: 'session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
+  { kind: 'session', name: 'session', tip: 'Les sessions qui ont une date, sauf les vôtres.', calendar: { path: 'sessions', of: 'sessions' } },
+  { kind: 'session calendar-mine', name: MINE, tip: 'Les sessions dont vous êtes responsable.', calendar: null },
   {
     kind: 'unavailability',
     name: 'indisponible',
@@ -366,7 +367,7 @@ const LEGEND = [
   { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
 ] as const
 
-// What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
+// What sessions, the admin's own, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
 // screens their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the
 // unavailabilities and the available time once their token is known.
 function Legend({ token }: { token: string | null }) {

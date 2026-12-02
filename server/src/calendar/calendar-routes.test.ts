@@ -272,6 +272,31 @@ describe('GET /api/admin/calendar', () => {
     expect((await calendar(await buildApp(), 'from=2030-01-01&to=2030-01-01')).json().unprotectedSessions).toEqual(body.unprotectedSessions)
   })
 
+  it('gives the planned sessions of the next 365 days without an assignee, by start, whatever the days asked for, and whatever the feeds', async () => {
+    const assigned = (row: StoredSession) => ({ ...row, assigneeId: 'admin-1', assignee: { id: 'admin-1', email: 'admin-1@example.com' } })
+    rows = [
+      session('later', '2027-04-01T00:00:00Z', 60),
+      // From 9:00 today to 13:00: it's going on.
+      session('going-on', '2026-11-23T14:00:00Z', 240),
+      assigned(session('assigned', '2026-12-01T00:00:00Z', 60)),
+      // Done, cancelled, ended, or without a start: none of them count.
+      session('done', '2026-12-02T00:00:00Z', 60, 'done'),
+      session('cancelled', '2026-12-03T00:00:00Z', 60, 'cancelled'),
+      session('ended', '2026-11-23T15:00:00Z', 60),
+      session('undated', null, 60),
+      // Starts when the 365 days end.
+      session('next-year', '2027-11-23T05:00:00Z', 60),
+    ]
+    const body = (await calendar(await buildApp(), 'from=2026-11-23&to=2026-11-23')).json()
+    expect(body.unassignedSessions).toEqual([
+      { id: 'going-on', title: 'GUEST MIXES', start: '2026-11-23T09:00:00-05:00', end: '2026-11-23T13:00:00-05:00' },
+      { id: 'later', title: 'GUEST MIXES', start: '2027-03-31T20:00:00-04:00', end: '2027-03-31T21:00:00-04:00' },
+    ])
+    expect(body.sessions.find(({ id }: { id: string }) => id === 'going-on').assignee).toBeNull()
+    listed = [...FEEDS, ...HOLDS_FEEDS]
+    expect((await calendar(await buildApp(), 'from=2030-01-01&to=2030-01-01')).json().unassignedSessions).toEqual(body.unassignedSessions)
+  })
+
   it('only judges what is left of a session that is going on, from the same instant as today', async () => {
     listed = HOLDS_FEEDS
     // From 12:00 today, now, to 15:00, but not from 9:00.

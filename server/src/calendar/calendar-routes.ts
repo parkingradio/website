@@ -11,6 +11,7 @@ import type { CalendarReads } from './reads.js'
 import { Feed, feedBody } from './feeds-routes.js'
 import { calendarInputs } from './inputs.js'
 import { unprotectedSessions } from './protected-time.js'
+import { unassignedSessions } from './to-come.js'
 
 // The studio's calendar: its sessions and unavailabilities over a range of days, and what needs settling besides its
 // conflicts, which have endpoints of their own (see conflicts-routes.ts, and "The calendar" in
@@ -39,9 +40,10 @@ export const Unavailability = z
 
 const AvailableStretch = z.object({ start: Timestamp, end: Timestamp }).meta({ id: 'CalendarAvailableStretch' })
 
-const UnprotectedSession = z
-  .object({ ...SessionBody.pick({ id: true, title: true }).shape, start: Timestamp, end: Timestamp })
-  .meta({ id: 'CalendarUnprotectedSession' })
+// A session that needs settling, as the calendar names it.
+const SessionToSettle = z.object({ ...SessionBody.pick({ id: true, title: true }).shape, start: Timestamp, end: Timestamp })
+const UnprotectedSession = SessionToSettle.meta({ id: 'CalendarUnprotectedSession' })
+const UnassignedSession = SessionToSettle.meta({ id: 'CalendarUnassignedSession' })
 
 const CalendarResponse = z.object({
   ok: z.literal(true),
@@ -56,6 +58,9 @@ const CalendarResponse = z.object({
   unprotectedSessions: z
     .array(UnprotectedSession)
     .meta({ description: 'The sessions outside protected time, of the next 365 days, from today, by start, whatever the days asked for' }),
+  unassignedSessions: z.array(UnassignedSession).meta({
+    description: "The planned sessions without an assignee that haven't ended, of the next 365 days, from today, by start, whatever the days asked for",
+  }),
   undatedSessions: z
     .array(SessionBody)
     .meta({ description: "The sessions without a start that aren't cancelled, the most recently added first, whatever the days asked for" }),
@@ -63,6 +68,8 @@ const CalendarResponse = z.object({
 
 export const timesBody = ({ start, end }: { start: Date; end: Date }) => ({ start: start.toISOString(), end: end.toISOString() })
 export const unavailabilityBody = ({ feedId, start, end, wholeDay, title }: UnavailabilityThing) => ({ feedId, ...timesBody({ start, end }), wholeDay, title })
+
+const toSettleBody = ({ id, title, start, end }: { id: string; title: string; start: Date; end: Date }) => ({ id, title, ...timesBody({ start, end }) })
 
 type Options = { feeds: CalendarFeedsStore; reads: CalendarReads; sessions: SessionsStore }
 
@@ -78,7 +85,7 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
       schema: {
         operationId: 'get_calendar',
         summary:
-          "The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts",
+          "The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts",
         tags: ['Calendar'],
         querystring: CalendarQuery,
         response: { 200: CalendarResponse },
@@ -99,6 +106,7 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
         .filter((row) => row.startAt === null)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || compareStrings(a.id, b.id))
       const unprotected = unprotectedSessions(counted, holds, { window, now })
+      const unassigned = unassignedSessions(counted, { window, now })
 
       return {
         ok: true as const,
@@ -107,7 +115,8 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
         sessions: sessionsInRange.map(sessionBody),
         unavailabilities: unavailabilities.filter(inRange).sort(thingOrder).map(unavailabilityBody),
         availability: available.filter(inRange).map(timesBody),
-        unprotectedSessions: unprotected.map(({ id, title, start, end }) => ({ id, title, ...timesBody({ start, end }) })),
+        unprotectedSessions: unprotected.map(toSettleBody),
+        unassignedSessions: unassigned.map(toSettleBody),
         undatedSessions: undated.map(sessionBody),
       }
     },

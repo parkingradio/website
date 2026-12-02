@@ -7,7 +7,7 @@ import { CONFIG, NEXT_TURNSTILE_TOKEN, TURNSTILE_TOKEN, configWith, jsonBody, mo
 import { Login } from './login'
 
 // Once the configuration has been fetched, unless told otherwise.
-function renderLogin({ onLogin = vi.fn(), config = configWith({}) }: { onLogin?: (email: string) => void; config?: ConfigState } = {}) {
+function renderLogin({ onLogin = vi.fn(), config = configWith({}) }: { onLogin?: (admin: { id: string; email: string }) => void; config?: ConfigState } = {}) {
   render(
     <ConfigContext value={config}>
       <MemoryRouter>
@@ -29,13 +29,13 @@ const logins = () => requestsTo('POST', '/api/auth/login').map(jsonBody)
 const NOT_VOUCHED = "La vérification anti-robot n'est pas terminée. Attendez quelques secondes, ou rechargez la page si elle n'apparaît pas."
 
 describe('Login', () => {
-  it("reports the logged-in email after a successful login, sent with Turnstile's token", async () => {
-    mockFetch({ 'POST /api/auth/login': { ok: true, email: 'Admin@example.com' } })
+  it("reports the logged-in admin after a successful login, sent with Turnstile's token", async () => {
+    mockFetch({ 'POST /api/auth/login': { ok: true, id: 'admin-1', email: 'Admin@example.com' } })
     const onLogin = renderLogin()
 
     logIn('admin@example.com', 'correct-password')
 
-    await waitFor(() => expect(onLogin).toHaveBeenCalledWith('Admin@example.com'))
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith({ id: 'admin-1', email: 'Admin@example.com' }))
     expect(logins()).toEqual([{ email: 'admin@example.com', password: 'correct-password', turnstileToken: TURNSTILE_TOKEN }])
   })
 
@@ -70,10 +70,10 @@ describe('Login', () => {
     })
     expect(onLogin).not.toHaveBeenCalled()
 
-    mockFetch({ 'POST /api/auth/login': { ok: true, email: 'admin@example.com' } })
+    mockFetch({ 'POST /api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' } })
     act(() => turnstile.callbacks!.callback(NEXT_TURNSTILE_TOKEN))
     fireEvent.click(screen.getByRole('button', { name: 'se connecter' }))
-    await waitFor(() => expect(onLogin).toHaveBeenCalledWith('admin@example.com'))
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith({ id: 'admin-id', email: 'admin@example.com' }))
     expect(logins().map((body) => body.turnstileToken)).toEqual([NEXT_TURNSTILE_TOKEN])
   })
 
@@ -92,7 +92,7 @@ describe('Login', () => {
 
   it("doesn't log in until Turnstile vouches for the admin, and says so", async () => {
     turnstile.vouches = false
-    mockFetch({ 'POST /api/auth/login': { ok: true, email: 'admin@example.com' } })
+    mockFetch({ 'POST /api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' } })
     const onLogin = renderLogin()
 
     logIn('admin@example.com', 'correct-password')
@@ -101,7 +101,7 @@ describe('Login', () => {
 
     act(() => turnstile.callbacks!.callback(TURNSTILE_TOKEN))
     fireEvent.click(screen.getByRole('button', { name: 'se connecter' }))
-    await waitFor(() => expect(onLogin).toHaveBeenCalledWith('admin@example.com'))
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith({ id: 'admin-id', email: 'admin@example.com' }))
   })
 
   it("doesn't send a token that expired", () => {

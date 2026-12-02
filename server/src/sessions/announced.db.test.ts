@@ -26,7 +26,7 @@ async function request(method: 'PUT' | 'PATCH', url: string, payload: object) {
 }
 
 function sessionFields(fields: object) {
-  return { start: START, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', ...fields }
+  return { start: START, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null, ...fields }
 }
 
 async function createSession(fields: object = {}): Promise<string> {

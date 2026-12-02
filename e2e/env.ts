@@ -10,3 +10,6 @@ export const admin = {
   email: required('ADMIN_EMAIL'),
   password: required('ADMIN_PASSWORD'),
 }
+
+// Another admin run.sh creates, whom the seed assigns some of its sessions to.
+export const colleague = required('COLLEAGUE_EMAIL')

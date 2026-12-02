@@ -15,7 +15,7 @@ const NOW = new Date('2026-11-19T12:00:00-05:00')
 // The admin, and the token of the legend's links to their calendars, which the page reads once it opens.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
 const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
@@ -23,7 +23,7 @@ const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
 // A session, which lasts from `start` to `end`, or 3 hours when its date isn't known.
 function session(id: string, title: string, start: string | null, end: string | null, fields: Partial<Session> = {}): Session {
   const durationMinutes = start && end ? (Date.parse(end) - Date.parse(start)) / 60000 : 180
-  return { id, title, start, end, durationMinutes, status: 'planned', sets: [], createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
+  return { id, title, start, end, durationMinutes, status: 'planned', sets: [], assignee: null, createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
 }
 
 // A session, as the server gives it among the sessions outside protected time.
@@ -85,6 +85,7 @@ const CALENDAR: Calendar = {
     { start: CLOSED.end, end: LAST },
   ],
   unprotectedSessions: [],
+  unassignedSessions: [],
   undatedSessions: [UNDATED],
 }
 // The available time with the closed days alone.
@@ -341,7 +342,8 @@ describe('Calendrier', () => {
 
       const legend = screen.getByRole('list', { name: 'Légende' })
       const tips = {
-        session: 'Toutes les sessions qui ont une date.',
+        session: 'Les sessions qui ont une date, sauf les vôtres.',
+        'ma session': 'Les sessions dont vous êtes responsable.',
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
@@ -489,6 +491,36 @@ describe('Calendrier', () => {
         "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'indisponibilité Séjours",
       )
       expect(cellText('2026-11-21')).not.toContain('protégée')
+    })
+
+    it("says whose another admin's session is, or that one has none, but not the admin's own, which it calls theirs", async () => {
+      const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
+      const theirs = { ...PLAYED, assignee: { id: 'admin-2', email: 'louis@example.com' } }
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions: [theirs, mine, CANCELLED] } })
+      const first = renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+
+      const row = within(chosenDay()!).getAllByRole('listitem')[1]
+      expect(visibleText(row)).toBe("ma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit avec l'indisponibilité Séjours")
+      expect(row.querySelector('.calendar-kind')).toHaveClass('calendar-session', 'calendar-mine')
+      // The month tells it apart, and screen readers say so, but never names another admin.
+      const month = cell('2026-11-21').querySelector('li.calendar-session')!
+      expect(month).toHaveClass('calendar-mine')
+      expect(visibleText(month)).toContain('ma session : HAUTE RIVE TAKEOVER')
+      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveClass('calendar-mark-mine')
+      expect(cellText('2026-11-07')).not.toContain('louis')
+      expect(cell('2026-11-07').querySelector('li.calendar-session')).not.toHaveClass('calendar-mine')
+
+      fireEvent.click(dayButton('2026-11-07'))
+      expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[0])).toBe('session20 h – 23 hSOIRÉE jouéeresponsable : louis@example.com')
+      first.unmount()
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unassignedSessions: [unprotected(TAKEOVER)] } })
+      renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+      expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsableconflit avec l'indisponibilité Séjours",
+      )
     })
 
     it('says when nothing takes it', async () => {
@@ -797,6 +829,7 @@ describe('Calendrier', () => {
         name: '',
         raEvent: null,
         description: '',
+        assignee: null,
       })
       expect((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).has('flyer')).toBe(false)
     })
@@ -997,6 +1030,18 @@ describe('Calendrier', () => {
 
       expect(visibleText(listRow(/^sam\. 21 nov\. session/))).toBe('sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors plage protégée · conflit avec Séjours')
       expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBRE')
+    })
+
+    it("says whose another admin's session is, or that one has none, and calls the admin's own theirs", async () => {
+      const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
+      const theirs = { ...EVENING, assignee: { id: 'admin-2', email: 'louis@example.com' } }
+      mockPage({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, sessions: [mine, CANCELLED, theirs, MARATHON], unassignedSessions: [unprotected(MARATHON)] }, [CONFLICTS]: LIST_CONFLICTS })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+
+      expect(visibleText(listRow(/^sam\. 21 nov\. ma session/))).toBe('sam. 21 nov. ma session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · conflit avec Séjours')
+      expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBRE · responsable : louis@example.com')
+      expect(visibleText(listRow(/^sam\. 6 févr\. session/))).toBe('sam. 6 févr. session 18 h → lun. 8 MARATHON MODULAIRE · sans responsable')
     })
 
     it("says a conflict's day with its year when it isn't the row's day's", async () => {
@@ -1214,6 +1259,25 @@ describe('Calendrier', () => {
       expect(path()).toBe('/admin/calendrier?issues=open&month=2026-12&day=2026-12-15')
       await waitFor(() => expect(document.activeElement).toBe(dayButton('2026-12-15')))
       expect(dayButton('2026-12-15')).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('lists the sessions without an assignee, after those outside protected time, each row of which opens its page', async () => {
+      const nextYear = session('session-8', 'NOUVEL AN', '2027-01-02T21:00:00-05:00', '2027-01-03T01:00:00-05:00')
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions: [unprotected(EVENING)], unassignedSessions: [unprotected(TAKEOVER), unprotected(nextYear)] } })
+      renderAt('/admin/calendrier?issues=open')
+      const box = await loaded()
+
+      expect(within(box).getByRole('button', { name: /^À régler/ })).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 2 sans responsable 1 sans date')
+      expect([...box.querySelectorAll('h3')].map(visibleText)).toEqual([
+        'conflits chevauchements à résoudre',
+        'hors plage protégée sessions à protéger ou à déplacer',
+        'sans responsable sessions à attribuer',
+        'sans date sessions à placer',
+      ])
+      const [, , takeover, newYear] = within(box).getAllByRole('listitem')
+      expect(visibleText(takeover)).toBe('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER')
+      expect(visibleText(newYear)).toBe('sam. 2 janv. 2027 21 h – 1 h · NOUVEL AN')
+      expect(within(takeover).getByRole('link', { name: named('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER') })).toHaveAttribute('href', '/admin/sessions/session-1')
     })
 
     it('is to be opened when the only thing to settle is a session outside protected time', async () => {
@@ -1741,12 +1805,12 @@ describe("Calendrier's links to the admin's calendars", () => {
     expect(link('indisponibilités')).toHaveAttribute('title', "s'abonner au calendrier des indisponibilités")
     expect(link('disponibilités')).toHaveAttribute('href', webcal('availability'))
     expect(link('disponibilités')).toHaveAttribute('title', "s'abonner au calendrier des disponibilités")
-    // Only "session", "indisponible" and "disponible" have one.
+    // Only "session", "indisponible" and "disponible" have one, not "ma session".
     expect(
       within(legend())
         .getAllByRole('listitem')
         .map((item) => within(item).queryByRole('link') !== null),
-    ).toEqual([true, true, true, false, false, false])
+    ).toEqual([true, false, true, true, false, false, false])
 
     // Not read again when the month or the view changes.
     fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))

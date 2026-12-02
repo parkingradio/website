@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Admins are listed, revoked, and have their sessions end, end to end against a real database: the unit tests check
-# sessions against a stand-in for it.
+# Admins are listed, revoked, and have their sessions end, and leave the sessions they're assigned to without an assignee,
+# end to end against a real database: the unit tests check sessions against a stand-in for it.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -60,15 +60,34 @@ for id in 00000000-0000-0000-0000-000000000000 not-a-uuid; do
     expect_status 404
 done
 
-echo "  a revoked admin's session ends, and they can't log in anymore"
+echo "  only admins who accepted their invite can be assigned sessions"
+session_with_assignee() {
+    request --header "Cookie: ${cookie}" --form-string "session={\"start\":null,\"durationMinutes\":60,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"ASSIGNED\",\"raEvent\":null,\"description\":\"\",\"assignee\":\"$1\"}" "${BASE_URL}/api/admin/sessions"
+}
+session_with_assignee "$pending_id"
+expect_status 400
+expect_body_contains '"error":"The assignee must be an admin who has accepted their invite"'
+session_with_assignee "$revoked_id"
+expect_status 200
+expect_body_contains "\"assignee\":{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
+assigned="$(printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p')"
+
+echo "  a revoked admin's session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
+expect_body_contains "\"id\":\"${revoked_id}\""
 request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${revoked_id}"
 expect_status 200
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 401
 login "$IP" "$REVOKED_EMAIL" revoked-password
 expect_status 401
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
+expect_status 200
+expect_body_contains '"updatedBy":null,"updatedAt":null,'
+expect_body_contains '"assignee":null}'
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
+expect_status 200
 
 echo "  revoking an admin who hasn't accepted their invite cancels it"
 request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${pending_id}"

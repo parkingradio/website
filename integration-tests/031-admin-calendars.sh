@@ -3,7 +3,8 @@
 # Admins' calendars, in the server's Docker image (see docs/design/server/admin-calendars.md):
 # - the token's endpoints require a session, and give the admin the same token until it's replaced
 # - the calendars refuse requests without an admin's token, with a 403 that doesn't quote it
-# - the calendar of sessions has the sessions, announced or not, marked, and is never kept
+# - the calendar of sessions has the sessions, announced or not, marked, and is never kept, and shows the admin as busy
+#   during the sessions they're assigned to
 # - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's
 #   added behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has
 #   a feed of holds
@@ -56,18 +57,25 @@ echo "  the calendar of sessions has every session, announced or not, marked, an
 # Years from now, so that the sessions of other tests are in neither.
 readonly ANNOUNCED='5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d01'
 readonly CANCELLED='5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d02'
-sql "insert into sessions (id, created_by, start_at, duration_minutes, type, name, status, announced)
-     values ('${ANNOUNCED}', '${ADMIN_EMAIL}', '2032-05-01 21:00-04', 60, 'other', 'Annoncée', 'planned', true),
-            ('${CANCELLED}', '${ADMIN_EMAIL}', '2032-05-02 21:00-04', 60, 'other', 'Annulée', 'cancelled', false),
-            ('5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d03', '${ADMIN_EMAIL}', null, 60, 'other', 'Sans date', 'planned', false)"
+sql "insert into sessions (id, created_by, start_at, duration_minutes, type, name, status, announced, assignee_id)
+     values ('${ANNOUNCED}', '${ADMIN_EMAIL}', '2032-05-01 21:00-04', 60, 'other', 'Annoncée', 'planned', true,
+             (select id from users where email = '${ADMIN_EMAIL}')),
+            ('${CANCELLED}', '${ADMIN_EMAIL}', '2032-05-02 21:00-04', 60, 'other', 'Annulée', 'cancelled', false, null),
+            ('5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d03', '${ADMIN_EMAIL}', null, 60, 'other', 'Sans date', 'planned', false, null)"
 request "${BASE_URL}/sessions.ics?token=${token}"
 expect_status 200
 expect_header content-type 'text/calendar; charset=utf-8'
 expect_header cache-control 'no-store'
 expect_body_contains "UID:session-${ANNOUNCED}@parking.radio"
 expect_body_contains 'SUMMARY:Annoncée'
+# property_after <line> -- the line of the last calendar read that follows <line>.
+property_after() {
+    printf '%s' "$BODY" | tr -d '\r' | grep -A1 -Fx -- "$1" | tail -n 1
+}
+[ "$(property_after 'SUMMARY:Annoncée')" = 'TRANSP:OPAQUE' ] || fail "expected the session the admin is assigned to to show them as busy"
 expect_body_contains "UID:session-${CANCELLED}@parking.radio"
 expect_body_contains 'SUMMARY:[CANCELLED] [UNANNOUNCED] Annulée'
+[ "$(property_after 'STATUS:CANCELLED')" = 'TRANSP:TRANSPARENT' ] || fail "expected the other sessions to show the admin as free"
 expect_body_lacks 'Sans date'
 sql "delete from sessions where id::text like '5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d0%'"
 

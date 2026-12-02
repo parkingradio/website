@@ -31,6 +31,7 @@ import {
   SESSION_STATUS_PLURALS,
   SESSION_TYPE_LABELS,
   SET_STATUS_LABELS,
+  adminName,
   applicationPath,
   byWhom,
   capitalized,
@@ -40,6 +41,7 @@ import {
   flyerUrl,
   formatDuration,
   genreNames,
+  isAssignedTo,
   performersGenres,
   raEventKept,
   receivedOn,
@@ -55,10 +57,11 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
+import { useLoggedInAdmin } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
-import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
+import { AdminsFailure, ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
 import { RaEventPanel } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -87,8 +90,9 @@ function BackToSessions({ to = '/admin/sessions' }: { to?: string }) {
 // What the list of sessions opens on.
 const DEFAULT_STATUS: SessionStatus = 'planned'
 
-// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced`.
-const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced'])
+// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced` and
+// `assignee`.
+const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced', 'assignee'])
 
 // The list's filters of announced sessions, after "toutes", and the buttons that announce a session or un-announce it.
 const ANNOUNCED_FILTERS: readonly Announced[] = ['true', 'false']
@@ -98,6 +102,12 @@ const announcedOf = (session: Session): Announced => (session.announced ? 'true'
 const withStatus = (sessions: Session[], status: SessionStatus | null) => (status ? sessions.filter((session) => session.status === status) : sessions)
 const withAnnounced = (sessions: Session[], announced: Announced | null) =>
   announced ? sessions.filter((session) => announcedOf(session) === announced) : sessions
+// The list's filter of the admin's own sessions, after "toutes": those whose assignee is the admin whose id is `you`.
+type AssigneeFilter = 'me'
+const ASSIGNEE_FILTERS: readonly AssigneeFilter[] = ['me']
+const ASSIGNEE_PLURALS: Record<AssigneeFilter, string> = { me: 'moi' }
+const withAssignee = (sessions: Session[], assignee: AssigneeFilter | null, you: string | undefined) =>
+  assignee ? sessions.filter((session) => isAssignedTo(session, you)) : sessions
 // Why a session can't be announced, if it can't (see "Announced" in docs/design/server/sessions.md).
 const cantAnnounce = (session: Session): string | null => (session.start === null ? "La session n'a pas de date." : null)
 
@@ -150,6 +160,7 @@ function SessionsTable({
   labelledBy?: string
   withType?: boolean
 }) {
+  const you = useLoggedInAdmin()?.id
   const header = (column: SessionColumn, label: string) =>
     sorting ? (
       <SortHeader column={column} sorting={sorting}>
@@ -167,6 +178,7 @@ function SessionsTable({
           {header('name', 'Nom')}
           {withType && <th>Type</th>}
           <th>Artistes</th>
+          <th>Responsable</th>
           {header('status', 'Statut')}
           <th>Annonce</th>
         </tr>
@@ -187,6 +199,7 @@ function SessionsTable({
             <td>
               <SessionArtists session={session} />
             </td>
+            <td>{session.assignee ? adminName(session.assignee, you) : MISSING}</td>
             <td>
               <StatusSelect
                 label={`Statut : ${sessionName(session)}`}
@@ -406,26 +419,40 @@ function useSessionList() {
   const { query } = useSearchQuery()
   const address = useSessionsAddress()
   const [announced, setAnnounced] = useQueryFilter('announced', ANNOUNCED_FILTERS)
+  const [assignee, setAssignee] = useQueryFilter('assignee', ASSIGNEE_FILTERS)
+  const you = useLoggedInAdmin()?.id
   const sorting = useSort(sessionColumns(address.status), 'date')
+  // Those of `sessions` that every filter keeps, but `except`, whose buttons count what the others keep.
+  const filtered = (sessions: Session[], except?: 'status' | 'announced' | 'assignee') => {
+    let kept = sessions
+    if (except !== 'status') kept = withStatus(kept, address.status)
+    if (except !== 'announced') kept = withAnnounced(kept, announced)
+    if (except !== 'assignee') kept = withAssignee(kept, assignee, you)
+    return kept
+  }
   return {
     sessions,
     address,
     announced,
     setAnnounced,
+    assignee,
+    setAssignee,
+    you,
     sorting,
+    filtered,
     list(all: Session[], kept?: Session) {
       const found = search(all, query, sessionSearchFields)
-      const shown = new Set(withStatus(withAnnounced(found, announced), address.status))
-      return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
+      return { found, listed: listedWith(all, new Set(filtered(found)), sorting.sorted, kept) }
     },
   }
 }
 
-// The sessions with the status in the `status` query parameter, the default view without one, or every session, and
-// those that are announced, or not, as the `announced` query parameter says, or those of them that the search finds. Each
-// filter's buttons count the sessions that the search and the other filter find.
+// The sessions with the status in the `status` query parameter, the default view without one, or every session, those
+// that are announced, or not, as the `announced` query parameter says, and only the admin's own with `assignee`, or
+// those of them that the search finds. Each filter's buttons count the sessions that the search and the other filters
+// find.
 function SessionsList() {
-  const { sessions, address, announced, setAnnounced, sorting, list } = useSessionList()
+  const { sessions, address, announced, setAnnounced, assignee, setAssignee, you, sorting, filtered, list } = useSessionList()
   const changes = useSessionChanges()
 
   if (sessions.kind === 'error') return <SessionsFailure message={sessions.message} />
@@ -433,13 +460,10 @@ function SessionsList() {
 
   const all = changes.current(sessions.value.sessions)
   const { found, listed } = list(all)
-  // What the search finds with each filter, which the other one's buttons count.
-  const foundAnnounced = withAnnounced(found, announced)
-  const foundWithStatus = withStatus(found, address.status)
   let empty = 'Aucune session ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucune session.'
-  else if (listed.length === 0 && withStatus(withAnnounced(all, announced), address.status).length === 0)
-    empty = announced ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
+  else if (listed.length === 0 && filtered(all).length === 0)
+    empty = announced || assignee ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
   return (
     <>
       <StatusFilters
@@ -447,7 +471,7 @@ function SessionsList() {
         statuses={STATUSES}
         labels={SESSION_STATUS_PLURALS}
         status={address.status}
-        count={(status) => withStatus(foundAnnounced, status).length}
+        count={(status) => withStatus(filtered(found, 'status'), status).length}
         onChange={address.setStatus}
       />
       <StatusFilters
@@ -456,8 +480,17 @@ function SessionsList() {
         statuses={ANNOUNCED_FILTERS}
         labels={ANNOUNCED_PLURALS}
         status={announced}
-        count={(announced) => withAnnounced(foundWithStatus, announced).length}
+        count={(announced) => withAnnounced(filtered(found, 'announced'), announced).length}
         onChange={setAnnounced}
+      />
+      <StatusFilters
+        label="Responsable"
+        all="toutes"
+        statuses={ASSIGNEE_FILTERS}
+        labels={ASSIGNEE_PLURALS}
+        status={assignee}
+        count={(assignee) => withAssignee(filtered(found, 'assignee'), assignee, you).length}
+        onChange={setAssignee}
       />
       <ErrorMessage error={changes.error} />
       {listed.length === 0 ? (
@@ -541,6 +574,10 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [error, setError] = useState<ReactNode>(null)
   // Why whether it's announced couldn't be changed.
   const [announcedError, setAnnouncedError] = useState<ReactNode>(null)
+  // Whether the admin is being made its assignee, and why that failed.
+  const [assigning, setAssigning] = useState(false)
+  const [assignError, setAssignError] = useState<ReactNode>(null)
+  const you = useLoggedInAdmin()
   // Why a set's status couldn't be changed, or why it couldn't be moved or deleted.
   const [setsError, setSetsError] = useState<ReactNode>(null)
   // The set that was just moved to another session, and that session, as the server answered, which the page says.
@@ -574,6 +611,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     showForm(form)
     setError(null)
     setAnnouncedError(null)
+    setAssignError(null)
     clearSetsMessages()
   }
   // What the page says above the sets, which changing one of them clears.
@@ -608,6 +646,16 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     setBusy(false)
     if (result.ok) setSession(result.session)
     else setAnnouncedError(failure("L'annonce n'a pas pu être changée", result, session.id))
+  }
+
+  // Makes the admin the session's assignee, which only changes that (see "Changes" in docs/design/server/README.md).
+  const assignYourself = async (you: { id: string }) => {
+    setAssigning(true)
+    setAssignError(null)
+    const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignee: you.id } })
+    setAssigning(false)
+    if (result.ok) setSession(result.session)
+    else setAssignError(failure("La session n'a pas pu vous être attribuée", result, session.id))
   }
 
   const changeSetStatus = async (set: StudioSet, status: SessionStatus) => {
@@ -749,6 +797,25 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dd>{sessionWhen(session)}</dd>
             <dt>Durée</dt>
             <dd>{formatDuration(session.durationMinutes)}</dd>
+            <dt>Responsable</dt>
+            <dd>
+              {session.assignee ? (
+                adminName(session.assignee, you?.id)
+              ) : (
+                <>
+                  {MISSING}
+                  {you && (
+                    <>
+                      {' '}
+                      <Button busy={assigning} onClick={() => assignYourself(you)}>
+                        m'attribuer
+                      </Button>
+                    </>
+                  )}
+                  <ErrorMessage error={assignError} />
+                </>
+              )}
+            </dd>
             <dt>Type</dt>
             <dd>{SESSION_TYPE_LABELS[session.type]}</dd>
             {session.takeover && (
@@ -1065,14 +1132,14 @@ const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
 type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
 
-type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'raEvents'> & {
+type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'admins' | 'raEvents'> & {
   takeoverId?: string | null
   fromApplication?: FromApplication
 }
 
-// The session form, with every collective to pick a takeover's from, and every application, loaded each time it opens,
-// so that they're current, and nothing until then, and every event read from RA, which it doesn't wait for. When the
-// collectives can't be loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one
+// The session form, with every collective to pick a takeover's from, every application, and every admin to pick its
+// assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read from
+// RA, which it doesn't wait for. When the collectives or the admins can't be loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one
 // of them, or from an application, under when its artist would like to play.
 function SessionFormWithChoices({
   takeoverId,
@@ -1083,9 +1150,10 @@ function SessionFormWithChoices({
 }: SessionFormWithChoicesProps) {
   const collectives = useApi('/api/admin/collectives')
   const applications = useApi('/api/admin/applications')
+  const admins = useApi('/api/admin/admins')
   // Asked for along with them, but not waited for.
   const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
-  if (collectives.kind === 'loading' || applications.kind === 'loading') return null
+  if (collectives.kind === 'loading' || applications.kind === 'loading' || admins.kind === 'loading') return null
   const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
   const artists = fromApplication?.artists
   const artistList = artists?.kind === 'loaded' ? artists.value.artists : null
@@ -1104,6 +1172,7 @@ function SessionFormWithChoices({
       {found === undefined && artists?.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
+      {admins.kind === 'error' && <AdminsFailure message={admins.message} />}
       <SessionForm
         {...props}
         initial={
@@ -1123,6 +1192,7 @@ function SessionFormWithChoices({
         sets={found?.artist ? [listedSetFromApplication(found.application, found.artist, performersGenres([found.artist], artistList!))] : sets}
         collectives={collectiveList}
         applications={applicationList}
+        admins={admins.kind === 'loaded' ? admins.value.admins : null}
         raEvents={raEvents}
       />
     </>

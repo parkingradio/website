@@ -46,26 +46,27 @@ type Options = {
 }
 
 export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds, reads, sessions, siteOrigin, environment }: Options) {
-  // Whether the request's `token` is an admin's, or else refuses it, before anything else is read. Its other query
-  // parameters are ignored.
-  async function authorized(request: FastifyRequest, reply: FastifyReply): Promise<boolean> {
+  // The id of the admin whose token the request's `token` is, or else null, once it's refused, before anything else is
+  // read. Its other query parameters are ignored.
+  async function authorized(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
     const { token } = request.query as Record<string, string | string[] | undefined>
-    if (typeof token === 'string' && (await store.isToken(token))) return true
-    await reply.code(403).send(NOT_AN_ADMINS_TOKEN)
-    return false
+    const adminId = typeof token === 'string' ? await store.adminOf(token) : null
+    if (adminId === null) await reply.code(403).send(NOT_AN_ADMINS_TOKEN)
+    return adminId
   }
 
   const sendCalendar = (reply: FastifyReply, body: string) => reply.type('text/calendar; charset=utf-8').send(body)
 
   app.get('/sessions.ics', { onSend: noStore }, async (request, reply) => {
-    if (!(await authorized(request, reply))) return reply
+    const adminId = await authorized(request, reply)
+    if (adminId === null) return reply
     const now = new Date()
     const rows = await store.sessions(yearBack(now))
-    return sendCalendar(reply, sessionsCalendar(rows, { siteOrigin, environment, now }))
+    return sendCalendar(reply, sessionsCalendar(rows, adminId, { siteOrigin, environment, now }))
   })
 
   app.get('/unavailabilities.ics', { onSend: noStore }, async (request, reply) => {
-    if (!(await authorized(request, reply))) return reply
+    if ((await authorized(request, reply)) === null) return reply
     // What was read from each `unavailabilities` feed is taken once, as GET /api/admin/calendar does, so that whether
     // it was read and what it gives are from the same read. Until a read of each one, with the link it has, has ended
     // since the server started, whether it failed or not, the calendar fails, so that calendar apps keep what they had
@@ -80,7 +81,7 @@ export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds,
   })
 
   app.get('/availability.ics', { onSend: noStore }, async (request, reply) => {
-    if (!(await authorized(request, reply))) return reply
+    if ((await authorized(request, reply)) === null) return reply
     // The available time from a year back to the end of the year ahead, and every feed with what was read from it, as
     // GET /api/admin/calendar works them out. Without a `holds` feed, there's none, whatever was read. Otherwise, until
     // a read of every feed, of either kind, with the link it has, has ended since the server started, the calendar

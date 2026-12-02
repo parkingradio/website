@@ -12,7 +12,7 @@ import { expectUsable, jsonBody, mockFetch, named, requestsTo, spaced } from '..
 beforeAll(() => import('./admin-pages'))
 
 // Logged in, and without collectives, unless a test says otherwise.
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' }, '/api/admin/collectives': { ok: true, collectives: [] } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/collectives': { ok: true, collectives: [] } }
 
 beforeEach(() => {
   // jsdom has neither, and the form uses both to show the photo picked.
@@ -119,6 +119,7 @@ function stubSession(sets: StudioSet[]): Session {
     description: '',
     effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
     hasFlyer: false,
+    assignee: null,
     sets,
     announced: false,
     announcedUpdatedBy: null,

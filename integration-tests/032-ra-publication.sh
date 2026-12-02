@@ -29,7 +29,7 @@ request --header "Cookie: ${cookie}" --form-string 'artist={"name":"Brume"}' "${
 expect_status 200
 brume="$(body_id)"
 request --header "Cookie: ${cookie}" --form-string \
-    "session={\"start\":\"2026-11-14T21:00-05:00\",\"durationMinutes\":240,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT BRUME\",\"raEvent\":null,\"description\":\"Une nuit.\",\"sets\":[{\"performers\":[{\"id\":\"${brume}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":null,\"application\":null}]}" \
+    "session={\"start\":\"2026-11-14T21:00-05:00\",\"durationMinutes\":240,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT BRUME\",\"raEvent\":null,\"description\":\"Une nuit.\",\"assignee\":null,\"sets\":[{\"performers\":[{\"id\":\"${brume}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":null,\"application\":null}]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"
@@ -99,7 +99,7 @@ echo "  a token sets its session's event on RA, from RA's pages, only while it h
 # Added by another admin, so that the change is the token's admin's.
 other_cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 request --header "Cookie: ${other_cookie}" --form-string \
-    'session={"start":"2026-11-21T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT CYAN","raEvent":null,"description":""}' \
+    'session={"start":"2026-11-21T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT CYAN","raEvent":null,"description":"","assignee":null}' \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 published="$(first_id)"

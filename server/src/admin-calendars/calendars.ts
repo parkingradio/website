@@ -32,15 +32,17 @@ export type CalendarOptions = {
 // A calendar's name, e.g. "Parking Radio (test) · sessions" in the test environment.
 const calendarName = (what: string, environment: string) => `${serverName(environment)} · ${what}`
 
-// The calendar of the sessions `rows`, which all have a start, in any order. Each one is the VEVENT of its event in
-// /calendar.ics, as if it were announced, with its own UID and URL.
-export function sessionsCalendar(rows: StoredSession[], { siteOrigin, environment, now }: CalendarOptions): string {
+// The calendar of the sessions `rows`, which all have a start, in any order, of the admin `adminId`. Each one is the
+// VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and shows the admin as busy
+// when they're assigned to it, unless it's cancelled.
+export function sessionsCalendar(rows: StoredSession[], adminId: string, { siteOrigin, environment, now }: CalendarOptions): string {
   const vevent = (row: StoredSession) =>
     eventVevent(event(row), {
       uid: `session-${row.id}@parking.radio`,
       url: `${siteOrigin}/admin/sessions/${row.id}`,
       now,
       marks: row.announced ? [] : [UNANNOUNCED],
+      busy: row.assigneeId === adminId && row.status !== 'cancelled',
     })
   return calendar({ name: calendarName('sessions', environment), refreshInterval: REFRESH_INTERVAL, components: rows.map(vevent) })
 }

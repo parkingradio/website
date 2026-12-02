@@ -75,7 +75,7 @@ async function setUp(): Promise<World> {
       youtubeVideo: `vid${s}${i}`.padEnd(11, 'x'),
       application: null,
     }))
-    const session = JSON.stringify({ start: `2026-10-0${s + 1}T21:00-04:00`, durationMinutes: 600, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', sets })
+    const session = JSON.stringify({ start: `2026-10-0${s + 1}T21:00-04:00`, durationMinutes: 600, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null, sets })
     const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session }), cookies: await sessionCookies() })
     const added = response.json().session as { id: string; sets: { id: string; soundcloudTrack: { url: string } }[] }
     await request('PUT', `/api/admin/sessions/${added.id}/announced`, { announced: true })

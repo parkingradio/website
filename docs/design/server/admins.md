@@ -8,6 +8,10 @@ Every admin can do everything: there are no roles. There's no admin to begin wit
 created with `tools/create-admin` (see [deployment.md](../../deployment.md#creating-admins)), which also gives an admin
 who forgot their password a link to choose a new one.
 
+Admins can be assigned sessions, which they're then responsible for running (see
+[Assignees, in Sessions](sessions.md#assignees)). Apps connected to the [MCP server](mcp.md) can only list the admins,
+e.g. to find the id of the one to assign: they can't invite or revoke them.
+
 ## Invites
 
 Admins invite others by email. The invite links to the client's `/accept-invite?token=<token>` page (see
@@ -49,6 +53,7 @@ sessions, when they're revoked or choose a new password, but not when they log o
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
+| `id` | string | The admin's id |
 | `email` | string | The admin's email, as it was invited |
 
 Sets the session cookie. Each client gets 10 attempts per 15 minutes, whatever they fail with. The server only sends the
@@ -83,6 +88,7 @@ which changes nothing: missing fields, a password that's too short, or an invali
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
+| `id` | string | The logged-in admin's id |
 | `email` | string | The logged-in admin's email |
 
 Tells whether there's a session, and whose.
@@ -120,6 +126,7 @@ An admin has:
 ## `DELETE /api/admin/admins/:id` (admin)
 
 Revokes the admin, and responds `{"ok": true}`: they can't log in anymore, their sessions, connections and tokens to
-publish on RA end (see [Publishing on RA](ra-publication.md)), and the links of their calendars stop working (see
-[Admins' calendars](admin-calendars.md)). For an admin who hasn't accepted their invite, this cancels it. Fails with 404
+publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working (see
+[Admins' calendars](admin-calendars.md)), and the sessions they're assigned to are left without an assignee (see
+[Assignees, in Sessions](sessions.md#assignees)). For an admin who hasn't accepted their invite, this cancels it. Fails with 404
 (no such admin) or 409 (the admin who asks).

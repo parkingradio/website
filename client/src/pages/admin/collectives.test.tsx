@@ -11,7 +11,7 @@ import { jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, requestsT
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
 
 beforeEach(() => {
   // jsdom has neither, and the form uses both to show the photo picked.
@@ -91,6 +91,7 @@ const TAKEOVER: Session = {
   description: '',
   effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
   hasFlyer: false,
+  assignee: null,
   sets: [],
   createdAt: '2026-10-01T16:00:00.000Z',
   createdBy: 'admin@example.com',
@@ -730,7 +731,7 @@ describe('A collective’s page', () => {
     renderAt('/admin/artistes/collectifs/collective-1')
     expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toHaveAttribute('href', '/admin/sessions/session-1')
     const table = screen.getByRole('table', { name: 'Sessions' })
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Heure', 'Nom', 'Artistes', 'Statut', 'Annonce'])
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Heure', 'Nom', 'Artistes', 'Responsable', 'Statut', 'Annonce'])
     expect(within(table).getAllByRole('row')[1]).toHaveClass('admin-status-done')
     expect(within(table).getAllByRole('cell')[2]).toHaveTextContent('ONDES TAKEOVER')
 

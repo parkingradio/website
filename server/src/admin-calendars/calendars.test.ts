@@ -11,6 +11,8 @@ import type { CalendarOptions, FeedWithRead } from './calendars.js'
 const SITE = 'https://parking.radio'
 const NOW = new Date('2026-11-19T15:30:00Z')
 const OPTIONS: CalendarOptions = { siteOrigin: SITE, environment: 'production', now: NOW }
+// The admin whose calendar of sessions it is.
+const ADMIN = 'admin-1'
 
 // The events of a calendar, as a parser reads them.
 function vevents(body: string) {
@@ -25,19 +27,19 @@ function vevents(body: string) {
 const calendarName = (body: string) => new ICAL.Component(ICAL.parse(body)).getFirstPropertyValue('x-wr-calname')
 
 // The one event of the calendar of a session with `fields`, as a parser reads it.
-const onlyEvent = (fields: Partial<StoredSession>) => vevents(sessionsCalendar([session(fields)], OPTIONS))[0]
+const onlyEvent = (fields: Partial<StoredSession>) => vevents(sessionsCalendar([session(fields)], ADMIN, OPTIONS))[0]
 
 describe('sessionsCalendar', () => {
   it('is named after the sessions, and the environment outside production, and asks to be read again every 15 minutes', () => {
-    const body = sessionsCalendar([], OPTIONS)
+    const body = sessionsCalendar([], ADMIN, OPTIONS)
     expect(body).toContain('\r\nNAME:Parking Radio · sessions\r\nX-WR-CALNAME:Parking Radio · sessions\r\n')
     expect(body).toContain('\r\nREFRESH-INTERVAL;VALUE=DURATION:PT15M\r\nX-PUBLISHED-TTL:PT15M\r\n')
     expect(vevents(body)).toEqual([])
-    expect(calendarName(sessionsCalendar([], { ...OPTIONS, environment: 'test' }))).toBe('Parking Radio (test) · sessions')
+    expect(calendarName(sessionsCalendar([], ADMIN, { ...OPTIONS, environment: 'test' }))).toBe('Parking Radio (test) · sessions')
   })
 
   it('has each session, with a UID of its own, its times in UTC, free rather than busy, and a link to its admin page', () => {
-    const body = sessionsCalendar([session({ description: 'Une soirée.', sets: [set(['Ana', 'Brume']), set(['Cyan'], 'cancelled')] })], OPTIONS)
+    const body = sessionsCalendar([session({ description: 'Une soirée.', sets: [set(['Ana', 'Brume']), set(['Cyan'], 'cancelled')] })], ADMIN, OPTIONS)
     expect(body).toContain(
       [
         'BEGIN:VEVENT',
@@ -53,6 +55,18 @@ describe('sessionsCalendar', () => {
         'END:VEVENT',
       ].join('\r\n'),
     )
+  })
+
+  it("shows the admin as busy during the sessions they're assigned to, unless they're cancelled, and free during the others", () => {
+    const transp = (fields: Partial<StoredSession>) => onlyEvent(fields).value('transp')
+    const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
+    expect(transp(assigned)).toBe('OPAQUE')
+    expect(transp({ ...assigned, status: 'done', announced: false })).toBe('OPAQUE')
+    expect(transp({ ...assigned, status: 'cancelled' })).toBe('TRANSPARENT')
+    expect(transp({ assigneeId: 'admin-2', assignee: { id: 'admin-2', email: 'admin-2@example.com' } })).toBe('TRANSPARENT')
+    expect(transp({})).toBe('TRANSPARENT')
+    // Its description doesn't say who's assigned.
+    expect(onlyEvent(assigned).value('description')).not.toMatch(/admin-1/)
   })
 
   it('marks a cancelled session, then one that is not announced, before its title', () => {

@@ -75,8 +75,9 @@ show (see `e2e/seed-data.ts`):
 npm run seed
 ```
 
-It goes through the server's API, as an admin of its own, `seed@example.com`, whom it creates with `create-admin`, and
-who is then listed among the admins. You still log in as your own admin. Seeding again only adds the artists and the
+It goes through the server's API, as an admin of its own, `seed@example.com`, whom it creates with `create-admin`, along
+with another one, `seed-colleague@example.com`, both of whom are then listed among the admins: some of the sessions are
+assigned to the one, some to the other, and some to none. You still log in as your own admin. Seeding again only adds the artists and the
 collectives that aren't there, by their email, or by their name for those without one, so to seed an artist or a
 collective again, delete them first. It only seeds the sessions while there are none, so to seed them again, delete them
 all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud" below), it

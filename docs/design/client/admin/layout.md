@@ -39,7 +39,8 @@ logged-in admin's email and a "se déconnecter" button:
 - [Configuration](configuration.md)
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
-red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
+red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». It only
+counts those conflicts, not the other things to settle (see [À régler, in Calendrier](calendrier.md#à-régler)). The number
 is read again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on
 Calendrier, it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it
 was, and there's none until it's been read once.
@@ -74,11 +75,11 @@ Tuesdays the 5th, but "mar 5 jan" only Tuesday, January 5th, and "jeu 5 mar" Thu
 "1er" or "01". Words are read from left to right, so "déc 26 janv 3" is the dates "déc 26" and "janv 3", and "3 déc 26"
 the date "3 déc", then the word "26".
 
-The search and the order are kept in the page's address, along with the status of applications or sessions, and whether
-sessions are announced, so that going back to a list from one of its entries with the browser's back button finds it as
+The search and the order are kept in the page's address, along with the status of applications or sessions, whether
+sessions are announced, and whether they're only the admin's, so that going back to a list from one of its entries with the browser's back button finds it as
 it was. The address's parameters are `search` (what's searched for), `sort` (the column the list is sorted by, as each
 page names it), `order` (`asc` or `desc`, which only counts along with `sort`), `status` (as the server names it, e.g.
-`accepted`, or `all` for every status) and `announced` (see [Sessions](sessions.md#the-list)). A value the page doesn't
+`accepted`, or `all` for every status), `announced` and `assignee` (see [Sessions](sessions.md#the-list)). A value the page doesn't
 know is ignored, as if the parameter weren't there.
 
 Without `status`, a list that has statuses shows its default view, which its page names; picking that status with its
@@ -199,7 +200,8 @@ server's message.
 
 ## Endpoints
 
-- `GET /api/admin/me`, to know whether there's a session, and the admin's email.
+- `GET /api/admin/me`, to know whether there's a session, and the admin's id and email, which the pages use to tell
+  what's assigned to them (see [Assignees](../../server/sessions.md#assignees)).
 - `POST /api/auth/login`, from the login form.
 - `POST /api/auth/logout`, from "se déconnecter".
 - `GET /api/admin/calendar/conflicts?approved=false`, for the badge on "calendrier": its `total`.

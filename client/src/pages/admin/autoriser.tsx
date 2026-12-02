@@ -37,7 +37,7 @@ type AuthorizationError = Partial<Schema<'AuthorizationError'>>
 
 export function Autoriser() {
   return (
-    <RequireSession notice="Connectez-vous pour autoriser l'application.">{(email) => <Consent email={email} />}</RequireSession>
+    <RequireSession notice="Connectez-vous pour autoriser l'application.">{({ email }) => <Consent email={email} />}</RequireSession>
   )
 }
 

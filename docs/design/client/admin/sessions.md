@@ -6,7 +6,9 @@ At `/admin/sessions`: the sessions at the studio and their sets: who played, whe
 [Status colors](layout.md#status-colors)). Whether a session is announced (see
 [Announced](../../server/sessions.md#announced)) is shown as "annoncée" or "non annoncée". A session's type is shown
 as "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre" (see
-[Types and names](../../server/sessions.md#types-and-names)).
+[Types and names](../../server/sessions.md#types-and-names)). A session's assignee (see
+[Assignees](../../server/sessions.md#assignees)) is its "Responsable", shown by their email, with "(vous)" next to the
+admin's own, as [Admins](admins.md) lists them.
 
 ## Names
 
@@ -56,7 +58,7 @@ Durations are entered in hours and minutes, as two numbers.
 The section lists the sessions, each with its day ("Date"), linking to its page, its times, in short ("Heure", see
 [Times](#times)), its title ("Nom"), its type ("Type"), which for a takeover links to its collective, its sets'
 performers ("Artistes"), set by set in their order, the sets separated by "·", each artist linking to their page, its
-status ("Statut"), as a dropdown, "planifiée", "jouée" or "annulée", that changes it as soon as another status is picked,
+assignee ("Responsable"), or "-" when it has none, its status ("Statut"), as a dropdown, "planifiée", "jouée" or "annulée", that changes it as soon as another status is picked,
 first asking to confirm as its page's buttons do (see [A session's page](#a-sessions-page)), and whether it's announced
 ("Annonce"), as a dropdown, "non annoncée" or "annoncée", that announces it or un-announces it as soon as the other value
 is picked, without confirming, except that un-announcing a session that has an event on RA first asks to confirm, saying
@@ -70,17 +72,19 @@ first, past ones included, then those without a date, the first added first. Wit
 without a date come first, the most recently added first, then the others, the latest first. Another group of buttons,
 "Annonce", shows only the sessions that are announced ("annoncées"), or those that aren't ("non annoncées"), or both
 ("toutes"), which it opens on, and which its address leaves out (`announced=true`, `announced=false`, or nothing).
+A third group, "Responsable", shows only the sessions the admin is assigned to ("moi"), or all of them ("toutes"), which
+it opens on, and which its address leaves out (`assignee=me`, or nothing).
 A session whose status, or whether it's announced, no longer matches what the buttons show leaves the list as soon as
 that's saved. With "toutes", it stays. Only the dropdown that changed is locked while it's saved. When a session's
 status, or whether it's announced, can't be changed, the list says why above it, naming the session (see
 [Names](#names)), and its row keeps its value.
 
 A field above the list searches the sessions (see [Searching lists](layout.md#searching-lists)) by their title, their
-type, their takeover's collective, their sets' performers, and their day, written out (e.g. "samedi 14 novembre 2026",
+type, their takeover's collective, their sets' performers, their assignee's email, and their day, written out (e.g. "samedi 14 novembre 2026",
 which "14 nov" finds), or "date à déterminer". Clicking "Date" (`date`, by start, sessions without a date being later
 than any other, then by when they were added), "Nom" (`name`, by title) or "Statut" (`status`: planifiée, jouée, then
 annulée) sorts the list by that column, and clicking it again sorts it the other way around. The buttons of each group
-count the sessions that the search, and the other group's buttons, find.
+count the sessions that the search, and the other groups' buttons, find.
 
 ## A session's page
 
@@ -103,6 +107,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "Quand": when it is, in full (see [Times](#times)), e.g. "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or
     "date à déterminer".
   - "Durée": how long it lasts.
+  - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the admin its assignee right
+    away, without confirming. Like saving its event on RA (see [Creating its event on RA](#creating-its-event-on-ra)),
+    that only changes the session's assignee. While it's saved, "m'attribuer" is greyed out (see
+    [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
+    Another assignee is picked in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -228,6 +237,10 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   While the session is announced, checking "date à déterminer" shows an error
   right away, which screen readers announce, « Une session annoncée a une date : retirez d'abord son annonce. », and the
   form can't be sent until it's un-checked.
+- "Responsable": the session's assignee, picked from the admins who have accepted their invite (see
+  [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the admin's own, or "Aucun
+  responsable", which a new session starts with. When the admins can't be loaded, the form says so: the session's
+  assignee stays, but another one can't be picked.
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the
@@ -435,6 +448,9 @@ its sets in the way is named without a link.
 - `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
   `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
   and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
+- `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the admin's id, which the admin pages have (see
+  [Admin](layout.md)).
+- `GET /api/admin/admins`, in the session form, to pick its assignee, each time it opens.
 - `GET /api/admin/collectives`, in the session form, to pick a takeover's collective and list its artists first in a new
   session's sets, and `GET /api/admin/artists`, in a set's form, to pick the performers and take their genres, each
   time the form opens.

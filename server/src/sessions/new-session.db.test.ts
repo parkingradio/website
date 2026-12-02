@@ -55,7 +55,7 @@ function set(fields: object) {
 }
 
 async function createSession(fields: object, sets: object[]) {
-  const session = { start: '2026-11-14T21:00-05:00', durationMinutes: 180, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', ...fields }
+  const session = { start: '2026-11-14T21:00-05:00', durationMinutes: 180, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null, ...fields }
   return sendForm('/api/admin/sessions', 'session', { ...session, sets })
 }
 

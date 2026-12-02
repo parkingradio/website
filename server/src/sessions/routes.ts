@@ -3,7 +3,7 @@ import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
-import { ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { AdminReference, ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
@@ -99,6 +99,7 @@ export const SessionBody = z
     announced: z.boolean().meta({ description: `Whether it is announced, ${WHAT_ANNOUNCING_DOES}` }),
     announcedUpdatedBy: z.string().nullable(),
     announcedUpdatedAt: Timestamp.nullable(),
+    assignee: AdminReference.nullable().meta({ description: "The admin who's responsible for running the session" }),
   })
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>
@@ -138,8 +139,8 @@ const SetChangesBody = changesTo(SET_FIELDS)
 // undefined, which leaves them as they are (see `changed` in sessions/store.ts).
 function sessionChanges(fields: SessionFields): SessionChanges
 function sessionChanges(fields: Partial<SessionFields>): Partial<SessionChanges>
-function sessionChanges({ start, durationMinutes, type, takeover, application, name, raEvent, description }: Partial<SessionFields>): Partial<SessionChanges> {
-  return { startAt: start, durationMinutes, type, takeoverId: takeover, applicationId: application, name, raEventId: raEvent, description }
+function sessionChanges({ start, durationMinutes, type, takeover, application, name, raEvent, description, assignee }: Partial<SessionFields>): Partial<SessionChanges> {
+  return { startAt: start, durationMinutes, type, takeoverId: takeover, applicationId: application, name, raEventId: raEvent, description, assigneeId: assignee }
 }
 
 // Reads the session's fields, as JSON from the "session" part, and the flyer from a request that adds a session, and
@@ -250,6 +251,7 @@ export function sessionBody(row: StoredSession): SessionBody {
     announced: row.announced,
     announcedUpdatedBy: row.announcedUpdatedBy,
     announcedUpdatedAt: row.announcedUpdatedAt?.toISOString() ?? null,
+    assignee: row.assignee,
   }
 }
 

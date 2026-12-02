@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
 import type { SessionStatus } from '../../../session-fields'
+import { MINE } from './model'
 import type { Thing, UnavailabilityName } from './model'
 
 // A session's title, linking to its page, and its status, unless it's planned, wherever the Calendrier page shows it.
@@ -50,7 +51,9 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
   )
 }
 
-// A thing's kind, "session" or "indisponible", in its color and with its shape, framed in red when it's in a conflict.
-export function ThingKind({ kind, conflict }: { kind: Thing['kind']; conflict: boolean }) {
-  return <span className={`calendar-kind calendar-${kind}${conflict ? ' calendar-conflict' : ''}`}>{THING_KIND_LABELS[kind]}</span>
+// A thing's kind, "session", "ma session" for the admin's own (`mine`), or "indisponible", in its color and with its
+// shape, framed in red when it's in a conflict.
+export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
+  const classes = ['calendar-kind', `calendar-${kind}`, mine && 'calendar-mine', conflict && 'calendar-conflict']
+  return <span className={classes.filter(Boolean).join(' ')}>{mine ? MINE : THING_KIND_LABELS[kind]}</span>
 }

@@ -27,8 +27,10 @@ export function storedSession(fields: Partial<StoredSession> = {}): StoredSessio
     announced: true,
     announcedUpdatedBy: null,
     announcedUpdatedAt: null,
+    assigneeId: null,
     takeover: null,
     application: null,
+    assignee: null,
     sets: [],
     ...fields,
   }

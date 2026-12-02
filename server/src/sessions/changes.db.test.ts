@@ -48,7 +48,7 @@ async function createCollective(name: string, members: object[]): Promise<string
 }
 
 async function createSession(fields: object): Promise<string> {
-  const session = { start: '2026-11-14T21:00-05:00', durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', ...fields }
+  const session = { start: '2026-11-14T21:00-05:00', durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null, ...fields }
   const response = await sendForm('/api/admin/sessions', 'session', session)
   expect(response.statusCode).toBe(200)
   return response.json().session.id
@@ -147,7 +147,7 @@ describe('PATCH /api/admin/sessions/:id', () => {
     expect((await request('PATCH', `/api/admin/sessions/${late}`, { durationMinutes: 61 })).json()).toEqual(ENDS_BY_3000)
     expect((await request('PATCH', `/api/admin/sessions/${late}`, { durationMinutes: 30 })).statusCode).toBe(200)
 
-    const fields = { start: '2999-12-31T18:00-05:00', durationMinutes: 61, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '' }
+    const fields = { start: '2999-12-31T18:00-05:00', durationMinutes: 61, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null }
     const post = await sendForm('/api/admin/sessions', 'session', fields)
     expect(post.statusCode).toBe(400)
     expect(post.json()).toEqual(ENDS_BY_3000)

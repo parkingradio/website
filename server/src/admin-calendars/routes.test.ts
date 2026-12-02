@@ -15,11 +15,13 @@ import type { AdminCalendarsStore } from './store.js'
 // a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)
+// The admin whose token it is.
+const ADMIN = 'admin-1'
 
 const store = {
   token: vi.fn<AdminCalendarsStore['token']>(async () => TOKEN),
   replace: vi.fn<AdminCalendarsStore['replace']>(async () => TOKEN),
-  isToken: vi.fn<AdminCalendarsStore['isToken']>(async (token) => token === TOKEN),
+  adminOf: vi.fn<AdminCalendarsStore['adminOf']>(async (token) => (token === TOKEN ? ADMIN : null)),
   sessions: vi.fn<AdminCalendarsStore['sessions']>(async () => []),
 }
 
@@ -145,6 +147,15 @@ describe('GET /sessions.ics', () => {
       await app.inject({ method: 'GET', url: `/sessions.ics?token=${TOKEN}` })
       expect(store.sessions, now).toHaveBeenCalledExactlyOnceWith(new Date(since))
     }
+  })
+
+  it("shows the admin whose token it is as busy during the sessions they're assigned to", async () => {
+    const app = await buildApp()
+    const assigned = (id: string, assigneeId: string) => storedSession({ id, assigneeId, assignee: { id: assigneeId, email: `${assigneeId}@example.com` } })
+    store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
+    const body = (await app.inject({ method: 'GET', url: `/sessions.ics?token=${TOKEN}` })).body
+    expect(body).toMatch(/UID:session-session-1@parking\.radio\r\n(.+\r\n)*?TRANSP:OPAQUE\r\n/)
+    expect(body).toMatch(/UID:session-session-2@parking\.radio\r\n(.+\r\n)*?TRANSP:TRANSPARENT\r\n/)
   })
 })
 

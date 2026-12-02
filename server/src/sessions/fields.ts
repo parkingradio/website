@@ -52,6 +52,8 @@ export const NO_SUCH_SESSION = 'No such session'
 export const NO_SUCH_ARTIST = 'No such artist'
 export const NO_SUCH_COLLECTIVE = 'No such collective'
 export const NO_SUCH_APPLICATION = 'No such application'
+export const NO_SUCH_ADMIN = 'No such admin'
+export const NOT_AN_ACTIVE_ADMIN = 'The assignee must be an admin who has accepted their invite'
 export const NOT_THE_SETS_APPLICATION = "A set's application is one of its performers'"
 export const NOT_THE_SESSIONS_APPLICATION = "A session's application is that of the collective whose takeover it is"
 
@@ -204,6 +206,11 @@ export const SESSION_FIELDS = {
   }),
   raEvent: orNone(raEventId, RA_EVENT, RA_EVENT_DESCRIPTION),
   description,
+  assignee: orNone(
+    lowerCase,
+    "The assignee must be an admin's id, or null",
+    "The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it",
+  ),
 }
 
 const NOT_A_SESSION = objectError('A session must be an object with its fields')

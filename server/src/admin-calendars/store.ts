@@ -17,8 +17,8 @@ export type AdminCalendarsStore = {
   token(adminId: string): Promise<string | null>
   // Replaces the admin's token, and returns the new one, or null when there's no such admin.
   replace(adminId: string): Promise<string | null>
-  // Whether `token` is an admin's.
-  isToken(token: string): Promise<boolean>
+  // The id of the admin whose token `token` is, or null when it's no admin's.
+  adminOf(token: string): Promise<string | null>
   // The sessions with a start that end after `since`, whatever their status, announced or not, in any order.
   sessions(since: Date): Promise<StoredSession[]>
 }
@@ -37,10 +37,10 @@ export function adminCalendarsStore(db: Queryable): AdminCalendarsStore {
 
     replace: (adminId) => setToken(adminId, randomToken()),
 
-    async isToken(token) {
-      if (!TOKEN_FORMAT.test(token)) return false
+    async adminOf(token) {
+      if (!TOKEN_FORMAT.test(token)) return null
       const [row] = await db.select({ id: users.id }).from(users).where(eq(users.icsSubscriptionToken, token))
-      return row !== undefined
+      return row?.id ?? null
     },
 
     sessions: (since) => sessionsWhere(db, endsAfter(since)),

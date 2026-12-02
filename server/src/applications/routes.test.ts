@@ -142,6 +142,8 @@ function storedSession(changes: Partial<StoredSession>): StoredSession {
     description: '',
     flyerKey: null,
     flyerType: null,
+    assigneeId: null,
+    assignee: null,
     sets: [],
     ...changes,
   }

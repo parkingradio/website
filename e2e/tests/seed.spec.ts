@@ -1,12 +1,12 @@
 import { SEED_ARTISTS, SEED_COLLECTIVES, SEED_SESSIONS } from '../seed-data.ts'
 import { day, seed } from '../seed.ts'
-import { test, expect, admin, adminMenu, logIn } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, logIn } from './fixtures.ts'
 
 // The seed that global-setup.ts ran, which every test relies on.
 
 test('the server is seeded, and seeding it again changes nothing', async ({ baseURL, oncePerServer }) => {
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
-  expect(await seed({ url: baseURL!, credentials: admin })).toEqual({
+  expect(await seed({ url: baseURL!, credentials: admin, colleague })).toEqual({
     seeded: [],
     skipped: [...SEED_ARTISTS, ...SEED_COLLECTIVES].map((seeded) => seeded.profile.name),
     sessions: 0,

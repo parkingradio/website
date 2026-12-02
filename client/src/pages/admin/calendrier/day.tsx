@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { formatDay, sessionPerformers } from '../describe'
-import { fullTimes, inSentence, isAvailable } from './model'
+import { useLoggedInAdmin } from '../logged-in'
+import { assigneeLine, fullTimes, inSentence, isAvailable, isMine } from './model'
 import type { CalendarDay, DayThing } from './model'
 import { SessionTitle, ThingKind, UnavailabilityLabel } from './things'
 
@@ -60,13 +61,16 @@ export function ChosenDay({ day, today, entries, onClose, children }: ChosenDayP
   )
 }
 
-// A thing on the chosen day: its kind, its times in full, what it is, whether it's a session outside protected time, and
-// its conflicts on that day, those that are approved with their reasons.
+// A thing on the chosen day: its kind, its times in full, what it is, another admin's session's assignee, whether it's a
+// session outside protected time or without an assignee, and its conflicts on that day, those that are approved with
+// their reasons.
 function ThingRow({ day, dayThing: { thing, conflicts, approved } }: { day: string; dayThing: DayThing }) {
+  const you = useLoggedInAdmin()?.id
   const performers = thing.kind === 'session' && sessionPerformers(thing)
+  const assignee = assigneeLine(thing, you)
   return (
     <li className={thing.kind === 'session' ? `calendar-row admin-status-${thing.status}` : 'calendar-row'}>
-      <ThingKind kind={thing.kind} conflict={conflicts.length > 0} />
+      <ThingKind kind={thing.kind} mine={isMine(thing, you)} conflict={conflicts.length > 0} />
       <span>{fullTimes(thing, day)}</span>
       <span>
         {thing.kind === 'session' ? (
@@ -77,7 +81,9 @@ function ThingRow({ day, dayThing: { thing, conflicts, approved } }: { day: stri
         ) : (
           <UnavailabilityLabel title={thing.title} calendar={thing.calendar} />
         )}
+        {assignee && <span className="calendar-assignee-line">{assignee}</span>}
         {thing.kind === 'session' && thing.unprotected && <span className="calendar-unprotected-line">hors plage protégée</span>}
+        {thing.kind === 'session' && thing.unassigned && <span className="calendar-unprotected-line">sans responsable</span>}
         {conflicts.map(({ other }, i) => (
           <span key={i} className="calendar-conflict-line">
             conflit avec {inSentence(other)}

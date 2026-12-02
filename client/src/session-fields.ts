@@ -32,6 +32,8 @@ export type Reference = Schema<'Reference'>
 export type RaEventLink = Schema<'SessionLink'>
 // The application a session or a set comes from, by its id and when it was received, as they give it.
 export type ApplicationLink = Schema<'ApplicationLink'>
+// An admin, by their id and email, as sessions name their assignee.
+export type AdminReference = Schema<'AdminReference'>
 // Who an application belongs to, by their id.
 type ApplicationOwner = Pick<Schema<'Application'>, 'id' | 'artistId' | 'collectiveId'>
 
@@ -167,7 +169,7 @@ function checkDaysAndTimes({ day, start, endDay, end }: SessionFormValues): Fiel
 // what's typed of them that can't be read (see `UNREADABLE` in pages/admin/fields.tsx), which isn't a day or a time, or
 // its duration when its date isn't known yet (`undated`), its type, or null until it's picked, its takeover's collective
 // as it's shown, which it keeps while another type is picked, but only a takeover sends, the application it comes from,
-// likewise, and the rest as it's typed.
+// likewise, its assignee, and the rest as it's typed.
 export type SessionFormValues = {
   undated: boolean
   // The day it starts, and the last one it had that was a day, which the day it ends keeps its distance from, even when
@@ -187,6 +189,7 @@ export type SessionFormValues = {
   name: string
   raEvent: RaEventLink | null
   description: string
+  assignee: AdminReference | null
 }
 
 export const EMPTY_SESSION_FORM: SessionFormValues = {
@@ -203,6 +206,7 @@ export const EMPTY_SESSION_FORM: SessionFormValues = {
   name: '',
   raEvent: null,
   description: '',
+  assignee: null,
 }
 
 // A session as the form shows it, to change it.
@@ -216,6 +220,7 @@ export function sessionFormValues(session: Session): SessionFormValues {
     name: session.name,
     raEvent: session.raEvent,
     description: session.description,
+    assignee: session.assignee,
   }
   if (session.start === null) return { ...values, undated: true }
   const startAt = new Date(session.start)
@@ -331,6 +336,7 @@ export function checkSession(
       name: name.value!,
       raEvent: form.raEvent?.id ?? null,
       description: description.value!,
+      assignee: form.assignee?.id ?? null,
     },
   }
 }

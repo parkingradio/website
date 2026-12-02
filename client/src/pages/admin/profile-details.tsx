@@ -39,6 +39,14 @@ export function ArtistsFailure({ message }: { message: string }) {
   )
 }
 
+export function AdminsFailure({ message }: { message: string }) {
+  return (
+    <p className="admin-error" role="alert">
+      Les admins n'ont pas pu être chargés&nbsp;: {message}
+    </p>
+  )
+}
+
 export function CollectivesFailure({ message }: { message: string }) {
   return (
     <p className="admin-error" role="alert">
