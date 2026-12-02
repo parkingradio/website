@@ -59,6 +59,9 @@ export const test = base.extend<Options>({
     const errors: Error[] = []
     page.on('pageerror', (error) => errors.push(error))
     await use(page)
+    // A route's handler can still be waiting on `route.fetch()` when the test ends, e.g. for a request the page makes
+    // after the test's last check: closing the context then fails it, which Playwright reports outside any test.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
     expect(errors, 'uncaught errors in the page').toEqual([])
   },
 })
