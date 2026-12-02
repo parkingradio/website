@@ -360,7 +360,7 @@ function LinkPicker({
         </p>
       )}
       <div className="admin-toolbar">
-        <Button unavailable={target ? null : words.pickFirst} disabled={busy} onClick={link}>
+        <Button unavailable={target ? null : words.pickFirst} busy={busy} onClick={link}>
           {words.button}
         </Button>
         <button type="button" onClick={onClose}>
@@ -444,7 +444,7 @@ export function MoveSet({
         </p>
       )}
       <div className="admin-toolbar">
-        <Button unavailable={unavailable} disabled={busy} onClick={move}>
+        <Button unavailable={unavailable} busy={busy} onClick={move}>
           déplacer
         </Button>
         <button type="button" onClick={onCancel}>

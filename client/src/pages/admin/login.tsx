@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { TURNSTILE_PENDING, useTurnstile } from '../../use-turnstile'
+import { Button } from './button'
 
 type Status = { kind: 'idle' | 'sending' } | { kind: 'error'; message: string }
 
@@ -70,9 +71,9 @@ export function Login({ onLogin, notice }: { onLogin: (email: string) => void; n
         </label>
         <div className="admin-login-send">
           {turnstile.widget}
-          <button type="submit" disabled={status.kind === 'sending'}>
+          <Button type="submit" busy={status.kind === 'sending'}>
             se connecter
-          </button>
+          </Button>
         </div>
       </form>
       {status.kind === 'error' && (

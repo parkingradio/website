@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectBusy, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { Recipients } from './recipients'
 
 // Nobody gets applications by email yet, as on a new server.
@@ -65,11 +65,11 @@ describe('Who applications are emailed to', () => {
     // Enter submits the form, which jsdom doesn't do by itself.
     fireEvent.submit(entry().closest('form')!)
     // Nothing can be added or removed while the recipients are being saved.
-    expect(screen.getByRole('button', { name: 'ajouter ce destinataire' })).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'ajouter ce destinataire' }))
 
     await waitFor(() => expect(shown()).toEqual(['equipe@example.com']))
     expect(requestsTo('PUT', URL).map(jsonBody)).toEqual([{ recipients: ['equipe@example.com'] }])
-    expect(screen.getByRole('button', { name: 'ajouter ce destinataire' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'ajouter ce destinataire' }))
     expect(entry()).toHaveFocus()
   })
 
@@ -94,7 +94,7 @@ describe('Who applications are emailed to', () => {
     render(<Recipients />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'retirer equipe@example.com' }))
-    expect(screen.getByRole('button', { name: 'retirer booking@example.com' })).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'retirer booking@example.com' }))
     await waitFor(() => expect(shown()).toEqual(['booking@example.com']))
     expect(requestsTo('PUT', URL).map(jsonBody)).toEqual([{ recipients: ['booking@example.com'] }])
     // Rather than being lost with the button that was clicked.

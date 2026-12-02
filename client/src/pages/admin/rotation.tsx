@@ -15,6 +15,7 @@ import { OrderedList } from './ordered-list'
 import { useSorting } from './use-sortable'
 import { sessionPath } from './session-errors'
 import { Performers } from './set-cells'
+import { Button } from './button'
 
 // The radio's rotation of sets, from its play head, and changing it (see docs/design/client/admin/rotation.md).
 
@@ -571,7 +572,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
             }}
             onChange={setSets}
             nextFocus={pickerId}
-            disabled={locked}
+            busy={locked}
             autoScroll
           />
         </PlayHead>
@@ -645,12 +646,12 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
       >
         <p id={confirmationId}>{consequence}</p>
         <div className="admin-toolbar">
-          <button ref={confirm} type="button" className="admin-primary" disabled={step === 'sending'} onClick={send}>
+          <Button ref={confirm} className="admin-primary" busy={step === 'sending'} onClick={send}>
             {step === 'sending' ? 'enregistrement…' : 'confirmer'}
-          </button>
-          <button type="button" disabled={step === 'sending'} onClick={() => setStep('editing')}>
+          </Button>
+          <Button busy={step === 'sending'} onClick={() => setStep('editing')}>
             revenir
-          </button>
+          </Button>
         </div>
       </dialog>
     </>

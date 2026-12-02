@@ -694,7 +694,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       {session.updatedBy && <p className="admin-meta">{byWhom('Modifiée', session.updatedBy, session.updatedAt)}</p>}
 
       <h2>Statut</h2>
-      <StatusButtons statuses={STATUSES} labels={SESSION_STATUS_LABELS} status={session.status} disabled={busy} onChange={changeStatus} />
+      <StatusButtons statuses={STATUSES} labels={SESSION_STATUS_LABELS} status={session.status} busy={busy} onChange={changeStatus} />
       {session.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', session.statusUpdatedBy, session.statusUpdatedAt)}</p>}
       <ErrorMessage error={error} />
       {/* Whether it's announced, under its status. */}
@@ -703,7 +703,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         statuses={ANNOUNCED_CHOICES}
         labels={ANNOUNCED_LABELS}
         status={announcedOf(session)}
-        disabled={busy}
+        busy={busy}
         unavailable={(announced) => (announced === 'true' ? cantAnnounce(session) : null)}
         onChange={changeAnnounced}
       />
@@ -841,9 +841,9 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
-      <button type="button" onClick={remove} disabled={busy}>
+      <Button onClick={remove} busy={busy}>
         supprimer la session
-      </button>
+      </Button>
     </>
   )
 }
@@ -985,9 +985,9 @@ function SetRow({
         <button type="button" aria-label={`modifier : ${setName(set)}`} onClick={onEdit}>
           modifier
         </button>{' '}
-        <button type="button" data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} disabled={busy} onClick={onDelete}>
+        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} busy={busy} onClick={onDelete}>
           ×
-        </button>
+        </Button>
       </td>
     </tr>
   )

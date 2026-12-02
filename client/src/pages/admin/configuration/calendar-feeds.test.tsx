@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { jsonBody, mockFetch, requestsTo, spaced } from '../../../test-utils'
+import { expectBusy, expectUsable, jsonBody, mockFetch, requestsTo, spaced } from '../../../test-utils'
 import { CalendarFeeds } from './calendar-feeds'
 
 const URL = '/api/admin/calendar/feeds'
@@ -142,7 +142,7 @@ describe('The calendar feeds', () => {
     expect(addButton()).toBeEnabled()
     fireEvent.click(addButton())
     // The server reads the link first, which takes a while.
-    expect(addButton()).toBeDisabled()
+    expectBusy(addButton())
     expect(screen.getByText('Lecture du calendrier…')).toBeInTheDocument()
 
     await waitFor(() => expect(feeds()).toHaveLength(2))
@@ -189,7 +189,7 @@ describe('The calendar feeds', () => {
     )
     expect(feeds()).toHaveLength(1)
     expect(nameField()).toHaveValue('Nouveau')
-    expect(addButton()).toBeEnabled()
+    expectUsable(addButton())
   })
 
   it('changes a feed in a row across the table, with its link and who added it, then shows it as it is then', async () => {

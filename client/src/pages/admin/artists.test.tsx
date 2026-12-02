@@ -6,7 +6,7 @@ import App from '../../app'
 import type { Artist, Profile } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { jsonBody, mockFetch, named, requestsTo, spaced } from '../../test-utils'
+import { expectUsable, jsonBody, mockFetch, named, requestsTo, spaced } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -868,7 +868,7 @@ describe('An artist’s page', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent("L'artiste n'a pas pu être enregistré : Another artist has this email address"),
     )
-    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
     expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument()

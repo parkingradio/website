@@ -71,7 +71,8 @@
   color: #1c1c1c;
 }
 
-/* And the status it has stays black even when it can't be picked again, e.g. an application's that its sets give it. */
+/* And the status it has stays black even when it can't be picked again, e.g. an application's that its sets give it, or
+   while a change is saved. */
 .admin .admin-status-buttons button[aria-disabled='true'][aria-pressed='true'] {
   opacity: 1;
 }

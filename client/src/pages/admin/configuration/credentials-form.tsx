@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { Button } from '../button'
 
 // A form that replaces the credentials the server reads a service with, e.g. the SoundCloud app's, in the configuration
 // section: one that's shown, e.g. a client ID, filled in with the one that's saved, and a secret, which is never sent back,
@@ -111,17 +112,17 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
           />
         </label>
         <div className="admin-row">
-          <button type="button" onClick={verify} disabled={busy || !complete || isVerified}>
+          <Button onClick={verify} busy={busy} disabled={!complete || isVerified}>
             vérifier
-          </button>
+          </Button>
           {isVerified && (
             <span className="admin-saved" role="status" aria-label={`Identifiants acceptés par ${service}`}>
               ✓
             </span>
           )}
-          <button type="submit" disabled={busy || !isVerified}>
+          <Button type="submit" busy={busy} disabled={!isVerified}>
             enregistrer
-          </button>
+          </Button>
           {outcome?.ok === true && (
             <span className="admin-saved" role="status" aria-label="Identifiants enregistrés">
               ✓

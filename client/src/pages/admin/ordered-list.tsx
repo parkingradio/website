@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { DragHandle, SortableList } from './sortable'
 import { arrayMove, useSortableItem } from './use-sortable'
+import { Button } from './button'
 
 // Picks in order, e.g. a collective's artists or a set's performers, one per line, each of which can be dragged to
 // another place by its handle (see sortable.tsx), or removed.
@@ -25,13 +26,13 @@ type OrderedListProps<T> = {
   onChange: (items: T[]) => void
   // The id of what gets the focus once the last item is removed, e.g. the field that adds one.
   nextFocus: string
-  // While the list can't be changed, e.g. while it's sent.
-  disabled?: boolean
+  // While the list can't be changed for a moment, e.g. while it's sent.
+  busy?: boolean
   // For a list that can be longer than the screen (see `SortableList`).
   autoScroll?: boolean
 }
 
-export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, before, onChange, nextFocus, disabled = false, autoScroll }: OrderedListProps<T>) {
+export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, before, onChange, nextFocus, busy = false, autoScroll }: OrderedListProps<T>) {
   const list = useRef<HTMLOListElement>(null)
   // What gets the focus once an item is removed, since its × is gone: the next item's ×, by its key, or else `nextFocus`.
   const focusNext = useRef<{ key: string } | 'next' | null>(null)
@@ -59,7 +60,7 @@ export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, 
     <SortableList
       ids={keys}
       nameOf={(index) => name(items[index])}
-      disabled={disabled}
+      disabled={busy}
       autoScroll={autoScroll}
       onMove={(from, to) => onChange(arrayMove(items, from, to))}
     >
@@ -79,7 +80,7 @@ export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, 
                 name={name(item)}
                 text={text?.(item)}
                 lead={lead?.(item, index)}
-                disabled={disabled}
+                busy={busy}
                 onRemove={() => remove(index)}
               />
             </Fragment>
@@ -97,12 +98,12 @@ type OrderedItemProps = {
   name: string
   text: ReactNode
   lead: ReactNode
-  disabled: boolean
+  busy: boolean
   onRemove: () => void
 }
 
 // The item, in its box, which is what's dragged and measured, without what's shown before it.
-function OrderedItem({ id, number, label, name, text, lead, disabled, onRemove }: OrderedItemProps) {
+function OrderedItem({ id, number, label, name, text, lead, busy, onRemove }: OrderedItemProps) {
   const { ref, style, dragging, handle } = useSortableItem(id)
   return (
     <li ref={ref} style={style} data-item={id} data-dragging={dragging || undefined}>
@@ -111,9 +112,9 @@ function OrderedItem({ id, number, label, name, text, lead, disabled, onRemove }
         <b>{number}</b>
         {lead}
         {text ? <div className="admin-ordered-text">{text}</div> : label}
-        <button type="button" data-action="remove" aria-label={`retirer ${name}`} disabled={disabled} onClick={onRemove}>
+        <Button data-action="remove" aria-label={`retirer ${name}`} busy={busy} onClick={onRemove}>
           ×
-        </button>
+        </Button>
       </div>
     </li>
   )

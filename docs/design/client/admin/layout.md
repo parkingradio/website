@@ -153,9 +153,11 @@ greyed out, and its tooltip says why (see [Tooltips](#tooltips)), rather than th
 sentence. It keeps the keyboard's focus, so that its tooltip can be read, and screen readers announce it as unavailable.
 Clicking it does nothing. A control that can't be used for a moment, e.g. while a change is saved, is only greyed out,
 without a tooltip, and so is one whose reason what's next to it already says, e.g. « suivante » on the last entry of a
-list, next to that entry's place in it (see [Going through a list](#going-through-a-list)). An option that a rule keeps
-from being picked in a list of options, e.g. a rejected application in a planned set's form, is listed greyed out, and
-screen readers announce it as unavailable.
+list, next to that entry's place in it (see [Going through a list](#going-through-a-list)). A button that can't be used
+for a moment, e.g. « enregistrer » once it's pressed, keeps the keyboard's focus, as one that a rule keeps from being
+used does, so that the keyboard's place isn't lost, and screen readers announce it as unavailable. Pressing it does
+nothing, nor does Enter in the form it sends. An option that a rule keeps from being picked in a list of options, e.g. a
+rejected application in a planned set's form, is listed greyed out, and screen readers announce it as unavailable.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.
@@ -179,7 +181,7 @@ keyboard, and announce, in French, when the item is picked up, each place it's m
 it's put back, with its place, e.g. « Aurore est maintenant en position 2 sur 3. ».
 
 While a list can't be changed for a moment, e.g. while it's sent, or while a move is saved, its handles are greyed out
-(see [Controls that can't be used](#controls-that-cant-be-used)), but keep the focus.
+(see [Controls that can't be used](#controls-that-cant-be-used)).
 
 ## Forms
 

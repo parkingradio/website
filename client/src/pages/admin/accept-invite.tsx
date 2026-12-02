@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
+import { Button } from './button'
 
 type Status = { kind: 'idle' | 'sending' } | { kind: 'error'; message: string }
 
@@ -80,9 +81,9 @@ export function AcceptInvite() {
             required
           />
         </label>
-        <button type="submit" disabled={status.kind === 'sending'}>
+        <Button type="submit" busy={status.kind === 'sending'}>
           enregistrer le mot de passe
-        </button>
+        </Button>
       </form>
       {status.kind === 'error' && (
         <p className="admin-error" role="alert">

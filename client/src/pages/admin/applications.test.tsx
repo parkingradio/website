@@ -7,7 +7,7 @@ import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { clearUnreadable, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
+import { clearUnreadable, expectUsable, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -992,7 +992,7 @@ describe('An application’s page', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les notes n'ont pas pu être enregistrées : No such application"))
     expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('À rappeler.')
-    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
   })
 
   it('saves the notes while a status is saved, and keeps both once both are', async () => {
@@ -1403,7 +1403,7 @@ describe('An application’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("La candidature n'a pas pu être enregistrée : No such application"))
-    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
   })
 
   it('deletes the application once confirmed, and goes back to the list', async () => {

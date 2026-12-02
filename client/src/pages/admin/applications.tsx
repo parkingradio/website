@@ -42,6 +42,7 @@ import { useFocusBack } from './use-form-opened-by'
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
+import { Button } from './button'
 
 // The applications section: every application, each one's page, where its status is changed and it's changed or
 // deleted, and creating one by hand, e.g. to bring in one that came through the original Google Form.
@@ -556,7 +557,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         statuses={APPLICATION_STATUSES}
         labels={STATUS_LABELS}
         status={application.status}
-        disabled={busy}
+        busy={busy}
         unavailable={(status) => unpickable(application, status)}
         onChange={(status) => isDecision(status) && decide(status)}
       />
@@ -622,9 +623,9 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         {application.sets.length > 0 && ' Les sets associés restent.'}
         {application.sessions.length > 0 && ' Les sessions associées restent.'}
       </p>
-      <button type="button" onClick={remove} disabled={busy}>
+      <Button onClick={remove} busy={busy}>
         supprimer la candidature
-      </button>
+      </Button>
     </>
   )
 }

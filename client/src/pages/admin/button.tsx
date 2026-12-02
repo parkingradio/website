@@ -1,5 +1,5 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ButtonHTMLAttributes, MouseEvent, PointerEvent } from 'react'
+import { Fragment, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, PointerEvent, Ref } from 'react'
 
 // A button of the admin pages, which can have a tooltip, `tip`, a sentence per line, or be greyed out, `unavailable`
 // saying why in its tooltip, or `busy`, for a moment, without one (see "Tooltips" and "Controls that can't be used" in
@@ -14,11 +14,14 @@ export function Button({
   type = 'button',
   disabled,
   onClick,
+  ref,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  // The <button> itself, e.g. to focus it.
+  ref?: Ref<HTMLButtonElement>
   tip?: string | readonly string[]
-  // Why the button can't be used, or null when it can. It then ignores `disabled`, e.g. while a change is saved, so
-  // that it keeps the focus and its tooltip.
+  // Why the button can't be used, or null when it can. It then ignores `disabled`, so that it keeps the focus and its
+  // tooltip.
   unavailable?: string | null
   // Whether it can't be used for a moment, e.g. while a change is saved. It then ignores `disabled` too.
   busy?: boolean
@@ -29,6 +32,7 @@ export function Button({
   const anchor = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const tooltip = useRef<HTMLSpanElement>(null)
+  useImperativeHandle(ref, () => button.current!, [])
   // Why the tooltip shows: the button is hovered with a mouse, has the keyboard's focus, or was tapped.
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
