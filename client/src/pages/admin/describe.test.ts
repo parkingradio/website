@@ -182,7 +182,9 @@ describe('names and times of sessions and sets', () => {
 
   it("are a session's duration while its date isn't known, and a set's duration, which sets have rather than times", () => {
     expect(sessionDay(session)).toBe('date à déterminer')
-    expect(spaced(sessionHours(session))).toBe('2 h 30')
+    // Which ends in "min", since it's shown among other sessions' times.
+    expect(spaced(sessionHours(session))).toBe('2 h 30 min')
+    expect(spaced(sessionHours({ ...session, durationMinutes: 240 }))).toBe('4 h 00 min')
     expect(sessionWhen(session)).toBe('date à déterminer')
     expect(spaced(setDuration({ durationMinutes: 45 }))).toBe('45 min')
     expect(spaced(setDuration({ durationMinutes: 90 }))).toBe('1 h 30')

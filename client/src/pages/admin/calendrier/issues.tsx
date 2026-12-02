@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { quebecDayAndTime } from '../../../quebec-time'
-import { conflictCount, formatDuration, sessionPerformers } from '../describe'
+import { conflictCount, formatMinutes, sessionPerformers } from '../describe'
 import { useCheckedForm } from '../checked-form'
 import { FormActions, Labeled } from '../fields'
 import { sessionPath } from '../session-errors'
@@ -201,7 +201,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
                     <LineText when="à déterminer">
                       <strong>{session.title}</strong>
                       <SessionStatus status={session.status} /> ·{' '}
-                      {[sessionPerformers(session), formatDuration(session.durationMinutes)].filter(Boolean).join(', ')}
+                      {[sessionPerformers(session), formatMinutes(session.durationMinutes)].filter(Boolean).join(', ')}
                     </LineText>
                   </Link>
                 </li>

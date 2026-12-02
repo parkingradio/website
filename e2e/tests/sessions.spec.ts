@@ -45,7 +45,7 @@ test('the seeded sessions are listed, searched and filtered, and on the pages of
   await search.fill('ondine')
   const undated = rowsOf(page, 'LES SŒURS ONDES TAKEOVER')
   await expect(undated).toContainText('date à déterminer')
-  await expect(undated).toContainText('3 h')
+  await expect(undated).toContainText('3 h 00 min')
   // Which can't be announced, which its greyed-out dropdown says.
   const undatedAnnounced = undated.getByRole('combobox', { name: /^Annonce : / })
   await expect(undatedAnnounced).toHaveText('non annoncée')

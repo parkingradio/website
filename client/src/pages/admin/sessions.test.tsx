@@ -320,7 +320,7 @@ describe('The list of sessions', () => {
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
     expect(rows()).toEqual([
-      ['date à déterminer', '3 h', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', 'planifiée', 'non annoncée'],
+      ['date à déterminer', '3 h 00 min', 'GUEST MIXES', 'Guest mixes', 'Brume · Cyan', 'planifiée', 'non annoncée'],
       ['sam. 14 nov. 2026', '21 h – 1 h', 'ONDES TAKEOVER', 'Takeover', 'Aurore, Brume · Cyan', 'planifiée', 'non annoncée'],
       ['ven. 2 oct. 2026', '20 h – 21 h', 'SOIRÉE', 'Autre', 'Brume', 'jouée', 'annoncée'],
       ['lun. 31 août 2026', '20 h – 21 h', 'LIVE PERFORMANCE', 'Live performance', '', 'annulée', 'non annoncée'],
@@ -3018,7 +3018,7 @@ describe('Moving a set to another session', () => {
     fireEvent.click(picker())
     expect(options()).toEqual([
       'SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h',
-      'GUEST MIXES, date à déterminer3 h',
+      'GUEST MIXES, date à déterminer3 h 00 min',
       'SOIRÉE, ven. 2 oct. 202620 h – 21 h · jouée',
       'LIVE PERFORMANCE, lun. 31 août 202620 h – 21 h · annulée',
     ])

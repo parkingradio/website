@@ -19,9 +19,9 @@ Dates and times are in Québec time, whatever the browser's time zone, since tha
   shown next to times of day, without words saying which is which, always ends in "min", e.g. "56 min", "1 h 05 min" or
   "2 h 00 min", so that it can't be read as a time.
 
-A time or a duration never breaks across lines. How the pages write ranges of times, and times with their days, e.g.
-"21 h – 1 h", "dès 18 h" or "18 h – dim. 15 nov., 2 h", is up to them (see e.g.
-[Times, in Sessions](admin/sessions.md#times)).
+A time or a duration never breaks across lines, and the "–" or "→" of a range stays with what comes before it, e.g.
+"15 h →" in "15 h → mar. 24". How the pages write ranges of times, and times with their days, e.g. "21 h – 1 h",
+"dès 18 h" or "18 h – dim. 15 nov., 2 h", is up to them (see e.g. [Times, in Sessions](admin/sessions.md#times)).
 
 ## Navigation bar
 

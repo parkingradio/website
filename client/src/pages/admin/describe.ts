@@ -237,8 +237,9 @@ export function collectiveEntry(collective: Collective, artists: Map<string, Art
 // Instants, in Québec time, like everything the admin pages show (see docs/design/client/admin/layout.md).
 export const dateFormat = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeZone: QUEBEC_TIME_ZONE })
 // A space that lines never break at, as French typography has it between a number and its unit, e.g. "21 h", and within
-// a short day, e.g. "mer. 7 oct.", so that lines only break between times and days, and before "–" or "→", which stay
-// with what comes before them (see "Admin" in docs/design/client/admin/layout.md).
+// a short day, e.g. "mer. 7 oct.", so that lines only break between times and days, and after "–" or "→", which stay
+// with what comes before them (see "Dates, times and durations" in docs/design/client/architecture.md, and "Admin" in
+// docs/design/client/admin/layout.md for short days).
 const NBSP = '\u00a0'
 
 // `format`'s `format`, with non-breaking spaces (see `NBSP`).
@@ -357,7 +358,7 @@ export function formatDuration(minutes: number): string {
 }
 
 // E.g. "45 min", "1 h 05 min" or "2 h 00 min": a duration that always ends in "min", so that it isn't read as a time of
-// day next to one, as on Rotation radio (see docs/design/client/admin/rotation.md).
+// day next to one (see "Dates, times and durations" in docs/design/client/architecture.md).
 export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   return `${hours > 0 ? `${hours}${NBSP}h${NBSP}${String(minutes % 60).padStart(2, '0')}` : minutes}${NBSP}min`
@@ -409,9 +410,10 @@ export function shortTimes({ start, end }: { start: string; end: string }): stri
   return fromTo(formatTime(times.from.time), `${endDay}${formatTime(times.to.time)}`)
 }
 
-// A session's times in short (see `shortTimes`), or how long a session without a date lasts, e.g. "4 h".
+// A session's times in short (see `shortTimes`), or how long a session without a date lasts, e.g. "4 h 00 min", since it's
+// shown among other sessions' times.
 export function sessionHours({ start, end, durationMinutes }: SessionTimes): string {
-  return start === null || end === null ? formatDuration(durationMinutes) : shortTimes({ start, end })
+  return start === null || end === null ? formatMinutes(durationMinutes) : shortTimes({ start, end })
 }
 
 // E.g. "samedi 14 novembre 2026, de 21 h à 23 h", "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or "du vendredi
