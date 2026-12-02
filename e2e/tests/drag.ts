@@ -1,9 +1,11 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { annotateOnce, engineOf } from './fixtures.ts'
 
 // Dragging the items of the admin pages' lists by their handles (see "Reordering" in
 // docs/design/client/admin/layout.md), and the floating picture by its bar, with the mouse, or with a finger on touch
-// screens.
+// screens, in Chromium. Playwright can only tap in other browsers, where touch screens drag with the mouse instead (see
+// `withFinger`).
 
 type Point = { x: number; y: number }
 
@@ -82,8 +84,10 @@ export async function dragBy(page: Page, from: Point, by: Point, { touch }: { to
   await dragWith(mouse(page))
 }
 
-// Moves a finger from `from` to `to`, e.g. to scroll the page, and waits for the page to stop scrolling.
+// Moves a finger from `from` to `to`, e.g. to scroll the page, and waits for the page to stop scrolling. Only where a
+// finger can move (see `canMoveFinger`), since the mouse doesn't scroll the page.
 export async function swipe(page: Page, from: Point, to: Point) {
+  if (!canMoveFinger(page)) throw new Error("Playwright can't move a finger in this browser, to swipe")
   await withFinger(page, async (finger) => {
     await finger.down(from)
     for (let i = 1; i <= 10; i++) await finger.move({ x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 })
@@ -105,9 +109,17 @@ function mouse(page: Page): Pointer {
   }
 }
 
-// Puts a finger on the page for `use`. Playwright can only tap, but Chrome's DevTools protocol can move a finger, and
-// both projects run Chromium (see playwright.config.ts).
+// Whether a finger can move on the page. Playwright can only tap, but Chrome's DevTools protocol can move a finger, in
+// Chromium.
+export const canMoveFinger = (page: Page) => engineOf(page) === 'chromium'
+
+// Puts a finger on the page for `use`, or where one can't move (see `canMoveFinger`), the mouse, which the test's report
+// says.
 async function withFinger(page: Page, use: (finger: Pointer) => Promise<void>) {
+  if (!canMoveFinger(page)) {
+    annotateOnce({ type: 'mouse', description: "Dragged with the mouse rather than a finger, which Playwright can't move in this browser" })
+    return use(mouse(page))
+  }
   const cdp = await page.context().newCDPSession(page)
   const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: Point) => {
     await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] })

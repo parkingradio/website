@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { stripVTControlCharacters } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test'
 import type { components } from '../../client/src/api/schema.d.ts'
@@ -9,15 +10,16 @@ import { TURNSTILE_TOKEN } from '../seed.ts'
 // What every test is written with: Playwright's `test`, where the browser only reaches the server under test, under an
 // address of its own, and where a page that throws fails the test.
 //
-// Tests run side by side against the same server, seeded with the data of seed-data.ts (see global-setup.ts), so they
-// mustn't change what other tests see. A test that writes creates entities of its own, named uniquely, and never
-// changes or deletes seeded ones. No test assumes that the seeded entities are all there is, either. The radio's rotation
-// of sets is the exception: there's only one, which the tests of rotation.spec.ts change, then put back. The set on air,
-// which the player shows on every page, can therefore change at any time, besides moving along with time: no other test
-// depends on which set it is. The YouTube credentials and the lives of the stand-in for YouTube are the other exception:
-// a live is on the radio, so every page would show one, and only the tests of stand-in-lives.spec.ts start them, once
-// every other test has run (see playwright.config.ts). A test that needs a live fakes it for its own page instead (see
-// `withLive`).
+// Tests run side by side against the same server, the one of their engine (see playwright.config.ts), seeded with the data
+// of seed-data.ts (see global-setup.ts), so they mustn't change what other tests see. A test that writes creates entities of
+// its own, named uniquely, and never changes or deletes seeded ones. No test assumes that the seeded entities are all there
+// is, either. The radio's rotation of sets is the exception: there's only one on each server, which the tests of
+// rotation.spec.ts change, then put back, in the engine's project that runs once per server (see `oncePerServer`). The set
+// on air, which the player shows on every page, can therefore change at any time, besides moving along with time: no
+// other test depends on which set it is. The YouTube credentials and the lives of the stand-in for YouTube are the other
+// exception: a live is on the radio, so every page would show one, and only the tests of stand-in-lives.spec.ts start
+// them, once every other test of their engine has run (see playwright.config.ts). A test that needs a live fakes it for
+// its own page instead (see `withLive`).
 //
 // In particular, feature flags apply to every visitor at once: tests assume they're all off, as they are until an admin
 // turns one on. A test that needs a flag on fakes it for its own page instead, with the configuration the server gives
@@ -27,6 +29,11 @@ import { TURNSTILE_TOKEN } from '../seed.ts'
 export type Options = {
   // Whether the navigation links are in a drawer, as they are on narrow screens, e.g. phones.
   hasDrawer: boolean
+  // Whether this is the project, one per engine, that runs the tests that need to run only once per server: those that
+  // check what doesn't depend on the screen, e.g. the seed, and those that change what the engine's other projects read
+  // meanwhile on the server they share, e.g. the radio's rotation. It's about shared data, while what depends on the
+  // screen goes by e.g. `isMobile`.
+  oncePerServer: boolean
 }
 
 // How many tests this worker has run, which gives each one an address of its own (see `clientAddress`).
@@ -34,6 +41,7 @@ let testsInWorker = 0
 
 export const test = base.extend<Options>({
   hasDrawer: [false, { option: true }],
+  oncePerServer: [false, { option: true }],
 
   context: async ({ context, baseURL }, use, testInfo) => {
     // Requests for anything else, e.g. the widgets the home page embeds or the assets' domain, fail right away. The
@@ -55,9 +63,17 @@ export const test = base.extend<Options>({
     await use(context)
   },
 
-  page: async ({ page }, use) => {
+  page: async ({ page, browserName }, use) => {
     const errors: Error[] = []
-    page.on('pageerror', (error) => errors.push(error))
+    page.on('pageerror', (error) => {
+      // Playwright reports every error WebKit logs from scripts as one of the page's, including that a fetch failed, which
+      // WebKit logs even when the page handles it, e.g. when the fetch is cancelled by going to another page. That the
+      // page left the failure unhandled is an error of its own, "Unhandled Promise Rejection: …", which still counts. What
+      // WebKit logs, "Fetch API cannot load <url> due to access control checks.", is split at its first colon, the URL's.
+      const fetchFailed = error.name.startsWith('Fetch API cannot load ') && error.message.endsWith(' due to access control checks.')
+      if (browserName === 'webkit' && fetchFailed) return
+      errors.push(error)
+    })
     await use(page)
     // A route's handler can still be waiting on `route.fetch()` when the test ends, e.g. for a request the page makes
     // after the test's last check: closing the context then fails it, which Playwright reports outside any test.
@@ -67,6 +83,43 @@ export const test = base.extend<Options>({
 })
 
 export { expect, admin }
+
+// Adds `annotation` to the test's report, unless it's there already.
+export function annotateOnce(annotation: { type: string; description: string }) {
+  const { annotations } = test.info()
+  if (!annotations.some(({ type, description }) => type === annotation.type && description === annotation.description)) annotations.push(annotation)
+}
+
+// The engine of the page's browser, e.g. "webkit".
+export const engineOf = (page: Page) => page.context().browser()!.browserType().name()
+
+// Has the test's report link to the site's issue `issue`.
+const linkIssue = (issue: number) => annotateOnce({ type: 'issue', description: `https://github.com/parkingradio/website/issues/${issue}` })
+
+// Expects the test to fail in WebKit, because of the site's issue `issue`, which its report links to. Once the issue is
+// fixed, the test passes in WebKit, which fails it, so that the fix removes the marker.
+export function failsInWebKit(page: Page, issue: number, why: string) {
+  if (engineOf(page) !== 'webkit') return
+  linkIssue(issue)
+  test.fail(true, `#${issue}: ${why}`)
+}
+
+// Runs `check`, an assertion about a time of day that the page shows, which is expected to fail in WebKit, whose `Intl`
+// formats times as « 20:23 » rather than « 20 h 23 » (#353), and to pass elsewhere. Only a failure that shows a time
+// formatted that way is #353's. Once #353 is fixed, the check passes in WebKit too, which fails the test, so that the fix
+// removes the marker.
+export async function failsInWebKit353(page: Page, check: () => unknown) {
+  if (engineOf(page) !== 'webkit') return check()
+  linkIssue(353)
+  try {
+    await check()
+  } catch (error) {
+    // Without its colors, which can come between a time's digits.
+    if (/\d:\d\d/.test(stripVTControlCharacters(String(error)))) return
+    throw error
+  }
+  throw new Error('This check of a time passes in WebKit: if #353 is fixed, remove its failsInWebKit353 marker')
+}
 
 // Stands in for Turnstile's script, which the browser can't load from Cloudflare in these tests: each widget vouches for
 // the visitor right away, with Cloudflare's test token, then marks its element (see `turnstileVouched`). The server still
@@ -229,10 +282,14 @@ export async function fillTime(field: Locator, time: string) {
   await field.getByRole('spinbutton').first().pressSequentially(time.replace(':', ''))
 }
 
+// Presses Tab to move the focus on to the next control, buttons too. WebKit on macOS, like Safari, only tabs to buttons
+// with keyboard navigation turned on (System Settings › Keyboard), or with Option-Tab, which this presses there.
+export const tabToNext = (page: Page) => page.keyboard.press(engineOf(page) === 'webkit' ? 'Alt+Tab' : 'Tab')
+
 // Whether the page scrolls sideways, which it shouldn't, on phones too.
 export const scrollsSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
 
-// The narrowest phones the admin pages are made for, which the mobile project's is wider than.
+// The narrowest phones the admin pages are made for, which the mobile projects' are wider than.
 export const NARROW = { width: 360, height: 800 }
 
 // Goes to a page of the admin pages, `/admin` unless told otherwise, and sends the login form shown in its place, as the

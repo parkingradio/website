@@ -3,15 +3,15 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, failsInWebKit353, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
-// The radio's rotation of sets, which global-setup.ts seeds. There's only one, so every test that reads it or saves it is
-// here, one after the other, and the one that saves it, on desktop only, puts the seeded one back. The mobile project's
-// tests run alongside the desktop project's, so they only check what saving leaves as it is: the skipped set, and that a
-// set is on air. Which one is on air moves along with time, so no test relies on it, except the one that checks that an
-// open page gets what goes on air: it takes the set on air when it starts to be the one the page then loads with, which it
-// is unless that set ends in between.
+// The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
+// or saves it is here, one after the other, and those that save it, in the engine's project that runs once per server (see
+// `oncePerServer` in fixtures.ts), put the seeded one back. The engine's other project's tests run alongside, on the same
+// server, so they only check what saving leaves as it is: the skipped set, and that a set is on air. Which one is on air
+// moves along with time, so no test relies on it, except the one that checks that an open page gets what goes on air: it
+// takes the set on air when it starts to be the one the page then loads with, which it is unless that set ends in between.
 
 test.describe.configure({ mode: 'serial' })
 
@@ -19,8 +19,8 @@ const ROTATION = '/api/admin/radio/rotation'
 
 const getRotation = async (page: Page): Promise<Schemas['RadioRotation']> => (await page.request.get(ROTATION)).json()
 
-test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in it, in order, around, the others can be added", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'seeding is the same whatever the screen')
+test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in it, in order, around, the others can be added", async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   const sets = SEED_SESSIONS.flatMap((session) => session.sets).filter((set) => set.soundcloudTrack)
@@ -90,8 +90,8 @@ async function beside(row: Locator, after: string) {
   return genres
 }
 
-test("Rotation radio shows each set's genres in a column of their own, after what the set is, also while it's changed", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'phones show them under the session, which the mobile project checks')
+test("Rotation radio shows each set's genres in a column of their own, after what the set is, also while it's changed", async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones show them under the session, which the next test checks')
   await logIn(page, { at: '/admin/rotation' })
   const clementine = shownSets(page).filter({ hasText: 'Clémentine Brûlée' })
   // Screen readers read them as text, with the commas that aren't shown.
@@ -134,11 +134,11 @@ test("Rotation radio shows each set's genres in a column of their own, after wha
   await page.getByRole('button', { name: 'annuler' }).click()
 })
 
-test("on phones, a set's genres are under its session, in the list and while it's changed, within the screen", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobile', 'wider screens show them in a column of their own')
+test("on phones, a set's genres are under its session, in the list and while it's changed, within the screen", async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'wider screens show them in a column of their own')
   await page.setViewportSize(NARROW)
   await logIn(page, { at: '/admin/rotation' })
-  // Kwame's set, which is skipped, so that saving the rotation, which the desktop project does meanwhile, leaves it.
+  // Kwame's set, which is skipped, so that saving the rotation, which the engine's desktop project does meanwhile, leaves it.
   const under = async (row: Locator) => {
     await expect(genresOf(row)).toHaveText('afro house, amapiano')
     const [session, genres] = await boxesIn(row, ['.rotation-set-session', '.rotation-genres'])
@@ -163,15 +163,15 @@ const timesOf = (rows: Locator) =>
   )
 const A_TIME = /^\d\d\s*h\s*\d\d$/
 
-test('while the rotation is changed, each set that can be played says when it would go on air, at phone width', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobile', 'the desktop project checks the times against those of the rotation once saved')
+test('while the rotation is changed, each set that can be played says when it would go on air, at phone width', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'on wider screens, saving the rotation checks the times against those of the rotation once saved')
   await logIn(page, { at: '/admin/rotation' })
   await page.getByRole('button', { name: 'modifier' }).click()
   const items = editedSets(page)
   await expect(items.first()).toBeVisible()
   // Every set that isn't skipped has been read, so it has its length, and so a time.
   const times = await timesOf(items)
-  expect(times.map(({ time }) => time)).toEqual(times.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME))))
+  await failsInWebKit353(page, () => expect(times.map(({ time }) => time)).toEqual(times.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME)))))
   expect(await timesOf(items.filter({ hasText: 'Kwame Asante' }))).toEqual([{ time: '', skipped: true }])
   expect(await scrollsSideways(page)).toBe(false)
   await page.getByRole('button', { name: 'annuler' }).click()
@@ -180,9 +180,8 @@ test('while the rotation is changed, each set that can be played says when it wo
 // The day as the rotation shows it, e.g. « dimanche 29 novembre ».
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: QUEBEC_TIME_ZONE })
 
-test('while the rotation is changed, the day is a line above the first set of that day, left blank while a set is moved', async ({ page }, testInfo) => {
-  const touch = testInfo.project.name === 'mobile'
-  if (touch) await page.setViewportSize(NARROW)
+test('while the rotation is changed, the day is a line above the first set of that day, left blank while a set is moved', async ({ page, isMobile, hasTouch }) => {
+  if (isMobile) await page.setViewportSize(NARROW)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   // The browser's clock, stopped at the last 23:45 in Québec, so that the sets after one put under the play head, which
@@ -250,7 +249,7 @@ test('while the rotation is changed, the day is a line above the first set of th
   // The first set, and the one dragged there, both on the screen, but out of where the page scrolls while a set is dragged
   // near its edges, even on phones with the skipped set in between.
   await items.first().evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 180))
-  await drag(page, items.nth(before.next).getByRole('button', { name: /^réordonner / }), items.first(), { touch })
+  await drag(page, items.nth(before.next).getByRole('button', { name: /^réordonner / }), items.first(), { touch: hasTouch })
   expect(await performersOf(items.first())).toBe(moved)
   const after = await lined()
   expect(after.head).toBe(0)
@@ -268,14 +267,14 @@ test('while the rotation is changed, the day is a line above the first set of th
   await expect(page.locator(dayAbove(last))).toHaveText(tomorrow)
   const [lifted, above] = await Promise.all([performersOf(items.nth(last)), performersOf(items.nth(last - 1))])
   await items.nth(last - 1).evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 180))
-  await drag(page, items.nth(last).getByRole('button', { name: /^réordonner / }), items.nth(last - 1), { touch })
+  await drag(page, items.nth(last).getByRole('button', { name: /^réordonner / }), items.nth(last - 1), { touch: hasTouch })
   expect(await performersOf(items.nth(last - 1))).toBe(lifted)
   expect(await performersOf(items.nth(last))).toBe(above)
   await page.getByRole('button', { name: 'annuler' }).click()
 })
 
-test('a set is added, one taken out, and another moved, then the rotation is saved once confirmed', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'there is only one rotation, which the mobile project reads meanwhile')
+test('a set is added, one taken out, and another moved, then the rotation is saved once confirmed', async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page, { at: '/admin/rotation' })
   await expect(adminMenu(page)).toBeVisible()
   const seeded = await getRotation(page)
@@ -299,7 +298,7 @@ test('a set is added, one taken out, and another moved, then the rotation is sav
     // server/src/radio/stand-in-tracks.ts), lasts 56:35.
     await expect(items.last()).toContainText(' · 57\u00a0min')
 
-    // Neither the set on air, which is first, nor the skipped one, which the mobile project checks.
+    // Neither the set on air, which is first, nor the skipped one, which the tests on phones check.
     let out = 1
     while ((await performersOf(items.nth(out))) === 'Kwame Asante') out++
     const removed = await performersOf(items.nth(out))
@@ -315,7 +314,9 @@ test('a set is added, one taken out, and another moved, then the rotation is sav
     // When each set would go on air: each one that can be played, ORVAL's included, whose length is known once its track
     // is read.
     const projected = await timesOf(items)
-    expect(projected.map(({ time }) => time)).toEqual(projected.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME))))
+    await failsInWebKit353(page, () =>
+      expect(projected.map(({ time }) => time)).toEqual(projected.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME)))),
+    )
 
     await page.getByRole('button', { name: 'enregistrer' }).click()
     // In a dialog over the page, which Escape closes, going back to the list.
@@ -355,8 +356,8 @@ const inSentence = (set: Schemas['RotationSet'], article: string) => {
   return `${article} set${names.length > 0 ? ` de ${names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0]}` : ''}`
 }
 
-test('another set, dragged first, goes on air right away once the rotation is saved', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'there is only one rotation, which the mobile project reads meanwhile')
+test('another set, dragged first, goes on air right away once the rotation is saved', async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page, { at: '/admin/rotation' })
   await expect(adminMenu(page)).toBeVisible()
   const seeded = await getRotation(page)
@@ -407,8 +408,9 @@ const publicOnAir = (page: Page) => async () =>
 // Where the player asks to stream a set from.
 const streamOf = (url: URL | string) => /^\/api\/radio\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
 
-test('the player and the banner show the set on air, and playing it asks for its stream', async ({ page }, testInfo) => {
-  // What the page itself was told, since the set on air moves along with time, and the desktop project's tests change it.
+test('the player and the banner show the set on air, and playing it asks for its stream', async ({ page, isMobile }) => {
+  // What the page itself was told, since the set on air moves along with time, and the tests that save the rotation change
+  // it.
   const answered = page.waitForResponse((response) => isOnAirRequest(response.url()))
   // It asks for the stream of the set on air as soon as it knows of it, so that playing it doesn't wait for the server.
   const readied = page.waitForResponse((response) => streamOf(response.url()) !== undefined)
@@ -424,7 +426,7 @@ test('the player and the banner show the set on air, and playing it asks for its
   await expect(bar.locator('.player-label')).toHaveText('rediffusion')
   await expect(bar.locator('.player-meta')).toHaveText(sessionDay.format(new Date(set.session.start)))
   // Phones don't show the event.
-  if (testInfo.project.name === 'desktop') {
+  if (!isMobile) {
     if (set.session.takeover) await expect(bar.locator('.player-event')).toHaveText(set.session.title)
     else await expect(bar.locator('.player-event')).toHaveCount(0)
   }
@@ -437,8 +439,8 @@ test('the player and the banner show the set on air, and playing it asks for its
   await expect(bar.getByRole('button', { name: 'écouter la radio' })).toBeVisible()
 })
 
-test('a page that is open gets what goes on air within 30 seconds', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'there is only one rotation, which the mobile project reads meanwhile')
+test('a page that is open gets what goes on air within 30 seconds', async ({ page, oncePerServer }) => {
+  test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   const seeded = await getRotation(page)

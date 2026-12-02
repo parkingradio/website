@@ -1,6 +1,7 @@
 #
-# Build the app, lint and run tests. Meanwhile, build the Docker image, and run the integration and browser tests
-# against it. Then, push the image (if this is a push to main and everything passed).
+# Build the app, lint and run tests. Meanwhile, build the Docker image, and run the integration tests and the browser tests
+# in Chromium against it, and the browser tests in WebKit on macOS. Then, push the image (if this is a push to main and
+# everything passed).
 #
 
 name: Test
@@ -107,7 +108,8 @@ jobs:
           PARKING_RADIO_IMAGE: ${{ needs.build-docker.outputs.image }}
         run: npm run test:integration
 
-  e2e:
+  # The browser tests in Chromium, against the Docker image (see e2e/run.sh).
+  e2e-chromium:
     needs: [build-docker]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
@@ -134,22 +136,65 @@ jobs:
       - name: Browser tests
         env:
           PARKING_RADIO_IMAGE: ${{ needs.build-docker.outputs.image }}
-        run: npm run test:e2e
+          E2E_ENGINES: chromium
+        # 3 workers, rather than Playwright's 2 for the runner's 4 CPUs, which was the fastest of 2, 3 and 4.
+        run: npm run test:e2e -- --workers=3
 
       # Playwright's report, with a trace of each test that failed and the server's log, to see what went wrong.
       - name: Upload the browser tests' report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-chromium
           path: e2e/playwright-report
           retention-days: 14
           # A re-run of the job uploads its report under the same name.
           overwrite: true
 
+  # The browser tests in WebKit, on macOS, whose WebKit is closer to Safari than Linux's, e.g. in how it formats times. The
+  # macOS runners have no Docker, so the servers are the tree's build, run with Node, rather than the image (see
+  # E2E_STACK in integration-tests/stack.sh).
+  e2e-webkit:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Postgres
+        run: brew install postgresql@16
+
+      - name: Install WebKit for Playwright
+        run: npx playwright install webkit
+
+      - name: Browser tests
+        env:
+          E2E_STACK: native
+          E2E_ENGINES: webkit
+        # 2 workers, rather than Playwright's 1 for the runner's 3 CPUs, which was as fast as 3.
+        run: npm run test:e2e -- --workers=2
+
+      # Playwright's report, with a trace of each test that failed and the server's log, to see what went wrong.
+      - name: Upload the browser tests' report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-webkit
+          path: e2e/playwright-report
+          retention-days: 14
+          overwrite: true
+
   # Only once everything passed, including test-npm, which nothing else waits for. build-docker is listed for its output.
   push:
-    needs: [test-npm, build-docker, integration, e2e]
+    needs: [test-npm, build-docker, integration, e2e-chromium, e2e-webkit]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10

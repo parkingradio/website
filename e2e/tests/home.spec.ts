@@ -260,13 +260,12 @@ test('the picture stays over the home page’s box when the box moves, e.g. once
   await expectDocked(page)
 })
 
-test('the floating picture is dragged by its bar anywhere clear of the bars, and is put back where it was left', async ({ page, hasDrawer }) => {
+test('the floating picture is dragged by its bar anywhere clear of the bars, and is put back where it was left', async ({ page, hasDrawer, hasTouch }) => {
   await filmedOnAir(page)
   await pictureOn(page)
   await follow(page, hasDrawer, 'contribuer')
   const floating = floatingPicture(page)
   const bar = floating.locator('.picture-bar')
-  const touch = hasDrawer
   const { navbar, player } = await bars(page)
   const grip = async () => {
     const box = await boxOf(bar)
@@ -277,19 +276,19 @@ test('the floating picture is dragged by its bar anywhere clear of the bars, and
   // bar. Chrome drops the moves of a finger off the screen.
   const screen = page.viewportSize()!
   let from = await grip()
-  await dragBy(page, from, { x: 1 - from.x, y: 1 - from.y }, { touch })
+  await dragBy(page, from, { x: 1 - from.x, y: 1 - from.y }, { touch: hasTouch })
   expect(await boxOf(floating)).toMatchObject({ left: GUTTER, top: navbar + GUTTER })
 
   // Down, in one move that takes the pointer over YouTube's player, where it was, which doesn't take the move.
-  await dragBy(page, await grip(), { x: 0, y: 100 }, { touch })
+  await dragBy(page, await grip(), { x: 0, y: 100 }, { touch: hasTouch })
   expect(await boxOf(floating)).toMatchObject({ left: GUTTER, top: navbar + GUTTER + 100 })
   await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-loads', '1')
 
   // Down, as far as it goes: clear of the player's bar.
   from = await grip()
-  await dragBy(page, from, { x: 0, y: screen.height - 1 - from.y }, { touch })
+  await dragBy(page, from, { x: 0, y: screen.height - 1 - from.y }, { touch: hasTouch })
   expect((await boxOf(floating)).bottom).toBe(screen.height - player - GUTTER)
-  await dragBy(page, await grip(), { x: 0, y: -100 }, { touch })
+  await dragBy(page, await grip(), { x: 0, y: -100 }, { touch: hasTouch })
   const left = await boxOf(floating)
 
   // The browser remembers where it was put.

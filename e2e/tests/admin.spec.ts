@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, logIn, NARROW, scrollsSideways, submitLogin, PHOTO } from './fixtures.ts'
+import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
+import { test, expect, admin, adminMenu, failsInWebKit353, logIn, NARROW, scrollsSideways, submitLogin, PHOTO } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -231,6 +231,8 @@ test("an application's notes are saved, and shown as they were written, with who
   await expect(page.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'enregistrer' }).click()
+  // Once it's saved, which closes the form, whose own field has the text too.
+  await expect(page.getByRole('button', { name: 'modifier', exact: true })).toBeVisible()
   await expect(page.getByText('Corrigé.')).toBeVisible()
   await page.reload()
   await expect(page.getByText('Corrigé.')).toBeVisible()
@@ -244,8 +246,9 @@ test("an application's notes are saved, and shown as they were written, with who
 test("a date that's only partly typed is wrong, rather than empty, once it's left, and even when Enter sends the form at once", async ({
   page,
   isMobile,
+  browserName,
 }) => {
-  test.skip(isMobile, "the mobile project's emulated phone takes nothing typed in a date field")
+  test.skip(isMobile && browserName === 'chromium', "Chromium's emulated phone takes nothing typed in a date field")
   const sent: string[] = []
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/applications') sent.push(request.url())
@@ -339,10 +342,10 @@ test('a collective is added with an artist picked and one added by name, shown, 
   await page.getByLabel('Ajouter un nouvel artiste').fill(added)
   await page.getByRole('button', { name: 'ajouter ce nouvel artiste au collectif' }).click()
   // Dragged first by its handle, with a finger on touch screens, where swiping from an artist's name scrolls the page
-  // instead.
+  // instead, which only Chromium can check, since Playwright can't move a finger in other browsers (see drag.ts).
   const membersList = page.getByRole('group', { name: 'Artistes du collectif' }).getByRole('listitem')
   await expect(membersList).toHaveText([new RegExp(known), new RegExp(added)])
-  if (hasTouch) {
+  if (hasTouch && canMoveFinger(page)) {
     await membersList.first().scrollIntoViewIfNeeded()
     const from = await centerOf(membersList.first().getByText(known))
     const scrolled = await page.evaluate(() => window.scrollY)
@@ -492,7 +495,7 @@ async function withFeeds(page: Page) {
   await logIn(page, { at: '/admin/configuration' })
   const table = page.getByRole('table', { name: 'Calendriers externes' })
   const line = table.getByText(/^La dernière lecture a échoué/)
-  await expect(line).toHaveText(/Dernière lecture réussie le 22 novembre 2026 à 12\sh\s15\.$/)
+  await failsInWebKit353(page, () => expect(line).toHaveText(/Dernière lecture réussie le 22 novembre 2026 à 12\sh\s15\.$/))
   return { table, line }
 }
 
@@ -500,7 +503,7 @@ test("a calendar feed's failed read, and its form, don't widen the columns of Co
   test.skip(isMobile, 'On phones, the columns are as narrow as they get, and the table scrolls sideways.')
   const { table } = await withFeeds(page)
   const lastRead = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: "Calendrier de l'équipe" }) }).getByRole('cell').nth(1)
-  await expect(lastRead).toHaveText('22 novembre 2026 à 12 h 15')
+  await failsInWebKit353(page, () => expect(lastRead).toHaveText('22 novembre 2026 à 12 h 15'))
 
   // Squeezed by a wider column, it would take several lines.
   expect(await linesOf(lastRead)).toBe(1)

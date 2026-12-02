@@ -68,8 +68,14 @@ session_cookie() {
     printf '%s' "$HEADERS" | sed -n 's/^[Ss]et-[Cc]ookie: *\(session=[^;]*\).*/\1/p'
 }
 
-# create_admin <args...> -- run the create-admin command in the server's container, as tools/create-admin does in
-# production, capturing what it prints (OUTPUT) and its exit status (EXIT_STATUS).
+# server_node <args...> -- run node in the server's container, with its configuration, e.g. for one of its commands.
+# stack.sh overrides it for the servers it runs without Docker.
+server_node() {
+    docker exec "$CONTAINER" node "$@"
+}
+
+# create_admin <args...> -- run the create-admin command where the server runs (see server_node), as tools/create-admin
+# does in production, capturing what it prints (OUTPUT) and its exit status (EXIT_STATUS).
 OUTPUT=""
 EXIT_STATUS=""
 #
@@ -79,7 +85,7 @@ create_admin() {
     local output_file
     output_file="$(mktemp)"
     EXIT_STATUS=0
-    docker exec "$CONTAINER" node server/dist/create-admin.js "$@" >"$output_file" 2>&1 || EXIT_STATUS=$?
+    server_node server/dist/create-admin.js "$@" >"$output_file" 2>&1 || EXIT_STATUS=$?
     OUTPUT="$(cat "$output_file")"
     rm -f "$output_file"
 }
