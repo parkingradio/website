@@ -103,8 +103,15 @@
     return match?.[1] || null
   }
 
-  // A time in Québec time, without its offset, as RA takes it, in words, whatever the browser's time zone.
-  const when = (time) => new Date(`${time}Z`).toLocaleString('fr-CA', { timeZone: 'UTC', dateStyle: 'full', timeStyle: 'short' })
+  // A time in Québec time, without its offset, as RA takes it, in words, whatever the browser's time zone, e.g. "vendredi
+  // 20 novembre 2026 à 21 h", or "samedi 21 novembre 2026 à 1 h 05". Its time is written as the site writes times, rather
+  // than by Intl, whose French differs between browsers, e.g. "21:00" in Safari: this is a copy of formatTime in
+  // client/src/quebec-time.ts, and they must be changed together.
+  const when = (time) => {
+    const day = new Date(`${time}Z`).toLocaleDateString('fr-CA', { timeZone: 'UTC', dateStyle: 'full' })
+    const [hours, minutes] = time.slice(11, 16).split(':')
+    return `${day} à ${Number(hours)}\u00a0h${minutes === '00' ? '' : `\u00a0${minutes}`}`
+  }
 
   // Sends a request to RA's GraphQL endpoint, as the admin logged in to RA, whose token RA's site keeps in a cookie, and
   // returns its answer, whatever its status, since RA's errors come with it, or throws when there's none.

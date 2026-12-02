@@ -4,10 +4,24 @@ The site is a single-page application: changing to another page does not require
 opens at its top, except when going back or forward in the browser's history, or when the page says otherwise (see
 [From an application](admin/sessions.md#from-an-application)).
 
-The site declares French as its language. Times of day are shown and entered in the 24-hour format, e.g. "21 h 30",
-whatever the browser or its settings: a time field takes the hour and the minute, typed, and has no time while either is
-empty. Pages' paths are in French, like everything visitors and admins read, while their query parameters, and the
-values in them, are in English, [like the API's](../server/README.md#conventions).
+The site declares French as its language. Pages' paths are in French, like everything visitors and admins read, while
+their query parameters, and the values in them, are in English, [like the API's](../server/README.md#conventions).
+
+## Dates, times and durations
+
+Dates and times are in Québec time, whatever the browser's time zone, since that's where Parking Radio is (see
+[Times, in Conventions](../server/README.md#conventions)), and read the same whatever the browser or its settings.
+
+- **Times of day** are in the 24-hour format, e.g. "21 h 30", or "21 h" on the hour, the hour without a leading zero,
+  e.g. "0 h 05". A time field takes the hour and the minute, typed, e.g. "21 h 00", and has no time while either is
+  empty.
+- **Durations** are in hours and minutes, e.g. "45 min" or "1 h 30", even those longer than a day, e.g. "56 h". One
+  shown next to times of day, without words saying which is which, always ends in "min", e.g. "56 min", "1 h 05 min" or
+  "2 h 00 min", so that it can't be read as a time.
+
+A time or a duration never breaks across lines. How the pages write ranges of times, and times with their days, e.g.
+"21 h – 1 h", "dès 18 h" or "18 h – dim. 15 nov., 2 h", is up to them (see e.g.
+[Times, in Sessions](admin/sessions.md#times)).
 
 ## Navigation bar
 

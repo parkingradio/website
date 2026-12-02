@@ -4,7 +4,7 @@ import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { everyOne } from '../../../checks'
-import { FEED_KIND_LABELS, byWhom, dateTimeFormat } from '../describe'
+import { FEED_KIND_LABELS, byWhom, formatDateTime } from '../describe'
 import { useFormOpenedBy } from '../use-form-opened-by'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
@@ -169,7 +169,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
             {feed.name}
           </th>
           <td>{FEED_KIND_LABELS[feed.kind]}</td>
-          <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? dateTimeFormat.format(new Date(feed.readAt)) : 'pas encore lu'}</td>
+          <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? formatDateTime(feed.readAt) : 'pas encore lu'}</td>
           <td>
             <button ref={editButton} type="button" aria-label={`modifier : ${feed.name}`} disabled={busy} onClick={edit}>
               modifier
@@ -186,7 +186,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
         <SpanRow headers={editing ? undefined : nameId}>
           {failed && (
             <p className="admin-warning">
-              La dernière lecture a échoué&nbsp;: {feed.error}.{feed.readAt && ` Dernière lecture réussie le ${dateTimeFormat.format(new Date(feed.readAt))}.`}
+              La dernière lecture a échoué&nbsp;: {feed.error}.{feed.readAt && ` Dernière lecture réussie le ${formatDateTime(feed.readAt)}.`}
             </p>
           )}
           {error && (

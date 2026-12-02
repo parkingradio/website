@@ -39,7 +39,7 @@ function fields(changes: Partial<ApplicationFields> = {}): ApplicationFields {
   return {
     dates: ['2027-01-08', '2027-01-15'],
     timeSlots: [
-      { start: '14:00', end: '18:00' },
+      { start: '09:30', end: '13:00' },
       { start: '18:00', end: '22:00' },
     ],
     performanceTypes: ['dj', 'vinyl'],
@@ -67,7 +67,7 @@ describe('describeApplication', () => {
         'Dates souhaitées :',
         '  vendredi 8 janvier 2027',
         '  vendredi 15 janvier 2027',
-        'Plages horaires : 14:00 à 18:00, 18:00 à 22:00',
+        'Plages horaires : 9 h 30 – 13 h, 18 h – 22 h',
         // By their names, then the other one.
         'Type de prestation : DJ, Vinyl, autre : Synthé modulaire',
         '',
@@ -97,7 +97,7 @@ describe('describeApplication', () => {
         'Dates souhaitées :',
         '  vendredi 8 janvier 2027',
         '  vendredi 15 janvier 2027',
-        'Plages horaires : 14:00 à 18:00, 18:00 à 22:00',
+        'Plages horaires : 9 h 30 – 13 h, 18 h – 22 h',
         'Type de prestation : DJ, Vinyl, autre : Synthé modulaire',
         '',
         'Description :',

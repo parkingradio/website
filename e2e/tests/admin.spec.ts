@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, failsInWebKit353, logIn, NARROW, scrollsSideways, submitLogin, PHOTO } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, NARROW, scrollsSideways, submitLogin, PHOTO } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -474,7 +474,7 @@ const ringWithinTable = (element: Locator) =>
 // not read yet, which leaves the server as it is for other tests. Gives their table, and the line under the failed one.
 async function withFeeds(page: Page) {
   const added = { createdBy: admin.email, createdAt: '2026-11-07T16:30:00-05:00', updatedBy: null, updatedAt: null }
-  const read = '2026-11-22T12:15:00-05:00'
+  const read = '2026-11-22T09:00:00-05:00'
   const feeds: Schemas['CalendarFeed'][] = [
     { ...added, id: 'e2e-team', name: "Calendrier de l'équipe", kind: 'unavailabilities', link: 'https://example.com/team.ics', readAt: read, error: null },
     {
@@ -495,7 +495,7 @@ async function withFeeds(page: Page) {
   await logIn(page, { at: '/admin/configuration' })
   const table = page.getByRole('table', { name: 'Calendriers externes' })
   const line = table.getByText(/^La dernière lecture a échoué/)
-  await failsInWebKit353(page, () => expect(line).toHaveText(/Dernière lecture réussie le 22 novembre 2026 à 12\sh\s15\.$/))
+  await expect(line).toHaveText(/Dernière lecture réussie le 22 novembre 2026 à 9\sh\.$/)
   return { table, line }
 }
 
@@ -503,7 +503,7 @@ test("a calendar feed's failed read, and its form, don't widen the columns of Co
   test.skip(isMobile, 'On phones, the columns are as narrow as they get, and the table scrolls sideways.')
   const { table } = await withFeeds(page)
   const lastRead = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: "Calendrier de l'équipe" }) }).getByRole('cell').nth(1)
-  await failsInWebKit353(page, () => expect(lastRead).toHaveText('22 novembre 2026 à 12 h 15'))
+  await expect(lastRead).toHaveText('22 novembre 2026 à 9 h')
 
   // Squeezed by a wider column, it would take several lines.
   expect(await linesOf(lastRead)).toBe(1)

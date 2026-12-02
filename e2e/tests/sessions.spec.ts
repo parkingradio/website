@@ -359,7 +359,7 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   await expect(page.getByRole('heading', { level: 1, name: 'Nouvelle session' })).toBeVisible()
   const reminder = page.getByRole('region', { name: 'Candidature' })
   await expect(reminder.getByRole('listitem')).toHaveText([longDay(day)])
-  await expect(reminder).toContainText('20:00 à 23:00')
+  await expect(reminder).toContainText('20 h – 23 h')
   await expect(durationOf(rowsOf(sets, mine.artist.name))).toHaveText('à déterminer')
   await expect(rowsOf(sets, mine.artist.name)).toContainText('DJ, autre : Synthé')
   await dayInput(page, 'Début').fill(day)

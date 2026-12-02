@@ -1,6 +1,6 @@
 import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
-import { addDays, daysBetween, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
+import { addDays, daysBetween, formatQuebecTime, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
 import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
 
@@ -83,8 +83,6 @@ export function listRange(today: string): { from: string; to: string } {
 const dayStart = (day: string) => quebecInstant(day, '00:00')!.getTime()
 
 const dayOf = (instant: number) => quebecDayAndTime(new Date(instant)).day
-// E.g. "21 h", the time it is in Québec at `instant`.
-const timeOf = (instant: number) => formatTime(quebecDayAndTime(new Date(instant)).time)
 
 type Times = { start: string; end: string }
 
@@ -113,9 +111,9 @@ export function partOfDay({ start, end }: Times, day: string): string {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   const [dayFrom, dayTo] = [dayStart(day), dayStart(addDays(day, 1))]
   if (from <= dayFrom && to >= dayTo) return WHOLE_DAY
-  if (from <= dayFrom) return `jusqu'à ${timeOf(to)}`
-  if (to <= dayTo || endsByItsTime(start, end)) return fromTo(timeOf(from), timeOf(to))
-  return `dès ${timeOf(from)}`
+  if (from <= dayFrom) return `jusqu'à ${formatQuebecTime(to)}`
+  if (to <= dayTo || endsByItsTime(start, end)) return fromTo(formatQuebecTime(from), formatQuebecTime(to))
+  return `dès ${formatQuebecTime(from)}`
 }
 
 // Something's times in brief, on `day`, which it takes some of, e.g. "18 h – 21 h", "21 h – 1 h", "15 h → mar. 24", "→ 11 h",
@@ -131,9 +129,9 @@ export function briefTimes(times: Times, day: string): string {
   // From the start of the day: since an earlier day, or 00:00.
   if (from <= dayStart(day)) {
     if (last > day) return `→ ${lastDay()}`
-    return lastsToEndOf(times, day) ? 'journée' : `→ ${timeOf(to)}`
+    return lastsToEndOf(times, day) ? 'journée' : `→ ${formatQuebecTime(to)}`
   }
-  return endsByItsTime(times.start, times.end) ? shortTimes(times) : fromTo(timeOf(from), lastDay(), '→')
+  return endsByItsTime(times.start, times.end) ? shortTimes(times) : fromTo(formatQuebecTime(from), lastDay(), '→')
 }
 
 // Something's times in full, on `day`, e.g. "21 h – 1 h", "toute la journée", "du ven. 13 nov. au dim. 15 nov.",
@@ -273,9 +271,9 @@ function withAvailability(day: string, dayThings: DayThing[], available: Times[]
   const [dayFrom, dayTo] = [dayStart(day), dayStart(addDays(day, 1))]
   const part = (from: number, to: number) => {
     if (from === dayFrom && to === dayTo) return WHOLE_DAY
-    if (from === dayFrom) return `jusqu'à ${timeOf(to)}`
-    if (to === dayTo) return `dès ${timeOf(from)}`
-    return fromTo(timeOf(from), timeOf(to))
+    if (from === dayFrom) return `jusqu'à ${formatQuebecTime(to)}`
+    if (to === dayTo) return `dès ${formatQuebecTime(from)}`
+    return fromTo(formatQuebecTime(from), formatQuebecTime(to))
   }
   // By when each entry starts on the day, the things that started earlier at 00:00, and a thing before a stretch that
   // starts when it does, e.g. a cancelled session.

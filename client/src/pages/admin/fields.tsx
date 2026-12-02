@@ -170,21 +170,30 @@ export function TimeInput({
         onBlur={onBlur}
         onKeyDown={submitOnEnter}
       >
-        {({ state }) => (
-          <>
-            {label && <Label>{label}</Label>}
-            <DateInput className="admin-time-input">
-              {(segment) => <DateSegment segment={segment} />}
-            </DateInput>
-            <ShownTime segments={state.segments} onShown={report} />
-          </>
-        )}
+        {({ state }) => {
+          const separator = separatorOf(state.segments)
+          return (
+            <>
+              {label && <Label>{label}</Label>}
+              <DateInput className="admin-time-input">
+                {(segment) => <DateSegment segment={segment === separator ? { ...segment, text: ' h ' } : segment} />}
+              </DateInput>
+              <ShownTime segments={state.segments} onShown={report} />
+            </>
+          )
+        }}
       </TimeField>
     </I18nProvider>
   )
 }
 
 const toTime = (value: string): Time | null => (isTime(value) ? parseTime(value) : null)
+
+// What's between a time field's hour and its minute, which React Aria takes from Intl, whose French differs between
+// browsers, e.g. ":" in Safari: the field writes it " h " itself, as times are written (see TimeInput). React Aria's
+// hidden description of the field for screen readers (`state.formatValue`) still comes from Intl.
+const separatorOf = (segments: DateFieldState['segments']) =>
+  segments.find((segment, i) => segment.type === 'literal' && segments[i - 1]?.type === 'hour')
 
 // Says what a time field shows, as "HH:MM", or "" while its hour and its minute are empty, or UNREADABLE while only one
 // is, which React Aria doesn't: it keeps the last complete time.

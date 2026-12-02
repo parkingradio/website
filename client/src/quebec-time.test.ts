@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, daysBetween, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants } from './quebec-time'
+import { addDays, daysBetween, formatTime, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants } from './quebec-time'
 
 describe('Québec time', () => {
   afterEach(() => {
@@ -67,5 +67,21 @@ describe('Québec time', () => {
     expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2)
     expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1)
     expect(daysBetween('2026-11-21', '2026-11-14')).toBe(-7)
+  })
+
+  it('writes times of day by the hour, without a leading zero, and their minutes when there are some', () => {
+    const nb = '\u00a0'
+    expect(formatTime('21:00')).toBe(`21${nb}h`)
+    expect(formatTime('21:30')).toBe(`21${nb}h${nb}30`)
+    expect(formatTime('00:05')).toBe(`0${nb}h${nb}05`)
+    expect(formatTime('09:00')).toBe(`9${nb}h`)
+  })
+
+  it("writes the time it is in Québec at an instant, whatever the browser's time zone", async () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    vi.resetModules()
+    const { formatQuebecTime } = await import('./quebec-time')
+    expect(formatQuebecTime('2026-11-15T02:00:00Z')).toBe('21\u00a0h')
+    expect(formatQuebecTime(Date.parse('2026-07-01T04:05:00Z'))).toBe('0\u00a0h\u00a005')
   })
 })

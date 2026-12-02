@@ -2,11 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../../api/client'
 import { mockFetch, requestsTo, spaced } from '../../../test-utils'
-import { dateTimeFormat } from '../describe'
 import { ConnectClaude, ConnectedApps } from './connections'
 
 const createdAt = '2026-10-01T12:00:00.000Z'
-const lastUsedAt = '2026-10-15T12:00:00.000Z'
+const lastUsedAt = '2026-10-15T13:05:00.000Z'
 
 describe('Connecting Claude', () => {
   it("gives the connector's address, which it copies, and the command for Claude Code", async () => {
@@ -44,8 +43,7 @@ describe('The connected apps', () => {
   // The row of the app with this name: the one where the name is followed by when it was connected, since another app's
   // name can start with it, e.g. "Claude Code".
   async function appRow(name: string) {
-    const connected = dateTimeFormat.format(new Date(createdAt))
-    return within(await screen.findByRole('row', { name: (rowName) => rowName.startsWith(`${name} ${connected}`) }))
+    return within(await screen.findByRole('row', { name: (rowName) => spaced(rowName).startsWith(`${name} 1 octobre 2026 à 8 h`) }))
   }
 
   it('says when no app is connected', async () => {
@@ -63,8 +61,9 @@ describe('The connected apps', () => {
     render(<ConnectedApps />)
 
     const claude = await appRow('Claude')
-    expect(claude.getByText(spaced(dateTimeFormat.format(new Date(createdAt))))).toBeInTheDocument()
-    expect(claude.getByText(spaced(dateTimeFormat.format(new Date(lastUsedAt))))).toBeInTheDocument()
+    // In Québec time.
+    expect(claude.getByText('1 octobre 2026 à 8 h')).toBeInTheDocument()
+    expect(claude.getByText('15 octobre 2026 à 9 h 05')).toBeInTheDocument()
     expect((await appRow('Claude Code')).getByRole('button', { name: 'déconnecter' })).toBeInTheDocument()
     fireEvent.click(claude.getByRole('button', { name: 'déconnecter' }))
 

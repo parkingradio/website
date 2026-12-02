@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import type { ApiError, Schema } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../artist-profile'
-import { dateFormat, dateTimeFormat } from './describe'
+import { dateFormat, formatDateTime } from './describe'
 import { Labeled } from './fields'
 
 // The admins section: inviting admins, and the admins there are, who can be invited again until they accept, and revoked.
@@ -13,7 +13,7 @@ type Status = { kind: 'idle' | 'sending' | 'success' } | { kind: 'error'; messag
 
 function describeStatus(admin: Schema<'Admin'>): string {
   if (admin.status === 'active') return 'actif'
-  if (admin.status === 'invited') return `invitation envoyée, expire le ${dateTimeFormat.format(new Date(admin.inviteExpiresAt!))}`
+  if (admin.status === 'invited') return `invitation envoyée, expire le ${formatDateTime(admin.inviteExpiresAt!)}`
   return 'invitation expirée'
 }
 

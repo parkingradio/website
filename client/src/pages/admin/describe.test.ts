@@ -4,7 +4,7 @@ import type { Collective } from '../../collective-profile'
 import {
   collectiveOption,
   deletedWith,
-  dateTimeFormat,
+  formatDateTime,
   formatDayInYear,
   formatDuration,
   formatQuebecDay,
@@ -153,7 +153,7 @@ describe('times and short days', () => {
     expect(formatDayInYear('2026-10-07')).toBe(`mer.${nb}7${nb}oct.`)
     expect(formatWeekdayAndNumber('2026-11-24')).toBe(`mar.${nb}24`)
     // In a long day too, its time.
-    expect(dateTimeFormat.format(new Date('2026-10-05T23:30:00-04:00'))).toBe(`5 octobre 2026 à 23${nb}h${nb}30`)
+    expect(formatDateTime('2026-10-05T23:30:00-04:00')).toBe(`5 octobre 2026 à 23${nb}h${nb}30`)
   })
 })
 
@@ -168,6 +168,12 @@ describe('dates and times', () => {
     const { byWhom, dateFormat } = await import('./describe')
     expect(dateFormat.format(new Date('2026-10-05T23:30:00-04:00'))).toBe('5 octobre 2026')
     expect(spaced(byWhom('Modifiée', 'admin@example.com', '2026-10-05T23:30:00-04:00'))).toBe('Modifiée par admin@example.com le 5 octobre 2026 à 23 h 30.')
+  })
+
+  it('write times by the hour, without a leading zero, and their minutes when there are some, whatever the browser', () => {
+    expect(spaced(formatDateTime('2026-10-05T12:00:00-04:00'))).toBe('5 octobre 2026 à 12 h')
+    expect(spaced(formatDateTime('2026-10-05T00:05:00-04:00'))).toBe('5 octobre 2026 à 0 h 05')
+    expect(spaced(formatDateTime('2026-11-14T09:30:00-05:00'))).toBe('14 novembre 2026 à 9 h 30')
   })
 })
 

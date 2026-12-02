@@ -17,7 +17,8 @@ changes. Each set shows its performers and its session's title and day (see
 it's been read, each in its column. The genres are small grey labels, which don't look like buttons, since they can't be
 clicked, and which screen readers read as text, e.g. « house, techno ». Their column fits about two genres on one line,
 e.g. « tech house, deep house »; more go on more lines. It's empty for a set without genres. Where the list has no room
-for that column, e.g. on phones, the genres are under the session instead.
+for that column, e.g. on phones, the genres are under the session instead. The lengths sit next to times of day, so they
+end in « min », e.g. « 1 h 05 min » (see [Dates, times and durations](../architecture.md#dates-times-and-durations)).
 
 The play head is drawn across the list, over the set on air, which screen readers are told is « en ondes ». The set
 under it shows how far into it the radio is, by the browser's clock: a bar, with the time played and the set's length,

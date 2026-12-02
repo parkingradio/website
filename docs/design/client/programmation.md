@@ -9,10 +9,10 @@ asks for them once it knows whether the flag is on, and says that it's loading u
 The page has two tabs, "à venir" (upcoming, soonest first) and "passés" (the 20 most recent past events, most recent
 first), in the order the server gives them. Events are grouped by month, and a tab without any says so. Each event shows
 its date, flyer, title, start and end time, and lineup, as below. Days, months and times are in Québec time, like the
-rest of the site, whatever the browser's time zone. Flyers show as small square thumbnails, cropped from the middle, and
-events without a flyer get a plain placeholder. The name "parking.radio" is always shown in lowercase, even where RA
-capitalizes it (the venue is "Parking.Radio" there). The header links to the promoter page
-(`https://ra.co/promoters/183980`).
+rest of the site (see [Dates, times and durations](architecture.md#dates-times-and-durations)). Flyers show as small
+square thumbnails, cropped from the middle, and events without a flyer get a plain placeholder. The name "parking.radio"
+is always shown in lowercase, even where RA capitalizes it (the venue is "Parking.Radio" there). The header links to the
+promoter page (`https://ra.co/promoters/183980`).
 
 If the events can't be loaded, for any reason, the page says so and links to the promoter page instead.
 

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { stripVTControlCharacters } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test'
 import type { components } from '../../client/src/api/schema.d.ts'
@@ -102,23 +101,6 @@ export function failsInWebKit(page: Page, issue: number, why: string) {
   if (engineOf(page) !== 'webkit') return
   linkIssue(issue)
   test.fail(true, `#${issue}: ${why}`)
-}
-
-// Runs `check`, an assertion about a time of day that the page shows, which is expected to fail in WebKit, whose `Intl`
-// formats times as « 20:23 » rather than « 20 h 23 » (#353), and to pass elsewhere. Only a failure that shows a time
-// formatted that way is #353's. Once #353 is fixed, the check passes in WebKit too, which fails the test, so that the fix
-// removes the marker.
-export async function failsInWebKit353(page: Page, check: () => unknown) {
-  if (engineOf(page) !== 'webkit') return check()
-  linkIssue(353)
-  try {
-    await check()
-  } catch (error) {
-    // Without its colors, which can come between a time's digits.
-    if (/\d:\d\d/.test(stripVTControlCharacters(String(error)))) return
-    throw error
-  }
-  throw new Error('This check of a time passes in WebKit: if #353 is fixed, remove its failsInWebKit353 marker')
 }
 
 // Stands in for Turnstile's script, which the browser can't load from Cloudflare in these tests: each widget vouches for

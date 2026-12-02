@@ -201,15 +201,29 @@ describe('Rotation', () => {
       await loaded()
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Rotation radio')
-      expect(spaced(screen.getByText(/^Modifiée par/).textContent)).toBe('Modifiée par someone@example.com le 30 septembre 2026 à 08 h 00.')
+      expect(spaced(screen.getByText(/^Modifiée par/).textContent)).toBe('Modifiée par someone@example.com le 30 septembre 2026 à 8 h.')
       expect(rows()).toEqual([
-        `23 h 00Brume, Cyan${SATURDAY}1 h 05`,
+        `23 hBrume, Cyan${SATURDAY}1 h 05 min`,
         'vendredi 2 octobre',
-        `00 h 05Écume${SATURDAY}30 min`,
-        `00 h 35Aurore${SATURDAY}30 min`,
-        `Kwame${SATURDAY}Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.1 h 02`,
+        `0 h 05Écume${SATURDAY}30 min`,
+        `0 h 35Aurore${SATURDAY}30 min`,
+        `Kwame${SATURDAY}Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.1 h 02 min`,
       ])
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('writes the lengths in minutes, whole hours included, so that they read apart from the times next to them', async () => {
+      renderPage({ [ROTATION_URL]: { ...ROTATION, sets: [B, C, A, { ...K, durationMs: 120 * MINUTE }] } })
+      await loaded()
+
+      // Each row ends with its length: more than an hour, less than one, then a whole number of hours.
+      expect(rows()).toEqual([
+        `23 hBrume, Cyan${SATURDAY}1 h 05 min`,
+        'vendredi 2 octobre',
+        `0 h 05Écume${SATURDAY}30 min`,
+        `0 h 35Aurore${SATURDAY}30 min`,
+        `Kwame${SATURDAY}Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.2 h 00 min`,
+      ])
     })
 
     it("shows each set's genres, in order, as labels that screen readers read as text, and none for a set without any", async () => {
@@ -236,13 +250,13 @@ describe('Rotation', () => {
       expect(underHead()).toBe(rows()[0])
       // Which screen readers are told, since the play head is only drawn.
       expect(onAirSaid()).toEqual([rows()[0]])
-      expect(rows()[0]).toMatch(/^23 h 00Brume, Cyan/)
-      expect(progress()).toEqual({ shown: '23:14 / 1:05:00', said: '23 min sur 1 h 05', now: '1394', max: '3900' })
+      expect(rows()[0]).toMatch(/^23 hBrume, Cyan/)
+      expect(progress()).toEqual({ shown: '23:14 / 1:05:00', said: '23 min sur 1 h 05 min', now: '1394', max: '3900' })
       await act(() => vi.advanceTimersByTime(2000))
       expect(progress()).toMatchObject({ shown: '23:16 / 1:05:00', now: '1396' })
       // Once it's over, until the rotation is loaded again.
       await act(() => vi.advanceTimersByTime(60 * MINUTE))
-      expect(progress()).toMatchObject({ shown: '1:05:00 / 1:05:00', said: '1 h 05 sur 1 h 05' })
+      expect(progress()).toMatchObject({ shown: '1:05:00 / 1:05:00', said: '1 h 05 min sur 1 h 05 min' })
     })
 
     it('draws no play head off air', async () => {
@@ -261,8 +275,8 @@ describe('Rotation', () => {
       renderPage({ [ROTATION_URL]: { ...ROTATION, sets: [{ ...B, durationMs: 64 * MINUTE + 45 * 1000 }, C, A, K] } })
       await loaded()
 
-      expect(rows()[0]).toMatch(/1 h 05$/)
-      expect(progress()).toEqual({ shown: '10:00 / 1:04:45', said: '10 min sur 1 h 05', now: '600', max: '3885' })
+      expect(rows()[0]).toMatch(/1 h 05 min$/)
+      expect(progress()).toEqual({ shown: '10:00 / 1:04:45', said: '10 min sur 1 h 05 min', now: '600', max: '3885' })
     })
 
     it('links to the performers and the session, but not the track or the video, and fades out the sets that are skipped', async () => {
@@ -297,7 +311,7 @@ describe('Rotation', () => {
         '\u26a0\ufe0e La piste n\'a pas pu être lue sur SoundCloud : SoundCloud cannot be reached. La radio continue avec ce qui en avait été lu avant.',
         "\u26a0\ufe0e La piste n'a pas pu être lue sur SoundCloud : SoundCloud cannot be reached.",
       ])
-      expect(warnings[0].closest('li')).toHaveTextContent(/^00 h 05Écume/)
+      expect(warnings[0].closest('li')).toHaveTextContent(/^0 h 05Écume/)
     })
 
     it('says when the rotation is empty, and the radio off air, and still lets sets be added', async () => {
@@ -367,7 +381,7 @@ describe('Rotation', () => {
       await act(() => vi.advanceTimersByTimeAsync(5 * MINUTE))
       expect(requestsTo('GET', ROTATION_URL)).toHaveLength(0)
       await act(() => vi.advanceTimersByTimeAsync(2000))
-      await waitFor(() => expect(rows()[0]).toMatch(/^00 h 05Écume/))
+      await waitFor(() => expect(rows()[0]).toMatch(/^0 h 05Écume/))
       expect(requestsTo('GET', ROTATION_URL)).toHaveLength(1)
     })
 
@@ -405,7 +419,7 @@ describe('Rotation', () => {
       await act(() => document.dispatchEvent(new Event('visibilitychange')))
       expect(requestsTo('GET', ROTATION_URL)).toHaveLength(1)
       await shownAgain(NEXT)
-      await waitFor(() => expect(rows()[0]).toMatch(/^00 h 05Écume/))
+      await waitFor(() => expect(rows()[0]).toMatch(/^0 h 05Écume/))
     })
 
     it('keeps what it loaded last when loading it again fails, and says why', async () => {
@@ -416,7 +430,7 @@ describe('Rotation', () => {
       await shownAgain({ ok: false, error: 'Internal server error' })
 
       expect(spaced((await screen.findByRole('alert')).textContent)).toBe("La rotation n'a pas pu être chargée à nouveau : Internal server error")
-      expect(rows()[0]).toMatch(/^23 h 00Brume, Cyan/)
+      expect(rows()[0]).toMatch(/^23 hBrume, Cyan/)
       expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument()
     })
 
@@ -424,24 +438,24 @@ describe('Rotation', () => {
       fakeTime(ON_AIR_AT, { timers: false })
       await modify()
       fireEvent.click(screen.getByRole('button', { name: /^retirer Set de Aurore/ }))
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', ''])
 
       await shownAgain(NEXT)
       await waitFor(() => expect(requestsTo('GET', ROTATION_URL)).toHaveLength(1))
       expect(draft()).toEqual([
-        `1 Brume, Cyan${SATURDAY} · 1 h 05`,
+        `1 Brume, Cyan${SATURDAY} · 1 h 05 min`,
         `2 Écume${SATURDAY} · 30 min`,
-        `3 Kwame${SATURDAY} · 1 h 02Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`,
+        `3 Kwame${SATURDAY} · 1 h 02 minPas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`,
       ])
       // C is now the one on air: saving would put B back on air, from now, a minute later.
-      expect(draftTimes()).toEqual(['23 h 01', 'vendredi 2 octobre 00 h 06', ''])
+      expect(draftTimes()).toEqual(['23 h 01', 'vendredi 2 octobre 0 h 06', ''])
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
       await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Le set de Brume et Cyan passera tout de suite en ondes, à la place du set de Écume.'))
       fireEvent.click(screen.getByRole('button', { name: 'revenir' }))
 
       // Once it's left as it is, the page shows it as it was loaded again.
       fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
-      expect(rows()[0]).toMatch(/^00 h 05Écume/)
+      expect(rows()[0]).toMatch(/^0 h 05Écume/)
     })
   })
 
@@ -450,13 +464,13 @@ describe('Rotation', () => {
       await modify()
 
       expect(draft()).toEqual([
-        `1 Brume, Cyan${SATURDAY} · 1 h 05`,
+        `1 Brume, Cyan${SATURDAY} · 1 h 05 min`,
         `2 Écume${SATURDAY} · 30 min`,
         `3 Aurore${SATURDAY} · 30 min`,
-        `4 Kwame${SATURDAY} · 1 h 02Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`,
+        `4 Kwame${SATURDAY} · 1 h 02 minPas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`,
       ])
       // As when it isn't being changed, the set on air going on.
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
       // The day is a line of its own, an entry of the list right above the first set of that day, rather than part of its
       // row, which is what's dragged.
       const day = screen.getByText('vendredi 2 octobre')
@@ -487,7 +501,7 @@ describe('Rotation', () => {
       vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
       vi.setSystemTime(ON_AIR_AT + 23 * MINUTE + 14 * 1000)
       await modify()
-      expect(underHead()).toBe(`1 Brume, Cyan${SATURDAY} · 1 h 05`)
+      expect(underHead()).toBe(`1 Brume, Cyan${SATURDAY} · 1 h 05 min`)
       expect(progress()).toMatchObject({ shown: '23:14 / 1:05:00' })
       await act(() => vi.advanceTimersByTime(1000))
       expect(progress()).toMatchObject({ shown: '23:15 / 1:05:00' })
@@ -507,14 +521,14 @@ describe('Rotation', () => {
       // The day is worked out again with the times once a set is dropped, above the row of the first set of that day.
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Aurore/ }), -1)
       expect(draft().map(performersOf)).toEqual(['1 Brume, Cyan', '2 Aurore', '3 Écume', '4 Kwame'])
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
 
       fireEvent.click(screen.getByRole('button', { name: /^retirer Set de Aurore/ }))
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', ''])
 
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Kwame/ }), -1)
       expect(draft().map(performersOf)).toEqual(['1 Brume, Cyan', '2 Kwame', '3 Écume'])
-      expect(draftTimes()).toEqual(['23 h 00', '', 'vendredi 2 octobre 00 h 05'])
+      expect(draftTimes()).toEqual(['23 h', '', 'vendredi 2 octobre 0 h 05'])
     })
 
     it('leaves the days blank while a set is being moved, until it is dropped or put back', async () => {
@@ -527,7 +541,7 @@ describe('Rotation', () => {
       await pickUp(aurore)
       fireEvent.keyDown(aurore, { key: 'ArrowUp', code: 'ArrowUp' })
       expect(day()).not.toBeVisible()
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
       // Put back.
       fireEvent.keyDown(aurore, { key: 'Escape', code: 'Escape' })
       await act(() => new Promise((resolve) => setTimeout(resolve)))
@@ -537,7 +551,7 @@ describe('Rotation', () => {
       // Dropped, which puts the day above it, and its handle keeps the focus.
       await moveWithKeyboard(aurore, -1)
       expect(day()).toBeVisible()
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
       expect(draftOf(day().closest('li')!.nextElementSibling!)).toMatch(/^2 Aurore/)
       expect(aurore).toHaveFocus()
     })
@@ -551,18 +565,18 @@ describe('Rotation', () => {
 
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Aurore/ }), -2)
       expect(draft().map(performersOf)).toEqual(['1 Aurore', '2 Brume, Cyan', '3 Écume', '4 Kwame'])
-      expect(draftTimes()).toEqual(['23 h 30', 'vendredi 2 octobre 00 h 00', '01 h 05', ''])
+      expect(draftTimes()).toEqual(['23 h 30', 'vendredi 2 octobre 0 h', '1 h 05', ''])
       await act(() => vi.advanceTimersByTime(MINUTE))
-      expect(draftTimes()).toEqual(['23 h 31', 'vendredi 2 octobre 00 h 01', '01 h 06', ''])
+      expect(draftTimes()).toEqual(['23 h 31', 'vendredi 2 octobre 0 h 01', '1 h 06', ''])
       // The page's clock, the only timer, since Aurore's bar stays at its start.
       expect(vi.getTimerCount()).toBe(1)
 
       // The set on air, back under the play head, goes on, and the page's clock stops: only its bar's goes on.
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Aurore/ }), 2)
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
       expect(vi.getTimerCount()).toBe(1)
       await act(() => vi.advanceTimersByTime(MINUTE))
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
     })
 
     it('gives no time to the sets after one that was not in the rotation, until its track is read, unlike one taken out and added back', async () => {
@@ -570,19 +584,19 @@ describe('Rotation', () => {
 
       pick('Set de Fréquence')
       expect(draft()[4]).toBe(`5 Fréquence Boréale${SATURDAY}`)
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', '', '01 h 05'])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', '', '1 h 05'])
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Fréquence/ }), -2)
       expect(draft().map(performersOf)).toEqual(['1 Brume, Cyan', '2 Écume', '3 Fréquence Boréale', '4 Aurore', '5 Kwame'])
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', '', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', '', ''])
 
       // Écume's set, taken out and added back, keeps its length.
       fireEvent.click(screen.getByRole('button', { name: /^retirer Set de Écume/ }))
       pick('Set de Écume')
       expect(draft()[4]).toBe(`5 Écume${SATURDAY} · 30 min`)
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '', '', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '', '', ''])
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Fréquence/ }), 3)
       expect(draft().map(performersOf)).toEqual(['1 Brume, Cyan', '2 Aurore', '3 Kwame', '4 Écume', '5 Fréquence Boréale'])
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '', '00 h 35', '01 h 05'])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '', '0 h 35', '1 h 05'])
     })
 
     it('starts a set that was not in the rotation now, under the play head, and gives the sets after it no time', async () => {
@@ -610,12 +624,12 @@ describe('Rotation', () => {
       await modify({ [candidateUrl(F)]: answer.body })
       pick('Set de Fréquence')
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Fréquence/ }), -2)
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', '', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', '', ''])
       expect(requestsTo('GET', candidateUrl(F))).toHaveLength(1)
 
       await answer.answer(withTrack(F, 45))
       expect(draft()[2]).toBe(`3 Fréquence Boréale${SATURDAY} · 45 min`)
-      expect(draftTimes()).toEqual(['23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', '01 h 20', ''])
+      expect(draftTimes()).toEqual(['23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', '1 h 20', ''])
 
       // Taken out and added again, it's read again, and keeps its length meanwhile.
       fireEvent.click(screen.getByRole('button', { name: /^retirer Set de Fréquence/ }))
@@ -664,8 +678,8 @@ describe('Rotation', () => {
         "1 GaïaGUEST MIXES, dim. 2 août 2026Pas diffusé : la piste n'a pas encore été lue sur SoundCloud.\u26a0\ufe0e La piste n'a pas pu être lue sur SoundCloud : SoundCloud cannot be reached.",
         `2 Fréquence Boréale${SATURDAY} · 30 minPas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`,
       ])
-      expect(underHead()).toBe(`3 Brume, Cyan${SATURDAY} · 1 h 05`)
-      expect(draftTimes()).toEqual(['', '', '23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35', ''])
+      expect(underHead()).toBe(`3 Brume, Cyan${SATURDAY} · 1 h 05 min`)
+      expect(draftTimes()).toEqual(['', '', '23 h', 'vendredi 2 octobre 0 h 05', '0 h 35', ''])
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
       expect(screen.getByRole('dialog', { hidden: true })).toHaveTextContent("Le set en cours continue : les changements s'appliquent dès le set suivant.")
     })
@@ -728,7 +742,7 @@ describe('Rotation', () => {
 
       // Kwame's set, though skipped, goes back in, with why.
       fireEvent.mouseDown(screen.getByRole('option', { name: /^Set de Kwame/ }))
-      expect(draft().at(-1)).toBe(`5 Kwame${SATURDAY} · 1 h 02Pas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`)
+      expect(draft().at(-1)).toBe(`5 Kwame${SATURDAY} · 1 h 02 minPas diffusé : seul un extrait de 30 secondes de la piste peut être joué.`)
     })
 
     it("can't add a set when those that can be added can't be loaded, and says why", async () => {
@@ -814,8 +828,8 @@ describe('Rotation', () => {
       await modify()
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Kwame/ }), -3)
       expect(draft().map(performersOf)).toEqual(['1 Kwame', '2 Brume, Cyan', '3 Écume', '4 Aurore'])
-      expect(underHead()).toBe(`2 Brume, Cyan${SATURDAY} · 1 h 05`)
-      expect(draftTimes()).toEqual(['', '23 h 00', 'vendredi 2 octobre 00 h 05', '00 h 35'])
+      expect(underHead()).toBe(`2 Brume, Cyan${SATURDAY} · 1 h 05 min`)
+      expect(draftTimes()).toEqual(['', '23 h', 'vendredi 2 octobre 0 h 05', '0 h 35'])
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
       expect(confirmation()).toEqual(["Le set en cours continue : les changements s'appliquent dès le set suivant."])
     })
@@ -884,7 +898,7 @@ describe('Rotation', () => {
       expect(screen.getByRole('status')).toHaveTextContent('La rotation a été enregistrée.')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(spaced(screen.getByText(/^Modifiée par/).textContent)).toBe('Modifiée par admin@example.com le 1 octobre 2026 à 23 h 30.')
-      expect(rows().map(performersOf)).toEqual(['23 h 00Brume, Cyan', 'vendredi 2 octobre', '00 h 05Aurore', 'Kwame', '00 h 35Fréquence Boréale'])
+      expect(rows().map(performersOf)).toEqual(['23 hBrume, Cyan', 'vendredi 2 octobre', '0 h 05Aurore', 'Kwame', '0 h 35Fréquence Boréale'])
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'modifier' }))
 
       // Until the rotation is changed again.
@@ -909,7 +923,7 @@ describe('Rotation', () => {
       await screen.findByText('La rotation a été enregistrée.')
 
       await reload.answer(ROTATION)
-      expect(rows().map(performersOf)).toEqual(['23 h 00Brume, Cyan', 'vendredi 2 octobre', '00 h 35Aurore', 'Kwame'])
+      expect(rows().map(performersOf)).toEqual(['23 hBrume, Cyan', 'vendredi 2 octobre', '0 h 35Aurore', 'Kwame'])
     })
 
     it("says which set can't be added, and why, keeps the changes, and loads the sets that can be added again", async () => {
