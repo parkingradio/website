@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -2172,7 +2172,7 @@ describe("A session's event on RA", () => {
     fireEvent.change(screen.getByRole('textbox', { name: "Lien de l'événement RA" }), { target: { value: '2400123' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("L'événement RA n'a pas pu être enregistré : Something went wrong")
-    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
   })
 
   it("opens a tab right away, then sends it to RA's form with a token for the session, once the server gives it", async () => {
@@ -3841,13 +3841,12 @@ describe("A new session's sets", () => {
     await fillIn()
     await addSet('Aurore')
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ajouter un set' })).toBeDisabled())
-    expect(screen.getByRole('button', { name: 'modifier : Set de Aurore' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'retirer : Set de Aurore' })).toBeDisabled()
-    // Only greyed out, so that it would keep the focus (see sortable.tsx).
+    await waitFor(() => expectBusy(screen.getByRole('button', { name: 'ajouter un set' })))
+    expectBusy(screen.getByRole('button', { name: 'modifier : Set de Aurore' }))
+    expectBusy(screen.getByRole('button', { name: 'retirer : Set de Aurore' }))
     expect(screen.getByRole('button', { name: 'réordonner : Set de Aurore' })).toHaveAttribute('aria-disabled', 'true')
     answer(Response.json({ ok: false, error: 'Boom' }, { status: 500 }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'ajouter un set' })).toBeEnabled())
+    await waitFor(() => expectUsable(screen.getByRole('button', { name: 'ajouter un set' })))
   })
 
   it("names the set the server refuses, and what's in the way, another session's set, linked, or another of the sets", async () => {

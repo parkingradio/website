@@ -244,13 +244,13 @@ export function FormActions({
         </p>
       )}
       <div className="admin-actions">
-        <Button type="submit" form={form} disabled={busy} unavailable={unavailable}>
+        <Button type="submit" form={form} busy={busy} unavailable={unavailable}>
           {submitLabel}
         </Button>
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={busy}>
+          <Button onClick={onCancel} busy={busy}>
             annuler
-          </button>
+          </Button>
         )}
       </div>
     </>

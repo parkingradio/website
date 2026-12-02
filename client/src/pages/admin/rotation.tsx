@@ -571,7 +571,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
             }}
             onChange={setSets}
             nextFocus={pickerId}
-            disabled={locked}
+            busy={locked}
             autoScroll
           />
         </PlayHead>

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
 import type { FormEvent } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from './button'
@@ -19,10 +20,16 @@ function keyboardFocus(element: HTMLElement) {
 }
 
 describe('Button', () => {
-  it('is a plain button without a tooltip', () => {
+  it('is a plain button without a tooltip, which its ref gives', () => {
     const onClick = vi.fn()
-    const { rerender } = render(<Button onClick={onClick}>ajouter</Button>)
+    const ref = createRef<HTMLButtonElement>()
+    const { rerender } = render(
+      <Button ref={ref} onClick={onClick}>
+        ajouter
+      </Button>,
+    )
     const button = screen.getByRole('button', { name: 'ajouter' })
+    expect(ref.current).toBe(button)
     expect(button).toHaveAttribute('type', 'button')
     expect(button).not.toHaveAttribute('aria-describedby')
     expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()

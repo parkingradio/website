@@ -7,6 +7,7 @@ import { SetFormWithChoices } from './set-form'
 import type { TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
 import { arrayMove, useSortableItem } from './use-sortable'
+import { Button } from './button'
 
 // The sets listed in a new session's form, to be added with it, all at once (see "A new session's sets" in
 // docs/design/client/admin/sessions.md): each one is changed in its form, or taken out of the list, without sending
@@ -79,9 +80,9 @@ export function ListedSets({
         Sets
       </h2>
       <div className="admin-toolbar">
-        <button type="button" disabled={busy} onClick={() => onOpen({ index: null })}>
+        <Button busy={busy} onClick={() => onOpen({ index: null })}>
           ajouter un set
-        </button>
+        </Button>
       </div>
       <SetsTooLong sets={sets} durationMinutes={durationMinutes} />
       {rows.length === 0 ? (
@@ -158,12 +159,12 @@ function ListedSetRow({ id, set, busy, onEdit, onRemove }: { id: number; set: Se
         <SetLinks set={set} newTab />
       </td>
       <td>
-        <button type="button" aria-label={`modifier : ${setName(set)}`} disabled={busy} onClick={onEdit}>
+        <Button aria-label={`modifier : ${setName(set)}`} busy={busy} onClick={onEdit}>
           modifier
-        </button>{' '}
-        <button type="button" data-set={id} data-action="remove" aria-label={`retirer : ${setName(set)}`} disabled={busy} onClick={onRemove}>
+        </Button>{' '}
+        <Button data-set={id} data-action="remove" aria-label={`retirer : ${setName(set)}`} busy={busy} onClick={onRemove}>
           ×
-        </button>
+        </Button>
       </td>
     </tr>
   )

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectBusy, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { SoundCloudCredentials } from './soundcloud'
 
 describe('The SoundCloud app', () => {
@@ -66,7 +66,7 @@ describe('The SoundCloud app', () => {
     expect(requestsTo('POST', CHECK_URL).map(jsonBody)).toEqual([{ clientId: 'client-id', clientSecret: 'client-secret' }])
     expect(requestsTo('PUT', URL)).toEqual([])
     expect(verifyButton()).toBeDisabled()
-    expect(saveButton()).toBeEnabled()
+    expectUsable(saveButton())
   })
 
   it('has to verify the credentials again once they are changed', async () => {
@@ -76,7 +76,7 @@ describe('The SoundCloud app', () => {
     await waitFor(() => expect(clientId()).toBeInTheDocument())
     type('client-id', 'client-secret')
     fireEvent.click(verifyButton())
-    await waitFor(() => expect(saveButton()).toBeEnabled())
+    await waitFor(() => expectUsable(saveButton()))
 
     fireEvent.change(clientSecret(), { target: { value: 'other-secret' } })
 
@@ -92,10 +92,10 @@ describe('The SoundCloud app', () => {
     await waitFor(() => expect(clientId()).toBeInTheDocument())
     type('client-id', 'client-secret')
     fireEvent.click(verifyButton())
-    await waitFor(() => expect(saveButton()).toBeEnabled())
+    await waitFor(() => expectUsable(saveButton()))
     fireEvent.click(saveButton())
     // Nothing can be sent again while they're being saved.
-    expect(saveButton()).toBeDisabled()
+    expectBusy(saveButton())
 
     await waitFor(() => expect(saved()).toHaveTextContent('✓'))
     expect(requestsTo('PUT', URL).map(jsonBody)).toEqual([{ clientId: 'client-id', clientSecret: 'client-secret' }])
@@ -144,7 +144,7 @@ describe('The SoundCloud app', () => {
 
     await waitFor(() => expect(verified()).toHaveTextContent('✓'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(saveButton()).toBeEnabled()
+    expectUsable(saveButton())
   })
 
   it('says why verified credentials could not be saved', async () => {
@@ -154,7 +154,7 @@ describe('The SoundCloud app', () => {
     await waitFor(() => expect(clientId()).toBeInTheDocument())
     type('client-id', 'client-secret')
     fireEvent.click(verifyButton())
-    await waitFor(() => expect(saveButton()).toBeEnabled())
+    await waitFor(() => expectUsable(saveButton()))
     fireEvent.click(saveButton())
 
     await waitFor(() =>
@@ -163,7 +163,7 @@ describe('The SoundCloud app', () => {
     expect(saved()).not.toBeInTheDocument()
     expect(clientSecret()).toHaveValue('client-secret')
     // They can be saved again.
-    expect(saveButton()).toBeEnabled()
+    expectUsable(saveButton())
   })
 
   it('says when the credentials could not be loaded', async () => {

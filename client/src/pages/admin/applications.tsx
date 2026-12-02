@@ -556,7 +556,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         statuses={APPLICATION_STATUSES}
         labels={STATUS_LABELS}
         status={application.status}
-        disabled={busy}
+        busy={busy}
         unavailable={(status) => unpickable(application, status)}
         onChange={(status) => isDecision(status) && decide(status)}
       />

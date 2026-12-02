@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, expectBusy, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -1542,8 +1542,8 @@ describe('Calendrier', () => {
       fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./)))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
-      await waitFor(() => expect(within(box()).getByRole('button', { name: 'approuver' })).toBeDisabled())
-      expect(within(box()).getByRole('button', { name: 'annuler' })).toBeDisabled()
+      await waitFor(() => expectBusy(within(box()).getByRole('button', { name: 'approuver' })))
+      expectBusy(within(box()).getByRole('button', { name: 'annuler' }))
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]) })
       await put.answer({ ok: true, conflict: approved })
       await waitFor(() => expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.'))

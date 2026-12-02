@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { Schema } from '../../api/client'
-import { held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
+import { expectBusy, expectUsable, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
 import type { Body } from '../../test-utils'
 import { Rotation } from './rotation'
 
@@ -786,14 +786,14 @@ describe('Rotation', () => {
       expect(screen.getByRole('dialog', { name: 'Enregistrer la rotation', description: named("Le set en cours continue : les changements s'appliquent dès le set suivant.") })).toHaveAttribute('open')
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'confirmer' }))
       // The list can't be changed meanwhile.
-      expect(screen.getByRole('button', { name: /^retirer Set de Aurore/ })).toBeDisabled()
+      expectBusy(screen.getByRole('button', { name: /^retirer Set de Aurore/ }))
       expect(picker()).toBeDisabled()
 
       fireEvent.click(screen.getByRole('button', { name: 'revenir' }))
       expect(confirmation()).toEqual([])
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'enregistrer' }))
-      expect(screen.getByRole('button', { name: /^retirer Set de Aurore/ })).toBeEnabled()
+      expectUsable(screen.getByRole('button', { name: /^retirer Set de Aurore/ }))
 
       // Escape too.
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))

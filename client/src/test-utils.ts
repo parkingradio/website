@@ -1,5 +1,5 @@
 import { act, fireEvent, within } from '@testing-library/react'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import type { Schema } from './api/client'
 import type { AppConfig, ConfigState } from './config-context'
 import type { TurnstileApi } from './turnstile'
@@ -149,6 +149,23 @@ export function requestsTo(method: string, url: string): RequestInit[] {
     .map(([input, options]) => described(input as string | Request, options))
     .filter((request) => request.url === url && request.method === method)
     .map(({ init }) => init)
+}
+
+/**
+ * Expects `button` to be busy, i.e. unusable for a moment (see pages/admin/button.tsx): only aria-disabled, so that it
+ * keeps the focus, and without a tooltip, unlike one that a rule keeps from being used. jest-dom's `toBeDisabled` and
+ * `toBeEnabled` only look at the native `disabled`.
+ */
+export function expectBusy(button: HTMLElement) {
+  expect(button).toBeEnabled()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).not.toHaveAttribute('aria-describedby')
+}
+
+/** Expects `button` to be usable: neither disabled nor greyed out, e.g. busy (see `expectBusy`). */
+export function expectUsable(button: HTMLElement) {
+  expect(button).toBeEnabled()
+  expect(button).not.toHaveAttribute('aria-disabled')
 }
 
 /** An element's text, as its `textContent`, but without what's hidden, e.g. a tooltip that isn't shown. */
