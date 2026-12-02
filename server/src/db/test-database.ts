@@ -8,6 +8,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { Pool } from 'pg'
 import type { Queryable } from './connection.js'
 import { MIGRATIONS_FOLDER, migrateDatabase } from './migrate.js'
+import { databasePool } from './pool.js'
 
 // For the tests that need a real database (*.db.test.ts, see vitest.db.config.ts): a database of their own, created on
 // the Postgres server at DATABASE_URL, e.g. the development one (`npm run db:up`), with every migration applied, and
@@ -46,7 +47,7 @@ export async function testDatabase({ before }: { before?: string } = {}): Promis
 
   const own = new URL(url)
   own.pathname = `/${name}`
-  const pool = new Pool({ connectionString: own.toString() })
+  const pool = databasePool({ connectionString: own.toString() })
   // pg's `pool.end()` resolves before the pool's connections have closed, so `drop` waits for each one's 'end' too. It
   // drops the database without `force`, so that any other connection still open to it fails the drop rather than being
   // terminated. (A connection the tests never released makes `pool.end()` hang instead.)

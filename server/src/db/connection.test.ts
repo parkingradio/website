@@ -27,7 +27,12 @@ describe('poolConfig', () => {
 
     const pool = poolConfig()
 
-    expect(pool.connectionString).toBe(process.env.DATABASE_URL)
+    expect(pool).toMatchObject({
+      connectionString: process.env.DATABASE_URL,
+      idleTimeoutMillis: 0,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    })
     expect(pool.password).toBeUndefined()
   })
 
@@ -40,7 +45,15 @@ describe('poolConfig', () => {
 
     // pg would silently ignore the password function if it were also given a connection string.
     expect(pool.connectionString).toBeUndefined()
-    expect(pool).toMatchObject({ host: 'db.example.com', port: 5432, user: 'parking_radio', database: 'parking_radio' })
+    expect(pool).toMatchObject({
+      host: 'db.example.com',
+      port: 5432,
+      user: 'parking_radio',
+      database: 'parking_radio',
+      idleTimeoutMillis: 0,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    })
     expect(typeof pool.password).toBe('function')
     expect(await (pool.password as () => Promise<string>)()).toBe('p@ss')
   })
