@@ -276,7 +276,8 @@ server's address (see [Conventions](README.md#conventions)):
 - To the recipients chosen by admins (see `GET /api/admin/applications/recipients`): the profile and the application,
   as they were saved, i.e. everything that was sent, except the photos, which admins can see on the admin pages. For a
   collective, that's the collective's profile, with its contact's email and phone, and its application, then each of
-  its artists' profiles.
+  its artists' profiles. The application's dates and time slots are written as the site writes them (see
+  [Dates, times and durations](../client/architecture.md#dates-times-and-durations)).
   Replying to it answers the artist, or the collective's contact. When nobody was chosen, it isn't sent: applications
   are only saved, and confirmed. When the recipients can't be read, it's as if nobody was chosen.
 - To the artist, or the collective's contact: a confirmation that the application was received, which says how it goes

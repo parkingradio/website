@@ -12,6 +12,13 @@ const countryNames = new Intl.DisplayNames(['fr'], { type: 'region' })
 // Days are "YYYY-MM-DD", which are read as midnight UTC, so they're formatted in UTC to stay the same day.
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+// A time of day, "HH:MM", as the pages write it, e.g. "21 h", or "9 h 30", with plain spaces in plain text: the client has
+// its own copy (see formatTime in client/src/quebec-time.ts), and they must be changed together.
+function formatTime(time: string): string {
+  const [hours, minutes] = time.split(':')
+  return `${Number(hours)} h${minutes === '00' ? '' : ` ${minutes}`}`
+}
+
 // The names of the genres, as the forms show them: the client has its own copy (see GENRE_NAMES in
 // client/src/artist-profile.ts), and they must be changed together.
 const GENRE_NAMES: Record<GenreId, string> = {
@@ -93,7 +100,7 @@ export function describeApplication(applied: Applied, application: ApplicationFi
     '',
     'Dates souhaitées :',
     ...application.dates.map((date) => `  ${dayFormat.format(new Date(date))}`),
-    `Plages horaires : ${application.timeSlots.length === 0 ? 'à toute heure' : application.timeSlots.map(({ start, end }) => `${start} à ${end}`).join(', ')}`,
+    `Plages horaires : ${application.timeSlots.length === 0 ? 'à toute heure' : application.timeSlots.map(({ start, end }) => `${formatTime(start)} – ${formatTime(end)}`).join(', ')}`,
     `Type de prestation : ${performanceTypes.join(', ') || '—'}`,
   ]
   const details = application.details ? ['', 'Questions ou détails :', application.details] : []

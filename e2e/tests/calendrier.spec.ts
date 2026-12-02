@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, dayInput, failsInWebKit, failsInWebKit353, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, failsInWebKit, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -149,20 +149,16 @@ test('a session is in its month, and on its day, where a new session is added', 
   await slots.getByRole('button', { name: '13 h – 17 h' }).click()
   await expect(slots.getByRole('button', { name: '13 h – 17 h' })).toBeFocused()
   await expect(slots.getByRole('button', { name: '13 h – 17 h' })).toHaveAttribute('aria-pressed', 'true')
-  await failsInWebKit353(page, async () => {
-    await expect(start).toHaveText('\u206613 h 00\u2069')
-    await expect(end).toHaveText('\u206617 h 00\u2069')
-  })
+  await expect(start).toHaveText('\u206613 h 00\u2069')
+  await expect(end).toHaveText('\u206617 h 00\u2069')
   await start.getByRole('spinbutton').first().click()
   await page.keyboard.type('19')
-  await failsInWebKit353(page, () => expect(start).toHaveText('\u206619 h 00\u2069'))
+  await expect(start).toHaveText('\u206619 h 00\u2069')
   // In the 24-hour format, whatever the browser's settings, between marks that keep it left to right.
   await fillTime(start, '18:00')
   await fillTime(end, '22:00')
-  await failsInWebKit353(page, async () => {
-    await expect(start).toHaveText('\u206618 h 00\u2069')
-    await expect(end).toHaveText('\u206622 h 00\u2069')
-  })
+  await expect(start).toHaveText('\u206618 h 00\u2069')
+  await expect(end).toHaveText('\u206622 h 00\u2069')
   await expect(slots.getByRole('button', { name: '18 h – 22 h' })).toHaveAttribute('aria-pressed', 'true')
   await form.getByRole('radio', { name: 'Autre' }).check()
   await form.getByLabel('Nom').fill(`E2E NEW ${unique}`)

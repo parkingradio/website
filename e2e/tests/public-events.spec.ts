@@ -36,6 +36,8 @@ test('Programmation lists the announced sessions, with their lineups, their flye
   // The live performance, which has neither a flyer nor an event on RA, so nothing links.
   const live = rowOf(page, 'LIVE PERFORMANCE')
   await expect(live.locator('.event-lineup')).toHaveText('Ondine')
+  // From 20:00 to 21:00, in Québec time, as the site writes times, whatever the browser.
+  await expect(live.locator('.event-meta')).toHaveText('20 h – 21 h')
   await expect(live.locator('.event-flyer')).toHaveClass(/placeholder/)
   await expect(live.getByRole('link', { includeHidden: true })).toHaveCount(0)
 

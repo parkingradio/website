@@ -1,9 +1,10 @@
 # Calendrier
 
 At `/admin/calendrier`: the studio's sessions and unavailabilities, its available time, and what needs settling (see
-[Calendar](../../server/calendar.md)). Days and times are in Québec time (see [Admin](layout.md)). From top to bottom,
-the page has "À régler", the toolbar, then a legend, with the links to the admin's calendars (see
-[Subscribing](#subscribing)), the month and the chosen day, or the list (see [The list](#the-list)).
+[Calendar](../../server/calendar.md)). Days and times are in Québec time (see
+[Dates, times and durations](../architecture.md#dates-times-and-durations)). From top to bottom, the page has
+"À régler", the toolbar, then a legend, with the links to the admin's calendars (see [Subscribing](#subscribing)), the
+month and the chosen day, or the list (see [The list](#the-list)).
 
 "Today" is the day it is in Québec, by the browser's clock.
 

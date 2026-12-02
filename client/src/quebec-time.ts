@@ -93,8 +93,16 @@ export function hoursAndMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)}\u00a0h${minutes % 60 === 0 ? '' : `\u00a0${String(minutes % 60).padStart(2, '0')}`}`
 }
 
-// E.g. "21 h", or "21 h 30", for a time of day, "HH:MM".
+// E.g. "21 h", or "21 h 30", for a time of day, "HH:MM". Times are written this way rather than by Intl, whose French
+// differs between browsers, e.g. "21:30" in Safari (see docs/design/client/architecture.md). The RA bookmarklet
+// (public/ra-bookmarklet.js) and the server's application email (server/src/applications/emails.ts) have their own copy,
+// which must be changed with it.
 export function formatTime(time: string): string {
   const [hours, minutes] = time.split(':').map(Number)
   return hoursAndMinutes(hours * 60 + minutes)
+}
+
+// E.g. "21 h", or "0 h 05", the time it is in Québec at `instant` (ISO 8601, or in milliseconds since the epoch).
+export function formatQuebecTime(instant: Date | string | number): string {
+  return formatTime(quebecDayAndTime(new Date(instant)).time)
 }

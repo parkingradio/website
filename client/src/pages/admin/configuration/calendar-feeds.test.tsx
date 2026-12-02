@@ -14,7 +14,7 @@ const TEAM = {
   createdAt: '2026-11-07T16:30:00-05:00',
   updatedBy: null,
   updatedAt: null,
-  readAt: '2026-11-22T12:15:00-05:00',
+  readAt: '2026-11-22T09:00:00-05:00',
   error: null,
 }
 const STAYS = {
@@ -78,7 +78,7 @@ describe('The calendar feeds', () => {
     expect(within(table()).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(["Calendrier de l'équipe", 'Séjours', 'Répétitions'])
     // The cells of each feed's rows, but its name.
     const cells = (name: string) => [...feedOf(name).querySelectorAll('td')].map((cell) => spaced(cell.textContent))
-    expect(cells("Calendrier de l'équipe")).toEqual(['Indisponibilités', '22 novembre 2026 à 12 h 15', 'modifier retirer'])
+    expect(cells("Calendrier de l'équipe")).toEqual(['Indisponibilités', '22 novembre 2026 à 9 h', 'modifier retirer'])
     // Its buttons are named after it.
     button('modifier', "Calendrier de l'équipe")
     button('retirer', "Calendrier de l'équipe")
@@ -89,7 +89,7 @@ describe('The calendar feeds', () => {
   })
 
   it("says why a feed's last read failed on a line under its row, across the table, with when it was last read successfully", async () => {
-    const failed = { ...STAYS, readAt: '2026-11-22T12:15:00-05:00' }
+    const failed = { ...STAYS, readAt: '2026-11-22T08:05:00-05:00' }
     mockFetch(list(TEAM, failed))
     render(<CalendarFeeds />)
 
@@ -101,7 +101,7 @@ describe('The calendar feeds', () => {
     // Its feed's, rather than the columns'.
     expect(cell).toHaveAttribute('headers', screen.getByRole('rowheader', { name: 'Séjours' }).id)
     expect(cell).toHaveTextContent(
-      "La dernière lecture a échoué : The link can't be read: its server fails (503). Dernière lecture réussie le 22 novembre 2026 à 12 h 15.",
+      "La dernière lecture a échoué : The link can't be read: its server fails (503). Dernière lecture réussie le 22 novembre 2026 à 8 h 05.",
     )
   })
 
@@ -223,7 +223,7 @@ describe('The calendar feeds', () => {
 
     // Who changed it is in its form.
     fireEvent.click(button('modifier', 'Équipe'))
-    expect(within(feeds()[0]).getByText('Modifié par other@example.com le 23 novembre 2026 à 09 h 05.')).toBeInTheDocument()
+    expect(within(feeds()[0]).getByText('Modifié par other@example.com le 23 novembre 2026 à 9 h 05.')).toBeInTheDocument()
     expect(linkField(editForm())).toHaveValue('https://example.com/new.ics')
   })
 

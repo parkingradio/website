@@ -4018,7 +4018,7 @@ describe('From an application', () => {
         'samedi 28 novembre 2026',
         'samedi 5 décembre 2026',
       ])
-      expect(reminder().getByText('18:00 à 22:00')).toBeInTheDocument()
+      expect(reminder().getByText('18 h – 22 h')).toBeInTheDocument()
       // Which doesn't fill in the session's times.
       expect(dayInput('Début')).toHaveValue('')
       expect(shownTime(timeField('Début'))).toBe('–– h ––')

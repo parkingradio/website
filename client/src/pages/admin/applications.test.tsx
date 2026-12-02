@@ -801,7 +801,7 @@ describe('An application’s page', () => {
     expect(screen.getByText('Aucun set.')).toBeInTheDocument()
     expect(screen.getByText('jeudi 10 décembre 2026')).toBeInTheDocument()
     expect(screen.getByText('jeudi 14 janvier 2027')).toBeInTheDocument()
-    expect(screen.getByText('18:00 à 22:00')).toBeInTheDocument()
+    expect(screen.getByText('18 h – 22 h')).toBeInTheDocument()
     expect(screen.getByText('DJ, autre : Vinyle seulement')).toBeInTheDocument()
     expect(screen.getByText(/^Une question/)).toHaveTextContent('Une question ? Une autre.')
   })

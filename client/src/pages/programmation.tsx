@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useApi } from '../api/use-api'
 import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
-import { QUEBEC_TIME_ZONE } from '../quebec-time'
+import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../quebec-time'
 import { eventsListing, raListing } from './programmation/listing'
 import type { Listing, Row } from './programmation/listing'
 import './programmation.css'
@@ -17,7 +17,6 @@ const monthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'long
 const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
 const shortMonthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'short' })
-const timeFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, hour: '2-digit', minute: '2-digit' })
 
 // The name is always written in lowercase, whatever the capitalization in RA (which has the venue as
 // "Parking.Radio").
@@ -135,9 +134,7 @@ export function ProgrammationList({ upcoming, past, headerExtra }: Listing & { h
 function EventRow({ event }: { event: Row }) {
   const title = lowercaseName(event.title)
   const start = new Date(event.start)
-  const time = event.end
-    ? `${timeFormat.format(start)} – ${timeFormat.format(new Date(event.end))}`
-    : timeFormat.format(start)
+  const time = event.end ? `${formatQuebecTime(start)} – ${formatQuebecTime(event.end)}` : formatQuebecTime(start)
   const meta = [...event.places, time].map(lowercaseName)
 
   return (

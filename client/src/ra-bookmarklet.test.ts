@@ -13,7 +13,7 @@ const TOKEN = 'the.publication.token'
 const EVENT_INPUT = {
   title: 'GUEST MIXES',
   startTime: '2026-11-20T21:00:00.000',
-  endTime: '2026-11-21T01:00:00.000',
+  endTime: '2026-11-21T01:05:00.000',
   lineup: 'Aurore\nBrume',
   venueId: '288529',
   promoterIds: ['183980'],
@@ -144,7 +144,7 @@ describe('The bookmarklet', () => {
     run()
     expect(await screen.findByText('Connecté à RA en tant que parkingradio. Vérifiez l’événement avant de le créer :')).toBeInTheDocument()
     expect(panel()).toHaveTextContent('GUEST MIXES')
-    expect(panel()).toHaveTextContent('vendredi 20 novembre 2026 à 21 h 00 → samedi 21 novembre 2026 à 01 h 00')
+    expect(panel()).toHaveTextContent('vendredi 20 novembre 2026 à 21 h → samedi 21 novembre 2026 à 1 h 05')
     expect(panel()).toHaveTextContent('Parking Radio')
     expect(panel()).toHaveTextContent('Line-upAurore Brume')
     expect(panel()).toHaveTextContent('Liens promotionnelsparking.radio : https://parking.radio instagram : https://www.instagram.com/parking.radio')

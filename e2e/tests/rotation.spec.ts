@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, failsInWebKit353, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -161,7 +161,9 @@ const timesOf = (rows: Locator) =>
   rows.evaluateAll((rows) =>
     rows.map((row) => ({ time: row.querySelector('.rotation-set-time')!.textContent!, skipped: row.textContent!.includes('Pas diffusé') })),
   )
-const A_TIME = /^\d\d\s*h\s*\d\d$/
+// A time as the site writes it, e.g. « 21 h » or « 0 h 05 », rather than as browsers' Intl writes French times, e.g.
+// « 00 h 05 » or « 00:05 ».
+const A_TIME = /^(0|[1-9]\d?)\sh(\s(?!00)\d\d)?$/
 
 test('while the rotation is changed, each set that can be played says when it would go on air, at phone width', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'on wider screens, saving the rotation checks the times against those of the rotation once saved')
@@ -171,7 +173,7 @@ test('while the rotation is changed, each set that can be played says when it wo
   await expect(items.first()).toBeVisible()
   // Every set that isn't skipped has been read, so it has its length, and so a time.
   const times = await timesOf(items)
-  await failsInWebKit353(page, () => expect(times.map(({ time }) => time)).toEqual(times.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME)))))
+  expect(times.map(({ time }) => time)).toEqual(times.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME))))
   expect(await timesOf(items.filter({ hasText: 'Kwame Asante' }))).toEqual([{ time: '', skipped: true }])
   expect(await scrollsSideways(page)).toBe(false)
   await page.getByRole('button', { name: 'annuler' }).click()
@@ -314,9 +316,7 @@ test('a set is added, one taken out, and another moved, then the rotation is sav
     // When each set would go on air: each one that can be played, ORVAL's included, whose length is known once its track
     // is read.
     const projected = await timesOf(items)
-    await failsInWebKit353(page, () =>
-      expect(projected.map(({ time }) => time)).toEqual(projected.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME)))),
-    )
+    expect(projected.map(({ time }) => time)).toEqual(projected.map(({ skipped }) => (skipped ? '' : expect.stringMatching(A_TIME))))
 
     await page.getByRole('button', { name: 'enregistrer' }).click()
     // In a dialog over the page, which Escape closes, going back to the list.

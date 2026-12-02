@@ -21,12 +21,12 @@ deleted.
 
 ## Times
 
-Times are shown and entered in Québec time ("heure du Québec"), whatever the browser's time zone, since that's where
-the studio is. A session whose date isn't known yet (see [Times](../../server/sessions.md#times)) shows "date à
-déterminer" in place of its day, and its duration in place of its times, e.g. "4 h". Sets have no times, only their
-order and their durations (see [Sets' order](../../server/sessions.md#sets-order)): a set's duration is shown e.g.
-"1 h 30", or "à déterminer" when it isn't known. Durations are in hours and minutes, even those longer than a day, e.g.
-"56 h".
+Times and durations are shown and entered as everywhere on the site (see
+[Dates, times and durations](../architecture.md#dates-times-and-durations)). A session whose date isn't known yet (see
+[Times](../../server/sessions.md#times)) shows "date à déterminer" in place of its day, and its duration in place of its
+times, e.g. "4 h". Sets have no times, only their order and their durations (see
+[Sets' order](../../server/sessions.md#sets-order)): a set's duration is shown e.g. "1 h 30", or "à déterminer" when it
+isn't known.
 
 A session's times are written:
 
@@ -38,9 +38,8 @@ A session's times are written:
   without its year, e.g. "15 h – dim. 15 nov., 11 h", "18 h – dim. 15 nov., 2 h", or "21 h – dim. 15 nov., 21 h" for a
   session of 24 hours.
 
-The forms take a session's start and its end each as a day and a time of day, in the 24-hour format (see
-[Architecture](../architecture.md)), and turn them into what the server takes (see
-[Times](../../server/sessions.md#times)):
+The forms take a session's start and its end each as a day and a time of day, and turn them into what the server takes
+(see [Times](../../server/sessions.md#times)):
 
 - A session's start is refused when the clocks skip it, as they spring forward, and is the first of the two when they
   show it twice, as they fall back.

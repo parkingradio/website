@@ -4,7 +4,7 @@ import type { Application, ApplicationStatus } from '../../application-fields'
 import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatTime, hoursAndMinutes, quebecDayAndTime } from '../../quebec-time'
+import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDayAndTime } from '../../quebec-time'
 import type { Session, SessionStatus, SessionType, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
@@ -247,14 +247,10 @@ const unbroken = (format: Intl.DateTimeFormat) => (date: Date) => format.format(
 // E.g. "21 h – 1 h", or "15 h → mar. 24" with "→", whose sign stays with `start` (see `NBSP`).
 export const fromTo = (start: string, end: string, sign: '–' | '→' = '–') => `${start}${NBSP}${sign} ${end}`
 
-const dateTimeParts = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeStyle: 'short', timeZone: QUEBEC_TIME_ZONE })
-// E.g. "5 octobre 2026 à 23 h 30", whose time has non-breaking spaces (see `NBSP`).
-export const dateTimeFormat = {
-  format(date: Date): string {
-    const parts = dateTimeParts.formatToParts(date)
-    const time = parts.findIndex(({ type }) => type === 'hour')
-    return parts.map(({ value }, i) => (i < time ? value : value.replaceAll(' ', NBSP))).join('')
-  },
+// E.g. "5 octobre 2026 à 23 h 30", or "30 septembre 2026 à 8 h", `instant` (ISO 8601) in Québec, whose time has
+// non-breaking spaces (see `NBSP`).
+export function formatDateTime(instant: string): string {
+  return `${dateFormat.format(new Date(instant))} à ${formatQuebecTime(instant)}`
 }
 
 // Days are "YYYY-MM-DD", which are read as midnight UTC, so they're formatted in UTC to be the same day wherever this
@@ -334,7 +330,7 @@ export function deletedWith(name: string, hasPhoto: boolean, count: number | nul
 // "Ajouté par X le ...", or the like: who did something and when, if anyone did.
 export function byWhom(verb: string, who: string | null, when: string | null): string | null {
   if (!who || !when) return null
-  return `${verb} par ${who} le ${dateTimeFormat.format(new Date(when))}.`
+  return `${verb} par ${who} le ${formatDateTime(when)}.`
 }
 
 // Who added an artist or a collective, or that they applied by themselves, e.g. "collectif, ajouté par …".
@@ -358,6 +354,13 @@ export function formatQuebecDay(instant: string): string {
 // E.g. "1 h", "1 h 30" or "45 min".
 export function formatDuration(minutes: number): string {
   return minutes < 60 ? `${minutes}${NBSP}min` : hoursAndMinutes(minutes)
+}
+
+// E.g. "45 min", "1 h 05 min" or "2 h 00 min": a duration that always ends in "min", so that it isn't read as a time of
+// day next to one, as on Rotation radio (see docs/design/client/admin/rotation.md).
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  return `${hours > 0 ? `${hours}${NBSP}h${NBSP}${String(minutes % 60).padStart(2, '0')}` : minutes}${NBSP}min`
 }
 
 type SessionTimes = Pick<Session, 'start' | 'end' | 'durationMinutes'>

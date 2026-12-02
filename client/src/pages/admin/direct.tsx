@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../../api/client'
 import type { Schema } from '../../api/client'
 import { youtubeVideoUrl } from '../../session-links'
-import { dateTimeFormat } from './describe'
+import { formatDateTime } from './describe'
 
 // Whether the YouTube channel is live, as the server detects it, and its scheduled lives (see
 // docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30 seconds, so that a
@@ -62,7 +62,7 @@ function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
     <>
       {live ? (
         <>
-          <p>La chaîne est en direct depuis le {dateTimeFormat.format(new Date(live.startedAt))}.</p>
+          <p>La chaîne est en direct depuis le {formatDateTime(live.startedAt)}.</p>
           <p>
             <a href={youtubeVideoUrl(live.id)} target="_blank" rel="noreferrer">
               {live.title}
@@ -90,7 +90,7 @@ function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
           <ul className="live-scheduled">
             {scheduled.map(({ id, title, scheduledStart }) => (
               <li key={id}>
-                {dateTimeFormat.format(new Date(scheduledStart))}&nbsp;:{' '}
+                {formatDateTime(scheduledStart)}&nbsp;:{' '}
                 <a href={youtubeVideoUrl(id)} target="_blank" rel="noreferrer">
                   {title}
                 </a>

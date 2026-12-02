@@ -1,5 +1,5 @@
 import type { Schema } from '../api/client'
-import { formatTime, quebecDayAndTime } from '../quebec-time'
+import { formatQuebecTime, quebecDayAndTime } from '../quebec-time'
 
 // The set on air, and when it started, as the player plays and shows it, as `onAirSet` makes it: its track, by the set's
 // id, with who played it, its event, if any, the day of its session, "YYYY-MM-DD", its length, and its video on YouTube,
@@ -91,8 +91,7 @@ const sessionDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'l
  */
 export function described(programme: Programme): { id: string; label: string; name: string; event: string | null; meta: string } {
   if (isLive(programme)) {
-    const since = formatTime(quebecDayAndTime(new Date(programme.startedAt)).time)
-    return { id: programme.id, label: 'live', name: programme.title, event: null, meta: `depuis ${since}` }
+    return { id: programme.id, label: 'live', name: programme.title, event: null, meta: `depuis ${formatQuebecTime(programme.startedAt)}` }
   }
   const { id, artist, event, date } = programme.track
   return { id, label: 'rediffusion', name: artist, event, meta: sessionDate.format(new Date(date)) }

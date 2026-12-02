@@ -59,7 +59,7 @@ test('an artist applies alone with their profile and photo, and the team finds t
   await rows.nth(1).getByRole('link').first().click()
   await expect(page.getByRole('heading', { name: `Candidature de ${name}`, exact: true })).toBeVisible()
   await expect(page.locator('dt', { hasText: 'Dates souhaitées' }).locator('+ dd').getByRole('listitem')).toHaveCount(1)
-  await expect(page.locator('dt', { hasText: 'Plages horaires' }).locator('+ dd')).toHaveText('18:00 à 22:00')
+  await expect(page.locator('dt', { hasText: 'Plages horaires' }).locator('+ dd')).toHaveText('18 h – 22 h')
   await expect(page.locator('dt', { hasText: 'Type de prestation' }).locator('+ dd')).toHaveText('DJ')
 })
 

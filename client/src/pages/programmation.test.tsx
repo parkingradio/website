@@ -241,7 +241,7 @@ describe('ProgrammationList, from RA', () => {
   it('shows the venue, city, times and lineup of each event', () => {
     render(<ProgrammationList {...raListing(data)} />)
     const row = screen.getByRole('heading', { name: 'Soon Party' }).closest('li')!
-    expect(row).toHaveTextContent('Venue A · Montréal · 22 h 00 – 03 h 00')
+    expect(row).toHaveTextContent('Venue A · Montréal · 22 h – 3 h')
     expect(within(row).getByText('Artist A / Artist B')).toBeInTheDocument()
   })
 
@@ -307,7 +307,7 @@ describe('ProgrammationList, from RA', () => {
       expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['octobre 2026'])
       const row = screen.getByRole('heading', { name: 'Halloween' }).closest('li')!
       expect(row.querySelector('.event-date')).toHaveTextContent('sam31oct')
-      expect(row).toHaveTextContent('22 h 00 – 02 h 00')
+      expect(row).toHaveTextContent('22 h – 2 h')
     } finally {
       vi.unstubAllEnvs()
     }
@@ -338,7 +338,7 @@ describe('ProgrammationList, from the public events', () => {
 
   it('shows the times of each event, without a venue or a city, which are always the studio', () => {
     render(<ProgrammationList {...eventsListing(events)} />)
-    expect(rowOf('mixes').querySelector('.event-meta')).toHaveTextContent(/^21 h 00 – 23 h 30$/)
+    expect(rowOf('mixes').querySelector('.event-meta')).toHaveTextContent(/^21 h – 23 h 30$/)
   })
 
   it('shows the lineup the server gives', () => {

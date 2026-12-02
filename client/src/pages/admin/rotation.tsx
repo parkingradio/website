@@ -8,8 +8,8 @@ import { useTabShownCount } from '../../api/use-tab-shown'
 import type { GenreId } from '../../artist-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter, ComboboxOption } from '../../combobox'
-import { QUEBEC_TIME_ZONE } from '../../quebec-time'
-import { byWhom, capitalized, formatDuration, genreName, sessionLongDay, sessionName, setInSentence, setName } from './describe'
+import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../../quebec-time'
+import { byWhom, capitalized, formatMinutes, genreName, sessionLongDay, sessionName, setInSentence, setName } from './describe'
 import { search } from './list'
 import { OrderedList } from './ordered-list'
 import { useSorting } from './use-sortable'
@@ -26,8 +26,8 @@ type Listed = Schema<'RotationCandidate'> & Pick<Schema<'RotationSet'>, 'skipped
 // A set that can be added, as it would be once added, with what was read of its track.
 type WithTrack = Schema<'RotationCandidateWithTrack'>
 
-// When the sets go on air, in Québec time, like everything the admin pages show (see docs/design/client/admin/layout.md).
-const timeFormat = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: QUEBEC_TIME_ZONE })
+// The days the sets go on air, in Québec time, like everything the admin pages show (see
+// docs/design/client/admin/layout.md).
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: QUEBEC_TIME_ZONE })
 
 // Why a set is skipped, or can't be added (see "Which sets" in docs/design/server/radio.md).
@@ -205,8 +205,8 @@ function daysChanging(times: (number | null)[]): (string | null)[] {
   })
 }
 
-// A set's length, as the rows say it, e.g. "1 h 05", to the nearest minute.
-const lengthText = (ms: number) => formatDuration(Math.round(ms / 60000))
+// A set's length, as the rows say it, e.g. "1 h 05 min", to the nearest minute.
+const lengthText = (ms: number) => formatMinutes(Math.round(ms / 60000))
 
 // A set of the rotation, in columns: when it goes on air, or, for the set on air, when it went on air, `onAir`, in
 // milliseconds since the epoch, then what it is, with its genres, then its length. The set on air shows how far into it
@@ -215,7 +215,7 @@ function RotationSet({ set, startsAt, onAir }: { set: Schema<'RotationSet'>; sta
   const skipped = set.skipped.length > 0
   return (
     <li data-set className={skipped ? 'rotation-set-skipped' : onAir !== null ? 'rotation-set-current' : undefined}>
-      <span className="rotation-set-time">{startsAt === null ? '' : timeFormat.format(startsAt)}</span>
+      <span className="rotation-set-time">{startsAt === null ? '' : formatQuebecTime(startsAt)}</span>
       <SetLines
         performers={
           <>
@@ -353,7 +353,7 @@ function Progress({ startedAt, durationMs }: { startedAt: number | null; duratio
         aria-valuemin={0}
         aria-valuemax={Math.floor(durationMs / 1000)}
         aria-valuenow={Math.floor(elapsed / 1000)}
-        aria-valuetext={`${formatDuration(Math.floor(elapsed / 60000))} sur ${lengthText(durationMs)}`}
+        aria-valuetext={`${formatMinutes(Math.floor(elapsed / 60000))} sur ${lengthText(durationMs)}`}
         className="rotation-progress-bar"
       >
         <div style={{ width: `${(elapsed / durationMs) * 100}%` }} />
@@ -548,7 +548,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
             label={performerNames}
             name={(set) => setName(set, set.session)}
             before={(_, i) => days[i] && <EditedDay day={days[i]} />}
-            lead={(_, i) => <span className="rotation-set-time">{times[i] !== null && timeFormat.format(times[i])}</span>}
+            lead={(_, i) => <span className="rotation-set-time">{times[i] !== null && formatQuebecTime(times[i])}</span>}
             text={(set) => {
               const length = lengthOf(set)
               return (

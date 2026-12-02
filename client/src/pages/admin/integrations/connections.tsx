@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
-import { dateTimeFormat } from '../describe'
+import { formatDateTime } from '../describe'
 
 // Connecting Claude to the admin pages, and the apps the admin connected, in the integrations section (see
 // docs/design/client/admin/integrations.md).
@@ -71,8 +71,8 @@ function ConnectionRow({ connection, onChange }: { connection: Schema<'Connectio
   return (
     <tr>
       <td>{connection.client}</td>
-      <td>{dateTimeFormat.format(new Date(connection.createdAt))}</td>
-      <td>{dateTimeFormat.format(new Date(connection.lastUsedAt))}</td>
+      <td>{formatDateTime(connection.createdAt)}</td>
+      <td>{formatDateTime(connection.lastUsedAt)}</td>
       <td>
         <button type="button" disabled={status.kind === 'sending'} onClick={disconnect}>
           déconnecter
