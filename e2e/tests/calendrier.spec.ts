@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, dayInput, failsInWebKit, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -99,7 +99,6 @@ async function underTheBar(page: Page): Promise<number> {
 }
 
 test('a session is in its month, and on its day, where a new session is added', async ({ page }, testInfo) => {
-  failsInWebKit(page, 408, 'its first click on a radio, right after a time is typed, is lost')
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
