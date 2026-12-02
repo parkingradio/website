@@ -64,8 +64,10 @@ Then configure the GitHub repository once. Each deployment has a GitHub environm
   the same for every environment. It isn't a credential, but as a secret, GitHub masks it in the workflows' logs, which
   are public, along with the AWS account's id it contains.
 - Secret `CLOUDFLARE_API_TOKEN`: an API token for the account under which the domain name is configured, with
-  `Zone:DNS:Edit`, `Zone:SSL and Certificates:Edit` and `Zone:Single Redirect:Edit`, scoped to the domain name's zone,
-  and `Account:Turnstile:Edit`, scoped to the account (Turnstile widgets are an account-level concept in Cloudflare).
+  `Zone:DNS:Edit`, `Zone:SSL and Certificates:Edit`, `Zone:Single Redirect:Edit` and `Zone:Zone Settings:Edit`, scoped
+  to the domain name's zone, and `Account:Turnstile:Edit`, scoped to the account (Turnstile widgets are an
+  account-level concept in Cloudflare). The deployment at the zone apex also sets the zone's Browser Cache TTL to
+  *Respect existing headers*, which applies to every proxied name in the zone.
 - Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: the domain name in use and its Cloudflare zone ID.
 
 ## Building and pushing the app image
