@@ -182,6 +182,8 @@ browser engine, on a database of its own, which they seed, as `npm run seed` doe
 below). Both log in, and apply through the "Appliquer" form, with Turnstile tokens that the server checks with
 Cloudflare, so they need Cloudflare to be reachable.
 
+Stop the local database with `npm run db:down` when you're done.
+
 ### Browser tests
 
 `npm run test:e2e` runs every browser test in two browser engines, Chromium and WebKit, each on a desktop and on a
@@ -220,8 +222,6 @@ rather than the image, with the image's configuration, against a throwaway Postg
 brew install postgresql@16
 E2E_STACK=native E2E_ENGINES=webkit npm run test:e2e
 ```
-
-Stop the local database with `npm run db:down` when you're done.
 
 ### Assets
 
