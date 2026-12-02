@@ -351,7 +351,7 @@ export function Calendrier() {
 // link says it's the calendar of. The admin's own sessions are in the calendar of every session.
 const LEGEND = [
   { kind: 'session', name: 'session', tip: 'Les sessions qui ont une date, sauf les vôtres.', calendar: { path: 'sessions', of: 'sessions' } },
-  { kind: 'session calendar-mine', name: MINE, tip: 'Les sessions dont vous êtes responsable.', calendar: null },
+  { kind: 'session', mine: true, name: MINE, tip: 'Les sessions dont vous êtes responsable.', calendar: null },
   {
     kind: 'unavailability',
     name: 'indisponible',
@@ -367,15 +367,15 @@ const LEGEND = [
   { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
 ] as const
 
-// What sessions, the admin's own, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
-// screens their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the
+// What sessions, the admin's own, unavailabilities, available time and conflicts are, in tooltips, with their colors,
+// and on narrow screens their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the
 // unavailabilities and the available time once their token is known.
 function Legend({ token }: { token: string | null }) {
   return (
     <ul className="calendar-legend" aria-label="Légende">
-      {LEGEND.map(({ kind, name, tip, calendar }) => (
-        <li key={kind}>
-          <span className={`calendar-swatch calendar-${kind}`} />
+      {LEGEND.map(({ kind, name, tip, calendar, ...entry }) => (
+        <li key={name}>
+          <span className={`calendar-swatch calendar-${kind}${'mine' in entry ? ' calendar-mine' : ''}`} />
           <Button className="calendar-legend-tip" tip={tip}>
             {name}
           </Button>

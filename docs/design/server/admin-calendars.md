@@ -79,7 +79,7 @@ one is a `VEVENT` with:
 | `DTSTART`, `DTEND` | Its `start` and `end` |
 | `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, and before that, `[CANCELLED] ` for a cancelled one, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES` |
 | `STATUS` | `CANCELLED` for a cancelled session, which stays in the calendar. Other sessions don't have one |
-| `TRANSP` | `OPAQUE` for a session that the admin whose token it is is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless it's cancelled, so that calendar apps show them as busy then: running it is their own time. `TRANSPARENT` for the others |
+| `TRANSP` | `OPAQUE` for the sessions the token's admin is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless they're cancelled, so that calendar apps show the admin as busy then: running them is their own time. `TRANSPARENT` for the others |
 | `LOCATION` | `parking.radio` |
 | `DESCRIPTION` | As in `/calendar.ics`: the names of its lineup (see [What's public, in Events](events.md#whats-public)), then its `effectiveDescription`, with "OPEN JAM" for a synth meetup without a lineup that isn't cancelled |
 | `URL` | Its page on the admin pages, `<site>/admin/sessions/<id>` |

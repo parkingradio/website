@@ -332,8 +332,8 @@ Responses give `application` as an object with the application's `id` and `recei
 
 A session can have an assignee: the admin who's responsible for running it. It has at most one, and doesn't need one,
 whatever its status. Any admin who has chosen their password, i.e. accepted their invite, can be assigned (see
-[Admins](admins.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin who
-asks (`you`), are in the list of admins (see [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin)).
+[Admins](admins.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin
+who asks (`you`), are in the list of admins (see [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin)).
 
 Requests send `assignee` as the admin's id, or null, or a blank string, when there's none. One that isn't a string or
 null fails with 400 (`"The assignee must be an admin's id, or null"`), and so does a string that isn't the id of an
@@ -341,9 +341,9 @@ admin (`"No such admin"`), or that of an admin who hasn't chosen their password 
 who has accepted their invite"`). Responses give `assignee` as an object with the admin's `id` and `email`, or null.
 
 Changing the assignee is a change to the session (`updatedBy` and `updatedAt`). Revoking an admin leaves the sessions
-they're assigned to without an assignee, which isn't, while `createdBy` and `updatedBy` keep the email of an admin who's
-revoked. A request sent at the same time as the admin it assigns is revoked either fails with 400, or leaves the session
-without an assignee.
+they're assigned to without an assignee, which isn't a change to them (`updatedBy` and `updatedAt` stay as they are),
+while `createdBy` and `updatedBy` keep the email of an admin who's revoked. A request sent at the same time as the admin
+it assigns is revoked either fails with 400, or leaves the session without an assignee.
 
 ## Descriptions
 
@@ -485,9 +485,10 @@ session's `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#c
 
 Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, like
 [`POST /api/admin/artists`](artists.md#post-apiadminartists-admin), with two parts: `session`, the session's fields as
-JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`, `name`,
-`raEvent`, `description` and `assignee`, as above, none of them left out, along with `sets`, which can be left out, and `flyer`, its
-flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't: the request fails.
+JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
+`name`, `raEvent`, `description` and `assignee`, as above, none of them left out, along with `sets`, which can be left
+out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
+the request fails.
 
 `sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets-admin) takes it,
 refusing the fields it doesn't take, which are added in order, as that endpoint would add each one right after the

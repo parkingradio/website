@@ -584,8 +584,10 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [moved, setMoved] = useState<{ set: StudioSet; to: Session } | null>(null)
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
-  // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets.
-  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | null>(null)
+  // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
+  // the session's assignee, once « m'attribuer », which is gone then, made the admin its assignee.
+  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | null>(null)
+  const assigneeId = useId()
   // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
   // task when the update follows a request: the focus never falls back to the page in between. After every commit, since
   // it only does something once `focusNext` is set.
@@ -593,6 +595,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     const next = focusNext.current
     focusNext.current = null
     if (next === 'heading') document.getElementById(setsHeadingId)?.focus()
+    else if (next === 'assignee') document.getElementById(assigneeId)?.focus()
     else if (next) document.querySelector<HTMLElement>(`[data-set="${next.id}"][data-action="${next.action}"]`)?.focus()
   })
   const navigate = useNavigate()
@@ -654,8 +657,10 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     setAssignError(null)
     const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignee: you.id } })
     setAssigning(false)
-    if (result.ok) setSession(result.session)
-    else setAssignError(failure("La session n'a pas pu vous être attribuée", result, session.id))
+    if (result.ok) {
+      focusNext.current = 'assignee'
+      setSession(result.session)
+    } else setAssignError(failure("La session n'a pas pu vous être attribuée", result, session.id))
   }
 
   const changeSetStatus = async (set: StudioSet, status: SessionStatus) => {
@@ -798,7 +803,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dt>Durée</dt>
             <dd>{formatDuration(session.durationMinutes)}</dd>
             <dt>Responsable</dt>
-            <dd>
+            <dd id={assigneeId} tabIndex={-1}>
               {session.assignee ? (
                 adminName(session.assignee, you?.id)
               ) : (
@@ -1139,8 +1144,9 @@ type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'appli
 
 // The session form, with every collective to pick a takeover's from, every application, and every admin to pick its
 // assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read from
-// RA, which it doesn't wait for. When the collectives or the admins can't be loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one
-// of them, or from an application, under when its artist would like to play.
+// RA, which it doesn't wait for. When the collectives or the admins can't be loaded, it says so. A new session can
+// start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when its artist
+// would like to play.
 function SessionFormWithChoices({
   takeoverId,
   fromApplication,
@@ -1162,6 +1168,11 @@ function SessionFormWithChoices({
   if (found === undefined && artists?.kind === 'loading') return null
 
   const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
+  const adminList = admins.kind === 'loaded' ? admins.value.admins : null
+  // Without its assignee once they're no longer an admin who has accepted their invite, e.g. revoked while the page was
+  // open, which the server has taken from the session already.
+  const assigned = initial.assignee
+  const opened = adminList && assigned && !adminList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
   // A collective's application makes the session its takeover.
   const fromCollective = found?.artist === null ? found.application : null
   const takeover = collectiveList?.find((collective) => collective.id === (fromCollective?.collectiveId ?? takeoverId))
@@ -1178,7 +1189,7 @@ function SessionFormWithChoices({
         initial={
           takeover
             ? {
-                ...initial,
+                ...opened,
                 type: 'takeover',
                 takeover: { id: takeover.id, name: takeover.name },
                 // From the collective's page, its application is picked as when the collective is picked in the form.
@@ -1186,13 +1197,13 @@ function SessionFormWithChoices({
                   ? applicationLink(fromCollective)
                   : pickedApplication(initial.application, applicationList && collectivesApplications(applicationList, takeover), true),
               }
-            : initial
+            : opened
         }
         // Its artist is among the artists, which were loaded, since it was found.
         sets={found?.artist ? [listedSetFromApplication(found.application, found.artist, performersGenres([found.artist], artistList!))] : sets}
         collectives={collectiveList}
         applications={applicationList}
-        admins={admins.kind === 'loaded' ? admins.value.admins : null}
+        admins={adminList}
         raEvents={raEvents}
       />
     </>

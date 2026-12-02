@@ -84,8 +84,9 @@ login "$IP" "$REVOKED_EMAIL" revoked-password
 expect_status 401
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
 expect_status 200
-expect_body_contains '"updatedBy":null,"updatedAt":null,'
-expect_body_contains '"assignee":null}'
+for field in updatedBy updatedAt assignee; do
+    expect_body_contains "\"${field}\":null"
+done
 request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
 expect_status 200
 

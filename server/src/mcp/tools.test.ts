@@ -214,7 +214,7 @@ describe('the tools of the API', () => {
     expect(list).toMatchObject({ title: 'Voir les admins', readOnly: true })
     expect(list.description).toMatch(/^Once per conversation, before using it, read the rules with `read_documentation`, area `admins`\. Every admin, with their id,/)
     const { admins, sessions } = await loadRules()
-    expect(admins).toMatch(/can only list the admins/)
+    expect(admins).toMatch(/can only list the\s+admins/)
     expect(sessions).toContain('## Assignees')
     expect(sessions).toContain('see `GET /api/admin/admins` (read_documentation, area `admins`)')
   })

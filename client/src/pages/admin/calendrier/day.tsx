@@ -81,9 +81,9 @@ function ThingRow({ day, dayThing: { thing, conflicts, approved } }: { day: stri
         ) : (
           <UnavailabilityLabel title={thing.title} calendar={thing.calendar} />
         )}
-        {assignee && <span className="calendar-assignee-line">{assignee}</span>}
-        {thing.kind === 'session' && thing.unprotected && <span className="calendar-unprotected-line">hors plage protégée</span>}
-        {thing.kind === 'session' && thing.unassigned && <span className="calendar-unprotected-line">sans responsable</span>}
+        {assignee && <span className="calendar-note-line">{assignee}</span>}
+        {thing.kind === 'session' && thing.unprotected && <span className="calendar-note-line">hors plage protégée</span>}
+        {thing.kind === 'session' && thing.unassigned && <span className="calendar-note-line">sans responsable</span>}
         {conflicts.map(({ other }, i) => (
           <span key={i} className="calendar-conflict-line">
             conflit avec {inSentence(other)}

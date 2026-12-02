@@ -1223,7 +1223,7 @@ describe("A session's page", () => {
     expect(alert).toHaveTextContent(/^Le statut de « Set de Aurore et Brume » n'a pas pu être changé : This session is cancelled$/)
   })
 
-  it("shows its assignee, and lets the admin take a session that has none, which only changes that", async () => {
+  it('shows its assignee, and lets the admin take a session that has none, which only changes that, and gets the focus', async () => {
     const assigned = { ...SESSION, assignee: { id: 'admin-id', email: 'admin@example.com' }, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
     const answer = held()
     mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': answer.body })
@@ -1238,6 +1238,8 @@ describe("A session's page", () => {
     await answer.answer({ ok: true, session: assigned })
     await waitFor(() => expect(value('Responsable')).toHaveTextContent(/^admin@example.com \(vous\)$/))
     expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
+    // Which takes the focus from « m'attribuer », which is gone.
+    expect(value('Responsable')).toHaveFocus()
   })
 
   it("names another admin who's its assignee, whom only the form replaces", async () => {
@@ -1255,6 +1257,19 @@ describe("A session's page", () => {
     fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
     expect(await within(value('Responsable')).findByRole('alert')).toHaveTextContent("La session n'a pas pu vous être attribuée")
     expect(value('Responsable')).toHaveTextContent(/^- m'attribuer/)
+  })
+
+  it('takes away an assignee who is no longer an admin who has accepted their invite, as the server has', async () => {
+    const changed = { ...SESSION, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
+    const session = { ...SESSION, assignee: { id: 'admin-9', email: 'revoque@example.com' } }
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: changed } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    expect(await screen.findByRole('combobox', { name: 'Responsable' })).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0]).assignee).toBeNull()
   })
 
   it("keeps the session's assignee when the admins couldn't be loaded, which it says", async () => {

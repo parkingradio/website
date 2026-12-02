@@ -174,7 +174,8 @@ native_node() {
 # start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
 # unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
 # the image's, production, and create the admin the tests log in as, and COLLEAGUE_EMAIL. Sets
-# SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server from cleanup.
+# SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server
+# from cleanup.
 start_server() {
     local database="$1" node_env="${2:-production}"
     local container="" url port

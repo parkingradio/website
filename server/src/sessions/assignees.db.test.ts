@@ -73,7 +73,7 @@ describe('assignees', () => {
     expect((await request('PATCH', `/api/admin/sessions/${id}`, { assignee: '' })).json().session.assignee).toBeNull()
   })
 
-  it("refuses an admin who doesn't exist, or hasn't accepted their invite, even to keep one", async () => {
+  it("refuses an admin who doesn't exist, or hasn't accepted their invite, when a session is added or changed", async () => {
     const invited = await addAdmin('invited@example.com', { invited: true })
     for (const [assignee, error] of [
       ['not-an-id', 'No such admin'],

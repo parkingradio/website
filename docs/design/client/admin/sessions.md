@@ -58,13 +58,14 @@ Durations are entered in hours and minutes, as two numbers.
 The section lists the sessions, each with its day ("Date"), linking to its page, its times, in short ("Heure", see
 [Times](#times)), its title ("Nom"), its type ("Type"), which for a takeover links to its collective, its sets'
 performers ("Artistes"), set by set in their order, the sets separated by "·", each artist linking to their page, its
-assignee ("Responsable"), or "-" when it has none, its status ("Statut"), as a dropdown, "planifiée", "jouée" or "annulée", that changes it as soon as another status is picked,
-first asking to confirm as its page's buttons do (see [A session's page](#a-sessions-page)), and whether it's announced
-("Annonce"), as a dropdown, "non annoncée" or "annoncée", that announces it or un-announces it as soon as the other value
-is picked, without confirming, except that un-announcing a session that has an event on RA first asks to confirm, saying
-« L'événement sur RA ne sera pas modifié. » (see [Events on RA](../../server/sessions.md#events-on-ra)). When a change
-isn't confirmed, its row keeps its value. A session without a date can't be announced: its « Annonce » dropdown can't
-be used, and says « La session n'a pas de date. » (see
+assignee ("Responsable"), or "-" when it has none, its status ("Statut"), as a dropdown, "planifiée", "jouée" or
+"annulée", that changes it as soon as another status is picked, first asking to confirm as its page's buttons do (see
+[A session's page](#a-sessions-page)), and whether it's announced ("Annonce"), as a dropdown, "non annoncée" or
+"annoncée", that announces it or un-announces it as soon as the other value is picked, without confirming, except that
+un-announcing a session that has an event on RA first asks to confirm, saying « L'événement sur RA ne sera pas
+modifié. » (see [Events on RA](../../server/sessions.md#events-on-ra)). When a change isn't confirmed, its row keeps its
+value. A session without a date can't be announced: its « Annonce » dropdown can't be used, and says « La session n'a
+pas de date. » (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 Buttons above the list show only the sessions with a status, or all of them ("toutes"), with how many there are of each.
 It opens on "planifiées", its default view (see [Searching lists](layout.md#searching-lists)), by date, the earliest
@@ -111,7 +112,7 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     away, without confirming. Like saving its event on RA (see [Creating its event on RA](#creating-its-event-on-ra)),
     that only changes the session's assignee. While it's saved, "m'attribuer" is greyed out (see
     [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
-    Another assignee is picked in the form.
+    Once it's saved, the assignee shows in its place, and gets the focus. Another assignee is picked in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -239,8 +240,9 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   form can't be sent until it's un-checked.
 - "Responsable": the session's assignee, picked from the admins who have accepted their invite (see
   [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the admin's own, or "Aucun
-  responsable", which a new session starts with. When the admins can't be loaded, the form says so: the session's
-  assignee stays, but another one can't be picked.
+  responsable", which a new session starts with. An assignee who isn't one of them anymore, e.g. revoked while the page
+  was open, is taken away, as the server has already done. When the admins can't be loaded, the form says so: the
+  session's assignee stays, but another one can't be picked.
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the

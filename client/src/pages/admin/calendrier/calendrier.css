@@ -573,10 +573,10 @@
   color: #b3261e;
 }
 
+/* What the chosen day notes of a thing on lines of their own, e.g. "hors plage protégée", or its assignee. */
 .calendar-conflict-line,
 .calendar-approved-line,
-.calendar-unprotected-line,
-.calendar-assignee-line {
+.calendar-note-line {
   display: block;
 }
 

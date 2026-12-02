@@ -335,9 +335,10 @@ export type CalendarExtra = {
 // server, it gives only the sessions, unavailabilities and stretches of available time that take some of the days asked
 // for, in its order, by start, then end, but every session outside protected time, or without an assignee, whatever the
 // days. The conflicts (GET /api/admin/calendar/conflicts) are `extra`'s alone, whatever the days, and only those
-// approved, or not, when that's asked for. They're read on each request, so that a test can change them, e.g. to approve one. `extra` has to
-// follow the server's other rules (see docs/design/server/calendar.md), e.g. the conflicts' order, and the sessions
-// outside protected time's and the available time's, which the server, without a holds feed, has none of.
+// approved, or not, when that's asked for. They're read on each request, so that a test can change them, e.g. to
+// approve one. `extra` has to follow the server's other rules (see docs/design/server/calendar.md), e.g. the conflicts'
+// order, and the sessions outside protected time's and the available time's, which the server, without a holds feed,
+// has none of.
 export async function withCalendar(page: Page, extra: CalendarExtra) {
   await page.route(
     (url) => url.pathname === '/api/admin/calendar',

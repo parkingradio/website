@@ -1,16 +1,14 @@
 # Admins
 
-The admins are who can access the admin pages.
+The admins are who can access the admin pages. They can be assigned sessions, which they're then responsible for running
+(see [Assignees, in Sessions](sessions.md#assignees)). Apps connected to the [MCP server](mcp.md) can only list the
+admins, e.g. to find the id of the one to assign: they can't invite or revoke them.
 
 ## Roles
 
 Every admin can do everything: there are no roles. There's no admin to begin with: the first admin of a deployment is
 created with `tools/create-admin` (see [deployment.md](../../deployment.md#creating-admins)), which also gives an admin
 who forgot their password a link to choose a new one.
-
-Admins can be assigned sessions, which they're then responsible for running (see
-[Assignees, in Sessions](sessions.md#assignees)). Apps connected to the [MCP server](mcp.md) can only list the admins,
-e.g. to find the id of the one to assign: they can't invite or revoke them.
 
 ## Invites
 
@@ -128,5 +126,5 @@ An admin has:
 Revokes the admin, and responds `{"ok": true}`: they can't log in anymore, their sessions, connections and tokens to
 publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working (see
 [Admins' calendars](admin-calendars.md)), and the sessions they're assigned to are left without an assignee (see
-[Assignees, in Sessions](sessions.md#assignees)). For an admin who hasn't accepted their invite, this cancels it. Fails with 404
-(no such admin) or 409 (the admin who asks).
+[Assignees, in Sessions](sessions.md#assignees)). For an admin who hasn't accepted their invite, this cancels it. Fails
+with 404 (no such admin) or 409 (the admin who asks).

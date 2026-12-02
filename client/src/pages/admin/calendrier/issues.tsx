@@ -11,10 +11,10 @@ import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
 import { SessionStatus } from './things'
 
-// "À régler": one box, whose first row opens it, with how many conflicts that aren't approved, sessions outside protected
-// time, sessions without an assignee and sessions without a date there are, and approved conflicts, then what the feeds' reads say, and, opened, each
-// of them, the conflicts with what approves them, or un-approves them (see "À régler" in
-// docs/design/client/admin/calendrier.md).
+// "À régler": one box, whose first row opens it, with how many conflicts that aren't approved, sessions outside
+// protected time, sessions without an assignee and sessions without a date there are, and approved conflicts, then what
+// the feeds' reads say, and, opened, each of them, the conflicts with what approves them, or un-approves them (see
+// "À régler" in docs/design/client/admin/calendrier.md).
 
 // The longest reason the server takes (see docs/design/server/calendar.md).
 const REASON_MAX_LENGTH = 500

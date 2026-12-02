@@ -1,8 +1,8 @@
 import type { CalendarSession, Period } from './conflicts.js'
 import { takesSomeOf } from './conflicts.js'
 
-// The sessions to come, which what needs settling about sessions is found among (see "The calendar" in
-// docs/design/server/calendar.md).
+// The sessions to come: the planned sessions of the year ahead that haven't ended, among which the calendar finds those
+// that need settling, e.g. those without an assignee (see "The calendar" in docs/design/server/calendar.md).
 
 // The sessions to come, among `sessions`: those that take some of `window`, the 365 days from today, that are planned,
 // have a start, and haven't ended at `now`. By start, which is enough, since planned sessions don't overlap.
