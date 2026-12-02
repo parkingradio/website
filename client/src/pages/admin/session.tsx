@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, onSessionEnded } from '../../api/client'
+import type { LoggedInAdmin } from './logged-in'
 import { Login } from './login'
 
 type Session =
   | { status: 'checking' }
   // `ended` when the session ended while the pages were open, rather than when logging out.
   | { status: 'logged-out'; ended?: boolean }
-  | { status: 'logged-in'; email: string }
+  | { status: 'logged-in'; admin: LoggedInAdmin }
   // When it can't be known whether there's a session.
   | { status: 'error'; message: string }
 
 // What requires a session goes through here, e.g. every admin page: logged out, it shows the login form in its place, so
 // that logging in leads straight to what was asked for. That's also the case when the session ends while it's open: it
-// goes away, and logging in shows it again, loaded anew. `children` gets the logged-in admin's email, and what to call once
-// they logged out, which shows the login form without saying that the session ended. `notice` says why logging in is
+// goes away, and logging in shows it again, loaded anew. `children` gets the logged-in admin, and what to call once they
+// logged out, which shows the login form without saying that the session ended. `notice` says why logging in is
 // needed, e.g. to allow an app, unless the session ended.
-export function RequireSession({ notice, children }: { notice?: string; children: (email: string, loggedOut: () => void) => ReactNode }) {
+export function RequireSession({ notice, children }: { notice?: string; children: (admin: LoggedInAdmin, loggedOut: () => void) => ReactNode }) {
   const [session, setSession] = useState<Session>({ status: 'checking' })
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function RequireSession({ notice, children }: { notice?: string; children
       if (cancelled) return
       setSession((session) => {
         if (session.status !== 'checking') return session
-        return result.ok ? { status: 'logged-in', email: result.email } : { status: 'error', message: result.error }
+        return result.ok ? { status: 'logged-in', admin: { id: result.id, email: result.email } } : { status: 'error', message: result.error }
       })
     })
     return () => {
@@ -56,7 +57,7 @@ export function RequireSession({ notice, children }: { notice?: string; children
   }
   if (session.status === 'logged-out') {
     const why = session.ended ? 'La session a pris fin. Connectez-vous à nouveau pour continuer.' : notice
-    return <Login onLogin={(email) => setSession({ status: 'logged-in', email })} notice={why} />
+    return <Login onLogin={(admin) => setSession({ status: 'logged-in', admin })} notice={why} />
   }
-  return children(session.email, () => setSession({ status: 'logged-out' }))
+  return children(session.admin, () => setSession({ status: 'logged-out' }))
 }

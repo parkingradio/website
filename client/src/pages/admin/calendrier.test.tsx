@@ -15,7 +15,7 @@ const NOW = new Date('2026-11-19T12:00:00-05:00')
 // The admin, and the token of the legend's links to their calendars, which the page reads once it opens.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
 const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
@@ -23,7 +23,7 @@ const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
 // A session, which lasts from `start` to `end`, or 3 hours when its date isn't known.
 function session(id: string, title: string, start: string | null, end: string | null, fields: Partial<Session> = {}): Session {
   const durationMinutes = start && end ? (Date.parse(end) - Date.parse(start)) / 60000 : 180
-  return { id, title, start, end, durationMinutes, status: 'planned', sets: [], createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
+  return { id, title, start, end, durationMinutes, status: 'planned', sets: [], assignee: null, createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
 }
 
 // A session, as the server gives it among the sessions outside protected time.
@@ -85,6 +85,7 @@ const CALENDAR: Calendar = {
     { start: CLOSED.end, end: LAST },
   ],
   unprotectedSessions: [],
+  unassignedSessions: [],
   undatedSessions: [UNDATED],
 }
 // The available time with the closed days alone.
@@ -470,7 +471,7 @@ describe('Calendrier', () => {
       const rows = within(chosenDay()!).getAllByRole('listitem').map(visibleText)
       expect(rows).toEqual([
         'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session HAUTE RIVE TAKEOVER',
-        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit avec l'indisponibilité Séjours",
+        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsableconflit avec l'indisponibilité Séjours",
         'disponibledès 11 h',
       ])
     })
@@ -482,13 +483,47 @@ describe('Calendrier', () => {
       await loaded()
 
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
-        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'indisponibilité Séjours",
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsablehors plage protégéeconflit avec l'indisponibilité Séjours",
       )
       fireEvent.click(dayButton('2026-11-22'))
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
-        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanhors plage protégéeconflit avec l'indisponibilité Séjours",
+        "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsablehors plage protégéeconflit avec l'indisponibilité Séjours",
       )
       expect(cellText('2026-11-21')).not.toContain('protégée')
+    })
+
+    it("says who's responsible for a session, the admin themselves, another admin, or none, which the month doesn't", async () => {
+      const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
+      const theirs = { ...PLAYED, assignee: { id: 'admin-2', email: 'louis-marie@example.com' } }
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions: [theirs, mine, CANCELLED] } })
+      renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+
+      const row = within(chosenDay()!).getAllByRole('listitem')[1]
+      // Its kind, which shows « ★ session », then what screen readers read in its place.
+      expect(visibleText(row)).toBe("★ sessionma session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanresponsable : vousconflit avec l'indisponibilité Séjours")
+      // Which screen readers read "ma session".
+      const kind = row.querySelector('.calendar-kind')!
+      expect(kind).toHaveClass('calendar-session')
+      expect(within(kind as HTMLElement).getByText('★ session')).toHaveAttribute('aria-hidden', 'true')
+      expect(within(kind as HTMLElement).getByText('ma session')).toHaveClass('visually-hidden')
+      // The month tells it apart, with its « ★ », and screen readers say so, but never names another admin.
+      const month = cell('2026-11-21').querySelector('li.calendar-session')!
+      expect(month).toHaveClass('calendar-mine')
+      expect(month.querySelector('.calendar-star')).toHaveAttribute('aria-hidden', 'true')
+      expect(visibleText(month)).toContain('ma session : HAUTE RIVE TAKEOVER')
+      expect(cell('2026-11-07').querySelector('.calendar-star')).toBeNull()
+      // On phones, its mark is a « ★ » rather than a square.
+      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveClass('calendar-mark-mine')
+      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveTextContent('★')
+      expect(cellText('2026-11-07')).not.toContain('louis')
+      expect(cell('2026-11-07').querySelector('li.calendar-session')).not.toHaveClass('calendar-mine')
+
+      fireEvent.click(dayButton('2026-11-07'))
+      const played = within(chosenDay()!).getAllByRole('listitem')[0]
+      expect(visibleText(played)).toBe('session20 h – 23 hSOIRÉE jouéeresponsable : louis-marie@example.com')
+      // Its email doesn't break, at its hyphen or elsewhere.
+      expect(within(played).getByText('louis-marie@example.com')).toHaveClass('calendar-email')
     })
 
     it('says when nothing takes it', async () => {
@@ -527,7 +562,7 @@ describe('Calendrier', () => {
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
         'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session MATINÉE',
         "indisponible10 h – 12 hMÉNAGE, calendrier Calendrier de l'équipeconflit avec la session MATINÉE",
-        "session11 h – 12 hMATINÉEconflit avec l'indisponibilité Séjoursconflit avec l'indisponibilité MÉNAGE (Calendrier de l'équipe)",
+        "session11 h – 12 hMATINÉEsans responsableconflit avec l'indisponibilité Séjoursconflit avec l'indisponibilité MÉNAGE (Calendrier de l'équipe)",
       ])
       const box = screen.getByRole('region', { name: 'À régler' })
       // By their names alone: an unavailability's title, or its calendar's name when it has none.
@@ -797,6 +832,7 @@ describe('Calendrier', () => {
         name: '',
         raEvent: null,
         description: '',
+        assignee: null,
       })
       expect((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).has('flyer')).toBe(false)
     })
@@ -969,14 +1005,15 @@ describe('Calendrier', () => {
         // Going on since yesterday, with its conflicts: today's, and those of later days, with their day.
         'jeu. 19 nov. indisponible → mer. 2 Séjours · conflit avec HAUTE RIVE TAKEOVER (sam. 21 nov.)',
         "jeu. 19 nov. indisponible 10 h – 12 h RÉUNION, calendrier Calendrier de l'équipe",
-        'sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · conflit avec Séjours',
-        'mar. 24 nov. session 20 h – 23 h LIVE PERFORMANCE annulée',
+        // A session's assignee, or none, on a line of its own.
+        'sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · conflit avec Séjourssans responsable',
+        'mar. 24 nov. session 20 h – 23 h LIVE PERFORMANCE annuléesans responsable',
         "jeu. 26 nov. indisponible 10 h – 16 h RÉPARATION, calendrier Calendrier de l'équipe",
         "mer. 9 déc. indisponible → ven. 11 FERMÉ, calendrier Calendrier de l'équipe",
         // In order of start.
         "mar. 15 déc. indisponible 10 h – 12 h LIVRAISON, calendrier Calendrier de l'équipe",
-        'mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBRE',
-        'sam. 6 févr. session 18 h → lun. 8 MARATHON MODULAIRE',
+        'mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBREsans responsable',
+        'sam. 6 févr. session 18 h → lun. 8 MARATHON MODULAIREsans responsable',
       ])
       // Each row is one control, without links, and a cancelled session's in its status colors.
       expect(within(list()).queryByRole('link')).not.toBeInTheDocument()
@@ -995,8 +1032,22 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
-      expect(visibleText(listRow(/^sam\. 21 nov\. session/))).toBe('sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors plage protégée · conflit avec Séjours')
-      expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBRE')
+      expect(visibleText(listRow(/^sam\. 21 nov\. session/))).toBe('sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors plage protégée · conflit avec Séjourssans responsable')
+      expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBREsans responsable')
+    })
+
+    it("says who's responsible for each session, on a line of its own: the admin themselves, another admin, or none", async () => {
+      const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
+      const theirs = { ...EVENING, assignee: { id: 'admin-2', email: 'louis@example.com' } }
+      mockPage({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, sessions: [mine, CANCELLED, theirs, MARATHON] }, [CONFLICTS]: LIST_CONFLICTS })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+
+      const assignee = (row: HTMLElement) => visibleText(row.querySelector('.calendar-note-line')!)
+      // Named "ma session" for screen readers, in place of « ★ session ».
+      expect(assignee(listRow(/^sam\. 21 nov\. ma session/))).toBe('responsable : vous')
+      expect(assignee(listRow(/^mar\. 15 déc\. session/))).toBe('responsable : louis@example.com')
+      expect(assignee(listRow(/^sam\. 6 févr\. session/))).toBe('sans responsable')
     })
 
     it("says a conflict's day with its year when it isn't the row's day's", async () => {
@@ -1216,6 +1267,25 @@ describe('Calendrier', () => {
       expect(dayButton('2026-12-15')).toHaveAttribute('aria-pressed', 'true')
     })
 
+    it('lists the sessions without an assignee, after those outside protected time, each row of which opens its page', async () => {
+      const nextYear = session('session-8', 'NOUVEL AN', '2027-01-02T21:00:00-05:00', '2027-01-03T01:00:00-05:00')
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions: [unprotected(EVENING)], unassignedSessions: [unprotected(TAKEOVER), unprotected(nextYear)] } })
+      renderAt('/admin/calendrier?issues=open')
+      const box = await loaded()
+
+      expect(within(box).getByRole('button', { name: /^À régler/ })).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 2 sans responsable 1 sans date')
+      expect([...box.querySelectorAll('h3')].map(visibleText)).toEqual([
+        'conflits chevauchements à résoudre',
+        'hors plage protégée sessions à protéger ou à déplacer',
+        'sans responsable sessions à attribuer',
+        'sans date sessions à placer',
+      ])
+      const [, , takeover, newYear] = within(box).getAllByRole('listitem')
+      expect(visibleText(takeover)).toBe('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER')
+      expect(visibleText(newYear)).toBe('sam. 2 janv. 2027 21 h – 1 h · NOUVEL AN')
+      expect(within(takeover).getByRole('link', { name: named('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER') })).toHaveAttribute('href', '/admin/sessions/session-1')
+    })
+
     it('is to be opened when the only thing to settle is a session outside protected time', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, undatedSessions: [], unprotectedSessions }, [CONFLICTS]: conflictsOf([]) })
@@ -1330,7 +1400,7 @@ describe('Calendrier', () => {
       expect(cell('2026-11-21').querySelector('.calendar-conflict, .calendar-mark-conflict')).toBeNull()
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
         "indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit approuvé avec la session HAUTE RIVE TAKEOVER : L'artiste est l'invité qui séjourne au studio",
-        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyanconflit approuvé avec l'indisponibilité Séjours : L'artiste est l'invité qui séjourne au studio",
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsableconflit approuvé avec l'indisponibilité Séjours : L'artiste est l'invité qui séjourne au studio",
       ])
       expect(chosenDay()!.querySelector('.calendar-conflict')).toBeNull()
     })

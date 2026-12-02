@@ -15,6 +15,8 @@ import type { StoredSession } from '../sessions/store.js'
 const REFRESH_INTERVAL = 'PT15M'
 // How sessions that aren't announced are marked, after `[CANCELLED]`.
 const UNANNOUNCED = '[UNANNOUNCED]'
+// How the sessions the admin is assigned to are marked, before everything else, as Calendrier marks them.
+const ASSIGNED = '★'
 // How the calendar feeds whose last read failed are marked.
 const REFRESH_ERROR = '[REFRESH ERROR]'
 // What each stretch of available time is, in French, as Calendrier calls it, like the calendar's name.
@@ -32,16 +34,21 @@ export type CalendarOptions = {
 // A calendar's name, e.g. "Parking Radio (test) · sessions" in the test environment.
 const calendarName = (what: string, environment: string) => `${serverName(environment)} · ${what}`
 
-// The calendar of the sessions `rows`, which all have a start, in any order. Each one is the VEVENT of its event in
-// /calendar.ics, as if it were announced, with its own UID and URL.
-export function sessionsCalendar(rows: StoredSession[], { siteOrigin, environment, now }: CalendarOptions): string {
-  const vevent = (row: StoredSession) =>
-    eventVevent(event(row), {
+// The calendar of the sessions `rows`, which all have a start, in any order, of the admin `adminId`. Each one is the
+// VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and, when the admin is
+// assigned to it, marked as theirs, and showing them as busy, unless it's cancelled.
+export function sessionsCalendar(rows: StoredSession[], adminId: string, { siteOrigin, environment, now }: CalendarOptions): string {
+  const vevent = (row: StoredSession) => {
+    const assigned = row.assigneeId === adminId
+    return eventVevent(event(row), {
       uid: `session-${row.id}@parking.radio`,
       url: `${siteOrigin}/admin/sessions/${row.id}`,
       now,
       marks: row.announced ? [] : [UNANNOUNCED],
+      leading: assigned ? ASSIGNED : undefined,
+      busy: assigned && row.status !== 'cancelled',
     })
+  }
   return calendar({ name: calendarName('sessions', environment), refreshInterval: REFRESH_INTERVAL, components: rows.map(vevent) })
 }
 

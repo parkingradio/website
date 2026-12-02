@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, adminMenu, colleague, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -103,7 +103,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   // From 21 h to 1 h the next day.
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '' }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -126,7 +126,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   const chosen = chosenDay(page, day)
-  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}sans responsable`])
 
   // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start's date, which
   // is the day's, as the end's is.
@@ -174,7 +174,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(chosen.getByRole('form')).toHaveCount(0)
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   await expect(dayButton(page, day)).toBeFocused()
-  await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}`, `session21 h – 1 hE2E ${unique}`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}sans responsable`, `session21 h – 1 hE2E ${unique}sans responsable`])
   await expect(dayCell(page, day)).toContainText('18 h – 21 h')
   // Its link leads to its page.
   const link = chosen.getByRole('link', { name: `E2E NEW ${unique}` })
@@ -194,6 +194,41 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(page.getByRole('heading', { level: 1, name: 'LES SŒURS ONDES TAKEOVER' })).toBeVisible()
 
   for (const added of [id, newId]) expect((await page.request.delete(`/api/admin/sessions/${added}`)).ok()).toBe(true)
+})
+
+test("the admin's own sessions stand out, another admin's say whose they are on their day, and those to come without one need one", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const { id: you } = await (await page.request.get('/api/admin/me')).json()
+  const { admins } = await (await page.request.get('/api/admin/admins')).json()
+  const other: string = admins.find(({ email }: { email: string }) => email === colleague).id
+  const add = async (name: string, start: string, assignee: string) => {
+    const fields = { start: `${day}T${start}-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee }
+    const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+    expect(created.ok()).toBe(true)
+    return (await created.json()).session.id as string
+  }
+  const ids = [await add(`E2E MINE ${unique}`, '13:00', you), await add(`E2E THEIRS ${unique}`, '18:00', other)]
+
+  await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
+  await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
+    `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
+    `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
+  ])
+  // The month tells the admin's own apart, without naming the other admin.
+  await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText(`E2E MINE ${unique}`)
+  await expect(dayCell(page, day)).not.toContainText(colleague)
+
+  // The seeded marathon, to come, has no assignee, and leads to its page.
+  const issues = page.getByRole('region', { name: 'À régler' })
+  await issues.getByRole('button', { name: /sans responsable/ }).click()
+  const marathon = issues.getByRole('link', { name: /MARATHON MODULAIRE$/ })
+  await expect(marathon).toHaveAttribute('href', /^\/admin\/sessions\//)
+  await marathon.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'MARATHON MODULAIRE' })).toBeVisible()
+
+  for (const id of ids) expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
 
 test('unavailabilities and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, isMobile }, testInfo) => {
@@ -226,7 +261,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   // By start, among the test's own things, whatever else takes the day.
   await expect(chosen.getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible10 h – 16 hRÉPARATION ${unique}, calendrier ${team}conflit avec la session ${title}`,
-    `session11 h – 13 h${title}conflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
+    `session11 h – 13 h${title}sans responsableconflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
     `indisponible12 h – ${dayInYear(addDays(day, 1))}, 11 h${stays}conflit avec la session ${title}`,
   ])
 
@@ -323,6 +358,7 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
     description: '',
     effectiveDescription: '',
     hasFlyer: false,
+    assignee: null,
     sets: [],
     createdAt: start,
     createdBy: 'admin@example.com',
@@ -389,17 +425,17 @@ test('available time shows the protected time without sessions or unavailabiliti
   await (isMobile ? row.tap() : row.click())
   await expect(page).toHaveURL(new RegExp(`[?&]day=${next}`))
   await expect(dayButton(page, next)).toBeFocused()
-  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}hors plage protégée`])
+  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}sans responsablehors plage protégée`])
   await dayButton(page, day).click()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
-    `session15 h – 17 h${inside.title}`,
+    `session15 h – 17 h${inside.title}sans responsable`,
   ])
 
   // The list says so too.
   await page.getByRole('button', { name: 'liste' }).click()
   await expect(page.getByRole('region', { name: 'À venir' }).getByRole('button').filter({ hasText: outside.title })).toHaveText(
-    `${dayInYear(next)} session 13 h – 17 h ${outside.title} · hors plage protégée`,
+    `${dayInYear(next)} session 13 h – 17 h ${outside.title} · hors plage protégéesans responsable`,
   )
   expect(await scrollsSideways(page)).toBe(false)
 })
@@ -427,7 +463,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   const rows = list.getByRole('button')
   await expect(rows.filter({ hasText: unique }).filter({ hasNotText: /INDISPONIBLE \d/ })).toHaveText([
     `${dayInYear(day)} indisponible 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${title}`,
-    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}`,
+    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}sans responsable`,
     `${dayInYear(day)} indisponible 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec ${title}`,
     `${dayInYear(closed)} indisponible → ${weekdayAndNumber(addDays(closed, 2))} FERMÉ ${unique}, calendrier ${team}`,
     `${dayInYear(far)} indisponible 10 h – 12 h ${link}, calendrier ${team}`,

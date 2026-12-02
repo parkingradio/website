@@ -132,6 +132,7 @@ async function createSession(start: string, sets: object[] = [], { announced = t
     name: '',
     raEvent: null,
     description: '',
+    assignee: null,
     ...fields,
     sets,
   })

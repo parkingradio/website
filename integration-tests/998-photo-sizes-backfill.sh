@@ -33,7 +33,7 @@ expect_body_contains '"error":"The photo of this artist has no size 320 pixels w
 # A session's flyer that can't be read, as one sent before photos were read could be, under the key made from its
 # content.
 request --header "Cookie: ${cookie}" --form-string \
-    'session={"start":null,"durationMinutes":60,"type":"synth-meetup","takeover":null,"application":null,"name":"","raEvent":null,"description":""}' \
+    'session={"start":null,"durationMinutes":60,"type":"synth-meetup","takeover":null,"application":null,"name":"","raEvent":null,"description":"","assignee":null}' \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"

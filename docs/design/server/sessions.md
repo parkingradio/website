@@ -29,6 +29,7 @@ A session has:
 | `name` | string | The session's own name, which replaces the one its type gives it, as free text: see [Types and names](#types-and-names). Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 100 characters, or `""` when there's none |
 | `raEvent` | object or null | The session's event on Resident Advisor: see [Links](#links) |
 | `description` | string | The session's own description, which replaces the one its type gives it, as plain text: see [Descriptions](#descriptions). Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, or `""` when there's none |
+| `assignee` | object or null | The admin who's responsible for running the session: see [Assignees](#assignees) |
 
 A session, as the endpoints below return it, also has:
 
@@ -42,7 +43,7 @@ A session, as the endpoints below return it, also has:
 | `sets` | list of sets | Its sets, in their order, cancelled ones included: see [Sets' order](#sets-order) |
 | `createdAt` | string | When the session was added |
 | `createdBy` | string | The email of the admin who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the session (an admin's email), and when, its flyer included. Changes to its status or to whether it's announced don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, or its application being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the session (an admin's email), and when, its flyer included. Changes to its status or to whether it's announced don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (an admin's email), and when (see [Status](#status)) |
 | `announced` | boolean | Whether the session is announced: see [Announced](#announced) |
@@ -327,6 +328,23 @@ application as it is.
 Responses give `application` as an object with the application's `id` and `receivedAt` (see
 [Applications](applications.md)), or null.
 
+## Assignees
+
+A session can have an assignee: the admin who's responsible for running it. It has at most one, and doesn't need one,
+whatever its status. Any admin who has chosen their password, i.e. accepted their invite, can be assigned (see
+[Admins](admins.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin
+who asks (`you`), are in the list of admins (see [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin)).
+
+Requests send `assignee` as the admin's id, or null, or a blank string, when there's none. One that isn't a string or
+null fails with 400 (`"The assignee must be an admin's id, or null"`), and so does a string that isn't the id of an
+admin (`"No such admin"`), or that of an admin who hasn't chosen their password yet (`"The assignee must be an admin
+who has accepted their invite"`). Responses give `assignee` as an object with the admin's `id` and `email`, or null.
+
+Changing the assignee is a change to the session (`updatedBy` and `updatedAt`). Revoking an admin leaves the sessions
+they're assigned to without an assignee, which isn't a change to them (`updatedBy` and `updatedAt` stay as they are),
+while `createdBy` and `updatedBy` keep the email of an admin who's revoked. A request sent at the same time as the admin
+it assigns is revoked either fails with 400, or leaves the session without an assignee.
+
 ## Descriptions
 
 A session's `description` is its own text, e.g. for a special evening, which replaces the one its type gives it. It's
@@ -467,9 +485,10 @@ session's `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#c
 
 Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, like
 [`POST /api/admin/artists`](artists.md#post-apiadminartists-admin), with two parts: `session`, the session's fields as
-JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`, `name`,
-`raEvent` and `description`, as above, none of them left out, along with `sets`, which can be left out, and `flyer`, its
-flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't: the request fails.
+JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
+`name`, `raEvent`, `description` and `assignee`, as above, none of them left out, along with `sets`, which can be left
+out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
+the request fails.
 
 `sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets-admin) takes it,
 refusing the fields it doesn't take, which are added in order, as that endpoint would add each one right after the
@@ -486,7 +505,7 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
+| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the assignee isn't an admin who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
 | 409 | The session would overlap another one, which is in `session` (see [Rules](#rules)), or one of the sets would fail with 409, with what's in the way, or, when that's another set of the list, its place in `sets`, `otherSetIndex` |
 | 413 | The flyer is larger than 10 MB |
 | 503 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |

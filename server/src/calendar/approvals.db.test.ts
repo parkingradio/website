@@ -171,7 +171,7 @@ describe("changing a session's times", () => {
 
   it("doesn't forget them when other fields change, nor the other sessions' approvals", async () => {
     await sessionStore().update(sessionId, { name: 'Autre', updatedBy: 'admin@example.com', updatedAt: new Date() })
-    const other = await sessionStore().create({ startAt: at(30), durationMinutes: 60, type: 'other', name: 'Autre', takeoverId: null, applicationId: null, raEventId: null, description: '', flyer: null, createdBy: 'admin@example.com' }, [])
+    const other = await sessionStore().create({ startAt: at(30), durationMinutes: 60, type: 'other', name: 'Autre', takeoverId: null, applicationId: null, raEventId: null, description: '', assigneeId: null, flyer: null, createdBy: 'admin@example.com' }, [])
     await store.approve({ ...approval({ title: 'other' }), sessionId: other.id }, YEAR_BACK)
     await update({ startAt: at(-48) })
     expect(await titles()).toEqual(['other'])

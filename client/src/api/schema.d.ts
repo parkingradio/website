@@ -306,51 +306,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every admin, and whether they accepted their invite */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {boolean} */
-                            ok: true;
-                            /** @description How many items the list has */
-                            total: number;
-                            admins: components["schemas"]["Admin"][];
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
+        /** Every admin, with their id, and whether they accepted their invite, which they need to be assigned sessions */
+        get: operations["list_admins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2969,7 +2926,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts */
+        /** The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts */
         get: operations["get_calendar"];
         put?: never;
         post?: never;
@@ -3843,6 +3800,10 @@ export interface components {
             email?: string | null;
             phone?: string | null;
         };
+        AdminReference: {
+            id: string;
+            email: string;
+        };
         ApiError: {
             /** @constant */
             ok: false;
@@ -4125,6 +4086,15 @@ export interface components {
          * @enum {string}
          */
         CalendarFeedKind: "unavailabilities" | "holds";
+        CalendarUnassignedSession: {
+            id: string;
+            /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
         CalendarUnavailability: {
             /** @description The id of the feed it's read from, one of `feeds` */
             feedId: string;
@@ -4294,6 +4264,7 @@ export interface components {
         LoggedIn: {
             /** @constant */
             ok: true;
+            id: string;
             email: string;
         };
         MovedSetResponse: {
@@ -4340,6 +4311,8 @@ export interface components {
             raEvent: string | null;
             /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
             description: string;
+            /** @description The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none */
+            assignee: string | null;
             /** @description The sets to add with the session, in order, each with the fields a new set takes. If one of them can't be added, nothing is saved, and the error's `setIndex` is its place in the list, from 0. Left out, none */
             sets?: components["schemas"]["SetFields"][];
         };
@@ -4629,6 +4602,8 @@ export interface components {
             announced: boolean;
             announcedUpdatedBy: string | null;
             announcedUpdatedAt: string | null;
+            /** @description The admin who's responsible for running the session */
+            assignee: components["schemas"]["AdminReference"] | null;
         };
         SessionLink: {
             id: string;
@@ -4756,6 +4731,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_admins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description How many items the list has */
+                        total: number;
+                        admins: components["schemas"]["Admin"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_ra_events: {
         parameters: {
             query?: {
@@ -7084,6 +7103,8 @@ export interface operations {
                     raEvent?: string | null;
                     /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
                     description?: string;
+                    /** @description The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none */
+                    assignee?: string | null;
                 };
             };
         };
@@ -8095,6 +8116,8 @@ export interface operations {
                         availability: components["schemas"]["CalendarAvailableStretch"][];
                         /** @description The sessions outside protected time, of the next 365 days, from today, by start, whatever the days asked for */
                         unprotectedSessions: components["schemas"]["CalendarUnprotectedSession"][];
+                        /** @description The planned sessions without an assignee that haven't ended, of the next 365 days, from today, by start, whatever the days asked for */
+                        unassignedSessions: components["schemas"]["CalendarUnassignedSession"][];
                         /** @description The sessions without a start that aren't cancelled, the most recently added first, whatever the days asked for */
                         undatedSessions: components["schemas"]["Session"][];
                     };

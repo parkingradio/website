@@ -123,7 +123,7 @@ describe('auth routes', () => {
       const response = await login(app, { email: 'admin@example.com', password: 'correct-password' }, { clientAddress: '198.51.100.7' })
 
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual({ ok: true, email: 'admin@example.com' })
+      expect(response.json()).toEqual({ ok: true, id: 'user-1', email: 'admin@example.com' })
       expect(verifyTurnstile).toHaveBeenCalledExactlyOnceWith('the-token', '198.51.100.7')
       const cookie = response.cookies.find((c) => c.name === config.sessionCookie)
       const session = await verifySessionToken(cookie!.value)
@@ -509,7 +509,7 @@ describe('auth routes', () => {
       const response = await app.inject({ method: 'GET', url: '/api/admin/me', cookies: await sessionCookies() })
 
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual({ ok: true, email: 'admin@example.com' })
+      expect(response.json()).toEqual({ ok: true, id: 'admin-id', email: 'admin@example.com' })
       // A session that just started isn't renewed.
       expect(response.cookies).toEqual([])
     })

@@ -269,10 +269,14 @@ export const sessions = pgTable(
     announced: boolean('announced').notNull().default(false),
     announcedUpdatedBy: text('announced_updated_by'),
     announcedUpdatedAt: timestamp('announced_updated_at', { withTimezone: true }),
+    // The admin who's responsible for running the session, who has accepted their invite, as the server checks, under the
+    // sessions' lock (see sessions/store.ts). Revoking them, which takes that lock too, leaves the session without one.
+    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
   },
   (table) => [
     index('sessions_takeover_id_idx').on(table.takeoverId),
     index('sessions_application_id_idx').on(table.applicationId),
+    index('sessions_assignee_id_idx').on(table.assigneeId),
     check('sessions_duration', sql`${table.durationMinutes} >= 1`),
     check('sessions_status', oneOf(table.status, STATUSES)),
     check('sessions_type', oneOf(table.type, SESSION_TYPES)),

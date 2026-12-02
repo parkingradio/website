@@ -31,6 +31,7 @@ import {
   SESSION_STATUS_PLURALS,
   SESSION_TYPE_LABELS,
   SET_STATUS_LABELS,
+  adminName,
   applicationPath,
   byWhom,
   capitalized,
@@ -55,10 +56,11 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
+import { useLoggedInAdmin } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
-import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
+import { AdminsFailure, ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
 import { RaEventPanel } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -541,14 +543,20 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [error, setError] = useState<ReactNode>(null)
   // Why whether it's announced couldn't be changed.
   const [announcedError, setAnnouncedError] = useState<ReactNode>(null)
+  // Whether the admin is being made its assignee, and why that failed.
+  const [assigning, setAssigning] = useState(false)
+  const [assignError, setAssignError] = useState<ReactNode>(null)
+  const you = useLoggedInAdmin()
   // Why a set's status couldn't be changed, or why it couldn't be moved or deleted.
   const [setsError, setSetsError] = useState<ReactNode>(null)
   // The set that was just moved to another session, and that session, as the server answered, which the page says.
   const [moved, setMoved] = useState<{ set: StudioSet; to: Session } | null>(null)
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
-  // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets.
-  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | null>(null)
+  // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
+  // the session's assignee, once « m'attribuer », which is gone then, made the admin its assignee.
+  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | null>(null)
+  const assigneeId = useId()
   // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
   // task when the update follows a request: the focus never falls back to the page in between. After every commit, since
   // it only does something once `focusNext` is set.
@@ -556,6 +564,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     const next = focusNext.current
     focusNext.current = null
     if (next === 'heading') document.getElementById(setsHeadingId)?.focus()
+    else if (next === 'assignee') document.getElementById(assigneeId)?.focus()
     else if (next) document.querySelector<HTMLElement>(`[data-set="${next.id}"][data-action="${next.action}"]`)?.focus()
   })
   const navigate = useNavigate()
@@ -574,6 +583,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     showForm(form)
     setError(null)
     setAnnouncedError(null)
+    setAssignError(null)
     clearSetsMessages()
   }
   // What the page says above the sets, which changing one of them clears.
@@ -608,6 +618,18 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     setBusy(false)
     if (result.ok) setSession(result.session)
     else setAnnouncedError(failure("L'annonce n'a pas pu être changée", result, session.id))
+  }
+
+  // Makes the admin the session's assignee, which only changes that (see "Changes" in docs/design/server/README.md).
+  const assignYourself = async (you: { id: string }) => {
+    setAssigning(true)
+    setAssignError(null)
+    const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignee: you.id } })
+    setAssigning(false)
+    if (result.ok) {
+      focusNext.current = 'assignee'
+      setSession(result.session)
+    } else setAssignError(failure("La session n'a pas pu vous être attribuée", result, session.id))
   }
 
   const changeSetStatus = async (set: StudioSet, status: SessionStatus) => {
@@ -749,6 +771,25 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dd>{sessionWhen(session)}</dd>
             <dt>Durée</dt>
             <dd>{formatDuration(session.durationMinutes)}</dd>
+            <dt>Responsable</dt>
+            <dd id={assigneeId} tabIndex={-1}>
+              {session.assignee ? (
+                adminName(session.assignee, you?.id)
+              ) : (
+                <>
+                  {MISSING}
+                  {you && (
+                    <>
+                      {' '}
+                      <Button busy={assigning} onClick={() => assignYourself(you)}>
+                        m'attribuer
+                      </Button>
+                    </>
+                  )}
+                  <ErrorMessage error={assignError} />
+                </>
+              )}
+            </dd>
             <dt>Type</dt>
             <dd>{SESSION_TYPE_LABELS[session.type]}</dd>
             {session.takeover && (
@@ -1065,15 +1106,16 @@ const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
 type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
 
-type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'raEvents'> & {
+type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'admins' | 'raEvents'> & {
   takeoverId?: string | null
   fromApplication?: FromApplication
 }
 
-// The session form, with every collective to pick a takeover's from, and every application, loaded each time it opens,
-// so that they're current, and nothing until then, and every event read from RA, which it doesn't wait for. When the
-// collectives can't be loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one
-// of them, or from an application, under when its artist would like to play.
+// The session form, with every collective to pick a takeover's from, every application, and every admin to pick its
+// assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read from
+// RA, which it doesn't wait for. When the collectives or the admins can't be loaded, it says so. A new session can
+// start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when its artist
+// would like to play.
 function SessionFormWithChoices({
   takeoverId,
   fromApplication,
@@ -1083,9 +1125,10 @@ function SessionFormWithChoices({
 }: SessionFormWithChoicesProps) {
   const collectives = useApi('/api/admin/collectives')
   const applications = useApi('/api/admin/applications')
+  const admins = useApi('/api/admin/admins')
   // Asked for along with them, but not waited for.
   const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
-  if (collectives.kind === 'loading' || applications.kind === 'loading') return null
+  if (collectives.kind === 'loading' || applications.kind === 'loading' || admins.kind === 'loading') return null
   const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
   const artists = fromApplication?.artists
   const artistList = artists?.kind === 'loaded' ? artists.value.artists : null
@@ -1094,6 +1137,11 @@ function SessionFormWithChoices({
   if (found === undefined && artists?.kind === 'loading') return null
 
   const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
+  const adminList = admins.kind === 'loaded' ? admins.value.admins : null
+  // Without its assignee once they're no longer an admin who has accepted their invite, e.g. revoked while the page was
+  // open, which the server has taken from the session already.
+  const assigned = initial.assignee
+  const opened = adminList && assigned && !adminList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
   // A collective's application makes the session its takeover.
   const fromCollective = found?.artist === null ? found.application : null
   const takeover = collectiveList?.find((collective) => collective.id === (fromCollective?.collectiveId ?? takeoverId))
@@ -1104,12 +1152,13 @@ function SessionFormWithChoices({
       {found === undefined && artists?.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
+      {admins.kind === 'error' && <AdminsFailure message={admins.message} />}
       <SessionForm
         {...props}
         initial={
           takeover
             ? {
-                ...initial,
+                ...opened,
                 type: 'takeover',
                 takeover: { id: takeover.id, name: takeover.name },
                 // From the collective's page, its application is picked as when the collective is picked in the form.
@@ -1117,12 +1166,13 @@ function SessionFormWithChoices({
                   ? applicationLink(fromCollective)
                   : pickedApplication(initial.application, applicationList && collectivesApplications(applicationList, takeover), true),
               }
-            : initial
+            : opened
         }
         // Its artist is among the artists, which were loaded, since it was found.
         sets={found?.artist ? [listedSetFromApplication(found.application, found.artist, performersGenres([found.artist], artistList!))] : sets}
         collectives={collectiveList}
         applications={applicationList}
+        admins={adminList}
         raEvents={raEvents}
       />
     </>

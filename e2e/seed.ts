@@ -23,6 +23,7 @@ type ApplicationResponse = paths['/api/admin/applications']['post']['responses']
 type NewApplication = paths['/api/admin/applications']['post']['requestBody']['content']['application/json']
 type ApplicationDecision = components['schemas']['ApplicationDecision']
 type SessionsResponse = paths['/api/admin/sessions']['get']['responses'][200]['content']['application/json']
+type AdminsResponse = paths['/api/admin/admins']['get']['responses'][200]['content']['application/json']
 type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['content']['application/json']
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
@@ -35,8 +36,10 @@ type ApiError = components['schemas']['ApiError']
 export type SeedOptions = {
   // Where the server is, e.g. "http://localhost:3000".
   url: string
-  // The admin to log in as.
+  // The admin to log in as, and the email of another admin, who has accepted their invite: the sessions of SEED_SESSIONS
+  // are assigned to either one, as they say.
   credentials: Credentials
+  colleague: string
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
   // there, so that they can have them, and be in the radio's rotation of sets.
   soundcloud?: boolean
@@ -67,7 +70,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // SoundCloud, unless some are entered, and the radio's rotation of sets is then made those that are in it. With
 // `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same days, whose conflicts with them
 // are approved as it says.
-export async function seed({ url, credentials, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
+export async function seed({ url, credentials, colleague, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
   const server = await logIn(url, credentials)
   const there = new Set((await server.call<ArtistsResponse>('GET', '/api/admin/artists')).artists.map(seedKey))
   const seeded: string[] = []
@@ -123,9 +126,10 @@ export async function seed({ url, credentials, soundcloud = false, calendar = fa
 
   const { sessions } = await server.call<SessionsResponse>('GET', '/api/admin/sessions')
   if (sessions.length > 0) return { seeded, skipped, sessions: 0 }
-  const [{ artists }, { collectives: allCollectives }] = await Promise.all([
+  const [{ artists }, { collectives: allCollectives }, assignees] = await Promise.all([
     server.call<ArtistsResponse>('GET', '/api/admin/artists'),
     server.call<CollectivesResponse>('GET', '/api/admin/collectives'),
+    assigneeIds(server, { seeder: credentials.email, colleague }),
   ])
   const collectiveIds = new Map(allCollectives.map((collective) => [seedKey(collective), collective.id]))
   // Including those the collectives were seeded with.
@@ -137,7 +141,7 @@ export async function seed({ url, credentials, soundcloud = false, calendar = fa
   const rotation: string[] = []
   for (const [i, session] of SEED_SESSIONS.entries()) {
     try {
-      rotation.push(...(await addSession(server, session, performerIds, collectiveIds, soundcloud)))
+      rotation.push(...(await addSession(server, session, performerIds, collectiveIds, assignees, soundcloud)))
     } catch (error) {
       throw new Error(`${messageOf(error)}\nOnly ${i} of the sessions were seeded. To seed them again, delete them first.`, { cause: error })
     }
@@ -318,17 +322,32 @@ async function performersApplication(server: Server, performers: { id: string }[
   return null
 }
 
+// The admins sessions are assigned to: the seed's, or its colleague.
+type Assignee = NonNullable<SeedSession['assignee']>
+
+// The ids of the seed's admin and of its colleague, by their emails, whatever their case.
+async function assigneeIds(server: Server, emails: Record<Assignee, string>): Promise<Record<Assignee, string>> {
+  const { admins } = await server.call<AdminsResponse>('GET', '/api/admin/admins')
+  const idOf = (email: string) => {
+    const found = admins.find((admin) => admin.email.toLowerCase() === email.toLowerCase())
+    if (!found) throw new Error(`${email} isn't an admin`)
+    return found.id
+  }
+  return { seeder: idOf(emails.seeder), colleague: idOf(emails.colleague) }
+}
+
 // Adds the session and its sets as an admin would, with their statuses: its takeover's collective, in `collectiveIds`, and
 // its sets' performers, in `artistIds`, each by their email, or else, for those without one, by their name (see
 // `seedKey`), and the applications they come from, unless they can't be found (see `applicationWithDays`). Each set is
 // given its status once it's added, and the session once its sets are, since a cancelled session can't be added to, then
-// it's announced, if it is. With `soundcloud`, its sets have their tracks. Returns the ids of those that are in the
-// rotation, in their order.
+// it's announced, if it is, and its assignee, among `assignees`. With `soundcloud`, its sets have their tracks. Returns the
+// ids of those that are in the rotation, in their order.
 async function addSession(
   server: Server,
   session: SeedSession,
   artistIds: Map<string, string>,
   collectiveIds: Map<string, string>,
+  assignees: Record<Assignee, string>,
   soundcloud: boolean,
 ): Promise<string[]> {
   const takeover = session.takeover === undefined ? null : collectiveIds.get(seedKeyOf(session.takeover))
@@ -351,6 +370,7 @@ async function addSession(
     name: session.name ?? '',
     raEvent: session.raEvent ?? null,
     description: session.description ?? '',
+    assignee: session.assignee ? assignees[session.assignee] : null,
   }
   const form = new FormData()
   form.set('session', JSON.stringify(fields))
@@ -436,16 +456,18 @@ function messageOf(error: unknown): string {
 
 const ROOT = path.join(import.meta.dirname, '..')
 const SEED_ADMIN = 'seed@example.com'
+// Another admin, whom some of the sessions are assigned to.
+const SEED_COLLEAGUE = 'seed-colleague@example.com'
 
-// Creates the seed's admin in the dev server's database, or gives them a new password if they're there already, the way
-// the integration tests create theirs (see integration-tests/stack.sh).
-async function seedAdmin(url: string): Promise<Credentials> {
-  const created = spawnSync('npm', ['run', '--silent', 'create-admin', '-w', 'server', '--', SEED_ADMIN], { cwd: ROOT, encoding: 'utf8' })
+// Creates an admin of the seed's, `email`, in the dev server's database, or gives them a new password if they're there
+// already, the way the integration tests create theirs (see integration-tests/stack.sh).
+async function seedAdmin(url: string, email: string): Promise<Credentials> {
+  const created = spawnSync('npm', ['run', '--silent', 'create-admin', '-w', 'server', '--', email], { cwd: ROOT, encoding: 'utf8' })
   const token = /accept-invite\?token=([0-9a-f]+)/.exec(created.stdout)?.[1]
-  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's admin:\n${created.stdout}${created.stderr}`)
+  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's admin ${email}:\n${created.stdout}${created.stderr}`)
   const password = randomBytes(16).toString('hex')
   await request(url, 'POST', '/api/auth/accept-invite', { token, password }, {})
-  return { email: SEED_ADMIN, password }
+  return { email, password }
 }
 
 if (import.meta.main) {
@@ -474,7 +496,9 @@ if (import.meta.main) {
     // Likewise, the sessions' conflicts with a calendar feed's unavailabilities need the stand-in for calendars, which
     // gives the feed (see "Calendar feeds" in the README).
     const calendar = process.env.CALENDAR_STAND_IN === 'true'
-    const { seeded, skipped, sessions } = await seed({ url, credentials: await seedAdmin(url), soundcloud, calendar })
+    const credentials = await seedAdmin(url, SEED_ADMIN)
+    const { email: colleague } = await seedAdmin(url, SEED_COLLEAGUE)
+    const { seeded, skipped, sessions } = await seed({ url, credentials, colleague, soundcloud, calendar })
     console.log(`Seeded ${seeded.length} artists and collectives, and skipped ${skipped.length} that were already there.`)
     console.log(sessions > 0 ? `Seeded ${sessions} sessions, with their sets.` : 'Seeded no sessions, since there were some already.')
     if (sessions > 0 && !soundcloud) console.log("Their sets have no tracks on SoundCloud, and the radio's rotation of sets is empty, since .env has no SOUNDCLOUD_STAND_IN.")

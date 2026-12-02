@@ -2,7 +2,8 @@ import { useId, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
 import { addDays } from '../../../quebec-time'
 import { THING_KIND_LABELS, formatDay, sessionPerformers } from '../describe'
-import { LAST_DAY, isAvailable, monthOf } from './model'
+import { useLoggedInAdmin } from '../logged-in'
+import { LAST_DAY, MINE, isAvailable, isMine, monthOf } from './model'
 import type { CalendarDay, DayThing } from './model'
 import { SessionTitle, UnavailabilityCalendar, UnavailabilityTitle } from './things'
 
@@ -132,16 +133,27 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
   )
 }
 
-// What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, framed
-// when the thing is in a conflict that needs settling, then a circle when it has available time. Screen readers leave
-// them out, since the words describe the day.
+// What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, a « ★ » for
+// the admin's own sessions, hollow once cancelled, framed when the thing is in a conflict that needs settling, then a
+// circle when it has available time. Screen readers leave them out, since the words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
+  const you = useLoggedInAdmin()?.id
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
   return (
     <span className="calendar-marks" aria-hidden="true">
       {things.map(({ thing, conflicts }, i) => {
-        const classes = [`calendar-mark calendar-mark-${thing.kind}`, thing.kind === 'session' && `calendar-mark-${thing.status}`, conflicts.length > 0 && 'calendar-mark-conflict']
-        return <span key={i} className={classes.filter(Boolean).join(' ')} />
+        const mine = isMine(thing, you)
+        const classes = [
+          `calendar-mark calendar-mark-${thing.kind}`,
+          thing.kind === 'session' && `calendar-mark-${thing.status}`,
+          mine && 'calendar-mark-mine',
+          conflicts.length > 0 && 'calendar-mark-conflict',
+        ]
+        return (
+          <span key={i} className={classes.filter(Boolean).join(' ')}>
+            {mine && (thing.status === 'cancelled' ? '☆' : '★')}
+          </span>
+        )
       })}
       {entries.some(isAvailable) && <span className="calendar-mark calendar-mark-available" />}
     </span>
@@ -167,9 +179,16 @@ function DayCell({ id, entries }: { id: string; entries: CalendarDay }) {
 }
 
 // A thing, in a day of the month: its part of the day, and what it is, after its kind for screen readers, and "conflit"
-// when one of its conflicts that need settling is on that day.
+// when one of its conflicts that need settling is on that day. Other admins' sessions don't say whose they are.
 function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThing: DayThing }) {
-  const classes = [`calendar-${thing.kind}`, thing.kind === 'session' && `admin-status-${thing.status}`, conflicts.length > 0 && 'calendar-conflict', toDayEnd && 'calendar-to-day-end']
+  const mine = isMine(thing, useLoggedInAdmin()?.id)
+  const classes = [
+    `calendar-${thing.kind}`,
+    mine && 'calendar-mine',
+    thing.kind === 'session' && `admin-status-${thing.status}`,
+    conflicts.length > 0 && 'calendar-conflict',
+    toDayEnd && 'calendar-to-day-end',
+  ]
   // A session's performers, which screen readers read after ", avec", or an unavailability's calendar, after its title.
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   const detail = performers ? (
@@ -181,9 +200,14 @@ function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThi
   )
   return (
     <li className={classes.filter(Boolean).join(' ')}>
+      {mine && (
+        <span className="calendar-star" aria-hidden="true">
+          ★
+        </span>
+      )}
       <span className="calendar-part">{part}</span>
       <span className="calendar-title">
-        <span className="visually-hidden">{THING_KIND_LABELS[thing.kind]}&nbsp;: </span>
+        <span className="visually-hidden">{mine ? MINE : THING_KIND_LABELS[thing.kind]}&nbsp;: </span>
         {thing.kind === 'session' ? <SessionTitle id={thing.id} title={thing.title} status={thing.status} inMonth /> : <UnavailabilityTitle title={thing.title} calendar={thing.calendar} />}
       </span>
       {detail && <span className="calendar-detail">{detail}</span>}

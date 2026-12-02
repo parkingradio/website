@@ -38,7 +38,7 @@ design: when they disagree, these documents still win.
 | [Artists](server/artists.md) | Artists, their photos, and their public profiles |
 | [Collectives](server/collectives.md) | Collectives, their members, their photos, and their public profiles |
 | [Applications](server/applications.md) | Artists' and collectives' applications, applying through the form, and the emails about them |
-| [Sessions](server/sessions.md) | Sessions at the studio and their sets: who played, when, and their recordings on SoundCloud and YouTube |
+| [Sessions](server/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings on SoundCloud and YouTube |
 | [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, and their calendar feed |
 | [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which admins approve when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
 | [Admins' calendars](server/admin-calendars.md) | Admins' calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
@@ -64,9 +64,9 @@ design: when they disagree, these documents still win.
 | [Contribuer](client/contribuer.md) | Donations |
 | [Page introuvable](client/not-found.md) | Any URL that isn't one of the site's pages |
 | [Admin](client/admin/layout.md) | What every admin page shares: logging in, the menu |
-| [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which admins approve when they're expected, the sessions outside protected time, and the sessions without a date |
+| [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which admins approve when they're expected, the sessions outside protected time, the sessions without an assignee, and the sessions without a date |
 | [Candidatures](client/admin/candidatures.md) | Going through applications |
-| [Sessions](client/admin/sessions.md) | Sessions at the studio and their sets: who played, when, and their recordings |
+| [Sessions](client/admin/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings |
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |

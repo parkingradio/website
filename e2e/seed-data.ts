@@ -682,6 +682,8 @@ export type SeedSession = {
   status: Status
   // Whether it's announced, once it's added, which it needs a date for.
   announced?: true
+  // Its assignee: the admin the seed logs in as, or another one, its colleague (see `seed`), or none.
+  assignee?: 'seeder' | 'colleague'
   // In order. Each set is given its status once it's added, then the session its own (planned ones are left as they
   // are). Cancelling the session cancels them all, and marking it as done marks those that are planned done. Meanwhile,
   // its status follows its sets' (see "Status" in docs/design/server/sessions.md): it's done once none of them is
@@ -713,7 +715,8 @@ function played(day: number, sets: SeedSet[], { takeover, rotation = true }: { t
 }
 
 // The sessions start and end clear of 2:00 to 3:00, when clocks change: on those nights, their times could be skipped or
-// happen twice.
+// happen twice. Some of them, past and upcoming, are the seed's admin's, some its colleague's, and the others have no
+// assignee, among which upcoming ones, which Calendrier says need one.
 export const SEED_SESSIONS: SeedSession[] = [
   // Onde Commune's takeover, announced: its three artists, one after the other, the first of whom applied for it on her
   // own.
@@ -722,6 +725,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     takeover: 'onde.commune@example.com',
     announced: true,
     raEvent: '2201001',
+    assignee: 'seeder',
     description: 'ONDE COMMUNE TAKEOVER\n\nTrois artistes, trois heures\u00a0: techno, acid et house.\n\nLIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
     flyer: '#2a9d8f',
     when: { day: -30, start: '20:00' },
@@ -805,6 +809,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     takeover: 'beton@example.com',
     application: [-60],
     name: 'BÉTON 140',
+    assignee: 'colleague',
     when: { day: -60, start: '20:30' },
     durationMinutes: 300,
     status: 'done',
@@ -827,6 +832,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     takeover: 'dub.laurentides@example.com',
     application: [-10],
     when: { day: -10, start: '14:00' },
+    assignee: 'seeder',
     durationMinutes: 120,
     status: 'done',
     sets: [{ performers: ['Jah Pierre'], durationMinutes: 120, status: 'done' }],
@@ -845,6 +851,7 @@ export const SEED_SESSIONS: SeedSession[] = [
   {
     type: 'guest-mixes',
     when: { day: 30, start: '21:00' },
+    assignee: 'seeder',
     durationMinutes: 150,
     status: 'planned',
     sets: [
@@ -859,6 +866,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     type: 'takeover',
     takeover: 'soeurs.ondes@example.com',
     application: [90],
+    assignee: 'colleague',
     durationMinutes: 180,
     status: 'planned',
     sets: [
@@ -873,6 +881,7 @@ export const SEED_SESSIONS: SeedSession[] = [
   {
     type: 'other',
     name: 'SOIRÉE À REVOIR',
+    assignee: 'colleague',
     when: { day: 45, start: '20:00' },
     durationMinutes: 120,
     status: 'planned',
@@ -889,6 +898,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     announced: true,
     raEvent: '2302002',
     when: { day: 60, start: '20:00' },
+    assignee: 'seeder',
     durationMinutes: 120,
     status: 'cancelled',
     sets: [
@@ -915,6 +925,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     announced: true,
     description: 'Ondine au synthé modulaire, une heure en direct du parking.',
     when: { day: 15, start: '20:00' },
+    assignee: 'seeder',
     durationMinutes: 60,
     status: 'planned',
     sets: [{ performers: ['Ondine'], durationMinutes: 60, performanceTypes: ['live-performance'], otherPerformanceType: 'Synthé modulaire', status: 'planned' }],
@@ -924,6 +935,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     type: 'synth-meetup',
     flyer: '#f4a261',
     when: { day: -20, start: '18:00' },
+    assignee: 'colleague',
     durationMinutes: 180,
     status: 'done',
     sets: [],
@@ -936,6 +948,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     raEvent: '2403003',
     flyer: '#e9c46a',
     when: { day: 8, start: '18:00' },
+    assignee: 'colleague',
     durationMinutes: 180,
     status: 'planned',
     sets: [],

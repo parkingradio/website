@@ -74,6 +74,7 @@ function session(start: string | null, durationMinutes: number, sets: StudioSet[
     description: '',
     effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
     hasFlyer: false,
+    assignee: null,
     sets,
     ...TRACKED,
     announced: false,
@@ -293,6 +294,7 @@ describe('checkSession', () => {
         name: 'HAUTE RIVE TAKEOVER',
         raEvent: '6683745',
         description: '',
+        assignee: null,
       },
     })
     // The collective picked stays in the form for a takeover, but another type doesn't send it.
@@ -306,6 +308,7 @@ describe('checkSession', () => {
       name: 'HAUTE RIVE TAKEOVER',
       raEvent: null,
       description: '',
+      assignee: null,
     })
   })
 

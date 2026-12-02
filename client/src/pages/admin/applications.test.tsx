@@ -12,7 +12,7 @@ import { clearUnreadable, expectUsable, held, jsonBody, mockFetch, named, reques
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
 
 function artist(id: string, name: string): Artist {
   return {
@@ -2026,6 +2026,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
       description: '',
       effectiveDescription: '',
       hasFlyer: false,
+      assignee: null,
       sets: [],
       createdAt: '2026-10-01T16:00:00.000Z',
       createdBy: 'admin@example.com',

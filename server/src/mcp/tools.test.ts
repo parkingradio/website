@@ -28,6 +28,9 @@ function propertyNames(schema: unknown, found = new Set<string>()): Set<string> 
   return found
 }
 
+// The schemas of admins, whose emails tools give.
+const ADMINS = ['Admin', 'AdminReference']
+
 describe('the tools of the API', () => {
   it('are the endpoints the design lists', async () => {
     const { tools } = await apiTools()
@@ -41,6 +44,7 @@ describe('the tools of the API', () => {
         ...['list_collectives', 'get_collective', 'create_collective', 'update_collective', 'delete_collective_photo', 'delete_collective'],
         ...['list_applications', 'get_application', 'create_application', 'update_application', 'update_application_decision', 'update_application_notes'],
         ...['delete_application', 'get_application_recipients'],
+        'list_admins',
         ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced'],
         ...['delete_session_flyer', 'delete_session'],
         ...['create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
@@ -168,7 +172,9 @@ describe('the tools of the API', () => {
     for (const route of routes) {
       for (const [status, response] of Object.entries((route.schema.response ?? {}) as Record<string, z.ZodType>)) {
         const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
-        const names = propertyNames(json)
+        // Admins' emails aren't contact details, which are artists' and collectives' (see "Results" in
+        // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
+        const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !ADMINS.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
         for (const { fields, of } of HIDDEN) {
           // Fields of a schema of their own are only checked where it is, since others can have the same names.
@@ -191,7 +197,7 @@ describe('the tools of the API', () => {
     const calendar = tools.find(({ name }) => name === 'get_calendar')!.description
     expect(calendar).toMatch(/ Calendar feeds' links are never shown\.$/)
     expect(calendar).toContain('its available time')
-    expect(calendar).toContain('the sessions outside protected time of the next 365 days')
+    expect(calendar).toContain('the sessions outside protected time and those without an assignee of the next 365 days')
     expect(tools.find(({ name }) => name === 'refresh_calendar_feeds')!.description).toBe(
       "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed once each read is done or failed. Calendar feeds' links are never shown.",
     )
@@ -200,6 +206,17 @@ describe('the tools of the API', () => {
     for (const name of ['update_calendar_conflict_approval', 'delete_calendar_conflict_approval']) {
       expect(tools.find((tool) => tool.name === name)!.description, name).not.toContain('Calendar feeds')
     }
+  })
+
+  it("list the admins, with their ids, which sessions' assignees are, and point to the admins' rules", async () => {
+    const { tools } = await apiTools()
+    const list = tools.find(({ name }) => name === 'list_admins')!
+    expect(list).toMatchObject({ title: 'Voir les admins', readOnly: true })
+    expect(list.description).toMatch(/^Once per conversation, before using it, read the rules with `read_documentation`, area `admins`\. Every admin, with their id,/)
+    const { admins, sessions } = await loadRules()
+    expect(admins).toMatch(/can only list the\s+admins/)
+    expect(sessions).toContain('## Assignees')
+    expect(sessions).toContain('see `GET /api/admin/admins` (read_documentation, area `admins`)')
   })
 
   it('list the conflicts over days, the year ahead by default, approved or not, and approve them with a reason', async () => {
@@ -216,9 +233,9 @@ describe('the tools of the API', () => {
 
 describe('rules', () => {
   it("only keep the text of the links the model can't follow, and point those to other areas to read_documentation", () => {
-    const document = 'See [Takeovers](#takeovers), [Profiles](artists.md#profiles), [Applications](applications.md) and [admins](admins.md#sessions).\n\n## `GET /x`\n'
+    const document = 'See [Takeovers](#takeovers), [Profiles](artists.md#profiles), [Applications](applications.md) and [scopes](oauth.md#scopes).\n\n## `GET /x`\n'
     expect(rules(document)).toBe(
-      'See Takeovers, Profiles (read_documentation, area `artists`), Applications (read_documentation, area `applications`) and admins.',
+      'See Takeovers, Profiles (read_documentation, area `artists`), Applications (read_documentation, area `applications`) and scopes.',
     )
   })
 

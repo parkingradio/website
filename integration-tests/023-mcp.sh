@@ -122,10 +122,19 @@ expect_body_contains '\"durationMinutes\":null,\"performanceTypes\"'
 expect_body_lacks 'offsetMinutes'
 expect_body_contains '\"soundcloudTrack\":null'
 
+echo "  the admins are listed, with their ids, so that a session can be given an assignee"
+call list_admins '{}'
+admin="$(printf '%s' "$BODY" | sed -n 's/.*\\"id\\":\\"\([^\\]*\)\\",\\"email\\":\\"'"${ADMIN_EMAIL}"'\\".*/\1/p')"
+[ -n "$admin" ] || fail "expected the admin to be listed with their id"
+call update_session "{\"id\":\"${session}\",\"assignee\":\"${admin}\"}"
+expect_body_contains "\\\"assignee\\\":{\\\"id\\\":\\\"${admin}\\\",\\\"email\\\":\\\"${ADMIN_EMAIL}\\\"}"
+call update_session "{\"id\":\"${session}\",\"assignee\":null}"
+expect_body_contains '\"assignee\":null'
+
 echo "  sessions are listed by when they start, with bounds in Québec time, and other offsets are refused, with their type and title"
 call list_sessions '{"from":"2026-11-14T21:00-05:00","to":"2026-11-14T21:01-05:00"}'
 expect_body_contains "\\\"total\\\":1,\\\"sessions\\\":[{\\\"id\\\":\\\"${session}\\\""
-expect_body_contains '\"end\":\"2026-11-14T23:00:00-05:00\",\"durationMinutes\":120,\"type\":\"other\",\"title\":\"MCP\",\"takeover\":null,\"application\":null,\"status\":\"planned\",\"announced\":false,\"sets\"'
+expect_body_contains '\"end\":\"2026-11-14T23:00:00-05:00\",\"durationMinutes\":120,\"type\":\"other\",\"title\":\"MCP\",\"takeover\":null,\"application\":null,\"assignee\":null,\"status\":\"planned\",\"announced\":false,\"sets\"'
 call list_sessions '{"from":"2026-11-14T21:01-05:00","to":"2026-11-14T23:00-05:00"}'
 expect_body_contains '\"total\":0,'
 call list_sessions '{"from":"2026-11-15T03:00+01:00"}'

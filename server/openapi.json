@@ -352,6 +352,22 @@
         ],
         "additionalProperties": false
       },
+      "AdminReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "additionalProperties": false
+      },
       "ApiError": {
         "type": "object",
         "properties": {
@@ -1389,6 +1405,33 @@
         ],
         "description": "What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions"
       },
+      "CalendarUnassignedSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the session is called: its name, or else the one its type gives it. Never empty"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      },
       "CalendarUnavailability": {
         "type": "object",
         "properties": {
@@ -2369,12 +2412,16 @@
             "type": "boolean",
             "const": true
           },
+          "id": {
+            "type": "string"
+          },
           "email": {
             "type": "string"
           }
         },
         "required": [
           "ok",
+          "id",
           "email"
         ],
         "additionalProperties": false
@@ -2528,6 +2575,13 @@
             "maxLength": 5000,
             "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
           },
+          "assignee": {
+            "description": "The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sets": {
             "description": "The sets to add with the session, in order, each with the fields a new set takes. If one of them can't be added, nothing is saved, and the error's `setIndex` is its place in the list, from 0. Left out, none",
             "type": "array",
@@ -2544,7 +2598,8 @@
           "application",
           "name",
           "raEvent",
-          "description"
+          "description",
+          "assignee"
         ],
         "additionalProperties": false
       },
@@ -4013,6 +4068,17 @@
                 "type": "null"
               }
             ]
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The admin who's responsible for running the session"
           }
         },
         "required": [
@@ -4039,7 +4105,8 @@
           "statusUpdatedAt",
           "announced",
           "announcedUpdatedBy",
-          "announcedUpdatedAt"
+          "announcedUpdatedAt",
+          "assignee"
         ],
         "additionalProperties": false
       },
@@ -4878,7 +4945,8 @@
     },
     "/api/admin/admins": {
       "get": {
-        "summary": "Every admin, and whether they accepted their invite",
+        "operationId": "list_admins",
+        "summary": "Every admin, with their id, and whether they accepted their invite, which they need to be assigned sessions",
         "tags": [
           "Admins"
         ],
@@ -9789,6 +9857,13 @@
                     "type": "string",
                     "maxLength": 5000,
                     "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
+                  },
+                  "assignee": {
+                    "description": "The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "additionalProperties": false,
@@ -12258,7 +12333,7 @@
     "/api/admin/calendar": {
       "get": {
         "operationId": "get_calendar",
-        "summary": "The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts",
+        "summary": "The studio's sessions and unavailabilities over the days from `from` to `to`, both included, in Québec, its available time, and the calendar feeds that unavailabilities and holds are read from, with their status, and, whatever the days, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date: `list_calendar_conflicts` gives its conflicts",
         "tags": [
           "Calendar"
         ],
@@ -12338,6 +12413,13 @@
                       },
                       "description": "The sessions outside protected time, of the next 365 days, from today, by start, whatever the days asked for"
                     },
+                    "unassignedSessions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CalendarUnassignedSession"
+                      },
+                      "description": "The planned sessions without an assignee that haven't ended, of the next 365 days, from today, by start, whatever the days asked for"
+                    },
                     "undatedSessions": {
                       "type": "array",
                       "items": {
@@ -12354,6 +12436,7 @@
                     "unavailabilities",
                     "availability",
                     "unprotectedSessions",
+                    "unassignedSessions",
                     "undatedSessions"
                   ],
                   "additionalProperties": false

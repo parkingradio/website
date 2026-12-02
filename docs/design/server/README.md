@@ -177,7 +177,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/me`](admins.md#get-apiadminme-admin) | admin | The logged-in admin |
 | [`POST /api/admin/invite`](admins.md#post-apiadmininvite-admin) | admin | Inviting a new admin by email |
 | [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin) | admin | Every admin, and whether they accepted their invite |
-| [`DELETE /api/admin/admins/:id`](admins.md#delete-apiadminadminsid-admin) | admin | Revoking an admin |
+| [`DELETE /api/admin/admins/:id`](admins.md#delete-apiadminadminsid-admin) | admin | Revoking an admin, which leaves the sessions they're assigned to without an assignee |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |
 | [`GET /api/admin/oauth/authorization`](oauth.md#get-apiadminoauthauthorization-admin) | admin | What allowing an app would grant |
@@ -254,7 +254,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /availability.ics`](admin-calendars.md#get-availabilityics) | token | An admin's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
 | [`GET /api/admin/ics-subscription-token`](admin-calendars.md#get-apiadminics-subscription-token-admin) | admin | The token of the links of the admin's calendars |
 | [`POST /api/admin/ics-subscription-token`](admin-calendars.md#post-apiadminics-subscription-token-admin) | admin | Replacing that token, which makes the previous links stop working |
-| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the sessions outside protected time of the next 365 days, and the sessions without a date |
+| [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date |
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts-admin) | admin | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval-admin) | admin | Approving a conflict that's expected, with the reason, or changing the reason |
 | [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval-admin) | admin | Un-approving a conflict, which then needs settling again |

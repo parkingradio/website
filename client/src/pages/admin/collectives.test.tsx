@@ -11,7 +11,7 @@ import { jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, requestsT
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
 
 beforeEach(() => {
   // jsdom has neither, and the form uses both to show the photo picked.
@@ -91,6 +91,7 @@ const TAKEOVER: Session = {
   description: '',
   effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
   hasFlyer: false,
+  assignee: null,
   sets: [],
   createdAt: '2026-10-01T16:00:00.000Z',
   createdBy: 'admin@example.com',

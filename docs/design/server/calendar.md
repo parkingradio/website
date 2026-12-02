@@ -16,10 +16,10 @@ Unavailabilities and holds can't be changed on the site, or with the tools: only
 they're read from are added, changed and removed on the admin pages, not with the tools, since their links are secrets.
 
 The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
-[available time](#availability), and what needs settling: the sessions outside protected time, and the sessions without
-a date (see [The calendar](#the-calendar)). It gives the calendar's [conflicts](#conflicts) on their own: they need
-settling too, unless an admin approved them because they're expected (see [Approving conflicts](#approving-conflicts)).
-It doesn't give holds themselves.
+[available time](#availability), and what needs settling: the sessions outside protected time, the sessions without an
+assignee, and the sessions without a date (see [The calendar](#the-calendar)). It gives the calendar's
+[conflicts](#conflicts) on their own: they need settling too, unless an admin approved them because they're expected
+(see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
 
 ## Feeds
 
@@ -111,11 +111,15 @@ e.g. a month, with:
 - the stretches of [available time](#availability) that take some of it, by start,
 - every feed, with its kind, when it was last read (`readAt`) and why that failed (`error`),
 - and, whatever the range, what needs settling besides the [conflicts](#conflicts), which are given on their own: the
-  [sessions outside protected time](#protected-time) of the year ahead, and the
+  [sessions outside protected time](#protected-time) and the
+  [sessions without an assignee](#sessions-without-an-assignee) of the year ahead, and the
   [sessions without a date](#sessions-without-a-date).
 
 **The year ahead** is from 00:00 on today, the day in Québec when the calendar, or the conflicts, are asked for, to
 00:00 on the day 365 days later.
+
+**The sessions to come** are those that take some of the year ahead, are planned (not done or cancelled), have a start,
+and haven't ended when the calendar is asked for.
 
 Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
 whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
@@ -197,14 +201,9 @@ moment of it, from its start, included, to its end, excluded, is protected.
 Sessions are meant to be within protected time (see [Rules, in Sessions](sessions.md#rules)): the calendar gives the
 [available time](#availability), where they can go, and the sessions that aren't, which need settling.
 
-**The sessions outside protected time** need settling, like conflicts. They're the sessions that take some of
-[the year ahead](#the-calendar), and that:
-
-- are planned (not done or cancelled),
-- have a start,
-- haven't ended when the calendar is asked for,
-- and aren't within protected time from their start, or from when the calendar is asked for if that's later, to their
-  end: a session that's going on is only judged on what's left of it.
+**The sessions outside protected time** need settling, like conflicts. They're the [sessions to come](#the-calendar)
+that aren't within protected time from their start, or from when the calendar is asked for if that's later, to their
+end: a session that's going on is only judged on what's left of it.
 
 While there's no `holds` feed, there are none. Each one has the session's `id`, `title`, `start` and `end`, and they're
 by start.
@@ -222,6 +221,12 @@ available time around it. The calendar gives the stretches that take some of the
 and `end`, whole, e.g. one that goes on after the last day: to see where a session can go, apps ask for the calendar of
 the days it would take. Admins also subscribe to it in their calendar apps, from a year back (see
 [`GET /availability.ics`, in Admins' calendars](admin-calendars.md#get-availabilityics)).
+
+## Sessions without an assignee
+
+The [sessions to come](#the-calendar) without an assignee (see [Assignees, in Sessions](sessions.md#assignees)) need
+one, an admin to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`,
+by start.
 
 ## Sessions without a date
 
@@ -248,6 +253,7 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 | `unavailabilities` | list of unavailabilities | The unavailabilities that take some of the days, by start, then end |
 | `availability` | list | The stretches of [available time](#availability) that take some of the days, by start, each with its `start` and `end` |
 | `unprotectedSessions` | list | The [sessions outside protected time](#protected-time), by start, whatever the days asked for, each with its `id`, `title`, `start` and `end` |
+| `unassignedSessions` | list | The [sessions without an assignee](#sessions-without-an-assignee), by start, whatever the days asked for, each with its `id`, `title`, `start` and `end` |
 | `undatedSessions` | list of sessions | The sessions without a date, as `GET /api/admin/sessions` gives them, the most recently added first, whatever the days asked for |
 
 Fails with 400 when `from` or `to` is missing, is given more than once, or isn't a day from 2000-01-01 to 2999-12-31,

@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
-import type { SessionStatus } from '../../../session-fields'
+import type { AdminReference, SessionStatus } from '../../../session-fields'
+import { MINE } from './model'
 import type { Thing, UnavailabilityName } from './model'
 
 // A session's title, linking to its page, and its status, unless it's planned, wherever the Calendrier page shows it.
@@ -50,7 +51,31 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
   )
 }
 
-// A thing's kind, "session" or "indisponible", in its color and with its shape, framed in red when it's in a conflict.
-export function ThingKind({ kind, conflict }: { kind: Thing['kind']; conflict: boolean }) {
-  return <span className={`calendar-kind calendar-${kind}${conflict ? ' calendar-conflict' : ''}`}>{THING_KIND_LABELS[kind]}</span>
+// A thing's kind, "session", "★ session" for the admin's own (`mine`), which screen readers read "ma session", or
+// "indisponible", in its color and with its shape, framed in red when it's in a conflict.
+export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
+  const classes = ['calendar-kind', `calendar-${kind}`, conflict && 'calendar-conflict']
+  return (
+    <span className={classes.filter(Boolean).join(' ')}>
+      {mine ? (
+        <>
+          <span aria-hidden="true">★ {THING_KIND_LABELS[kind]}</span>
+          <span className="visually-hidden">{MINE}</span>
+        </>
+      ) : (
+        THING_KIND_LABELS[kind]
+      )}
+    </span>
+  )
+}
+
+// Who's responsible for a session, on a line of its own: "vous" for the admin's own, whose id is `you`, or else its
+// assignee's email, which never breaks across lines, or none.
+export function SessionAssignee({ assignee, you }: { assignee: AdminReference | null; you: string | undefined }) {
+  if (assignee === null) return <span className="calendar-note-line">sans responsable</span>
+  return (
+    <span className="calendar-note-line">
+      responsable&nbsp;: {assignee.id === you ? 'vous' : <span className="calendar-email">{assignee.email}</span>}
+    </span>
+  )
 }

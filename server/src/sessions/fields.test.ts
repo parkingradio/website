@@ -13,6 +13,7 @@ function sessionFields(changes: Record<string, unknown> = {}) {
     name: 'GUEST MIXES SPÉCIAL',
     raEvent: null,
     description: '',
+    assignee: null,
     ...changes,
   }
 }
@@ -84,11 +85,18 @@ describe('NewSessionFields', () => {
       name: 'VKT TAKEOVER',
       raEvent: '6683745',
       description: '',
+      assignee: null,
     })
   })
 
-  it('takes null, or a blank string, for no start, no takeover, no application and no RA event', () => {
-    expect(parse({ start: null, takeover: ' ', application: ' ', raEvent: '' })).toMatchObject({ start: null, takeover: null, application: null, raEvent: null })
+  it('takes null, or a blank string, for no start, no takeover, no application, no RA event and no assignee', () => {
+    expect(parse({ start: null, takeover: ' ', application: ' ', raEvent: '', assignee: ' ' })).toMatchObject({
+      start: null,
+      takeover: null,
+      application: null,
+      raEvent: null,
+      assignee: null,
+    })
     expect(parse({ start: ' ' }).start).toBeNull()
   })
 
@@ -195,6 +203,13 @@ describe('NewSessionFields', () => {
       const named = { type, name: 'ATELIER' }
       expect(sessionError(sessionFields({ ...named, application: 'application-1' })), type).toBe('Only a takeover has an application')
       expect(sessionError(sessionFields({ ...named, takeover: 'collective-1', application: 'application-1' })), type).toBe('Only a takeover has a collective')
+    }
+  })
+
+  it("takes an assignee, an admin's id in lower case, and refuses one that is not an id, or that is left out", () => {
+    expect(parse({ assignee: ' Admin-1 ' }).assignee).toBe('admin-1')
+    for (const assignee of [42, undefined, 'admin-1\0']) {
+      expect(sessionError(sessionFields({ assignee })), String(assignee)).toBe("The assignee must be an admin's id, or null")
     }
   })
 

@@ -43,7 +43,7 @@ describe('AcceptInvite', () => {
   })
 
   it('says who is logged in, whom saving the password logs out, and then leads to the login form', async () => {
-    mockFetch({ '/api/admin/me': { ok: true, email: 'inviter@example.com' } })
+    mockFetch({ '/api/admin/me': { ok: true, id: 'admin-id', email: 'inviter@example.com' } })
     renderAcceptInvite()
 
     expect(

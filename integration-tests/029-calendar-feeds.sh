@@ -145,7 +145,8 @@ expect_body_contains '"feeds":[],"sessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-1122
 expect_body_contains '"start":"2031-03-10T23:00:00-04:00","end":"2031-03-11T00:00:00-04:00"'
 expect_body_contains '"unavailabilities":[],"availability":[],"unprotectedSessions":'
 expect_body_lacks '"conflicts"'
-expect_body_contains '"unprotectedSessions":[],"undatedSessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445567"'
+expect_body_contains '"unprotectedSessions":[],"unassignedSessions":'
+expect_body_contains '"undatedSessions":[{"id":"8a6d1f0e-2b3c-4d5e-8f70-112233445567"'
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2032-04-13"
 expect_status 400
 expect_body_contains '{"ok":false,"error":"The calendar has at most 400 days, `from` and `to` included"}'
@@ -162,6 +163,9 @@ request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2031-03-10"
 expect_status 200
 expect_body_contains "\"kind\":\"holds\""
 expect_body_contains "\"unprotectedSessions\":[{\"id\":\"${UPCOMING}\",\"title\":\"Bientôt\",\"start\":"
+# Without an assignee, it needs one too, whatever the feeds.
+[ "$(printf '%s' "$BODY" | grep -o "{\"id\":\"${UPCOMING}\",\"title\":\"Bientôt\"" | wc -l | tr -d ' ')" = 2 ] \
+    || fail "expected the session to be outside protected time and without an assignee"
 # On the session's day, in Québec.
 day="$(sql "select to_char(start_at at time zone 'America/Toronto', 'YYYY-MM-DD') from sessions where id = '${UPCOMING}'")"
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=${day}&to=${day}"

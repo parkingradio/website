@@ -3,14 +3,17 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { ConflictCountReporter, useConflictCount } from './conflict-count'
 import { conflictCount } from './describe'
+import { LoggedInProvider } from './logged-in'
+import type { LoggedInAdmin } from './logged-in'
 import { RequireSession } from './session'
 
-// Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page.
+// Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page,
+// which knows who the logged-in admin is.
 export function AdminLayout() {
-  return <RequireSession>{(email, loggedOut) => <AdminMenu email={email} loggedOut={loggedOut} />}</RequireSession>
+  return <RequireSession>{(admin, loggedOut) => <AdminMenu admin={admin} loggedOut={loggedOut} />}</RequireSession>
 }
 
-function AdminMenu({ email, loggedOut }: { email: string; loggedOut: () => void }) {
+function AdminMenu({ admin, loggedOut }: { admin: LoggedInAdmin; loggedOut: () => void }) {
   const [logoutError, setLogoutError] = useState<string>()
   const [conflicts, reportConflicts] = useConflictCount(useLocation().pathname)
 
@@ -44,7 +47,7 @@ function AdminMenu({ email, loggedOut }: { email: string; loggedOut: () => void 
           <NavLink to="/admin/configuration">configuration</NavLink>
         </div>
         <div className="admin-session">
-          <span>{email}</span>
+          <span>{admin.email}</span>
           <button type="button" onClick={logout}>
             se déconnecter
           </button>
@@ -57,9 +60,11 @@ function AdminMenu({ email, loggedOut }: { email: string; loggedOut: () => void 
       </nav>
       {/* The section is a fragment of headings and content: this keeps it in the grid's second column. */}
       <div>
-        <ConflictCountReporter value={reportConflicts}>
-          <Outlet />
-        </ConflictCountReporter>
+        <LoggedInProvider value={admin}>
+          <ConflictCountReporter value={reportConflicts}>
+            <Outlet />
+          </ConflictCountReporter>
+        </LoggedInProvider>
       </div>
     </div>
   )

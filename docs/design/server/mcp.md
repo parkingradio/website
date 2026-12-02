@@ -27,8 +27,8 @@ and the public site.", and otherwise, e.g. for `test`, "This is Parking Radio's 
 site: its data is for testing.". Then they are:
 
 > Parking Radio is an independent non-profit radio. These tools are its admin pages: the artists and collectives it
-> knows of, their applications to play, the sessions at its studio and the sets played during them, the radio's
-> rotation, the YouTube channel the site's lives are read from, and the calendars the studio's
+> knows of, their applications to play, the sessions at its studio and the sets played during them, its admins, the
+> radio's rotation, the YouTube channel the site's lives are read from, and the calendars the studio's
 > unavailabilities, and the time protected for its sessions, are read from. They act as the admin who connected you, and
 > what you change is saved in their name. Before using an area's tools, read its rules with `read_documentation`. The
 > lists the rules name, e.g. `GENRES`, are the values the tools take, and the files they name aren't available to you.
@@ -74,8 +74,9 @@ collective's profiles, except:
 
 - The admin endpoints of [Admins](admins.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
-  give someone access, or send applicants' personal data to someone.
-  `GET /api/admin/applications/recipients` is a tool.
+  give someone access, or send applicants' personal data to someone. `GET /api/admin/admins`, which gives no access, and
+  which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and
+  `GET /api/admin/applications/recipients` are tools.
 - The endpoints that enter or check the credentials of the SoundCloud app (see
   [The SoundCloud app](radio.md#the-soundcloud-app)), of YouTube (see
   [The YouTube credentials](video.md#the-youtube-credentials)) and of the chat's Discord bot (see
@@ -144,8 +145,8 @@ and shapes:
 | `GET /api/admin/artists` | `id`, `name`, `country`, `city`, `genres` and `collectives` |
 | `GET /api/admin/collectives` | `id`, `name`, `country`, `city` and `members` |
 | `GET /api/admin/applications` | `id`, `artistId`, `collectiveId`, `receivedAt`, `status`, `dates`, `sets` and `sessions`, and `name`, the name of its artist or collective, which the tool looks up |
-| `GET /api/admin/sessions` | `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `status`, `announced` and `sets`, each with its `id`, `durationMinutes`, `status`, `performers` and `application` |
-| `GET /api/admin/calendar` | `sessions` and `undatedSessions`, each with `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `status` and `announced`: the summary of `GET /api/admin/sessions` without `sets` |
+| `GET /api/admin/sessions` | `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignee`, `status`, `announced` and `sets`, each with its `id`, `durationMinutes`, `status`, `performers` and `application` |
+| `GET /api/admin/calendar` | `sessions` and `undatedSessions`, each with `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignee`, `status` and `announced`: the summary of `GET /api/admin/sessions` without `sets` |
 | `GET /api/events` | `upcoming` and `past`, each with `id`, `title`, `type`, `start`, `end`, `cancelled`, `raEvent`, `takeover` and `lineup`. An event has its session's id, and `get_session` gives all of that session |
 
 **Contact details.** The email and the phone of artists and collectives are never in what tools give, whether they
@@ -169,7 +170,7 @@ change things on its own. Every tool has `openWorldHint` set to `false`.
 
 Gives the model the rules of an area, e.g. the rules sessions and sets follow, their statuses and what deleting them
 does, rather than finding them out from errors. It takes `area`, one of `radio`, `video`, `artists`, `collectives`,
-`applications`, `sessions`, `events`, `ra-events` and `calendar`, and gives the instructions (see
+`applications`, `sessions`, `events`, `ra-events`, `calendar` and `admins`, and gives the instructions (see
 [The endpoint](#the-endpoint)), as they are, the sentence about the environment included, for the apps that don't give
 them to the model, then the part of
 that area's document in this directory before its first endpoint, as it is, except for its links, which the model can't

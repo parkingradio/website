@@ -11,10 +11,10 @@ import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
 import { SessionStatus } from './things'
 
-// "À régler": one box, whose first row opens it, with how many conflicts that aren't approved, sessions outside protected
-// time and sessions without a date there are, and approved conflicts, then what the feeds' reads say, and, opened, each
-// of them, the conflicts with what approves them, or un-approves them (see "À régler" in
-// docs/design/client/admin/calendrier.md).
+// "À régler": one box, whose first row opens it, with how many conflicts that aren't approved, sessions outside
+// protected time, sessions without an assignee and sessions without a date there are, and approved conflicts, then what
+// the feeds' reads say, and, opened, each of them, the conflicts with what approves them, or un-approves them (see
+// "À régler" in docs/design/client/admin/calendrier.md).
 
 // The longest reason the server takes (see docs/design/server/calendar.md).
 const REASON_MAX_LENGTH = 500
@@ -48,10 +48,12 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   const toSettle = rows.filter(({ conflict }) => needsSettling(conflict))
   const approved = rows.filter(({ conflict }) => !needsSettling(conflict))
   const unprotected = calendar?.unprotectedSessions ?? []
+  const unassigned = calendar?.unassignedSessions ?? []
   const undated = calendar?.undatedSessions ?? []
+  const sessionsToSettle = unprotected.length + unassigned.length + undated.length
   // Nothing to settle, which it only says once both are read.
-  const nothing = calendar !== null && conflicts !== null && toSettle.length + unprotected.length + undated.length === 0
-  const empty = toSettle.length + unprotected.length + undated.length + approved.length === 0
+  const nothing = calendar !== null && conflicts !== null && toSettle.length + sessionsToSettle === 0
+  const empty = toSettle.length + sessionsToSettle + approved.length === 0
 
   // The conflict whose form is open, by its row's key, which closes once its row leaves the conflicts to settle, and
   // whether the approved conflicts are unfolded.
@@ -134,6 +136,12 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
               <Tag>{unprotected.length} hors plage protégée</Tag>
             </>
           )}
+          {unassigned.length > 0 && (
+            <>
+              {' '}
+              <Tag>{unassigned.length} sans responsable</Tag>
+            </>
+          )}
           {undated.length > 0 && (
             <>
               {' '}
@@ -185,6 +193,17 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
               {unprotected.map((session) => (
                 <li key={session.id}>
                   <DayLine times={session} today={today} onShowDay={onShowDay}>
+                    <strong>{session.title}</strong>
+                  </DayLine>
+                </li>
+              ))}
+            </IssueGroup>
+          )}
+          {unassigned.length > 0 && (
+            <IssueGroup tag={<Tag>sans responsable</Tag>} heading="sessions à attribuer">
+              {unassigned.map((session) => (
+                <li key={session.id}>
+                  <DayLine times={session} today={today} to={sessionPath(session)}>
                     <strong>{session.title}</strong>
                   </DayLine>
                 </li>
@@ -369,27 +388,37 @@ function LineText({ when, children }: { when: string; children: ReactNode }) {
   )
 }
 
-// A row about something on a day, which shows the day it starts: that day, then its times in brief on it, and what it is.
+// A row about something on a day: the day it starts, then its times in brief on it, and what it is. It shows that day, or
+// with `to`, leads there instead, e.g. to a session's page.
 function DayLine({
   times,
   today,
   onShowDay,
+  to,
   lineKey,
   children,
 }: {
   times: { start: string; end: string }
   today: string
-  onShowDay: (day: string) => void
+  onShowDay?: (day: string) => void
+  to?: string
   // What the row is found by, e.g. to put the focus on it.
   lineKey?: string
   children: ReactNode
 }) {
   const day = quebecDayAndTime(new Date(times.start)).day
-  return (
-    <button type="button" className="calendar-line" data-line-key={lineKey} onClick={() => onShowDay(day)}>
-      <LineText when={startDay(times, today)}>
-        {briefTimes(times, day)} · {children}
-      </LineText>
+  const text = (
+    <LineText when={startDay(times, today)}>
+      {briefTimes(times, day)} · {children}
+    </LineText>
+  )
+  return to ? (
+    <Link to={to} className="calendar-line">
+      {text}
+    </Link>
+  ) : (
+    <button type="button" className="calendar-line" data-line-key={lineKey} onClick={() => onShowDay?.(day)}>
+      {text}
     </button>
   )
 }

@@ -6,7 +6,9 @@ At `/admin/sessions`: the sessions at the studio and their sets: who played, whe
 [Status colors](layout.md#status-colors)). Whether a session is announced (see
 [Announced](../../server/sessions.md#announced)) is shown as "annoncée" or "non annoncée". A session's type is shown
 as "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre" (see
-[Types and names](../../server/sessions.md#types-and-names)).
+[Types and names](../../server/sessions.md#types-and-names)). A session's assignee (see
+[Assignees](../../server/sessions.md#assignees)) is its "Responsable", shown by their email, with "(vous)" next to the
+admin's own, as [Admins](admins.md) lists them.
 
 ## Names
 
@@ -103,6 +105,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "Quand": when it is, in full (see [Times](#times)), e.g. "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or
     "date à déterminer".
   - "Durée": how long it lasts.
+  - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the admin its assignee right
+    away, without confirming. Like saving its event on RA (see [Creating its event on RA](#creating-its-event-on-ra)),
+    that only changes the session's assignee. While it's saved, "m'attribuer" is greyed out (see
+    [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
+    Once it's saved, the assignee shows in its place, and gets the focus. Another assignee is picked in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -228,6 +235,11 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   While the session is announced, checking "date à déterminer" shows an error
   right away, which screen readers announce, « Une session annoncée a une date : retirez d'abord son annonce. », and the
   form can't be sent until it's un-checked.
+- "Responsable": the session's assignee, picked from the admins who have accepted their invite (see
+  [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the admin's own, or "Aucun
+  responsable", which a new session starts with. An assignee who isn't one of them anymore, e.g. revoked while the page
+  was open, is taken away, as the server has already done. When the admins can't be loaded, the form says so: the
+  session's assignee stays, but another one can't be picked.
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the
@@ -435,6 +447,9 @@ its sets in the way is named without a link.
 - `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
   `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
   and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
+- `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the admin's id, which the admin pages have (see
+  [Admin](layout.md)).
+- `GET /api/admin/admins`, in the session form, to pick its assignee, each time it opens.
 - `GET /api/admin/collectives`, in the session form, to pick a takeover's collective and list its artists first in a new
   session's sets, and `GET /api/admin/artists`, in a set's form, to pick the performers and take their genres, each
   time the form opens.

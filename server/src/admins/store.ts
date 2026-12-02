@@ -4,6 +4,7 @@ import type { Queryable } from '../db/connection.js'
 import { invites, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 import { generateToken } from '../core/tokens.js'
+import { lockSessions } from '../sessions/store.js'
 
 // The admins, and the invites that let them choose their password. Admins are invited from the admin pages, or with the
 // create-admin command (see create-admin.ts), which is also how the first admin is created.
@@ -35,7 +36,8 @@ export type AdminsStore = {
   // who already accepted an invite is refused, unless `active` is 'reinvite': then the invite resets their password once
   // accepted, and their current one keeps working until then.
   invite(email: string, options: { active: 'refuse' | 'reinvite'; invitedBy: string | null }): Promise<InviteOutcome>
-  // Deletes an admin, with their invites, and returns their email. Null if there's no such admin.
+  // Deletes an admin, with their invites, and takes them from the sessions they're assigned to, and returns their email.
+  // Null if there's no such admin.
   delete(id: string): Promise<{ email: string } | null>
   // The version of the admin's sessions (see `sessionVersion` in db/schema.ts), or null if there's no such admin, e.g.
   // once they were revoked. What requireAuth checks sessions against.
@@ -103,8 +105,12 @@ export function adminsStore(db: Queryable): AdminsStore {
 
     async delete(id) {
       if (!isUuid(id)) return null
-      const [row] = await db.delete(users).where(eq(users.id, id)).returning({ email: users.email })
-      return row ?? null
+      // Under the sessions' lock, since it takes them from the sessions they're assigned to (see `lockSessions`).
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const [row] = await tx.delete(users).where(eq(users.id, id)).returning({ email: users.email })
+        return row ?? null
+      })
     },
 
     async sessionVersion(id) {

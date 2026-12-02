@@ -37,6 +37,8 @@ BUILT_IMAGE="parking-radio-integration:${RUN_ID}"
 export ASSETS_DOMAIN="assets.integration.test"
 export ADMIN_EMAIL="admin@integration.test"
 export ADMIN_PASSWORD="integration-password"
+# Another admin, with the same password, e.g. whom the browser tests' seed assigns sessions to.
+export COLLEAGUE_EMAIL="colleague@integration.test"
 
 # Set by start_database: the image the servers run, or without Docker, the directory that has
 # Postgres's data and log and the servers' logs and files, and Postgres's binaries and port. And
@@ -171,8 +173,9 @@ native_node() {
 
 # start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
 # unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
-# the image's, production, and create the admin the tests log in as. Sets SERVER_URL, where it's
-# reachable. Not to be called in $(...), whose subshell would keep the server from cleanup.
+# the image's, production, and create the admin the tests log in as, and COLLEAGUE_EMAIL. Sets
+# SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server
+# from cleanup.
 start_server() {
     local database="$1" node_env="${2:-production}"
     local container="" url port
@@ -213,23 +216,25 @@ start_server() {
         exit 1
     fi
 
-    # The admin the tests log in as, created the way a deployment's first admin is: with the create-admin command (see
-    # tools/create-admin), whose invite is then accepted.
+    # The admin the tests log in as, and another one, created the way a deployment's first admin is: with the
+    # create-admin command (see tools/create-admin), whose invite is then accepted.
     #
     # With the checks' helpers, in a subshell, so that what lib.sh sets up (e.g. its ERR trap and its read-only
     # variables) stays there, and with this server as theirs.
-    echo "Creating the admin..."
+    echo "Creating the admins..."
     if ! (
         CONTAINER="$container"
         BASE_URL="$url"
         source "${STACK_DIR}/lib.sh"
         if [ "$STACK" = native ]; then server_node() { (native_node "$database" "$port" "$node_env" "$@"); }; fi
-        create_admin "$ADMIN_EMAIL"
-        expect_output "Created admin"
-        accept_invite "$(invite_token)" "$ADMIN_PASSWORD"
-        expect_status 200
+        for email in "$ADMIN_EMAIL" "$COLLEAGUE_EMAIL"; do
+            create_admin "$email"
+            expect_output "Created admin"
+            accept_invite "$(invite_token)" "$ADMIN_PASSWORD"
+            expect_status 200
+        done
     ); then
-        echo "Couldn't create the admin" >&2
+        echo "Couldn't create the admins" >&2
         server_log "$database" >&2
         exit 1
     fi

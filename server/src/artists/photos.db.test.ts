@@ -81,6 +81,7 @@ const session = (flyer: NewPhoto | null) =>
       applicationId: null,
       name: '',
       raEventId: null,
+      assigneeId: null,
       description: '',
       flyer,
       createdBy,

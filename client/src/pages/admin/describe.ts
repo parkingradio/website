@@ -437,6 +437,11 @@ export function sessionSearchFields(session: Session): string[] {
   return searchFieldsWith(session, session.sets)
 }
 
+// An admin as the admin pages name them: by their email, with "(vous)" for the logged-in admin, whose id is `you`.
+export function adminName({ id, email }: { id: string; email: string }, you: string | undefined): string {
+  return id === you ? `${email} (vous)` : email
+}
+
 // What a set of `session` is searched by: its own performers, and its session's other fields (see `sessionSearchFields`).
 export function setSearchFields(set: StudioSet, session: Session): string[] {
   return searchFieldsWith(session, [set])

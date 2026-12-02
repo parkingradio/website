@@ -199,7 +199,8 @@ server's message.
 
 ## Endpoints
 
-- `GET /api/admin/me`, to know whether there's a session, and the admin's email.
+- `GET /api/admin/me`, to know whether there's a session, and the admin's id and email, which the pages use to tell
+  what's assigned to them (see [Assignees](../../server/sessions.md#assignees)).
 - `POST /api/auth/login`, from the login form.
 - `POST /api/auth/logout`, from "se déconnecter".
 - `GET /api/admin/calendar/conflicts?approved=false`, for the badge on "calendrier": its `total`.

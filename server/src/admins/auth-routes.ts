@@ -33,7 +33,7 @@ const TURNSTILE_UNAVAILABLE = { ok: false as const, error: "The anti-bot check c
 const dummyHash = hashPassword(randomBytes(32).toString('hex'))
 
 // The logged-in admin.
-const LoggedIn = z.object({ ok: z.literal(true), email: z.string() }).meta({ id: 'LoggedIn' })
+const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string() }).meta({ id: 'LoggedIn' })
 
 export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: { db: Queryable; verifyTurnstile: TurnstileVerifier }) {
   const api = zodRoutes(app)
@@ -82,7 +82,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
       }
 
       await setSessionCookie(reply, user)
-      return { ok: true as const, email: user.email }
+      return { ok: true as const, id: user.id, email: user.email }
     },
   )
 
@@ -145,6 +145,6 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
   api.get(
     '/api/admin/me',
     { config: { admin: true, tool: null }, schema: { summary: 'The logged-in admin', tags: ['Admins'], response: { 200: LoggedIn } } },
-    async (request) => ({ ok: true as const, email: request.user!.email }),
+    async (request) => ({ ok: true as const, id: request.user!.id, email: request.user!.email }),
   )
 }

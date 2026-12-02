@@ -28,7 +28,7 @@ expect_size() {
 # new_session <day> <flyer> -- add an announced session on that day of March 2991, with that flyer, and print its id.
 new_session() {
     request --header "Cookie: ${cookie}" --form "flyer=@$2" --form-string \
-        "session={\"start\":\"2991-03-$1T21:00-05:00\",\"durationMinutes\":120,\"type\":\"synth-meetup\",\"takeover\":null,\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\"}" \
+        "session={\"start\":\"2991-03-$1T21:00-05:00\",\"durationMinutes\":120,\"type\":\"synth-meetup\",\"takeover\":null,\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignee\":null}" \
         "${BASE_URL}/api/admin/sessions"
     expect_status 200
     local id

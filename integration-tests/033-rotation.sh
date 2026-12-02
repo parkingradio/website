@@ -34,7 +34,7 @@ set_json() {
         "$rotor" "$1" "$2"
 }
 request --header "Cookie: ${cookie}" --form-string \
-    "session={\"start\":\"2988-01-15T21:00-05:00\",\"durationMinutes\":120,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT ROTATION\",\"raEvent\":null,\"description\":\"\",\"sets\":[$(set_json "$PRIVATE_TRACK" rOtAtIoN001),$(set_json "$PREVIEW_TRACK" rOtAtIoN002)]}" \
+    "session={\"start\":\"2988-01-15T21:00-05:00\",\"durationMinutes\":120,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT ROTATION\",\"raEvent\":null,\"description\":\"\",\"assignee\":null,\"sets\":[$(set_json "$PRIVATE_TRACK" rOtAtIoN001),$(set_json "$PREVIEW_TRACK" rOtAtIoN002)]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"

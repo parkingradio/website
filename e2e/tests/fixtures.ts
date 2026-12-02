@@ -3,7 +3,7 @@ import { test as base, expect } from '@playwright/test'
 import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test'
 import type { components } from '../../client/src/api/schema.d.ts'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
-import { admin } from '../env.ts'
+import { admin, colleague } from '../env.ts'
 import { TURNSTILE_TOKEN } from '../seed.ts'
 
 // What every test is written with: Playwright's `test`, where the browser only reaches the server under test, under an
@@ -81,7 +81,7 @@ export const test = base.extend<Options>({
   },
 })
 
-export { expect, admin }
+export { expect, admin, colleague }
 
 // Adds `annotation` to the test's report, unless it's there already.
 export function annotateOnce(annotation: { type: string; description: string }) {

@@ -66,9 +66,11 @@ export async function adminRoutes(app: FastifyInstance, { store, sendEmail, orig
   api.get(
     '/api/admin/admins',
     {
-      config: { admin: true, tool: null },
+      // A tool, unlike the others of admins, since it gives no access: apps need admins' ids to assign sessions.
+      config: { admin: true, tool: { title: 'Voir les admins' } },
       schema: {
-        summary: 'Every admin, and whether they accepted their invite',
+        operationId: 'list_admins',
+        summary: 'Every admin, with their id, and whether they accepted their invite, which they need to be assigned sessions',
         tags: ['Admins'],
         response: { 200: z.object({ ok: z.literal(true), total: Total, admins: z.array(Admin) }) },
       },

@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, adminMenu, dayInput, fillTime, holdBack, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -269,7 +269,7 @@ test('a takeover and its set are given the applications they come from in their 
   const mine = await addOwnCollective(page, unique)
   const collectives = await addOwnApplication(page, { collectiveId: mine.collective.id, dates: [day] })
   const artists = await addOwnApplication(page, { artistId: mine.artist.id, dates: [day] })
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'takeover', takeover: mine.collective.id, application: null, name: `E2E ${unique}`, raEvent: null, description: '' }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'takeover', takeover: mine.collective.id, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -497,7 +497,8 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await page.getByLabel('Nom').fill(name)
   // Its event on RA, found by its number, exactly.
   await page.getByRole('combobox', { name: 'Événement RA' }).fill('1234567')
-  await expect(page.getByRole('option')).toHaveCount(1)
+  // Among the events offered, rather than the form's other options, e.g. its « Responsable »'s.
+  await expect(page.getByRole('option', { name: /n°/ })).toHaveCount(1)
   await page.getByRole('option', { name: /^GUEST MIXES, sam\.\s10\soct\.\s2026/ }).click()
   await expect(page.getByRole('link', { name: 'https://ra.co/events/1234567' })).toBeVisible()
 
@@ -726,7 +727,7 @@ test("a set is moved to another session from its row, which says where it went, 
   const set = { performers: [{ id: artistId }], durationMinutes: 60, performanceTypes: ['dj'], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
   // Two sessions of the test's own, on days of their own, the first with two sets, the second, of an hour, with one.
   const addSession = async (name: string, start: string, durationMinutes: number, sets: object[]) => {
-    const fields = { start, durationMinutes, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', sets }
+    const fields = { start, durationMinutes, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee: null, sets }
     const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
     expect(created.ok()).toBe(true)
     return (await created.json()).session as { id: string; sets: { id: string }[] }
@@ -802,7 +803,7 @@ test("a session's event on RA is published from the panel under its « Événeme
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: 'Une soirée.' }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: 'Une soirée.', assignee: null }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -845,6 +846,30 @@ test("a session's event on RA is published from the panel under its « Événeme
   await page.reload()
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2400123')
   await expect(createButton()).toHaveCount(0)
+
+  expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+})
+
+test("a session is taken with « m'attribuer », then given to another admin in its form", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+  expect(created.ok()).toBe(true)
+  const id: string = (await created.json()).session.id
+
+  await page.goto(`/admin/sessions/${id}`)
+  await expect(value(page, 'Responsable')).toHaveText("-\u00a0m'attribuer")
+  await value(page, 'Responsable').getByRole('button', { name: "m'attribuer" }).click()
+  await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
+
+  // Given to another admin, in its form.
+  await page.getByRole('button', { name: 'modifier' }).click()
+  await page.getByRole('combobox', { name: 'Responsable' }).selectOption({ label: colleague })
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(value(page, 'Responsable')).toHaveText(colleague)
+  await expect(value(page, 'Responsable').getByRole('button')).toHaveCount(0)
 
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })

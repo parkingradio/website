@@ -61,9 +61,10 @@ while others keep their own schedule, e.g. up to a day.
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
 and `TRANSP:TRANSPARENT`, so that calendar apps don't show the admin as busy then: these calendars are about the studio,
-not the admin's own time. Times are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day
-unavailabilities and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g.
-`20261115`, with the day after the last one as `DTEND`. Text values are escaped and folded as in
+not the admin's own time, but for the sessions they're assigned to (see [`GET /sessions.ics`](#get-sessionsics)). Times
+are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day unavailabilities and the events about
+feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g. `20261115`, with the day after the last one as
+`DTEND`. Text values are escaped and folded as in
 [`GET /calendar.ics`](events.md#get-calendarics).
 
 ## `GET /sessions.ics`
@@ -76,8 +77,9 @@ one is a `VEVENT` with:
 |---|---|
 | `UID` | `session-<id>@parking.radio`, from its `id`: not the `UID` of its event in `/calendar.ics`, which is another calendar's |
 | `DTSTART`, `DTEND` | Its `start` and `end` |
-| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, and before that, `[CANCELLED] ` for a cancelled one, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES` |
+| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, before that, `[CANCELLED] ` for a cancelled one, and before all of it, `★ ` for a session the token's admin is assigned to, even cancelled, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES`, or `★ [CANCELLED] LES NUITS BASSES TAKEOVER` |
 | `STATUS` | `CANCELLED` for a cancelled session, which stays in the calendar. Other sessions don't have one |
+| `TRANSP` | `OPAQUE` for the sessions the token's admin is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless they're cancelled, so that calendar apps show the admin as busy then: running them is their own time. `TRANSPARENT` for the others |
 | `LOCATION` | `parking.radio` |
 | `DESCRIPTION` | As in `/calendar.ics`: the names of its lineup (see [What's public, in Events](events.md#whats-public)), then its `effectiveDescription`, with "OPEN JAM" for a synth meetup without a lineup that isn't cancelled |
 | `URL` | Its page on the admin pages, `<site>/admin/sessions/<id>` |
