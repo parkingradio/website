@@ -566,7 +566,6 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
   await expect(legend.getByRole('link')).toHaveCount(3)
   const tips = {
     session: 'Toutes les sessions qui ont une date.',
-    'ma session': 'Les sessions dont vous êtes responsable.',
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
@@ -582,23 +581,23 @@ test("the legend says what each kind is, in tooltips, and links to the admin's o
     }
   }
 
-  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. session's, over "disponible".
+  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. session's, over "conflit".
   if (isMobile) {
-    const covered = legend.getByRole('button', { name: 'disponible', exact: true })
-    await covered.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
-    await legend.getByRole('button', { name: 'session', exact: true }).tap()
-    const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(covered)]
-    expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "disponible"').toBe(true)
+    const conflit = legend.getByRole('button', { name: 'conflit' })
+    await conflit.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
+    await legend.getByRole('button', { name: 'session' }).tap()
+    const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(conflit)]
+    expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "conflit"').toBe(true)
     await tooltip.tap({ position: { x: center.x - tip.x, y: center.y - tip.y } })
     await expect(tooltip).toHaveCount(0)
-    await expect(covered).not.toHaveAttribute('data-clicked')
+    await expect(conflit).not.toHaveAttribute('data-clicked')
   }
 
   // On phones, its words and links are targets as large as a finger needs, none of which overlaps another, even on the
   // legend's next row.
   if (isMobile) {
     const boxes = await Promise.all((await legend.locator('button, a').all()).map(async (target) => (await target.boundingBox())!))
-    expect(boxes.map(fingerSized)).toEqual(Array(8).fill(true))
+    expect(boxes.map(fingerSized)).toEqual(Array(7).fill(true))
     for (const [i, box] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(overlap(box, other)).toBe(false)
   }
 

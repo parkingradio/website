@@ -343,7 +343,6 @@ describe('Calendrier', () => {
       const legend = screen.getByRole('list', { name: 'Légende' })
       const tips = {
         session: 'Toutes les sessions qui ont une date.',
-        'ma session': 'Les sessions dont vous êtes responsable.',
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
@@ -1809,12 +1808,12 @@ describe("Calendrier's links to the admin's calendars", () => {
     expect(link('indisponibilités')).toHaveAttribute('title', "s'abonner au calendrier des indisponibilités")
     expect(link('disponibilités')).toHaveAttribute('href', webcal('availability'))
     expect(link('disponibilités')).toHaveAttribute('title', "s'abonner au calendrier des disponibilités")
-    // Only "session", "indisponible" and "disponible" have one, not "ma session".
+    // Only "session", "indisponible" and "disponible" have one.
     expect(
       within(legend())
         .getAllByRole('listitem')
         .map((item) => within(item).queryByRole('link') !== null),
-    ).toEqual([true, false, true, true, false, false, false])
+    ).toEqual([true, true, true, false, false, false])
 
     // Not read again when the month or the view changes.
     fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))

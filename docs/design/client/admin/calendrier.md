@@ -28,11 +28,10 @@ Sessions, unavailabilities, available time and conflicts each have their own col
   Approved conflicts don't: only "À régler" and the chosen day say them (see [À régler](#à-régler) and
   [The chosen day](#the-chosen-day)).
 
-In the legend, "session", "★ ma session", "indisponible", "disponible" and "conflit" each have a tooltip that says what
-it is (see [Tooltips](layout.md#tooltips)):
+In the legend, "session", "indisponible", "disponible" and "conflit" each have a tooltip that says what it is (see
+[Tooltips](layout.md#tooltips)):
 
 - "session": « Toutes les sessions qui ont une date. »
-- "ma session": « Les sessions dont vous êtes responsable. »
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
 - "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
@@ -288,15 +287,15 @@ toolbar's heading, "À venir".
 
 ## Subscribing
 
-In the legend, "session", "indisponible" and "disponible", but not "ma session", are each followed by a small icon, a
-calendar with a plus, in the legend's grey, which stands out when it's hovered or has the focus. It's a link to the
-admin's own calendar of the sessions, of the unavailabilities, or of the available time (see
-[Admins' calendars](../../server/admin-calendars.md)), which opens the calendar app, as Programmation's does:
-`webcal://<site's host>/sessions.ics?token=<token>`, `…/unavailabilities.ics?token=<token>` or
-`…/availability.ics?token=<token>`. Screen readers name them « s'abonner au calendrier des sessions », « s'abonner au
-calendrier des indisponibilités » and « s'abonner au calendrier des disponibilités », which the browser also shows when
-they're hovered. They're only there once the admin's token is read, and not at all when it can't be. Intégrations says
-that the links are personal, and replaces them (see [Calendriers, in Intégrations](integrations.md#calendriers)).
+In the legend, "session", "indisponible" and "disponible" are each followed by a small icon, a calendar with a plus, in
+the legend's grey, which stands out when it's hovered or has the focus. It's a link to the admin's own calendar of the
+sessions, of the unavailabilities, or of the available time (see [Admins' calendars](../../server/admin-calendars.md)),
+which opens the calendar app, as Programmation's does: `webcal://<site's host>/sessions.ics?token=<token>`,
+`…/unavailabilities.ics?token=<token>` or `…/availability.ics?token=<token>`. Screen readers name them « s'abonner au
+calendrier des sessions », « s'abonner au calendrier des indisponibilités » and « s'abonner au calendrier des
+disponibilités », which the browser also shows when they're hovered. They're only there once the admin's token is read,
+and not at all when it can't be. Intégrations says that the links are personal, and replaces them (see
+[Calendriers, in Intégrations](integrations.md#calendriers)).
 
 ## Loading and errors
 

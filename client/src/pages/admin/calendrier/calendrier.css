@@ -442,12 +442,6 @@
   line-height: 12px;
 }
 
-/* In the legend, in place of a swatch. */
-.calendar-legend .calendar-star-swatch {
-  color: #1d4fa3;
-  font-size: 15px;
-  line-height: 1;
-}
 
 /* What lasts until the end of the day stretches down to fill the room left in it, sharing it equally with the rest that
    does (see "The month" in docs/design/client/admin/calendrier.md). */
