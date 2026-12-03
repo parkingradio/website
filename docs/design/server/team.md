@@ -14,22 +14,23 @@ Every team member is an admin, staff or a resident:
   Discord bot, the calendar feeds, the feature flags, and who applications are emailed to.
 - **Staff** can do everything else, e.g. delete artists, collectives, applications, sessions and sets, remove photos
   and flyers, change the radio's rotation, and see the YouTube channel's lives.
-- **Residents** schedule and run sessions, and go through applications, for a while, e.g. a year. They have the
-  calendar, approving and un-approving its conflicts included, applications, their decisions and notes included,
-  artists and collectives, and sessions and sets, which they add and change, whose status they change, and which they
-  announce, un-announce and publish on RA. They can replace a photo or a flyer, but can't delete anything, nor remove a
-  photo or a flyer, nor use the radio's rotation or the YouTube channel's lives. What they change about sets and
-  sessions can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing its track or its
-  video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
+- **Residents** schedule and run sessions, and go through applications. They have the calendar, approving and
+  un-approving its conflicts included, applications, their decisions and notes included, artists and collectives, and
+  sessions and sets, which they add and change, whose status they change, and which they announce, un-announce and
+  publish on RA. They can replace a photo or a flyer, but can't delete artists, collectives, applications, sessions or
+  sets, nor remove a photo or a flyer, nor use the radio's rotation or the YouTube channel's lives. What they change
+  about sets and sessions can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing
+  its track or its video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
-Whatever their role, every team member sees the team, and has their own logged-in sessions, connected apps and calendar
-links. Which roles each endpoint is for is in the index of the endpoints (see [Endpoints](README.md#endpoints)), and
-what apps can do depends on the role too (see [Scopes, in OAuth](oauth.md#scopes)).
+Whatever their role, every team member sees the team, has their own logged-in sessions and calendar links, and sees and
+disconnects their connected apps. Which roles each endpoint is for is in the index of the endpoints (see
+[Endpoints](README.md#endpoints)), and what apps can do depends on the role too (see
+[Scopes, in OAuth](oauth.md#scopes)).
 
 A team member's role is read at each request, so changing it takes effect right away, for their logged-in sessions and
-their connections too, which don't end, except for the connections that hold a scope the new role can't grant. There's
-always an admin: admins can't revoke themselves, nor change their own role, and requests sent at the same time can't
-leave the team without one.
+their connections too, which don't end, except for the connections that hold a scope the new role can't grant. Once
+there's one, there's always an admin: admins can't revoke themselves, nor change their own role, and requests sent at
+the same time can't leave the team without one.
 
 There's no one on the team to begin with: the first admin of a deployment is created with `tools/create-admin` (see
 [deployment.md](../../deployment.md#creating-admins)), which also gives a team member who forgot their password a link

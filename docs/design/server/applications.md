@@ -273,7 +273,7 @@ counting from 1 in their order, e.g. "Artiste 2 : Indiquez la ville.":
 Once an application sent with `POST /api/applications` is saved, the server sends two emails, in French, from the
 server's address (see [Conventions](README.md#conventions)):
 
-- To the recipients chosen by the team (see `GET /api/admin/applications/recipients`): the profile and the application,
+- To the recipients chosen by an admin (see `GET /api/admin/applications/recipients`): the profile and the application,
   as they were saved, i.e. everything that was sent, except the photos, which the team can see on the admin pages. For a
   collective, that's the collective's profile, with its contact's email and phone, and its application, then each of
   its artists' profiles. The application's dates and time slots are written as the site writes them (see
@@ -296,7 +296,7 @@ Who applications sent with `POST /api/applications` are emailed to (see [Emails]
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `recipients` | list of strings | Email addresses. Empty until the team chooses them |
+| `recipients` | list of strings | Email addresses. Empty until an admin chooses them |
 | `updatedBy`, `updatedAt` | string or null | Who last changed the recipients (a team member's email), and when |
 
 ## `PUT /api/admin/applications/recipients`

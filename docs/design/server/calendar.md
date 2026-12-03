@@ -35,10 +35,11 @@ calendar apps that team members subscribe to the unavailabilities in, through th
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
-A feed's link is a secret, since anyone who has it can read the calendar: only the endpoints of feeds give it, which are
-for admins, while the calendar, its conflicts, and reading every feed again give the feeds without it. It never appears
-in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have the same link, where a
-`webcal` link is the same as the `https` link it stands for.
+A feed's link is a secret, since anyone who has it can read the calendar: only
+[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) and the endpoints that add and change a feed give it,
+which are for admins, while the others give feeds without it. It never appears in the logs, in any error, or in what the
+[MCP server](mcp.md)'s tools give. Two feeds can't have the same link, where a `webcal` link is the same as the `https`
+link it stands for.
 
 A feed has these fields:
 
@@ -47,7 +48,7 @@ A feed has these fields:
 | `id` | string | |
 | `name` | string | |
 | `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
-| `link` | string | Its link, as an `https` link when it was given as a `webcal` one. Only the endpoints of feeds give it (see above) |
+| `link` | string | Its link, as an `https` link when it was given as a `webcal` one. Only some endpoints give it (see above) |
 | `createdBy` | string | The email of the team member who added it |
 | `createdAt` | string | When it was added |
 | `updatedBy`, `updatedAt` | string or null | Who last changed it (a team member's email), and when, or null until it's changed |
@@ -111,7 +112,7 @@ e.g. a month, with:
 - the sessions with a start that take some of that time, by start, whatever their status (cancelled ones included),
 - the unavailabilities that take some of it, by start, then end,
 - the stretches of [available time](#availability) that take some of it, by start,
-- every feed, with its kind, when it was last read (`readAt`) and why that failed (`error`), but not its link,
+- every feed, with its kind, when it was last read (`readAt`) and why that failed (`error`),
 - and, whatever the range, what needs settling besides the [conflicts](#conflicts), which are given on their own: the
   [sessions outside protected time](#protected-time) and the
   [sessions without an assignee](#sessions-without-an-assignee) of the year ahead, and the
@@ -251,7 +252,7 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 |---|---|---|
 | `ok` | `true` | |
 | `today` | string | Today in Québec, `YYYY-MM-DD`, which [the year ahead](#the-calendar) starts on |
-| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them, but without their `link` |
+| `feeds` | list of feeds | Every feed (see [Feeds](#feeds)) |
 | `sessions` | list of sessions | The sessions with a start that take some of the days, whatever their status, as [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) gives them, by start |
 | `unavailabilities` | list of unavailabilities | The unavailabilities that take some of the days, by start, then end |
 | `availability` | list | The stretches of [available time](#availability) that take some of the days, by start, each with its `start` and `end` |
@@ -278,7 +279,7 @@ during some of them, among the conflicts that end after a year back. Without `fr
 |---|---|---|
 | `ok` | `true` | |
 | `from`, `to` | string | The first and the last day, `YYYY-MM-DD`, as they were given or worked out |
-| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them, but without their `link`, with when it was last read and why that failed, which says whether conflicts can be missing (see [The calendar](#the-calendar)) |
+| `feeds` | list of feeds | Every feed (see [Feeds](#feeds)), with when it was last read and why that failed, which says whether conflicts can be missing (see [The calendar](#the-calendar)) |
 | `total` | number | How many conflicts there are |
 | `conflicts` | list of conflicts | By start, then end |
 
@@ -320,15 +321,14 @@ Every feed, with its link, in the order they were added.
 ## `POST /api/admin/calendar/feeds/refresh`
 
 Takes no body. Reads every feed now, or once the read of every feed under way ends, if there's one (see
-[Reading the feeds](#reading-the-feeds)), and once each read has ended, responds with every feed as
-[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them then, but without their `link`. A read that
-fails doesn't fail the request: its feed says why (`error`). This can take a while.
+[Reading the feeds](#reading-the-feeds)), and once each read has ended, responds with every feed (see [Feeds](#feeds))
+as it is then. A read that fails doesn't fail the request: its feed says why (`error`). This can take a while.
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `total` | number | How many feeds there are |
-| `feeds` | list of feeds | Without their `link` |
+| `feeds` | list of feeds | |
 
 Fails with 503 when the server shuts down meanwhile.
 

@@ -168,11 +168,11 @@ the request failing.
 
 ## Endpoints
 
-Endpoints are public, for the team, with the roles they're for, "team" for every role, "staff" for staff and admins,
-and "admin" for admins only (see [Conventions](#conventions)), for apps, which need a connection's token (see
-[Authorization](mcp.md#authorization)), or need another token: a team member's calendar app needs their token in its
-link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the bookmarklet that publishes a
-session's event on RA needs a token for it (see [The token, in Publishing on RA](ra-publication.md#the-token)).
+Endpoints are public, for the team, with the roles they're for (see [Conventions](#conventions)), for apps, which need a
+connection's token (see [Authorization](mcp.md#authorization)), or need another token: a team member's calendar app
+needs their token in its link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the
+bookmarklet that publishes a session's event on RA needs a token for it (see
+[The token, in Publishing on RA](ra-publication.md#the-token)).
 
 | Endpoint | Access | What it's for |
 |---|---|---|
@@ -183,7 +183,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`POST /api/auth/accept-invite`](team.md#post-apiauthaccept-invite) | public | Setting an invited team member's password |
 | [`GET /api/admin/me`](team.md#get-apiadminme) | team | The logged-in team member |
 | [`POST /api/admin/invite`](team.md#post-apiadmininvite) | admin | Inviting someone to the team by email |
-| [`GET /api/admin/team-members`](team.md#get-apiadminteam-members) | team | Every team member, and whether they accepted their invite |
+| [`GET /api/admin/team-members`](team.md#get-apiadminteam-members) | team | Every team member, their role, and whether they accepted their invite |
 | [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | admin | Revoking a team member, which leaves the sessions they're assigned to without an assignee |
 | [`PUT /api/admin/team-members/:id/role`](team.md#put-apiadminteam-membersidrole) | admin | Changing a team member's role, which takes effect right away |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
@@ -267,7 +267,7 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | team | Approving a conflict that's expected, with the reason, or changing the reason |
 | [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | team | Un-approving a conflict, which then needs settling again |
 | [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
-| [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds, without their links, once each read has ended |
+| [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds once each read has ended |
 | [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
 | [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
 | [`DELETE /api/admin/calendar/feeds/:id`](calendar.md#delete-apiadmincalendarfeedsid) | admin | Removing a calendar feed, and forgetting what was read from it |

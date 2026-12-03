@@ -1,9 +1,9 @@
 # MCP server
 
 The server is an MCP ([Model Context Protocol](https://modelcontextprotocol.io)) server at `/mcp`, so that apps like
-Claude can do what the team does on the admin pages, on behalf of a team member who connected them (see
-[OAuth](oauth.md)). Its tools are the endpoints of the API, with a few exceptions (see [Tools](#tools)). Its address,
-`<site>/mcp`, is what team members give Claude to connect it (see
+Claude can do what the team does on the admin pages, on behalf of a team member who connected them, within their role
+(see [OAuth](oauth.md)). Its tools are the endpoints of the API, with a few exceptions (see [Tools](#tools)). Its
+address, `<site>/mcp`, is what team members give Claude to connect it (see
 [Intégrations](../client/admin/integrations.md#connecter-claude)).
 
 ## The endpoint
@@ -86,8 +86,8 @@ collective's profiles, except:
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
   its link, which is a secret (see [Calendar feeds' links](#results)), and a feed that's removed can only be added
-  again with its link. `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every
-  feed again, are tools, without the links.
+  again with its link. `GET /api/admin/calendar/feeds`, whose tool gives the feeds without their links, and
+  `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
 - The endpoints of the token of the team's calendars (see [The team's calendars](team-calendars.md)), since the token is
   a secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the
@@ -165,7 +165,7 @@ endpoint does, and its description says that given as `null` or a blank string, 
 
 **Calendar feeds' links.** The links of [calendar feeds](calendar.md#feeds) are never in what tools give, whether they
 succeed or fail, wherever a feed is in their endpoint's response, since they're secrets. The descriptions of the tools
-whose endpoints give feeds say so.
+whose endpoints give feeds with their links say so.
 
 ### Hints
 

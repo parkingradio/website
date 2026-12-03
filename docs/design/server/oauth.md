@@ -76,9 +76,10 @@ and residents can't grant any scope for now.
 
 A connection gets the scopes the app asks for. When it asks for none that the server knows, it gets every scope its user
 can grant, which may become fewer once there are other scopes. Scopes the server doesn't know are ignored, wherever an
-app sends them, and connections always get a refresh token, without asking for one. Asking for a scope the user can't
-grant fails with `invalid_scope`, and so does asking for none when the user can't grant any. Exchanging a code only
-gives the connection the scopes its user can still grant then, and fails when that's none.
+app sends them (see [`POST /api/oauth/token`](#post-apioauthtoken) for a refresh), and connections always get a refresh
+token, without asking for one. Asking for a scope the user can't grant fails with `invalid_scope`, and so does asking
+for none when the user can't grant any. Exchanging a code only gives the connection the scopes its user can still grant
+then, and fails when that's none.
 
 At each request, a connection can only do what its scopes allow and its user's role allows then. When a user's role
 changes to one that can't grant one of the scopes of a connection of theirs, the connection ends, along with the codes
@@ -210,7 +211,7 @@ With `grant_type` set to `refresh_token`, it gets the connection new tokens:
 | `refresh_token` | The connection's latest |
 | `client_id` | The connection's app |
 | `resource` | Optional. Like in the authorization |
-| `scope` | Optional. Some of the connection's scopes, which it keeps from then on, rather than the others. Scopes the server doesn't know are ignored |
+| `scope` | Optional. Some of the connection's scopes, which it keeps from then on, rather than the others: with none the server knows, the connection keeps its scopes |
 
 Either way, the response, which is never cached (`Cache-Control: no-store`), is:
 
