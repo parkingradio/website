@@ -6,7 +6,7 @@ import { test, expect, admin, adminMenu, colleague, logIn } from './fixtures.ts'
 
 test('the server is seeded, and seeding it again changes nothing', async ({ baseURL, oncePerServer }) => {
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
-  expect(await seed({ url: baseURL!, credentials: admin, colleague })).toEqual({
+  expect(await seed({ url: baseURL!, credentials: admin, team: { staff: colleague, resident: colleague } })).toEqual({
     seeded: [],
     skipped: [...SEED_ARTISTS, ...SEED_COLLECTIVES].map((seeded) => seeded.profile.name),
     sessions: 0,
