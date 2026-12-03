@@ -80,16 +80,14 @@ connect
 expect_header Cache-Control 'no-store'
 json GET "$CONNECTIONS"
 expect_status 200
-expect_body_contains "{\"id\":\"${connection}\",\"client\":\"Claude\",\"scopes\":[\"admin\"]"
+expect_body_contains "{\"id\":\"${connection}\",\"client\":\"Claude\",\"scopes\":[\"tools\"]"
 
-echo "  refreshing gives new tokens, and can keep fewer scopes"
-refresh "$refresh" admin
+echo "  refreshing gives new tokens, ignoring the scopes the server doesn't know, e.g. admin, which tools was named before"
+refresh "$refresh" "admin tools"
 expect_status 200
-expect_body_contains '"scope":"admin"'
+expect_body_contains '"scope":"tools"'
 newer="$(body_field refresh_token)"
 [ "$(connection_of "$(body_field access_token)")" = "$connection" ] || fail "expected the refresh to keep the connection"
-refresh "$newer" other-scope
-expect_error invalid_scope
 
 echo "  a refresh token used again ends its connection, even an older one"
 refresh "$newer"

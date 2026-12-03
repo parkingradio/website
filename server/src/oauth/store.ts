@@ -3,6 +3,8 @@ import { generateToken, hashToken } from '../core/tokens.js'
 import type { Queryable } from '../db/connection.js'
 import { oauthCodes, oauthConnections, oauthRefreshTokens, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
+import type { Role } from '../team/roles.js'
+import { scopesOf } from './authorization.js'
 
 // The connections of the apps team members allowed to act as them, the codes that make them, and their refresh tokens
 // (see docs/design/server/oauth.md). The store takes codes and tokens as apps send them, and only keeps their hashes
@@ -38,7 +40,8 @@ export type AccessGrant = {
   connectionId: string
   clientId: string
   scopes: string[]
-  user: { id: string; email: string; sessionVersion: number }
+  // With their role as it is now.
+  user: { id: string; email: string; sessionVersion: number; role: Role }
 }
 
 // How often a connection's `lastUsedAt` is updated at most, so that not every request writes it.
@@ -55,9 +58,10 @@ export type OAuthStore = {
   // Marks the code used, and returns true, unless it already was, e.g. by a request at the same time: it's then deleted,
   // along with the connection it made, and this returns false.
   useCode(code: string): Promise<boolean>
-  // Makes the connection of a used code, with its first tokens, and returns its id. Throws NoSuchConnection when the code is
-  // gone, i.e. it was used again.
-  createConnection(code: string, tokens: Tokens): Promise<string>
+  // Makes the connection of a used code, with its first tokens, and with those of the code's scopes that its user can
+  // grant now, which it returns. Throws NoSuchConnection when the code is gone, i.e. it was used again, or when its user
+  // can't grant any of its scopes anymore.
+  createConnection(code: string, tokens: Tokens): Promise<string[]>
   // The refresh token, if it wasn't used yet. One that was ends its connection. Null when there's none.
   findRefreshToken(token: string): Promise<StoredRefreshToken | null>
   // Marks the refresh token used, and returns true, unless it already was: its connection then ends, and this returns
@@ -156,21 +160,26 @@ export function oauthStore(db: Queryable): OAuthStore {
       return db.transaction(async (tx) => {
         // Locked until the connection is made and linked to it, so that using the code again at the same time waits, then
         // ends that connection (see deleteCode), or else deletes the code first, which makes this fail.
+        // Its user's role is read here, rather than when the code was given, in case it changed since (see
+        // endConnectionsBeyond).
         const [used] = await tx
-          .select({ userId: oauthCodes.userId, clientId: oauthCodes.clientId })
+          .select({ userId: oauthCodes.userId, clientId: oauthCodes.clientId, role: users.role })
           .from(oauthCodes)
+          .innerJoin(users, eq(users.id, oauthCodes.userId))
           .where(eq(oauthCodes.codeHash, codeHash))
-          .for('update')
+          .for('update', { of: oauthCodes })
         if (!used) throw new NoSuchConnection()
+        const scopes = tokens.scopes.filter((scope) => (scopesOf(used.role) as string[]).includes(scope))
+        if (scopes.length === 0) throw new NoSuchConnection()
         const [connection] = await tx
           .insert(oauthConnections)
-          .values({ userId: used.userId, clientId: used.clientId, ...hashed(tokens) })
+          .values({ userId: used.userId, clientId: used.clientId, ...hashed(tokens), scopes })
           .returning({ id: oauthConnections.id })
         await tx.update(oauthCodes).set({ connectionId: connection.id }).where(eq(oauthCodes.codeHash, codeHash))
         await tx
           .insert(oauthRefreshTokens)
           .values({ tokenHash: hashToken(tokens.refreshToken), connectionId: connection.id, expiresAt: tokens.refreshTokenExpiresAt })
-        return connection.id
+        return scopes
       })
     },
 
@@ -233,12 +242,12 @@ export function oauthStore(db: Queryable): OAuthStore {
     },
 
     async findAccessToken(token) {
-      type Row = { connection_id: string; client_id: string; scopes: string[]; user_id: string; email: string; session_version: number }
+      type Row = { connection_id: string; client_id: string; scopes: string[]; user_id: string; email: string; session_version: number; role: Role }
       const { rows } = await db.execute<Row>(sql`
         with found as (
           select ${oauthConnections.id} as connection_id, ${oauthConnections.clientId} as client_id,
                  ${oauthConnections.scopes} as scopes, ${users.id} as user_id, ${users.email} as email,
-                 ${users.sessionVersion} as session_version
+                 ${users.sessionVersion} as session_version, ${users.role} as role
           from ${oauthConnections} join ${users} on ${users.id} = ${oauthConnections.userId}
           where ${oauthConnections.accessTokenHash} = ${hashToken(token)}
             and ${oauthConnections.accessTokenExpiresAt} > now() and ${oauthConnections.expiresAt} > now()),
@@ -253,7 +262,7 @@ export function oauthStore(db: Queryable): OAuthStore {
         connectionId: row.connection_id,
         clientId: row.client_id,
         scopes: row.scopes,
-        user: { id: row.user_id, email: row.email, sessionVersion: row.session_version },
+        user: { id: row.user_id, email: row.email, sessionVersion: row.session_version, role: row.role },
       }
     },
 

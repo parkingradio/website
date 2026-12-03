@@ -71,14 +71,16 @@ export function tokenModel(store: OAuthStore): TokenModel {
       return store.useRefreshToken(token.refreshToken)
     },
 
-    // Makes the connection of an exchanged code, or gives a connection new tokens. Either one fails as an invalid grant
-    // when its connection is gone, e.g. because its code or refresh token was used again at the same time, rather than
-    // answering with tokens that would never work.
+    // Makes the connection of an exchanged code, with the code's scopes that its user can still grant, or gives a
+    // connection new tokens. Either one fails as an invalid grant when its connection is gone, e.g. because its code or
+    // refresh token was used again at the same time, or its user can't grant any of the code's scopes anymore, rather
+    // than answering with tokens that would never work.
     async saveToken(token, client, user) {
-      const { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, scope } = token as LibraryTokens
+      const { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt } = token as LibraryTokens
+      let { scope } = token as LibraryTokens
       const tokens = { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, scopes: scope }
       try {
-        if (token.authorizationCode) await store.createConnection(token.authorizationCode, tokens)
+        if (token.authorizationCode) scope = await store.createConnection(token.authorizationCode, tokens)
         else await store.refreshConnection(user.connectionId, tokens)
       } catch (error) {
         if (error instanceof NoSuchConnection) throw new InvalidGrantError('Invalid grant: the connection ended')

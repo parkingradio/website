@@ -62,10 +62,10 @@ export const FEED_KIND_LABELS: Record<Schema<'CalendarFeedKind'>, string> = { un
 export const THING_KIND_LABELS: Record<'session' | 'unavailability', string> = { session: 'session', unavailability: 'indisponible' }
 
 // What an app that's allowed a scope can do, as the page where team members allow it says it, in plain words (see
-// docs/design/server/oauth.md): a sentence, then what's left out of it, listed under it. For `admin`, that's what the MCP
+// docs/design/server/oauth.md): a sentence, then what's left out of it, listed under it. For `tools`, that's what the MCP
 // server's tools leave out, in the same order (see "Tools" in docs/design/server/mcp.md).
 export const SCOPE_DESCRIPTIONS: Record<string, { text: string; except: string[] }> = {
-  admin: {
+  tools: {
     text: 'Il pourra faire tout ce que vous faites dans les pages admin, sauf\u00a0:',
     except: [
       "gérer l'équipe et les applications connectées",

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { ApiError, ById, Ok, Timestamp, Total, zodRoutes } from '../api/schemas.js'
 import { checkAuthorization, redirectTo, scopesOf } from './authorization.js'
@@ -65,8 +65,8 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
 
   // Checks the request the page was opened with, and logs the `client_id` of an app that isn't one of the clients, so
   // that a new app, or a change of Claude's, doesn't go unnoticed.
-  function check(params: AuthorizationParams, log: FastifyInstance['log']): CheckedAuthorization {
-    const checked = checkAuthorization(params, { issuer, userScopes: scopesOf() })
+  function check(params: AuthorizationParams, { log, user }: FastifyRequest): CheckedAuthorization {
+    const checked = checkAuthorization(params, { issuer, userScopes: scopesOf(user!.role) })
     if (!checked.ok && 'unknownClient' in checked && checked.unknownClient) {
       log.warn({ clientId: String(params.client_id).slice(0, LOGGED_CLIENT_ID_LENGTH) }, "An app that the server doesn't know asked to connect")
     }
@@ -97,7 +97,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
       },
     },
     async (request, reply) => {
-      const checked = check(request.query, request.log)
+      const checked = check(request.query, request)
       if (!checked.ok) return reply.status(400).send(failure(checked))
       return { ok: true as const, client: checked.client.name, scopes: checked.scopes }
     },
@@ -116,7 +116,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     },
     async (request, reply) => {
       const { allow, ...params } = request.body
-      const checked = check(params, request.log)
+      const checked = check(params, request)
       if (!checked.ok) return reply.status(400).send(failure(checked))
       const { client, redirectUri, codeChallenge, scopes, state } = checked
       if (!allow) {

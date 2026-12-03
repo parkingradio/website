@@ -22,7 +22,7 @@ function request(changes: AuthorizationParams = {}): AuthorizationParams {
 }
 
 function check(changes: AuthorizationParams = {}) {
-  return checkAuthorization(request(changes), { issuer: ISSUER, userScopes: ['admin'] })
+  return checkAuthorization(request(changes), { issuer: ISSUER, userScopes: ['tools'] })
 }
 
 // The error the browser is sent back to the app with, and the rest of the redirect's query.
@@ -36,12 +36,14 @@ function redirected(changes: AuthorizationParams) {
 
 describe('checkAuthorization', () => {
   it("takes a valid request, with all of the user's scopes by default", () => {
-    expect(check()).toMatchObject({ ok: true, redirectUri: CALLBACK, codeChallenge: CHALLENGE, scopes: ['admin'], state: 'the-state' })
+    expect(check()).toMatchObject({ ok: true, redirectUri: CALLBACK, codeChallenge: CHALLENGE, scopes: ['tools'], state: 'the-state' })
   })
 
   it("ignores the scopes it doesn't know, and takes those it does", () => {
-    expect(check({ scope: 'offline_access' })).toMatchObject({ ok: true, scopes: ['admin'] })
-    expect(check({ scope: 'admin offline_access admin' })).toMatchObject({ ok: true, scopes: ['admin'] })
+    expect(check({ scope: 'offline_access' })).toMatchObject({ ok: true, scopes: ['tools'] })
+    expect(check({ scope: 'tools offline_access tools' })).toMatchObject({ ok: true, scopes: ['tools'] })
+    // E.g. the scope `tools` was named before.
+    expect(check({ scope: 'admin' })).toMatchObject({ ok: true, scopes: ['tools'] })
   })
 
   it('shows errors about client_id or redirect_uri on the page, without sending the browser back to the app', () => {
@@ -86,9 +88,15 @@ describe('checkAuthorization', () => {
     expect(check({ state: undefined })).toMatchObject({ ok: true, state: undefined })
   })
 
-  it("refuses a scope the user doesn't have", () => {
-    const checked = checkAuthorization(request({ scope: 'admin' }), { issuer: ISSUER, userScopes: [] })
-    expect(checked.ok || !('redirect' in checked) ? null : new URL(checked.redirect).searchParams.get('error')).toBe('invalid_scope')
+  it("refuses a scope the user can't grant, and asking for none when they can't grant any", () => {
+    const refused = (scope: string | undefined) => {
+      const checked = checkAuthorization(request({ scope }), { issuer: ISSUER, userScopes: [] })
+      return checked.ok || !('redirect' in checked) ? null : Object.fromEntries(new URL(checked.redirect).searchParams)
+    }
+    expect(refused('tools')).toMatchObject({ error: 'invalid_scope', error_description: "The app asks for a scope the user can't grant" })
+    for (const scope of [undefined, 'admin']) {
+      expect(refused(scope)).toMatchObject({ error: 'invalid_scope', error_description: "The user can't grant any scope" })
+    }
   })
 
   it("takes Claude Code's redirect URI on any port", () => {

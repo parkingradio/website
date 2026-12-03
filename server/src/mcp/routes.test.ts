@@ -14,13 +14,21 @@ import type { AccessGrant, OAuthStore } from '../oauth/store.js'
 import { DOCUMENTS, INSTRUCTIONS, instructions, rules } from './documentation.js'
 import { mcpRoutes } from './routes.js'
 import { collectToolRoutes, readFirst } from './tools.js'
+import type { Role } from '../team/roles.js'
 
 // The MCP server, with routes of its own as tools, which say how they were called. Those of the API are checked against
 // the design by tools.test.ts, and end to end by integration-tests/023-mcp.sh.
 
 const ISSUER = 'https://parking.radio'
 const USER = TEST_ADMIN
+// The connection's user's role, as the access token's grant and the routes have it.
+const roles: Record<string, Role> = {}
 let grant: AccessGrant | null
+
+function setRole(role: Role) {
+  grant = { ...grant!, user: { ...grant!.user, role } }
+  roles[USER.id] = role
+}
 const store = { findAccessToken: vi.fn<OAuthStore['findAccessToken']>(async () => grant) }
 
 const FEED_LINK = 'https://example.com/private-secret.ics'
@@ -43,7 +51,7 @@ async function buildApp(logs?: string[], environment = 'test') {
   useZodSchemas(app)
   const routes = collectToolRoutes(app)
   await app.register(fastifyCookie)
-  acceptSessions(app)
+  acceptSessions(app, roles)
   await app.register(async (app: FastifyInstance) => {
     const api = zodRoutes(app)
     await app.register(multipart)
@@ -79,6 +87,17 @@ async function buildApp(logs?: string[], environment = 'test') {
         if (request.body.size > 10) return reply.status(409).send({ ok: false, error: 'Too big', other: 'it' })
         return { ok: true as const, size: request.body.size }
       },
+    )
+    // Routes for some roles only, whose tools only those roles get.
+    api.delete(
+      '/api/admin/things/:id',
+      { config: { access: 'staff', tool: { title: 'Supprimer une chose' } }, schema: { operationId: 'delete_thing', summary: 'Deletes a thing', params: ById } },
+      async () => ({ ok: true }),
+    )
+    api.get(
+      '/api/admin/secret',
+      { config: { access: 'admin', tool: { title: 'Voir le secret' } }, schema: { operationId: 'get_secret', summary: 'The secret' } },
+      async () => ({ ok: true }),
     )
     // Like an artist, whose emails and phone numbers tools don't give, added as multipart/form-data, and changed as JSON.
     api.get(
@@ -228,7 +247,8 @@ async function call(app: App, name: string, args: object = {}) {
 describe('the MCP server', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
-    grant = { connectionId: 'connection-id', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', scopes: ['admin'], user: USER }
+    grant = { connectionId: 'connection-id', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', scopes: ['tools'], user: { ...USER, role: 'admin' } }
+    roles[USER.id] = 'admin'
     saved = { name: 'Aurore', email: 'aurore@example.com', phone: '555 0100' }
   })
 
@@ -242,7 +262,7 @@ describe('the MCP server', () => {
       const app = await buildApp()
       const response = await app.inject({ method: 'POST', url: '/mcp', headers: { ...HEADERS, authorization: '' }, payload: '{}' })
       expect(response.statusCode).toBe(401)
-      expect(response.headers['www-authenticate']).toBe(`Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="admin"`)
+      expect(response.headers['www-authenticate']).toBe(`Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="tools"`)
       expect(response.json()).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'An access token is required' } })
     })
 
@@ -266,8 +286,38 @@ describe('the MCP server', () => {
       const app = await buildApp()
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_thing', arguments: { id: 'x' } } })
       expect(response.statusCode).toBe(403)
-      expect(response.headers['www-authenticate']).toMatch(/^Bearer error="insufficient_scope", .*scope="admin"/)
+      expect(response.headers['www-authenticate']).toMatch(/^Bearer error="insufficient_scope", .*scope="tools"/)
       expect(response.headers['www-authenticate']).toContain(`resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp"`)
+    })
+  })
+
+  describe('roles', () => {
+    const list = async (app: App) => ((await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json().result.tools as { name: string }[]).map(({ name }) => name)
+
+    it("only lists the tools of the routes for the user's role, as it is at each request, and the public ones", async () => {
+      const app = await buildApp()
+      expect(await list(app)).toEqual(expect.arrayContaining(['delete_thing', 'get_secret', 'get_thing', 'list_events', 'read_documentation']))
+      setRole('staff')
+      const staff = await list(app)
+      expect(staff).toEqual(expect.arrayContaining(['delete_thing', 'get_thing', 'list_events', 'read_documentation']))
+      expect(staff).not.toContain('get_secret')
+      expect((await call(app, 'delete_thing', { id: 'x' })).body).toEqual({ ok: true })
+    })
+
+    it("fails to call a tool that isn't listed, e.g. one the app listed before the user's role changed, as one that doesn't exist", async () => {
+      const app = await buildApp()
+      setRole('staff')
+      const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_secret', arguments: {} } })
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Tool get_secret not found' } })
+    })
+
+    it("lists no tool for a user whose role can't grant their scope, e.g. a connection that a role change hasn't ended yet", async () => {
+      const app = await buildApp()
+      setRole('resident')
+      expect(await list(app)).toEqual([])
+      const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_documentation', arguments: { area: 'team' } } })
+      expect(response.json().error).toEqual({ code: -32602, message: 'Tool read_documentation not found' })
     })
   })
 
@@ -434,7 +484,7 @@ describe('the MCP server', () => {
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = response.json().result.tools as { name: string; title: string; description: string; annotations: object; inputSchema: object }[]
       expect(tools.map(({ name }) => name)).toEqual([
-        ...['get_thing', 'update_thing', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'get_calendar_feed', 'list_artists', 'get_calendar'],
+        ...['get_thing', 'update_thing', 'delete_thing', 'get_secret', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'get_calendar_feed', 'list_artists', 'get_calendar'],
         'list_events',
         'read_documentation',
       ])

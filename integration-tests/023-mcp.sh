@@ -31,7 +31,7 @@ echo "  without an access token, the MCP server says where to get one"
 access=""
 mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 expect_status 401
-expect_header WWW-Authenticate "Bearer resource_metadata=\"${ISSUER}/.well-known/oauth-protected-resource/mcp\", scope=\"admin\""
+expect_header WWW-Authenticate "Bearer resource_metadata=\"${ISSUER}/.well-known/oauth-protected-resource/mcp\", scope=\"tools\""
 
 exchange "$(authorize)"
 expect_status 200

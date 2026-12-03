@@ -25,14 +25,14 @@ function code(changes: Partial<NewCode> = {}): NewCode {
     clientId: CLAUDE,
     redirectUri: CALLBACK,
     codeChallenge: CHALLENGE,
-    scopes: ['admin'],
+    scopes: ['tools'],
     expiresAt: new Date(Date.now() + 60_000),
     ...changes,
   }
 }
 
 function refreshToken(changes: Partial<StoredRefreshToken> = {}): StoredRefreshToken {
-  return { connectionId: 'connection-id', userId: 'admin-id', clientId: CLAUDE, scopes: ['admin'], expiresAt: new Date(Date.now() + DAY_MS), ...changes }
+  return { connectionId: 'connection-id', userId: 'admin-id', clientId: CLAUDE, scopes: ['tools'], expiresAt: new Date(Date.now() + DAY_MS), ...changes }
 }
 
 const store = {
@@ -72,7 +72,7 @@ describe('OAuth app routes', () => {
     vi.resetAllMocks()
     store.findCode.mockResolvedValue(code())
     store.useCode.mockResolvedValue(true)
-    store.createConnection.mockResolvedValue('connection-id')
+    store.createConnection.mockResolvedValue(['tools'])
     store.findRefreshToken.mockResolvedValue(refreshToken())
     store.useRefreshToken.mockResolvedValue(true)
     store.refreshConnection.mockResolvedValue()
@@ -88,7 +88,7 @@ describe('OAuth app routes', () => {
         authorization_endpoint: `${ISSUER}/autoriser`,
         token_endpoint: `${ISSUER}/api/oauth/token`,
         revocation_endpoint: `${ISSUER}/api/oauth/revoke`,
-        scopes_supported: ['admin'],
+        scopes_supported: ['tools'],
         response_types_supported: ['code'],
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
@@ -104,7 +104,7 @@ describe('OAuth app routes', () => {
       expect((await app.inject({ method: 'GET', url })).json()).toEqual({
         resource: `${ISSUER}/mcp`,
         authorization_servers: [ISSUER],
-        scopes_supported: ['admin'],
+        scopes_supported: ['tools'],
         bearer_methods_supported: ['header'],
       })
     })
@@ -118,14 +118,14 @@ describe('OAuth app routes', () => {
       expect(response.statusCode).toBe(200)
       expect(response.headers['cache-control']).toBe('no-store')
       const body = response.json()
-      expect(body).toEqual({ access_token: expect.any(String), token_type: 'Bearer', expires_in: expect.any(Number), refresh_token: expect.any(String), scope: 'admin' })
+      expect(body).toEqual({ access_token: expect.any(String), token_type: 'Bearer', expires_in: expect.any(Number), refresh_token: expect.any(String), scope: 'tools' })
       // Worked out from when the token expires, so a second less once that's passed.
       expect([3599, 3600]).toContain(body.expires_in)
       expect(store.findCode).toHaveBeenCalledWith('the-code')
       expect(store.useCode).toHaveBeenCalledWith('the-code')
       const [usedCode, tokens] = store.createConnection.mock.calls[0]
       expect(usedCode).toBe('the-code')
-      expect(tokens).toMatchObject({ accessToken: body.access_token, refreshToken: body.refresh_token, scopes: ['admin'] })
+      expect(tokens).toMatchObject({ accessToken: body.access_token, refreshToken: body.refresh_token, scopes: ['tools'] })
       expect(tokens.accessTokenExpiresAt.getTime() - before).toBeGreaterThanOrEqual(HOUR_MS)
       expect(tokens.refreshTokenExpiresAt.getTime() - before).toBeGreaterThanOrEqual(90 * DAY_MS)
       expect(tokens.refreshTokenExpiresAt.getTime() - Date.now()).toBeLessThanOrEqual(90 * DAY_MS)
@@ -193,18 +193,34 @@ describe('OAuth app routes', () => {
 
     it('gives a connection new tokens, keeping some of its scopes from then on when asked', async () => {
       const app = await buildApp()
-      const response = await post(app, '/api/oauth/token', { ...REFRESH, scope: 'admin' })
+      const response = await post(app, '/api/oauth/token', { ...REFRESH, scope: 'tools' })
       expect(response.statusCode).toBe(200)
       const body = response.json()
-      expect(body).toMatchObject({ token_type: 'Bearer', scope: 'admin' })
+      expect(body).toMatchObject({ token_type: 'Bearer', scope: 'tools' })
       expect(store.useRefreshToken).toHaveBeenCalledWith('the-refresh-token')
       expect(store.refreshConnection).toHaveBeenCalledWith('connection-id', {
         accessToken: body.access_token,
         accessTokenExpiresAt: expect.any(Date),
         refreshToken: body.refresh_token,
         refreshTokenExpiresAt: expect.any(Date),
-        scopes: ['admin'],
+        scopes: ['tools'],
       })
+    })
+
+    it("ignores the scopes it doesn't know in a refresh, e.g. those of before they were renamed", async () => {
+      const app = await buildApp()
+      for (const scope of ['admin', 'admin tools offline_access']) {
+        const response = await post(app, '/api/oauth/token', { ...REFRESH, scope })
+        expect(response.statusCode, scope).toBe(200)
+        expect(response.json().scope, scope).toBe('tools')
+      }
+    })
+
+    it('gives the connection of a code only the scopes its user can still grant, as the store says', async () => {
+      const app = await buildApp()
+      store.findCode.mockResolvedValueOnce(code({ scopes: ['tools', 'other'] }))
+      store.createConnection.mockResolvedValueOnce(['tools'])
+      expect((await exchange(app)).json().scope).toBe('tools')
     })
 
     it("refuses a refresh token that's unknown, used, expired, another app's, for a scope its connection doesn't have, or whose connection ended", async () => {
@@ -215,7 +231,7 @@ describe('OAuth app routes', () => {
         [() => store.findRefreshToken.mockResolvedValueOnce(refreshToken({ expiresAt: new Date(Date.now() - 1000) })), {}, 'invalid_grant'],
         [() => store.findRefreshToken.mockResolvedValueOnce(refreshToken({ clientId: 'https://claude.ai/oauth/claude-code-client-metadata' })), {}, 'invalid_grant'],
         [() => store.refreshConnection.mockRejectedValueOnce(new NoSuchConnection()), {}, 'invalid_grant'],
-        [() => {}, { scope: 'offline_access' }, 'invalid_scope'],
+        [() => store.findRefreshToken.mockResolvedValueOnce(refreshToken({ scopes: [] })), { scope: 'tools' }, 'invalid_scope'],
       ]
       for (const [arrange, changes, error] of cases) {
         arrange()
