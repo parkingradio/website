@@ -9,7 +9,7 @@ their menu, saying that logging in is to allow the app (see [Admin](layout.md)).
 The page shows:
 
 - The app asking, by its name, e.g. "Claude", and that it will act as the logged-in team member, by their email.
-- What it will be able to do, in plain words: for the `admin` scope, everything the team member does on the admin pages,
+- What it will be able to do, in plain words: for the `tools` scope, everything the team member does on the admin pages,
   except what the MCP server leaves out, which it lists (see [Tools](../../server/mcp.md#tools)).
 - That the team member should only allow it if they just started connecting it themselves, since anyone can send them a
   link to this page.

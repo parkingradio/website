@@ -5,7 +5,7 @@ They're meant for going back to the old version of something if the new one has 
 
 ## Flags
 
-Every flag is off until a team member turns it on, so that a flag can be deployed without changing anything until then.
+Every flag is off until an admin turns it on, so that a flag can be deployed without changing anything until then.
 Pages read the flags in the `features` field of [`GET /api/config`](README.md#get-apiconfig), and behave as if a flag
 were off when they can't know whether it's on (see [Feature flags](../client/architecture.md#feature-flags)). For that
 reason, "off" always has to be the safe option: the old version, or the one that relies the least on our own server.

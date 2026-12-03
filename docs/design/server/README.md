@@ -67,14 +67,17 @@ moving along the radio's rotation, is done once.
   request still gets a 200, the tool's status too. So the server's messages never include personal data, or values the
   request sent, though they can name things, e.g. a field. Bodies, tokens, and tools' arguments other than the ids in
   their paths are never logged.
-- **Team endpoints.** Endpoints marked "team", which are exactly those under `/api/admin/`, require the session of a
+- **Team endpoints.** The endpoints for the team, which are exactly those under `/api/admin/`, require the session of a
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so
-  callers can take it to mean that there's no session. Their requests other than `GET` that a browser says come from
-  another origin, in `Sec-Fetch-Site` or else `Origin`, fail with 403. The tokens of apps (see [OAuth](oauth.md)) don't
-  work there: they only work at `/mcp`. "Admin" only names the `/api/admin/` and `/admin` paths and what's named after
-  them (e.g. the admin pages, which the whole team uses), the OAuth scope `admin` (see [Scopes](oauth.md#scopes)) and
-  `tools/create-admin`: whoever logs in is a team member.
+  callers can take it to mean that there's no session. Each one is for some of the team's [roles](team.md#roles), which
+  the index of the endpoints says (see [Endpoints](#endpoints)): "team" for every role, "staff" for staff and admins,
+  and "admin" for admins only. With the session of a team member whose role it isn't for, it fails with 403, whatever
+  the request sends: `{"ok": false, "error": "Only staff and admins can do this"}`, or
+  `"Only admins can do this"`. Their requests other than `GET` that a browser says come from another origin, in
+  `Sec-Fetch-Site` or else `Origin`, fail with 403 too. The tokens of apps (see [OAuth](oauth.md)) don't work there:
+  they only work at `/mcp`. Besides the admin role, "admin" names the `/api/admin/` and `/admin` paths and what's named
+  after them, e.g. the admin pages, which the whole team uses, whatever their role.
 - **Totals.** The team endpoints that list a collection, e.g. `GET /api/admin/artists`, give `total` with their list:
   how many items it has. Lists inside something else, e.g. a session's sets, don't have one.
 - **Rate limits.** A few endpoints limit how many requests each client makes. Clients are told apart by their
@@ -165,7 +168,8 @@ the request failing.
 
 ## Endpoints
 
-Endpoints are public, for the team (see [Conventions](#conventions)), for apps, which need a connection's token (see
+Endpoints are public, for the team, with the roles they're for, "team" for every role, "staff" for staff and admins,
+and "admin" for admins only (see [Conventions](#conventions)), for apps, which need a connection's token (see
 [Authorization](mcp.md#authorization)), or need another token: a team member's calendar app needs their token in its
 link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the bookmarklet that publishes a
 session's event on RA needs a token for it (see [The token, in Publishing on RA](ra-publication.md#the-token)).
@@ -178,9 +182,10 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`POST /api/auth/logout`](team.md#post-apiauthlogout) | public | Logging out |
 | [`POST /api/auth/accept-invite`](team.md#post-apiauthaccept-invite) | public | Setting an invited team member's password |
 | [`GET /api/admin/me`](team.md#get-apiadminme) | team | The logged-in team member |
-| [`POST /api/admin/invite`](team.md#post-apiadmininvite) | team | Inviting someone to the team by email |
+| [`POST /api/admin/invite`](team.md#post-apiadmininvite) | admin | Inviting someone to the team by email |
 | [`GET /api/admin/team-members`](team.md#get-apiadminteam-members) | team | Every team member, and whether they accepted their invite |
-| [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | team | Revoking a team member, which leaves the sessions they're assigned to without an assignee |
+| [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | admin | Revoking a team member, which leaves the sessions they're assigned to without an assignee |
+| [`PUT /api/admin/team-members/:id/role`](team.md#put-apiadminteam-membersidrole) | admin | Changing a team member's role, which takes effect right away |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |
 | [`GET /api/admin/oauth/authorization`](oauth.md#get-apiadminoauthauthorization) | team | What allowing an app would grant |
@@ -192,35 +197,35 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`POST /mcp`](mcp.md#the-endpoint) | app | The MCP server, for connected apps |
 | [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
 | [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | public | Where to stream a set of the rotation of sets from |
-| [`GET /api/admin/radio/rotation`](radio.md#get-apiadminradiorotation) | team | The rotation of sets, from the play head, and the sets that are skipped, and why |
-| [`PUT /api/admin/radio/rotation`](radio.md#put-apiadminradiorotation) | team | Changing the rotation of sets, which changes what's on air right away |
-| [`GET /api/admin/radio/rotation/candidates`](radio.md#get-apiadminradiorotationcandidates) | team | The sets that can be added to the rotation of sets |
-| [`GET /api/admin/radio/rotation/candidates/:id`](radio.md#get-apiadminradiorotationcandidatesid) | team | A set that can be added to the rotation of sets, with its track read: its length, and whether it would be skipped |
-| [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials) | team | The SoundCloud app the server reads SoundCloud through |
-| [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials) | team | Entering the credentials of that SoundCloud app |
-| [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck) | team | Whether SoundCloud accepts credentials, without saving them |
-| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | team | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
-| [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | team | Entering the YouTube channel and the key it's read with |
-| [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | team | Whether YouTube accepts a key and finds a channel, without saving them |
-| [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | team | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
+| [`GET /api/admin/radio/rotation`](radio.md#get-apiadminradiorotation) | staff | The rotation of sets, from the play head, and the sets that are skipped, and why |
+| [`PUT /api/admin/radio/rotation`](radio.md#put-apiadminradiorotation) | staff | Changing the rotation of sets, which changes what's on air right away |
+| [`GET /api/admin/radio/rotation/candidates`](radio.md#get-apiadminradiorotationcandidates) | staff | The sets that can be added to the rotation of sets |
+| [`GET /api/admin/radio/rotation/candidates/:id`](radio.md#get-apiadminradiorotationcandidatesid) | staff | A set that can be added to the rotation of sets, with its track read: its length, and whether it would be skipped |
+| [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials) | staff | The SoundCloud app the server reads SoundCloud through |
+| [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials) | admin | Entering the credentials of that SoundCloud app |
+| [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck) | admin | Whether SoundCloud accepts credentials, without saving them |
+| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
+| [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
+| [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
+| [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid) | team | Every artist, or a collective's |
 | [`GET /api/admin/artists/:id`](artists.md#get-apiadminartistsid) | team | An artist |
 | [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto) | team | An artist's photo, as it was sent, or one of its sizes |
 | [`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto) | team | Giving an artist a photo, or replacing their photo |
-| [`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto) | team | Removing an artist's photo |
+| [`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto) | staff | Removing an artist's photo |
 | [`POST /api/admin/artists`](artists.md#post-apiadminartists) | team | Adding an artist, with or without a photo |
 | [`PATCH /api/admin/artists/:id`](artists.md#patch-apiadminartistsid) | team | Changing an artist's profile, only the fields it's sent |
-| [`DELETE /api/admin/artists/:id`](artists.md#delete-apiadminartistsid) | team | Deleting an artist, their photo if no other artist has it, and their applications, which their sets lose, and taking them out of their collectives and their sets |
+| [`DELETE /api/admin/artists/:id`](artists.md#delete-apiadminartistsid) | staff | Deleting an artist, their photo if no other artist has it, and their applications, which their sets lose, and taking them out of their collectives and their sets |
 | [`GET /api/artists/:id`](artists.md#get-apiartistsid) | public | A public artist's profile |
 | [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | public | One of the sizes of a photo that a public artist has |
 | [`GET /api/admin/collectives`](collectives.md#get-apiadmincollectives) | team | Every collective |
 | [`GET /api/admin/collectives/:id`](collectives.md#get-apiadmincollectivesid) | team | A collective |
 | [`GET /api/admin/collectives/:id/photo`](collectives.md#get-apiadmincollectivesidphoto) | team | A collective's photo, as it was sent, or one of its sizes |
 | [`PUT /api/admin/collectives/:id/photo`](collectives.md#put-apiadmincollectivesidphoto) | team | Giving a collective a photo, or replacing its photo |
-| [`DELETE /api/admin/collectives/:id/photo`](collectives.md#delete-apiadmincollectivesidphoto) | team | Removing a collective's photo |
+| [`DELETE /api/admin/collectives/:id/photo`](collectives.md#delete-apiadmincollectivesidphoto) | staff | Removing a collective's photo |
 | [`POST /api/admin/collectives`](collectives.md#post-apiadmincollectives) | team | Adding a collective, with or without a photo, and the members it names |
 | [`PATCH /api/admin/collectives/:id`](collectives.md#patch-apiadmincollectivesid) | team | Changing a collective's profile or members, only the fields it's sent |
-| [`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid) | team | Deleting a collective without takeovers, its photo if no other collective has it, and its applications, but not its members |
+| [`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid) | staff | Deleting a collective without takeovers, its photo if no other collective has it, and its applications, but not its members |
 | [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | public | A public collective's profile, with its members |
 | [`GET /api/collectives/photos/:image/:size`](collectives.md#get-apicollectivesphotosimagesize) | public | One of the sizes of a photo that a public collective has |
 | [`GET /api/admin/applications`](applications.md#get-apiadminapplications) | team | Every application, or an artist's or a collective's: when they're given, only those with one of the statuses and with at least one of their dates in the range of days |
@@ -229,26 +234,26 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`PATCH /api/admin/applications/:id`](applications.md#patch-apiadminapplicationsid) | team | Changing an application, only the fields it's sent |
 | [`PUT /api/admin/applications/:id/decision`](applications.md#put-apiadminapplicationsiddecision) | team | Accepting or rejecting an application |
 | [`PUT /api/admin/applications/:id/notes`](applications.md#put-apiadminapplicationsidnotes) | team | Changing what the team notes about an application, for each other |
-| [`DELETE /api/admin/applications/:id`](applications.md#delete-apiadminapplicationsid) | team | Deleting an application, but not its sets and sessions, which stay without it |
+| [`DELETE /api/admin/applications/:id`](applications.md#delete-apiadminapplicationsid) | staff | Deleting an application, but not its sets and sessions, which stay without it |
 | [`POST /api/applications`](applications.md#post-apiapplications) | public | A new artist or collective applying, with their profile and maybe a photo |
-| [`GET /api/admin/applications/recipients`](applications.md#get-apiadminapplicationsrecipients) | team | Who applications from artists are emailed to |
-| [`PUT /api/admin/applications/recipients`](applications.md#put-apiadminapplicationsrecipients) | team | Choosing who applications from artists are emailed to |
+| [`GET /api/admin/applications/recipients`](applications.md#get-apiadminapplicationsrecipients) | admin | Who applications from artists are emailed to |
+| [`PUT /api/admin/applications/recipients`](applications.md#put-apiadminapplicationsrecipients) | admin | Choosing who applications from artists are emailed to |
 | [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) | team | Every session, or those with a set an artist played, or a collective's takeovers, only those that start in a time range when one is given, with their sets |
 | [`GET /api/admin/sessions/:id`](sessions.md#get-apiadminsessionsid) | team | A session, with its sets |
 | [`GET /api/admin/sessions/:id/flyer`](sessions.md#get-apiadminsessionsidflyer) | team | A session's flyer, as it was sent, or one of its sizes |
 | [`PUT /api/admin/sessions/:id/flyer`](sessions.md#put-apiadminsessionsidflyer) | team | Giving a session a flyer, or replacing its flyer |
-| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | team | Removing a session's flyer |
+| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | staff | Removing a session's flyer |
 | [`POST /api/admin/sessions`](sessions.md#post-apiadminsessions) | team | Adding a session, with or without a flyer, and its sets |
 | [`PATCH /api/admin/sessions/:id`](sessions.md#patch-apiadminsessionsid) | team | Changing a session, only the fields it's sent |
 | [`PUT /api/admin/sessions/:id/status`](sessions.md#put-apiadminsessionsidstatus) | team | Marking a session as planned, done or cancelled, which can mark its sets too |
 | [`PUT /api/admin/sessions/:id/announced`](sessions.md#put-apiadminsessionsidannounced) | team | Announcing a session, or un-announcing it |
-| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | team | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
+| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | staff | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
 | [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | team | Adding a set to a session, which can make it planned again |
 | [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | team | Changing a set, only the fields it's sent |
 | [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | team | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | team | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | team | Moving a set to another session, which can change both sessions' statuses |
-| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | team | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
+| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | staff | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
 | [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
@@ -261,18 +266,18 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts) | team | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | team | Approving a conflict that's expected, with the reason, or changing the reason |
 | [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | team | Un-approving a conflict, which then needs settling again |
-| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | team | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
-| [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds once each read has ended |
-| [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | team | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
-| [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | team | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
-| [`DELETE /api/admin/calendar/feeds/:id`](calendar.md#delete-apiadmincalendarfeedsid) | team | Removing a calendar feed, and forgetting what was read from it |
+| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
+| [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds, without their links, once each read has ended |
+| [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
+| [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
+| [`DELETE /api/admin/calendar/feeds/:id`](calendar.md#delete-apiadmincalendarfeedsid) | admin | Removing a calendar feed, and forgetting what was read from it |
 | [`POST /api/admin/sessions/:id/ra-publication`](ra-publication.md#post-apiadminsessionsidra-publication) | team | A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour |
 | [`GET /api/ra-publication`](ra-publication.md#get-apira-publication) | token | The event that the bookmarklet creates on Resident Advisor for a token's session |
 | [`GET /api/ra-publication/flyer`](ra-publication.md#get-apira-publicationflyer) | token | The flyer of a token's session, as the bookmarklet uploads it to Resident Advisor |
 | [`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event) | token | Setting a token's session's event on Resident Advisor, once the bookmarklet created it, only while it has none |
 | [`GET /api/ra-events`](ra-events.md#get-apira-events) | public | Parking Radio's events, from Resident Advisor: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
-| [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | team | The Discord bot the server reaches the chat through, and its channel |
-| [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | team | Entering the bot's token and the channel, once they pass the check with Discord |
-| [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | team | Whether a bot's token and a channel pass the check with Discord, without saving them |
-| [`GET /api/admin/features`](features.md#get-apiadminfeatures) | team | Every feature flag, and whether it's on |
-| [`PUT /api/admin/features/:id`](features.md#put-apiadminfeaturesid) | team | Turning a feature flag on or off |
+| [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | admin | The Discord bot the server reaches the chat through, and its channel |
+| [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | admin | Entering the bot's token and the channel, once they pass the check with Discord |
+| [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | admin | Whether a bot's token and a channel pass the check with Discord, without saving them |
+| [`GET /api/admin/features`](features.md#get-apiadminfeatures) | admin | Every feature flag, and whether it's on |
+| [`PUT /api/admin/features/:id`](features.md#put-apiadminfeaturesid) | admin | Turning a feature flag on or off |

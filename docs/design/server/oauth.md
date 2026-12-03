@@ -31,11 +31,13 @@ A connection ends, and its tokens stop working right away, even an access token 
 - when its user disconnects it from the admin pages, or the app revokes it,
 - when its user is revoked, or chooses a new password, like their logged-in sessions (see
   [Sessions](team.md#sessions)), but not when they log out,
+- when its user's role changes to one that can't grant one of its scopes (see [Scopes](#scopes)),
 - when its refresh token goes unused for 90 days,
 - when its code or a refresh token that was already used is used again, since someone else may have it. So an app
   that doesn't get the answer to a refresh, e.g. because the network failed, has to be connected again.
 
-A code that wasn't exchanged yet also stops working when its user is revoked, or chooses a new password.
+A code that wasn't exchanged yet also stops working when its user is revoked, or chooses a new password, or when their
+role changes to one that can't grant one of its scopes.
 
 ## Clients
 
@@ -67,12 +69,20 @@ What a connection can do. There's only one scope:
 
 | Scope | |
 |---|---|
-| `admin` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, who has to be a team member |
+| `tools` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, within their role |
 
-A connection gets the scopes the app asks for. By default, when it asks for none that the server knows, it gets all of
-its user's scopes, which may become fewer once there are other scopes. Scopes the server doesn't know are ignored, and
-connections always get a refresh token, without asking for one. Asking for a scope the user doesn't have fails with
-`invalid_scope`. At each request, a connection can only do what its scopes allow and its user can still do.
+Which scopes a user can grant depends on their role (see [Roles](team.md#roles)): admins and staff can grant `tools`,
+and residents can't grant any scope for now.
+
+A connection gets the scopes the app asks for. When it asks for none that the server knows, it gets every scope its user
+can grant, which may become fewer once there are other scopes. Scopes the server doesn't know are ignored, wherever an
+app sends them, and connections always get a refresh token, without asking for one. Asking for a scope the user can't
+grant fails with `invalid_scope`, and so does asking for none when the user can't grant any. Exchanging a code only
+gives the connection the scopes its user can still grant then, and fails when that's none.
+
+At each request, a connection can only do what its scopes allow and its user's role allows then. When a user's role
+changes to one that can't grant one of the scopes of a connection of theirs, the connection ends, along with the codes
+they were given that weren't exchanged yet with such a scope (see [Connections](#connections)).
 
 ## Authorizing an app
 
@@ -107,7 +117,7 @@ to the app:
 | `access_denied` | The user refused |
 | `unsupported_response_type` | `response_type` isn't `code` |
 | `invalid_request` | `code_challenge` is missing, `code_challenge_method` isn't `S256`, or a parameter is there more than once |
-| `invalid_scope` | The app asks for a scope the user doesn't have |
+| `invalid_scope` | The app asks for a scope the user can't grant, or asks for none, and the user can't grant any (see [Scopes](#scopes)) |
 | `invalid_target` | `resource` isn't the MCP server |
 
 Once it's done connecting, whether it worked or not, an app can send the browser to the site's page that ends connecting
@@ -123,7 +133,7 @@ The MCP server's metadata ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)), 
 |---|---|
 | `resource` | `<site>/mcp` |
 | `authorization_servers` | `["<site>"]` |
-| `scopes_supported` | `["admin"]` |
+| `scopes_supported` | `["tools"]` |
 | `bearer_methods_supported` | `["header"]` |
 
 ## `GET /.well-known/oauth-authorization-server`
@@ -136,7 +146,7 @@ The authorization server's metadata ([RFC 8414](https://www.rfc-editor.org/rfc/r
 | `authorization_endpoint` | `<site>/autoriser` |
 | `token_endpoint` | `<site>/api/oauth/token` |
 | `revocation_endpoint` | `<site>/api/oauth/revoke` |
-| `scopes_supported` | `["admin"]` |
+| `scopes_supported` | `["tools"]` |
 | `response_types_supported` | `["code"]` |
 | `grant_types_supported` | `["authorization_code", "refresh_token"]` |
 | `code_challenge_methods_supported` | `["S256"]` |
@@ -200,7 +210,7 @@ With `grant_type` set to `refresh_token`, it gets the connection new tokens:
 | `refresh_token` | The connection's latest |
 | `client_id` | The connection's app |
 | `resource` | Optional. Like in the authorization |
-| `scope` | Optional. Some of the connection's scopes, which it keeps from then on, rather than the others |
+| `scope` | Optional. Some of the connection's scopes, which it keeps from then on, rather than the others. Scopes the server doesn't know are ignored |
 
 Either way, the response, which is never cached (`Cache-Control: no-store`), is:
 
@@ -217,8 +227,8 @@ Either way, the response, which is never cached (`Cache-Control: no-store`), is:
 | `invalid_request` | A field is missing, or isn't valid, `redirect_uri` isn't the one the code was given for, or the request isn't a form |
 | `unsupported_grant_type` | `grant_type` is neither of the above |
 | `invalid_client` | `client_id` isn't one of the [clients](#clients) |
-| `invalid_grant` | The code or the refresh token is unknown, expired, already used (see [Connections](#connections)) or another app's, the verifier is missing or doesn't match, or the connection ended |
-| `invalid_scope` | `scope` has a scope the connection doesn't have |
+| `invalid_grant` | The code or the refresh token is unknown, expired, already used (see [Connections](#connections)) or another app's, the verifier is missing or doesn't match, the connection ended, or the code's user can't grant any of its scopes anymore (see [Scopes](#scopes)) |
+| `invalid_scope` | `scope` has a scope that the server knows, but the connection doesn't have |
 | `invalid_target` | `resource` isn't the MCP server |
 
 ## `POST /api/oauth/revoke`

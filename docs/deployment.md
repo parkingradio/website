@@ -194,8 +194,8 @@ be swapped in by hand.
 
 ## Creating admins
 
-A new deployment has no one on its team. Once it's deployed, create the first team member with `tools/create-admin`,
-which prints a link where they choose their password:
+A new deployment has no one on its team. Once it's deployed, create the first admin with `tools/create-admin`, which
+prints a link where they choose their password:
 
 ```sh
 export AWS_PROFILE=your-aws-profile
@@ -204,7 +204,8 @@ tools/create-admin you@example.com --environment test
 
 They can then invite the others from the admin pages. The link lasts 24 hours and can be used once. Nothing is
 emailed, so this works before email is set up. This also regains access to the admin pages after being locked out (e.g.
-forgetting your password).
+forgetting your password): for someone already on the team, the link resets their password, and their role stays as it
+is.
 
 ## Tearing down a deployment
 
