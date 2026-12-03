@@ -86,6 +86,14 @@ export async function endConnections(db: Queryable, userId: string) {
   await db.delete(oauthConnections).where(eq(oauthConnections.userId, userId))
 }
 
+// Ends the user's connections, and the codes they were given, that have a scope that `role` can't grant, in the
+// transaction where their role changes to it.
+export async function endConnectionsBeyond(db: Queryable, userId: string, role: Role) {
+  const grantable = sql`array[${sql.join(scopesOf(role).map((scope) => sql`${scope}`), sql`, `)}]::text[]`
+  await db.delete(oauthCodes).where(and(eq(oauthCodes.userId, userId), sql`not (${oauthCodes.scopes} <@ ${grantable})`))
+  await db.delete(oauthConnections).where(and(eq(oauthConnections.userId, userId), sql`not (${oauthConnections.scopes} <@ ${grantable})`))
+}
+
 // Deletes the code with this hash, along with the connection it made, if it made one. Deleting the code waits for an
 // exchange that's making its connection (see createConnection), and only a statement that starts after that sees the
 // connection, so the connection is deleted by a statement of its own.

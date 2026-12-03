@@ -98,7 +98,7 @@ describe('assignees', () => {
     await request('PATCH', `/api/admin/sessions/${mine}`, { name: 'SOIRÉE' })
     const [before] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
 
-    expect(await teamStore(database.db).delete(louis)).toEqual({ email: 'louis@example.com' })
+    expect(await teamStore(database.db).delete(louis, camille)).toEqual({ email: 'louis@example.com' })
     const [after] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
     expect(after).toEqual({ ...before, assigneeId: null })
     expect((await request('GET', `/api/admin/sessions/${theirs}`)).json().session.assignee).toEqual({ id: camille, email: 'camille@example.com' })
@@ -107,9 +107,10 @@ describe('assignees', () => {
   it('are refused, or taken from the session, when they are revoked while it is given them, but never fail otherwise', async () => {
     const admins = teamStore(database.db)
     const id = (await createSession()).json().session.id
+    const revoker = await addAdmin('revoker@example.com')
     for (let i = 0; i < 20; i++) {
       const admin = await addAdmin(`admin-${i}@example.com`)
-      const [assigned] = await Promise.all([request('PATCH', `/api/admin/sessions/${id}`, { assignee: admin }), admins.delete(admin)])
+      const [assigned] = await Promise.all([request('PATCH', `/api/admin/sessions/${id}`, { assignee: admin }), admins.delete(admin, revoker)])
       if (assigned.statusCode === 400) expect(assigned.json()).toEqual({ ok: false, error: 'No such team member' })
       else expect(assigned.statusCode, assigned.body).toBe(200)
       expect((await request('GET', `/api/admin/sessions/${id}`)).json().session.assignee).toBeNull()

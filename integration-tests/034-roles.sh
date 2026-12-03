@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+#
+# The team's roles, end to end against a real database: admins change others' roles, which take effect right away for
+# their logged-in sessions, and end their connections that hold a scope the new role can't grant, and each endpoint
+# refuses the roles it isn't for. The unit tests check every endpoint, for every role, against stand-ins for the stores.
+
+source "$(dirname "$0")/lib.sh"
+
+readonly IP=198.51.100.37
+readonly STAFF_EMAIL="staff@roles.integration.test"
+readonly RESIDENT_EMAIL="resident@roles.integration.test"
+
+# member_id <email> -- the id of the team member with this email, as GET /api/admin/team-members lists them.
+member_id() {
+    json GET "${BASE_URL}/api/admin/team-members"
+    expect_status 200
+    printf '%s' "$BODY" | grep -o "{[^{}]*\"email\":\"$1\"[^{}]*}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+}
+
+# change_role <id> <role> -- change a team member's role, as the team member of `cookie`.
+change_role() {
+    json PUT "${BASE_URL}/api/admin/team-members/$1/role" "{\"role\":\"$2\"}"
+}
+
+# expect_refused <message> -- expect the last request to have been refused for the team member's role.
+expect_refused() {
+    expect_status 403
+    expect_body_contains "{\"ok\":false,\"error\":\"$1\"}"
+}
+
+# refresh <refresh token> -- get new tokens with a refresh token.
+refresh() {
+    request --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$1" --data-urlencode "client_id=${CLAUDE}" "$TOKEN_ENDPOINT"
+}
+
+# new_session -- add a session, as the team member of `cookie`, and print its id.
+new_session() {
+    request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignee":null}' "${BASE_URL}/api/admin/sessions"
+    expect_status 200
+    printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p'
+}
+
+readonly ADMIN_COOKIE="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
+cookie="$ADMIN_COOKIE"
+admin_id="$(member_id "$ADMIN_EMAIL")"
+
+echo "  team members created with create-admin are admins"
+new_admin "$STAFF_EMAIL" staff-password
+new_admin "$RESIDENT_EMAIL" resident-password
+json GET "${BASE_URL}/api/admin/team-members"
+expect_body_contains "\"email\":\"${STAFF_EMAIL}\",\"role\":\"admin\""
+staff_id="$(member_id "$STAFF_EMAIL")"
+resident_id="$(member_id "$RESIDENT_EMAIL")"
+staff_cookie="$(session_of "$STAFF_EMAIL" staff-password)"
+resident_cookie="$(session_of "$RESIDENT_EMAIL" resident-password)"
+
+echo "  each of them connects Claude, while they're admins"
+cookie="$staff_cookie"
+exchange "$(authorize)"
+expect_status 200
+staff_refresh="$(body_field refresh_token)"
+cookie="$resident_cookie"
+exchange "$(authorize)"
+expect_status 200
+resident_access="$(body_field access_token)"
+resident_refresh="$(body_field refresh_token)"
+resident_connection="$(connection_of "$resident_access")"
+
+echo "  admins change others' roles, which says so, but not their own, nor to a role that isn't one"
+cookie="$ADMIN_COOKIE"
+change_role "$staff_id" staff
+expect_status 200
+expect_body_contains "\"teamMember\":{\"id\":\"${staff_id}\",\"email\":\"${STAFF_EMAIL}\",\"role\":\"staff\""
+change_role "$resident_id" resident
+expect_status 200
+change_role "$admin_id" staff
+expect_status 409
+expect_body_contains '{"ok":false,"error":"You can'"'"'t change your own role"}'
+change_role "$staff_id" owner
+expect_status 400
+change_role 00000000-0000-0000-0000-000000000000 staff
+expect_status 404
+
+echo "  which takes effect right away, for the logged-in sessions they already had"
+cookie="$resident_cookie"
+json GET "${BASE_URL}/api/admin/me"
+expect_status 200
+expect_body_contains '"role":"resident"'
+session="$(new_session)"
+json DELETE "${BASE_URL}/api/admin/sessions/${session}"
+expect_refused 'Only staff and admins can do this'
+json GET "${BASE_URL}/api/admin/radio/credentials"
+expect_refused 'Only staff and admins can do this'
+json GET "${BASE_URL}/api/admin/features"
+expect_refused 'Only admins can do this'
+change_role "$staff_id" resident
+expect_refused 'Only admins can do this'
+json GET "${BASE_URL}/api/admin/team-members"
+expect_status 200
+
+echo "  staff do everything but manage the team and the configuration"
+cookie="$staff_cookie"
+json GET "${BASE_URL}/api/admin/radio/credentials"
+expect_status 200
+json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":true}'
+expect_refused 'Only admins can do this'
+json DELETE "${BASE_URL}/api/admin/team-members/${resident_id}"
+expect_refused 'Only admins can do this'
+json DELETE "${BASE_URL}/api/admin/sessions/${session}"
+expect_status 200
+
+echo "  a role that can't grant the scope of a connection ends it, while one that can keeps it"
+refresh "$staff_refresh"
+expect_status 200
+expect_body_contains '"scope":"tools"'
+[ "$(sql "select count(*) from oauth_connections where id = '${resident_connection}'")" = 0 ] || fail "expected the resident's connection to have ended"
+refresh "$resident_refresh"
+expect_status 400
+expect_body_contains '"error":"invalid_grant"'
+request --header "Authorization: Bearer ${resident_access}" --header 'Accept: application/json, text/event-stream' \
+    --header 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "${BASE_URL}/mcp"
+expect_status 401
+
+echo "  residents can't allow an app, since they can't grant any scope"
+cookie="$resident_cookie"
+json GET "${AUTHORIZATION}?response_type=code&client_id=${CLAUDE}&redirect_uri=${CALLBACK}&code_challenge=${CHALLENGE}&code_challenge_method=S256"
+expect_status 400
+expect_body_contains 'error=invalid_scope'
+
+echo "  a role given back takes effect right away too"
+cookie="$ADMIN_COOKIE"
+change_role "$resident_id" admin
+expect_status 200
+cookie="$resident_cookie"
+json GET "${BASE_URL}/api/admin/features"
+expect_status 200
+
+echo "  invites take a role"
+cookie="$ADMIN_COOKIE"
+json POST "${BASE_URL}/api/admin/invite" '{"email":"invited@roles.integration.test"}'
+expect_status 400

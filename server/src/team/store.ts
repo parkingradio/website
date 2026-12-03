@@ -1,10 +1,12 @@
 import { eq, lt, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Queryable } from '../db/connection.js'
 import { invites, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 import { generateToken } from '../core/tokens.js'
 import { lockSessions } from '../sessions/store.js'
+import { endConnectionsBeyond } from '../oauth/store.js'
 import type { Role } from './roles.js'
 
 // The team, and the invites that let team members choose their password. Team members are invited from the admin pages,
@@ -41,8 +43,13 @@ export type TeamStore = {
   // (see createAdmin).
   invite(email: string, options: { active: 'refuse' | 'reinvite'; invitedBy: string | null; role: Role }): Promise<InviteOutcome>
   // Deletes a team member, with their invites, and takes them from the sessions they're assigned to, and returns their
-  // email. Null if there's no such team member.
-  delete(id: string): Promise<{ email: string } | null>
+  // email, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Null if there's
+  // no such team member.
+  delete(id: string, by: string): Promise<{ email: string } | 'forbidden' | null>
+  // Gives a team member `role`, and ends their connections, and the codes they were given, that have a scope it can't
+  // grant, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Returns the
+  // team member as they are then, or null if there's no such team member.
+  changeRole(id: string, role: Role, by: string): Promise<StoredTeamMember | 'forbidden' | null>
   // The version of the team member's sessions (see `sessionVersion` in db/schema.ts), and their role, as they are now, or
   // null if there's no such team member, e.g. once they were revoked. What requireAuth checks sessions against.
   sessionVersionAndRole(id: string): Promise<{ sessionVersion: number; role: Role } | null>
@@ -69,24 +76,38 @@ export function teamStore(db: Queryable): TeamStore {
     return row ?? null
   }
 
+  // The team members of `where`, or all of them, by email whatever its case.
+  function members(tx: Queryable, where?: SQL) {
+    // Team members only have more than one invite if two were sent at once, in which case the latest is the one that
+    // counts.
+    return tx
+      .select({
+        id: users.id,
+        email: users.email,
+        role: users.role,
+        active: sql<boolean>`${users.passwordHash} is not null`,
+        inviteExpiresAt: sql<Date | null>`max(${invites.expiresAt})`.mapWith(invites.expiresAt),
+        invitedBy: users.invitedBy,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .leftJoin(invites, eq(invites.userId, users.id))
+      .where(where)
+      .groupBy(users.id)
+      .orderBy(sql`lower(${users.email})`)
+  }
+
+  // Whether the team member `id` is still an admin, in a transaction that holds the sessions' lock, which role changes
+  // and revoking take, so that it stays so until it ends: two admins who demote or revoke each other at the same time
+  // can't leave the team without one (see "Roles" in docs/design/server/team.md).
+  async function stillAdmin(tx: Queryable, id: string) {
+    const [row] = await tx.select({ role: users.role }).from(users).where(eq(users.id, id))
+    return row?.role === 'admin'
+  }
+
   return {
     async list() {
-      // Team members only have more than one invite if two were sent at once, in which case the latest is the one that
-      // counts.
-      return db
-        .select({
-          id: users.id,
-          email: users.email,
-          role: users.role,
-          active: sql<boolean>`${users.passwordHash} is not null`,
-          inviteExpiresAt: sql<Date | null>`max(${invites.expiresAt})`.mapWith(invites.expiresAt),
-          invitedBy: users.invitedBy,
-          createdAt: users.createdAt,
-        })
-        .from(users)
-        .leftJoin(invites, eq(invites.userId, users.id))
-        .groupBy(users.id)
-        .orderBy(sql`lower(${users.email})`)
+      return members(db)
     },
 
     async invite(email, { active, invitedBy, role }) {
@@ -112,13 +133,27 @@ export function teamStore(db: Queryable): TeamStore {
       })
     },
 
-    async delete(id) {
-      if (!isUuid(id)) return null
-      // Under the sessions' lock, since it takes them from the sessions they're assigned to (see `lockSessions`).
+    async delete(id, by) {
+      // Under the sessions' lock, since it takes them from the sessions they're assigned to (see `lockSessions`), which
+      // role changes take too (see `stillAdmin`).
       return db.transaction(async (tx) => {
         await lockSessions(tx)
+        if (!(await stillAdmin(tx, by))) return 'forbidden' as const
+        if (!isUuid(id)) return null
         const [row] = await tx.delete(users).where(eq(users.id, id)).returning({ email: users.email })
         return row ?? null
+      })
+    },
+
+    async changeRole(id, role, by) {
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        if (!(await stillAdmin(tx, by))) return 'forbidden' as const
+        if (!isUuid(id)) return null
+        const changed = await tx.update(users).set({ role }).where(eq(users.id, id)).returning({ id: users.id })
+        if (changed.length === 0) return null
+        await endConnectionsBeyond(tx, id, role)
+        return (await members(tx, eq(users.id, id)))[0]
       })
     },
 

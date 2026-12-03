@@ -36,7 +36,7 @@ expect_body_contains "\"email\":\"${ADMIN_EMAIL}\""
 
 echo "  inviting from the admin pages needs the server to send emails, which it isn't set up for here"
 request --header "Cookie: ${cookie}" --header 'Content-Type: application/json' \
-    --data '{"email":"new-admin@integration.test"}' "${BASE_URL}/api/admin/invite"
+    --data '{"email":"new-admin@integration.test","role":"admin"}' "${BASE_URL}/api/admin/invite"
 expect_status 500
 
 echo "  requests to team endpoints without a session are refused"

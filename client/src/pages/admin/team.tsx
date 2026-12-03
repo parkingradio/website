@@ -37,7 +37,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
 
   const reinvite = () =>
     act(
-      () => api.POST('/api/admin/invite', { body: { email: teamMember.email } }),
+      () => api.POST('/api/admin/invite', { body: { email: teamMember.email, role: teamMember.role } }),
       "L'invitation n'a pas pu être renvoyée",
       'success',
     )
@@ -128,7 +128,8 @@ export function Team() {
       return
     }
     setStatus({ kind: 'sending' })
-    const result = await api.POST('/api/admin/invite', { body: { email: address } })
+    // As an admin, the only role the page invites with for now (see docs/design/client/admin/equipe.md).
+    const result = await api.POST('/api/admin/invite', { body: { email: address, role: 'admin' } })
     if (result.ok) {
       setStatus({ kind: 'success' })
       setEmail('')

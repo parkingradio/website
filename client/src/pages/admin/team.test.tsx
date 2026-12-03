@@ -21,7 +21,7 @@ const ADMINS = [
   admin({ id: 'me', email: 'me@example.com', you: true }),
   admin({ id: 'other', email: 'other@example.com', invitedBy: 'me@example.com' }),
   admin({ id: 'invited', email: 'invited@example.com', status: 'invited', inviteExpiresAt, invitedBy: 'me@example.com' }),
-  admin({ id: 'expired', email: 'expired@example.com', status: 'expired' }),
+  admin({ id: 'expired', email: 'expired@example.com', role: 'staff', status: 'expired' }),
 ]
 const LOADED = { '/api/admin/team-members': { ok: true, teamMembers: ADMINS } }
 
@@ -37,7 +37,7 @@ async function row(email: string) {
 }
 
 describe('Équipe', () => {
-  it('shows a confirmation after inviting a new team member, and reloads the list', async () => {
+  it('shows a confirmation after inviting a new team member, as an admin, and reloads the list', async () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
     await row('me@example.com')
@@ -45,7 +45,7 @@ describe('Équipe', () => {
     invite('new-admin@example.com')
 
     await waitFor(() => expect(screen.getByText('Invitation envoyée.')).toBeInTheDocument())
-    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new-admin@example.com' }])
+    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new-admin@example.com', role: 'admin' }])
     expect(screen.getByLabelText('Courriel')).toHaveValue('')
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
@@ -171,7 +171,7 @@ describe('Équipe', () => {
     await waitFor(() => expect(invited.getByRole('alert')).toHaveTextContent("L'invitation n'a pas pu être révoquée : No such team member"))
   })
 
-  it('invites again a team member who has not accepted their invite', async () => {
+  it('invites again a team member who has not accepted their invite, with their role', async () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
 
@@ -179,7 +179,7 @@ describe('Équipe', () => {
     fireEvent.click(expired.getByRole('button', { name: 'renvoyer' }))
 
     await waitFor(() => expect(expired.getByText('Invitation renvoyée.')).toBeInTheDocument())
-    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'expired@example.com' }])
+    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'expired@example.com', role: 'staff' }])
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 

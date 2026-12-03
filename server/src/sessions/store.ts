@@ -330,8 +330,9 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
 // Every transaction that writes sessions, sets or their performers takes this lock first, and so do deleting an artist,
 // which writes them too, by deleting the artist's rows in set_performers, and their applications (see below), deleting a
 // collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions,
-// revoking a team member, which takes them from the sessions they're assigned to, and changing what the team decided
-// about an application, since a rejected one mustn't have sets or sessions that are planned or done (see
+// revoking a team member, which takes them from the sessions they're assigned to, changing a team member's role, which
+// mustn't happen along with revoking, or with another one, so that there's always an admin, and changing what the team
+// decided about an application, since a rejected one mustn't have sets or sessions that are planned or done (see
 // artists/store.ts, collectives/store.ts, applications/store.ts and team/store.ts). They're done one at a time, so
 // that:
 // - Two sessions that would overlap can't both be inserted into the index of the exclusion constraint sessions_no_overlap,
