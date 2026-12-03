@@ -3,8 +3,8 @@
 At `/admin/calendrier`: the studio's sessions and unavailabilities, its available time, and what needs settling (see
 [Calendar](../../server/calendar.md)). Days and times are in Québec time (see
 [Dates, times and durations](../architecture.md#dates-times-and-durations)). From top to bottom, the page has
-"À régler", the toolbar, then a legend, with the links to the admin's calendars (see [Subscribing](#subscribing)), the
-month and the chosen day, or the list (see [The list](#the-list)).
+"À régler", the toolbar, then a legend, with the links to the team member's calendars (see [Subscribing](#subscribing)),
+the month and the chosen day, or the list (see [The list](#the-list)).
 
 "Today" is the day it is in Québec, by the browser's clock.
 
@@ -15,11 +15,11 @@ Sessions, unavailabilities, available time and conflicts each have their own col
 - Sessions have their title. Sessions that are done or cancelled take the [status colors](layout.md#status-colors), with
   "jouée" or "annulée" written. Past planned sessions keep their color, so that one that wasn't marked "jouée" stands
   out.
-- The admin's own sessions, those they're assigned to (see [Assignees](../../server/sessions.md#assignees)), are "ma
-  session", with a « ★ » in their colors, in the top right corner of their block in the month, without taking room from
-  their words, and before their kind elsewhere, « ★ session ». Screen readers read "ma session" as their kind, in place
-  of the « ★ » and "session", in the month too. Other admins' sessions don't say whose they are in the month: the chosen
-  day and the list do.
+- The team member's own sessions, those they're assigned to (see [Assignees](../../server/sessions.md#assignees)), are
+  "ma session", with a « ★ » in their colors, in the top right corner of their block in the month, without taking room
+  from their words, and before their kind elsewhere, « ★ session ». Screen readers read "ma session" as their kind, in
+  place of the « ★ » and "session", in the month too. Other team members' sessions don't say whose they are in the
+  month: the chosen day and the list do.
 - Unavailabilities have a dashed border. An unavailability is named by its title, then the name of its feed, its
   calendar, e.g. « Airbnb », « Séjours », or by its calendar's name alone, as it's written, when it has no title, e.g.
   « Calendrier de l'équipe ». Its title is cut short in the month, after two lines.
@@ -191,11 +191,11 @@ way, since the chosen day has them.
 
 On narrow screens like phones, each day of the month shows its number, its "+", and marks in place of the words of
 what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, as
-the legend shows (an unavailability's dashed border), or a « ★ » for each of the admin's own sessions, with a red frame
-when the thing has "conflit" on the day; a session that's done is filled grey, and one that's cancelled hollow, which
-the legend shows too, as "jouée" and "annulée", and so is the admin's own's « ★ ». Then a green circle when the day has
-available time. Screen readers still read the day's words, as its description, and the chosen day writes them. Tapping a
-day chooses it, or unchooses it, the month having no links to sessions there.
+the legend shows (an unavailability's dashed border), or a « ★ » for each of the team member's own sessions, with a red
+frame when the thing has "conflit" on the day; a session that's done is filled grey, and one that's cancelled hollow,
+which the legend shows too, as "jouée" and "annulée", and so is the team member's own's « ★ ». Then a green circle when
+the day has available time. Screen readers still read the day's words, as its description, and the chosen day writes
+them. Tapping a day chooses it, or unchooses it, the month having no links to sessions there.
 
 
 ### Availability
@@ -223,7 +223,7 @@ A thing's row has:
 - for a session, its title, linking to its page, its sets' performers, and its status; for an unavailability, its name;
 - for a session, on a line of its own, who's responsible for it (see [Assignees](../../server/sessions.md#assignees)):
   "responsable :" and its assignee's email, which never breaks across lines, e.g. « responsable : louis@example.com », or
-  « responsable : vous » for the admin's own, or else "sans responsable";
+  « responsable : vous » for the team member's own, or else "sans responsable";
 - for a session outside protected time (see [À régler](#à-régler)), on each day it takes, "hors plage protégée";
 - for each other thing it's in conflict with, during some of the day, "conflit avec" that thing, e.g. « conflit avec la
   session HAUTE RIVE TAKEOVER », « conflit avec l'indisponibilité RÉPARATION (Calendrier de l'équipe) », or, in grey
@@ -237,7 +237,7 @@ anything, « Rien ce jour-là. ».
 
 A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
 on its heading. It adds the session with only what's needed to add one, without sets, and with its other fields empty
-(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added on its page,
+(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions)): the rest is added on its page,
 which its link on the chosen day leads to. Its fields are:
 
 - "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
@@ -289,14 +289,14 @@ toolbar's heading, "À venir".
 ## Subscribing
 
 In the legend, "session", "indisponible" and "disponible" are each followed by a small icon, a calendar with a plus, in
-the legend's grey, which stands out when it's hovered or has the focus. It's a link to the admin's own calendar of the
-sessions, of the unavailabilities, or of the available time (see [Admins' calendars](../../server/admin-calendars.md)),
-which opens the calendar app, as Programmation's does: `webcal://<site's host>/sessions.ics?token=<token>`,
-`…/unavailabilities.ics?token=<token>` or `…/availability.ics?token=<token>`. Screen readers name them « s'abonner au
-calendrier des sessions », « s'abonner au calendrier des indisponibilités » and « s'abonner au calendrier des
-disponibilités », which the browser also shows when they're hovered. They're only there once the admin's token is read,
-and not at all when it can't be. Intégrations says that the links are personal, and replaces them (see
-[Calendriers, in Intégrations](integrations.md#calendriers)).
+the legend's grey, which stands out when it's hovered or has the focus. It's a link to the team member's own calendar of
+the sessions, of the unavailabilities, or of the available time (see
+[The team's calendars](../../server/team-calendars.md)), which opens the calendar app, as Programmation's does:
+`webcal://<site's host>/sessions.ics?token=<token>`, `…/unavailabilities.ics?token=<token>` or
+`…/availability.ics?token=<token>`. Screen readers name them « s'abonner au calendrier des sessions », « s'abonner au
+calendrier des indisponibilités » and « s'abonner au calendrier des disponibilités », which the browser also shows when
+they're hovered. They're only there once the team member's token is read, and not at all when it can't be. Intégrations
+says that the links are personal, and replaces them (see [Calendriers, in Intégrations](integrations.md#calendriers)).
 
 ## Loading and errors
 

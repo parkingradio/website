@@ -5,8 +5,8 @@ At `/admin/rotation`: the radio's rotation of sets, in the order they come on ai
 
 ## The rotation
 
-The page says which admin last changed the rotation, and when, once one has. Until the credentials of the SoundCloud app
-have been entered, a line says that the radio can't read any track until then, and links to
+The page says which team member last changed the rotation, and when, once one has. Until the credentials of the
+SoundCloud app have been entered, a line says that the radio can't read any track until then, and links to
 [Configuration](configuration.md), where they're entered.
 
 The sets are listed in the order they come on air, as the server gives them, from the play head (see
@@ -45,7 +45,7 @@ air ends. When it can't be loaded again, the page goes on showing what it loaded
 [Reordering](layout.md#reordering)), and a « × » that takes one out. Each set says its length after its session, once
 its track has been read, and why it's skipped, with its warnings, and shows its genres as when the rotation isn't being
 changed. Each time a set that wasn't in the rotation is added, its track is read (see
-[`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid-admin)):
+[`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid)):
 once that answers, the set is shown as the answer says, with its length, why it's skipped, if it is, and its warning,
 like the others. Until it answers, or when it can't, the set is shown as its last answer since « modifier » was clicked
 said, if there's one, or else its length isn't known, and it counts as one that can be played, since saving reads its
@@ -66,9 +66,9 @@ worked out again with the times.
 
 Under the list, « Ajouter un set » adds a set at the end of it, and keeps the focus. It offers the sets that can be
 added (see
-[`GET /api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates-admin)), then
+[`GET /api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates)), then
 those taken out of the list since « modifier » was clicked, even skipped ones, since a set already in the rotation can
-stay in it (see [`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation-admin)). They're
+stay in it (see [`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation)). They're
 named with their session (see [Names, in Sessions](sessions.md#names)), followed by their genres, if they have any, e.g.
 « GUEST MIXES, ven. 16 oct. 2026 · ambient, techno », and searched (see [Searching lists](layout.md#searching-lists)) by
 their performers, their session's title and day, and their genres. A line under the field says which sets can be added.
@@ -84,8 +84,8 @@ clicked. Otherwise, « enregistrer » asks to confirm, in a dialog on the page r
 - The set on air goes on, and the changes apply from the next set: it's the set under the play head.
 - The set under the play head will go on air right away, in place of the set on air.
 
-The list is saved in the order shown, replacing whatever was saved in the meantime, e.g. by another admin. While the
-page asks to confirm, and while the list is sent, it can't be changed, and while it's sent, « confirmer » reads
+The list is saved in the order shown, replacing whatever was saved in the meantime, e.g. by another team member. While
+the page asks to confirm, and while the list is sent, it can't be changed, and while it's sent, « confirmer » reads
 « enregistrement… ».
 
 Once it's saved, the page shows the rotation as the server returns it, and says that it was saved. When it can't be

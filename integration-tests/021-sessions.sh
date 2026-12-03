@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The admin routes for sessions and sets work against a real database, in the server's Docker image. The server's unit
+# The team endpoints of sessions and sets work against a real database, in the server's Docker image. The server's unit
 # tests fake the database, and its property-based tests (server/src/sessions/rules.db.test.ts) only check that the rules
 # of sessions hold after random requests, so this is what covers the sessions, sets and set_performers tables: performers
 # kept in order, with their names, types and takeovers, and the names they give, which follow their collective's, the
@@ -59,8 +59,8 @@ session_json() {
         "$1" "$2" "${3:+,$3}"
 }
 
-# session_form <method> <url> <session JSON> [<curl args>...] -- add a session, as the admin, as multipart/form-data, with
-# its fields as JSON in the "session" part, and the other parts given, e.g. its flyer.
+# session_form <method> <url> <session JSON> [<curl args>...] -- add a session, as the team member, as
+# multipart/form-data, with its fields as JSON in the "session" part, and the other parts given, e.g. its flyer.
 session_form() {
     local method="$1" url="$2" fields="$3"
     shift 3
@@ -136,8 +136,8 @@ release_sessions_lock() {
     sql "select pg_cancel_backend(pid) from pg_stat_activity where application_name = 'gate'" >/dev/null
 }
 
-# send_in_background <method> <url> <JSON> [<suffix>] -- send a request with a JSON body, as the admin, without waiting
-# for its response, which wait_for_background then waits for. Its status and body are in ${FILES}/status and
+# send_in_background <method> <url> <JSON> [<suffix>] -- send a request with a JSON body, as the team member, without
+# waiting for its response, which wait_for_background then waits for. Its status and body are in ${FILES}/status and
 # ${FILES}/body, or ${FILES}/status-<suffix> and ${FILES}/body-<suffix> with a suffix.
 send_in_background() {
     local body=(--header 'Content-Type: application/json' --data "$3")
@@ -147,8 +147,8 @@ send_in_background() {
         "${body[@]}" "$2" > "${FILES}/status${4:+-$4}" &
 }
 
-# delete_in_background <url> <name> -- delete what's at the URL, as the admin, without waiting for the response, whose
-# status is then in ${FILES}/<name>.
+# delete_in_background <url> <name> -- delete what's at the URL, as the team member, without waiting for the response,
+# whose status is then in ${FILES}/<name>.
 delete_in_background() {
     curl --silent --output /dev/null --write-out '%{http_code}' --header "Cookie: ${cookie}" --request DELETE "$1" > "${FILES}/$2" &
 }
@@ -510,7 +510,7 @@ json PUT "${SESSIONS}/${first}/status" '{"status":"cancelled"}'
 expect_status 200
 expect_body_contains "\"status\":\"cancelled\",\"statusUpdatedBy\":\"${ADMIN_EMAIL}\""
 [ "$(sql "select count(*) from sets where session_id = '${first}' and (status <> 'cancelled' or status_updated_by <> '${ADMIN_EMAIL}' or updated_by is not null)")" = 0 ] \
-    || fail "expected every set of the session to be cancelled, as the admin, without being changed"
+    || fail "expected every set of the session to be cancelled, as the team member, without being changed"
 echo "  and while it's cancelled, its sets can be changed, but not un-cancelled, and none can be added"
 json POST "${SESSIONS}/${first}/sets" "$(set_json "$(performers "$ana")" 60)"
 expect_conflict 'This session is cancelled' "$first"
@@ -731,7 +731,7 @@ release_sessions_lock
 wait_for_background
 expect_conflict 'This session is cancelled' "$first"
 
-echo "  marking a session done marks its planned sets done, as the same admin, at the same time, but not its cancelled ones"
+echo "  marking a session done marks its planned sets done, as the same team member, at the same time, but not its cancelled ones"
 json PUT "${SESSIONS}/${first}/status" '{"status":"planned"}'
 expect_status 200
 for set in "$opening" "$second"; do
@@ -756,7 +756,7 @@ expect_body_contains '"durationMinutes":150'
 [[ "$(set_ids)" == *" $(last_set) " ]] || { _show_body; fail "expected the set added last"; }
 echo "  which makes the session, which was done, planned again, and done again once that set is deleted"
 [ "$(sql "select status || ' ' || status_updated_by from sessions where id = '${first}'")" = "planned ${ADMIN_EMAIL}" ] \
-    || fail "expected the session to be planned again, as the admin who added the set"
+    || fail "expected the session to be planned again, as the team member who added the set"
 [ "$(sql "select status_updated_at = (select created_at from sets where id = '$(last_set)') from sessions where id = '${first}'")" = t ] \
     || fail "expected the session to be planned again when the set was added"
 json DELETE "${SETS}/$(last_set)"
@@ -1100,7 +1100,7 @@ json PUT "${SETS}/${later}/status" '{"status":"done"}'
 expect_status 200
 expect_body_contains "{\"id\":\"${later}\",\"performers\":[]"
 [ "$(sql "select status || ' ' || status_updated_by from sessions where id = '${next}'")" = "done ${ADMIN_EMAIL}" ] \
-    || fail "expected the session to be done, as the admin who marked its last set done"
+    || fail "expected the session to be done, as the team member who marked its last set done"
 
 echo "  a session or a set that doesn't exist can't be viewed, changed or deleted"
 for id in "$NOBODY" not-a-uuid; do

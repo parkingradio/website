@@ -75,7 +75,7 @@ describe('api', () => {
     if (!result.ok && 'set' in result) expect(result.set).toBeNull()
   })
 
-  it('tells that the session ended when an admin request fails with 401, before returning the error', async () => {
+  it('tells that the session ended when a request to a team endpoint fails with 401, before returning the error', async () => {
     mockFetch({ '/api/admin/features': UNAUTHORIZED })
     const listener = vi.fn()
     const unsubscribe = onSessionEnded(listener)
@@ -94,7 +94,7 @@ describe('api', () => {
     }
   })
 
-  it("doesn't tell that the session ended for other failures, nor for a 401 outside the admin endpoints", async () => {
+  it("doesn't tell that the session ended for other failures, nor for a 401 outside the team endpoints", async () => {
     mockFetch({ '/api/admin/features': { ok: false, error: 'Boom' }, 'POST /api/auth/login': UNAUTHORIZED })
     const listener = vi.fn()
     const unsubscribe = onSessionEnded(listener)

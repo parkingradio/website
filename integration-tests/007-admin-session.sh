@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The admin can log in, use the session and log out, end to end against a real database and
+# A team member can log in, use the session and log out, end to end against a real database and
 # Cloudflare's real Turnstile endpoint. The server's unit tests mock the database and Turnstile, so
 # this is what covers the migrations, password hashing, the session cookie and checking the token
 # together.
@@ -20,7 +20,7 @@ expect_status 400
 expect_body '^\{"ok":false,"error":"The anti-bot check failed, try again"\}$'
 expect_no_header Set-Cookie
 
-echo "  the admin logs in, whatever the case of the email"
+echo "  the team member logs in, whatever the case of the email"
 login "$IP" "$upper_email" "$ADMIN_PASSWORD"
 expect_status 200
 expect_body_contains "\"email\":\"${ADMIN_EMAIL}\""
@@ -29,7 +29,7 @@ expect_header Set-Cookie 'session=[^;]+;.*; *Secure(;|$)'
 
 cookie="$(session_cookie)"
 
-echo "  the session authenticates admin requests"
+echo "  the session authenticates requests to team endpoints"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains "\"email\":\"${ADMIN_EMAIL}\""
@@ -39,7 +39,7 @@ request --header "Cookie: ${cookie}" --header 'Content-Type: application/json' \
     --data '{"email":"new-admin@integration.test"}' "${BASE_URL}/api/admin/invite"
 expect_status 500
 
-echo "  admin requests without a session are refused"
+echo "  requests to team endpoints without a session are refused"
 request "${BASE_URL}/api/admin/me"
 expect_status 401
 

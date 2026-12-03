@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Admins are listed, revoked, and have their sessions end, and leave the sessions they're assigned to without an assignee,
-# end to end against a real database: the unit tests check sessions against a stand-in for it.
+# Team members are listed, revoked, and have their logged-in sessions end, and leave the sessions they're assigned to
+# without an assignee, end to end against a real database: the unit tests check logged-in sessions against a stand-in
+# for it.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -10,18 +11,18 @@ readonly REVOKED_EMAIL="revoked@integration.test"
 readonly RESET_EMAIL="reset@integration.test"
 readonly PENDING_EMAIL="pending-revoked@integration.test"
 
-# admin_in_body <email> -- the admin with this email, as the last request listed them. Admins are flat JSON objects.
+# admin_in_body <email> -- the team member with this email, as the last request listed them. They're flat JSON objects.
 admin_in_body() {
     printf '%s' "$BODY" | grep -o "{[^{}]*\"email\":\"$1\"[^{}]*}"
 }
 
-# admin_id <email> -- the id of the admin with this email, as the last request listed them.
+# admin_id <email> -- the id of the team member with this email, as the last request listed them.
 admin_id() {
     admin_in_body "$1" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
-# expect_admin <email> <field> <JSON value, as an extended regex> -- expect the admin with this email, as the last request
-# listed them, to have this field.
+# expect_admin <email> <field> <JSON value, as an extended regex> -- expect the team member with this email, as the last
+# request listed them, to have this field.
 expect_admin() {
     if ! admin_in_body "$1" | grep -Eq "\"$2\":$3[,}]"; then
         fail "expected ${1} to have ${2} matching ${3}: $(admin_in_body "$1")"
@@ -36,8 +37,8 @@ pending_token="$(invite_token)"
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 revoked_cookie="$(session_of "$REVOKED_EMAIL" revoked-password)"
 
-echo "  the admins are listed, with their status, and which one is the admin who asks"
-request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins"
+echo "  the team members are listed, with their status, and which one is the team member who asks"
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members"
 expect_status 200
 expect_admin "$ADMIN_EMAIL" status '"active"'
 expect_admin "$ADMIN_EMAIL" invitedBy null
@@ -49,34 +50,34 @@ admin_id="$(admin_id "$ADMIN_EMAIL")"
 revoked_id="$(admin_id "$REVOKED_EMAIL")"
 pending_id="$(admin_id "$PENDING_EMAIL")"
 
-echo "  admins can't revoke themselves, nor admins who don't exist"
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${admin_id}"
+echo "  team members can't revoke themselves, nor team members who don't exist"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members/${admin_id}"
 expect_status 409
 # Nor themselves with their id in uppercase, which the database would still match.
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/$(printf '%s' "$admin_id" | tr '[:lower:]' '[:upper:]')"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members/$(printf '%s' "$admin_id" | tr '[:lower:]' '[:upper:]')"
 expect_status 409
 for id in 00000000-0000-0000-0000-000000000000 not-a-uuid; do
-    request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${id}"
+    request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members/${id}"
     expect_status 404
 done
 
-echo "  only admins who accepted their invite can be assigned sessions"
+echo "  only team members who accepted their invite can be assigned sessions"
 session_with_assignee() {
     request --header "Cookie: ${cookie}" --form-string "session={\"start\":null,\"durationMinutes\":60,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"ASSIGNED\",\"raEvent\":null,\"description\":\"\",\"assignee\":\"$1\"}" "${BASE_URL}/api/admin/sessions"
 }
 session_with_assignee "$pending_id"
 expect_status 400
-expect_body_contains '"error":"The assignee must be an admin who has accepted their invite"'
+expect_body_contains '"error":"The assignee must be a team member who has accepted their invite"'
 session_with_assignee "$revoked_id"
 expect_status 200
 expect_body_contains "\"assignee\":{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
 assigned="$(printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p')"
 
-echo "  a revoked admin's session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
+echo "  a revoked team member's logged-in session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains "\"id\":\"${revoked_id}\""
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${revoked_id}"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members/${revoked_id}"
 expect_status 200
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 401
@@ -90,8 +91,8 @@ done
 request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
 expect_status 200
 
-echo "  revoking an admin who hasn't accepted their invite cancels it"
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${pending_id}"
+echo "  revoking a team member who hasn't accepted their invite cancels it"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members/${pending_id}"
 expect_status 200
 accept_invite "$pending_token" pending-password
 expect_status 400
@@ -107,8 +108,8 @@ expect_status 401
 request --header "Cookie: $(session_of "$RESET_EMAIL" second-password)" "${BASE_URL}/api/admin/me"
 expect_status 200
 
-echo "  the admins who were revoked aren't listed anymore"
-request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins"
+echo "  the team members who were revoked aren't listed anymore"
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team-members"
 expect_status 200
 for email in "$REVOKED_EMAIL" "$PENDING_EMAIL"; do
     if admin_in_body "$email" >/dev/null; then

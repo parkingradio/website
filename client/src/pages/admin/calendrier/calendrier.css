@@ -1,7 +1,7 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color, the same in the
    legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light blue, the
-   admin's own with a « ★ », unavailabilities light violet with a dashed violet border, available time green, and
-   conflicts a red frame, inside the border, so that it stays seen. */
+   team member's own with a « ★ », unavailabilities light violet with a dashed violet border, available time green,
+   and conflicts a red frame, inside the border, so that it stays seen. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -279,8 +279,8 @@
   gap: 0.35rem;
 }
 
-/* A link to one of the admin's calendars, after "session", "indisponible" and "disponible": an icon as large as the
-   legend's text, in its grey, in a target as large as a finger needs, which overlaps what's around it rather than
+/* A link to one of the team member's calendars, after "session", "indisponible" and "disponible": an icon as large as
+   the legend's text, in its grey, in a target as large as a finger needs, which overlaps what's around it rather than
    spacing the legend out. */
 .admin .calendar-subscribe {
   display: inline-flex;
@@ -299,7 +299,7 @@
 
 /* The legend's words, whose tooltips say what each kind is: the legend's text (see admin.css), with a dotted underline
    that hints at them, in a target as large as a finger needs, whatever the font, which overlaps what's around it, as
-   the links to the admin's calendars do, and whose focus is drawn within it, clear of the swatch. */
+   the links to the team member's calendars do, and whose focus is drawn within it, clear of the swatch. */
 .admin .calendar-legend .calendar-legend-tip,
 .admin .calendar-legend .calendar-legend-tip:hover {
   margin: -6px -5px;
@@ -426,8 +426,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The admin's own sessions' « ★ », in their top right corner, in their colors, inside the red frame of a conflict, above
-   their words, which keep their width, however long their times are, rather than wrap more. */
+/* The team member's own sessions' « ★ », in their top right corner, in their colors, inside the red frame of a
+   conflict, above their words, which keep their width, however long their times are, rather than wrap more. */
 .calendar-things li.calendar-mine {
   position: relative;
   padding-top: 15px;
@@ -497,8 +497,8 @@
   color: #fff;
 }
 
-/* Done and cancelled sessions take their status's colors (see admin.css), the « ★ » of the admin's own included, and so
-   does their kind, in the rows of the chosen day and the list. */
+/* Done and cancelled sessions take their status's colors (see admin.css), the « ★ » of the team member's own included,
+   and so does their kind, in the rows of the chosen day and the list. */
 .calendar-session.admin-status-done,
 .admin-status-done .calendar-session {
   background: #f0f0f0;
@@ -699,7 +699,8 @@
     background: none;
   }
 
-  /* The admin's own sessions are a « ★ » in place of a square: blue, grey once done, and hollow once cancelled. */
+  /* The team member's own sessions are a « ★ » in place of a square: blue, grey once done, and hollow once
+     cancelled. */
   .calendar-mark-session.calendar-mark-mine {
     border: none;
     background: none;

@@ -7,7 +7,7 @@
 # 3. When the site is served at the zone apex, manage what's zone-wide: redirect `www.<domain>` to
 #    `<domain>`, and have browsers follow the server's Cache-Control.
 # 4. Create the Turnstile widget that keeps bots from sending artist applications, and from
-#    guessing admins' passwords (its name predates that). Its site key is public, and handed to the
+#    guessing the team's passwords (its name predates that). Its site key is public, and handed to the
 #    client through /api/config. Its secret key goes to the server through Secrets Manager.
 data "cloudflare_zone" "this" {
   zone_id = var.cloudflare_zone_id

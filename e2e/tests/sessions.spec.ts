@@ -850,7 +850,7 @@ test("a session's event on RA is published from the panel under its « Événeme
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
 
-test("a session is taken with « m'attribuer », then given to another admin in its form", async ({ page }, testInfo) => {
+test("a session is taken with « m'attribuer », then given to another team member in its form", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
@@ -864,7 +864,7 @@ test("a session is taken with « m'attribuer », then given to another admin in 
   await value(page, 'Responsable').getByRole('button', { name: "m'attribuer" }).click()
   await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
 
-  // Given to another admin, in its form.
+  // Given to another team member, in its form.
   await page.getByRole('button', { name: 'modifier' }).click()
   await page.getByRole('combobox', { name: 'Responsable' }).selectOption({ label: colleague })
   await page.getByRole('button', { name: 'enregistrer' }).click()

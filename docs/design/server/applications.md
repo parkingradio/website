@@ -11,13 +11,13 @@ schema). These rules only make sure the data is valid: every field below has to 
 with its type, even when it's empty, while a change only sends the fields it changes, which follow the same rules.
 Suggestions and limits, like which dates or time slots to offer, are up to the forms. Error messages are in French, like
 for [profiles](artists.md#profiles), because artists see them, and as in profiles, a text field that's too long only gets
-that error. The notes are the exception: only admins write them, and their error is in English.
+that error. The notes are the exception: only the team writes them, and their error is in English.
 
 Applications are created in two ways:
 
 - A new artist or collective applies with `POST /api/applications`, which creates them and their application together
   (see [Applying](#applying)).
-- An admin creates an application, for an artist or a collective who already exists, e.g. to bring in one that came
+- A team member creates an application, for an artist or a collective who already exists, e.g. to bring in one that came
   by email, or through the original Google Form.
 
 An application has these fields:
@@ -40,15 +40,15 @@ The endpoints below also return these fields:
 | `id` | string | |
 | `artistId` | string or null | The artist who applied, or null for a collective's application |
 | `collectiveId` | string or null | The collective that applied, or null for an artist's application |
-| `receivedAt` | string | When the artist sent the application, which isn't always when it was created: one that came by email, or through the original Google Form, can be brought in long after. For one sent through `POST /api/applications`, that's when it was created. For one an admin created, it's what the admin said, or else when it was created. Admins can change it either way |
+| `receivedAt` | string | When the artist sent the application, which isn't always when it was created: one that came by email, or through the original Google Form, can be brought in long after. For one sent through `POST /api/applications`, that's when it was created. For one a team member created, it's what the team member said, or else when it was created. The team can change it either way |
 | `createdAt` | string | When the application was created |
-| `createdBy` | string or null | The email of the admin who created the application, or null if the artist sent it themselves |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the application (an admin's email), and when. Changes to its `decision` and its `notes` don't count, and neither do changes to its sets and sessions |
+| `createdBy` | string or null | The email of the team member who created the application, or null if the artist sent it themselves |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the application (a team member's email), and when. Changes to its `decision` and its `notes` don't count, and neither do changes to its sets and sessions |
 | `status` | `"new"`, `"accepted"`, `"planned"`, `"done"` or `"rejected"` | Worked out from its `decision` and from its sets or sessions: see [Status](#status) |
-| `decision` | `"new"`, `"accepted"` or `"rejected"` | What admins decided about it: see [Status](#status) |
-| `decisionUpdatedBy`, `decisionUpdatedAt` | string or null | Who last changed its `decision` (an admin's email), and when |
-| `notes` | string | What admins note about the application, for each other, e.g. why they rejected it, as plain text. Artists never see them, and they aren't sent when applying, or when creating or changing the application: only `PUT /api/admin/applications/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
-| `notesUpdatedBy`, `notesUpdatedAt` | string or null | Who last changed its `notes` (an admin's email), and when |
+| `decision` | `"new"`, `"accepted"` or `"rejected"` | What the team decided about it: see [Status](#status) |
+| `decisionUpdatedBy`, `decisionUpdatedAt` | string or null | Who last changed its `decision` (a team member's email), and when |
+| `notes` | string | What team members note about the application, for each other, e.g. why they rejected it, as plain text. Artists never see them, and they aren't sent when applying, or when creating or changing the application: only `PUT /api/admin/applications/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
+| `notesUpdatedBy`, `notesUpdatedAt` | string or null | Who last changed its `notes` (a team member's email), and when |
 | `sets` | list of objects | The sets that come from the application, which only an artist's has: see below |
 | `sessions` | list of objects | The sessions that come from the application, which only a collective's has: see below |
 
@@ -63,17 +63,17 @@ an application takes it from its sets and sessions, which stay.
 
 ## Status
 
-An application only keeps what admins decided about it, its `decision`: every application starts as `"new"`, then
-admins accept it (`"accepted"`) or reject it (`"rejected"`), or make it new again, with
+An application only keeps what the team decided about it, its `decision`: every application starts as `"new"`, then the
+team accepts it (`"accepted"`) or rejects it (`"rejected"`), or makes it new again, with
 `PUT /api/admin/applications/:id/decision`. Its `status` is worked out from that and from the statuses of its sets or
 sessions (see [Status, in Sessions](sessions.md#status)) whenever it's read: the first of these that applies.
 
 | `status` | When |
 |---|---|
-| `"rejected"` | Admins rejected it |
+| `"rejected"` | The team rejected it |
 | `"planned"` | One of its sets or sessions is planned, whether it has a date or not |
 | `"done"` | One of its sets or sessions is done |
-| `"accepted"` | Admins accepted it, or it has sets or sessions, all of them cancelled |
+| `"accepted"` | The team accepted it, or it has sets or sessions, all of them cancelled |
 | `"new"` | Otherwise |
 
 ```
@@ -89,9 +89,9 @@ sessions (see [Status, in Sessions](sessions.md#status)) whenever it's read: the
 
 So an application, whether it's new or accepted, is planned by being a planned set's or session's `application` (see
 [Applications, in Sessions](sessions.md#applications)), and done once it's played: never through
-`PUT /api/admin/applications/:id/decision`, which only takes what admins decide. Once its sets and sessions are all
-cancelled, it's accepted, to be booked again. What admins decided can still be changed to `"new"` or `"accepted"` while
-its sets or sessions make it planned or done: it's kept, and shows once they don't anymore.
+`PUT /api/admin/applications/:id/decision`, which only takes what the team decides. Once its sets and sessions are all
+cancelled, it's accepted, to be booked again. What the team decided can still be changed to `"new"` or `"accepted"`
+while its sets or sessions make it planned or done: it's kept, and shows once they don't anymore.
 
 **A rejected application has no set or session that's planned or done** (see
 [Applications, in Sessions](sessions.md#applications)), even for requests sent at the same time. Rejecting an
@@ -99,7 +99,7 @@ application fails with 409 while it has one, but one whose sets and sessions are
 keep it. Then, until it's accepted or made new again, giving it to a set or a session that's planned or done fails with
 400, and un-cancelling one of its sets or sessions, i.e. marking it planned or done, with 409.
 
-## `GET /api/admin/applications` (admin)
+## `GET /api/admin/applications`
 
 Every query parameter can be left out, and the list only has the applications that match all of those given. Like the
 calendar's, and unlike the `from` and `to` of the lists of sessions and of events, which are instants, `from` and `to`
@@ -124,7 +124,7 @@ Fails with 400 if a query parameter other than `status` is given more than once,
 given, if a `status` isn't one of the statuses, if `from` or `to` is empty or isn't a day from 2000-01-01 to
 2999-12-31, or if `to` is before `from`.
 
-## `GET /api/admin/applications/:id` (admin)
+## `GET /api/admin/applications/:id`
 
 | Response field | Type | |
 |---|---|---|
@@ -133,7 +133,7 @@ given, if a `status` isn't one of the statuses, if `from` or `to` is empty or is
 
 Fails with 404 if the application doesn't exist.
 
-## `POST /api/admin/applications` (admin)
+## `POST /api/admin/applications`
 
 Creates an application for an existing artist or collective. The request has the application's fields, plus:
 
@@ -150,22 +150,22 @@ Creates an application for an existing artist or collective. The request has the
 
 Exactly one of `artistId` and `collectiveId` has to be there (neither can be null). Fails with 400 if the application
 or `receivedAt` isn't valid (with a message in French), or else if there's neither or both, or if the one that's there
-isn't the id of an artist or a collective that exists (in English, since only admins send ids).
+isn't the id of an artist or a collective that exists (in English, since only the team sends ids).
 
-## `PATCH /api/admin/applications/:id` (admin)
+## `PATCH /api/admin/applications/:id`
 
 Changes the fields of an application it's sent, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It takes any of the fields that `POST /api/admin/applications` takes
-but `artistId` and `collectiveId`: the artist or the collective doesn't change, and neither do what admins decided or
-their notes, which have endpoints of their own. `receivedAt` can't be null, as for `POST`. The response is the same as
-for `POST /api/admin/applications`, with the updated application. Fails with 400 if a field isn't valid, or if there's
-no field, and 404 if the application doesn't exist.
+but `artistId` and `collectiveId`: the artist or the collective doesn't change, and neither do what the team decided or
+its notes, which have endpoints of their own. `receivedAt` can't be null, as for `POST`. The response is the same as for
+`POST /api/admin/applications`, with the updated application. Fails with 400 if a field isn't valid, or if there's no
+field, and 404 if the application doesn't exist.
 
-## `PUT /api/admin/applications/:id/decision` (admin)
+## `PUT /api/admin/applications/:id/decision`
 
 | Request field | Type | |
 |---|---|---|
-| `decision` | `"new"`, `"accepted"` or `"rejected"` | What admins decide about the application |
+| `decision` | `"new"`, `"accepted"` or `"rejected"` | What the team decides about the application |
 
 Changes an application's `decision` (see [Status](#status)). The response is the same as for
 `POST /api/admin/applications`, with the status that's then worked out, which stays planned or done while its sets or
@@ -173,18 +173,18 @@ sessions make it so. Fails with 400 if `decision` isn't one of these values, e.g
 doesn't exist, or 409 (`"A rejected application has no set or session that's planned or done"`) when it's rejected
 while it has a set or a session that's planned or done.
 
-## `PUT /api/admin/applications/:id/notes` (admin)
+## `PUT /api/admin/applications/:id/notes`
 
 | Request field | Type | |
 |---|---|---|
-| `notes` | string | What admins note about the application, as its `notes` are (see above) |
+| `notes` | string | What the team notes about the application, as its `notes` are (see above) |
 
-Replaces an application's `notes` as a whole, whatever they were, e.g. if another admin changed them in the meantime, and
-says who changed them and when, but not that the application changed (`updatedBy` and `updatedAt`). The response is the
-same as for `POST /api/admin/applications`. Fails with 400 if `notes` isn't a string, or is too long, and 404 if the
-application doesn't exist.
+Replaces an application's `notes` as a whole, whatever they were, e.g. if another team member changed them in the
+meantime, and says who changed them and when, but not that the application changed (`updatedBy` and `updatedAt`). The
+response is the same as for `POST /api/admin/applications`. Fails with 400 if `notes` isn't a string, or is too long,
+and 404 if the application doesn't exist.
 
-## `DELETE /api/admin/applications/:id` (admin)
+## `DELETE /api/admin/applications/:id`
 
 Deletes an application, and responds `{"ok": true}`. The artist or the collective stays, and so do the application's
 sets and sessions, without it. Fails with 404 if the
@@ -273,8 +273,8 @@ counting from 1 in their order, e.g. "Artiste 2 : Indiquez la ville.":
 Once an application sent with `POST /api/applications` is saved, the server sends two emails, in French, from the
 server's address (see [Conventions](README.md#conventions)):
 
-- To the recipients chosen by admins (see `GET /api/admin/applications/recipients`): the profile and the application,
-  as they were saved, i.e. everything that was sent, except the photos, which admins can see on the admin pages. For a
+- To the recipients chosen by the team (see `GET /api/admin/applications/recipients`): the profile and the application,
+  as they were saved, i.e. everything that was sent, except the photos, which the team can see on the admin pages. For a
   collective, that's the collective's profile, with its contact's email and phone, and its application, then each of
   its artists' profiles. The application's dates and time slots are written as the site writes them (see
   [Dates, times and durations](../client/architecture.md#dates-times-and-durations)).
@@ -287,19 +287,19 @@ server's address (see [Conventions](README.md#conventions)):
   doesn't repeat anything the artist wrote: otherwise, anyone could have the server send their own text to any address.
 
 Emails that can't be sent are only logged: the application is saved either way, and the request still succeeds.
-Applications that admins create aren't emailed.
+Applications that the team creates aren't emailed.
 
-## `GET /api/admin/applications/recipients` (admin)
+## `GET /api/admin/applications/recipients`
 
 Who applications sent with `POST /api/applications` are emailed to (see [Emails](#emails)).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `recipients` | list of strings | Email addresses. Empty until admins choose them |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the recipients (an admin's email), and when |
+| `recipients` | list of strings | Email addresses. Empty until the team chooses them |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the recipients (a team member's email), and when |
 
-## `PUT /api/admin/applications/recipients` (admin)
+## `PUT /api/admin/applications/recipients`
 
 | Request field | Type | |
 |---|---|---|

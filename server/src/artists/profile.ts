@@ -354,12 +354,12 @@ export function line(field: string, maxLength: number, missing: string, options:
   return text(field, maxLength, missing, { ...options, singleLine: true })
 }
 
-// The fields admins can leave out are absent, null or empty, and are then saved as `empty`.
+// The fields the team can leave out are absent, null or empty, and are then saved as `empty`.
 export function orLeftOut<Schema extends z.ZodType, Empty>(schema: Schema, empty: Empty) {
   return schema.nullish().transform((value) => value || empty)
 }
 
-// The fields that artists' and collectives' profiles share, with what admins `canLeaveOut`.
+// The fields that artists' and collectives' profiles share, with what the team `canLeaveOut`.
 
 // The country, or "" when it's left out.
 export function country({ canLeaveOut }: { canLeaveOut: boolean }) {
@@ -389,7 +389,7 @@ export function emailAddress({ canBeEmpty = false } = {}) {
   )
 }
 
-// An email address, unless admins `canLeaveOut` it: it's then absent, null or blank, and saved as null rather than
+// An email address, unless the team `canLeaveOut` it: it's then absent, null or blank, and saved as null rather than
 // empty, so that any number of artists, or of collectives, can be without one while emails stay unique.
 export function email({ canLeaveOut }: { canLeaveOut: boolean }) {
   return canLeaveOut ? orLeftOut(emailAddress({ canBeEmpty: true }), null) : emailAddress()
@@ -411,7 +411,7 @@ function link(site: LinkSite) {
 // What's saved of the links, by site.
 type Links = Partial<Record<LinkSiteId, string>>
 
-// The links, by site, at least one unless admins `canLeaveOut` them. Blank ones are dropped.
+// The links, by site, at least one unless the team `canLeaveOut` them. Blank ones are dropped.
 export function links({ canLeaveOut }: { canLeaveOut: boolean }) {
   const sites = Object.fromEntries(LINK_SITES.map((site) => [site.id, link(site)])) as Record<LinkSiteId, ReturnType<typeof link>>
   const sent = z
@@ -431,7 +431,7 @@ export function links({ canLeaveOut }: { canLeaveOut: boolean }) {
 // The error of a profile that's missing everything, starting with the name.
 export const NO_NAME = "Indiquez le nom d'artiste."
 
-// The profile of an artist, as it's sent, with what admins `canLeaveOut`.
+// The profile of an artist, as it's sent, with what the team `canLeaveOut`.
 function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   const bio = text('La bio', BIO_MAX_LENGTH, 'Écrivez quelques lignes de bio.', { canBeEmpty: canLeaveOut })
   // Most important first. Duplicates are dropped, keeping the first.
@@ -450,14 +450,15 @@ function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   return z.object(fields, { error: NO_NAME })
 }
 
-// A profile, as artists send it when they apply (see `Applicant` in applications/applicant.ts), and as admins send it:
-// they can leave out the country, city, genres, bio, links, email and phone, since they bring in artists who applied
-// elsewhere, e.g. through the original Google Form, which didn't always ask for them, or whom they only know by name.
-// What's there still has to be valid. Both are cleaned up as they're checked, and the first error is what the server
-// answers.
+// A profile, as artists send it when they apply (see `Applicant` in applications/applicant.ts), and as team members
+// send it: they can leave out the country, city, genres, bio, links, email and phone, since they bring in artists who
+// applied elsewhere, e.g. through the original Google Form, which didn't always ask for them, or whom they only know by
+// name. What's there still has to be valid. Both are cleaned up as they're checked, and the first error is what the
+// server answers.
 // An artist's email is the same rule either way, but TypeScript can't tell that it's never left out: it's said again, in
 // the same place among the fields, since the first error is the one the server answers.
-// Admins' profiles refuse the fields they don't take (see `objectError` in api/schemas.ts), while artists' ignore them.
+// The profiles the team sends refuse the fields they don't take (see `objectError` in api/schemas.ts), while artists'
+// ignore them.
 export const ArtistProfile = profile({ canLeaveOut: false }).extend({ email: emailAddress() })
 export const AdminArtistProfile = z.strictObject(profile({ canLeaveOut: true }).shape, { error: objectError(NO_NAME) }).meta({ id: 'AdminArtistProfile' })
 

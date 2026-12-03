@@ -45,7 +45,7 @@ expect_not_served() {
     expect_header Cache-Control 'no-store$'
 }
 
-echo "  a photo of each type is served to admins as it was sent, or at its sizes, as WebP, upright, without its EXIF"
+echo "  a photo of each type is served to the team as it was sent, or at its sizes, as WebP, upright, without its EXIF"
 artists="$(photos_on_disk artists)"
 artist_sizes="$(sizes_on_disk artists)"
 for type in jpeg png webp; do

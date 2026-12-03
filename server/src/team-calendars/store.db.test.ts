@@ -6,9 +6,9 @@ import ICAL from 'ical.js'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { adminsStore } from '../admins/store.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
-import type { TEST_ADMIN } from '../admins/test-sessions.js'
+import { teamStore } from '../team/store.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import type { TEST_ADMIN } from '../team/test-sessions.js'
 import { memoryPhotos } from '../artists/test-photos.js'
 import type { CalendarFeedsStore } from '../calendar/feeds.js'
 import type { CalendarReads } from '../calendar/reads.js'
@@ -17,17 +17,17 @@ import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { sessionsRoutes } from '../sessions/routes.js'
 import { sessionsStore } from '../sessions/store.js'
-import { adminCalendarsRoutes } from './routes.js'
-import { adminCalendarsStore } from './store.js'
-import type { AdminCalendarsStore } from './store.js'
+import { teamCalendarsRoutes } from './routes.js'
+import { teamCalendarsStore } from './store.js'
+import type { TeamCalendarsStore } from './store.js'
 
-// Admins' calendars, against a real database: their tokens, and the sessions of the calendar of sessions (see
-// docs/design/server/admin-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
+// The team's calendars, against a real database: their tokens, and the sessions of the calendar of sessions (see
+// docs/design/server/team-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
 // routes.test.ts).
 
 let database: TestDatabase
 let app: FastifyInstance
-let store: AdminCalendarsStore
+let store: TeamCalendarsStore
 
 beforeAll(async () => {
   process.env.JWT_SECRET = 'test-secret'
@@ -35,15 +35,15 @@ beforeAll(async () => {
   app = Fastify()
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  // Every admin's session is valid: whether the admin still exists is up to the routes.
+  // Every team member's session is valid: whether they still exist is up to the routes.
   acceptSessions(app)
   const photos = memoryPhotos((count) => count.toString(16).padStart(64, '0'))
   const sessions = sessionsStore(database.db)
   await app.register(sessionsRoutes, { store: sessions, photos, resolveTrack: async (link: string) => `track:${link}` })
-  store = adminCalendarsStore(database.db)
+  store = teamCalendarsStore(database.db)
   const feeds = { list: async () => [] } as unknown as CalendarFeedsStore
   const reads = { of: () => undefined } as unknown as CalendarReads
-  await app.register(adminCalendarsRoutes, { store, feeds, reads, sessions, siteOrigin: 'https://parking.radio', environment: 'production' })
+  await app.register(teamCalendarsRoutes, { store, feeds, reads, sessions, siteOrigin: 'https://parking.radio', environment: 'production' })
 })
 
 afterAll(async () => {
@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 type Admin = typeof TEST_ADMIN
 
-// An admin who accepted their invite.
+// A team member who accepted their invite.
 async function createAdmin(email = 'ana@example.com'): Promise<Admin> {
   const [row] = await database.db.insert(users).values({ email, passwordHash: 'hash' }).returning()
   return { id: row.id, email, sessionVersion: row.sessionVersion }
@@ -67,7 +67,7 @@ async function tokenRequest(method: 'GET' | 'POST', admin: Admin) {
   return app.inject({ method, url: '/api/admin/ics-subscription-token', cookies: await sessionCookies(admin) })
 }
 
-// The admin's token, which has to be given.
+// The team member's token, which has to be given.
 async function tokenOf(admin: Admin, method: 'GET' | 'POST' = 'GET'): Promise<string> {
   const response = await tokenRequest(method, admin)
   expect(response.statusCode, response.body).toBe(200)
@@ -77,7 +77,7 @@ async function tokenOf(admin: Admin, method: 'GET' | 'POST' = 'GET'): Promise<st
 const sessionsFeed = (token: string) => app.inject({ method: 'GET', url: `/sessions.ics?token=${token}` })
 
 describe('the token', () => {
-  it("is the admin's own, the same each time it's asked for, until it's replaced, which makes the previous one stop working", async () => {
+  it("is the team member's own, the same each time it's asked for, until it's replaced, which makes the previous one stop working", async () => {
     const [ana, brume] = [await createAdmin(), await createAdmin('brume@example.com')]
     const token = await tokenOf(ana)
     expect(token).toMatch(/^[0-9a-f]{64}$/)
@@ -98,17 +98,17 @@ describe('the token', () => {
     for (const malformed of ['x', '%00', `${token.slice(0, 63)}%00`, token.toUpperCase(), `${token}a`, `%20${token}`, '%E2%82%AC'.repeat(30)]) {
       const response = await sessionsFeed(malformed)
       expect(response.statusCode, malformed).toBe(403)
-      expect(response.json()).toEqual({ ok: false, error: "The link's token isn't an admin's" })
+      expect(response.json()).toEqual({ ok: false, error: "The link's token isn't a team member's" })
     }
   })
 
-  it('is the same for requests that ask for it at once, before the admin has one', async () => {
+  it('is the same for requests that ask for it at once, before the team member has one', async () => {
     const ana = await createAdmin()
     const tokens = await Promise.all(Array.from({ length: 5 }, () => tokenOf(ana)))
     expect(new Set(tokens).size).toBe(1)
   })
 
-  it("keeps working when the admin chooses a new password, but not once they're revoked", async () => {
+  it("keeps working when the team member chooses a new password, but not once they're revoked", async () => {
     const ana = await createAdmin()
     const token = await tokenOf(ana)
     await database.db.update(users).set({ passwordHash: 'another', sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, ana.id))
@@ -116,9 +116,9 @@ describe('the token', () => {
     expect(await tokenOf(ana)).toBe(token)
     expect((await sessionsFeed(token)).statusCode).toBe(200)
 
-    await adminsStore(database.db).delete(ana.id)
+    await teamStore(database.db).delete(ana.id)
     expect((await sessionsFeed(token)).statusCode).toBe(403)
-    // A request whose session was checked before the admin was revoked.
+    // A request whose session was checked before the team member was revoked.
     for (const method of ['GET', 'POST'] as const) {
       const response = await tokenRequest(method, ana)
       expect(response.statusCode).toBe(401)
@@ -140,7 +140,7 @@ async function change(url: string, payload: object) {
   expect(response.statusCode, response.body).toBe(200)
 }
 
-describe('AdminCalendarsStore.sessions', () => {
+describe('TeamCalendarsStore.sessions', () => {
   const since = new Date('2025-11-14T00:00-05:00')
   const idsOf = async () => (await store.sessions(since)).map(({ id }) => id).toSorted()
 

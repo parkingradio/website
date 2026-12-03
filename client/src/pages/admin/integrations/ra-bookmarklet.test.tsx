@@ -19,7 +19,7 @@ describe('The bookmarklet that publishes on RA', () => {
     scripts[scripts.length - 1].remove()
   })
 
-  it('is named after the environment outside production, so that admins tell their bookmarks apart', () => {
+  it('is named after the environment outside production, so that team members tell their bookmarks apart', () => {
     render(
       <ConfigContext value={{ kind: 'loaded', config: { ...CONFIG, environment: 'test' } }}>
         <RaBookmarklet />

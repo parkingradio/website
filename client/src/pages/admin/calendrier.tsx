@@ -115,7 +115,7 @@ function useFeedsRefresh(onRead: () => void): FeedsRefresh & { refresh: () => Pr
     setState({ reading: true, said: 'Lecture des calendriers externes…', error: null })
     const result = await api.POST('/api/admin/calendar/feeds/refresh')
     if (!result.ok) return setState({ reading: false, said: '', error: result.error })
-    // Sighted admins see the warnings of "À régler" change: screen readers are told which feeds they're about.
+    // Sighted team members see the warnings of "À régler" change: screen readers are told which feeds they're about.
     const failed = result.feeds.filter((feed) => feed.error !== null).map(({ name }) => `«\u00a0${name}\u00a0»`)
     const said = failed.length === 0 ? 'Calendriers externes relus.' : `Calendriers externes relus, sauf ${namesFormat.format(failed)}\u00a0: voir «\u00a0À régler\u00a0».`
     setState({ reading: false, said, error: null })
@@ -142,7 +142,8 @@ export function Calendrier() {
   const reads = useCalendar(from, to, changes)
   const conflicts = useConflicts(changes)
   const feeds = useFeedsRefresh(changed)
-  // The token of the legend's links to the admin's calendars, read once, rather than each time the legend is shown again.
+  // The token of the legend's links to the team member's calendars, read once, rather than each time the legend is
+  // shown again.
   const subscription = useApi('/api/admin/ics-subscription-token')
   // Only a calendar read for the view's days is shown in it, with, for the month, the grid of its own, which depends on
   // the month alone, unlike `grid`, which is made again on each render.
@@ -347,8 +348,8 @@ export function Calendrier() {
   )
 }
 
-// The legend's entries, with their tooltips, and the admin's calendar that each links to, if any: its path, and what its
-// link says it's the calendar of.
+// The legend's entries, with their tooltips, and the team member's calendar that each links to, if any: its path, and
+// what its link says it's the calendar of.
 const LEGEND = [
   { kind: 'session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
   {
@@ -367,7 +368,7 @@ const LEGEND = [
 ] as const
 
 // What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
-// screens their marks (see calendrier.css), and the links to the admin's calendars of the sessions, the
+// screens their marks (see calendrier.css), and the links to the team member's calendars of the sessions, the
 // unavailabilities and the available time once their token is known.
 function Legend({ token }: { token: string | null }) {
   return (
@@ -391,8 +392,8 @@ function Legend({ token }: { token: string | null }) {
   )
 }
 
-// A link to one of the admin's calendars, at `path`, the calendar of `of`, which opens the calendar app (see
-// docs/design/server/admin-calendars.md): a calendar with a plus.
+// A link to one of the team member's calendars, at `path`, the calendar of `of`, which opens the calendar app (see
+// docs/design/server/team-calendars.md): a calendar with a plus.
 function SubscribeLink({ calendar: { path, of }, token }: { calendar: { path: string; of: string }; token: string }) {
   const name = `s'abonner au calendrier des ${of}`
   return (

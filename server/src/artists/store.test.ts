@@ -112,7 +112,7 @@ describe('validateProfile', () => {
     email: 'artiste@example.com',
     phone: '418 555-0123',
   })
-  // What's wrong with the valid profile with these changes, as an artist or an admin sends it.
+  // What's wrong with the valid profile with these changes, as an artist or a team member sends it.
   const error = (changes: Record<string, unknown>, schema: typeof ArtistProfile | typeof AdminArtistProfile = ArtistProfile) => {
     try {
       validateProfile({ ...valid(), ...changes }, schema)
@@ -218,9 +218,9 @@ describe('validateProfile', () => {
     ])
   })
 
-  describe('as admins send it', () => {
+  describe('as the team sends it', () => {
     const ADMIN = AdminArtistProfile
-    // What admins can leave out, as it's saved when they do.
+    // What the team can leave out, as it's saved when they do.
     const LEFT_OUT: Partial<Profile> = { country: '', city: '', genres: [], bio: '', links: {}, email: null, phone: '' }
 
     it('takes a profile without a country, city, genres, bio, links, email or phone', () => {

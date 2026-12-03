@@ -358,7 +358,7 @@ describe('POST /api/applications', () => {
     const invalid = [
       { parts: { artist: asCollective({ name: '' }) }, error: 'Indiquez le nom du collectif.' },
       { parts: { artist: asCollective({ name: 'x'.repeat(101) }) }, error: 'Le nom du collectif dépasse 100 caractères.' },
-      // Which admins can leave out, but a collective that applies can't.
+      // Which the team can leave out, but a collective that applies can't.
       { parts: { artist: asCollective({ country: '' }) }, error: 'Choisissez le pays.' },
       { parts: { artist: asCollective({ description: '' }) }, error: 'Écrivez quelques lignes de description.' },
       { parts: { artist: asCollective({ links: {} }) }, error: 'Ajoutez au moins un lien.' },
@@ -405,7 +405,7 @@ describe('POST /api/applications', () => {
     expect(collectives).toHaveLength(0)
   })
 
-  it("ignores notes sent with the application, which only admins write", async () => {
+  it("ignores notes sent with the application, which only the team writes", async () => {
     const app = await buildApp()
     expect((await apply(app, { application: { ...fields(), notes: 'Retenez-moi.' } })).statusCode).toBe(200)
     expect(applications).toHaveLength(1)
@@ -453,7 +453,7 @@ describe('POST /api/applications', () => {
     const invalid = [
       { parts: { artist: asArtist({ links: { soundcloud: 'https://instagram.com/foo' } }) }, error: "SoundCloud : ce n'est pas une adresse SoundCloud." },
       { parts: { artist: asArtist({ email: 'pas une adresse' }) }, error: 'Indiquez une adresse e-mail valide.' },
-      // Which admins can leave out, but artists can't.
+      // Which the team can leave out, but artists can't.
       { parts: { artist: asArtist({ country: '' }) }, error: 'Choisissez le pays.' },
       { parts: { artist: asArtist({ city: '' }) }, error: 'Indiquez la ville.' },
       { parts: { artist: asArtist({ genres: [] }) }, error: 'Choisissez au moins un genre.' },

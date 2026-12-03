@@ -103,7 +103,7 @@ accept_invite() {
         --data "{\"token\":\"${token}\",\"password\":\"${password}\"}" "${BASE_URL}/api/auth/accept-invite"
 }
 
-# new_admin <email> <password> -- create an admin who accepted their invite, as the create-admin command does.
+# new_admin <email> <password> -- create a team member who accepted their invite, as the create-admin command does.
 new_admin() {
     create_admin "$1"
     expect_output "Created admin $1."
@@ -199,7 +199,8 @@ sql() {
     docker exec "$PG" psql --quiet --no-align --tuples-only --username parking_radio --dbname parking_radio --command "$1"
 }
 
-# json <method> <url> [<body>] -- send a request with a JSON body, with the session cookie in `cookie`, e.g. an admin's.
+# json <method> <url> [<body>] -- send a request with a JSON body, with the session cookie in `cookie`, e.g. a team
+# member's.
 json() {
     local body=()
     if [ -n "${3:-}" ]; then body=(--header 'Content-Type: application/json' --data "$3"); fi
@@ -240,7 +241,7 @@ readonly AUTHORIZATION="${BASE_URL}/api/admin/oauth/authorization"
 readonly VERIFIER="$(openssl rand -hex 32)"
 readonly CHALLENGE="$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=\n')"
 
-# authorize -- allow Claude as the admin of `cookie`, and print the code it gets.
+# authorize -- allow Claude as the team member of `cookie`, and print the code it gets.
 authorize() {
     json POST "$AUTHORIZATION" "{\"response_type\":\"code\",\"client_id\":\"${CLAUDE}\",\"redirect_uri\":\"${CALLBACK}\",\
 \"code_challenge\":\"${CHALLENGE}\",\"code_challenge_method\":\"S256\",\"state\":\"s\",\"allow\":true}"

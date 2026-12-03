@@ -5,7 +5,7 @@ These documents are the authoritative reference for what the site does. They're 
 - [server/](server/README.md): the server, area by area. Each document says what the server keeps for its area, how
   it behaves, and every endpoint of the area, with what it accepts and returns. Together, they specify the API
   completely, along with everything the server does on its own, e.g. moving along the radio's rotation.
-- [client/](client/architecture.md): the site as visitors and admins see it, one document per page. Each one says what
+- [client/](client/architecture.md): the site as visitors and the team see it, one document per page. Each one says what
   the page shows and does, and ends with the endpoints it calls. It links to the server documents for what the server
   does, rather than saying it again.
 
@@ -33,17 +33,17 @@ design: when they disagree, these documents still win.
 | Document | What it covers |
 |---|---|
 | [README](server/README.md) | Conventions every endpoint follows, how the server serves the client, `/healthz`, `/api/config`, emails, and the index of every endpoint |
-| [Radio](server/radio.md) | The radio's rotation of sets, which admins choose and order, and the SoundCloud app its tracks are read through |
+| [Radio](server/radio.md) | The radio's rotation of sets, which the team chooses and orders, and the SoundCloud app its tracks are read through |
 | [Video](server/video.md) | The YouTube channel's lives, which the server detects, and the credentials they're read with |
 | [Artists](server/artists.md) | Artists, their photos, and their public profiles |
 | [Collectives](server/collectives.md) | Collectives, their members, their photos, and their public profiles |
 | [Applications](server/applications.md) | Artists' and collectives' applications, applying through the form, and the emails about them |
 | [Sessions](server/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings on SoundCloud and YouTube |
 | [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, and their calendar feed |
-| [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which admins approve when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
-| [Admins' calendars](server/admin-calendars.md) | Admins' calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
-| [Admins](server/admins.md) | Admins, invites and sessions |
-| [OAuth](server/oauth.md) | Apps that act as an admin, e.g. Claude: connecting them, and their connections |
+| [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which the team approves when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
+| [The team's calendars](server/team-calendars.md) | The team's calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
+| [The team](server/team.md) | Who can log in to the admin pages, invites and logged-in sessions |
+| [OAuth](server/oauth.md) | Apps that act as a team member, e.g. Claude: connecting them, and their connections |
 | [MCP server](server/mcp.md) | What connected apps can do: the API's endpoints, as tools |
 | [RA events](server/ra-events.md) | Parking Radio's events, read from Resident Advisor |
 | [Publishing on RA](server/ra-publication.md) | What the bookmarklet that creates a session's event on Resident Advisor gets from the server, and the token it gets it with |
@@ -64,16 +64,16 @@ design: when they disagree, these documents still win.
 | [Contribuer](client/contribuer.md) | Donations |
 | [Page introuvable](client/not-found.md) | Any URL that isn't one of the site's pages |
 | [Admin](client/admin/layout.md) | What every admin page shares: logging in, the menu |
-| [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which admins approve when they're expected, the sessions outside protected time, the sessions without an assignee, and the sessions without a date |
+| [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which the team approves when they're expected, the sessions outside protected time, the sessions without an assignee, and the sessions without a date |
 | [Candidatures](client/admin/candidatures.md) | Going through applications |
 | [Sessions](client/admin/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings |
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |
 | [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, and its scheduled lives |
-| [Intégrations](client/admin/integrations.md) | Connecting Claude, the admin's connected apps, and the RA bookmarklet |
-| [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the admin, and the page that ends connecting an app |
-| [Admins](client/admin/admins.md) | Who can access the admin pages |
+| [Intégrations](client/admin/integrations.md) | Connecting Claude, the team member's connected apps, and the RA bookmarklet |
+| [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the team member, and the page that ends connecting an app |
+| [Équipe](client/admin/equipe.md) | The team, who can access the admin pages |
 | [Configuration](client/admin/configuration.md) | The settings that change what the site does |
 
 The deployment is described in [deployment.md](../deployment.md).

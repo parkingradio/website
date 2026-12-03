@@ -13,7 +13,7 @@
 #   its artists nor any photo, but a collective can have an artist's email
 # - if two people apply with the same new email at the same time, only one artist is created
 # - an application without a token is refused
-# - an artist can't leave out their city, which only admins can, like their country, genres, links or phone
+# - an artist can't leave out their city, which only the team can, like their country, genres, links or phone
 # - applications are rate limited per CF-Connecting-IP
 
 source "$(dirname "$0")/lib.sh"
@@ -192,7 +192,7 @@ apply 198.51.100.16 "$(profile Tokenless tokenless@integration.test)" ''
 expect_status 400
 expect_body_contains 'La vérification anti-robot a échoué.'
 
-echo "  an artist can't leave out their city, which only admins can"
+echo "  an artist can't leave out their city, which only the team can"
 apply 198.51.100.16 "$(profile Cityless cityless@integration.test | sed 's/"city":"Montréal"/"city":""/')"
 expect_status 400
 expect_body_contains 'Indiquez la ville.'

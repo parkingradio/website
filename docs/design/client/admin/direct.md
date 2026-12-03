@@ -1,7 +1,7 @@
 # En direct
 
 At `/admin/direct`: whether Parking Radio's YouTube channel is live, as the server detects it, and its scheduled lives
-(see [Lives](../../server/video.md#lives)), so that admins can check that it does. The site plays the live while it
+(see [Lives](../../server/video.md#lives)), so that the team can check that it does. The site plays the live while it
 lasts (see [The live, in Radio](../../server/radio.md#the-live)).
 
 Until the YouTube credentials have been entered, a line at the top says that lives can't be detected until then, and

@@ -194,17 +194,17 @@ be swapped in by hand.
 
 ## Creating admins
 
-A new deployment has no admins. Once it's deployed, create the first one with `tools/create-admin`, which prints a link
-where they choose their password:
+A new deployment has no one on its team. Once it's deployed, create the first team member with `tools/create-admin`,
+which prints a link where they choose their password:
 
 ```sh
 export AWS_PROFILE=your-aws-profile
 tools/create-admin you@example.com --environment test
 ```
 
-That admin can then invite the others from the admin pages. The link lasts 24 hours and can be used once. Nothing is
-emailed, so this works before email is set up. This also regains admin access after being locked out (e.g. forgetting
-your password).
+They can then invite the others from the admin pages. The link lasts 24 hours and can be used once. Nothing is
+emailed, so this works before email is set up. This also regains access to the admin pages after being locked out (e.g.
+forgetting your password).
 
 ## Tearing down a deployment
 
@@ -274,7 +274,7 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
 
 ## Email
 
-The app sends emails as `noreply@<domain>` (e.g. admin invites) through SES. Terraform verifies the domain as an SES
+The app sends emails as `noreply@<domain>` (e.g. team invites) through SES. Terraform verifies the domain as an SES
 identity, with its DKIM records in Cloudflare, and lets the app's instance send as that one address only. The domain's
 MX, SPF and DMARC records, if any, are left to whoever handles its mail, so deploying doesn't conflict with an existing
 mail setup.

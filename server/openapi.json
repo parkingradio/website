@@ -7,59 +7,6 @@
   },
   "components": {
     "schemas": {
-      "Admin": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "active",
-              "invited",
-              "expired"
-            ]
-          },
-          "inviteExpiresAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "invitedBy": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "you": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "status",
-          "inviteExpiresAt",
-          "invitedBy",
-          "createdAt",
-          "you"
-        ],
-        "additionalProperties": false
-      },
       "AdminArtistProfile": {
         "type": "object",
         "properties": {
@@ -349,22 +296,6 @@
         "required": [
           "name",
           "members"
-        ],
-        "additionalProperties": false
-      },
-      "AdminReference": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "email"
         ],
         "additionalProperties": false
       },
@@ -754,7 +685,7 @@
           },
           "notes": {
             "type": "string",
-            "description": "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them"
+            "description": "What the team notes about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them"
           },
           "notesUpdatedBy": {
             "type": [
@@ -821,7 +752,7 @@
           "accepted",
           "rejected"
         ],
-        "description": "What admins decide about an application: its status, unless its sets or sessions give it another (see Status)"
+        "description": "What the team decides about an application: its status, unless its sets or sessions give it another (see Status)"
       },
       "ApplicationFields": {
         "type": "object",
@@ -1041,7 +972,7 @@
           "done",
           "rejected"
         ],
-        "description": "Worked out from what admins decided and from the statuses of its sets or sessions"
+        "description": "Worked out from what the team decided and from the statuses of its sets or sessions"
       },
       "Artist": {
         "type": "object",
@@ -1274,7 +1205,7 @@
           },
           "approvedBy": {
             "type": "string",
-            "description": "The email of the admin who approved it"
+            "description": "The email of the team member who approved it"
           },
           "approvedAt": {
             "type": "string",
@@ -1338,14 +1269,14 @@
           },
           "createdBy": {
             "type": "string",
-            "description": "The email of the admin who added it"
+            "description": "The email of the team member who added it"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
           "updatedBy": {
-            "description": "The email of the admin who last changed it, or null until it is changed",
+            "description": "The email of the team member who last changed it, or null until it is changed",
             "type": [
               "string",
               "null"
@@ -2371,7 +2302,7 @@
           },
           "token": {
             "type": "string",
-            "description": "The token of the links of the admin's calendars"
+            "description": "The token of the links of the team member's calendars"
           }
         },
         "required": [
@@ -2576,7 +2507,7 @@
             "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
           },
           "assignee": {
-            "description": "The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none",
+            "description": "The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none",
             "type": [
               "string",
               "null"
@@ -4072,13 +4003,13 @@
           "assignee": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AdminReference"
+                "$ref": "#/components/schemas/TeamMemberReference"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The admin who's responsible for running the session"
+            "description": "The team member who's responsible for running the session"
           }
         },
         "required": [
@@ -4523,6 +4454,75 @@
         ],
         "additionalProperties": false
       },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "invited",
+              "expired"
+            ]
+          },
+          "inviteExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invitedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "status",
+          "inviteExpiresAt",
+          "invitedBy",
+          "createdAt",
+          "you"
+        ],
+        "additionalProperties": false
+      },
+      "TeamMemberReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "additionalProperties": false
+      },
       "TimeSlot": {
         "type": "object",
         "properties": {
@@ -4713,9 +4713,9 @@
     },
     "/api/auth/login": {
       "post": {
-        "summary": "Logs in as an admin",
+        "summary": "Logs in as a team member",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "requestBody": {
           "required": true,
@@ -4814,7 +4814,7 @@
       "post": {
         "summary": "Logs out",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "responses": {
           "200": {
@@ -4842,9 +4842,9 @@
     },
     "/api/auth/accept-invite": {
       "post": {
-        "summary": "Sets an invited admin's password",
+        "summary": "Sets an invited team member's password",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "requestBody": {
           "required": true,
@@ -4905,9 +4905,9 @@
     },
     "/api/admin/me": {
       "get": {
-        "summary": "The logged-in admin",
+        "summary": "The logged-in team member",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "responses": {
           "200": {
@@ -4943,12 +4943,12 @@
         }
       }
     },
-    "/api/admin/admins": {
+    "/api/admin/team-members": {
       "get": {
-        "operationId": "list_admins",
-        "summary": "Every admin, with their id, and whether they accepted their invite, which they need to be assigned sessions",
+        "operationId": "list_team_members",
+        "summary": "Every team member, with their id, and whether they accepted their invite, which they need to be assigned sessions",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "responses": {
           "200": {
@@ -4970,17 +4970,17 @@
                       "maximum": 9007199254740991,
                       "description": "How many items the list has"
                     },
-                    "admins": {
+                    "teamMembers": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Admin"
+                        "$ref": "#/components/schemas/TeamMember"
                       }
                     }
                   },
                   "required": [
                     "ok",
                     "total",
-                    "admins"
+                    "teamMembers"
                   ],
                   "additionalProperties": false
                 }
@@ -5010,11 +5010,11 @@
         }
       }
     },
-    "/api/admin/admins/{id}": {
+    "/api/admin/team-members/{id}": {
       "delete": {
-        "summary": "Revokes an admin, or cancels their invite",
+        "summary": "Revokes a team member, or cancels their invite",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "parameters": [
           {
@@ -5102,9 +5102,9 @@
     },
     "/api/admin/invite": {
       "post": {
-        "summary": "Invites an admin by email",
+        "summary": "Invites someone to the team by email",
         "tags": [
-          "Admins"
+          "The team"
         ],
         "requestBody": {
           "required": true,
@@ -9220,7 +9220,7 @@
     "/api/admin/applications/{id}/notes": {
       "put": {
         "operationId": "update_application_notes",
-        "summary": "Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
+        "summary": "Replaces what the team notes about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
         "tags": [
           "Applications"
         ],
@@ -9859,7 +9859,7 @@
                     "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
                   },
                   "assignee": {
-                    "description": "The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none",
+                    "description": "The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none",
                     "type": [
                       "string",
                       "null"
@@ -11611,7 +11611,7 @@
     },
     "/api/ra-publication/ra-event": {
       "put": {
-        "summary": "Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's admin",
+        "summary": "Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's team member",
         "tags": [
           "Publishing on RA"
         ],
@@ -12611,7 +12611,7 @@
     "/api/admin/calendar/conflicts/{id}/approval": {
       "put": {
         "operationId": "update_calendar_conflict_approval",
-        "summary": "Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling",
+        "summary": "Approves a conflict that the team member says is expected, with the reason they give, or replaces its approval: it then no longer needs settling",
         "tags": [
           "Calendar"
         ],
@@ -12846,9 +12846,9 @@
     },
     "/api/admin/ics-subscription-token": {
       "get": {
-        "summary": "The token of the links of the admin's calendars, which they get the first time they ask for it",
+        "summary": "The token of the links of the team member's calendars, which they get the first time they ask for it",
         "tags": [
-          "Admins' calendars"
+          "The team's calendars"
         ],
         "responses": {
           "200": {
@@ -12884,9 +12884,9 @@
         }
       },
       "post": {
-        "summary": "Replaces the token of the links of the admin's calendars, which makes the previous links stop working",
+        "summary": "Replaces the token of the links of the team member's calendars, which makes the previous links stop working",
         "tags": [
-          "Admins' calendars"
+          "The team's calendars"
         ],
         "responses": {
           "200": {
@@ -13763,7 +13763,7 @@
     },
     "/api/admin/connections": {
       "get": {
-        "summary": "The logged-in admin's connected apps",
+        "summary": "The logged-in team member's connected apps",
         "tags": [
           "OAuth"
         ],
@@ -13829,7 +13829,7 @@
     },
     "/api/admin/connections/{id}": {
       "delete": {
-        "summary": "Disconnects one of the logged-in admin's apps",
+        "summary": "Disconnects one of the logged-in team member's apps",
         "tags": [
           "OAuth"
         ],

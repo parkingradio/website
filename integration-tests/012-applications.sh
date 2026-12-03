@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# The admin routes for applications work with a real database. The server's unit tests fake the database, so this is
+# The team endpoints of applications work with a real database. The server's unit tests fake the database, so this is
 # where we check:
 # - the applications table, and that the database takes every decision, but not the statuses it works out
 # - that an application's notes are saved, with their line breaks, without counting as changing the application
 # - that dates come back from the database as "YYYY-MM-DD"
 # - that an application belongs to either an artist or a collective who exists, which the database checks too
 # - that applications are listed by when they were received, the most recent first, and that an application was received
-#   when it was created unless an admin said otherwise
+#   when it was created unless a team member said otherwise
 # - applications listed by artist or by collective
 # - that deleting an artist deletes their applications, but not those of their collectives, and that deleting a
 #   collective deletes its applications
@@ -142,7 +142,7 @@ for decision in accepted rejected new; do
     expect_body_contains "\"decisionUpdatedBy\":\"${ADMIN_EMAIL}\""
 done
 [ "$(sql "select decision from applications where id = '${first}'")" = new ] || fail "expected the decision to be saved"
-# Its sets and sessions make it planned or done, which admins don't decide (see 021-sessions.sh).
+# Its sets and sessions make it planned or done, which the team doesn't decide (see 021-sessions.sh).
 for decision in maybe planned done scheduled; do
     json PUT "${BASE_URL}/api/admin/applications/${first}/decision" "{\"decision\":\"${decision}\"}"
     expect_status 400

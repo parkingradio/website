@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { addDays } from '../api/formats.js'
 import { useZodSchemas } from '../api/schemas.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
@@ -251,7 +251,7 @@ describe('approving conflicts', () => {
 
   const theConflict = async (app: App): Promise<ConflictBody> => (await list(app)).json().conflicts[0]
 
-  it("approves a conflict with its reason, trimmed, as the admin, now, or replaces its approval, which the next lists give", async () => {
+  it("approves a conflict with its reason, trimmed, as the team member, now, or replaces its approval, which the next lists give", async () => {
     const app = await buildApp()
     const { id } = await theConflict(app)
     const response = await approve(app, id, { reason: "  L'artiste est l'invité qui séjourne au studio " })

@@ -8,9 +8,9 @@
 # - credentials that aren't valid are refused before YouTube is asked about them
 # - a key with a line break in it is refused too, without being quoted in the response or the logs
 # - credentials in the right format are saved, and read through right away
-# - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, by admins, and publicly
-#   once it has started, without the scheduled lives, and the server logs when it starts detecting it, and when it stops,
-#   but never the key
+# - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, by the team, and
+#   publicly once it has started, without the scheduled lives, and the server logs when it starts detecting it, and when
+#   it stops, but never the key
 # The reads every 30 seconds are tested by the server's own tests (server/src/video/reads.test.ts).
 
 source "$(dirname "$0")/lib.sh"

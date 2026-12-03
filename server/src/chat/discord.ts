@@ -61,7 +61,7 @@ const CHANNEL_NOT_FOUND =
   'and that it has View Channel in it'
 
 // The credentials were refused: by Discord, e.g. the token, or the bot can't read the channel, or before asking Discord,
-// because the token isn't in the format of Discord's tokens (see `BOT_TOKEN`). The message says why, for admins.
+// because the token isn't in the format of Discord's tokens (see `BOT_TOKEN`). The message says why, for the team.
 export class DiscordRefused extends Error {}
 
 // The bot's and the channel's names on Discord.

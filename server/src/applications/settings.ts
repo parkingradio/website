@@ -4,7 +4,7 @@ import { applicationsSettings } from '../db/schema.js'
 // Who the applications artists send are emailed to, as chosen on the admin pages.
 export type ApplicationsSettings = {
   recipients: string[]
-  // The email of the admin who last changed them, and when.
+  // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
 }

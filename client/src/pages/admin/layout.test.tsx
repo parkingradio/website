@@ -57,14 +57,14 @@ describe('Admin pages', () => {
       ['rotation radio', '/admin/rotation'],
       ['en direct', '/admin/direct'],
       ['intégrations', '/admin/integrations'],
-      ['admins', '/admin/admins'],
+      ['équipe', '/admin/equipe'],
       ['configuration', '/admin/configuration'],
     ])
   })
 
   it('shows the login form in place of the page while logged out, then the page once logged in', async () => {
     mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/invite': { ok: true } })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument())
     expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
@@ -72,13 +72,13 @@ describe('Admin pages', () => {
 
     logIn()
 
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Admins' })).toBeInTheDocument())
-    expect(screen.getByTestId('path')).toHaveTextContent('/admin/admins')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Équipe' })).toBeInTheDocument())
+    expect(screen.getByTestId('path')).toHaveTextContent('/admin/equipe')
   })
 
   it('shows the login form again after logging out', async () => {
     mockFetch({ ...LOGGED_IN, '/api/auth/logout': { ok: true } })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
 
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     fireEvent.click(within(adminMenu()).getByRole('button', { name: 'se déconnecter' }))
@@ -92,8 +92,8 @@ describe('Admin pages', () => {
   })
 
   it('stays logged in when logging out fails, and says so until trying again', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/admins': { ok: true, admins: [] }, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
-    renderAt('/admin/admins')
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
+    renderAt('/admin/equipe')
 
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     const logout = within(adminMenu()).getByRole('button', { name: 'se déconnecter' })
@@ -134,10 +134,10 @@ describe('Admin pages', () => {
   })
 
   it('shows the login form when the session ends, in StrictMode too', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/admins': UNAUTHORIZED })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': UNAUTHORIZED })
     render(
       <StrictMode>
-        <MemoryRouter initialEntries={['/admin/admins']}>
+        <MemoryRouter initialEntries={['/admin/equipe']}>
           <App />
         </MemoryRouter>
       </StrictMode>,
@@ -148,14 +148,14 @@ describe('Admin pages', () => {
   })
 
   it("doesn't say that the session ended after logging out, even when a request fails with 401 meanwhile", async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/admins': { ok: true, admins: [] }, '/api/admin/features': UNAUTHORIZED, '/api/auth/logout': { ok: true } })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/admin/features': UNAUTHORIZED, '/api/auth/logout': { ok: true } })
     // A request of the section's, which fails with 401 while the logout is under way.
     const answer = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (input instanceof Request && input.url.endsWith('/api/auth/logout')) await api.GET('/api/admin/features')
       return answer(input, init)
     })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
 
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     fireEvent.click(within(adminMenu()).getByRole('button', { name: 'se déconnecter' }))
@@ -166,8 +166,8 @@ describe('Admin pages', () => {
   })
 
   it('stops listening for the session ending once the admin pages are gone', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/admins': { ok: true, admins: [] }, '/api/admin/features': UNAUTHORIZED })
-    const { unmount } = renderAt('/admin/admins')
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/admin/features': UNAUTHORIZED })
+    const { unmount } = renderAt('/admin/equipe')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     const error = vi.spyOn(console, 'error')
 
@@ -179,7 +179,7 @@ describe('Admin pages', () => {
   it("says so, rather than showing the login form, when it can't tell whether there's a session", async () => {
     // Firefox's message, which already ends with a period.
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('NetworkError when attempting to fetch resource.'))))
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -210,7 +210,7 @@ describe("The menu's badge on calendrier", () => {
   // What Calendrier reads: the calendar of November's grid, and every conflict of the year ahead.
   const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
   const CONFLICTS = '/api/admin/calendar/conflicts'
-  const ADMINS = { '/api/admin/admins': { ok: true, admins: [] } }
+  const ADMINS = { '/api/admin/team-members': { ok: true, teamMembers: [] } }
   const calendar = {
     ok: true,
     today: '2026-11-19',
@@ -244,7 +244,7 @@ describe("The menu's badge on calendrier", () => {
 
   it('gives how many conflicts there are', async () => {
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(2) })
-    const first = renderAt('/admin/admins')
+    const first = renderAt('/admin/equipe')
 
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 2 conflits'))
     expect(link()).toHaveAttribute('href', '/admin/calendrier')
@@ -252,20 +252,20 @@ describe("The menu's badge on calendrier", () => {
     first.unmount()
 
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(1) })
-    const second = renderAt('/admin/admins')
+    const second = renderAt('/admin/equipe')
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 1 conflit'))
     second.unmount()
 
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(0) })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
-    await screen.findByRole('heading', { level: 1, name: 'Admins' })
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
     expect(link()).toHaveAccessibleName('calendrier')
   })
 
   it("is read again each time another page opens, and stays as it was when it can't be", async () => {
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: { ok: false, error: 'Internal server error' } })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
     expect(link()).toHaveAccessibleName('calendrier')
 
@@ -274,9 +274,9 @@ describe("The menu's badge on calendrier", () => {
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 3 conflits'))
 
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: { ok: false, error: 'Internal server error' } })
-    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'admins' }))
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
-    await screen.findByRole('heading', { level: 1, name: 'Admins' })
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
     expect(link()).toHaveAccessibleName('calendrier, 3 conflits')
   })
 
@@ -293,7 +293,7 @@ describe("The menu's badge on calendrier", () => {
   it("doesn't take an answer that comes once Calendrier is open", async () => {
     const late = held()
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: late.body, [NOVEMBER]: calendar, [CONFLICTS]: conflicts(1, 1) })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
     await waitFor(() => expect(requestsTo('GET', TODAY)).toHaveLength(1))
 
     fireEvent.click(link())
@@ -304,7 +304,7 @@ describe("The menu's badge on calendrier", () => {
 
   it('is read again when the tab is shown, at most once a minute', async () => {
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(1) })
-    renderAt('/admin/admins')
+    renderAt('/admin/equipe')
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 1 conflit'))
 
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(2) })

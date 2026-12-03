@@ -5,7 +5,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { artistsRoutes } from '../artists/routes.js'
 import { artistsStore } from '../artists/store.js'
 import { JPEG, PNG, memoryPhotos } from '../artists/test-photos.js'
@@ -24,8 +24,8 @@ import type { EventsStore } from './store.js'
 
 // What's public, against a real database: the events, which are the announced sessions, and the artists and collectives
 // they make public, with their photos and flyers (see docs/design/server/events.md, and "Public profiles" in artists.md
-// and collectives.md). Sessions, artists and collectives are added and changed through the admin routes, and the public
-// ones are asked without a session.
+// and collectives.md). Sessions, artists and collectives are added and changed through the team endpoints, and the
+// public ones are asked without a session.
 
 // The photos and flyers, as the bucket would keep them, by key, named with 64 hex digits, which the database takes as
 // keys made from their content (see `contentKey` in db/schema.ts).
@@ -66,14 +66,14 @@ beforeEach(async () => {
   photos.reset()
 })
 
-// An admin's request, which has to succeed, with a JSON body.
+// A team member's request, which has to succeed, with a JSON body.
 async function admin(method: 'PUT' | 'PATCH', url: string, payload: object) {
   const response = await app.inject({ method, url, payload, cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)
   return response.json()
 }
 
-// An admin's request that adds something, which has to succeed, as multipart/form-data, with these parts.
+// A team member's request that adds something, which has to succeed, as multipart/form-data, with these parts.
 async function adminForm(url: string, parts: Parameters<typeof multipartBody>[0]) {
   const response = await app.inject({ method: 'POST', url, ...multipartBody(parts), cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)

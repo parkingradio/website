@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { OAuthStore } from './store.js'
 import { oauthRoutes } from './routes.js'
 
@@ -176,7 +176,7 @@ describe('OAuth routes', () => {
   })
 
   describe('connections', () => {
-    it("lists the admin's own, by the names of their apps", async () => {
+    it("lists the team member's own, by the names of their apps", async () => {
       const createdAt = new Date('2026-11-01T12:00:00Z')
       const lastUsedAt = new Date('2026-11-02T12:00:00Z')
       store.list.mockResolvedValueOnce([{ id: 'connection-id', clientId: CLAUDE_CODE, scopes: ['admin'], createdAt, lastUsedAt }])
@@ -190,7 +190,7 @@ describe('OAuth routes', () => {
       expect(store.list).toHaveBeenCalledWith(TEST_ADMIN.id)
     })
 
-    it("ends one of the admin's own, or fails with 404", async () => {
+    it("ends one of the team member's own, or fails with 404", async () => {
       const app = await buildApp()
       const deleted = await app.inject({ method: 'DELETE', url: '/api/admin/connections/connection-id', cookies: await sessionCookies() })
       expect(deleted.json()).toEqual({ ok: true })

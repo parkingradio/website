@@ -23,7 +23,7 @@ const CredentialsRequest = z.object({
   apiKey: Credential.regex(API_KEY, NOT_AN_API_KEY).meta({ description: `The API key, only letters, digits, - or _. ${Credential.description}` }),
 })
 
-// The channel's live, as the admin endpoints and `GET /api/on-air` give it.
+// The channel's live, as the team endpoints and `GET /api/on-air` give it.
 export const LiveVideo = z
   .object({ id: VideoId, title: VideoTitle, startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
   .meta({ id: 'LiveVideo' })

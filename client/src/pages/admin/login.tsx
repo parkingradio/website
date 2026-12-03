@@ -4,14 +4,14 @@ import { useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { TURNSTILE_PENDING, useTurnstile } from '../../use-turnstile'
 import { Button } from './button'
-import type { LoggedInAdmin } from './logged-in'
+import type { LoggedInUser } from './logged-in'
 
 type Status = { kind: 'idle' | 'sending' } | { kind: 'error'; message: string }
 
-// Shown by the admin pages in their place while logged out. `onLogin` gets the logged-in admin. `notice` explains
-// why the form is shown, e.g. that the session ended, and replaces the message the page was opened with, e.g. from
-// accepting an invite.
-export function Login({ onLogin, notice }: { onLogin: (admin: LoggedInAdmin) => void; notice?: string }) {
+// Shown by the admin pages in their place while logged out. `onLogin` gets the logged-in team member. `notice`
+// explains why the form is shown, e.g. that the session ended, and replaces the message the page was opened with, e.g.
+// from accepting an invite.
+export function Login({ onLogin, notice }: { onLogin: (user: LoggedInUser) => void; notice?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })

@@ -9,7 +9,7 @@ export type DiscordCredentials = {
   // The bot's and the channel's names on Discord, as they were when the credentials were checked.
   botName: string
   channelName: string
-  // The email of the admin who last changed them, and when.
+  // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
 }

@@ -3,8 +3,8 @@ import Fastify from 'fastify'
 import type { FastifyInstance, RouteOptions } from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { z } from 'zod'
-import { requireAuth } from '../admins/auth.js'
-import { acceptSessions } from '../admins/test-sessions.js'
+import { requireAuth } from '../team/auth.js'
+import { acceptSessions } from '../team/test-sessions.js'
 import { addDays, dayStart, daysBetween, inQuebecTime, instantIn, isTimeZone, quebecDay } from './formats.js'
 import { ApiError, Day, Ok, Timestamp, changesTo, firstIssue, useZodSchemas, zodRoutes } from './schemas.js'
 
@@ -50,7 +50,7 @@ describe('zodRoutes', () => {
 
     expect(statuses('/public')).toEqual(['200', '500'])
     expect(statuses('/public/:id')).toEqual(['200', '400', '500'])
-    // Admin GETs can't fail with 403 (see requireAuth).
+    // GETs of admin routes can't fail with 403 (see requireAuth).
     expect(statuses('/api/admin/thing')).toEqual(['200', '401', '500'])
     expect(statuses('/api/admin/thing/:id')).toEqual(['200', '400', '401', '403', '404', '500'])
   })

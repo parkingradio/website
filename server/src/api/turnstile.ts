@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify'
 import { visitorAddress } from './client-address.js'
 
-// Cloudflare Turnstile keeps bots from sending applications and from guessing admins' passwords (see Turnstile, in
+// Cloudflare Turnstile keeps bots from sending applications and from guessing the team's passwords (see Turnstile, in
 // Conventions in docs/design/server/README.md). Once a visitor passes Turnstile's check on a page, the page gets a
 // token from Cloudflare. Before going on, the server asks Cloudflare whether that token is valid. Each token can only
 // be checked once, and only within 5 minutes.

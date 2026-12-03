@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 import { formatDay, sessionPerformers } from '../describe'
-import { useLoggedInAdmin } from '../logged-in'
+import { useLoggedInUser } from '../logged-in'
 import { fullTimes, inSentence, isAvailable, isMine } from './model'
 import type { CalendarDay, DayThing } from './model'
 import { SessionAssignee, SessionTitle, ThingKind, UnavailabilityLabel } from './things'
@@ -64,7 +64,7 @@ export function ChosenDay({ day, today, entries, onClose, children }: ChosenDayP
 // A thing on the chosen day: its kind, its times in full, what it is, a session's assignee, whether it's a session outside
 // protected time, and its conflicts on that day, those that are approved with their reasons.
 function ThingRow({ day, dayThing: { thing, conflicts, approved } }: { day: string; dayThing: DayThing }) {
-  const you = useLoggedInAdmin()?.id
+  const you = useLoggedInUser()?.id
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   return (
     <li className={thing.kind === 'session' ? `calendar-row admin-status-${thing.status}` : 'calendar-row'}>

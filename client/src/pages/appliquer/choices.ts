@@ -5,7 +5,7 @@ import type { GenreId, LinkSiteId } from '../../artist-profile'
 import { quebecDayAndTime } from '../../quebec-time'
 
 // What the "Appliquer" form offers, and the limits it sets, on top of the rules that every profile and application has to
-// follow (see artist-profile.ts and application-fields.ts). The server doesn't know about these: admins can
+// follow (see artist-profile.ts and application-fields.ts). The server doesn't know about these: team members can
 // bring in applications that don't follow them, e.g. from the original Google Form.
 
 // An artist usually gets an hour of a time slot in the programmation, a collective a whole one, which is about 4 hours.

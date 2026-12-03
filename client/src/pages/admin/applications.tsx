@@ -132,9 +132,9 @@ function StatusOf({ application }: { application: Application }) {
 
 // Applications, as listed in this section, or on an artist's or a collective's page, under the heading whose id is
 // `labelledBy`, where `owners` is left out since they're all theirs, and so are the columns about them. The columns sort
-// the list when there's `sorting`, and the statuses that admins decide are dropdowns that change them when there's
-// `decide`, while those that sets and sessions give link to where they come from (see `StatusOf`). The links to the
-// applications' pages keep `linkQuery`, the list they go through, if any.
+// the list when there's `sorting`, and the statuses that team members decide are dropdowns that change them when
+// there's `decide`, while those that sets and sessions give link to where they come from (see `StatusOf`). The links to
+// the applications' pages keep `linkQuery`, the list they go through, if any.
 export function ApplicationsTable({
   applications,
   owners,
@@ -630,9 +630,9 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   )
 }
 
-// What admins note about `application`, for each other, under its status, in a light frame, and who last changed them,
-// with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a field in
-// the frame, while it's `open`, and `onSaved` gets the application as they're saved.
+// What team members note about `application`, for each other, under its status, in a light frame, and who last changed
+// them, with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a
+// field in the frame, while it's `open`, and `onSaved` gets the application as they're saved.
 function ApplicationNotes({
   application,
   open,

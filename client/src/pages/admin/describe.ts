@@ -61,14 +61,14 @@ export const FEED_KIND_LABELS: Record<Schema<'CalendarFeedKind'>, string> = { un
 // What each thing on the studio's calendar is, in the calendar (see docs/design/client/admin/calendrier.md).
 export const THING_KIND_LABELS: Record<'session' | 'unavailability', string> = { session: 'session', unavailability: 'indisponible' }
 
-// What an app that's allowed a scope can do, as the page where admins allow it says it, in plain words (see
+// What an app that's allowed a scope can do, as the page where team members allow it says it, in plain words (see
 // docs/design/server/oauth.md): a sentence, then what's left out of it, listed under it. For `admin`, that's what the MCP
 // server's tools leave out, in the same order (see "Tools" in docs/design/server/mcp.md).
 export const SCOPE_DESCRIPTIONS: Record<string, { text: string; except: string[] }> = {
   admin: {
     text: 'Il pourra faire tout ce que vous faites dans les pages admin, sauf\u00a0:',
     except: [
-      'gérer les admins et les applications connectées',
+      "gérer l'équipe et les applications connectées",
       "choisir les destinataires de l'envoi des candidatures par e-mail",
       'changer la connexion SoundCloud',
       'changer la connexion YouTube',
@@ -82,8 +82,8 @@ export const SCOPE_DESCRIPTIONS: Record<string, { text: string; except: string[]
 
 export { countryName, genreName } from '../../artist-profile'
 
-// What's shown in place of what an artist's profile leaves out, which only admins can do (see `checkProfile`), e.g. for
-// artists who applied through the original Google Form.
+// What's shown in place of what an artist's profile leaves out, which only team members can do (see `checkProfile`),
+// e.g. for artists who applied through the original Google Form.
 export const MISSING = '-'
 
 // Every country, by name, for picking one, after "Pays inconnu", which leaves the country out.
@@ -437,8 +437,9 @@ export function sessionSearchFields(session: Session): string[] {
   return searchFieldsWith(session, session.sets)
 }
 
-// An admin as the admin pages name them: by their email, with "(vous)" for the logged-in admin, whose id is `you`.
-export function adminName({ id, email }: { id: string; email: string }, you: string | undefined): string {
+// A team member as the admin pages name them: by their email, with "(vous)" for the logged-in team member, whose id is
+// `you`.
+export function teamMemberName({ id, email }: { id: string; email: string }, you: string | undefined): string {
   return id === you ? `${email} (vous)` : email
 }
 

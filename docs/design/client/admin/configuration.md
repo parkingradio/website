@@ -15,17 +15,17 @@ At `/admin/configuration`: the settings that change what the site does. From top
 Chooses who the applications artists send are emailed to (see [Emails](../../server/applications.md#emails)): email
 addresses, each typed then added with + (or Enter) and removed with its ×, like a collective's new artists (see
 [Artistes](artistes.md#adding-a-collective)). It says how many there can be (see
-[`PUT /api/admin/applications/recipients`](../../server/applications.md#put-apiadminapplicationsrecipients-admin)).
-Each change is saved right away. It also says which admin last changed them, and when. While there are none, it says
-that applications aren't emailed to anyone, but are still listed in [Candidatures](candidatures.md).
+[`PUT /api/admin/applications/recipients`](../../server/applications.md#put-apiadminapplicationsrecipients)).
+Each change is saved right away. It also says which team member last changed them, and when. While there are none, it
+says that applications aren't emailed to anyone, but are still listed in [Candidatures](candidatures.md).
 
 ## Connexion SoundCloud
 
 The credentials of the SoundCloud app the server reads SoundCloud through: the tracks of [sets](sessions.md), which the
 radio plays (see [The SoundCloud app](../../server/radio.md#the-soundcloud-app)). It says that they're found in the
-apps of the SoundCloud account it belongs to, linking to them (`https://soundcloud.com/you/apps`). It shows which admin
-last changed the credentials, and when, or, until they're entered, that the radio can't read any track, so it's off
-air, and that sets' SoundCloud links can't be checked.
+apps of the SoundCloud account it belongs to, linking to them (`https://soundcloud.com/you/apps`). It shows which team
+member last changed the credentials, and when, or, until they're entered, that the radio can't read any track, so it's
+off air, and that sets' SoundCloud links can't be checked.
 
 Under that, a form replaces the credentials: the client ID, filled in with the current one, and the secret. The secret
 is never sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace
@@ -39,8 +39,8 @@ The YouTube channel the server reads the lives from, and the API key it reads it
 [The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says that the channel's id is found in the
 advanced settings of its YouTube account, linking to them (`https://www.youtube.com/account_advanced`), and the key in
 the credentials of a Google Cloud project, linking to them (`https://console.cloud.google.com/apis/credentials`),
-restricted to the YouTube Data API v3. It shows which admin last changed them, and when, or, until they're entered,
-that no live is detected. When the last read of YouTube failed, it says why.
+restricted to the YouTube Data API v3. It shows which team member last changed them, and when, or, until they're
+entered, that no live is detected. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
 one, and the key, whose field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier"
@@ -58,8 +58,8 @@ The Discord bot the server reaches the chat through, and the channel it reaches 
 now, and that the home page shows the chat through WidgetBot. It says that the bot's token is on its application's "Bot"
 page on Discord's developer portal, linking to it (`https://discord.com/developers/applications`), and that the channel's
 id is the second number in the channel's address, `https://discord.com/channels/<server id>/<channel id>`. It shows the
-bot's and the channel's names, e.g. "Bot « parking.chat » → #chat", which admin last changed them, and when, or, until
-they're entered, that there are none.
+bot's and the channel's names, e.g. "Bot « parking.chat » → #chat", which team member last changed them, and when, or,
+until they're entered, that there are none.
 
 Under that, a form replaces them, like the YouTube credentials, with the same buttons and check marks: "ID du salon
 Discord", filled in with the current one, and "Token du bot Discord", whose field only shows dots in its place, since
@@ -84,19 +84,19 @@ long message doesn't widen a column. While there are no feeds, it says so, above
 showing an empty table. On narrow screens like phones, it scrolls sideways like the admin pages' other tables (see
 [Tables](layout.md#tables)).
 
-"retirer" removes a feed, once the admin confirms. When it can't be removed, the line under its row says why.
+"retirer" removes a feed, once the team member confirms. When it can't be removed, the line under its row says why.
 
 "modifier" replaces the feed's row with a row across the whole table, holding a form filled in with it: "Nom", which
 gets the focus, "Type", « Indisponibilités » or « Plages protégées », one of which is picked, as radio buttons, and
-"Lien", its link. Above the fields, it says which admin added the feed and when, « Ajouté par <email> le <date et
-heure>. », and which admin last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The line
-under the feed's row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a form
-opened before another admin's change doesn't undo it, and closes the form; "annuler" closes it without saving. Either
-way, the focus goes back to "modifier".
+"Lien", its link. Above the fields, it says which team member added the feed and when, « Ajouté par <email> le <date et
+heure>. », and which team member last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The
+line under the feed's row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a
+form opened before another team member's change doesn't undo it, and closes the form; "annuler" closes it without
+saving. Either way, the focus goes back to "modifier".
 
 Under the table, "ajouter un calendrier" opens, in its place, a form that adds a feed, with the same fields, empty,
 where no type is picked at first, so that it's always chosen (see
-[`POST /api/admin/calendar/feeds`](../../server/calendar.md#post-apiadmincalendarfeeds-admin)), and "Nom" gets the
+[`POST /api/admin/calendar/feeds`](../../server/calendar.md#post-apiadmincalendarfeeds)), and "Nom" gets the
 focus. "ajouter" adds the feed, which then shows in the table, and closes the form; "annuler" closes it without adding
 it, losing what was typed. Either way, the focus goes back to "ajouter un calendrier".
 
@@ -108,7 +108,7 @@ that another feed has that link, naming it.
 ## Features
 
 The feature flags (see [Features](../../server/features.md)). It lists every flag, each with a switch, its name, what it
-does, and which admin last switched it, and when. Each switch is saved right away (see
+does, and which team member last switched it, and when. Each switch is saved right away (see
 [Feature flags](../architecture.md#feature-flags) for when visitors get the change). While there are no flags, it says
 so. The flags' names and what they do are in `FEATURE_LABELS`, in `client/src/pages/admin/describe.ts`, from which a
 retired flag is removed too.

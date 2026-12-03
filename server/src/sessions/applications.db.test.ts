@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { applicationsRoutes } from '../applications/routes.js'
 import { applicationsSettingsStore } from '../applications/settings.js'
 import { applicationsStore } from '../applications/store.js'
@@ -87,7 +87,7 @@ async function statuses(...ids: string[]) {
   return Promise.all(ids.map(async (id) => (await application(id)).status))
 }
 
-// What admins decide about the application `id`.
+// What the team decides about the application `id`.
 async function decide(id: string, decision: string) {
   return request('PUT', `/api/admin/applications/${id}/decision`, { decision })
 }

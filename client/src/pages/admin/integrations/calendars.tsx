@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import { Button } from '../button'
 
-// Replacing the links to the admin's calendars, which Calendrier's legend has, in the integrations section (see
+// Replacing the links to the team member's calendars, which Calendrier's legend has, in the integrations section (see
 // docs/design/client/admin/integrations.md).
 export function CalendarLinks() {
   const [status, setStatus] = useState<{ kind: 'idle' | 'sending' | 'done' } | { kind: 'error'; message: string }>({ kind: 'idle' })

@@ -74,7 +74,7 @@ function artist(row: StoredArtist): Artist {
 // Where the public gets the sizes of artists' photos.
 const PHOTOS = '/api/artists/photos'
 
-// The fields are listed one by one, so that nothing else the admin endpoints give ends up public unless it's added here.
+// The fields are listed one by one, so that nothing else the team endpoints give ends up public unless it's added here.
 function publicArtist(row: ArtistRow): PublicArtist {
   return {
     id: row.id,
@@ -165,7 +165,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
       },
     },
     async (request, reply) => {
-      // Only admins add and change artists here, so the profile is an admin's.
+      // Only the team adds and changes artists here, so the profile is `AdminArtistProfile`.
       const sent = await readProfileForm(request, 'artist', AdminArtistProfile)
       if ('error' in sent) return reply.status(sent.status).send({ ok: false, error: sent.error })
 

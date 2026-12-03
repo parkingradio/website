@@ -156,7 +156,7 @@ describe('The bookmarklet', () => {
     // longer in the address.
     expect(fetch.mock.calls[0]).toEqual([`${SITE}/api/ra-publication`, { headers: { Authorization: `Bearer ${TOKEN}` }, credentials: 'omit', cache: 'no-store' }])
     expect(address).toBe('https://ra.co/pro/event/create')
-    // Then one request to RA, as the admin logged in to RA, that changes nothing.
+    // Then one request to RA, as the team member logged in to RA, that changes nothing.
     expect(toRa()).toHaveLength(1)
     const [url, init] = toRa()[0]
     expect(url).toBe('/graphql')

@@ -18,7 +18,7 @@ export type SeedArtist = {
   // The colour of their photo, for artists who have one.
   photo?: string
   // Whether the artist applied through the "Appliquer" form, which created them along with their first application.
-  // Otherwise, an admin added them, and their applications.
+  // Otherwise, a team member added them, and their applications.
   form?: true
   applications: SeedApplication[]
 }
@@ -29,16 +29,16 @@ type ApplicationDecision = components['schemas']['ApplicationDecision']
 export type SeedApplication = Omit<ApplicationFields, 'dates'> & {
   // The days the artist would like to play, as how many days after the day it's seeded (before, if negative).
   days: number[]
-  // What admins decided about it, which is its status unless the sets or the sessions that come from it make it planned or
-  // done (see "Status" in docs/design/server/applications.md).
+  // What team members decided about it, which is its status unless the sets or the sessions that come from it make it
+  // planned or done (see "Status" in docs/design/server/applications.md).
   decision: ApplicationDecision
   // How many days before the day it's seeded the artist sent it, or when it's seeded if it's left out. Not for the
   // application sent through the form, which is received when it's sent.
   receivedDaysAgo?: number
 }
 
-// What admins can leave out of a profile, left out, as for artists brought in from the original Google Form, or whom
-// they only know by name.
+// What team members can leave out of a profile, left out, as for artists brought in from the original Google Form, or
+// whom they only know by name.
 const LEFT_OUT = { country: '', city: '', genres: [], bio: '', links: {}, email: null, phone: '' } satisfies Partial<Profile>
 
 function application(days: number[], decision: ApplicationDecision, fields: Partial<SeedApplication> = {}): SeedApplication {
@@ -489,13 +489,13 @@ export type SeedCollective = {
   profile: CollectiveProfile
   // The colour of its photo, for collectives that have one.
   photo?: string
-  // Its applications, which an admin added, but the first one of a collective that applied through the form.
+  // Its applications, which a team member added, but the first one of a collective that applied through the form.
   applications: SeedApplication[]
 } & (
   | {
-      // For a collective that an admin added, with its applications, its members, in order: artists of SEED_ARTISTS, by
-      // their email, or by their name for those without one, and new artists, by their name, whom the server creates
-      // along with the collective.
+      // For a collective that a team member added, with its applications, its members, in order: artists of
+      // SEED_ARTISTS, by their email, or by their name for those without one, and new artists, by their name, whom the
+      // server creates along with the collective.
       members: ({ seeded: string } | { name: string })[]
       form?: undefined
     }
@@ -532,7 +532,7 @@ export const SEED_COLLECTIVES: SeedCollective[] = [
     ],
   },
   {
-    // With what admins can leave out left out, a member who's also in another collective, one who's known only by
+    // With what team members can leave out left out, a member who's also in another collective, one who's known only by
     // name, and one whom the server creates with the collective. Its contact is one of its members, with the same
     // email.
     profile: { name: 'Les Nuits Basses', country: '', city: '', description: '', links: {}, email: 'kwame@example.com', phone: '' },
@@ -682,7 +682,7 @@ export type SeedSession = {
   status: Status
   // Whether it's announced, once it's added, which it needs a date for.
   announced?: true
-  // Its assignee: the admin the seed logs in as, or another one, its colleague (see `seed`), or none.
+  // Its assignee: the team member the seed logs in as, or another one, its colleague (see `seed`), or none.
   assignee?: 'seeder' | 'colleague'
   // In order. Each set is given its status once it's added, then the session its own (planned ones are left as they
   // are). Cancelling the session cancels them all, and marking it as done marks those that are planned done. Meanwhile,
@@ -715,8 +715,8 @@ function played(day: number, sets: SeedSet[], { takeover, rotation = true }: { t
 }
 
 // The sessions start and end clear of 2:00 to 3:00, when clocks change: on those nights, their times could be skipped or
-// happen twice. Some of them, past and upcoming, are the seed's admin's, some its colleague's, and the others have no
-// assignee, among which upcoming ones, which Calendrier says need one.
+// happen twice. Some of them, past and upcoming, are the seed's team member's, some its colleague's, and the others
+// have no assignee, among which upcoming ones, which Calendrier says need one.
 export const SEED_SESSIONS: SeedSession[] = [
   // Onde Commune's takeover, announced: its three artists, one after the other, the first of whom applied for it on her
   // own.

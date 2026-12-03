@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import sharp from 'sharp'
 import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
 import { PHOTO_MAX_BYTES } from './profile.js'
@@ -80,7 +80,7 @@ function profile(changes: Partial<Profile> = {}): Profile {
   }
 }
 
-// What admins can leave out of a profile, as it's saved when they do.
+// What the team can leave out of a profile, as it's saved when they do.
 const LEFT_OUT: Partial<Profile> = { country: '', city: '', genres: [], bio: '', links: {}, email: null, phone: '' }
 
 // A multipart/form-data body, as adding an artist takes it: the profile as JSON, and the photo.
@@ -470,7 +470,7 @@ describe('artists routes', () => {
   describe('GET /api/admin/artists/:id/photo', () => {
     const PHOTO = '/api/admin/artists/artist-1/photo'
 
-    it('returns the photo with the type it was checked to have, which browsers keep for the admin, and check again', async () => {
+    it('returns the photo with the type it was checked to have, which browsers keep for the team member, and check again', async () => {
       const app = await buildApp()
       await create(app, profile(), PNG)
       const response = await get(app, PHOTO)

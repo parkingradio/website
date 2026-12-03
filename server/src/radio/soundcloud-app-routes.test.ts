@@ -4,7 +4,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'

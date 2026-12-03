@@ -117,8 +117,8 @@ export type ArtistsStore = {
   getPublic(id: string): Promise<ArtistRow | null>
   // The key of the photo named `name` (see `photoName` in keys.ts) that a public artist has, or null when none has it.
   getPublicPhoto(name: string): Promise<string | null>
-  // `createdBy` is the email of the admin who adds the artist, or null if they come through the form, applying alone or
-  // as one of a collective's artists. `photo` is their photo, once it's stored, or null for none.
+  // `createdBy` is the email of the team member who adds the artist, or null if they come through the form, applying
+  // alone or as one of a collective's artists. `photo` is their photo, once it's stored, or null for none.
   // Throws an EmailTaken.
   create(artist: Profile & { photo: NewPhoto | null; createdBy: string | null }): Promise<StoredArtist>
   // Changes the fields of the artist's profile that `changes` has, and their photo when it has one: a new one, once
@@ -246,7 +246,7 @@ export function artistsStore(db: Queryable): ArtistsStore {
 export type NewPhoto = { key: string; type: PhotoType; keep(tx: Queryable): Promise<void> }
 
 // Artists' and collectives' photos, and sessions' flyers, and their sizes. They're private files (see
-// core/private-bucket.ts), rather than public assets: photos are personal data, and both are only for admins until
+// core/private-bucket.ts), rather than public assets: photos are personal data, and both are only for the team until
 // their artist, collective or session is public, when the server serves their sizes to anyone (see
 // docs/design/server/events.md).
 //

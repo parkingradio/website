@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Invites an admin to a deployment of Parking Radio, and prints the invite link: this is how the first admin of a new
-deployment is created. It also works for an admin who already accepted their invite, e.g. one who forgot their
-password: the link then resets their password, and their current one keeps working until then. Once it's reset, the
-sessions they already have end.
+Invites a team member to a deployment of Parking Radio, and prints the invite link: this is how the first team member
+of a new deployment is created. It also works for a team member who already accepted their invite, e.g. one who forgot
+their password: the link then resets their password, and their current one keeps working until then. Once it's reset,
+the sessions they already have end.
 
 The invite is created by the server's own create-admin command (see server/src/create-admin.ts), which this runs inside
 the server's container through SSM, since the database is only reachable from the server's instance. Nothing is emailed:
@@ -107,7 +107,7 @@ def run_on_instance(instance: str, command: str) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("email", help="The admin's email address.")
+    parser.add_argument("email", help="The team member's email address.")
     parser.add_argument(
         "--environment",
         required=True,

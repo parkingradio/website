@@ -18,8 +18,8 @@ they're read from are added, changed and removed on the admin pages, not with th
 The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
 [available time](#availability), and what needs settling: the sessions outside protected time, the sessions without an
 assignee, and the sessions without a date (see [The calendar](#the-calendar)). It gives the calendar's
-[conflicts](#conflicts) on their own: they need settling too, unless an admin approved them because they're expected
-(see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
+[conflicts](#conflicts) on their own: they need settling too, unless a team member approved them because they're
+expected (see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
 
 ## Feeds
 
@@ -29,8 +29,8 @@ can be several with the same name. Each one also has a kind, which says what its
 `"holds"` (see [Events](#events)).
 
 The titles of an `unavailabilities` feed's events reach the admin pages, the apps connected to the site, and the
-calendar apps that admins subscribe to the unavailabilities in, through their calendar of unavailabilities (see
-[Admins' calendars](admin-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
+calendar apps that team members subscribe to the unavailabilities in, through their calendar of unavailabilities (see
+[The team's calendars](team-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
@@ -46,16 +46,16 @@ A feed has these fields:
 | `name` | string | |
 | `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
 | `link` | string | Its link, as an `https` link when it was given as a `webcal` one |
-| `createdBy` | string | The email of the admin who added it |
+| `createdBy` | string | The email of the team member who added it |
 | `createdAt` | string | When it was added |
-| `updatedBy`, `updatedAt` | string or null | Who last changed it (an admin's email), and when, or null until it's changed |
+| `updatedBy`, `updatedAt` | string or null | Who last changed it (a team member's email), and when, or null until it's changed |
 | `readAt` | string or null | When it was last read successfully, or null until then (see [Reading the feeds](#reading-the-feeds)) |
 | `error` | string or null | Why its last read failed, or null when it succeeded, or until it's read |
 
 ## Reading the feeds
 
 The server reads every feed when it starts, then every 15 minutes, and when it's asked to
-([`POST /api/admin/calendar/feeds/refresh`](#post-apiadmincalendarfeedsrefresh-admin)). It also reads a feed when it's
+([`POST /api/admin/calendar/feeds/refresh`](#post-apiadmincalendarfeedsrefresh)). It also reads a feed when it's
 added, or when its link changes: adding it, or changing its link, waits for that read, so that a link that doesn't give
 a calendar is refused. Apart from these and asking for every feed to be read (see its endpoint), nothing waits for a
 read: the server keeps what it read in memory, and gives what it read last. Changing a feed's kind doesn't read it: what
@@ -124,11 +124,11 @@ and haven't ended when the calendar is asked for.
 Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
 whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
 restarts, gives nothing. What the calendar works out from such a feed, its unavailabilities, conflicts, available time
-and sessions outside protected time, can then be wrong or out of date, so apps should tell the admin. They can have
-every feed read again first when they need the calendar to be up to date, e.g. right after the admin changed an event,
-but not before every calendar they ask for, since that waits for every read. Reads also only keep events from a year
-back to two years after them (see [Events](#events)), so the calendar, and the conflicts, of days outside that can lack
-them.
+and sessions outside protected time, can then be wrong or out of date, so apps should tell the team member. They can
+have every feed read again first when they need the calendar to be up to date, e.g. right after the team member changed
+an event, but not before every calendar they ask for, since that waits for every read. Reads also only keep events from
+a year back to two years after them (see [Events](#events)), so the calendar, and the conflicts, of days outside that
+can lack them.
 
 An unavailability has `feedId`, the id of its feed, one of the calendar's feeds, whose name is how the unavailability
 is known, its `start` and `end`, whether it takes whole days (`wholeDay`), and its `title` (see [Events](#events)).
@@ -144,7 +144,7 @@ sessions without a start, don't count; done ones do. A thing that ends when anot
 whole-day unavailability overlaps whatever is on its days.
 
 The conflicts are given over a range of days, [the year ahead](#the-calendar) unless others are asked for (see
-[`GET /api/admin/calendar/conflicts`](#get-apiadmincalendarconflicts-admin)): a conflict is in a range when its two
+[`GET /api/admin/calendar/conflicts`](#get-apiadmincalendarconflicts)): a conflict is in a range when its two
 things overlap during some of it, so one that ended this morning is in the year ahead until midnight, while two things
 that only overlapped yesterday aren't one of its conflicts, even when one of them is still going on. Whatever the range,
 the server only has the conflicts that end after a year back (see [A year back, in Conventions](README.md#conventions)):
@@ -161,12 +161,12 @@ has:
 - `session`: its session's `id`, `title`, `start`, `end` and `status`,
 - `unavailability`: its unavailability, with its fields (see [The calendar](#the-calendar)),
 - `approval`: null, or its approval (see [Approving conflicts](#approving-conflicts)), with its `reason`, `approvedBy`,
-  the email of the admin who approved it, and `approvedAt`, when.
+  the email of the team member who approved it, and `approvedAt`, when.
 
 ### Approving conflicts
 
 Some conflicts are expected, and nothing can be done about them, e.g. a session whose DJ is the guest staying at the
-studio during it. An admin approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
+studio during it. A team member approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
 studio »: it then no longer needs settling. Approving it again replaces its reason, and who approved it and when.
 Un-approving it makes it need settling again.
 
@@ -176,7 +176,7 @@ It covers the session and the unavailability for as long as they overlap:
 - Changing the session's times, e.g. shortening it, or moving it, keeps the approval while the session still overlaps
   the unavailability, and forgets it once it doesn't, or once the session has no start anymore: moving it back then
   makes a conflict that needs settling again (see
-  [`PATCH /api/admin/sessions/:id`, in Sessions](sessions.md#patch-apiadminsessionsid-admin)).
+  [`PATCH /api/admin/sessions/:id`, in Sessions](sessions.md#patch-apiadminsessionsid)).
 - When the unavailability's times, whether it takes whole days, or its title change in its own calendar, the conflict,
   if there's still one, is another one, which needs settling again: the approval no longer applies, until they change
   back, if they do.
@@ -188,7 +188,8 @@ removing the feed, forgets it.
 
 Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved
 ones as needing settling, though they can say which ones are approved, and why, when they're asked. They only approve a
-conflict when the admin says that it's expected, with the reason the admin gives, never just to make it go away.
+conflict when the team member says that it's expected, with the reason the team member gives, never just to make it go
+away.
 
 ## Protected time
 
@@ -219,21 +220,21 @@ Available time is where sessions can go: a session placed within a stretch is wi
 nothing. It doesn't include the time a session takes itself: a session that's moved can go within its own time and the
 available time around it. The calendar gives the stretches that take some of the days asked for, each with its `start`
 and `end`, whole, e.g. one that goes on after the last day: to see where a session can go, apps ask for the calendar of
-the days it would take. Admins also subscribe to it in their calendar apps, from a year back (see
-[`GET /availability.ics`, in Admins' calendars](admin-calendars.md#get-availabilityics)).
+the days it would take. Team members also subscribe to it in their calendar apps, from a year back (see
+[`GET /availability.ics`, in The team's calendars](team-calendars.md#get-availabilityics)).
 
 ## Sessions without an assignee
 
 The [sessions to come](#the-calendar) without an assignee (see [Assignees, in Sessions](sessions.md#assignees)) need
-one, an admin to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`,
-by start.
+one, a team member to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`, by
+start.
 
 ## Sessions without a date
 
 The sessions without a start that aren't cancelled need a date: the calendar gives them, the most recently added first,
 whatever its range.
 
-## `GET /api/admin/calendar` (admin)
+## `GET /api/admin/calendar`
 
 The calendar (see [The calendar](#the-calendar)) of the days from `from` to `to`, both included. Unlike the `from` and
 `to` of the lists of sessions and of events, which are instants, they're days, and `to` is included: e.g. a month shown
@@ -248,8 +249,8 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 |---|---|---|
 | `ok` | `true` | |
 | `today` | string | Today in Québec, `YYYY-MM-DD`, which [the year ahead](#the-calendar) starts on |
-| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds-admin) gives them |
-| `sessions` | list of sessions | The sessions with a start that take some of the days, whatever their status, as [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions-admin) gives them, by start |
+| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them |
+| `sessions` | list of sessions | The sessions with a start that take some of the days, whatever their status, as [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) gives them, by start |
 | `unavailabilities` | list of unavailabilities | The unavailabilities that take some of the days, by start, then end |
 | `availability` | list | The stretches of [available time](#availability) that take some of the days, by start, each with its `start` and `end` |
 | `unprotectedSessions` | list | The [sessions outside protected time](#protected-time), by start, whatever the days asked for, each with its `id`, `title`, `start` and `end` |
@@ -259,7 +260,7 @@ from Sunday to Saturday, `from=2026-11-01&to=2026-12-05`, or today alone, `from`
 Fails with 400 when `from` or `to` is missing, is given more than once, or isn't a day from 2000-01-01 to 2999-12-31,
 when `to` is before `from`, or when there are more than 400 days from `from` to `to`, both included.
 
-## `GET /api/admin/calendar/conflicts` (admin)
+## `GET /api/admin/calendar/conflicts`
 
 The [conflicts](#conflicts) of the days from `from` to `to`, both included, in Québec: those whose two things overlap
 during some of them, among the conflicts that end after a year back. Without `from` and `to`, it's
@@ -275,7 +276,7 @@ during some of them, among the conflicts that end after a year back. Without `fr
 |---|---|---|
 | `ok` | `true` | |
 | `from`, `to` | string | The first and the last day, `YYYY-MM-DD`, as they were given or worked out |
-| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds-admin) gives them, with when it was last read and why that failed, which says whether conflicts can be missing (see [The calendar](#the-calendar)) |
+| `feeds` | list of feeds | Every feed, as [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them, with when it was last read and why that failed, which says whether conflicts can be missing (see [The calendar](#the-calendar)) |
 | `total` | number | How many conflicts there are |
 | `conflicts` | list of conflicts | By start, then end |
 
@@ -283,10 +284,10 @@ Fails with 400 when `from`, `to` or `approved` is given more than once, when `fr
 to 2999-12-31, when `approved` is neither `true` nor `false`, when `to` is before `from`, which is today when it's left
 out, or when there are more than 400 days from `from` to `to`, both included.
 
-## `PUT /api/admin/calendar/conflicts/:id/approval` (admin)
+## `PUT /api/admin/calendar/conflicts/:id/approval`
 
 Approves the conflict `id`, one the server has, whatever its days (see [Conflicts](#conflicts)), or replaces its
-approval, as the admin, now (see [Approving conflicts](#approving-conflicts)).
+approval, as the team member, now (see [Approving conflicts](#approving-conflicts)).
 
 | Request field | Type | |
 |---|---|---|
@@ -297,14 +298,14 @@ Responds `{"ok": true, "conflict": <the conflict, approved>}`, the first of thos
 `unavailabilities` feed hasn't been read with the link it has since the server started, whether that read succeeded or
 failed (see [Reading the feeds](#reading-the-feeds)), since its conflicts aren't known yet, and with 404 otherwise.
 
-## `DELETE /api/admin/calendar/conflicts/:id/approval` (admin)
+## `DELETE /api/admin/calendar/conflicts/:id/approval`
 
 Un-approves the conflict `id`, one the server has, whatever its days (see [Conflicts](#conflicts)), which then needs
 settling again. Responds `{"ok": true, "conflict": <the conflict>}`, the first of those with that id, without an
 approval, even when it had none. Fails with 404 or 503 like
-[`PUT /api/admin/calendar/conflicts/:id/approval`](#put-apiadmincalendarconflictsidapproval-admin).
+[`PUT /api/admin/calendar/conflicts/:id/approval`](#put-apiadmincalendarconflictsidapproval).
 
-## `GET /api/admin/calendar/feeds` (admin)
+## `GET /api/admin/calendar/feeds`
 
 Every feed, with its link, in the order they were added.
 
@@ -314,11 +315,11 @@ Every feed, with its link, in the order they were added.
 | `total` | number | How many feeds there are |
 | `feeds` | list of feeds | |
 
-## `POST /api/admin/calendar/feeds/refresh` (admin)
+## `POST /api/admin/calendar/feeds/refresh`
 
 Takes no body. Reads every feed now, or once the read of every feed under way ends, if there's one (see
 [Reading the feeds](#reading-the-feeds)), and once each read has ended, responds with every feed as
-[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds-admin) gives them then. A read that fails doesn't fail the
+[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) gives them then. A read that fails doesn't fail the
 request: its feed says why (`error`). This can take a while.
 
 | Response field | Type | |
@@ -329,7 +330,7 @@ request: its feed says why (`error`). This can take a while.
 
 Fails with 503 when the server shuts down meanwhile.
 
-## `POST /api/admin/calendar/feeds` (admin)
+## `POST /api/admin/calendar/feeds`
 
 | Request field | Type | |
 |---|---|---|
@@ -346,7 +347,7 @@ that read as its first, and responds `{"ok": true, "feed": <the feed>}`. Fails w
 - 503 when the link's server can't be reached, or fails, or refuses requests for now, or when the server shuts down
   meanwhile.
 
-## `PATCH /api/admin/calendar/feeds/:id` (admin)
+## `PATCH /api/admin/calendar/feeds/:id`
 
 Changes the fields of a feed it's sent, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It takes any of the fields `POST /api/admin/calendar/feeds` takes.
@@ -361,7 +362,7 @@ follow its rules, 404 when there's no such feed, or it's removed while its link 
 new link, with an error that names it, and with 400 and 503 like `POST /api/admin/calendar/feeds` when the new link
 can't be read.
 
-## `DELETE /api/admin/calendar/feeds/:id` (admin)
+## `DELETE /api/admin/calendar/feeds/:id`
 
 Removes a feed, and forgets what was read from it. Responds `{"ok": true}`, or fails with 404 when there's no such
 feed.

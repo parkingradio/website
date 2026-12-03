@@ -30,13 +30,13 @@ export const users = pgTable(
     email: text('email').notNull(),
     passwordHash: text('password_hash'), // null until the invite is accepted
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    // The email of the admin who invited them, or null when they were created with the create-admin command.
+    // The email of the team member who invited them, or null when they were created with the create-admin command.
     invitedBy: text('invited_by'),
     // Only the sessions that started with this version are valid. Sessions get it when they start, and choosing a new
     // password increments it, which ends the sessions that started with the old one.
     sessionVersion: integer('session_version').notNull().default(0),
-    // The token in the links of the admin's calendars, or null until they first ask for it (see
-    // admin-calendars/store.ts). Unlike other tokens, it's kept as it is, rather than hashed, so that the admin pages can
+    // The token in the links of the team member's calendars, or null until they first ask for it (see
+    // team-calendars/store.ts). Unlike other tokens, it's kept as it is, rather than hashed, so that the admin pages can
     // show the links again, like calendar feeds' links.
     icsSubscriptionToken: text('ics_subscription_token').unique(),
   },
@@ -60,7 +60,7 @@ export const soundcloudCredentials = pgTable(
     id: smallint('id').primaryKey().default(1),
     clientId: text('client_id').notNull(),
     clientSecret: text('client_secret').notNull(),
-    updatedBy: text('updated_by').notNull(), // the email of the admin who last changed them
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('soundcloud_credentials_single_row', sql`${table.id} = 1`)],
@@ -75,7 +75,7 @@ export const youtubeCredentials = pgTable(
     channelId: text('channel_id').notNull(),
     apiKey: text('api_key').notNull(),
     uploadsPlaylistId: text('uploads_playlist_id').notNull(), // the channel's uploads, read with the channel when it was entered
-    updatedBy: text('updated_by').notNull(), // the email of the admin who last changed them
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('youtube_credentials_single_row', sql`${table.id} = 1`)],
@@ -92,25 +92,26 @@ export const discordCredentials = pgTable(
     // The bot's and the channel's names on Discord, as they were when the credentials were checked.
     botName: text('bot_name').notNull(),
     channelName: text('channel_name').notNull(),
-    updatedBy: text('updated_by').notNull(), // the email of the admin who last changed them
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('discord_credentials_single_row', sql`${table.id} = 1`)],
 )
 
 // Artists. Two of them can't have the same email address, whatever its case. See the profile's schemas in
-// artists/profile.ts for what each field may contain. Admins can leave out the country, city, genres, bio, links and
+// artists/profile.ts for what each field may contain. The team can leave out the country, city, genres, bio, links and
 // phone, which are then empty, and the email, which is then null.
 export const artists = pgTable(
   'artists',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    // The email of the admin who added the artist, or null when they came through the form, alone or with a collective.
+    // The email of the team member who added the artist, or null when they came through the form, alone or with a
+    // collective.
     createdBy: text('created_by'),
     email: text('email'),
     name: text('name').notNull(),
-    country: text('country').$type<Country | ''>().notNull(), // one of COUNTRIES, e.g. "CA", or "" when an admin left it out
+    country: text('country').$type<Country | ''>().notNull(), // one of COUNTRIES, e.g. "CA", or "" when a team member left it out
     city: text('city').notNull(),
     genres: text('genres').array().$type<GenreId[]>().notNull(), // ids, most important first
     bio: text('bio').notNull(),
@@ -120,7 +121,7 @@ export const artists = pgTable(
     // Both null when the artist has no photo.
     photoKey: text('photo_key'),
     photoType: text('photo_type'),
-    // The email of the admin who last changed the artist, and when (null until then).
+    // The email of the team member who last changed the artist, and when (null until then).
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -133,17 +134,17 @@ export const artists = pgTable(
 
 // Collectives, whose members are artists. Two of them can't have the same email address, whatever its case, but a
 // collective can have an artist's. See the profile's schema in collectives/profile.ts for what each field may contain.
-// Admins can leave out the country, city, description, links and phone, which are then empty, and the email, which is
+// The team can leave out the country, city, description, links and phone, which are then empty, and the email, which is
 // then null.
 export const collectives = pgTable(
   'collectives',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    // The email of the admin who added the collective, or null when it added itself, by applying.
+    // The email of the team member who added the collective, or null when it added itself, by applying.
     createdBy: text('created_by'),
     name: text('name').notNull(),
-    country: text('country').$type<Country | ''>().notNull(), // one of COUNTRIES, e.g. "CA", or "" when an admin left it out
+    country: text('country').$type<Country | ''>().notNull(), // one of COUNTRIES, e.g. "CA", or "" when a team member left it out
     city: text('city').notNull(),
     description: text('description').notNull(),
     links: jsonb('links').$type<Partial<Record<LinkSiteId, string>>>().notNull(), // by site, profile names, or the address for "web"
@@ -153,7 +154,7 @@ export const collectives = pgTable(
     // Both null when the collective has no photo.
     photoKey: text('photo_key'),
     photoType: text('photo_type'),
-    // The email of the admin who last changed the collective, and when (null until then).
+    // The email of the team member who last changed the collective, and when (null until then).
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -187,30 +188,30 @@ export const applications = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    // The email of the admin who created the application, or null if the artist sent it themselves.
+    // The email of the team member who created the application, or null if the artist sent it themselves.
     createdBy: text('created_by'),
     // Exactly one of them isn't null (see `applications_owner` below).
     artistId: uuid('artist_id').references(() => artists.id, { onDelete: 'cascade' }),
     collectiveId: uuid('collective_id').references(() => collectives.id, { onDelete: 'cascade' }),
-    // When the artist sent the application: when it was created, unless the admin who created it said otherwise, e.g.
-    // for one that came by email.
+    // When the artist sent the application: when it was created, unless the team member who created it said otherwise,
+    // e.g. for one that came by email.
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     dates: date('dates').array().notNull(), // sorted
     timeSlots: jsonb('time_slots').$type<TimeSlot[]>().notNull(), // sorted; empty means any time
     performanceTypes: text('performance_types').array().$type<PerformanceTypeId[]>().notNull(), // ids, in the order of PERFORMANCE_TYPES
     otherPerformanceType: text('other_performance_type').notNull(),
     details: text('details').notNull(),
-    // The email of the admin who last changed the application, and when (null until then).
+    // The email of the team member who last changed the application, and when (null until then).
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
-    // What admins decided about the application, which its status is worked out from, along with its sets' and sessions'
-    // (see `applicationStatus` in applications/fields.ts), and the email of the admin who last changed it, and when (null
-    // until then).
+    // What the team decided about the application, which its status is worked out from, along with its sets' and
+    // sessions' (see `applicationStatus` in applications/fields.ts), and the email of the team member who last changed
+    // it, and when (null until then).
     decision: text('decision').$type<ApplicationDecision>().notNull().default('new'),
     decisionUpdatedBy: text('decision_updated_by'),
     decisionUpdatedAt: timestamp('decision_updated_at', { withTimezone: true }),
-    // What admins note about the application, for each other, "" for none, and the email of the admin who last changed
-    // it, and when (null until then).
+    // What the team notes about the application, for each other, "" for none, and the email of the team member who last
+    // changed it, and when (null until then).
     notes: text('notes').notNull().default(''),
     notesUpdatedBy: text('notes_updated_by'),
     notesUpdatedAt: timestamp('notes_updated_at', { withTimezone: true }),
@@ -239,7 +240,7 @@ export const sessions = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    createdBy: text('created_by').notNull(), // the email of the admin who added the session
+    createdBy: text('created_by').notNull(), // the email of the team member who added the session
     startAt: timestamp('start_at', { withTimezone: true }), // null until its date is known
     durationMinutes: integer('duration_minutes').notNull(), // minutes that actually pass, whatever the clocks say
     type: text('type').$type<SessionType>().notNull(),
@@ -256,21 +257,23 @@ export const sessions = pgTable(
     // null when the session has no flyer.
     flyerKey: text('flyer_key'),
     flyerType: text('flyer_type'),
-    // The email of the admin who last changed the session, and when (null until then), which not every change counts as
-    // (see `updatedBy` in docs/design/server/sessions.md).
+    // The email of the team member who last changed the session, and when (null until then), which not every change
+    // counts as (see `updatedBy` in docs/design/server/sessions.md).
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
-    // The status admins gave the session, and the email of the admin who last changed it, and when (null until then).
+    // The status the team gave the session, and the email of the team member who last changed it, and when (null until
+    // then).
     status: text('status').$type<Status>().notNull().default('planned'),
     statusUpdatedBy: text('status_updated_by'),
     statusUpdatedAt: timestamp('status_updated_at', { withTimezone: true }),
-    // Whether admins announced the session, which only a session with a start can be, and the email of the admin who
-    // last announced or un-announced it, and when (null until then).
+    // Whether the team announced the session, which only a session with a start can be, and the email of the team
+    // member who last announced or un-announced it, and when (null until then).
     announced: boolean('announced').notNull().default(false),
     announcedUpdatedBy: text('announced_updated_by'),
     announcedUpdatedAt: timestamp('announced_updated_at', { withTimezone: true }),
-    // The admin who's responsible for running the session, who has accepted their invite, as the server checks, under the
-    // sessions' lock (see sessions/store.ts). Revoking them, which takes that lock too, leaves the session without one.
+    // The team member who's responsible for running the session, who has accepted their invite, as the server checks,
+    // under the sessions' lock (see sessions/store.ts). Revoking them, which takes that lock too, leaves the session
+    // without one.
     assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
   },
   (table) => [
@@ -304,7 +307,7 @@ export const sets = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    createdBy: text('created_by').notNull(), // the email of the admin who added the set
+    createdBy: text('created_by').notNull(), // the email of the team member who added the set
     sessionId: uuid('session_id')
       .notNull()
       .references(() => sessions.id, { onDelete: 'cascade' }),
@@ -324,10 +327,11 @@ export const sets = pgTable(
     // The application the set comes from, which is one of its performers', as the server checks, under the sessions' lock
     // (see sessions/store.ts). Deleting the application takes it from the set, which stays.
     applicationId: uuid('application_id').references(() => applications.id, { onDelete: 'set null' }),
-    // The email of the admin who last changed the set, and when (null until then). Status changes don't count.
+    // The email of the team member who last changed the set, and when (null until then). Status changes don't count.
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
-    // The status admins gave the set, and the email of the admin who last changed it, and when (null until then).
+    // The status the team gave the set, and the email of the team member who last changed it, and when (null until
+    // then).
     status: text('status').$type<Status>().notNull().default('planned'),
     statusUpdatedBy: text('status_updated_by'),
     statusUpdatedAt: timestamp('status_updated_at', { withTimezone: true }),
@@ -387,7 +391,7 @@ export const radioRotation = pgTable(
   'radio_rotation',
   {
     id: smallint('id').primaryKey().default(1),
-    // The email of the admin who last changed the rotation, and when, null until then.
+    // The email of the team member who last changed the rotation, and when, null until then.
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
     // The set on air, with the track it went on air with, when it went on air, and its place in the rotation, from which
@@ -446,18 +450,18 @@ export const applicationsSettings = pgTable(
   {
     id: smallint('id').primaryKey().default(1),
     recipients: text('recipients').array().notNull(), // email addresses; empty means nobody
-    updatedBy: text('updated_by').notNull(), // the email of the admin who last changed them
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('applications_settings_single_row', sql`${table.id} = 1`)],
 )
 
-// The feature flags that admins turned on or off on the admin pages (see features/store.ts). A flag without a row
+// The feature flags that the team turned on or off on the admin pages (see features/store.ts). A flag without a row
 // is off, and rows for flags that were retired are ignored.
 export const featureFlags = pgTable('feature_flags', {
   id: text('id').primaryKey(), // one of FEATURES
   enabled: boolean('enabled').notNull(),
-  updatedBy: text('updated_by').notNull(), // the email of the admin who last turned it on or off
+  updatedBy: text('updated_by').notNull(), // the email of the team member who last turned it on or off
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 })
 
@@ -472,7 +476,7 @@ export const calendarFeeds = pgTable(
     // One of FEED_KINDS, which the API always gives: there's no default.
     kind: text('kind').$type<FeedKind>().notNull(),
     link: text('link').notNull(),
-    createdBy: text('created_by').notNull(), // the email of the admin who added it
+    createdBy: text('created_by').notNull(), // the email of the team member who added it
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     // Who last changed it, and when, or null until it's changed.
     updatedBy: text('updated_by'),
@@ -496,7 +500,7 @@ export const calendarConflictApprovals = pgTable(
     unavailabilityWholeDay: boolean('unavailability_whole_day').notNull(),
     unavailabilityTitle: text('unavailability_title').notNull(),
     reason: text('reason').notNull(),
-    approvedBy: text('approved_by').notNull(), // the email of the admin who last approved it
+    approvedBy: text('approved_by').notNull(), // the email of the team member who last approved it
     approvedAt: timestamp('approved_at', { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -508,7 +512,7 @@ export const calendarConflictApprovals = pgTable(
   ],
 )
 
-// The apps that admins allowed to act as them, e.g. Claude, through the MCP server (see oauth/store.ts and
+// The apps that team members allowed to act as them, e.g. Claude, through the MCP server (see oauth/store.ts and
 // docs/design/server/oauth.md). An app uses its connection with an access token, whose hash is here, and a refresh token
 // (see oauthRefreshTokens).
 export const oauthConnections = pgTable(
@@ -530,8 +534,8 @@ export const oauthConnections = pgTable(
   (table) => [index('oauth_connections_user_id_idx').on(table.userId)],
 )
 
-// The codes that an admin's allowing an app gives it, which it exchanges for the tokens of a new connection. A used code
-// is kept until it expires, with the connection it made, so that using it again ends that connection.
+// The codes that a team member's allowing an app gives it, which it exchanges for the tokens of a new connection. A
+// used code is kept until it expires, with the connection it made, so that using it again ends that connection.
 export const oauthCodes = pgTable(
   'oauth_codes',
   {

@@ -59,27 +59,27 @@ describe('session tokens', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const token = await signSessionToken({ id: 'user-1', email: 'admin@example.com', sessionVersion: 3 })
     expect(await verifySessionToken(token)).toEqual({
-      admin: { id: 'user-1', email: 'admin@example.com', sessionVersion: 3 },
+      user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 3 },
       issuedAt: now(),
       loggedInAt: now(),
     })
     expect(decodeJwt(token).exp).toBe(now() + SESSION_IDLE_SECONDS)
   })
 
-  it('keeps when the admin logged in, when told', async () => {
+  it('keeps when the team member logged in, when told', async () => {
     const loggedInAt = now() - 20 * DAY
     expect((await verifySessionToken(await signSessionToken(ADMIN, { loggedInAt })))?.loggedInAt).toBe(loggedInAt)
   })
 
   it('reads the tokens signed before sessions had versions as being of the first version', async () => {
     const token = await signed({ sub: 'user-1', email: 'admin@example.com', iat: now(), exp: now() + 3600 })
-    expect((await verifySessionToken(token))?.admin).toEqual({ id: 'user-1', email: 'admin@example.com', sessionVersion: 0 })
+    expect((await verifySessionToken(token))?.user).toEqual({ id: 'user-1', email: 'admin@example.com', sessionVersion: 0 })
   })
 
   it('reads the tokens signed before they had auth_time as logged in when they were signed', async () => {
     const issuedAt = now() - DAY
     const token = await signed({ sub: 'user-1', email: 'admin@example.com', ver: 0, iat: issuedAt, exp: now() + 3600 })
-    expect(await verifySessionToken(token)).toEqual({ admin: ADMIN, issuedAt, loggedInAt: issuedAt })
+    expect(await verifySessionToken(token)).toEqual({ user: ADMIN, issuedAt, loggedInAt: issuedAt })
   })
 
   it('rejects a token without when it was signed, or when it expires', async () => {
@@ -125,7 +125,8 @@ describe('session tokens', () => {
 
 describe('requireAuth', () => {
   const originalEnv = { ...process.env }
-  // The version of the sessions of the admin asked about, as the database would say. Null for an admin who was revoked.
+  // The version of the sessions of the team member asked about, as the database would say. Null for one who was
+  // revoked.
   let version: number
   const sessionVersion = vi.fn(async (id: string) => (id === 'user-1' ? version : null))
 
@@ -142,7 +143,7 @@ describe('requireAuth', () => {
   function buildApp() {
     const app = Fastify()
     app.register(fastifyCookie)
-    app.decorate('adminSessions', { sessionVersion })
+    app.decorate('loginSessions', { sessionVersion })
     app.get('/protected', { preHandler: requireAuth }, async (request) => ({ user: request.user }))
     return app
   }
@@ -174,12 +175,12 @@ describe('requireAuth', () => {
     expect(sessionVersion).toHaveBeenCalledWith('user-1')
   })
 
-  it('returns 401 for the session of an admin who was revoked', async () => {
+  it('returns 401 for the session of a team member who was revoked', async () => {
     const response = await getProtected(buildApp(), { id: 'revoked-user', email: 'revoked@example.com', sessionVersion: 0 })
     expect(response.statusCode).toBe(401)
   })
 
-  it('returns 401 for a session that started before the admin chose a new password', async () => {
+  it('returns 401 for a session that started before the team member chose a new password', async () => {
     const app = buildApp()
     const cookies = await sessionCookies({ id: 'user-1', email: 'admin@example.com', sessionVersion: 0 })
     version = 1
@@ -217,7 +218,7 @@ describe('requireAuth', () => {
 
 describe('renewing sessions', () => {
   const originalEnv = { ...process.env }
-  // The version of the sessions of the admin asked about, as the database would say.
+  // The version of the sessions of the team member asked about, as the database would say.
   let version: number
 
   beforeEach(() => {
@@ -236,11 +237,11 @@ describe('renewing sessions', () => {
     const app = Fastify()
     useZodSchemas(app)
     await app.register(fastifyCookie)
-    app.decorate('adminSessions', { sessionVersion: async (id: string) => (id === ADMIN.id ? version : null) })
+    app.decorate('loginSessions', { sessionVersion: async (id: string) => (id === ADMIN.id ? version : null) })
     const api = zodRoutes(app)
     const admin = { admin: true, tool: null }
     api.get('/api/admin/thing', { config: admin, schema: { response: { 200: Ok } } }, async (request) => {
-      // The admin, as routes get them, without when they logged in.
+      // The team member, as routes get them, without when they logged in.
       expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion'])
       return { ok: true as const }
     })
@@ -348,7 +349,7 @@ describe('renewing sessions', () => {
       status: 403,
       cookie: undefined,
     })
-    // Once the admin chose a new password.
+    // Once the team member chose a new password.
     version = 1
     expect(await send(app, token)).toEqual({ status: 401, cookie: undefined })
   })
@@ -382,7 +383,7 @@ describe('session cookie helpers', () => {
     const response = await buildApp().inject({ method: 'GET', url: '/set' })
     const cookie = response.cookies.find((c) => c.name === config.sessionCookie)
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_IDLE_SECONDS })
-    expect(await verifySessionToken(cookie!.value)).toEqual({ admin: ADMIN, issuedAt: now(), loggedInAt: now() })
+    expect(await verifySessionToken(cookie!.value)).toEqual({ user: ADMIN, issuedAt: now(), loggedInAt: now() })
     expect(decodeJwt(cookie!.value).exp).toBe(now() + SESSION_IDLE_SECONDS)
   })
 
@@ -392,7 +393,7 @@ describe('session cookie helpers', () => {
     const response = await buildApp(loggedInAt).inject({ method: 'GET', url: '/set' })
     const cookie = response.cookies.find((c) => c.name === config.sessionCookie)
     expect(cookie!.maxAge).toBe(DAY)
-    expect(await verifySessionToken(cookie!.value)).toEqual({ admin: ADMIN, issuedAt: now(), loggedInAt })
+    expect(await verifySessionToken(cookie!.value)).toEqual({ user: ADMIN, issuedAt: now(), loggedInAt })
     vi.advanceTimersByTime((DAY - 1) * 1000)
     expect(await verifySessionToken(cookie!.value)).not.toBeNull()
     vi.advanceTimersByTime(2 * 1000)

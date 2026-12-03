@@ -5,8 +5,8 @@ import { migrateDatabase } from '../db/migrate.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 
-// The migration that only keeps what admins decided about applications, 0016_application_decisions, on applications as
-// the migrations before it left them: "scheduled" and "done" become "accepted", the status's columns become the
+// The migration that only keeps what the team decided about applications, 0016_application_decisions, on applications
+// as the migrations before it left them: "scheduled" and "done" become "accepted", the status's columns become the
 // decision's, status_updated_by and status_updated_at included, and it fails rather than leave a rejected application
 // with a set or a session that's planned or done.
 
@@ -34,7 +34,7 @@ describe('the migration 0016_application_decisions', () => {
     return { db, artist, ids }
   }
 
-  it("keeps what admins decided, makes scheduled and done applications accepted, and renames the status's columns to the decision's", async () => {
+  it("keeps what the team decided, makes scheduled and done applications accepted, and renames the status's columns to the decision's", async () => {
     const statuses = ['new', 'accepted', 'scheduled', 'done', 'rejected']
     const { db, ids } = await withApplications(statuses)
     await migrateDatabase(db)

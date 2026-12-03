@@ -26,7 +26,7 @@ describe('The links to the calendars', () => {
     expect(requestsTo('GET', URL)).toHaveLength(0)
   })
 
-  it('are regenerated once the admin confirms, greyed out meanwhile', async () => {
+  it('are regenerated once the team member confirms, greyed out meanwhile', async () => {
     const answer = held()
     mockFetch({ [`POST ${URL}`]: answer.body })
     renderLinks()

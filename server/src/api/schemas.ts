@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifySchemaValidationError, RouteOptions } from
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { checksOrigin, requireAuth } from '../admins/auth.js'
+import { checksOrigin, requireAuth } from '../team/auth.js'
 import { logApiErrors, useApiErrors } from './errors.js'
 
 // What the routes' zod schemas share. The schemas validate requests and responses, and openapi.json is generated from
@@ -10,7 +10,7 @@ import { logApiErrors, useApiErrors } from './errors.js'
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    // The route requires an admin's session: see `useZodSchemas`.
+    // The route requires a team member's session: see `useZodSchemas`.
     admin?: boolean
     // The route's tool of the MCP server (see docs/design/server/mcp.md), or null when it isn't one, which every admin
     // route has to say. Its name is the route's `operationId`.
@@ -28,7 +28,8 @@ declare module 'fastify' {
 }
 
 export type ToolConfig = {
-  // In French, since admins see it when an app asks them to confirm calling the tool, e.g. "Supprimer un artiste".
+  // In French, since team members see it when an app asks them to confirm calling the tool, e.g. "Supprimer un
+  // artiste".
   title: string
   // For a route that only reads, other than a GET, which always does.
   readOnly?: true
@@ -45,7 +46,7 @@ export type ApiError = z.infer<typeof ApiError>
 // What requests that succeed respond when there's nothing else to say.
 export const Ok = z.object({ ok: z.literal(true) }).meta({ id: 'Ok' })
 
-// What the admin endpoints that list a collection give with their list (see "Totals" in docs/design/server/README.md).
+// What the team endpoints that list a collection give with their list (see "Totals" in docs/design/server/README.md).
 export const Total = z.number().int().nonnegative().meta({ description: 'How many items the list has' })
 
 // The parameters of a path with an id, e.g. `/api/admin/artists/:id`.
@@ -55,13 +56,13 @@ export const ById = z.object({ id: z.string() })
 export const Reference = z.object({ id: z.string(), name: z.string() }).meta({ id: 'Reference' })
 export type Reference = z.infer<typeof Reference>
 
-// An admin, as responses name them: e.g. a session's assignee.
-export const AdminReference = z.object({ id: z.string(), email: z.string() }).meta({ id: 'AdminReference' })
-export type AdminReference = z.infer<typeof AdminReference>
+// A team member, as responses name them: e.g. a session's assignee.
+export const TeamMemberReference = z.object({ id: z.string(), email: z.string() }).meta({ id: 'TeamMemberReference' })
+export type TeamMemberReference = z.infer<typeof TeamMemberReference>
 
-// The error of an object, e.g. an artist's profile, that has fields it doesn't take, which it names, so that a misspelled
-// field doesn't go unnoticed (see "Unknown fields" in docs/design/server/README.md). Only admins send these objects, so
-// it's in English.
+// The error of an object, e.g. an artist's profile, that has fields it doesn't take, which it names, so that a
+// misspelled field doesn't go unnoticed (see "Unknown fields" in docs/design/server/README.md). Only the team sends
+// these objects, so it's in English.
 export function unknownFields(keys: string[]): string {
   return `Unknown field${keys.length > 1 ? 's' : ''}: ${keys.map((key) => `\`${key}\``).join(', ')}`
 }
@@ -118,7 +119,7 @@ export { Day, Timestamp } from './formats.js'
 // The errors that routes can fail with because of what they are, which they don't declare:
 // - 400 when the route has a schema for its request, which refuses the requests that don't match it (or describes a
 //   multipart request, which the route checks itself),
-// - 401 when it requires an admin's session, and 403 too when its method isn't GET (see requireAuth),
+// - 401 when it requires a team member's session, and 403 too when its method isn't GET (see requireAuth),
 // - 500 for every route.
 // Routes declare the other errors they send, e.g. `404: ApiError`, including generic ones they send themselves, e.g. a
 // 400 for a request that matches its schema but is still refused, so that the handler's types allow it. Errors that

@@ -81,7 +81,7 @@ function described(input: string | Request, options?: RequestInit): { method: st
   return { method: input.method, url: input.url.slice(location.origin.length), init }
 }
 
-/** What admin endpoints answer without a session, which `mockFetch` answers with a 401 status. */
+/** What team endpoints answer without a session, which `mockFetch` answers with a 401 status. */
 export const UNAUTHORIZED: Body = { ok: false, error: 'Unauthorized' }
 
 /**

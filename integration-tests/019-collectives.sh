@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The admin routes for collectives work against a real database. The server's unit tests mock the database and the
+# The team endpoints of collectives work against a real database. The server's unit tests mock the database and the
 # photos, so this is what covers the collectives and collective_members tables: contact emails being unique among
 # collectives whatever their case, but any number of collectives without one, collectives listed by name, members kept
 # in order, members created by name, the check on members that takes the database (artists who exist), artists returning
@@ -36,7 +36,7 @@ photo() {
     request --header "Cookie: ${cookie}" --request PUT --form "photo=@$2" "$1"
 }
 
-# admin <method> <url> -- any other request, as the admin.
+# admin <method> <url> -- any other request, as the team member.
 admin() {
     request --header "Cookie: ${cookie}" --request "$1" "$2"
 }

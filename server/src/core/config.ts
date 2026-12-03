@@ -1,4 +1,4 @@
-// What Parking Radio's MCP server and admins' calendars are named after, which says which environment `environment`
+// What Parking Radio's MCP server and the team's calendars are named after, which says which environment `environment`
 // is, outside production, e.g. "Parking Radio (test)".
 export function serverName(environment: string): string {
   return environment === 'production' ? 'Parking Radio' : `Parking Radio (${environment})`
@@ -25,8 +25,8 @@ export const config = {
   get port() {
     return Number(process.env.SERVER_PORT || process.env.PORT || 3000)
   },
-  // The name of the cookie that holds an admin's session. Browsers share cookies between all of localhost's ports, so in
-  // development, it has the server's port in it, so that checkouts running side by side don't take each other's
+  // The name of the cookie that holds a team member's session. Browsers share cookies between all of localhost's ports,
+  // so in development, it has the server's port in it, so that checkouts running side by side don't take each other's
   // sessions (see "Several checkouts" in the README).
   get sessionCookie() {
     return this.isProduction ? 'session' : `session-${this.port}`

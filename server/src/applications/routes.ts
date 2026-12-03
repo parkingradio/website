@@ -21,8 +21,8 @@ import type { ApplicationsSettings, ApplicationsSettingsStore } from './settings
 import { NoSuchArtist, NoSuchCollective, RejectedWhileBooked } from './store.js'
 import type { ApplicationOwner, ApplicationsStore, StoredApplication } from './store.js'
 
-// Admin routes for applications: create, view, change, accept or reject, and delete them, and choose who the ones artists
-// send are emailed to (see docs/design/server/applications.md).
+// The team endpoints of applications: create, view, change, accept or reject, and delete them, and choose who the ones
+// artists send are emailed to (see docs/design/server/applications.md).
 
 // An application, as the endpoints return it: its fields, as they were saved, and what the server knows of it.
 const Application = z
@@ -46,7 +46,7 @@ const Application = z
     decisionUpdatedAt: Timestamp.nullable(),
     notes: z.string().meta({
       description:
-        "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them",
+        "What the team notes about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them",
     }),
     notesUpdatedBy: z.string().nullable(),
     notesUpdatedAt: Timestamp.nullable(),
@@ -63,10 +63,10 @@ const NO_SUCH_COLLECTIVE: z.infer<typeof ApiError> = { ok: false, error: 'No suc
 const REJECTED_WHILE_BOOKED: z.infer<typeof ApiError> = { ok: false, error: REJECTED_APPLICATION }
 const ONE_OWNER = 'An application belongs to either an artist or a collective: send either artistId or collectiveId'
 
-// What admins send to change some of an application's fields, and to create one, with the artist or the collective
+// What the team sends to change some of an application's fields, and to create one, with the artist or the collective
 // it's for. Their errors are those of the first field that's wrong (see `firstIssue`), in the order the fields are
 // checked in: the application's, when it was received, in French like the application's, then the artist or the
-// collective, in English, since only admins send ids. Unlike artists applying, admins can't send other fields (see
+// collective, in English, since only the team sends ids. Unlike artists applying, the team can't send other fields (see
 // `objectError`), which are in English too. When creating one, anything that isn't an object gets the error of the
 // dates, which it doesn't have, like `ApplicationFields`.
 const APPLICATION_FIELDS = { ...ApplicationFields.shape, receivedAt: ReceivedAt.optional() }
@@ -113,8 +113,8 @@ function application(row: StoredApplication, links: ApplicationLinks): Applicati
   }
 }
 
-// What admins note about an application, which only they write, so its error is in English. The client has its own copy
-// of the length, for its field (see client/src/application-fields.ts).
+// What the team notes about an application, which only it writes, so its error is in English. The client has its own
+// copy of the length, for its field (see client/src/application-fields.ts).
 const NOTES_MAX_LENGTH = 2000
 const BAD_NOTES = `The notes must be text, up to ${NOTES_MAX_LENGTH} characters`
 const Notes = multilineText(NOTES_MAX_LENGTH, BAD_NOTES).meta({
@@ -292,8 +292,8 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
     async (request, reply) => respond(reply, request.params.id, store.get(request.params.id)),
   )
 
-  // Unlike applications that artists send, these aren't emailed to the recipients, nor confirmed to the artist: the admin
-  // who creates one already knows about it, and may be bringing in an old one.
+  // Unlike applications that artists send, these aren't emailed to the recipients, nor confirmed to the artist: the
+  // team member who creates one already knows about it, and may be bringing in an old one.
   api.post(
     '/api/admin/applications',
     {
@@ -374,7 +374,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
       schema: {
         operationId: 'update_application_notes',
         summary:
-          "Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
+          "Replaces what the team notes about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
         tags: ['Applications'],
         params: ById,
         body: z.strictObject({ notes: Notes }, { error: objectError(BAD_NOTES) }),

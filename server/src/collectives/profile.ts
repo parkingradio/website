@@ -5,14 +5,14 @@ import { BIO_MAX_LENGTH, NAME_MAX_LENGTH, city, country, email, emailAddress, li
 // A collective's profile: the rules every collective's profile has to follow (see docs/design/server/collectives.md), as
 // the zod schemas the server checks them with, which openapi.json is generated from. They share most of their rules
 // with artists' profiles (see artists/profile.ts), and explain what's wrong in French like them, except for the error
-// about a member's id, which only admins can see (see `NO_SUCH_MEMBER`). Two collectives can't have the same email
+// about a member's id, which only the team can see (see `NO_SUCH_MEMBER`). Two collectives can't have the same email
 // address, whatever its case, but a collective can have an artist's.
 //
 // The client has its own copy of these rules, for its form to say what's wrong right away (see
 // client/src/collective-profile.ts): they must be changed together. These are the ones that count.
 
 // The error about a member's id that isn't an artist's, including an id that isn't a string, which is in English, since
-// only admins send ids.
+// only the team sends ids.
 export const NO_SUCH_MEMBER = 'No such artist'
 
 export const NO_MEMBER = 'Indiquez au moins un artiste du collectif.'
@@ -52,8 +52,8 @@ const Members = z
       'when there are both',
   })
 
-// The profile of a collective, as it's sent, with what admins `canLeaveOut`: the same fields as for an artist, where the
-// email and phone are the contact's.
+// The profile of a collective, as it's sent, with what the team `canLeaveOut`: the same fields as for an artist, where
+// the email and phone are the contact's.
 function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   const description = text('La description', BIO_MAX_LENGTH, 'Écrivez quelques lignes de description.', { canBeEmpty: canLeaveOut })
   return z.object({
@@ -68,17 +68,17 @@ function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   })
 }
 
-// A collective's profile, as admins send it: they can leave out the country, city, description, links, email and phone,
-// as for an artist, e.g. for collectives the team only knows by name. What's there still has to be valid. It's cleaned up
-// as it's checked, and the first error is what the server answers.
+// A collective's profile, as team members send it: they can leave out the country, city, description, links, email and
+// phone, as for an artist, e.g. for collectives they only know by name. What's there still has to be valid. It's
+// cleaned up as it's checked, and the first error is what the server answers.
 // Like an artist's (see `AdminArtistProfile` in artists/profile.ts), it refuses the fields it doesn't take.
 export const AdminCollectiveProfile = z
   .strictObject(profile({ canLeaveOut: true }).shape, { error: objectError(NO_NAME) })
   .meta({ id: 'AdminCollectiveProfile' })
 
 // A collective's profile, as it sends it when it applies (see `Applicant` in applications/applicant.ts), with nothing left
-// out. Its members are artists who apply with it, rather than members as admins send them. Its email is said again, as
-// for `ArtistProfile` (see artists/profile.ts).
+// out. Its members are artists who apply with it, rather than members as the team sends them. Its email is said again,
+// as for `ArtistProfile` (see artists/profile.ts).
 export const ApplicantCollectiveProfile = profile({ canLeaveOut: false }).omit({ members: true }).extend({ email: emailAddress() })
 
 export type CollectiveProfile = z.output<typeof AdminCollectiveProfile>

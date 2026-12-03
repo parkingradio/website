@@ -53,7 +53,7 @@ describe('The connected apps', () => {
     expect(await screen.findByText('Aucune application connectée.')).toBeInTheDocument()
   })
 
-  it("lists the admin's connected apps, and disconnects one, which reloads the list", async () => {
+  it("lists the team member's connected apps, and disconnects one, which reloads the list", async () => {
     mockFetch({
       '/api/admin/connections': { ok: true, connections: [connection(), connection({ id: 'other-id', client: 'Claude Code' })] },
       'DELETE /api/admin/connections/connection-id': { ok: true },

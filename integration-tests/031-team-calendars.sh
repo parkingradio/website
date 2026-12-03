@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Admins' calendars, in the server's Docker image (see docs/design/server/admin-calendars.md):
-# - the token's endpoints require a session, and give the admin the same token until it's replaced
-# - the calendars refuse requests without an admin's token, with a 403 that doesn't quote it
+# The team's calendars, in the server's Docker image (see docs/design/server/team-calendars.md):
+# - the token's endpoints require a session, and give the team member the same token until it's replaced
+# - the calendars refuse requests without a team member's token, with a 403 that doesn't quote it
 # - the calendar of sessions has the sessions, announced or not, marked, and is never kept, and marks the sessions the
-#   admin is assigned to with a ★, and shows them as busy then
+#   team member is assigned to with a ★, and shows them as busy then
 # - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's
 #   added behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has
 #   a feed of holds
 # - the calendar of available time is empty without a feed of holds, even while a feed of unavailabilities hasn't been
 #   read, fails with 503 until every feed has been read once there's one, and then has the feeds whose read failed, of
 #   either kind
-# - replacing the token, or revoking the admin, makes the links stop working
+# - replacing the token, or revoking the team member, makes the links stop working
 # - the tokens are never logged
-# What the calendars give is tested by the server's own tests (server/src/admin-calendars).
+# What the calendars give is tested by the server's own tests (server/src/team-calendars).
 
 source "$(dirname "$0")/lib.sh"
 
@@ -29,19 +29,19 @@ expect_status 401
 
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 
-# token -- the token of the admin of `cookie`, which has to be given.
+# token -- the token of the team member of `cookie`, which has to be given.
 token() {
     json GET "$URL"
     expect_status 200
     body_field token
 }
 
-echo "  an admin gets the same token until it's replaced"
+echo "  a team member gets the same token until it's replaced"
 token="$(token)"
 [[ "$token" =~ ^[0-9a-f]{64}$ ]] || fail "expected a token of 64 hexadecimal digits, got: ${token}"
 [ "$(token)" = "$token" ] || fail "expected the same token again"
 
-echo "  the calendars refuse requests without an admin's token"
+echo "  the calendars refuse requests without a team member's token"
 readonly OTHER="$(openssl rand -hex 32)"
 for feed in sessions unavailabilities availability; do
     for query in '' '?token=' "?token=${OTHER}" "?token=${token}&token=${token}"; do
@@ -67,16 +67,16 @@ expect_status 200
 expect_header content-type 'text/calendar; charset=utf-8'
 expect_header cache-control 'no-store'
 expect_body_contains "UID:session-${ANNOUNCED}@parking.radio"
-# The session the admin is assigned to is marked theirs.
+# The session the team member is assigned to is marked theirs.
 expect_body_contains 'SUMMARY:★ Annoncée'
 # property_after <line> -- the line of the last calendar read that follows <line>.
 property_after() {
     printf '%s' "$BODY" | tr -d '\r' | grep -A1 -Fx -- "$1" | tail -n 1
 }
-[ "$(property_after 'SUMMARY:★ Annoncée')" = 'TRANSP:OPAQUE' ] || fail "expected the session the admin is assigned to to show them as busy"
+[ "$(property_after 'SUMMARY:★ Annoncée')" = 'TRANSP:OPAQUE' ] || fail "expected the session the team member is assigned to to show them as busy"
 expect_body_contains "UID:session-${CANCELLED}@parking.radio"
 expect_body_contains 'SUMMARY:[CANCELLED] [UNANNOUNCED] Annulée'
-[ "$(property_after 'STATUS:CANCELLED')" = 'TRANSP:TRANSPARENT' ] || fail "expected the other sessions to show the admin as free"
+[ "$(property_after 'STATUS:CANCELLED')" = 'TRANSP:TRANSPARENT' ] || fail "expected the other sessions to show the team member as free"
 expect_body_lacks 'Sans date'
 sql "delete from sessions where id::text like '5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d0%'"
 
@@ -163,7 +163,7 @@ expect_status 403
 request "${BASE_URL}/sessions.ics?token=${replaced}"
 expect_status 200
 
-echo "  revoking an admin makes their links stop working"
+echo "  revoking a team member makes their links stop working"
 readonly REVOKED_EMAIL='subscriber@integration.test'
 new_admin "$REVOKED_EMAIL" subscriber-password
 admin_cookie="$cookie"
@@ -172,7 +172,7 @@ revoked_token="$(token)"
 request "${BASE_URL}/sessions.ics?token=${revoked_token}"
 expect_status 200
 cookie="$admin_cookie"
-json DELETE "${BASE_URL}/api/admin/admins/$(sql "select id from users where email = '${REVOKED_EMAIL}'")"
+json DELETE "${BASE_URL}/api/admin/team-members/$(sql "select id from users where email = '${REVOKED_EMAIL}'")"
 expect_status 200
 request "${BASE_URL}/sessions.ics?token=${revoked_token}"
 expect_status 403

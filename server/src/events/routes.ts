@@ -56,7 +56,7 @@ const Events = z
 // Where the public gets the sizes of events' flyers.
 const FLYERS = '/api/events/flyers'
 
-// The fields are listed one by one, so that nothing the admin endpoints give ends up public unless it's added here.
+// The fields are listed one by one, so that nothing the team endpoints give ends up public unless it's added here.
 export function eventSet(row: StoredSet): EventSet {
   return {
     id: row.id,

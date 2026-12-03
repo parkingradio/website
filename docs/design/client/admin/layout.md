@@ -1,32 +1,33 @@
 # Admin
 
 This part of the site provides the tools Parking Radio's team uses to run the project. It lives under
-`/admin`, which isn't linked from the navigation bar.
+`/admin`, which isn't linked from the navigation bar. The whole team uses the admin pages: "admin" only names this part
+of the site, and what's named after it, not who uses it (see [The team](../../server/team.md)).
 
-Every admin page requires being logged in (see [Admins](../../server/admins.md)). Logged out, a page shows a login
-form in its place, and once logged in it shows the page that was asked for. This includes a session that ends while a
-page is open, e.g. when it expires or when the admin logs out in another tab (see
-[Sessions](../../server/admins.md#sessions)): as soon as an admin request fails because there's no session (see
+Every admin page requires being logged in as a team member. Logged out, a page shows a login form in its place, and
+once logged in it shows the page that was asked for. This includes a session that ends while a page is open, e.g. when
+it expires or when the team member logs out in another tab (see [Sessions](../../server/team.md#sessions)): as soon as a
+request to a team endpoint fails because there's no session (see
 [Conventions](../../server/README.md#conventions)), the page gives way to the login form, losing what wasn't saved, with
 a notice saying that the session ended. Logging in then shows the page again, loaded anew. When the pages can't tell
 whether there's a session, e.g. because the server can't be reached, they say so in place of the page, rather than
 showing the login form.
 
-The login form asks for the admin's email and password. Above « se connecter », a Cloudflare Turnstile checks that the
-admin is a person, as on [Appliquer](../appliquer.md): its checkbox is only shown when Cloudflare needs the admin to
-click it, and no room is kept for it until then. The form can't be sent until Turnstile has vouched for the admin, and
-says so if they try: « La vérification anti-robot n'est pas terminée. Attendez quelques secondes, ou rechargez la page si
-elle n'apparaît pas. » Nor can it be sent when the configuration, which has Turnstile's site key, can't be fetched (see
+The login form asks for the team member's email and password. Above « se connecter », a Cloudflare Turnstile checks that
+they're a person, as on [Appliquer](../appliquer.md): its checkbox is only shown when Cloudflare needs them to click it,
+and no room is kept for it until then. The form can't be sent until Turnstile has vouched for them, and says so if they
+try: « La vérification anti-robot n'est pas terminée. Attendez quelques secondes, ou rechargez la page si elle
+n'apparaît pas. » Nor can it be sent when the configuration, which has Turnstile's site key, can't be fetched (see
 [Configuration](../architecture.md#configuration)): it then says « La connexion n'est pas possible pour le moment.
 Rechargez la page. » After any failed attempt, it shows why, and gets a new token, since Cloudflare only accepts each one
-once (see [`POST /api/auth/login`](../../server/admins.md#post-apiauthlogin)).
+once (see [`POST /api/auth/login`](../../server/team.md#post-apiauthlogin)).
 
 The public pages don't load the admin pages, nor the pages at `/accept-invite` and `/autoriser`, which load together the
 first time one of them opens. When they can't be loaded, they say so in their place: « La page n'a pas pu être chargée.
 Rechargez la page pour réessayer. »
 
 The admin pages keep the site's navigation bar. Under it, a menu lists the sections, in this order, followed by the
-logged-in admin's email and a "se déconnecter" button:
+logged-in team member's email and a "se déconnecter" button:
 
 - [Calendrier](calendrier.md)
 - [Candidatures](candidatures.md)
@@ -35,7 +36,7 @@ logged-in admin's email and a "se déconnecter" button:
 - [Rotation radio](rotation.md)
 - [En direct](direct.md)
 - [Intégrations](integrations.md)
-- [Admins](admins.md)
+- [Équipe](equipe.md)
 - [Configuration](configuration.md)
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
@@ -44,11 +45,11 @@ is read again each time an admin page opens, and when the browser's tab is shown
 Calendrier, it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it
 was, and there's none until it's been read once.
 
-When logging out fails, the admin stays logged in, and the menu says so under "se déconnecter". The section itself is
-shown to the right of the menu. On narrow screens like phones, the menu becomes a row above the section instead.
-`/admin` shows the first section, Calendrier.
+When logging out fails, the team member stays logged in, and the menu says so under "se déconnecter". The section
+itself is shown to the right of the menu. On narrow screens like phones, the menu becomes a row above the section
+instead. `/admin` shows the first section, Calendrier.
 
-The admin pages show "-" in place of what an admin left out of an artist's or a collective's profile (see
+The admin pages show "-" in place of what the team left out of an artist's or a collective's profile (see
 [Profiles](../../server/artists.md#profiles) and [Profiles](../../server/collectives.md#profiles)), or only the city or
 the country, when the other one is, and in place of a collective's genres when its artists have none.
 
@@ -199,8 +200,8 @@ server's message.
 
 ## Endpoints
 
-- `GET /api/admin/me`, to know whether there's a session, and the admin's id and email, which the pages use to tell
-  what's assigned to them (see [Assignees](../../server/sessions.md#assignees)).
+- `GET /api/admin/me`, to know whether there's a session, and the team member's id and email, which the pages use to
+  tell what's assigned to them (see [Assignees](../../server/sessions.md#assignees)).
 - `POST /api/auth/login`, from the login form.
 - `POST /api/auth/logout`, from "se déconnecter".
 - `GET /api/admin/calendar/conflicts?approved=false`, for the badge on "calendrier": its `total`.

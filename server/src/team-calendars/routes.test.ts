@@ -2,27 +2,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { CalendarFeedsStore, StoredFeed } from '../calendar/feeds.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { storedSession } from '../sessions/test-rows.js'
-import { adminCalendarsRoutes } from './routes.js'
-import type { AdminCalendarsStore } from './store.js'
+import { teamCalendarsRoutes } from './routes.js'
+import type { TeamCalendarsStore } from './store.js'
 
-// Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
-// unavailabilities is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against
-// a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
+// The routes of the team's calendars, without a database: what's refused before anything is read, and when the calendar
+// of unavailabilities is given (see docs/design/server/team-calendars.md). The tokens and the sessions are tested
+// against a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)
-// The admin whose token it is.
+// The team member whose token it is.
 const ADMIN = 'admin-1'
 
 const store = {
-  token: vi.fn<AdminCalendarsStore['token']>(async () => TOKEN),
-  replace: vi.fn<AdminCalendarsStore['replace']>(async () => TOKEN),
-  adminOf: vi.fn<AdminCalendarsStore['adminOf']>(async (token) => (token === TOKEN ? ADMIN : null)),
-  sessions: vi.fn<AdminCalendarsStore['sessions']>(async () => []),
+  token: vi.fn<TeamCalendarsStore['token']>(async () => TOKEN),
+  replace: vi.fn<TeamCalendarsStore['replace']>(async () => TOKEN),
+  ownerOf: vi.fn<TeamCalendarsStore['ownerOf']>(async (token) => (token === TOKEN ? ADMIN : null)),
+  sessions: vi.fn<TeamCalendarsStore['sessions']>(async () => []),
 }
 
 const FEEDS: StoredFeed[] = ['Séjours', 'Airbnb'].map((name, index) => ({
@@ -71,8 +71,8 @@ async function buildApp() {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(adminCalendarsRoutes, {
-    store: store as AdminCalendarsStore,
+  await app.register(teamCalendarsRoutes, {
+    store: store as TeamCalendarsStore,
     feeds: feeds as unknown as CalendarFeedsStore,
     reads: reads as unknown as CalendarReads,
     sessions,
@@ -88,14 +88,14 @@ const PATHS = ['/sessions.ics', '/unavailabilities.ics', '/availability.ics']
 const span = (start: string, end: string, { title = '', wholeDay = false } = {}) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
 
 describe('the calendars', () => {
-  it("refuse requests whose token isn't an admin's, before anything else is read, without quoting the token", async () => {
+  it("refuse requests whose token isn't a team member's, before anything else is read, without quoting the token", async () => {
     const app = await buildApp()
     const other = 'b'.repeat(64)
     for (const path of PATHS) {
       for (const query of ['', '?token=', `?token=${other}`, `?token=${TOKEN}&token=${TOKEN}`, `?other=${TOKEN}`]) {
         const response = await app.inject({ method: 'GET', url: `${path}${query}` })
         expect(response.statusCode, `${path}${query}`).toBe(403)
-        expect(response.json()).toEqual({ ok: false, error: "The link's token isn't an admin's" })
+        expect(response.json()).toEqual({ ok: false, error: "The link's token isn't a team member's" })
         expect(response.headers['cache-control']).toBe('no-store')
         expect(response.body).not.toContain(other)
       }
@@ -149,7 +149,7 @@ describe('GET /sessions.ics', () => {
     }
   })
 
-  it("shows the admin whose token it is as busy during the sessions they're assigned to", async () => {
+  it("shows the team member whose token it is as busy during the sessions they're assigned to", async () => {
     const app = await buildApp()
     const assigned = (id: string, assigneeId: string) => storedSession({ id, assigneeId, assignee: { id: assigneeId, email: `${assigneeId}@example.com` } })
     store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
@@ -383,7 +383,7 @@ describe('GET /availability.ics', () => {
 })
 
 describe('the token', () => {
-  it("is the logged-in admin's, and replacing it gives the new one", async () => {
+  it("is the logged-in team member's, and replacing it gives the new one", async () => {
     const app = await buildApp()
     const cookies = await sessionCookies()
     expect((await app.inject({ method: 'GET', url: '/api/admin/ics-subscription-token', cookies })).json()).toEqual({ ok: true, token: TOKEN })

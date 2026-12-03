@@ -7,44 +7,47 @@ import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../artist-profile'
 import { dateFormat, formatDateTime } from './describe'
 import { Labeled } from './fields'
 import { Button } from './button'
+import { TeamFailure } from './profile-details'
 
-// The admins section: inviting admins, and the admins there are, who can be invited again until they accept, and revoked.
+// The team's section: inviting people to the team, and the team members there are, who can be invited again until they
+// accept, and revoked.
 
 type Status = { kind: 'idle' | 'sending' | 'success' } | { kind: 'error'; message: string }
 
-function describeStatus(admin: Schema<'Admin'>): string {
-  if (admin.status === 'active') return 'actif'
-  if (admin.status === 'invited') return `invitation envoyée, expire le ${formatDateTime(admin.inviteExpiresAt!)}`
+function describeStatus(teamMember: Schema<'TeamMember'>): string {
+  if (teamMember.status === 'active') return 'actif'
+  if (teamMember.status === 'invited') return `invitation envoyée, expire le ${formatDateTime(teamMember.inviteExpiresAt!)}`
   return 'invitation expirée'
 }
 
-// An admin, with what can be done about them. `onChange` reloads the list once they're invited again or revoked.
-function AdminRow({ admin, onChange }: { admin: Schema<'Admin'>; onChange: () => void }) {
+// A team member, with what can be done about them. `onChange` reloads the list once they're invited again or revoked.
+function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMember'>; onChange: () => void }) {
   // Success is only said of inviting them again, since they're no longer listed once they're revoked.
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
-  const pending = admin.status !== 'active'
+  const pending = teamMember.status !== 'active'
 
   const act = async (send: () => Promise<{ ok: true } | ApiError>, failed: string, succeeded: 'idle' | 'success') => {
     setStatus({ kind: 'sending' })
     const result = await send()
     setStatus(result.ok ? { kind: succeeded } : { kind: 'error', message: `${failed}\u00a0: ${result.error}` })
-    // Even after a failure, which can come from the list being out of date, e.g. another admin revoked them already.
+    // Even after a failure, which can come from the list being out of date, e.g. another team member revoked them
+    // already.
     onChange()
   }
 
   const reinvite = () =>
     act(
-      () => api.POST('/api/admin/invite', { body: { email: admin.email } }),
+      () => api.POST('/api/admin/invite', { body: { email: teamMember.email } }),
       "L'invitation n'a pas pu être renvoyée",
       'success',
     )
 
   const revoke = () => {
-    const question = pending ? `Révoquer l'invitation de ${admin.email} ?` : `Révoquer l'accès de ${admin.email} ? Ses sessions et ses connexions prendront fin aussitôt, les liens de ses calendriers ne marcheront plus, et les sessions dont cet admin est responsable n'auront plus de responsable.`
+    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Les sessions dont cette personne est responsable n'auront plus de responsable.`
     if (!window.confirm(question)) return
     return act(
-      () => api.DELETE('/api/admin/admins/{id}', { params: { path: { id: admin.id } } }),
-      "L'admin n'a pas pu être révoqué",
+      () => api.DELETE('/api/admin/team-members/{id}', { params: { path: { id: teamMember.id } } }),
+      pending ? "L'invitation n'a pas pu être révoquée" : "L'accès n'a pas pu être révoqué",
       'idle',
     )
   }
@@ -52,13 +55,13 @@ function AdminRow({ admin, onChange }: { admin: Schema<'Admin'>; onChange: () =>
   return (
     <tr>
       <td>
-        {admin.email}
-        {admin.you && ' (vous)'}
+        {teamMember.email}
+        {teamMember.you && ' (vous)'}
       </td>
-      <td>{describeStatus(admin)}</td>
+      <td>{describeStatus(teamMember)}</td>
       <td>
-        {dateFormat.format(new Date(admin.createdAt))}
-        {admin.invitedBy && `, par ${admin.invitedBy}`}
+        {dateFormat.format(new Date(teamMember.createdAt))}
+        {teamMember.invitedBy && `, par ${teamMember.invitedBy}`}
       </td>
       <td>
         {pending && (
@@ -66,7 +69,7 @@ function AdminRow({ admin, onChange }: { admin: Schema<'Admin'>; onChange: () =>
             renvoyer
           </Button>
         )}{' '}
-        {!admin.you && (
+        {!teamMember.you && (
           <Button busy={status.kind === 'sending'} onClick={revoke}>
             révoquer
           </Button>
@@ -82,16 +85,10 @@ function AdminRow({ admin, onChange }: { admin: Schema<'Admin'>; onChange: () =>
   )
 }
 
-function AdminsList({ version, onChange }: { version: number; onChange: () => void }) {
-  const admins = useApi('/api/admin/admins', { version })
-  if (admins.kind === 'loading') return null
-  if (admins.kind === 'error') {
-    return (
-      <p className="admin-error" role="alert">
-        Les admins n'ont pas pu être chargés&nbsp;: {admins.message}
-      </p>
-    )
-  }
+function TeamList({ version, onChange }: { version: number; onChange: () => void }) {
+  const team = useApi('/api/admin/team-members', { version })
+  if (team.kind === 'loading') return null
+  if (team.kind === 'error') return <TeamFailure message={team.message} />
   return (
     <table className="admin-table">
       <thead>
@@ -103,15 +100,15 @@ function AdminsList({ version, onChange }: { version: number; onChange: () => vo
         </tr>
       </thead>
       <tbody>
-        {admins.value.admins.map((admin) => (
-          <AdminRow key={admin.id} admin={admin} onChange={onChange} />
+        {team.value.teamMembers.map((teamMember) => (
+          <TeamMemberRow key={teamMember.id} teamMember={teamMember} onChange={onChange} />
         ))}
       </tbody>
     </table>
   )
 }
 
-export function Admins() {
+export function Team() {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   // Changed to reload the list, e.g. once someone is invited.
@@ -123,7 +120,7 @@ export function Admins() {
 
   const invite = async (event: FormEvent) => {
     event.preventDefault()
-    // Checked as the server does (see server/src/admins/routes.ts), blank included.
+    // Checked as the server does (see server/src/team/routes.ts), blank included.
     const address = email.trim()
     if (!isEmailAddress(address)) {
       setEmailError('Adresse e-mail invalide.')
@@ -143,9 +140,9 @@ export function Admins() {
 
   return (
     <>
-      <h1>Admins</h1>
+      <h1>Équipe</h1>
 
-      <h2>Inviter un admin</h2>
+      <h2>Ajouter un membre</h2>
       <form className="admin-form" onSubmit={invite} noValidate>
         <Labeled label="Courriel" error={emailError}>
           <input
@@ -170,8 +167,8 @@ export function Admins() {
         </p>
       )}
 
-      <h2>Admins existants</h2>
-      <AdminsList version={version} onChange={reload} />
+      <h2>Membres de l'équipe</h2>
+      <TeamList version={version} onChange={reload} />
     </>
   )
 }

@@ -12,14 +12,14 @@ import type { Body } from '../../test-utils'
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-// An admin, who has accepted their invite unless they're `status` otherwise.
+// A team member, who has accepted their invite unless they're `status` otherwise.
 function admin(id: string, email: string, status: 'active' | 'invited' = 'active') {
   return { id, email, status, inviteExpiresAt: null, invitedBy: null, createdAt: '2026-10-01T16:00:00.000Z', you: id === 'admin-id' }
 }
 const ADMINS = [admin('admin-id', 'admin@example.com'), admin('admin-2', 'louis@example.com'), admin('admin-3', 'nouveau@example.com', 'invited')]
 
-// Logged in, with the admins the session form picks the assignee from.
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/admins': { ok: true, total: ADMINS.length, admins: ADMINS } }
+// Logged in, with the team members the session form picks the assignee from.
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/team-members': { ok: true, total: ADMINS.length, teamMembers: ADMINS } }
 
 function artist(id: string, name: string, genres: Artist['genres']): Artist {
   return {
@@ -1187,7 +1187,7 @@ describe("A session's page", () => {
     expect(alert).toHaveTextContent(/^Le statut de « Set de Aurore et Brume » n'a pas pu être changé : This session is cancelled$/)
   })
 
-  it('shows its assignee, and lets the admin take a session that has none, which only changes that, and gets the focus', async () => {
+  it('shows its assignee, and lets the team member take a session that has none, which only changes that, and gets the focus', async () => {
     const assigned = { ...SESSION, assignee: { id: 'admin-id', email: 'admin@example.com' }, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
     const answer = held()
     mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': answer.body })
@@ -1206,7 +1206,7 @@ describe("A session's page", () => {
     expect(value('Responsable')).toHaveFocus()
   })
 
-  it("names another admin who's its assignee, whom only the form replaces", async () => {
+  it("names another team member who's its assignee, whom only the form replaces", async () => {
     mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } } } })
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
@@ -1214,8 +1214,8 @@ describe("A session's page", () => {
     expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it("says why the admin couldn't take a session", async () => {
-    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'No such admin' } })
+  it("says why the team member couldn't take a session", async () => {
+    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'No such team member' } })
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
     fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
@@ -1223,7 +1223,7 @@ describe("A session's page", () => {
     expect(value('Responsable')).toHaveTextContent(/^- m'attribuer/)
   })
 
-  it('takes away an assignee who is no longer an admin who has accepted their invite, as the server has', async () => {
+  it('takes away an assignee who is no longer a team member who has accepted their invite, as the server has', async () => {
     const changed = { ...SESSION, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
     const session = { ...SESSION, assignee: { id: 'admin-9', email: 'revoque@example.com' } }
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: changed } })
@@ -1236,13 +1236,13 @@ describe("A session's page", () => {
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0]).assignee).toBeNull()
   })
 
-  it("keeps the session's assignee when the admins couldn't be loaded, which it says", async () => {
+  it("keeps the session's assignee when the team members couldn't be loaded, which it says", async () => {
     const session = { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } }
-    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/admins': { ok: false, error: 'Boom' } })
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    expect(await screen.findByText(/^Les admins n'ont pas pu être chargés/)).toHaveTextContent('Boom')
+    expect(await screen.findByText(/^L'équipe n'a pas pu être chargée/)).toHaveTextContent('Boom')
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
     expect(assignee).toBeDisabled()
     expect(assignee).toHaveValue('admin-2')
@@ -1278,7 +1278,7 @@ describe("A session's page", () => {
     ])
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Événement RA' }), { key: 'Escape' })
 
-    // Picked from the admins who have accepted their invite.
+    // Picked from the team members who have accepted their invite.
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
     expect(assignee).toHaveValue('')
     expect(within(assignee).getAllByRole('option').map((option) => option.textContent)).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
@@ -1769,7 +1769,7 @@ describe("A session's page", () => {
     mockFetch({
       ...LOGGED_IN,
       '/api/admin/sessions/session-1': { ok: true, session: session(first, cyan, cancelled) },
-      // As the server then has the session, the status of the set of Cyan changed by another admin meanwhile.
+      // As the server then has the session, the status of the set of Cyan changed by another team member meanwhile.
       'PUT /api/admin/sets/set-1/position': { ok: true, session: session({ ...cyan, status: 'cancelled' }, cancelled, first) },
     })
     const answer = holdMoves()

@@ -59,7 +59,7 @@ describe('Autoriser une application', () => {
     expect(screen.getByText(/demande à agir en votre nom \(admin@example\.com\) sur Parking Radio/)).toBeInTheDocument()
     expect(screen.getByText('Il pourra faire tout ce que vous faites dans les pages admin, sauf :')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'gérer les admins et les applications connectées',
+      "gérer l'équipe et les applications connectées",
       "choisir les destinataires de l'envoi des candidatures par e-mail",
       'changer la connexion SoundCloud',
       'changer la connexion YouTube',
@@ -85,7 +85,7 @@ describe('Autoriser une application', () => {
     expect(screen.getByRole('status')).toHaveTextContent("Retour vers l'application…")
   })
 
-  it("says when the answer couldn't be sent, and lets the admin try again", async () => {
+  it("says when the answer couldn't be sent, and lets the team member try again", async () => {
     mockFetch({ ...LOGGED_IN, [CHECK]: ASKED_BY_CLAUDE, 'POST /api/admin/oauth/authorization': { ok: false, error: 'Boom' } })
     renderAt()
 

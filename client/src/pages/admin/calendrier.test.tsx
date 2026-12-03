@@ -12,7 +12,7 @@ beforeAll(() => import('./admin-pages'))
 
 // Today is Thursday, November 19, 2026, in Québec.
 const NOW = new Date('2026-11-19T12:00:00-05:00')
-// The admin, and the token of the legend's links to their calendars, which the page reads once it opens.
+// The team member, and the token of the legend's links to their calendars, which the page reads once it opens.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
 const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
@@ -492,7 +492,7 @@ describe('Calendrier', () => {
       expect(cellText('2026-11-21')).not.toContain('protégée')
     })
 
-    it("says who's responsible for a session, the admin themselves, another admin, or none, which the month doesn't", async () => {
+    it("says who's responsible for a session, the team member themselves, another team member, or none, which the month doesn't", async () => {
       const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
       const theirs = { ...PLAYED, assignee: { id: 'admin-2', email: 'louis-marie@example.com' } }
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions: [theirs, mine, CANCELLED] } })
@@ -507,7 +507,7 @@ describe('Calendrier', () => {
       expect(kind).toHaveClass('calendar-session')
       expect(within(kind as HTMLElement).getByText('★ session')).toHaveAttribute('aria-hidden', 'true')
       expect(within(kind as HTMLElement).getByText('ma session')).toHaveClass('visually-hidden')
-      // The month tells it apart, with its « ★ », and screen readers say so, but never names another admin.
+      // The month tells it apart, with its « ★ », and screen readers say so, but never names another team member.
       const month = cell('2026-11-21').querySelector('li.calendar-session')!
       expect(month).toHaveClass('calendar-mine')
       expect(month.querySelector('.calendar-star')).toHaveAttribute('aria-hidden', 'true')
@@ -1036,7 +1036,7 @@ describe('Calendrier', () => {
       expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBREsans responsable')
     })
 
-    it("says who's responsible for each session, on a line of its own: the admin themselves, another admin, or none", async () => {
+    it("says who's responsible for each session, on a line of its own: the team member themselves, another team member, or none", async () => {
       const mine = { ...TAKEOVER, assignee: { id: 'admin-id', email: 'admin@example.com' } }
       const theirs = { ...EVENING, assignee: { id: 'admin-2', email: 'louis@example.com' } }
       mockPage({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, sessions: [mine, CANCELLED, theirs, MARATHON] }, [CONFLICTS]: LIST_CONFLICTS })
@@ -1795,7 +1795,7 @@ describe('Calendrier', () => {
   })
 })
 
-describe("Calendrier's links to the admin's calendars", () => {
+describe("Calendrier's links to the team member's calendars", () => {
   const legend = () => screen.getByRole('list', { name: 'Légende' })
   const link = (calendar: string) => within(legend()).getByRole('link', { name: `s'abonner au calendrier des ${calendar}` })
   const webcal = (calendar: string) => `webcal://${location.host}/${calendar}.ics?token=${TOKEN}`

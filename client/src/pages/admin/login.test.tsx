@@ -29,7 +29,7 @@ const logins = () => requestsTo('POST', '/api/auth/login').map(jsonBody)
 const NOT_VOUCHED = "La vérification anti-robot n'est pas terminée. Attendez quelques secondes, ou rechargez la page si elle n'apparaît pas."
 
 describe('Login', () => {
-  it("reports the logged-in admin after a successful login, sent with Turnstile's token", async () => {
+  it("reports the logged-in team member after a successful login, sent with Turnstile's token", async () => {
     mockFetch({ 'POST /api/auth/login': { ok: true, id: 'admin-1', email: 'Admin@example.com' } })
     const onLogin = renderLogin()
 
@@ -45,7 +45,7 @@ describe('Login', () => {
     expect(turnstile.render.mock.calls[0][1]).toMatchObject({ sitekey: CONFIG.turnstileSiteKey, language: 'fr', appearance: 'interaction-only' })
   })
 
-  it('keeps no room for the widget until Cloudflare needs the admin to click it', () => {
+  it('keeps no room for the widget until Cloudflare needs the team member to click it', () => {
     renderLogin()
     const widget = document.querySelector('.turnstile')!
     expect(widget).not.toHaveClass('shown')
@@ -90,7 +90,7 @@ describe('Login', () => {
     })
   })
 
-  it("doesn't log in until Turnstile vouches for the admin, and says so", async () => {
+  it("doesn't log in until Turnstile vouches for the team member, and says so", async () => {
     turnstile.vouches = false
     mockFetch({ 'POST /api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' } })
     const onLogin = renderLogin()

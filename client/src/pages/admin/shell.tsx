@@ -2,7 +2,7 @@ import { Suspense, lazy } from 'react'
 import { Outlet } from 'react-router'
 import './shell.css'
 
-// Around the admin pages, the page to accept an invite that leads to them, and the page where admins allow apps
+// Around the admin pages, the page to accept an invite that leads to them, and the page where team members allow apps
 // (/autoriser). It's loaded with the public pages, and shows nothing while the others load (see AdminPage), under the
 // navigation bar and above the player, which keeps playing.
 export function AdminShell() {

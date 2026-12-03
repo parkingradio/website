@@ -4,16 +4,16 @@ import { api } from '../../api/client'
 import { ConflictCountReporter, useConflictCount } from './conflict-count'
 import { conflictCount } from './describe'
 import { LoggedInProvider } from './logged-in'
-import type { LoggedInAdmin } from './logged-in'
+import type { LoggedInUser } from './logged-in'
 import { RequireSession } from './session'
 
 // Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page,
-// which knows who the logged-in admin is.
+// which knows who the logged-in team member is.
 export function AdminLayout() {
-  return <RequireSession>{(admin, loggedOut) => <AdminMenu admin={admin} loggedOut={loggedOut} />}</RequireSession>
+  return <RequireSession>{(user, loggedOut) => <AdminMenu user={user} loggedOut={loggedOut} />}</RequireSession>
 }
 
-function AdminMenu({ admin, loggedOut }: { admin: LoggedInAdmin; loggedOut: () => void }) {
+function AdminMenu({ user, loggedOut }: { user: LoggedInUser; loggedOut: () => void }) {
   const [logoutError, setLogoutError] = useState<string>()
   const [conflicts, reportConflicts] = useConflictCount(useLocation().pathname)
 
@@ -43,11 +43,11 @@ function AdminMenu({ admin, loggedOut }: { admin: LoggedInAdmin; loggedOut: () =
           <NavLink to="/admin/rotation">rotation radio</NavLink>
           <NavLink to="/admin/direct">en direct</NavLink>
           <NavLink to="/admin/integrations">intégrations</NavLink>
-          <NavLink to="/admin/admins">admins</NavLink>
+          <NavLink to="/admin/equipe">équipe</NavLink>
           <NavLink to="/admin/configuration">configuration</NavLink>
         </div>
         <div className="admin-session">
-          <span>{admin.email}</span>
+          <span>{user.email}</span>
           <button type="button" onClick={logout}>
             se déconnecter
           </button>
@@ -60,7 +60,7 @@ function AdminMenu({ admin, loggedOut }: { admin: LoggedInAdmin; loggedOut: () =
       </nav>
       {/* The section is a fragment of headings and content: this keeps it in the grid's second column. */}
       <div>
-        <LoggedInProvider value={admin}>
+        <LoggedInProvider value={user}>
           <ConflictCountReporter value={reportConflicts}>
             <Outlet />
           </ConflictCountReporter>

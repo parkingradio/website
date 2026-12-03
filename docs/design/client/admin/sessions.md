@@ -8,7 +8,7 @@ At `/admin/sessions`: the sessions at the studio and their sets: who played, whe
 as "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre" (see
 [Types and names](../../server/sessions.md#types-and-names)). A session's assignee (see
 [Assignees](../../server/sessions.md#assignees)) is its "Responsable", shown by their email, with "(vous)" next to the
-admin's own, as [Admins](admins.md) lists them.
+team member's own, as [Équipe](equipe.md) lists them.
 
 ## Names
 
@@ -90,10 +90,10 @@ Clicking a session opens it at `/admin/sessions/<id>`, with the list's parameter
 [Going through a list](layout.md#going-through-a-list)), titled as it's called (see [Names](#names)). Under the title, it
 says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
 
-- "Statut": the status, as buttons that change it, and which admin last changed it, and when. Cancelling a session first
-  asks to confirm when it has sets that aren't cancelled or an event on RA: the confirmation names those sets, marking
-  those that are "joué", and says that they'll be cancelled too (see [Status](../../server/sessions.md#status)), then
-  says « L'événement sur RA ne sera pas modifié. » for an event on RA (see
+- "Statut": the status, as buttons that change it, and which team member last changed it, and when. Cancelling a session
+  first asks to confirm when it has sets that aren't cancelled or an event on RA: the confirmation names those sets,
+  marking those that are "joué", and says that they'll be cancelled too (see [Status](../../server/sessions.md#status)),
+  then says « L'événement sur RA ne sera pas modifié. » for an event on RA (see
   [Events on RA](../../server/sessions.md#events-on-ra)). Marking it "jouée" while it has "planifié" sets first asks to
   confirm too, naming them and saying that they'll be marked "joué". Under it, likewise, whether the session is
   announced, as "non annoncée" and "annoncée". Un-announcing a session that has an event on RA first asks to confirm
@@ -105,11 +105,12 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "Quand": when it is, in full (see [Times](#times)), e.g. "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or
     "date à déterminer".
   - "Durée": how long it lasts.
-  - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the admin its assignee right
-    away, without confirming. Like saving its event on RA (see [Creating its event on RA](#creating-its-event-on-ra)),
-    that only changes the session's assignee. While it's saved, "m'attribuer" is greyed out (see
-    [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
-    Once it's saved, the assignee shows in its place, and gets the focus. Another assignee is picked in the form.
+  - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the team member its assignee
+    right away, without confirming. Like saving its event on RA (see
+    [Creating its event on RA](#creating-its-event-on-ra)), that only changes the session's assignee. While it's saved,
+    "m'attribuer" is greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it
+    can't be, it says why under it. Once it's saved, the assignee shows in its place, and gets the focus. Another
+    assignee is picked in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -166,9 +167,9 @@ Only one form is open at a time on a session's page, the session's, the panel of
 [Moving a set to another session](#moving-a-set-to-another-session)): opening one closes the other, losing what wasn't
 saved. Deleting a set closes its form, or its panel, if it's open.
 
-The page's address's `?application` (see [From an application](#from-an-application)) stays in it until the admin opens
-a form or closes one, the one it opened included, whether it's saved or cancelled. It's then removed from the address,
-in place, so that reloading the page, or coming back to it, doesn't open it again.
+The page's address's `?application` (see [From an application](#from-an-application)) stays in it until the team member
+opens a form or closes one, the one it opened included, whether it's saved or cancelled. It's then removed from the
+address, in place, so that reloading the page, or coming back to it, doesn't open it again.
 
 ## Going through the list
 
@@ -186,8 +187,8 @@ the event on RA, with the bookmarklet or by hand, and save it as the session's:
   right when they're clicked, it opens the tab first, then sends it to RA's form once the token is there. Until then,
   the button is greyed out. When the token can't be had, it closes the tab, and the panel says why, « La publication
   sur RA n'a pas pu être préparée : … ». When the browser doesn't open the tab, it says « RA n'a pas pu s'ouvrir dans
-  un nouvel onglet. », and when the admin closed it in the meantime, nothing. It can't be used while the session has no
-  date, saying « La session n'a pas de date. », or is cancelled, saying « La session est annulée. » (see
+  un nouvel onglet. », and when the team member closed it in the meantime, nothing. It can't be used while the session
+  has no date, saying « La session n'a pas de date. », or is cancelled, saying « La session est annulée. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)). Outside production, a warning in red follows
   it: « Attention : l'événement sera vraiment créé sur RA, à partir d'une session de TEST. », with the environment's
   stamp (see [Environment](../architecture.md#environment)).
@@ -235,10 +236,10 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   While the session is announced, checking "date à déterminer" shows an error
   right away, which screen readers announce, « Une session annoncée a une date : retirez d'abord son annonce. », and the
   form can't be sent until it's un-checked.
-- "Responsable": the session's assignee, picked from the admins who have accepted their invite (see
-  [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the admin's own, or "Aucun
+- "Responsable": the session's assignee, picked from the team members who have accepted their invite (see
+  [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the team member's own, or "Aucun
   responsable", which a new session starts with. An assignee who isn't one of them anymore, e.g. revoked while the page
-  was open, is taken away, as the server has already done. When the admins can't be loaded, the form says so: the
+  was open, is taken away, as the server has already done. When the team can't be loaded, the form says so: the
   session's assignee stays, but another one can't be picked.
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
@@ -447,9 +448,9 @@ its sets in the way is named without a link.
 - `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
   `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
   and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
-- `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the admin's id, which the admin pages have (see
+- `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the team member's id, which the admin pages have (see
   [Admin](layout.md)).
-- `GET /api/admin/admins`, in the session form, to pick its assignee, each time it opens.
+- `GET /api/admin/team-members`, in the session form, to pick its assignee, each time it opens.
 - `GET /api/admin/collectives`, in the session form, to pick a takeover's collective and list its artists first in a new
   session's sets, and `GET /api/admin/artists`, in a set's form, to pick the performers and take their genres, each
   time the form opens.

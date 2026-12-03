@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Publishing a session's event on RA, in the server's Docker image (see docs/design/server/ra-publication.md):
-# - an admin gets a token for a session, which gives its event, as RA's EventInput, from the database, and its flyer, as
-#   a JPEG made by sharp as it's installed in the image
-# - the token sets the session's event on RA, once, while it has none, as its admin, after which it no longer gives the
-#   event
+# - a team member gets a token for a session, which gives its event, as RA's EventInput, from the database, and its
+#   flyer, as a JPEG made by sharp as it's installed in the image
+# - the token sets the session's event on RA, once, while it has none, as its team member, after which it no longer
+#   gives the event
 # - RA's pages can read it, after a preflight, and it's never kept
 # - choosing a new password, or being revoked, ends the token, and deleting the session makes it give 404
 # - the tokens are never logged
@@ -34,7 +34,7 @@ request --header "Cookie: ${cookie}" --form-string \
 expect_status 200
 session="$(first_id)"
 
-# token [<session>] -- a new token for the session, the first one unless told otherwise, as the admin of `cookie`.
+# token [<session>] -- a new token for the session, the first one unless told otherwise, as the team member of `cookie`.
 token() {
     json POST "${BASE_URL}/api/admin/sessions/${1:-$session}/ra-publication"
     expect_status 200
@@ -95,8 +95,8 @@ expect_header Access-Control-Allow-Origin 'https://ra\.co$'
 [ "$(image_format "${FILES}/flyer.jpg")" = 'jpeg 1000x2000' ] || fail "expected a JPEG of 1000x2000, not $(image_format "${FILES}/flyer.jpg")"
 if grep -q PLANTED "${FILES}/flyer.jpg"; then fail "expected the flyer to be without its EXIF"; fi
 
-echo "  a token sets its session's event on RA, from RA's pages, only while it has none, as its admin"
-# Added by another admin, so that the change is the token's admin's.
+echo "  a token sets its session's event on RA, from RA's pages, only while it has none, as its team member"
+# Added by another team member, so that the change is the token's team member's.
 other_cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 request --header "Cookie: ${other_cookie}" --form-string \
     'session={"start":"2026-11-21T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT CYAN","raEvent":null,"description":"","assignee":null}' \
@@ -109,7 +109,7 @@ expect_status 200
 expect_body '^\{"ok":true\}$'
 expect_header Access-Control-Allow-Origin 'https://fr\.ra\.co$'
 expect_header Cache-Control 'no-store'
-# As the token's admin, rather than the one who added the session.
+# As the token's team member, rather than the one who added the session.
 json GET "${BASE_URL}/api/admin/sessions/${published}"
 expect_body_contains '"raEvent":{"id":"2400123","url":"https://ra.co/events/2400123"}'
 expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\""
@@ -124,7 +124,7 @@ expect_body_contains '"error":"This session already has an event on RA"'
 json DELETE "${BASE_URL}/api/admin/sessions/${published}"
 expect_status 200
 
-echo "  choosing a new password ends the admin's tokens"
+echo "  choosing a new password ends the team member's tokens"
 create_admin "$EMAIL"
 expect_output 'this link resets their password'
 accept_invite "$(invite_token)" another-password
@@ -137,13 +137,13 @@ done
 save_ra_event "$token"
 expect_status 403
 
-echo "  so does revoking the admin"
+echo "  so does revoking the team member"
 cookie="$(session_of "$EMAIL" another-password)"
 revoked="$(token)"
 request --header "Authorization: Bearer ${revoked}" "$URL"
 expect_status 200
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
-json DELETE "${BASE_URL}/api/admin/admins/$(sql "select id from users where email = '${EMAIL}'")"
+json DELETE "${BASE_URL}/api/admin/team-members/$(sql "select id from users where email = '${EMAIL}'")"
 expect_status 200
 request --header "Authorization: Bearer ${revoked}" "$URL"
 expect_status 403

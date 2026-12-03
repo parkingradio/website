@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { test, expect, logIn } from './fixtures.ts'
 
-// Connecting an app through OAuth, as Claude does: the admin allows it on the authorization page, it exchanges its code for
-// tokens, and the admin disconnects it from the Intégrations page, which ends its tokens.
+// Connecting an app through OAuth, as Claude does: the team member allows it on the authorization page, it exchanges
+// its code for tokens, and the team member disconnects it from the Intégrations page, which ends its tokens.
 
 const CLIENTS = {
   'Claude Code': { id: 'https://claude.ai/oauth/claude-code-client-metadata', redirectUri: 'http://127.0.0.1:3118/callback' },
   Claude: { id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', redirectUri: 'https://claude.ai/api/mcp/auth_callback' },
 }
 
-test('an admin allows an app, which gets tokens, then disconnects it', async ({ page, hasDrawer }) => {
+test('a team member allows an app, which gets tokens, then disconnects it', async ({ page, hasDrawer }) => {
   // Each project connects an app of its own, so that they can run at the same time and tell their connections apart. The
   // phone connects Claude, and the computer Claude Code, which runs on it.
   const name = hasDrawer ? 'Claude' : 'Claude Code'

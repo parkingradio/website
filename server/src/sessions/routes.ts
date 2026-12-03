@@ -3,7 +3,7 @@ import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
-import { AdminReference, ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
@@ -31,8 +31,8 @@ import { raEventUrl, youtubeVideoUrl } from './links.js'
 import { BrokenFields, Conflict, NoSuchReference, SESSION_CANCELLED } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredSession, StoredSet } from './store.js'
 
-// Admin routes for sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them (see
-// docs/design/server/sessions.md).
+// The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
+// (see docs/design/server/sessions.md).
 
 // A link of a session or a set, as the endpoints return it.
 const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
@@ -99,7 +99,7 @@ export const SessionBody = z
     announced: z.boolean().meta({ description: `Whether it is announced, ${WHAT_ANNOUNCING_DOES}` }),
     announcedUpdatedBy: z.string().nullable(),
     announcedUpdatedAt: Timestamp.nullable(),
-    assignee: AdminReference.nullable().meta({ description: "The admin who's responsible for running the session" }),
+    assignee: TeamMemberReference.nullable().meta({ description: "The team member who's responsible for running the session" }),
   })
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>
@@ -192,7 +192,7 @@ export function link(id: string | null, url: (id: string) => string): z.infer<ty
   return id === null ? null : { id, url: url(id) }
 }
 
-// A set's track on SoundCloud, as the admin endpoints give it, with the link it was resolved from, which can be private.
+// A set's track on SoundCloud, as the team endpoints give it, with the link it was resolved from, which can be private.
 export function soundcloudTrackLink(row: Pick<StoredSet, 'soundcloudTrackId' | 'soundcloudTrackUrl'>): z.infer<typeof Link> | null {
   return row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: row.soundcloudTrackUrl! }
 }

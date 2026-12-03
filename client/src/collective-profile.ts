@@ -38,9 +38,9 @@ function checkMember(member: unknown): Checked<SentMember> {
 }
 
 // Checks a profile as it's being filled in the admin form, and returns what the server would save of it, or what's wrong
-// with each field instead, like `checkProfile` with `lenient`: admins can leave out the country, city, description,
-// links, email and phone. An email that's left out is null. The members are in order, at least one, and an artist who's
-// there twice is only kept the first time.
+// with each field instead, like `checkProfile` with `lenient`: team members can leave out the country, city,
+// description, links, email and phone. An email that's left out is null. The members are in order, at least one, and an
+// artist who's there twice is only kept the first time.
 export function checkCollectiveProfile(
   sent: unknown,
 ): { profile: CollectiveProfile; errors?: undefined } | { profile?: undefined; errors: FieldErrors<CollectiveProfile> } {

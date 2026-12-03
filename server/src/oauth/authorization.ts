@@ -2,12 +2,13 @@ import { findClient, isRedirectUri } from './clients.js'
 import type { OAuthClient } from './clients.js'
 
 // The authorization step of OAuth (see Authorizing an app in docs/design/server/oauth.md): the request an app sends the
-// admin's browser to the authorization page with, which the page shows, then allows or refuses through the routes.
+// team member's browser to the authorization page with, which the page shows, then allows or refuses through the
+// routes.
 
 export const SCOPES = ['admin'] as const
 export type Scope = (typeof SCOPES)[number]
 
-// The scopes a user can give apps. Every user is an admin for now, who has them all.
+// The scopes a user can give apps. Every user has them all for now.
 export function scopesOf(): Scope[] {
   return [...SCOPES]
 }

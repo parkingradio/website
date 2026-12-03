@@ -5,7 +5,7 @@ import { calendarFeeds } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 import type { FeedKind } from './fields.js'
 
-// The calendar feeds that admins added (see docs/design/server/calendar.md). What's read from them is kept in memory
+// The calendar feeds that the team added (see docs/design/server/calendar.md). What's read from them is kept in memory
 // (see reads.ts).
 
 export type StoredFeed = {
@@ -39,8 +39,8 @@ export type CalendarFeedsStore = {
   withLink(link: string): Promise<StoredFeed | null>
   // Adds a feed. Throws a LinkTaken when another feed has its link.
   add(feed: NewFeed): Promise<StoredFeed>
-  // Changes a feed, as `by` (an admin's email), and returns it as it is then, or null when there's no such feed. Throws a
-  // LinkTaken when another feed has its new link.
+  // Changes a feed, as `by` (a team member's email), and returns it as it is then, or null when there's no such feed.
+  // Throws a LinkTaken when another feed has its new link.
   update(id: string, changes: FeedChanges, by: string): Promise<StoredFeed | null>
   // Removes a feed, and returns its id as it's kept, or null when there's no such feed.
   remove(id: string): Promise<string | null>

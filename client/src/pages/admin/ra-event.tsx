@@ -45,7 +45,7 @@ export function RaEventPanel({ session, onSaved, onCancel }: { session: Session;
     setPublishing(true)
     const result = await api.POST('/api/admin/sessions/{id}/ra-publication', { params: { path: { id: session.id } } })
     setPublishing(false)
-    // The admin closed it in the meantime.
+    // The team member closed it in the meantime.
     if (tab.closed) return
     if (!result.ok) {
       tab.close()

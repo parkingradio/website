@@ -32,8 +32,8 @@ photo can't be saved, the form stays open and says so, « Le profil a été enre
 again sends both again, and cancelling it shows the profile as it was saved. Under it, their applications are listed
 like in [Candidatures](candidatures.md), with a button to create another one. Since they're all
 the artist's, the list doesn't show the artist, their city or genres, and since they're few, it can't be searched,
-filtered or sorted. Their statuses aren't dropdowns: those that admins decide are only shown. Under them, the sets they
-played, whatever their status, but not the other sets of the same sessions, are listed like a session's sets (see
+filtered or sorted. Their statuses aren't dropdowns: those that the team decides are only shown. Under them, the sets
+they played, whatever their status, but not the other sets of the same sessions, are listed like a session's sets (see
 [A session's page](sessions.md#a-sessions-page)), with their session's day ("Date") and title ("Session", see
 [Names](sessions.md#names)), linking to its page, but without being changed there: their status is only shown. Sets are
 added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted either. At
@@ -77,7 +77,7 @@ to the button if it's no longer in view.
 "ajouter un artiste" adds an artist by hand, at `/admin/artistes/nouveau`, with the same form. Genres are tags to click,
 which pins them in order of importance, and the country is typed, with the matching countries suggested, of which one
 has to be picked, "Pays inconnu" leaving it out. It starts on Canada. The form checks the profile as the server does for
-admins (see [Profiles](../../server/artists.md#profiles)), and says what's wrong as the admin forms do (see
+the team (see [Profiles](../../server/artists.md#profiles)), and says what's wrong as the admin forms do (see
 [Forms](layout.md#forms)).
 
 The form only adds artists: collectives are added with "ajouter un collectif".
@@ -86,7 +86,7 @@ The form only adds artists: collectives are added with "ajouter un collectif".
 
 "ajouter un collectif" adds a collective by hand, at `/admin/artistes/collectifs/nouveau`, with the same form as the
 collective's page. It works like the artist form (see [Adding an artist](#adding-an-artist)), and checks the profile as
-the server does for admins (see [Profiles](../../server/collectives.md#profiles)). It has no genres, which are the
+the server does for the team (see [Profiles](../../server/collectives.md#profiles)). It has no genres, which are the
 artists'.
 
 Its artists are in order, at least one, and can be reordered (see [Reordering](layout.md#reordering)) and removed. Each

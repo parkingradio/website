@@ -6,8 +6,8 @@ import type { AuthorizationParams, CheckedAuthorization } from './authorization.
 import { findClient } from './clients.js'
 import type { OAuthStore, StoredConnection } from './store.js'
 
-// The admin routes of OAuth (see docs/design/server/oauth.md): what the authorization page shows, allowing an app or
-// refusing, which gives it a code, and the admin's own connections.
+// The team endpoints of OAuth (see docs/design/server/oauth.md): what the authorization page shows, allowing an app or
+// refusing, which gives it a code, and the team member's own connections.
 
 const CODE_LIFETIME_MS = 10 * 60 * 1000
 // Enough of a `client_id` that isn't one of the clients to tell which app it is, in the logs.
@@ -134,7 +134,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "The logged-in admin's connected apps",
+        summary: "The logged-in team member's connected apps",
         tags: ['OAuth'],
         response: { 200: z.object({ ok: z.literal(true), total: Total, connections: z.array(Connection) }) },
       },
@@ -150,7 +150,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "Disconnects one of the logged-in admin's apps",
+        summary: "Disconnects one of the logged-in team member's apps",
         tags: ['OAuth'],
         params: ById,
         response: { 200: Ok, 404: ApiError },

@@ -6,7 +6,7 @@ import { multipartBody } from '../api/test-multipart.js'
 import { PHOTO_MAX_BYTES } from '../artists/profile.js'
 import { sizeKey } from '../artists/sizes.js'
 import { JPEG, PNG, UNREADABLE_JPEG, memoryPhotos } from '../artists/test-photos.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
 import { MAX_MINUTES } from './fields.js'
 import { BrokenFields, Conflict, NoSuchReference, flyerColumns } from './store.js'
@@ -39,12 +39,12 @@ function application(applicationId: string | null | undefined) {
   return { application: applicationId === null ? null : { id: applicationId, receivedAt: RECEIVED_AT } }
 }
 
-// The assignee of a session, as the database would find it: every id that starts with "admin" is an admin's, who has
-// accepted their invite, unless it's "admin-invited".
+// The assignee of a session, as the database would find it: every id that starts with "admin" is a team member's, who
+// has accepted their invite, unless it's "admin-invited".
 function assignee(assigneeId: string | null | undefined) {
   if (assigneeId === undefined) return {}
-  if (assigneeId !== null && !assigneeId.startsWith('admin')) throw new NoSuchReference('No such admin')
-  if (assigneeId === 'admin-invited') throw new BrokenFields('The assignee must be an admin who has accepted their invite')
+  if (assigneeId !== null && !assigneeId.startsWith('admin')) throw new NoSuchReference('No such team member')
+  if (assigneeId === 'admin-invited') throw new BrokenFields('The assignee must be a team member who has accepted their invite')
   return { assignee: assigneeId === null ? null : { id: assigneeId, email: `${assigneeId}@example.com` } }
 }
 
@@ -688,7 +688,7 @@ describe('sessions routes', () => {
   })
 
   describe('assignees', () => {
-    it('saves the assignee, an admin, and returns it with their email, until a change takes it with null, or a blank string', async () => {
+    it('saves the assignee, a team member, and returns it with their email, until a change takes it with null, or a blank string', async () => {
       const app = await buildApp()
       const added = await createSession(app, { assignee: ' Admin-1 ' })
       expect(added.json().session.assignee).toEqual({ id: 'admin-1', email: 'admin-1@example.com' })
@@ -701,15 +701,15 @@ describe('sessions routes', () => {
       expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: null }))
     })
 
-    it("needs it, or null, to add a session, and refuses anything else, or an admin who doesn't exist or hasn't accepted their invite", async () => {
+    it("needs it, or null, to add a session, and refuses anything else, or a team member who doesn't exist or hasn't accepted their invite", async () => {
       const app = await buildApp()
       await createSession(app)
       for (const [response, error] of [
-        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be an admin's id, or null"],
-        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be an admin's id, or null"],
-        [await createSession(app, { assignee: 'nobody' }), 'No such admin'],
-        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'nobody' }), 'No such admin'],
-        [await createSession(app, { assignee: 'admin-invited' }), 'The assignee must be an admin who has accepted their invite'],
+        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be a team member's id, or null"],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be a team member's id, or null"],
+        [await createSession(app, { assignee: 'nobody' }), 'No such team member'],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'nobody' }), 'No such team member'],
+        [await createSession(app, { assignee: 'admin-invited' }), 'The assignee must be a team member who has accepted their invite'],
       ] as const) {
         expect(response.statusCode).toBe(400)
         expect(response.json()).toEqual({ ok: false, error })
@@ -1683,7 +1683,7 @@ describe('sessions routes', () => {
   })
 
   describe('DELETE /api/admin/sets/:id', () => {
-    it('deletes the set as the admin, and returns its session, or responds 404', async () => {
+    it('deletes the set as the team member, and returns its session, or responds 404', async () => {
       const app = await buildApp()
       await sessionWithSet(app)
       const deleted = await send(app, 'DELETE', '/api/admin/sets/set-2')

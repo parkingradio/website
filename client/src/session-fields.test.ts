@@ -196,7 +196,7 @@ describe('startChanges', () => {
     const overnight = form({ day: '2026-11-14', lastDay: '2026-11-14', endDay: '2026-11-15' })
     expect(startChanges(overnight, { day: '2026-11-21' })).toEqual({ day: '2026-11-21', lastDay: '2026-11-21', endDay: '2026-11-22' })
     expect(startChanges(overnight, { day: '2026-12-31' })).toMatchObject({ endDay: '2027-01-01' })
-    // An end's day that the admin chose first stays.
+    // An end's day that the team member chose first stays.
     expect(startChanges(form({ endDay: '2026-11-15' }), { day: '2026-11-14' })).toEqual({ day: '2026-11-14', lastDay: '2026-11-14' })
   })
 

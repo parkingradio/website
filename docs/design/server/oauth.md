@@ -1,13 +1,13 @@
 # OAuth
 
-Apps that act as an admin, e.g. Claude, through the [MCP server](mcp.md). The server is its own OAuth 2.1 authorization
-server: an admin allows an app on a page of the site, once logged in (see
+Apps that act as a team member, e.g. Claude, through the [MCP server](mcp.md). The server is its own OAuth 2.1
+authorization server: a team member allows an app on a page of the site, once logged in (see
 [Autoriser une application](../client/admin/autoriser.md)), and the app then gets tokens with which it uses the MCP
-server as them. The admin pages keep using the session cookie (see [Sessions](admins.md#sessions)): tokens are only for
+server as them. The admin pages keep using the session cookie (see [Sessions](team.md#sessions)): tokens are only for
 apps (see [Conventions](README.md#conventions)).
 
 The site's address, e.g. `https://parking.radio`, written `<site>` below, is the one the deployment gives it, which
-invites link to (see [Invites](admins.md#invites)), rather than the one requests are sent to. It's the authorization
+invites link to (see [Invites](team.md#invites)), rather than the one requests are sent to. It's the authorization
 server's issuer, and the MCP server is at `<site>/mcp`.
 
 ## Connections
@@ -29,8 +29,8 @@ Tokens are random, so they can't be guessed, and the server doesn't keep them, o
 A connection ends, and its tokens stop working right away, even an access token that hasn't expired:
 
 - when its user disconnects it from the admin pages, or the app revokes it,
-- when its user is revoked, or chooses a new password, like their sessions (see [Sessions](admins.md#sessions)), but
-  not when they log out,
+- when its user is revoked, or chooses a new password, like their logged-in sessions (see
+  [Sessions](team.md#sessions)), but not when they log out,
 - when its refresh token goes unused for 90 days,
 - when its code or a refresh token that was already used is used again, since someone else may have it. So an app
   that doesn't get the answer to a refresh, e.g. because the network failed, has to be connected again.
@@ -67,7 +67,7 @@ What a connection can do. There's only one scope:
 
 | Scope | |
 |---|---|
-| `admin` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, who has to be an admin |
+| `admin` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, who has to be a team member |
 
 A connection gets the scopes the app asks for. By default, when it asks for none that the server knows, it gets all of
 its user's scopes, which may become fewer once there are other scopes. Scopes the server doesn't know are ignored, and
@@ -145,7 +145,7 @@ The authorization server's metadata ([RFC 8414](https://www.rfc-editor.org/rfc/r
 | `client_id_metadata_document_supported` | `true` |
 | `authorization_response_iss_parameter_supported` | `true` |
 
-## `GET /api/admin/oauth/authorization` (admin)
+## `GET /api/admin/oauth/authorization`
 
 What allowing an app would grant, for the authorization page. Its query has the parameters of
 [Authorizing an app](#authorizing-an-app).
@@ -160,7 +160,7 @@ Fails with 400 when the parameters aren't valid (see [Authorizing an app](#autho
 app's redirect URI with the error, when the app can be told, and otherwise with `unknownClient`, which is `true` when
 `client_id` isn't one of the clients.
 
-## `POST /api/admin/oauth/authorization` (admin)
+## `POST /api/admin/oauth/authorization`
 
 Allows the app, or refuses. The request has the parameters of [Authorizing an app](#authorizing-an-app), as strings,
 and:
@@ -236,13 +236,13 @@ Responds with an empty object, even when `token` isn't one the server knows, or 
 it is. Fails with 400 (`invalid_request`) without `token` or `client_id`, or with an `Authorization` header or a
 `client_secret`, like the token endpoint.
 
-## `GET /api/admin/connections` (admin)
+## `GET /api/admin/connections`
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `total` | number | How many connections `connections` has (see [Conventions](README.md#conventions)) |
-| `connections` | list of connections | The logged-in admin's own, the most recently used first |
+| `connections` | list of connections | The logged-in team member's own, the most recently used first |
 
 A connection has:
 
@@ -254,7 +254,7 @@ A connection has:
 | `createdAt` | string | When the app was connected |
 | `lastUsedAt` | string | When the app last used the connection, give or take a few minutes |
 
-## `DELETE /api/admin/connections/:id` (admin)
+## `DELETE /api/admin/connections/:id`
 
-Ends one of the logged-in admin's connections (see [Connections](#connections)), and responds `{"ok": true}`. Fails with
-404 when there's no such connection, including when it's another admin's.
+Ends one of the logged-in team member's connections (see [Connections](#connections)), and responds `{"ok": true}`.
+Fails with 404 when there's no such connection, including when it's another team member's.

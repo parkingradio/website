@@ -10,7 +10,7 @@ import type { CalendarReads, FeedRead } from './reads.js'
 import { availableTime } from './protected-time.js'
 
 // What the studio's calendar is worked out from (see "The calendar" in docs/design/server/calendar.md), which
-// GET /api/admin/calendar, its conflicts' endpoints and the admins' calendar of available time take from here, so that
+// GET /api/admin/calendar, its conflicts' endpoints and the team's calendar of available time take from here, so that
 // they agree.
 
 // A session, as the calendar counts it.
