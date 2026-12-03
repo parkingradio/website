@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAdmin, inviteLink, teamMemberStatus } from './store.js'
 import type { InviteOutcome, TeamStore } from './store.js'
+import type { Role } from './roles.js'
 
 function storeInviting(outcome: InviteOutcome) {
   return { invite: vi.fn<TeamStore['invite']>(async () => outcome) }
@@ -31,19 +32,22 @@ describe('inviteLink', () => {
 })
 
 describe('createAdmin', () => {
-  it('invites active team members too, as invited by nobody', async () => {
-    const store = storeInviting({ kind: 'invited', token: 'abc', invitee: 'new' })
+  it('invites new team members as admins, and active team members too, as invited by nobody', async () => {
+    const store = storeInviting({ kind: 'invited', token: 'abc', invitee: 'new', role: 'admin' })
     await createAdmin(store, 'new@example.com', 'https://parking.radio')
-    expect(store.invite).toHaveBeenCalledWith('new@example.com', { active: 'reinvite', invitedBy: null })
+    expect(store.invite).toHaveBeenCalledWith('new@example.com', { active: 'reinvite', invitedBy: null, role: 'admin' })
   })
 
-  it('says who the invite is for, and gives its link', async () => {
-    const said = async (invitee: 'new' | 'pending' | 'active') =>
-      createAdmin(storeInviting({ kind: 'invited', token: 'abc', invitee }), 'x@example.com', 'https://parking.radio')
+  it('says who the invite is for, with the role they keep, and gives its link', async () => {
+    const said = async (invitee: 'new' | 'pending' | 'active', role: Role = 'admin') =>
+      createAdmin(storeInviting({ kind: 'invited', token: 'abc', invitee, role }), 'x@example.com', 'https://parking.radio')
 
     expect(await said('new')).toMatch(/^Created admin x@example\.com\./)
-    expect(await said('pending')).toMatch(/^x@example\.com hadn't accepted their invite yet: earlier links no longer work\./)
-    expect(await said('active')).toMatch(/^x@example\.com is already an admin: this link resets their password.*logs them out everywhere\./)
+    expect(await said('pending', 'staff')).toMatch(/^x@example\.com hadn't accepted their invite yet: earlier links no longer work\. They stay staff\./)
+    expect(await said('active', 'resident')).toMatch(
+      /^x@example\.com is already on the team, as a resident: this link resets their password.*logs them out everywhere, and doesn't change their role\./,
+    )
+    expect(await said('active')).toMatch(/^x@example\.com is already on the team, as an admin:/)
     expect(await said('new')).toMatch(/\nhttps:\/\/parking\.radio\/accept-invite\?token=abc$/)
   })
 })

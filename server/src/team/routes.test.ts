@@ -21,7 +21,7 @@ const store: TeamStore = {
     admins = admins.filter((admin) => admin.id !== id)
     return deleted ? { email: deleted.email } : null
   }),
-  sessionVersion: async () => 0,
+  sessionVersionAndRole: async () => ({ sessionVersion: 0, role: 'admin' }),
   emailAndSessionVersion: async () => null,
 }
 const send = vi.fn<SendEmail>(async () => {})
@@ -50,15 +50,15 @@ describe('team routes', () => {
     const later = new Date(Date.now() + HOUR_MS)
     const earlier = new Date(Date.now() - HOUR_MS)
     admins = [
-      { id: TEST_ADMIN.id, email: TEST_ADMIN.email, active: true, inviteExpiresAt: null, invitedBy: null, createdAt },
-      { id: 'other-id', email: 'other@example.com', active: true, inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: TEST_ADMIN.id, email: TEST_ADMIN.email, role: 'admin', active: true, inviteExpiresAt: null, invitedBy: null, createdAt },
+      { id: 'other-id', email: 'other@example.com', role: 'staff', active: true, inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt },
       // A team member whose password is being reset, e.g. with the create-admin command, is still active.
-      { id: 'reset-id', email: 'reset@example.com', active: true, inviteExpiresAt: later, invitedBy: null, createdAt },
-      { id: 'invited-id', email: 'invited@example.com', active: false, inviteExpiresAt: later, invitedBy: TEST_ADMIN.email, createdAt },
-      { id: 'expired-id', email: 'expired@example.com', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
-      { id: 'cleaned-up-id', email: 'cleaned-up@example.com', active: false, inviteExpiresAt: null, invitedBy: null, createdAt },
+      { id: 'reset-id', email: 'reset@example.com', role: 'resident', active: true, inviteExpiresAt: later, invitedBy: null, createdAt },
+      { id: 'invited-id', email: 'invited@example.com', role: 'staff', active: false, inviteExpiresAt: later, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: 'expired-id', email: 'expired@example.com', role: 'admin', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: 'cleaned-up-id', email: 'cleaned-up@example.com', role: 'admin', active: false, inviteExpiresAt: null, invitedBy: null, createdAt },
     ]
-    outcome = { kind: 'invited', token: 'the-token', invitee: 'new' }
+    outcome = { kind: 'invited', token: 'the-token', invitee: 'new', role: 'admin' }
     vi.clearAllMocks()
   })
 
@@ -99,7 +99,7 @@ describe('team routes', () => {
   })
 
   describe('GET /api/admin/team-members', () => {
-    it('lists every team member, with their status, who invited them, and which one is the team member who asks', async () => {
+    it('lists every team member, with their role, their status, who invited them, and which one is the team member who asks', async () => {
       const app = await buildApp()
       const response = await request(app, 'GET', '/api/admin/team-members')
       expect(response.statusCode).toBe(200)
@@ -107,12 +107,12 @@ describe('team routes', () => {
       const expires = inQuebecTime(admins[3].inviteExpiresAt!)
       const createdAt = '2026-10-01T08:00:00-04:00'
       expect(response.json().teamMembers).toEqual([
-        { id: TEST_ADMIN.id, email: TEST_ADMIN.email, status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
-        { id: 'other-id', email: 'other@example.com', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'reset-id', email: 'reset@example.com', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
-        { id: 'invited-id', email: 'invited@example.com', status: 'invited', inviteExpiresAt: expires, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'expired-id', email: 'expired@example.com', status: 'expired', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'cleaned-up-id', email: 'cleaned-up@example.com', status: 'expired', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
+        { id: TEST_ADMIN.id, email: TEST_ADMIN.email, role: 'admin', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
+        { id: 'other-id', email: 'other@example.com', role: 'staff', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'reset-id', email: 'reset@example.com', role: 'resident', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
+        { id: 'invited-id', email: 'invited@example.com', role: 'staff', status: 'invited', inviteExpiresAt: expires, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'expired-id', email: 'expired@example.com', role: 'admin', status: 'expired', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'cleaned-up-id', email: 'cleaned-up@example.com', role: 'admin', status: 'expired', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
       ])
       expect(response.json().total).toBe(6)
     })
@@ -160,7 +160,7 @@ describe('team routes', () => {
       const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
-      expect(store.invite).toHaveBeenCalledWith('new-admin@example.com', { active: 'refuse', invitedBy: TEST_ADMIN.email })
+      expect(store.invite).toHaveBeenCalledWith('new-admin@example.com', { active: 'refuse', invitedBy: TEST_ADMIN.email, role: 'admin' })
       expect(send).toHaveBeenCalledTimes(1)
       const [email] = send.mock.calls[0]
       expect(email.to).toEqual(['new-admin@example.com'])
@@ -184,7 +184,7 @@ describe('team routes', () => {
         [longest, longest],
       ]) {
         expect((await request(app, 'POST', '/api/admin/invite', { email: sent })).statusCode).toBe(200)
-        expect(store.invite).toHaveBeenLastCalledWith(invited, { active: 'refuse', invitedBy: TEST_ADMIN.email })
+        expect(store.invite).toHaveBeenLastCalledWith(invited, { active: 'refuse', invitedBy: TEST_ADMIN.email, role: 'admin' })
         expect(send.mock.lastCall![0].to).toEqual([invited])
       }
     })

@@ -34,7 +34,11 @@ const store = {
 // The version of each team member's sessions, as the database has it: every team member's is 0, unless they were
 // revoked (null).
 const versions = new Map<string, number | null>()
-const sessionVersion = vi.fn<TeamStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
+const sessionVersion = async (id: string) => (versions.has(id) ? versions.get(id)! : 0)
+const sessionVersionAndRole = vi.fn<TeamStore['sessionVersionAndRole']>(async (id) => {
+  const version = await sessionVersion(id)
+  return version === null ? null : { sessionVersion: version, role: 'admin' }
+})
 // Every team member is TEST_ADMIN, by their email.
 const emailAndSessionVersion = vi.fn<TeamStore['emailAndSessionVersion']>(async (id) => {
   const version = await sessionVersion(id)
@@ -62,7 +66,7 @@ async function buildApp(environment = 'production') {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  app.decorate('loginSessions', { sessionVersion })
+  app.decorate('loginSessions', { sessionVersionAndRole })
   await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { emailAndSessionVersion }, photos, environment })
   return app
 }

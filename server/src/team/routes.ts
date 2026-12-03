@@ -5,6 +5,7 @@ import { TeamMemberStatus, inviteLink, teamMemberStatus } from './store.js'
 import type { StoredTeamMember, TeamStore } from './store.js'
 import type { SendEmail } from '../core/email.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
+import { Role } from './roles.js'
 
 // The team endpoints of team members: list them, invite them, and revoke them. Logging in is in team/auth-routes.ts.
 
@@ -12,6 +13,8 @@ const TeamMember = z
   .object({
     id: z.string(),
     email: z.string(),
+    // Which they have once they accept their invite.
+    role: Role,
     status: TeamMemberStatus,
     // While they're invited.
     inviteExpiresAt: Timestamp.nullable(),
@@ -43,6 +46,7 @@ function teamMember(stored: StoredTeamMember, you: string, now: Date): z.infer<t
   return {
     id: stored.id,
     email: stored.email,
+    role: stored.role,
     status,
     inviteExpiresAt: status === 'invited' ? stored.inviteExpiresAt!.toISOString() : null,
     invitedBy: stored.invitedBy,
@@ -127,7 +131,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
         return reply.status(500).send({ ok: false, error: 'Server is not configured to send email' })
       }
 
-      const outcome = await store.invite(email, { active: 'refuse', invitedBy: request.user!.email })
+      const outcome = await store.invite(email, { active: 'refuse', invitedBy: request.user!.email, role: 'admin' })
       if (outcome.kind === 'active') {
         return reply.status(409).send({ ok: false, error: 'This email address is already that of a team member who accepted their invite' })
       }

@@ -2420,12 +2420,16 @@
           },
           "email": {
             "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
           }
         },
         "required": [
           "ok",
           "id",
-          "email"
+          "email",
+          "role"
         ],
         "additionalProperties": false
       },
@@ -4535,6 +4539,9 @@
           "email": {
             "type": "string"
           },
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -4571,6 +4578,7 @@
         "required": [
           "id",
           "email",
+          "role",
           "status",
           "inviteExpiresAt",
           "invitedBy",
@@ -4594,6 +4602,14 @@
           "email"
         ],
         "additionalProperties": false
+      },
+      "TeamRole": {
+        "type": "string",
+        "enum": [
+          "resident",
+          "staff",
+          "admin"
+        ]
       },
       "TimeSlot": {
         "type": "object",

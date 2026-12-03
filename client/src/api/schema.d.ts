@@ -4268,6 +4268,7 @@ export interface components {
             ok: true;
             id: string;
             email: string;
+            role: components["schemas"]["TeamRole"];
         };
         MovedSetResponse: {
             /** @constant */
@@ -4683,6 +4684,7 @@ export interface components {
         TeamMember: {
             id: string;
             email: string;
+            role: components["schemas"]["TeamRole"];
             /** @enum {string} */
             status: "active" | "invited" | "expired";
             inviteExpiresAt: string | null;
@@ -4695,6 +4697,8 @@ export interface components {
             id: string;
             email: string;
         };
+        /** @enum {string} */
+        TeamRole: "resident" | "staff" | "admin";
         /** @description In Québec time, ending later the same day */
         TimeSlot: {
             start: string;

@@ -128,12 +128,12 @@ describe('requireAuth', () => {
   // The version of the sessions of the team member asked about, as the database would say. Null for one who was
   // revoked.
   let version: number
-  const sessionVersion = vi.fn(async (id: string) => (id === 'user-1' ? version : null))
+  const sessionVersionAndRole = vi.fn(async (id: string) => (id === 'user-1' ? { sessionVersion: version, role: 'staff' as const } : null))
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     version = 0
-    sessionVersion.mockClear()
+    sessionVersionAndRole.mockClear()
   })
 
   afterEach(() => {
@@ -143,7 +143,7 @@ describe('requireAuth', () => {
   function buildApp() {
     const app = Fastify()
     app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersion })
+    app.decorate('loginSessions', { sessionVersionAndRole })
     app.get('/protected', { preHandler: requireAuth }, async (request) => ({ user: request.user }))
     return app
   }
@@ -168,11 +168,11 @@ describe('requireAuth', () => {
     expect(response.statusCode).toBe(401)
   })
 
-  it('calls the handler with request.user set when the session cookie is valid', async () => {
+  it('calls the handler with request.user set when the session cookie is valid, with their role as it is now', async () => {
     const response = await getProtected(buildApp())
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 0 } })
-    expect(sessionVersion).toHaveBeenCalledWith('user-1')
+    expect(response.json()).toEqual({ user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 0, role: 'staff' } })
+    expect(sessionVersionAndRole).toHaveBeenCalledWith('user-1')
   })
 
   it('returns 401 for the session of a team member who was revoked', async () => {
@@ -237,12 +237,12 @@ describe('renewing sessions', () => {
     const app = Fastify()
     useZodSchemas(app)
     await app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersion: async (id: string) => (id === ADMIN.id ? version : null) })
+    app.decorate('loginSessions', { sessionVersionAndRole: async (id: string) => (id === ADMIN.id ? { sessionVersion: version, role: 'admin' as const } : null) })
     const api = zodRoutes(app)
     const admin = { admin: true, tool: null }
     api.get('/api/admin/thing', { config: admin, schema: { response: { 200: Ok } } }, async (request) => {
       // The team member, as routes get them, without when they logged in.
-      expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion'])
+      expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion', 'role'])
       return { ok: true as const }
     })
     api.put('/api/admin/thing', { config: admin, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok } } }, async () => ({

@@ -9,6 +9,7 @@ const createdAt = '2026-10-01T12:00:00.000Z'
 const inviteExpiresAt = '2026-10-15T12:00:00.000Z'
 type Admin = Schema<'TeamMember'>
 const admin = (fields: Partial<Admin> & Pick<Admin, 'id' | 'email'>): Admin => ({
+  role: 'admin',
   status: 'active',
   inviteExpiresAt: null,
   invitedBy: null,
