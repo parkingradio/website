@@ -68,8 +68,8 @@ function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   })
 }
 
-// A collective's profile, as the team sends it: they can leave out the country, city, description, links, email and
-// phone, as for an artist, e.g. for collectives the team only knows by name. What's there still has to be valid. It's
+// A collective's profile, as team members send it: they can leave out the country, city, description, links, email and
+// phone, as for an artist, e.g. for collectives they only know by name. What's there still has to be valid. It's
 // cleaned up as it's checked, and the first error is what the server answers.
 // Like an artist's (see `AdminArtistProfile` in artists/profile.ts), it refuses the fields it doesn't take.
 export const AdminCollectiveProfile = z

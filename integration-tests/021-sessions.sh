@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The admin routes for sessions and sets work against a real database, in the server's Docker image. The server's unit
+# The team endpoints of sessions and sets work against a real database, in the server's Docker image. The server's unit
 # tests fake the database, and its property-based tests (server/src/sessions/rules.db.test.ts) only check that the rules
 # of sessions hold after random requests, so this is what covers the sessions, sets and set_performers tables: performers
 # kept in order, with their names, types and takeovers, and the names they give, which follow their collective's, the

@@ -12,7 +12,7 @@ import type { RotationTestApp } from './test-rotation.js'
 import type { TrackReads } from './track-reads.js'
 
 // The rotation of sets, against a real database (see "The rotation of sets" in docs/design/server/radio.md): its sets are
-// added and changed through the admin routes of sessions, and SoundCloud is faked.
+// added and changed through the team endpoints of sessions, and SoundCloud is faked.
 
 const HOUR = 60 * 60 * 1000
 const MINUTE = 60 * 1000
@@ -148,7 +148,7 @@ describe('the rotation of sets', () => {
     const starts = changed.sets.map(({ startsAt }: { startsAt: string }) => Date.parse(startsAt))
     expect(starts[0]).toBeGreaterThanOrEqual(Math.floor(before / 1000) * 1000)
     expect(starts.slice(1)).toEqual([starts[0] + HOUR, starts[0] + 2 * HOUR])
-    // The admin endpoints give the private link.
+    // The team endpoints give the private link.
     expect(changed.sets[1].soundcloudTrack.url).toBe(linkOf(session, 0))
     expect(linkOf(session, 0)).toContain('/s-SeCrEt')
 

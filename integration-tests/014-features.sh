@@ -3,7 +3,7 @@
 # Checks feature flags against a real database, with a flag saved before it was retired, as an older backup could have:
 # - `GET /api/config` reads them from the database, off until they're turned on, leaving out the retired one, and is
 #   never cached
-# - the admin endpoints require a session
+# - the team endpoints require a session
 # - turning a flag on or off is saved, and shows in `GET /api/config` right away
 # - switching a retired flag, or one that doesn't exist, fails
 
@@ -20,7 +20,7 @@ expect_status 200
 expect_body_contains "\"features\":{\"${FLAG}\":false}"
 expect_header 'Cache-Control' 'no-store'
 
-echo "  the admin endpoints require a session"
+echo "  the team endpoints require a session"
 request "${BASE_URL}/api/admin/features"
 expect_status 401
 request --request PUT --header 'Content-Type: application/json' --data '{"enabled":true}' \

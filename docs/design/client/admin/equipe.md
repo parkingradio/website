@@ -6,12 +6,13 @@ At `/admin/equipe`: manages the team, who can access the admin pages (see [The t
   [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even
   when it's blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous
   invite said, until the field changes.
-- "Membres de l'équipe": lists the team by email, with "(vous)" next to the logged-in team member, their status
-  ("actif", "invitation envoyée" with when it expires, or "invitation expirée"), and when they were added and by whom.
-  "révoquer" revokes another team member after confirming, which ends their sessions and connections, makes the links
-  to their calendars stop working (see [The team's calendars](../../server/team-calendars.md#the-token)), and leaves the
-  sessions they're responsible for without a "Responsable" (see [Assignees](../../server/sessions.md#assignees)), or
-  cancels their invite if they haven't accepted it. Those who haven't can be invited again with "renvoyer".
+- "Membres de l'équipe": lists the team by email, each with their status ("actif", "invitation envoyée" with when it
+  expires, or "invitation expirée") and when they were added and by whom, and "(vous)" next to the logged-in team
+  member. "révoquer" revokes another team member after confirming, which ends their logged-in sessions and
+  connections, makes the links to their calendars stop working (see
+  [The team's calendars](../../server/team-calendars.md#the-token)), and leaves the sessions they're responsible for
+  without a "Responsable" (see [Assignees](../../server/sessions.md#assignees)), or cancels their invite if they haven't
+  accepted it. Those who haven't can be invited again with "renvoyer".
 
 ## Accepting an invite
 

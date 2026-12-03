@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Team members are listed, revoked, and have their sessions end, and leave the sessions they're assigned to without an
-# assignee, end to end against a real database: the unit tests check sessions against a stand-in for it.
+# Team members are listed, revoked, and have their logged-in sessions end, and leave the sessions they're assigned to
+# without an assignee, end to end against a real database: the unit tests check logged-in sessions against a stand-in
+# for it.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -36,7 +37,7 @@ pending_token="$(invite_token)"
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 revoked_cookie="$(session_of "$REVOKED_EMAIL" revoked-password)"
 
-echo "  the team is listed, with their status, and which one is the team member who asks"
+echo "  the team members are listed, with their status, and which one is the team member who asks"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team"
 expect_status 200
 expect_admin "$ADMIN_EMAIL" status '"active"'
@@ -72,7 +73,7 @@ expect_status 200
 expect_body_contains "\"assignee\":{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
 assigned="$(printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p')"
 
-echo "  a revoked team member's session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
+echo "  a revoked team member's logged-in session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains "\"id\":\"${revoked_id}\""

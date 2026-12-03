@@ -21,8 +21,8 @@ import type { ApplicationsSettings, ApplicationsSettingsStore } from './settings
 import { NoSuchArtist, NoSuchCollective, RejectedWhileBooked } from './store.js'
 import type { ApplicationOwner, ApplicationsStore, StoredApplication } from './store.js'
 
-// Admin routes for applications: create, view, change, accept or reject, and delete them, and choose who the ones artists
-// send are emailed to (see docs/design/server/applications.md).
+// The team endpoints of applications: create, view, change, accept or reject, and delete them, and choose who the ones
+// artists send are emailed to (see docs/design/server/applications.md).
 
 // An application, as the endpoints return it: its fields, as they were saved, and what the server knows of it.
 const Application = z

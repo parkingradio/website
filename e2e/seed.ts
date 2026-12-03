@@ -322,7 +322,7 @@ async function performersApplication(server: Server, performers: { id: string }[
   return null
 }
 
-// The team members sessions are assigned to: the seed's, or its colleague.
+// Who sessions are assigned to: the seed's team member, or its colleague.
 type Assignee = NonNullable<SeedSession['assignee']>
 
 // The ids of the seed's team member and of its colleague, by their emails, whatever their case.

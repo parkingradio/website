@@ -73,7 +73,7 @@ endpoints, `GET /api/on-air`, `GET /api/ra-events`, and the public `GET /api/eve
 `GET /api/collectives/:id`, e.g. to check that a session is public once it's announced, and so are its artists' and its
 collective's profiles, except:
 
-- The team endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
+- The endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
   give someone access, or send applicants' personal data to someone. `GET /api/admin/team`, which gives no access, and
   which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and

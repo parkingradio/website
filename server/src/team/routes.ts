@@ -6,8 +6,7 @@ import type { StoredTeamMember, TeamStore } from './store.js'
 import type { SendEmail } from '../core/email.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
 
-// Admin routes for the team itself: see them, invite them, and revoke them. Logging in is in
-// team/auth-routes.ts.
+// The team endpoints of team members: list them, invite them, and revoke them. Logging in is in team/auth-routes.ts.
 
 const TeamMember = z
   .object({

@@ -123,7 +123,7 @@ expect_body_contains '\"durationMinutes\":null,\"performanceTypes\"'
 expect_body_lacks 'offsetMinutes'
 expect_body_contains '\"soundcloudTrack\":null'
 
-echo "  the team is listed, with their ids, so that a session can be given an assignee"
+echo "  the team members are listed, with their ids, so that a session can be given an assignee"
 call list_team_members '{}'
 admin="$(printf '%s' "$BODY" | sed -n 's/.*\\"id\\":\\"\([^\\]*\)\\",\\"email\\":\\"'"${ADMIN_EMAIL}"'\\".*/\1/p')"
 [ -n "$admin" ] || fail "expected the team member to be listed with their id"

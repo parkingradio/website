@@ -31,8 +31,8 @@ import { raEventUrl, youtubeVideoUrl } from './links.js'
 import { BrokenFields, Conflict, NoSuchReference, SESSION_CANCELLED } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredSession, StoredSet } from './store.js'
 
-// Admin routes for sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them (see
-// docs/design/server/sessions.md).
+// The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
+// (see docs/design/server/sessions.md).
 
 // A link of a session or a set, as the endpoints return it.
 const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
@@ -192,7 +192,7 @@ export function link(id: string | null, url: (id: string) => string): z.infer<ty
   return id === null ? null : { id, url: url(id) }
 }
 
-// A set's track on SoundCloud, as the admin endpoints give it, with the link it was resolved from, which can be private.
+// A set's track on SoundCloud, as the team endpoints give it, with the link it was resolved from, which can be private.
 export function soundcloudTrackLink(row: Pick<StoredSet, 'soundcloudTrackId' | 'soundcloudTrackUrl'>): z.infer<typeof Link> | null {
   return row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: row.soundcloudTrackUrl! }
 }

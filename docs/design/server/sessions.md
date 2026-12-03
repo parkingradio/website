@@ -333,9 +333,8 @@ Responses give `application` as an object with the application's `id` and `recei
 
 A session can have an assignee: the team member who's responsible for running it. It has at most one, and doesn't need
 one, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be assigned
-(see [The team](team.md)), and any team member can assign anyone, or remove the assignee. The team's ids, and which one
-is the team member who asks (`you`), are in the list of the team (see
-[`GET /api/admin/team`](team.md#get-apiadminteam)).
+(see [The team](team.md)), and any team member can assign anyone, or remove the assignee. Team members' ids, and which
+one is asking (`you`), are in the team's list (see [`GET /api/admin/team`](team.md#get-apiadminteam)).
 
 Requests send `assignee` as the team member's id, or null, or a blank string, when there's none. One that isn't a string
 or null fails with 400 (`"The assignee must be a team member's id, or null"`), and so does a string that isn't the id of

@@ -54,18 +54,17 @@ they're never kept, by browsers, calendar apps or what's between them and the se
 A calendar has `VERSION:2.0`, a `PRODID`, and its name, in both `NAME` and `X-WR-CALNAME`: "Parking Radio · sessions",
 "Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin pages' words, with the server's
 environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g.
-"Parking Radio (test) · sessions", so that the team tells their environments' calendars apart. It asks apps to read it
-again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do,
-while others keep their own schedule, e.g. up to a day.
+"Parking Radio (test) · sessions", so that team members tell their environments' calendars apart. It asks apps to read
+it again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them
+do, while others keep their own schedule, e.g. up to a day.
 
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
 and `TRANSP:TRANSPARENT`, so that calendar apps don't show the team member as busy then: these calendars are about the
 studio, not the team member's own time, but for the sessions they're assigned to (see
-[`GET /sessions.ics`](#get-sessionsics)). Times
-are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day unavailabilities and the events about
-feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g. `20261115`, with the day after the last one as
-`DTEND`. Text values are escaped and folded as in
+[`GET /sessions.ics`](#get-sessionsics)). Times are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e.
+whole-day unavailabilities and the events about feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g.
+`20261115`, with the day after the last one as `DTEND`. Text values are escaped and folded as in
 [`GET /calendar.ics`](events.md#get-calendarics).
 
 ## `GET /sessions.ics`

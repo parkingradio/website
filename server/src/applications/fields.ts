@@ -35,7 +35,7 @@ export type ApplicationDecision = z.infer<typeof ApplicationDecision>
 // An application's status, worked out from its decision and its sets' or sessions' statuses (see `applicationStatus`), in
 // the order applications usually go through them.
 export const APPLICATION_STATUSES = ['new', 'accepted', 'planned', 'done', 'rejected'] as const
-// Only the team sees the error, e.g. when they list the applications with some statuses.
+// Only team members see the error, e.g. when they list the applications with some statuses.
 const BAD_STATUS = `The status must be one of ${APPLICATION_STATUSES.join(', ')}`
 export const ApplicationStatus = z
   .enum(APPLICATION_STATUSES, { error: BAD_STATUS })

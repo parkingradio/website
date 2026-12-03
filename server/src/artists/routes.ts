@@ -74,7 +74,7 @@ function artist(row: StoredArtist): Artist {
 // Where the public gets the sizes of artists' photos.
 const PHOTOS = '/api/artists/photos'
 
-// The fields are listed one by one, so that nothing else the admin endpoints give ends up public unless it's added here.
+// The fields are listed one by one, so that nothing else the team endpoints give ends up public unless it's added here.
 function publicArtist(row: ArtistRow): PublicArtist {
   return {
     id: row.id,

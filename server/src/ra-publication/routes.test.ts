@@ -31,8 +31,8 @@ const store = {
     return Object.assign(row, change)
   }),
 }
-// The version of each team member's sessions, as the database has it: every one's is 0, unless they were revoked
-// (null).
+// The version of each team member's sessions, as the database has it: every team member's is 0, unless they were
+// revoked (null).
 const versions = new Map<string, number | null>()
 const sessionVersion = vi.fn<TeamStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
 // Every team member is TEST_ADMIN, by their email.

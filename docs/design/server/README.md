@@ -72,9 +72,9 @@ moving along the radio's rotation, is done once.
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so
   callers can take it to mean that there's no session. Their requests other than `GET` that a browser says come from
   another origin, in `Sec-Fetch-Site` or else `Origin`, fail with 403. The tokens of apps (see [OAuth](oauth.md)) don't
-  work there: they only work at `/mcp`. "Admin" only names the paths under `/api/admin/` and the client's `/admin`, and
-  what's named after them, e.g. the admin pages, which the whole team uses, as well as the OAuth scope `admin` (see
-  [Scopes](oauth.md#scopes)) and `tools/create-admin`: who logs in is a team member.
+  work there: they only work at `/mcp`. "Admin" only names the `/api/admin/` and `/admin` paths and what's named after
+  them (e.g. the admin pages, which the whole team uses), the OAuth scope `admin` (see [Scopes](oauth.md#scopes)) and
+  `tools/create-admin`: whoever logs in is a team member.
 - **Totals.** The team endpoints that list a collection, e.g. `GET /api/admin/artists`, give `total` with their list:
   how many items it has. Lists inside something else, e.g. a session's sets, don't have one.
 - **Rate limits.** A few endpoints limit how many requests each client makes. Clients are told apart by their

@@ -36,9 +36,10 @@ liens", which replaces them (see
 [`POST /api/admin/ics-subscription-token`](../../server/team-calendars.md#post-apiadminics-subscription-token)),
 once the team member confirms « Régénérer vos liens ? Les calendriers abonnés avec les liens actuels ne seront plus
 mis à jour. ». The section then says « Liens régénérés : abonnez-vous à nouveau depuis la légende du Calendrier, puis
-retirez les anciens calendriers de votre application. ». While the links are replaced, and only then, the button is greyed out
-(see [Controls that can't be used](layout.md#controls-that-cant-be-used)). When replacing them fails, the section says
-why, « Les liens n'ont pas pu être régénérés : … ». Either message stays until "régénérer les liens" is used again.
+retirez les anciens calendriers de votre application. ». While the links are replaced, and only then, the button is
+greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). When replacing them fails, the
+section says why, « Les liens n'ont pas pu être régénérés : … ». Either message stays until "régénérer les liens" is
+used again.
 
 ## Publier sur RA
 

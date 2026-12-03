@@ -6,7 +6,7 @@ import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
-// The admin endpoints of the SoundCloud app the server reads SoundCloud through (see "The SoundCloud app" in
+// The team endpoints of the SoundCloud app the server reads SoundCloud through (see "The SoundCloud app" in
 // docs/design/server/radio.md).
 
 const CredentialsRequest = z.object({ clientId: Credential, clientSecret: Credential })

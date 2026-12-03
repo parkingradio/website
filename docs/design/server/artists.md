@@ -10,8 +10,8 @@ Each artist has a profile, and maybe a photo, and is a row of the `artists` tabl
 
 The rules a profile has to follow are the schemas of `server/src/artists/profile.ts` (`ArtistProfile`, and
 `AdminArtistProfile` for the team), and the server checks every profile it's sent against them. The server explains
-what's wrong with a profile or a photo in French, unlike the other errors of its team endpoints, because artists see the
-same messages when they apply.
+what's wrong with a profile or a photo in French, unlike its other errors, because artists see the same messages when
+they apply.
 
 The team can leave out more than artists: the team endpoints take profiles without a country, city, genres, bio, links,
 email or phone, since the team brings in artists who applied elsewhere, e.g. through the original Google Form, which

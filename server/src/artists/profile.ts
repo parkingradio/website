@@ -450,8 +450,8 @@ function profile({ canLeaveOut }: { canLeaveOut: boolean }) {
   return z.object(fields, { error: NO_NAME })
 }
 
-// A profile, as artists send it when they apply (see `Applicant` in applications/applicant.ts), and as the team sends
-// it: they can leave out the country, city, genres, bio, links, email and phone, since they bring in artists who
+// A profile, as artists send it when they apply (see `Applicant` in applications/applicant.ts), and as team members
+// send it: they can leave out the country, city, genres, bio, links, email and phone, since they bring in artists who
 // applied elsewhere, e.g. through the original Google Form, which didn't always ask for them, or whom they only know by
 // name. What's there still has to be valid. Both are cleaned up as they're checked, and the first error is what the
 // server answers.

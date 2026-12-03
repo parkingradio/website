@@ -15,7 +15,7 @@ import type { TrackReads } from './track-reads.js'
 // docs/design/server/radio.md, and "What's public" in events.md), against a real database: random sequences of changes to
 // the rotation, its sets, their sessions and their tracks, and of time passing, after each of which `GET /api/on-air` must
 // only give sets that are in the rotation and can be played, never a private link, and must give one whenever there's
-// one, as the admin endpoint does. The rules of what's on air themselves are tested on their own, in rotation.test.ts.
+// one, as the team endpoint does. The rules of what's on air themselves are tested on their own, in rotation.test.ts.
 //
 // FC_SEED and FC_PATH replay a failure, as fast-check prints them, and FC_NUM_RUNS changes how many sequences are tried,
 // 20 by default, since the rules carry most of the weight.

@@ -47,7 +47,7 @@ The endpoints below also return these fields:
 | `status` | `"new"`, `"accepted"`, `"planned"`, `"done"` or `"rejected"` | Worked out from its `decision` and from its sets or sessions: see [Status](#status) |
 | `decision` | `"new"`, `"accepted"` or `"rejected"` | What the team decided about it: see [Status](#status) |
 | `decisionUpdatedBy`, `decisionUpdatedAt` | string or null | Who last changed its `decision` (a team member's email), and when |
-| `notes` | string | What the team notes about the application, for each other, e.g. why they rejected it, as plain text. Artists never see them, and they aren't sent when applying, or when creating or changing the application: only `PUT /api/admin/applications/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
+| `notes` | string | What team members note about the application, for each other, e.g. why they rejected it, as plain text. Artists never see them, and they aren't sent when applying, or when creating or changing the application: only `PUT /api/admin/applications/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
 | `notesUpdatedBy`, `notesUpdatedAt` | string or null | Who last changed its `notes` (a team member's email), and when |
 | `sets` | list of objects | The sets that come from the application, which only an artist's has: see below |
 | `sessions` | list of objects | The sessions that come from the application, which only a collective's has: see below |

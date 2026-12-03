@@ -17,10 +17,10 @@ bookmarklet. The token gives access to that session's event and its flyer for pu
 session's event on RA while it has none, and to nothing else.
 
 It's signed by the server, with a key it derives from its secret for this purpose only, so that it can never pass for
-another of its tokens, e.g. a team member's session. It holds the session, the team member who asked for it, and when it
-expires, 1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature, that it hasn't
-expired, and that the team member hasn't been revoked or chosen a new password since it was given, which end it as they
-end the team member's sessions (see [Sessions, in The team](team.md#sessions)).
+another of its tokens, e.g. a team member's logged-in session. It holds the session, the team member who asked for it,
+and when it expires, 1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature,
+that it hasn't expired, and that the team member hasn't been revoked or chosen a new password since it was given, which
+end it as they end the team member's logged-in sessions (see [Sessions, in The team](team.md#sessions)).
 
 Requests send it in their `Authorization` header, as `Bearer <token>`, rather than in their address, which the
 servers in front of this one log, e.g. nginx and Cloudflare. Requests without a valid one fail with 403, and an error
@@ -108,9 +108,10 @@ is missing.
 ## `PUT /api/ra-publication/ra-event`
 
 Sets the session's `raEvent`, for the token in `Authorization`, once the bookmarklet created the event on RA. It's the
-only endpoint where the token, rather than a team member's session, changes something, and it only changes that: the
-session's `raEvent`, only while it has none. It counts as changing the session, by the team member the token is for, now
-(`updatedBy` and `updatedAt`), whatever the session's status or start, since the event is on RA all the same.
+only endpoint where the token, rather than a team member's logged-in session, changes something, and it only changes
+that: the session's `raEvent`, only while it has none. It counts as changing the session, by the team member the token
+is for, now (`updatedBy` and `updatedAt`), whatever the session's status or start, since the event is on RA all the
+same.
 
 | Request field | Type | |
 |---|---|---|

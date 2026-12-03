@@ -29,8 +29,8 @@ Tokens are random, so they can't be guessed, and the server doesn't keep them, o
 A connection ends, and its tokens stop working right away, even an access token that hasn't expired:
 
 - when its user disconnects it from the admin pages, or the app revokes it,
-- when its user is revoked, or chooses a new password, like their sessions (see [Sessions](team.md#sessions)), but
-  not when they log out,
+- when its user is revoked, or chooses a new password, like their logged-in sessions (see
+  [Sessions](team.md#sessions)), but not when they log out,
 - when its refresh token goes unused for 90 days,
 - when its code or a refresh token that was already used is used again, since someone else may have it. So an app
   that doesn't get the answer to a refresh, e.g. because the network failed, has to be connected again.

@@ -151,7 +151,7 @@ export async function readImageForm(
 // against this schema, which only says it's a file.
 const Photo = z.instanceof(Readable).meta({ type: 'string', format: 'binary' })
 
-// What a photo is of, for the admin endpoints: an artist's or a collective's photo, or a session's flyer.
+// What a photo is of, for the team endpoints: an artist's or a collective's photo, or a session's flyer.
 type PhotoOf = 'artist' | 'collective' | 'session'
 const imageOf = (what: PhotoOf) => (what === 'session' ? 'flyer' : 'photo')
 

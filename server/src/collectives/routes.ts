@@ -77,7 +77,7 @@ function collective(row: StoredCollective): Collective {
 // Where the public gets the sizes of collectives' photos.
 const PHOTOS = '/api/collectives/photos'
 
-// The fields are listed one by one, so that nothing else the admin endpoints give ends up public unless it's added here.
+// The fields are listed one by one, so that nothing else the team endpoints give ends up public unless it's added here.
 function publicCollective(row: StoredCollective): PublicCollective {
   return {
     id: row.id,

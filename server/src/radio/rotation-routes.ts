@@ -16,7 +16,7 @@ import type { TrackReads } from './track-reads.js'
 import { LiveVideo, liveVideo } from '../video/routes.js'
 import type { VideoReads } from '../video/reads.js'
 
-// The radio's rotation of sets: what's on air on it, where to stream its sets from, and the admin endpoints that show
+// The radio's rotation of sets: what's on air on it, where to stream its sets from, and the team endpoints that show
 // and change it (see "The rotation of sets" in docs/design/server/radio.md).
 
 // How many of the sets that come next `GET /api/on-air` gives at most.
@@ -56,7 +56,7 @@ const OnAirNow = z
 
 const SetStream = z.object({ ok: z.literal(true), url: z.string(), expiresAt: Timestamp }).meta({ id: 'SetStream' })
 
-// A set of the rotation, or one that can be added to it, as the admin endpoints give it.
+// A set of the rotation, or one that can be added to it, as the team endpoints give it.
 const RotationCandidate = SetBody.pick({ id: true, performers: true, genres: true, soundcloudTrack: true, youtubeVideo: true })
   .extend({ session: z.object({ id: z.string(), title: z.string(), start: Timestamp.nullable() }) })
   .meta({ id: 'RotationCandidate' })
@@ -132,7 +132,7 @@ function withTrack(entry: SetWithTrack): RotationCandidateWithTrack {
 
 const iso = (time: number) => new Date(time).toISOString()
 
-// The rotation as the admin endpoints give it, from its play head, with when each set goes on air next.
+// The rotation as the team endpoints give it, from its play head, with when each set goes on air next.
 function rotationResponse(rotation: Rotation): RadioRotation {
   const { saved } = rotation
   const startsAt = new Map<string, number>()

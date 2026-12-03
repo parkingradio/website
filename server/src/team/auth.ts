@@ -26,7 +26,7 @@ const DAY_SECONDS = 24 * 60 * 60
 // docs/design/server/team.md).
 export const SESSION_IDLE_SECONDS = 7 * DAY_SECONDS
 const SESSION_MAX_SECONDS = 30 * DAY_SECONDS
-// How old a session's token gets before an admin request renews it.
+// How old a session's token gets before a request to a team endpoint renews it.
 const SESSION_RENEWAL_SECONDS = DAY_SECONDS
 
 export async function hashPassword(password: string): Promise<string> {
@@ -114,7 +114,7 @@ export function checksOrigin(method: string): boolean {
 }
 
 // Whether a request that changes something was sent by another origin's page, e.g. a form on another subdomain
-// posting to the admin endpoints, which SameSite=Lax still sends the session cookie with. Browsers say where requests
+// posting to the team endpoints, which SameSite=Lax still sends the session cookie with. Browsers say where requests
 // come from in Sec-Fetch-Site, or else in Origin. Requests with neither don't come from a page, so they only have the
 // cookie if whoever sends them has it.
 function isCrossOrigin(request: FastifyRequest): boolean {
@@ -130,7 +130,7 @@ function isCrossOrigin(request: FastifyRequest): boolean {
   }
 }
 
-// What admin requests without a session get (see "Team endpoints" in docs/design/server/README.md).
+// What requests to team endpoints get without a session (see "Team endpoints" in docs/design/server/README.md).
 export const UNAUTHORIZED: ApiError = { ok: false, error: 'Unauthorized' }
 
 // Refuses requests without a team member's session, and those from another origin's page, and renews the sessions of

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# The admin routes for applications work with a real database. The server's unit tests fake the database, so this is
+# The team endpoints of applications work with a real database. The server's unit tests fake the database, so this is
 # where we check:
 # - the applications table, and that the database takes every decision, but not the statuses it works out
 # - that an application's notes are saved, with their line breaks, without counting as changing the application

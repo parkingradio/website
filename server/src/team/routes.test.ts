@@ -10,7 +10,7 @@ import { TEST_ADMIN, acceptSessions, sessionCookies } from './test-sessions.js'
 import { teamRoutes } from './routes.js'
 import { inQuebecTime } from '../api/formats.js'
 
-// The team, as the store would list them, and what it says inviting does.
+// The team members, as the store would list them, and what it says inviting does.
 let admins: StoredTeamMember[] = []
 let outcome: InviteOutcome
 const store: TeamStore = {

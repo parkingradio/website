@@ -6,7 +6,7 @@ import type { AuthorizationParams, CheckedAuthorization } from './authorization.
 import { findClient } from './clients.js'
 import type { OAuthStore, StoredConnection } from './store.js'
 
-// The admin routes of OAuth (see docs/design/server/oauth.md): what the authorization page shows, allowing an app or
+// The team endpoints of OAuth (see docs/design/server/oauth.md): what the authorization page shows, allowing an app or
 // refusing, which gives it a code, and the team member's own connections.
 
 const CODE_LIFETIME_MS = 10 * 60 * 1000

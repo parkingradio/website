@@ -4,7 +4,7 @@ import { ApiError, Timestamp, Total, zodRoutes } from '../api/schemas.js'
 import { FeatureId, NoSuchFeature } from './store.js'
 import type { FeaturesStore, StoredFeature } from './store.js'
 
-// Admin routes for feature flags: see them, and turn them on or off. Visitors read them through `GET /api/config`.
+// The team endpoints of feature flags: see them, and turn them on or off. Visitors read them through `GET /api/config`.
 
 const Feature = z
   .object({

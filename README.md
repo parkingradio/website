@@ -77,7 +77,7 @@ npm run seed
 ```
 
 It goes through the server's API, as a team member of its own, `seed@example.com`, whom it creates with `create-admin`,
-along with another one, `seed-colleague@example.com`, both of whom are then listed among the team: some of the sessions
+along with another one, `seed-colleague@example.com`, both of whom are then on the team: some of the sessions
 are assigned to the one, some to the other, and some to none. You still log in as yourself. Seeding again only adds
 the artists and the collectives that aren't there, by their email, or by their name for those without one, so to seed an
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,

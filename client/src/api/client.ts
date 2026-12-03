@@ -13,7 +13,7 @@ import type { components, paths } from './schema'
 //
 // Calls never throw: they return the response with `ok: true` if it succeeded, or else the server's error, as the
 // endpoint's schema says (see `ErrorOf`), or an `ApiError` for failures that never reach the server, which say so (see
-// `Failure`). An admin request that fails with 401 also tells `onSessionEnded`'s listeners.
+// `Failure`). A request to a team endpoint that fails with 401 also tells `onSessionEnded`'s listeners.
 
 // A schema of the API, by name, e.g. `Schema<'Feature'>`.
 export type Schema<Name extends keyof components['schemas']> = components['schemas'][Name]
@@ -72,10 +72,10 @@ export type Body<M extends Method, Path extends PathsWith<M>> = NonNullable<Requ
 
 const sessionEndedListeners = new Set<() => void>()
 
-// Calls `listener` whenever an admin request fails with 401, until the function it returns is called. Admin endpoints,
-// those under /api/admin/, only ever fail with 401 when there's no session (see docs/design/server/README.md), so this
-// tells that the session ended, e.g. when it expired. Listeners are called before the request's promise resolves, and
-// mustn't throw, since the request would then throw too.
+// Calls `listener` whenever a request to a team endpoint fails with 401, until the function it returns is called. Team
+// endpoints, those under /api/admin/, only ever fail with 401 when there's no session (see
+// docs/design/server/README.md), so this tells that the session ended, e.g. when it expired. Listeners are called
+// before the request's promise resolves, and mustn't throw, since the request would then throw too.
 export function onSessionEnded(listener: () => void): () => void {
   sessionEndedListeners.add(listener)
   return () => sessionEndedListeners.delete(listener)
