@@ -7,7 +7,7 @@ import { RA_PUBLICATION_SECONDS, signRaPublicationToken, verifyRaPublicationToke
 // The tokens with which the bookmarklet publishes a session's event on RA (see "The token" in
 // docs/design/server/ra-publication.md).
 
-const PUBLICATION = { session: 'session-1', admin: 'admin-1', sessionVersion: 2 }
+const PUBLICATION = { session: 'session-1', userId: 'admin-1', sessionVersion: 2 }
 
 beforeEach(() => {
   process.env.JWT_SECRET = 'test-secret'

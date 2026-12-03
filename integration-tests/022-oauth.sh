@@ -152,7 +152,7 @@ echo "  revoking an admin ends their connections"
 cookie="$other_cookie"
 connect
 cookie="$ADMIN_COOKIE"
-json DELETE "${BASE_URL}/api/admin/admins/$(sql "select id from users where email = 'other@oauth.integration.test'")"
+json DELETE "${BASE_URL}/api/admin/team/$(sql "select id from users where email = 'other@oauth.integration.test'")"
 expect_status 200
 expect_disconnected "$connection"
 

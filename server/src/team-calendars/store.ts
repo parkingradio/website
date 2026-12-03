@@ -11,33 +11,33 @@ import type { StoredSession } from '../sessions/store.js'
 // docs/design/server/team-calendars.md). Each admin's token is in their row, so that revoking them, which deletes it, makes
 // their links stop working.
 
-export type AdminCalendarsStore = {
+export type TeamCalendarsStore = {
   // The admin's token, which they get the first time it's asked for, or null when there's no such admin, e.g. once
   // they're revoked.
-  token(adminId: string): Promise<string | null>
+  token(userId: string): Promise<string | null>
   // Replaces the admin's token, and returns the new one, or null when there's no such admin.
-  replace(adminId: string): Promise<string | null>
+  replace(userId: string): Promise<string | null>
   // The id of the admin whose token `token` is, or null when it's no admin's.
-  adminOf(token: string): Promise<string | null>
+  ownerOf(token: string): Promise<string | null>
   // The sessions with a start that end after `since`, whatever their status, announced or not, in any order.
   sessions(since: Date): Promise<StoredSession[]>
 }
 
-export function adminCalendarsStore(db: Queryable): AdminCalendarsStore {
+export function teamCalendarsStore(db: Queryable): TeamCalendarsStore {
   // Sets the admin's token to `value`, and returns it as it is then.
-  async function setToken(adminId: string, value: SQL | string): Promise<string | null> {
-    if (!isUuid(adminId)) return null
-    const [row] = await db.update(users).set({ icsSubscriptionToken: value }).where(eq(users.id, adminId)).returning({ token: users.icsSubscriptionToken })
+  async function setToken(userId: string, value: SQL | string): Promise<string | null> {
+    if (!isUuid(userId)) return null
+    const [row] = await db.update(users).set({ icsSubscriptionToken: value }).where(eq(users.id, userId)).returning({ token: users.icsSubscriptionToken })
     return row?.token ?? null
   }
 
   return {
     // In a single statement, so that two requests at once, e.g. from two tabs, both give the token that one of them keeps.
-    token: (adminId) => setToken(adminId, sql`coalesce(${users.icsSubscriptionToken}, ${randomToken()})`),
+    token: (userId) => setToken(userId, sql`coalesce(${users.icsSubscriptionToken}, ${randomToken()})`),
 
-    replace: (adminId) => setToken(adminId, randomToken()),
+    replace: (userId) => setToken(userId, randomToken()),
 
-    async adminOf(token) {
+    async ownerOf(token) {
       if (!TOKEN_FORMAT.test(token)) return null
       const [row] = await db.select({ id: users.id }).from(users).where(eq(users.icsSubscriptionToken, token))
       return row?.id ?? null

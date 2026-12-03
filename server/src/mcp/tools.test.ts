@@ -28,8 +28,8 @@ function propertyNames(schema: unknown, found = new Set<string>()): Set<string> 
   return found
 }
 
-// The schemas of admins, whose emails tools give.
-const ADMINS = ['Admin', 'AdminReference']
+// The schemas of the team, whose emails tools give.
+const TEAM = ['TeamMember', 'TeamMemberReference']
 
 describe('the tools of the API', () => {
   it('are the endpoints the design lists', async () => {
@@ -44,7 +44,7 @@ describe('the tools of the API', () => {
         ...['list_collectives', 'get_collective', 'create_collective', 'update_collective', 'delete_collective_photo', 'delete_collective'],
         ...['list_applications', 'get_application', 'create_application', 'update_application', 'update_application_decision', 'update_application_notes'],
         ...['delete_application', 'get_application_recipients'],
-        'list_admins',
+        'list_team_members',
         ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced'],
         ...['delete_session_flyer', 'delete_session'],
         ...['create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
@@ -174,7 +174,7 @@ describe('the tools of the API', () => {
         const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
         // Admins' emails aren't contact details, which are artists' and collectives' (see "Results" in
         // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
-        const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !ADMINS.includes(id))) })
+        const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !TEAM.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
         for (const { fields, of } of HIDDEN) {
           // Fields of a schema of their own are only checked where it is, since others can have the same names.
@@ -208,15 +208,15 @@ describe('the tools of the API', () => {
     }
   })
 
-  it("list the admins, with their ids, which sessions' assignees are, and point to the admins' rules", async () => {
+  it("list the team, with their ids, which sessions' assignees are, and point to the team's rules", async () => {
     const { tools } = await apiTools()
-    const list = tools.find(({ name }) => name === 'list_admins')!
-    expect(list).toMatchObject({ title: 'Voir les admins', readOnly: true })
-    expect(list.description).toMatch(/^Once per conversation, before using it, read the rules with `read_documentation`, area `admins`\. Every admin, with their id,/)
-    const { admins, sessions } = await loadRules()
-    expect(admins).toMatch(/can only list the\s+admins/)
+    const list = tools.find(({ name }) => name === 'list_team_members')!
+    expect(list).toMatchObject({ title: "Voir l'équipe", readOnly: true })
+    expect(list.description).toMatch(/^Once per conversation, before using it, read the rules with `read_documentation`, area `team`\. Every team member, with their id,/)
+    const { team, sessions } = await loadRules()
+    expect(team).toMatch(/can only list the\s+team/)
     expect(sessions).toContain('## Assignees')
-    expect(sessions).toContain('see `GET /api/admin/admins` (read_documentation, area `admins`)')
+    expect(sessions).toContain('see `GET /api/admin/team` (read_documentation, area `team`)')
   })
 
   it('list the conflicts over days, the year ahead by default, approved or not, and approve them with a reason', async () => {

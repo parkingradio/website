@@ -29,7 +29,7 @@ export const APPLICATION_DECISIONS = ['new', 'accepted', 'rejected'] as const
 export const BAD_DECISION = `The decision must be one of ${APPLICATION_DECISIONS.join(', ')}`
 export const ApplicationDecision = z
   .enum(APPLICATION_DECISIONS, { error: BAD_DECISION })
-  .meta({ id: 'ApplicationDecision', description: 'What admins decide about an application: its status, unless its sets or sessions give it another (see Status)' })
+  .meta({ id: 'ApplicationDecision', description: 'What the team decides about an application: its status, unless its sets or sessions give it another (see Status)' })
 export type ApplicationDecision = z.infer<typeof ApplicationDecision>
 
 // An application's status, worked out from its decision and its sets' or sessions' statuses (see `applicationStatus`), in
@@ -39,7 +39,7 @@ export const APPLICATION_STATUSES = ['new', 'accepted', 'planned', 'done', 'reje
 const BAD_STATUS = `The status must be one of ${APPLICATION_STATUSES.join(', ')}`
 export const ApplicationStatus = z
   .enum(APPLICATION_STATUSES, { error: BAD_STATUS })
-  .meta({ id: 'ApplicationStatus', description: 'Worked out from what admins decided and from the statuses of its sets or sessions' })
+  .meta({ id: 'ApplicationStatus', description: 'Worked out from what the team decided and from the statuses of its sets or sessions' })
 export type ApplicationStatus = z.infer<typeof ApplicationStatus>
 
 // The status of an application whose decision is `decision`, and whose sets or sessions have `linked` statuses (see

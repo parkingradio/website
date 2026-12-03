@@ -1,4 +1,4 @@
-import { adminsStore, createAdmin } from './team/store.js'
+import { teamStore, createAdmin } from './team/store.js'
 import { isEmailAddress } from './artists/profile.js'
 import { config } from './core/config.js'
 import { db } from './db/connection.js'
@@ -17,7 +17,7 @@ if (args.length !== 1 || !isEmailAddress(args[0])) {
 }
 
 try {
-  console.log(await createAdmin(adminsStore(db), args[0], config.siteOrigin))
+  console.log(await createAdmin(teamStore(db), args[0], config.siteOrigin))
 } catch (error) {
   console.error('Failed to create the invite:', error)
   process.exitCode = 1

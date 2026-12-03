@@ -3,20 +3,20 @@ import Fastify from 'fastify'
 import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import type { AdminsStore, InviteOutcome, StoredAdmin } from './store.js'
+import type { TeamStore, InviteOutcome, StoredTeamMember } from './store.js'
 import { EmailNotSent } from '../core/email.js'
 import type { SendEmail } from '../core/email.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from './test-sessions.js'
-import { adminRoutes } from './routes.js'
+import { teamRoutes } from './routes.js'
 import { inQuebecTime } from '../api/formats.js'
 
 // The admins, as the store would list them, and what it says inviting does.
-let admins: StoredAdmin[] = []
+let admins: StoredTeamMember[] = []
 let outcome: InviteOutcome
-const store: AdminsStore = {
+const store: TeamStore = {
   list: async () => admins,
-  invite: vi.fn<AdminsStore['invite']>(async () => outcome),
-  delete: vi.fn<AdminsStore['delete']>(async (id) => {
+  invite: vi.fn<TeamStore['invite']>(async () => outcome),
+  delete: vi.fn<TeamStore['delete']>(async (id) => {
     const deleted = admins.find((admin) => admin.id === id)
     admins = admins.filter((admin) => admin.id !== id)
     return deleted ? { email: deleted.email } : null
@@ -31,7 +31,7 @@ async function buildApp({ canEmail = true, logs }: { canEmail?: boolean; logs?: 
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(adminRoutes, { store, sendEmail: canEmail ? send : null, origin: 'https://parking.radio' })
+  await app.register(teamRoutes, { store, sendEmail: canEmail ? send : null, origin: 'https://parking.radio' })
   return app
 }
 
@@ -58,7 +58,7 @@ describe('admin routes', () => {
       { id: 'expired-id', email: 'expired@example.com', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
       { id: 'cleaned-up-id', email: 'cleaned-up@example.com', active: false, inviteExpiresAt: null, invitedBy: null, createdAt },
     ]
-    outcome = { kind: 'invited', token: 'the-token', admin: 'new' }
+    outcome = { kind: 'invited', token: 'the-token', invitee: 'new' }
     vi.clearAllMocks()
   })
 
@@ -69,8 +69,8 @@ describe('admin routes', () => {
   it('requires a session, whatever the request', async () => {
     const app = await buildApp()
     const responses = await Promise.all([
-      app.inject({ method: 'GET', url: '/api/admin/admins' }),
-      app.inject({ method: 'DELETE', url: '/api/admin/admins/other-id' }),
+      app.inject({ method: 'GET', url: '/api/admin/team' }),
+      app.inject({ method: 'DELETE', url: '/api/admin/team/other-id' }),
       app.inject({ method: 'POST', url: '/api/admin/invite', payload: { email: 'new-admin@example.com' } }),
       app.inject({ method: 'POST', url: '/api/admin/invite', payload: { email: 42 } }),
     ])
@@ -85,7 +85,7 @@ describe('admin routes', () => {
   it('refuses changes from another origin, whatever the request', async () => {
     const app = await buildApp()
     const requests = [
-      { method: 'DELETE' as const, url: '/api/admin/admins/other-id' },
+      { method: 'DELETE' as const, url: '/api/admin/team/other-id' },
       { method: 'POST' as const, url: '/api/admin/invite', payload: { email: 'new-admin@example.com' } },
       { method: 'POST' as const, url: '/api/admin/invite', payload: { email: 42 } },
     ]
@@ -98,15 +98,15 @@ describe('admin routes', () => {
     expect(store.invite).not.toHaveBeenCalled()
   })
 
-  describe('GET /api/admin/admins', () => {
+  describe('GET /api/admin/team', () => {
     it('lists every admin, with their status, who invited them, and which one is the admin who asks', async () => {
       const app = await buildApp()
-      const response = await request(app, 'GET', '/api/admin/admins')
+      const response = await request(app, 'GET', '/api/admin/team')
       expect(response.statusCode).toBe(200)
       // When invites expire is only said for admins who are invited.
       const expires = inQuebecTime(admins[3].inviteExpiresAt!)
       const createdAt = '2026-10-01T08:00:00-04:00'
-      expect(response.json().admins).toEqual([
+      expect(response.json().team).toEqual([
         { id: TEST_ADMIN.id, email: TEST_ADMIN.email, status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
         { id: 'other-id', email: 'other@example.com', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
         { id: 'reset-id', email: 'reset@example.com', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
@@ -118,28 +118,28 @@ describe('admin routes', () => {
     })
   })
 
-  describe('DELETE /api/admin/admins/:id', () => {
+  describe('DELETE /api/admin/team/:id', () => {
     it('revokes an admin, and logs who did', async () => {
       const logs: string[] = []
       const app = await buildApp({ logs })
-      const response = await request(app, 'DELETE', '/api/admin/admins/other-id')
+      const response = await request(app, 'DELETE', '/api/admin/team/other-id')
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
       expect(store.delete).toHaveBeenCalledWith('other-id')
-      const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Revoked an admin')
+      const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Revoked a team member')
       expect(logged).toMatchObject({ admin: 'other@example.com', by: TEST_ADMIN.email })
     })
 
     it('cancels the invite of an admin who has not accepted it', async () => {
       const app = await buildApp()
-      expect((await request(app, 'DELETE', '/api/admin/admins/invited-id')).statusCode).toBe(200)
+      expect((await request(app, 'DELETE', '/api/admin/team/invited-id')).statusCode).toBe(200)
       expect(admins.map(({ id }) => id)).not.toContain('invited-id')
     })
 
     it('fails with 409 for the admin who asks, whatever the case of their id', async () => {
       const app = await buildApp()
       for (const id of [TEST_ADMIN.id, TEST_ADMIN.id.toUpperCase()]) {
-        const response = await request(app, 'DELETE', `/api/admin/admins/${id}`)
+        const response = await request(app, 'DELETE', `/api/admin/team/${id}`)
         expect(response.statusCode).toBe(409)
         expect(response.json()).toEqual({ ok: false, error: "You can't revoke yourself" })
       }
@@ -148,9 +148,9 @@ describe('admin routes', () => {
 
     it("fails with 404 for an admin who doesn't exist", async () => {
       const app = await buildApp()
-      const response = await request(app, 'DELETE', '/api/admin/admins/no-such-id')
+      const response = await request(app, 'DELETE', '/api/admin/team/no-such-id')
       expect(response.statusCode).toBe(404)
-      expect(response.json()).toEqual({ ok: false, error: 'No such admin' })
+      expect(response.json()).toEqual({ ok: false, error: 'No such team member' })
     })
   })
 
@@ -172,7 +172,7 @@ describe('admin routes', () => {
       const app = await buildApp()
       const response = await request(app, 'POST', '/api/admin/invite', { email: 'already-admin@example.com' })
       expect(response.statusCode).toBe(409)
-      expect(response.json()).toEqual({ ok: false, error: 'This email address is already an activated admin' })
+      expect(response.json()).toEqual({ ok: false, error: 'This email address is already a team member who accepted their invite' })
       expect(send).not.toHaveBeenCalled()
     })
 

@@ -6,7 +6,7 @@ import ICAL from 'ical.js'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { adminsStore } from '../team/store.js'
+import { teamStore } from '../team/store.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { TEST_ADMIN } from '../team/test-sessions.js'
 import { memoryPhotos } from '../artists/test-photos.js'
@@ -17,9 +17,9 @@ import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { sessionsRoutes } from '../sessions/routes.js'
 import { sessionsStore } from '../sessions/store.js'
-import { adminCalendarsRoutes } from './routes.js'
-import { adminCalendarsStore } from './store.js'
-import type { AdminCalendarsStore } from './store.js'
+import { teamCalendarsRoutes } from './routes.js'
+import { teamCalendarsStore } from './store.js'
+import type { TeamCalendarsStore } from './store.js'
 
 // Admins' calendars, against a real database: their tokens, and the sessions of the calendar of sessions (see
 // docs/design/server/team-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
@@ -27,7 +27,7 @@ import type { AdminCalendarsStore } from './store.js'
 
 let database: TestDatabase
 let app: FastifyInstance
-let store: AdminCalendarsStore
+let store: TeamCalendarsStore
 
 beforeAll(async () => {
   process.env.JWT_SECRET = 'test-secret'
@@ -40,10 +40,10 @@ beforeAll(async () => {
   const photos = memoryPhotos((count) => count.toString(16).padStart(64, '0'))
   const sessions = sessionsStore(database.db)
   await app.register(sessionsRoutes, { store: sessions, photos, resolveTrack: async (link: string) => `track:${link}` })
-  store = adminCalendarsStore(database.db)
+  store = teamCalendarsStore(database.db)
   const feeds = { list: async () => [] } as unknown as CalendarFeedsStore
   const reads = { of: () => undefined } as unknown as CalendarReads
-  await app.register(adminCalendarsRoutes, { store, feeds, reads, sessions, siteOrigin: 'https://parking.radio', environment: 'production' })
+  await app.register(teamCalendarsRoutes, { store, feeds, reads, sessions, siteOrigin: 'https://parking.radio', environment: 'production' })
 })
 
 afterAll(async () => {
@@ -98,7 +98,7 @@ describe('the token', () => {
     for (const malformed of ['x', '%00', `${token.slice(0, 63)}%00`, token.toUpperCase(), `${token}a`, `%20${token}`, '%E2%82%AC'.repeat(30)]) {
       const response = await sessionsFeed(malformed)
       expect(response.statusCode, malformed).toBe(403)
-      expect(response.json()).toEqual({ ok: false, error: "The link's token isn't an admin's" })
+      expect(response.json()).toEqual({ ok: false, error: "The link's token isn't a team member's" })
     }
   })
 
@@ -116,7 +116,7 @@ describe('the token', () => {
     expect(await tokenOf(ana)).toBe(token)
     expect((await sessionsFeed(token)).statusCode).toBe(200)
 
-    await adminsStore(database.db).delete(ana.id)
+    await teamStore(database.db).delete(ana.id)
     expect((await sessionsFeed(token)).statusCode).toBe(403)
     // A request whose session was checked before the admin was revoked.
     for (const method of ['GET', 'POST'] as const) {
@@ -140,7 +140,7 @@ async function change(url: string, payload: object) {
   expect(response.statusCode, response.body).toBe(200)
 }
 
-describe('AdminCalendarsStore.sessions', () => {
+describe('TeamCalendarsStore.sessions', () => {
   const since = new Date('2025-11-14T00:00-05:00')
   const idsOf = async () => (await store.sessions(since)).map(({ id }) => id).toSorted()
 

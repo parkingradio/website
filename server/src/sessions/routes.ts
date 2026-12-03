@@ -3,7 +3,7 @@ import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
-import { AdminReference, ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { TeamMemberReference, ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
@@ -99,7 +99,7 @@ export const SessionBody = z
     announced: z.boolean().meta({ description: `Whether it is announced, ${WHAT_ANNOUNCING_DOES}` }),
     announcedUpdatedBy: z.string().nullable(),
     announcedUpdatedAt: Timestamp.nullable(),
-    assignee: AdminReference.nullable().meta({ description: "The admin who's responsible for running the session" }),
+    assignee: TeamMemberReference.nullable().meta({ description: "The team member who's responsible for running the session" }),
   })
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>

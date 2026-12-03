@@ -176,8 +176,8 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`POST /api/auth/accept-invite`](team.md#post-apiauthaccept-invite) | public | Setting an invited admin's password |
 | [`GET /api/admin/me`](team.md#get-apiadminme-admin) | admin | The logged-in admin |
 | [`POST /api/admin/invite`](team.md#post-apiadmininvite-admin) | admin | Inviting a new admin by email |
-| [`GET /api/admin/admins`](team.md#get-apiadminadmins-admin) | admin | Every admin, and whether they accepted their invite |
-| [`DELETE /api/admin/admins/:id`](team.md#delete-apiadminadminsid-admin) | admin | Revoking an admin, which leaves the sessions they're assigned to without an assignee |
+| [`GET /api/admin/team`](team.md#get-apiadminteam-admin) | admin | Every admin, and whether they accepted their invite |
+| [`DELETE /api/admin/team/:id`](team.md#delete-apiadminteamid-admin) | admin | Revoking an admin, which leaves the sessions they're assigned to without an assignee |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |
 | [`GET /api/admin/oauth/authorization`](oauth.md#get-apiadminoauthauthorization-admin) | admin | What allowing an app would grant |

@@ -37,7 +37,7 @@ cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 revoked_cookie="$(session_of "$REVOKED_EMAIL" revoked-password)"
 
 echo "  the admins are listed, with their status, and which one is the admin who asks"
-request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins"
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team"
 expect_status 200
 expect_admin "$ADMIN_EMAIL" status '"active"'
 expect_admin "$ADMIN_EMAIL" invitedBy null
@@ -50,13 +50,13 @@ revoked_id="$(admin_id "$REVOKED_EMAIL")"
 pending_id="$(admin_id "$PENDING_EMAIL")"
 
 echo "  admins can't revoke themselves, nor admins who don't exist"
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${admin_id}"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team/${admin_id}"
 expect_status 409
 # Nor themselves with their id in uppercase, which the database would still match.
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/$(printf '%s' "$admin_id" | tr '[:lower:]' '[:upper:]')"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team/$(printf '%s' "$admin_id" | tr '[:lower:]' '[:upper:]')"
 expect_status 409
 for id in 00000000-0000-0000-0000-000000000000 not-a-uuid; do
-    request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${id}"
+    request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team/${id}"
     expect_status 404
 done
 
@@ -66,7 +66,7 @@ session_with_assignee() {
 }
 session_with_assignee "$pending_id"
 expect_status 400
-expect_body_contains '"error":"The assignee must be an admin who has accepted their invite"'
+expect_body_contains '"error":"The assignee must be a team member who has accepted their invite"'
 session_with_assignee "$revoked_id"
 expect_status 200
 expect_body_contains "\"assignee\":{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
@@ -76,7 +76,7 @@ echo "  a revoked admin's session ends, they can't log in anymore, and their ses
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains "\"id\":\"${revoked_id}\""
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${revoked_id}"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team/${revoked_id}"
 expect_status 200
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 401
@@ -91,7 +91,7 @@ request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/ses
 expect_status 200
 
 echo "  revoking an admin who hasn't accepted their invite cancels it"
-request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins/${pending_id}"
+request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team/${pending_id}"
 expect_status 200
 accept_invite "$pending_token" pending-password
 expect_status 400
@@ -108,7 +108,7 @@ request --header "Cookie: $(session_of "$RESET_EMAIL" second-password)" "${BASE_
 expect_status 200
 
 echo "  the admins who were revoked aren't listed anymore"
-request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/admins"
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/team"
 expect_status 200
 for email in "$REVOKED_EMAIL" "$PENDING_EMAIL"; do
     if admin_in_body "$email" >/dev/null; then

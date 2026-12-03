@@ -172,7 +172,7 @@ revoked_token="$(token)"
 request "${BASE_URL}/sessions.ics?token=${revoked_token}"
 expect_status 200
 cookie="$admin_cookie"
-json DELETE "${BASE_URL}/api/admin/admins/$(sql "select id from users where email = '${REVOKED_EMAIL}'")"
+json DELETE "${BASE_URL}/api/admin/team/$(sql "select id from users where email = '${REVOKED_EMAIL}'")"
 expect_status 200
 request "${BASE_URL}/sessions.ics?token=${revoked_token}"
 expect_status 403

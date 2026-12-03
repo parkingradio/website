@@ -23,7 +23,7 @@ type ApplicationResponse = paths['/api/admin/applications']['post']['responses']
 type NewApplication = paths['/api/admin/applications']['post']['requestBody']['content']['application/json']
 type ApplicationDecision = components['schemas']['ApplicationDecision']
 type SessionsResponse = paths['/api/admin/sessions']['get']['responses'][200]['content']['application/json']
-type AdminsResponse = paths['/api/admin/admins']['get']['responses'][200]['content']['application/json']
+type TeamResponse = paths['/api/admin/team']['get']['responses'][200]['content']['application/json']
 type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['content']['application/json']
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
@@ -327,10 +327,10 @@ type Assignee = NonNullable<SeedSession['assignee']>
 
 // The ids of the seed's admin and of its colleague, by their emails, whatever their case.
 async function assigneeIds(server: Server, emails: Record<Assignee, string>): Promise<Record<Assignee, string>> {
-  const { admins } = await server.call<AdminsResponse>('GET', '/api/admin/admins')
+  const { team } = await server.call<TeamResponse>('GET', '/api/admin/team')
   const idOf = (email: string) => {
-    const found = admins.find((admin) => admin.email.toLowerCase() === email.toLowerCase())
-    if (!found) throw new Error(`${email} isn't an admin`)
+    const found = team.find((teamMember) => teamMember.email.toLowerCase() === email.toLowerCase())
+    if (!found) throw new Error(`${email} isn't on the team`)
     return found.id
   }
   return { seeder: idOf(emails.seeder), colleague: idOf(emails.colleague) }

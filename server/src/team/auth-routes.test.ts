@@ -127,7 +127,7 @@ describe('auth routes', () => {
       expect(verifyTurnstile).toHaveBeenCalledExactlyOnceWith('the-token', '198.51.100.7')
       const cookie = response.cookies.find((c) => c.name === config.sessionCookie)
       const session = await verifySessionToken(cookie!.value)
-      expect(session?.admin).toEqual({ id: 'user-1', email: 'admin@example.com', sessionVersion: 2 })
+      expect(session?.user).toEqual({ id: 'user-1', email: 'admin@example.com', sessionVersion: 2 })
       // It starts now, and lasts 7 days.
       expect(session?.loggedInAt).toBe(session?.issuedAt)
       expect(cookie!.maxAge).toBe(SESSION_IDLE_SECONDS)

@@ -31,7 +31,7 @@ import {
   SESSION_STATUS_PLURALS,
   SESSION_TYPE_LABELS,
   SET_STATUS_LABELS,
-  adminName,
+  teamMemberName,
   applicationPath,
   byWhom,
   capitalized,
@@ -56,11 +56,11 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
-import { useLoggedInAdmin } from './logged-in'
+import { useLoggedInUser } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
-import { AdminsFailure, ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
+import { TeamFailure, ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage } from './profile-details'
 import { RaEventPanel } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -546,7 +546,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   // Whether the admin is being made its assignee, and why that failed.
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<ReactNode>(null)
-  const you = useLoggedInAdmin()
+  const you = useLoggedInUser()
   // Why a set's status couldn't be changed, or why it couldn't be moved or deleted.
   const [setsError, setSetsError] = useState<ReactNode>(null)
   // The set that was just moved to another session, and that session, as the server answered, which the page says.
@@ -774,7 +774,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dt>Responsable</dt>
             <dd id={assigneeId} tabIndex={-1}>
               {session.assignee ? (
-                adminName(session.assignee, you?.id)
+                teamMemberName(session.assignee, you?.id)
               ) : (
                 <>
                   {MISSING}
@@ -1106,7 +1106,7 @@ const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
 type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
 
-type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'admins' | 'raEvents'> & {
+type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'team' | 'raEvents'> & {
   takeoverId?: string | null
   fromApplication?: FromApplication
 }
@@ -1125,10 +1125,10 @@ function SessionFormWithChoices({
 }: SessionFormWithChoicesProps) {
   const collectives = useApi('/api/admin/collectives')
   const applications = useApi('/api/admin/applications')
-  const admins = useApi('/api/admin/admins')
+  const team = useApi('/api/admin/team')
   // Asked for along with them, but not waited for.
   const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
-  if (collectives.kind === 'loading' || applications.kind === 'loading' || admins.kind === 'loading') return null
+  if (collectives.kind === 'loading' || applications.kind === 'loading' || team.kind === 'loading') return null
   const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
   const artists = fromApplication?.artists
   const artistList = artists?.kind === 'loaded' ? artists.value.artists : null
@@ -1137,11 +1137,11 @@ function SessionFormWithChoices({
   if (found === undefined && artists?.kind === 'loading') return null
 
   const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
-  const adminList = admins.kind === 'loaded' ? admins.value.admins : null
+  const teamList = team.kind === 'loaded' ? team.value.team : null
   // Without its assignee once they're no longer an admin who has accepted their invite, e.g. revoked while the page was
   // open, which the server has taken from the session already.
   const assigned = initial.assignee
-  const opened = adminList && assigned && !adminList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
+  const opened = teamList && assigned && !teamList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
   // A collective's application makes the session its takeover.
   const fromCollective = found?.artist === null ? found.application : null
   const takeover = collectiveList?.find((collective) => collective.id === (fromCollective?.collectiveId ?? takeoverId))
@@ -1152,7 +1152,7 @@ function SessionFormWithChoices({
       {found === undefined && artists?.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
-      {admins.kind === 'error' && <AdminsFailure message={admins.message} />}
+      {team.kind === 'error' && <TeamFailure message={team.message} />}
       <SessionForm
         {...props}
         initial={
@@ -1172,7 +1172,7 @@ function SessionFormWithChoices({
         sets={found?.artist ? [listedSetFromApplication(found.application, found.artist, performersGenres([found.artist], artistList!))] : sets}
         collectives={collectiveList}
         applications={applicationList}
-        admins={adminList}
+        team={teamList}
         raEvents={raEvents}
       />
     </>

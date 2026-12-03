@@ -46,7 +46,7 @@ const Application = z
     decisionUpdatedAt: Timestamp.nullable(),
     notes: z.string().meta({
       description:
-        "What admins note about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them",
+        "What the team notes about the application, for each other, e.g. why they rejected it, as plain text, or \"\" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them",
     }),
     notesUpdatedBy: z.string().nullable(),
     notesUpdatedAt: Timestamp.nullable(),
@@ -374,7 +374,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
       schema: {
         operationId: 'update_application_notes',
         summary:
-          "Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
+          "Replaces what the team notes about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`)",
         tags: ['Applications'],
         params: ById,
         body: z.strictObject({ notes: Notes }, { error: objectError(BAD_NOTES) }),

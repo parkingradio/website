@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { bearerToken } from '../api/bearer.js'
 import { ApiError, ById, Ok, zodRoutes } from '../api/schemas.js'
-import type { AdminsStore } from '../team/store.js'
+import type { TeamStore } from '../team/store.js'
 import { SentRaEvent } from '../sessions/fields.js'
 import { NO_SUCH_SESSION_ERROR, sessionBody } from '../sessions/routes.js'
 import { Conflict, HAS_RA_EVENT, SESSION_CANCELLED } from '../sessions/store.js'
@@ -69,7 +69,7 @@ const RaPublicationResponse = z
 type Options = {
   store: SessionsStore
   // Who the tokens' admins are, and the version of their sessions.
-  admins: Pick<AdminsStore, 'emailAndSessionVersion'>
+  team: Pick<TeamStore, 'emailAndSessionVersion'>
   // Where sessions' flyers are kept.
   photos: Pick<Photos, 'read'>
   // The server's environment, which the bookmarklet warns about outside production.
@@ -90,8 +90,8 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
     },
     async (request, reply) => {
       if (!(await options.store.get(request.params.id))) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
-      const { id: admin, sessionVersion } = request.user!
-      return { ok: true as const, token: await signRaPublicationToken({ session: request.params.id, admin, sessionVersion }) }
+      const { id: userId, sessionVersion } = request.user!
+      return { ok: true as const, token: await signRaPublicationToken({ session: request.params.id, userId, sessionVersion }) }
     },
   )
 
@@ -99,7 +99,7 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
 }
 
 // The endpoints that take the token, which the bookmarklet calls from RA's pages.
-async function tokenRoutes(app: FastifyInstance, { store, admins, photos, environment }: Options) {
+async function tokenRoutes(app: FastifyInstance, { store, team, photos, environment }: Options) {
   app.decorateRequest('raPublication', null)
 
   // Every response, whether it succeeds or fails, unexpectedly too, is never kept, and RA's pages can read it, without
@@ -116,9 +116,9 @@ async function tokenRoutes(app: FastifyInstance, { store, admins, photos, enviro
     if (request.method === 'OPTIONS') return
     const token = bearerToken(request)
     const publication = token ? await verifyRaPublicationToken(token) : null
-    const admin = publication && (await admins.emailAndSessionVersion(publication.admin))
-    if (!publication || !admin || admin.sessionVersion !== publication.sessionVersion) return reply.code(403).send(INVALID_TOKEN)
-    request.raPublication = { ...publication, email: admin.email }
+    const user = publication && (await team.emailAndSessionVersion(publication.userId))
+    if (!publication || !user || user.sessionVersion !== publication.sessionVersion) return reply.code(403).send(INVALID_TOKEN)
+    request.raPublication = { ...publication, email: user.email }
   })
 
   // Browsers ask whether RA's pages may send the token, since it's in a header, and JSON (a preflight). The same answer
@@ -185,7 +185,7 @@ async function tokenRoutes(app: FastifyInstance, { store, admins, photos, enviro
     {
       schema: {
         summary:
-          "Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's admin",
+          "Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's team member",
         tags: ['Publishing on RA'],
         body: z.object({ raEvent: SentRaEvent }),
         response: { 200: Ok, 403: ApiError, 404: ApiError, 409: ApiError },

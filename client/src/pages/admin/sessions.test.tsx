@@ -19,7 +19,7 @@ function admin(id: string, email: string, status: 'active' | 'invited' = 'active
 const ADMINS = [admin('admin-id', 'admin@example.com'), admin('admin-2', 'louis@example.com'), admin('admin-3', 'nouveau@example.com', 'invited')]
 
 // Logged in, with the admins the session form picks the assignee from.
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/admins': { ok: true, total: ADMINS.length, admins: ADMINS } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/team': { ok: true, total: ADMINS.length, team: ADMINS } }
 
 function artist(id: string, name: string, genres: Artist['genres']): Artist {
   return {
@@ -1215,7 +1215,7 @@ describe("A session's page", () => {
   })
 
   it("says why the admin couldn't take a session", async () => {
-    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'No such admin' } })
+    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'No such team member' } })
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
     fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
@@ -1238,11 +1238,11 @@ describe("A session's page", () => {
 
   it("keeps the session's assignee when the admins couldn't be loaded, which it says", async () => {
     const session = { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } }
-    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/admins': { ok: false, error: 'Boom' } })
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    expect(await screen.findByText(/^Les admins n'ont pas pu être chargés/)).toHaveTextContent('Boom')
+    expect(await screen.findByText(/^L'équipe n'a pas pu être chargée/)).toHaveTextContent('Boom')
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
     expect(assignee).toBeDisabled()
     expect(assignee).toHaveValue('admin-2')

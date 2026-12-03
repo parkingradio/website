@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { formatDay, formatDayInYear, formatMonth, sessionPerformers } from '../describe'
-import { useLoggedInAdmin } from '../logged-in'
+import { useLoggedInUser } from '../logged-in'
 import { briefTimes, isMine, nameOf, startDay } from './model'
 import type { ListedMonth, ListedThing } from './model'
 import { SessionAssignee, SessionStatus, ThingKind, UnavailabilityLabel } from './things'
@@ -49,7 +49,7 @@ export function List({ nameId, to, months, onShowDay }: ListProps) {
 // outside protected time, and each of its conflicts, with the day it starts when it's on another day, then a session's
 // assignee, on a line of its own, which alone wrap.
 function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing }) {
-  const you = useLoggedInAdmin()?.id
+  const you = useLoggedInUser()?.id
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   return (
     <>

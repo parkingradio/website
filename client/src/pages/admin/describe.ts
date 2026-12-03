@@ -68,7 +68,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, { text: string; except: string[]
   admin: {
     text: 'Il pourra faire tout ce que vous faites dans les pages admin, sauf\u00a0:',
     except: [
-      'gérer les admins et les applications connectées',
+      "gérer l'équipe et les applications connectées",
       "choisir les destinataires de l'envoi des candidatures par e-mail",
       'changer la connexion SoundCloud',
       'changer la connexion YouTube',
@@ -438,7 +438,7 @@ export function sessionSearchFields(session: Session): string[] {
 }
 
 // An admin as the admin pages name them: by their email, with "(vous)" for the logged-in admin, whose id is `you`.
-export function adminName({ id, email }: { id: string; email: string }, you: string | undefined): string {
+export function teamMemberName({ id, email }: { id: string; email: string }, you: string | undefined): string {
   return id === you ? `${email} (vous)` : email
 }
 

@@ -5,7 +5,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { adminsStore } from '../team/store.js'
+import { teamStore } from '../team/store.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { NO_PHOTOS } from '../artists/test-photos.js'
 import { sessions, users } from '../db/schema.js'
@@ -98,14 +98,14 @@ describe('assignees', () => {
     await request('PATCH', `/api/admin/sessions/${mine}`, { name: 'SOIRÉE' })
     const [before] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
 
-    expect(await adminsStore(database.db).delete(louis)).toEqual({ email: 'louis@example.com' })
+    expect(await teamStore(database.db).delete(louis)).toEqual({ email: 'louis@example.com' })
     const [after] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
     expect(after).toEqual({ ...before, assigneeId: null })
     expect((await request('GET', `/api/admin/sessions/${theirs}`)).json().session.assignee).toEqual({ id: camille, email: 'camille@example.com' })
   })
 
   it('are refused, or taken from the session, when they are revoked while it is given them, but never fail otherwise', async () => {
-    const admins = adminsStore(database.db)
+    const admins = teamStore(database.db)
     const id = (await createSession()).json().session.id
     for (let i = 0; i < 20; i++) {
       const admin = await addAdmin(`admin-${i}@example.com`)

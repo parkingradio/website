@@ -8,7 +8,7 @@ import { calendarInputs } from '../calendar/inputs.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore } from '../sessions/store.js'
 import { availabilityCalendar, sessionsCalendar, unavailabilitiesCalendar } from './calendars.js'
-import type { AdminCalendarsStore } from './store.js'
+import type { TeamCalendarsStore } from './store.js'
 
 // Admins' calendars, and the token in their links (see docs/design/server/team-calendars.md). The calendars aren't
 // part of the API, since they aren't JSON: like /calendar.ics, their routes have no schema, so they aren't in
@@ -21,21 +21,21 @@ const noStore = async (_request: FastifyRequest, reply: FastifyReply) => {
   reply.header('cache-control', 'no-store')
 }
 
-const NOT_AN_ADMINS_TOKEN: ApiError = { ok: false, error: "The link's token isn't an admin's" }
+const NOT_A_TEAM_MEMBERS_TOKEN: ApiError = { ok: false, error: "The link's token isn't a team member's" }
 const NOT_READ_YET: ApiError = { ok: false, error: "The calendar feeds of unavailabilities haven't all been read yet, with their links, since the server started" }
 const FEEDS_NOT_READ_YET: ApiError = { ok: false, error: "The calendar feeds haven't all been read yet, with their links, since the server started" }
 // Whether something was read from the feed since the server started, with the link it has (see `CalendarReads.of`).
 const isRead = <Feed>(withRead: { feed: Feed; read: FeedRead | undefined }): withRead is { feed: Feed; read: FeedRead } => withRead.read !== undefined
 
 const IcsSubscriptionToken = z
-  .object({ ok: z.literal(true), token: z.string().meta({ description: "The token of the links of the admin's calendars" }) })
+  .object({ ok: z.literal(true), token: z.string().meta({ description: "The token of the links of the team member's calendars" }) })
   .meta({ id: 'IcsSubscriptionToken' })
 // What the token's endpoints respond: also 401 when the admin is revoked after their session was checked, since their
 // session has then ended.
 const TOKEN_RESPONSE = { 200: IcsSubscriptionToken, 401: ApiError }
 
 type Options = {
-  store: AdminCalendarsStore
+  store: TeamCalendarsStore
   feeds: CalendarFeedsStore
   reads: CalendarReads
   sessions: Pick<SessionsStore, 'forCalendar'>
@@ -45,24 +45,24 @@ type Options = {
   environment: string
 }
 
-export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds, reads, sessions, siteOrigin, environment }: Options) {
+export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, reads, sessions, siteOrigin, environment }: Options) {
   // The id of the admin whose token the request's `token` is, or else null, once it's refused, before anything else is
   // read. Its other query parameters are ignored.
   async function authorized(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
     const { token } = request.query as Record<string, string | string[] | undefined>
-    const adminId = typeof token === 'string' ? await store.adminOf(token) : null
-    if (adminId === null) await reply.code(403).send(NOT_AN_ADMINS_TOKEN)
-    return adminId
+    const userId = typeof token === 'string' ? await store.ownerOf(token) : null
+    if (userId === null) await reply.code(403).send(NOT_A_TEAM_MEMBERS_TOKEN)
+    return userId
   }
 
   const sendCalendar = (reply: FastifyReply, body: string) => reply.type('text/calendar; charset=utf-8').send(body)
 
   app.get('/sessions.ics', { onSend: noStore }, async (request, reply) => {
-    const adminId = await authorized(request, reply)
-    if (adminId === null) return reply
+    const userId = await authorized(request, reply)
+    if (userId === null) return reply
     const now = new Date()
     const rows = await store.sessions(yearBack(now))
-    return sendCalendar(reply, sessionsCalendar(rows, adminId, { siteOrigin, environment, now }))
+    return sendCalendar(reply, sessionsCalendar(rows, userId, { siteOrigin, environment, now }))
   })
 
   app.get('/unavailabilities.ics', { onSend: noStore }, async (request, reply) => {
@@ -100,8 +100,8 @@ export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds,
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "The token of the links of the admin's calendars, which they get the first time they ask for it",
-        tags: ["Admins' calendars"],
+        summary: "The token of the links of the team member's calendars, which they get the first time they ask for it",
+        tags: ["The team's calendars"],
         response: TOKEN_RESPONSE,
       },
     },
@@ -116,15 +116,15 @@ export async function adminCalendarsRoutes(app: FastifyInstance, { store, feeds,
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "Replaces the token of the links of the admin's calendars, which makes the previous links stop working",
-        tags: ["Admins' calendars"],
+        summary: "Replaces the token of the links of the team member's calendars, which makes the previous links stop working",
+        tags: ["The team's calendars"],
         response: TOKEN_RESPONSE,
       },
     },
     async (request, reply) => {
       const token = await store.replace(request.user!.id)
       if (token === null) return reply.code(401).send(UNAUTHORIZED)
-      request.log.info({ by: request.user!.email }, "Replaced an admin's ICS subscription token")
+      request.log.info({ by: request.user!.email }, "Replaced a team member's ICS subscription token")
       return { ok: true as const, token }
     },
   )

@@ -39,10 +39,10 @@ export function ArtistsFailure({ message }: { message: string }) {
   )
 }
 
-export function AdminsFailure({ message }: { message: string }) {
+export function TeamFailure({ message }: { message: string }) {
   return (
     <p className="admin-error" role="alert">
-      Les admins n'ont pas pu être chargés&nbsp;: {message}
+      L'équipe n'a pas pu être chargée&nbsp;: {message}
     </p>
   )
 }

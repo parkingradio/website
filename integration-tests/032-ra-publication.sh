@@ -143,7 +143,7 @@ revoked="$(token)"
 request --header "Authorization: Bearer ${revoked}" "$URL"
 expect_status 200
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
-json DELETE "${BASE_URL}/api/admin/admins/$(sql "select id from users where email = '${EMAIL}'")"
+json DELETE "${BASE_URL}/api/admin/team/$(sql "select id from users where email = '${EMAIL}'")"
 expect_status 200
 request --header "Authorization: Bearer ${revoked}" "$URL"
 expect_status 403

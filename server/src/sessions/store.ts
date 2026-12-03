@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull,
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
-import type { AdminReference, Reference } from '../api/schemas.js'
+import type { TeamMemberReference, Reference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
@@ -10,10 +10,10 @@ import type { Queryable } from '../db/connection.js'
 import { applications, artists, collectives, sessions, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 import {
-  NOT_AN_ACTIVE_ADMIN,
+  NOT_AN_ACTIVE_TEAM_MEMBER,
   NOT_THE_SESSIONS_APPLICATION,
   NOT_THE_SETS_APPLICATION,
-  NO_SUCH_ADMIN,
+  NO_SUCH_TEAM_MEMBER,
   NO_SUCH_APPLICATION,
   NO_SUCH_ARTIST,
   NO_SUCH_COLLECTIVE,
@@ -38,7 +38,7 @@ export type SessionRow = typeof sessions.$inferSelect
 export type StoredSession = SessionRow & {
   takeover: Reference | null
   application: StoredApplicationLink | null
-  assignee: AdminReference | null
+  assignee: TeamMemberReference | null
   sets: StoredSet[]
 }
 // A session without its sets, which the calendar only counts (see `forCalendar`).
@@ -374,8 +374,8 @@ async function checkAll(tx: Queryable, table: typeof artists | typeof collective
 async function checkAssignee(tx: Queryable, assigneeId: string | null) {
   if (assigneeId === null) return
   const [found] = isUuid(assigneeId) ? await tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, assigneeId)) : []
-  if (!found) throw new NoSuchReference(NO_SUCH_ADMIN)
-  if (found.passwordHash === null) throw new BrokenFields(NOT_AN_ACTIVE_ADMIN)
+  if (!found) throw new NoSuchReference(NO_SUCH_TEAM_MEMBER)
+  if (found.passwordHash === null) throw new BrokenFields(NOT_AN_ACTIVE_TEAM_MEMBER)
 }
 
 // Checks that the collective whose takeover a session is, if any, exists (see `checkAll`).

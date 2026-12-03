@@ -3,22 +3,22 @@ import { SignJWT, jwtVerify } from 'jose'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type {} from '@fastify/cookie'
 import type { ApiError } from '../api/schemas.js'
-import type { AdminsStore } from './store.js'
+import type { TeamStore } from './store.js'
 import { config } from '../core/config.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
-    user?: AdminSession
+    user?: SessionUser
   }
   interface FastifyInstance {
     // What requireAuth checks sessions against, so that sessions end when their admin is revoked or chooses a new
     // password. app.ts sets it up, and so do the tests of routes that require a session.
-    adminSessions: Pick<AdminsStore, 'sessionVersion'>
+    loginSessions: Pick<TeamStore, 'sessionVersion'>
   }
 }
 
 // An admin, as their sessions have them, with the version their sessions have (see `sessionVersion` in db/schema.ts).
-export type AdminSession = { id: string; email: string; sessionVersion: number }
+export type SessionUser = { id: string; email: string; sessionVersion: number }
 
 const DAY_SECONDS = 24 * 60 * 60
 // How long a session lasts from when its cookie was last set, and from logging in at most (see "Sessions" in
@@ -42,7 +42,7 @@ function jwtSecretKey(): Uint8Array {
 
 // A session token, as it's verified: its admin, and when it was signed and when its admin logged in, in seconds since the
 // epoch.
-export type VerifiedSession = { admin: AdminSession; issuedAt: number; loggedInAt: number }
+export type VerifiedSession = { user: SessionUser; issuedAt: number; loggedInAt: number }
 
 export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000)
@@ -52,7 +52,7 @@ export function nowSeconds(): number {
 // admin logged in at `loggedInAt`, now unless told otherwise, and which lasts `seconds`, e.g. a short one for a request
 // the server sends itself as them (see mcp/tools.ts).
 export async function signSessionToken(
-  user: AdminSession,
+  user: SessionUser,
   { seconds = SESSION_IDLE_SECONDS, loggedInAt }: { seconds?: number; loggedInAt?: number } = {},
 ): Promise<string> {
   const now = nowSeconds()
@@ -60,7 +60,7 @@ export async function signSessionToken(
 }
 
 // As signSessionToken, signed at `now`.
-function sign(user: AdminSession, { now, seconds, loggedInAt }: { now: number; seconds: number; loggedInAt: number }) {
+function sign(user: SessionUser, { now, seconds, loggedInAt }: { now: number; seconds: number; loggedInAt: number }) {
   return new SignJWT({ email: user.email, ver: user.sessionVersion, auth_time: loggedInAt })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(user.id)
@@ -80,7 +80,7 @@ export async function verifySessionToken(token: string): Promise<VerifiedSession
     const sessionVersion = typeof payload.ver === 'number' ? payload.ver : 0
     const issuedAt = payload.iat!
     const loggedInAt = typeof payload.auth_time === 'number' ? payload.auth_time : issuedAt
-    return { admin: { id: payload.sub, email: payload.email, sessionVersion }, issuedAt, loggedInAt }
+    return { user: { id: payload.sub, email: payload.email, sessionVersion }, issuedAt, loggedInAt }
   } catch {
     return null
   }
@@ -88,7 +88,7 @@ export async function verifySessionToken(token: string): Promise<VerifiedSession
 
 // Sets the session cookie to a new token for `user`'s session, which they logged in to at `loggedInAt`, now unless told
 // otherwise: it lasts SESSION_IDLE_SECONDS, or until SESSION_MAX_SECONDS after logging in if that's sooner.
-export async function setSessionCookie(reply: FastifyReply, user: AdminSession, loggedInAt?: number): Promise<void> {
+export async function setSessionCookie(reply: FastifyReply, user: SessionUser, loggedInAt?: number): Promise<void> {
   // One instant, so that the token and the cookie expire together.
   const now = nowSeconds()
   const loggedIn = loggedInAt ?? now
@@ -143,16 +143,16 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
   if (isCrossOrigin(request)) {
     return reply.code(403).send({ ok: false, error: 'Cross-origin request refused' } satisfies ApiError)
   }
-  if (!request.server.hasDecorator('adminSessions')) throw new Error("requireAuth needs the app's `adminSessions` (see app.ts)")
+  if (!request.server.hasDecorator('loginSessions')) throw new Error("requireAuth needs the app's `loginSessions` (see app.ts)")
   const token = request.cookies[config.sessionCookie]
   const session = token ? await verifySessionToken(token) : null
   // The session also has to be one that hasn't ended since, by its admin being revoked or choosing a new password.
-  if (!session || (await request.server.adminSessions.sessionVersion(session.admin.id)) !== session.admin.sessionVersion) {
+  if (!session || (await request.server.loginSessions.sessionVersion(session.user.id)) !== session.user.sessionVersion) {
     return reply.code(401).send(UNAUTHORIZED)
   }
-  request.user = session.admin
+  request.user = session.user
   // The tokens of the requests the MCP server sends for its tools are only ever a few seconds old, so they're never renewed.
   if (nowSeconds() - session.issuedAt > SESSION_RENEWAL_SECONDS) {
-    await setSessionCookie(reply, session.admin, session.loggedInAt)
+    await setSessionCookie(reply, session.user, session.loggedInAt)
   }
 }

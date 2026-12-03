@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { authRoutes } from './team/auth-routes.js'
-import { adminRoutes } from './team/routes.js'
-import type { AdminsStore } from './team/store.js'
+import { teamRoutes } from './team/routes.js'
+import type { TeamStore } from './team/store.js'
 import { useZodSchemas } from './api/schemas.js'
 import { applyRoutes } from './applications/apply-routes.js'
 import type { ApplyStore } from './applications/apply-store.js'
@@ -51,13 +51,13 @@ import { collectToolRoutes } from './mcp/tools.js'
 import { oauthRoutes } from './oauth/routes.js'
 import type { OAuthStore } from './oauth/store.js'
 import { configRoutes } from './site/runtime-config.js'
-import { adminCalendarsRoutes } from './team-calendars/routes.js'
-import type { AdminCalendarsStore } from './team-calendars/store.js'
+import { teamCalendarsRoutes } from './team-calendars/routes.js'
+import type { TeamCalendarsStore } from './team-calendars/store.js'
 
 // What the routes use to handle requests: the database, the stores built on it, and the services the server talks to.
 export type Dependencies = {
   db: Queryable
-  admins: AdminsStore
+  team: TeamStore
   features: FeaturesStore
   // Null when the server can't send emails, e.g. in development, where MAIL_DOMAIN isn't set.
   sendEmail: SendEmail | null
@@ -92,7 +92,7 @@ export type Dependencies = {
   // The approvals of the calendar's conflicts.
   conflictApprovals: ConflictApprovalsStore
   // The tokens of admins' calendars, and their sessions.
-  adminCalendars: AdminCalendarsStore
+  teamCalendars: TeamCalendarsStore
   // Discord, or its stand-in (see chat/stand-in.ts).
   discord: Discord
   discordCredentials: DiscordCredentialsStore
@@ -105,12 +105,12 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   useZodSchemas(app)
   // Before the routes, which it collects as they're registered.
   const toolRoutes = collectToolRoutes(app)
-  app.decorate('adminSessions', deps.admins)
+  app.decorate('loginSessions', deps.team)
   await app.register(fastifyCookie)
   await app.register(healthRoutes, { db: deps.db })
   await app.register(configRoutes, { store: deps.features, environment: deps.environment })
   await app.register(authRoutes, { db: deps.db, verifyTurnstile: deps.verifyTurnstile })
-  await app.register(adminRoutes, { store: deps.admins, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
+  await app.register(teamRoutes, { store: deps.team, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
   await app.register(raEventsRoutes)
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
@@ -126,14 +126,14 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
     sendEmail: deps.sendEmail,
   })
   await app.register(sessionsRoutes, { store: deps.sessions, photos: deps.photos, resolveTrack: (link) => deps.soundcloud.resolveTrack(link) })
-  await app.register(raPublicationRoutes, { store: deps.sessions, admins: deps.admins, photos: deps.photos, environment: deps.environment })
+  await app.register(raPublicationRoutes, { store: deps.sessions, team: deps.team, photos: deps.photos, environment: deps.environment })
   await app.register(eventsRoutes, { store: deps.events, photos: deps.photos })
   await app.register(calendarRoutes, { store: deps.events, siteOrigin: deps.siteOrigin })
   await app.register(calendarFeedsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads })
   await app.register(adminCalendarRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions })
   await app.register(conflictsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions, approvals: deps.conflictApprovals })
-  await app.register(adminCalendarsRoutes, {
-    store: deps.adminCalendars,
+  await app.register(teamCalendarsRoutes, {
+    store: deps.teamCalendars,
     feeds: deps.calendarFeeds,
     reads: deps.calendarReads,
     sessions: deps.sessions,

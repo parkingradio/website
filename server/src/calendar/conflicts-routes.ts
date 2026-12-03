@@ -36,7 +36,7 @@ const ConflictSession = z
 const ConflictApproval = z
   .object({
     reason: z.string().meta({ description: 'Why the conflict is expected' }),
-    approvedBy: z.string().meta({ description: 'The email of the admin who approved it' }),
+    approvedBy: z.string().meta({ description: 'The email of the team member who approved it' }),
     approvedAt: Timestamp.meta({ description: 'When it was approved' }),
   })
   .meta({ id: 'CalendarConflictApproval' })
@@ -157,7 +157,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
-          'Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling',
+          'Approves a conflict that the team member says is expected, with the reason they give, or replaces its approval: it then no longer needs settling',
         tags: ['Calendar'],
         params: ConflictParams,
         body: ApprovalBody,

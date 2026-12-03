@@ -123,7 +123,7 @@ expect_body_lacks 'offsetMinutes'
 expect_body_contains '\"soundcloudTrack\":null'
 
 echo "  the admins are listed, with their ids, so that a session can be given an assignee"
-call list_admins '{}'
+call list_team_members '{}'
 admin="$(printf '%s' "$BODY" | sed -n 's/.*\\"id\\":\\"\([^\\]*\)\\",\\"email\\":\\"'"${ADMIN_EMAIL}"'\\".*/\1/p')"
 [ -n "$admin" ] || fail "expected the admin to be listed with their id"
 call update_session "{\"id\":\"${session}\",\"assignee\":\"${admin}\"}"

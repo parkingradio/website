@@ -1,7 +1,7 @@
 import { AcceptInvite } from './accept-invite'
 import { Autoriser } from './autoriser'
 import { AdminLayout } from './layout'
-import { Admins } from './team'
+import { Team } from './team'
 import { Calendrier } from './calendrier'
 import { Rotation } from './rotation'
 import { Direct } from './direct'
@@ -18,7 +18,7 @@ const pages = {
   AcceptInvite,
   Autoriser,
   AdminLayout,
-  Admins,
+  Team,
   Calendrier,
   Rotation,
   Direct,

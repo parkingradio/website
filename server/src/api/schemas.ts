@@ -56,8 +56,8 @@ export const Reference = z.object({ id: z.string(), name: z.string() }).meta({ i
 export type Reference = z.infer<typeof Reference>
 
 // An admin, as responses name them: e.g. a session's assignee.
-export const AdminReference = z.object({ id: z.string(), email: z.string() }).meta({ id: 'AdminReference' })
-export type AdminReference = z.infer<typeof AdminReference>
+export const TeamMemberReference = z.object({ id: z.string(), email: z.string() }).meta({ id: 'TeamMemberReference' })
+export type TeamMemberReference = z.infer<typeof TeamMemberReference>
 
 // The error of an object, e.g. an artist's profile, that has fields it doesn't take, which it names, so that a misspelled
 // field doesn't go unnoticed (see "Unknown fields" in docs/design/server/README.md). Only admins send these objects, so

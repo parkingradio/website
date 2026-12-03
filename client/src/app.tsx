@@ -30,7 +30,7 @@ function App() {
             <Route path="autoriser" element={<AdminPage page="Autoriser" />} />
             <Route path="admin" element={<AdminPage page="AdminLayout" />}>
               <Route index element={<Navigate to="/admin/calendrier" replace />} />
-              <Route path="admins" element={<AdminPage page="Admins" />} />
+              <Route path="equipe" element={<AdminPage page="Team" />} />
               <Route path="calendrier" element={<AdminPage page="Calendrier" />} />
               <Route path="rotation" element={<AdminPage page="Rotation" />} />
               <Route path="direct" element={<AdminPage page="Direct" />} />

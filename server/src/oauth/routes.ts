@@ -134,7 +134,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "The logged-in admin's connected apps",
+        summary: "The logged-in team member's connected apps",
         tags: ['OAuth'],
         response: { 200: z.object({ ok: z.literal(true), total: Total, connections: z.array(Connection) }) },
       },
@@ -150,7 +150,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     {
       config: { admin: true, tool: null },
       schema: {
-        summary: "Disconnects one of the logged-in admin's apps",
+        summary: "Disconnects one of the logged-in team member's apps",
         tags: ['OAuth'],
         params: ById,
         response: { 200: Ok, 404: ApiError },

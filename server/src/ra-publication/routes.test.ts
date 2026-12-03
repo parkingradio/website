@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, sessionCookies } from '../team/test-sessions.js'
-import type { AdminsStore } from '../team/store.js'
+import type { TeamStore } from '../team/store.js'
 import { Conflict, HAS_RA_EVENT } from '../sessions/store.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { storedSession, storedSet as set } from '../sessions/test-rows.js'
@@ -33,9 +33,9 @@ const store = {
 }
 // The version of each admin's sessions, as the database has it: every admin's is 0, unless they were revoked (null).
 const versions = new Map<string, number | null>()
-const sessionVersion = vi.fn<AdminsStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
+const sessionVersion = vi.fn<TeamStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
 // Every admin is TEST_ADMIN, by their email.
-const emailAndSessionVersion = vi.fn<AdminsStore['emailAndSessionVersion']>(async (id) => {
+const emailAndSessionVersion = vi.fn<TeamStore['emailAndSessionVersion']>(async (id) => {
   const version = await sessionVersion(id)
   return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version }
 })
@@ -61,8 +61,8 @@ async function buildApp(environment = 'production') {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  app.decorate('adminSessions', { sessionVersion })
-  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, admins: { emailAndSessionVersion }, photos, environment })
+  app.decorate('loginSessions', { sessionVersion })
+  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { emailAndSessionVersion }, photos, environment })
   return app
 }
 type App = Awaited<ReturnType<typeof buildApp>>
@@ -166,7 +166,7 @@ describe('GET /api/ra-publication', () => {
     const app = await buildApp()
     const token = await tokenFor(app)
     store.get.mockClear()
-    const other = await signRaPublicationToken({ session: 'session-1', admin: TEST_ADMIN.id, sessionVersion: 1 })
+    const other = await signRaPublicationToken({ session: 'session-1', userId: TEST_ADMIN.id, sessionVersion: 1 })
     const requests = [
       publication(app, null),
       publication(app, ''),

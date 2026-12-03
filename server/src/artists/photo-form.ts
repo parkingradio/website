@@ -233,7 +233,7 @@ export async function sendPhoto(
   width: PhotoWidth | undefined,
 ) {
   // Only admins ever get a photo as it was sent: the public gets its sizes from `sendPublicSize`.
-  if (reply.request.routeOptions.config.admin !== true) throw new Error('Photos are only served to admins as they were sent')
+  if (reply.request.routeOptions.config.admin !== true) throw new Error('Photos are only served to the team as they were sent')
   const image = imageOf(what)
   if (!row.photoKey) return sendNoPhoto(reply, what)
   const etag = `"${width ? sizeKey(row.photoKey, width) : row.photoKey}"`

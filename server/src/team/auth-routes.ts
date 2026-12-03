@@ -53,8 +53,8 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
     {
       config: { rateLimit: loginRateLimit },
       schema: {
-        summary: 'Logs in as an admin',
-        tags: ['Admins'],
+        summary: 'Logs in as a team member',
+        tags: ['The team'],
         // An empty token is a refused one rather than a missing field, as Turnstile refuses it.
         body: z.object({
           email: z.string().min(1),
@@ -88,7 +88,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
 
   api.post(
     '/api/auth/logout',
-    { schema: { summary: 'Logs out', tags: ['Admins'], response: { 200: Ok } } },
+    { schema: { summary: 'Logs out', tags: ['The team'], response: { 200: Ok } } },
     async (_request, reply) => {
       clearSessionCookie(reply)
       return { ok: true as const }
@@ -99,8 +99,8 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
     '/api/auth/accept-invite',
     {
       schema: {
-        summary: "Sets an invited admin's password",
-        tags: ['Admins'],
+        summary: "Sets an invited team member's password",
+        tags: ['The team'],
         // An empty token is an invalid one rather than a missing field, e.g. from a link without one.
         body: z.object({ token: z.string(), password: z.string().min(MIN_PASSWORD_LENGTH) }),
         response: { 200: Ok, 400: ApiError },
@@ -144,7 +144,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
 
   api.get(
     '/api/admin/me',
-    { config: { admin: true, tool: null }, schema: { summary: 'The logged-in admin', tags: ['Admins'], response: { 200: LoggedIn } } },
+    { config: { admin: true, tool: null }, schema: { summary: 'The logged-in team member', tags: ['The team'], response: { 200: LoggedIn } } },
     async (request) => ({ ok: true as const, id: request.user!.id, email: request.user!.email }),
   )
 }

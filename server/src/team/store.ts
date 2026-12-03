@@ -14,10 +14,10 @@ export const INVITE_TTL_MS = 24 * 60 * 60 * 1000
 export type InviteOutcome =
   // `admin` is who the invite is for: a new admin, one who hadn't accepted their invite yet, or one who had, whose
   // password it resets.
-  | { kind: 'invited'; token: string; admin: 'new' | 'pending' | 'active' }
+  | { kind: 'invited'; token: string; invitee: 'new' | 'pending' | 'active' }
   | { kind: 'active' } // only when `active` is 'refuse'
 
-export type StoredAdmin = {
+export type StoredTeamMember = {
   id: string
   email: string
   // Whether they've chosen their password, i.e. accepted an invite.
@@ -28,9 +28,9 @@ export type StoredAdmin = {
   createdAt: Date
 }
 
-export type AdminsStore = {
+export type TeamStore = {
   // Every admin, by email whatever its case.
-  list(): Promise<StoredAdmin[]>
+  list(): Promise<StoredTeamMember[]>
   // Creates an invite to `email` that lasts INVITE_TTL_MS, replacing any earlier invite to that address, and creating the
   // admin if there's none, as invited by `invitedBy` (an admin's email, or null for the create-admin command). An admin
   // who already accepted an invite is refused, unless `active` is 'reinvite': then the invite resets their password once
@@ -48,16 +48,16 @@ export type AdminsStore = {
 }
 
 // 'active' once the admin has chosen their password. Until then, 'invited' while their invite lasts, and 'expired' after.
-export const AdminStatus = z.enum(['active', 'invited', 'expired'])
-export type AdminStatus = z.infer<typeof AdminStatus>
+export const TeamMemberStatus = z.enum(['active', 'invited', 'expired'])
+export type TeamMemberStatus = z.infer<typeof TeamMemberStatus>
 
 // What the admin pages say of an admin, `now`.
-export function adminStatus({ active, inviteExpiresAt }: Pick<StoredAdmin, 'active' | 'inviteExpiresAt'>, now: Date): AdminStatus {
+export function teamMemberStatus({ active, inviteExpiresAt }: Pick<StoredTeamMember, 'active' | 'inviteExpiresAt'>, now: Date): TeamMemberStatus {
   if (active) return 'active'
   return inviteExpiresAt && inviteExpiresAt > now ? 'invited' : 'expired'
 }
 
-export function adminsStore(db: Queryable): AdminsStore {
+export function teamStore(db: Queryable): TeamStore {
   async function emailAndSessionVersion(id: string) {
     if (!isUuid(id)) return null
     const [row] = await db.select({ email: users.email, sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, id))
@@ -98,8 +98,8 @@ export function adminsStore(db: Queryable): AdminsStore {
         await tx.insert(invites).values({ userId, tokenHash, expiresAt: new Date(Date.now() + INVITE_TTL_MS) })
         await tx.delete(invites).where(lt(invites.expiresAt, new Date())) // garbage collect expired invites
 
-        const admin = !existing ? 'new' : existing.passwordHash ? 'active' : 'pending'
-        return { kind: 'invited' as const, token, admin }
+        const invitee = !existing ? 'new' : existing.passwordHash ? 'active' : 'pending'
+        return { kind: 'invited' as const, token, invitee }
       })
     },
 
@@ -129,7 +129,7 @@ export function inviteLink(origin: string, token: string): string {
 // What the create-admin command does: invites `email` whatever the admin's state, and returns what to tell whoever ran
 // it, invite link included. The command gives them the link rather than emailing it, so that it works before email is set
 // up, and so that whoever has access to the server can always get back into the admin pages.
-export async function createAdmin(store: Pick<AdminsStore, 'invite'>, email: string, origin: string): Promise<string> {
+export async function createAdmin(store: Pick<TeamStore, 'invite'>, email: string, origin: string): Promise<string> {
   const outcome = await store.invite(email, { active: 'reinvite', invitedBy: null })
   if (outcome.kind !== 'invited') throw new Error(`Unexpected outcome: ${outcome.kind}`)
   const link = inviteLink(origin, outcome.token)
@@ -139,6 +139,6 @@ export async function createAdmin(store: Pick<AdminsStore, 'invite'>, email: str
     active:
       `${email} is already an admin: this link resets their password, which keeps working until then. ` +
       'Resetting it logs them out everywhere.',
-  }[outcome.admin]
+  }[outcome.invitee]
   return `${what}\nInvite link, valid for ${INVITE_TTL_MS / 3_600_000} hours and usable once:\n${link}`
 }

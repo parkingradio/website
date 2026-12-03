@@ -705,8 +705,8 @@ describe('sessions routes', () => {
       const app = await buildApp()
       await createSession(app)
       for (const [response, error] of [
-        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be an admin's id, or null"],
-        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be an admin's id, or null"],
+        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be a team member's id, or null"],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be a team member's id, or null"],
         [await createSession(app, { assignee: 'nobody' }), 'No such admin'],
         [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'nobody' }), 'No such admin'],
         [await createSession(app, { assignee: 'admin-invited' }), 'The assignee must be an admin who has accepted their invite'],

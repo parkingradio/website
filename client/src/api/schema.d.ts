@@ -58,7 +58,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logs in as an admin */
+        /** Logs in as a team member */
         post: {
             parameters: {
                 query?: never;
@@ -193,7 +193,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sets an invited admin's password */
+        /** Sets an invited team member's password */
         post: {
             parameters: {
                 query?: never;
@@ -252,7 +252,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The logged-in admin */
+        /** The logged-in team member */
         get: {
             parameters: {
                 query?: never;
@@ -299,15 +299,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/admins": {
+    "/api/admin/team": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Every admin, with their id, and whether they accepted their invite, which they need to be assigned sessions */
-        get: operations["list_admins"];
+        /** Every team member, with their id, and whether they accepted their invite, which they need to be assigned sessions */
+        get: operations["list_team_members"];
         put?: never;
         post?: never;
         delete?: never;
@@ -316,7 +316,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/admins/{id}": {
+    "/api/admin/team/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -326,7 +326,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revokes an admin, or cancels their invite */
+        /** Revokes a team member, or cancels their invite */
         delete: {
             parameters: {
                 query?: never;
@@ -417,7 +417,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Invites an admin by email */
+        /** Invites someone to the team by email */
         post: {
             parameters: {
                 query?: never;
@@ -1775,7 +1775,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replaces what admins note about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`) */
+        /** Replaces what the team notes about an application, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the application (`updatedBy`) */
         put: operations["update_application_notes"];
         post?: never;
         delete?: never;
@@ -2450,7 +2450,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's admin */
+        /** Saves the event that the bookmarklet created on Resident Advisor as the `raEvent` of the session of the token in `Authorization: Bearer <token>`, only while it has none, as the token's team member */
         put: {
             parameters: {
                 query?: never;
@@ -2961,7 +2961,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Approves a conflict that the admin says is expected, with the reason they give, or replaces its approval: it then no longer needs settling */
+        /** Approves a conflict that the team member says is expected, with the reason they give, or replaces its approval: it then no longer needs settling */
         put: operations["update_calendar_conflict_approval"];
         post?: never;
         /** Un-approves a conflict, which then needs settling again, even when it wasn't approved */
@@ -2978,7 +2978,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The token of the links of the admin's calendars, which they get the first time they ask for it */
+        /** The token of the links of the team member's calendars, which they get the first time they ask for it */
         get: {
             parameters: {
                 query?: never;
@@ -3018,7 +3018,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Replaces the token of the links of the admin's calendars, which makes the previous links stop working */
+        /** Replaces the token of the links of the team member's calendars, which makes the previous links stop working */
         post: {
             parameters: {
                 query?: never;
@@ -3601,7 +3601,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The logged-in admin's connected apps */
+        /** The logged-in team member's connected apps */
         get: {
             parameters: {
                 query?: never;
@@ -3664,7 +3664,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Disconnects one of the logged-in admin's apps */
+        /** Disconnects one of the logged-in team member's apps */
         delete: {
             parameters: {
                 query?: never;
@@ -3741,17 +3741,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        Admin: {
-            id: string;
-            email: string;
-            /** @enum {string} */
-            status: "active" | "invited" | "expired";
-            inviteExpiresAt: string | null;
-            invitedBy: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            you: boolean;
-        };
         AdminArtistProfile: {
             /** @description Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then between 1 and 100 characters */
             name: string;
@@ -3799,10 +3788,6 @@ export interface components {
             } | null;
             email?: string | null;
             phone?: string | null;
-        };
-        AdminReference: {
-            id: string;
-            email: string;
         };
         ApiError: {
             /** @constant */
@@ -3909,7 +3894,7 @@ export interface components {
             decision: components["schemas"]["ApplicationDecision"];
             decisionUpdatedBy: string | null;
             decisionUpdatedAt: string | null;
-            /** @description What admins note about the application, for each other, e.g. why they rejected it, as plain text, or "" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them */
+            /** @description What the team notes about the application, for each other, e.g. why they rejected it, as plain text, or "" for none. Artists never see them. They aren't sent when applying, or when creating or changing an application: only PUT /api/admin/applications/:id/notes changes them */
             notes: string;
             notesUpdatedBy: string | null;
             notesUpdatedAt: string | null;
@@ -3919,7 +3904,7 @@ export interface components {
             sessions: components["schemas"]["ApplicationSession"][];
         };
         /**
-         * @description What admins decide about an application: its status, unless its sets or sessions give it another (see Status)
+         * @description What the team decides about an application: its status, unless its sets or sessions give it another (see Status)
          * @enum {string}
          */
         ApplicationDecision: "new" | "accepted" | "rejected";
@@ -3974,7 +3959,7 @@ export interface components {
             };
         };
         /**
-         * @description Worked out from what admins decided and from the statuses of its sets or sessions
+         * @description Worked out from what the team decided and from the statuses of its sets or sessions
          * @enum {string}
          */
         ApplicationStatus: "new" | "accepted" | "planned" | "done" | "rejected";
@@ -4044,7 +4029,7 @@ export interface components {
         CalendarConflictApproval: {
             /** @description Why the conflict is expected */
             reason: string;
-            /** @description The email of the admin who approved it */
+            /** @description The email of the team member who approved it */
             approvedBy: string;
             /**
              * Format: date-time
@@ -4068,11 +4053,11 @@ export interface components {
             kind: components["schemas"]["CalendarFeedKind"];
             /** @description Its link, as the server keeps it */
             link: string;
-            /** @description The email of the admin who added it */
+            /** @description The email of the team member who added it */
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
-            /** @description The email of the admin who last changed it, or null until it is changed */
+            /** @description The email of the team member who last changed it, or null until it is changed */
             updatedBy: string | null;
             /** @description When it was last changed, or null until it is */
             updatedAt: string | null;
@@ -4247,7 +4232,7 @@ export interface components {
         IcsSubscriptionToken: {
             /** @constant */
             ok: true;
-            /** @description The token of the links of the admin's calendars */
+            /** @description The token of the links of the team member's calendars */
             token: string;
         };
         LiveVideo: {
@@ -4311,7 +4296,7 @@ export interface components {
             raEvent: string | null;
             /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
             description: string;
-            /** @description The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none */
+            /** @description The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none */
             assignee: string | null;
             /** @description The sets to add with the session, in order, each with the fields a new set takes. If one of them can't be added, nothing is saved, and the error's `setIndex` is its place in the list, from 0. Left out, none */
             sets?: components["schemas"]["SetFields"][];
@@ -4602,8 +4587,8 @@ export interface components {
             announced: boolean;
             announcedUpdatedBy: string | null;
             announcedUpdatedAt: string | null;
-            /** @description The admin who's responsible for running the session */
-            assignee: components["schemas"]["AdminReference"] | null;
+            /** @description The team member who's responsible for running the session */
+            assignee: components["schemas"]["TeamMemberReference"] | null;
         };
         SessionLink: {
             id: string;
@@ -4678,6 +4663,21 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        TeamMember: {
+            id: string;
+            email: string;
+            /** @enum {string} */
+            status: "active" | "invited" | "expired";
+            inviteExpiresAt: string | null;
+            invitedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            you: boolean;
+        };
+        TeamMemberReference: {
+            id: string;
+            email: string;
+        };
         /** @description In Québec time, ending later the same day */
         TimeSlot: {
             start: string;
@@ -4731,7 +4731,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_admins: {
+    list_team_members: {
         parameters: {
             query?: never;
             header?: never;
@@ -4751,7 +4751,7 @@ export interface operations {
                         ok: true;
                         /** @description How many items the list has */
                         total: number;
-                        admins: components["schemas"]["Admin"][];
+                        team: components["schemas"]["TeamMember"][];
                     };
                 };
             };
@@ -7103,7 +7103,7 @@ export interface operations {
                     raEvent?: string | null;
                     /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
                     description?: string;
-                    /** @description The id of the admin who's responsible for running the session, who has accepted their invite, as the list of admins gives it. Null, or blank, for none */
+                    /** @description The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none */
                     assignee?: string | null;
                 };
             };

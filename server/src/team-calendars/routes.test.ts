@@ -7,8 +7,8 @@ import type { CalendarFeedsStore, StoredFeed } from '../calendar/feeds.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { storedSession } from '../sessions/test-rows.js'
-import { adminCalendarsRoutes } from './routes.js'
-import type { AdminCalendarsStore } from './store.js'
+import { teamCalendarsRoutes } from './routes.js'
+import type { TeamCalendarsStore } from './store.js'
 
 // Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
 // unavailabilities is given (see docs/design/server/team-calendars.md). The tokens and the sessions are tested against
@@ -19,10 +19,10 @@ const TOKEN = 'a'.repeat(64)
 const ADMIN = 'admin-1'
 
 const store = {
-  token: vi.fn<AdminCalendarsStore['token']>(async () => TOKEN),
-  replace: vi.fn<AdminCalendarsStore['replace']>(async () => TOKEN),
-  adminOf: vi.fn<AdminCalendarsStore['adminOf']>(async (token) => (token === TOKEN ? ADMIN : null)),
-  sessions: vi.fn<AdminCalendarsStore['sessions']>(async () => []),
+  token: vi.fn<TeamCalendarsStore['token']>(async () => TOKEN),
+  replace: vi.fn<TeamCalendarsStore['replace']>(async () => TOKEN),
+  ownerOf: vi.fn<TeamCalendarsStore['ownerOf']>(async (token) => (token === TOKEN ? ADMIN : null)),
+  sessions: vi.fn<TeamCalendarsStore['sessions']>(async () => []),
 }
 
 const FEEDS: StoredFeed[] = ['Séjours', 'Airbnb'].map((name, index) => ({
@@ -71,8 +71,8 @@ async function buildApp() {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(adminCalendarsRoutes, {
-    store: store as AdminCalendarsStore,
+  await app.register(teamCalendarsRoutes, {
+    store: store as TeamCalendarsStore,
     feeds: feeds as unknown as CalendarFeedsStore,
     reads: reads as unknown as CalendarReads,
     sessions,
@@ -95,7 +95,7 @@ describe('the calendars', () => {
       for (const query of ['', '?token=', `?token=${other}`, `?token=${TOKEN}&token=${TOKEN}`, `?other=${TOKEN}`]) {
         const response = await app.inject({ method: 'GET', url: `${path}${query}` })
         expect(response.statusCode, `${path}${query}`).toBe(403)
-        expect(response.json()).toEqual({ ok: false, error: "The link's token isn't an admin's" })
+        expect(response.json()).toEqual({ ok: false, error: "The link's token isn't a team member's" })
         expect(response.headers['cache-control']).toBe('no-store')
         expect(response.body).not.toContain(other)
       }

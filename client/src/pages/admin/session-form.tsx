@@ -23,19 +23,19 @@ import {
   startChanges,
   typeName,
 } from '../../session-fields'
-import type { AdminReference, ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType } from '../../session-fields'
+import type { TeamMemberReference, ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType } from '../../session-fields'
 import { raEventId } from '../../session-links'
 import { TIME_SLOTS } from '../../time-slots'
 import type { TimeSlot, TimeSlotId } from '../../time-slots'
 import { ApplicationField } from './application-field'
 import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
-import { SESSION_TYPE_LABELS, adminName, collectiveOption, formatDuration, formatQuebecDay } from './describe'
+import { SESSION_TYPE_LABELS, teamMemberName, collectiveOption, formatDuration, formatQuebecDay } from './describe'
 import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput } from './fields'
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
-import { useLoggedInAdmin } from './logged-in'
+import { useLoggedInUser } from './logged-in'
 import { PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange } from './profile-fields'
 
@@ -60,7 +60,7 @@ export type SessionFormProps = {
   // is.
   applications: Application[] | null
   // The admins its assignee is picked from, or null when they couldn't be loaded, which leaves the session's as it is.
-  admins: Schema<'Admin'>[] | null
+  team: Schema<'TeamMember'>[] | null
   // Every one of Parking Radio's events, read from RA, which the form doesn't wait for.
   raEvents: Loaded<Schema<'RaEvents'>>
   // For a new session: the sets listed to be added with it at first, which can be changed in the form, and are sent
@@ -81,7 +81,7 @@ export function SessionForm({
   flyer: current = null,
   collectives,
   applications,
-  admins,
+  team,
   raEvents,
   sets: initialSets,
   submitLabel,
@@ -132,7 +132,7 @@ export function SessionForm({
           onLeave={leave('day', 'start', 'endDay', 'end', 'duration')}
         />
 
-        <AssigneeField assignee={form.assignee} admins={admins} onChange={(assignee) => update({ assignee })} />
+        <AssigneeField assignee={form.assignee} team={team} onChange={(assignee) => update({ assignee })} />
 
         <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
 
@@ -397,20 +397,20 @@ export function TakeoverField({
 
 // The session's assignee, picked from the `admins` who have accepted their invite, or none, or only the one it has when
 // they couldn't be loaded (null) (see "Assignees" in docs/design/server/sessions.md).
-function AssigneeField({ assignee, admins, onChange }: { assignee: AdminReference | null; admins: Schema<'Admin'>[] | null; onChange: (assignee: AdminReference | null) => void }) {
-  const you = useLoggedInAdmin()?.id
-  const listed = admins ? admins.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
+function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
+  const you = useLoggedInUser()?.id
+  const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
   return (
     <Labeled label="Responsable" error={null}>
       <select
         value={assignee?.id ?? ''}
-        disabled={!admins}
+        disabled={!team}
         onChange={(event) => onChange(listed.find(({ id }) => id === event.target.value) ?? null)}
       >
         <option value="">Aucun responsable</option>
-        {listed.map((admin) => (
-          <option key={admin.id} value={admin.id}>
-            {adminName(admin, you)}
+        {listed.map((teamMember) => (
+          <option key={teamMember.id} value={teamMember.id}>
+            {teamMemberName(teamMember, you)}
           </option>
         ))}
       </select>

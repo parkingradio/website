@@ -2,7 +2,7 @@
 
 The admins are who can access the admin pages. They can be assigned sessions, which they're then responsible for running
 (see [Assignees, in Sessions](sessions.md#assignees)). Apps connected to the [MCP server](mcp.md) can only list the
-admins, e.g. to find the id of the one to assign: they can't invite or revoke them.
+team, e.g. to find the id of the one to assign: they can't invite or revoke them.
 
 ## Roles
 
@@ -101,7 +101,7 @@ Emails an invite to `email` (see [Invites](#invites)), and responds `{"ok": true
 isn't such an address), 409 (already an admin who accepted their invite) or 500 (the server isn't set up to send email).
 An email that fails to send is only logged.
 
-## `GET /api/admin/admins` (admin)
+## `GET /api/admin/team` (admin)
 
 | Response field | Type | |
 |---|---|---|
@@ -121,7 +121,7 @@ An admin has:
 | `createdAt` | string | When they were invited |
 | `you` | boolean | Whether this is the admin who asks |
 
-## `DELETE /api/admin/admins/:id` (admin)
+## `DELETE /api/admin/team/:id` (admin)
 
 Revokes the admin, and responds `{"ok": true}`: they can't log in anymore, their sessions, connections and tokens to
 publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working (see
