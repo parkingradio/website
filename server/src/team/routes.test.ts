@@ -26,8 +26,7 @@ const store: TeamStore = {
     if (changed) changed.role = role
     return changed ?? null
   }),
-  sessionVersionAndRole: async () => ({ sessionVersion: 0, role: 'admin' }),
-  emailAndSessionVersion: async () => null,
+  findMember: async () => null,
 }
 const send = vi.fn<SendEmail>(async () => {})
 

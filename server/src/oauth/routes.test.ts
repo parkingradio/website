@@ -96,6 +96,10 @@ describe('OAuth routes', () => {
         expect(new URL(response.json().redirect).searchParams.get('error')).toBe('invalid_scope')
         const posted = await postAuthorization(app, { ...params({ scope }), allow: true })
         expect(posted.statusCode).toBe(400)
+        // While refusing is refusing, whatever the user can grant.
+        const refused = await postAuthorization(app, { ...params({ scope }), allow: false })
+        expect(refused.statusCode).toBe(200)
+        expect(new URL(refused.json().redirect).searchParams.get('error')).toBe('access_denied')
       }
       expect(store.createCode).not.toHaveBeenCalled()
     })

@@ -69,7 +69,7 @@ const RaPublicationResponse = z
 type Options = {
   store: SessionsStore
   // Who the tokens' team members are, and the version of their sessions.
-  team: Pick<TeamStore, 'emailAndSessionVersion'>
+  team: Pick<TeamStore, 'findMember'>
   // Where sessions' flyers are kept.
   photos: Pick<Photos, 'read'>
   // The server's environment, which the bookmarklet warns about outside production.
@@ -116,7 +116,7 @@ async function tokenRoutes(app: FastifyInstance, { store, team, photos, environm
     if (request.method === 'OPTIONS') return
     const token = bearerToken(request)
     const publication = token ? await verifyRaPublicationToken(token) : null
-    const user = publication && (await team.emailAndSessionVersion(publication.userId))
+    const user = publication && (await team.findMember(publication.userId))
     if (!publication || !user || user.sessionVersion !== publication.sessionVersion) return reply.code(403).send(INVALID_TOKEN)
     request.raPublication = { ...publication, email: user.email }
   })

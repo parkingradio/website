@@ -5,11 +5,10 @@ import { bearerToken } from '../api/bearer.js'
 import { INTERNAL_ERROR, useApiErrors, withoutValues } from '../api/errors.js'
 import { serverName } from '../core/config.js'
 import { logWithRequest } from '../core/logger.js'
-import { mcpAddress, scopesOf } from '../oauth/authorization.js'
-import { canAccess } from '../team/roles.js'
+import { mcpAddress } from '../oauth/authorization.js'
 import type { AccessGrant, OAuthStore } from '../oauth/store.js'
 import { AREAS, instructions, isArea, loadRules } from './documentation.js'
-import { buildTools, failure } from './tools.js'
+import { TOOL_SCOPE, buildTools, failure, usableBy } from './tools.js'
 import type { ToolCall, ToolRoute } from './tools.js'
 
 // The MCP server, at /mcp (see docs/design/server/mcp.md): MCP's Streamable HTTP transport, in its 2025 versions, which
@@ -25,8 +24,6 @@ declare module 'fastify' {
 
 // The versions of MCP the server answers in, the latest first, which an app that asks for another one gets.
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26']
-// The scope every tool needs, for now.
-const TOOL_SCOPE = 'tools'
 // Larger than any tool's arguments, e.g. a profile with a long bio.
 const BODY_LIMIT = 1024 * 1024
 // Enough of what an app sends, e.g. a tool's name, or an error that repeats it, to tell what it is, in the logs.
@@ -162,7 +159,6 @@ export async function mcpRoutes(app: FastifyInstance, { store, issuer, routes, e
     // doesn't have, but its user can grant, asks the app to have the user allow it again, which can't happen until there
     // are other scopes than `tools`, which every connection has.
     const { role } = grant.user
-    const usable = scopesOf(role).includes(TOOL_SCOPE)
     const scopeChallenge: ScopeChallengeHandler = () => (grant.scopes.includes(TOOL_SCOPE) ? undefined : { scopes: [TOOL_SCOPE] })
     const refused = (error: string): ToolCall => ({ result: { content: [{ type: 'text', text: error }], isError: true }, failed: { error } })
     const allowed = (): ToolCall | undefined => (grant.scopes.includes(TOOL_SCOPE) ? undefined : refused("The connection can't use this tool"))
@@ -185,7 +181,7 @@ export async function mcpRoutes(app: FastifyInstance, { store, issuer, routes, e
       const registered = server.registerTool(tool.name, { ...config, scopeChallenge }, async (args) =>
         run(tool.name, async () => allowed() ?? tool.call((args ?? {}) as Record<string, unknown>, grant.user)),
       )
-      if (!usable || (tool.access && !canAccess(role, tool.access))) registered.remove()
+      if (!usableBy(role, tool)) registered.remove()
     }
     const readDocumentation = server.registerTool('read_documentation', { ...documentation, scopeChallenge }, async (args) =>
       run('read_documentation', async () => {
@@ -195,7 +191,7 @@ export async function mcpRoutes(app: FastifyInstance, { store, issuer, routes, e
         return allowed() ?? { result: { content: [{ type: 'text', text: `${instructionsText}\n\n${rules[area]}` }] } }
       }),
     )
-    if (!usable) readDocumentation.remove()
+    if (!usableBy(role)) readDocumentation.remove()
 
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     await server.connect(transport)

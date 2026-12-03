@@ -31,7 +31,7 @@ const TeamMember = z
 const NO_SUCH_TEAM_MEMBER: z.infer<typeof ApiError> = { ok: false, error: 'No such team member' }
 // When the team member who asks to revoke someone, or to change a role, is no longer an admin, e.g. since another admin
 // changed their role at the same time.
-const NOT_AN_ADMIN: z.infer<typeof ApiError> = { ok: false, error: FORBIDDEN.admin }
+const NOT_AN_ADMIN: z.infer<typeof ApiError> = { ok: false, error: FORBIDDEN.admin! }
 
 // Whether the team member a request is about is the one who sends it. Ids are UUIDs, which the database matches whatever
 // their case, and are lowercase in sessions.

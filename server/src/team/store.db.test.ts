@@ -93,6 +93,17 @@ describe('the team store', () => {
     expect(await team.changeRole('not-a-uuid', 'staff', admin)).toBeNull()
   })
 
+  it("changes the role of a team member who hasn't accepted their invite, which they keep once they do", async () => {
+    const team = teamStore(database.db)
+    const admin = await addMember('admin@example.com')
+    await team.invite('invited@example.com', { active: 'refuse', invitedBy: 'admin@example.com', role: 'admin' })
+    const [{ id }] = await database.db.select({ id: users.id }).from(users).where(eq(users.email, 'invited@example.com'))
+    expect(await team.changeRole(id, 'resident', admin)).toMatchObject({ email: 'invited@example.com', role: 'resident', active: false })
+    // As accepting the invite does.
+    await database.db.update(users).set({ passwordHash: 'hash' }).where(eq(users.id, id))
+    expect(await roleOf(id)).toBe('resident')
+  })
+
   it("gives a code's connection only the scopes its user can still grant, e.g. after a role change it raced", async () => {
     const admin = await addMember('admin@example.com')
     const code = await newCode(admin, ['tools'])

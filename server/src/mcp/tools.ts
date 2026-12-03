@@ -2,7 +2,9 @@ import type { FastifyInstance, FastifySchema } from 'fastify'
 import { z } from 'zod'
 import { Ok } from '../api/schemas.js'
 import type { ToolConfig } from '../api/schemas.js'
-import type { Access } from '../team/roles.js'
+import { canAccess } from '../team/roles.js'
+import type { Access, Role } from '../team/roles.js'
+import { scopesOf } from '../oauth/authorization.js'
 import { signSessionToken } from '../team/auth.js'
 import { config } from '../core/config.js'
 import { areaOf } from './documentation.js'
@@ -37,6 +39,15 @@ export type Tool = {
   // The roles its route is for, unless it's public.
   access?: Access
   call(args: JsonObject, as: ToolUser): Promise<ToolCall>
+}
+
+// The scope every tool needs, for now (see "Authorization" in docs/design/server/mcp.md).
+export const TOOL_SCOPE = 'tools'
+
+// Whether a team member with `role` can use `tool`, which the MCP server only lists then: whether their role can grant its
+// scope, and its route is public or for their role. `read_documentation` only needs its scope.
+export function usableBy(role: Role, tool?: Pick<Tool, 'access'>): boolean {
+  return scopesOf(role).includes(TOOL_SCOPE) && (!tool?.access || canAccess(role, tool.access))
 }
 
 // Collects the routes of `app` that are tools, as they're registered, which has to start before they are.

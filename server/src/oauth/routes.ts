@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { ApiError, ById, Ok, Timestamp, Total, zodRoutes } from '../api/schemas.js'
-import { checkAuthorization, redirectTo, scopesOf } from './authorization.js'
+import { SCOPES, checkAuthorization, redirectTo, scopesOf } from './authorization.js'
 import type { AuthorizationParams, CheckedAuthorization } from './authorization.js'
 import { findClient } from './clients.js'
 import type { OAuthStore, StoredConnection } from './store.js'
@@ -64,9 +64,10 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
   const api = zodRoutes(app)
 
   // Checks the request the page was opened with, and logs the `client_id` of an app that isn't one of the clients, so
-  // that a new app, or a change of Claude's, doesn't go unnoticed.
-  function check(params: AuthorizationParams, { log, user }: FastifyRequest): CheckedAuthorization {
-    const checked = checkAuthorization(params, { issuer, userScopes: scopesOf(user!.role) })
+  // that a new app, or a change of Claude's, doesn't go unnoticed. When the user refuses, the scopes they can't grant
+  // don't matter: the app is told that they refused.
+  function check(params: AuthorizationParams, { log, user }: FastifyRequest, { refused = false } = {}): CheckedAuthorization {
+    const checked = checkAuthorization(params, { issuer, userScopes: refused ? [...SCOPES] : scopesOf(user!.role) })
     if (!checked.ok && 'unknownClient' in checked && checked.unknownClient) {
       log.warn({ clientId: String(params.client_id).slice(0, LOGGED_CLIENT_ID_LENGTH) }, "An app that the server doesn't know asked to connect")
     }
@@ -116,7 +117,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
     },
     async (request, reply) => {
       const { allow, ...params } = request.body
-      const checked = check(params, request)
+      const checked = check(params, request, { refused: !allow })
       if (!checked.ok) return reply.status(400).send(failure(checked))
       const { client, redirectUri, codeChallenge, scopes, state } = checked
       if (!allow) {

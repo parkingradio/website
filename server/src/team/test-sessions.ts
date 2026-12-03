@@ -16,5 +16,5 @@ export async function sessionCookies(admin = TEST_ADMIN) {
 // Lets requireAuth check sessions without a database, as if every team member existed and had never chosen a new
 // password, with the role `roles` gives them by id, or else as admins.
 export function acceptSessions(app: FastifyInstance, roles: Record<string, Role> = {}) {
-  app.decorate('loginSessions', { sessionVersionAndRole: async (id: string) => ({ sessionVersion: 0, role: roles[id] ?? 'admin' }) })
+  app.decorate('loginSessions', { findMember: async (id: string) => ({ email: `${id}@example.com`, sessionVersion: 0, role: roles[id] ?? 'admin' }) })
 }

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { AREAS, loadRules, rules } from './documentation.js'
-import { HIDDEN, buildTools, collectToolRoutes, hiddenFields } from './tools.js'
+import { HIDDEN, buildTools, collectToolRoutes, hiddenFields, usableBy } from './tools.js'
 
 // The tools of the API's routes, against docs/design/server/mcp.md. Registering the routes only needs their
 // dependencies to handle requests, which these tests don't send.
@@ -53,6 +53,19 @@ describe('the tools of the API', () => {
         ...['list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval'],
       ].sort(),
     )
+  })
+
+  it("are for the roles their endpoints are for, which can grant their scope: staff don't get the configuration's", async () => {
+    const { tools } = await apiTools()
+    const names = tools.map(({ name }) => name)
+    const usable = (role: Parameters<typeof usableBy>[0]) => tools.filter((tool) => usableBy(role, tool)).map(({ name }) => name)
+    expect(usable('admin')).toEqual(names)
+    const configuration = ['get_application_recipients', 'get_youtube_credentials', 'list_calendar_feeds']
+    expect(usable('staff')).toEqual(names.filter((name) => !configuration.includes(name)))
+    expect(usable('staff')).toEqual(expect.arrayContaining(['get_soundcloud_app', 'get_rotation', 'get_youtube_live', 'delete_session', 'list_events']))
+    // Residents can't grant the tools' scope.
+    expect(usable('resident')).toEqual([])
+    expect([usableBy('admin'), usableBy('staff'), usableBy('resident')]).toEqual([true, true, false])
   })
 
   it('only read when their endpoint does, and are destructive otherwise', async () => {

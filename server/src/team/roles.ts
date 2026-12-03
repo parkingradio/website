@@ -19,12 +19,9 @@ export function canAccess(role: Role, access: Access): boolean {
   return ROLES.indexOf(role) >= ROLES.indexOf(LOWEST[access])
 }
 
-// The accesses that aren't for every role, so that some team members are refused.
-export type RestrictedAccess = Exclude<Access, 'team'>
-export const isRestricted = (access: Access): access is RestrictedAccess => access !== 'team'
-
-// What a request to an endpoint fails with when the team member's role isn't one it's for.
-export const FORBIDDEN: Record<RestrictedAccess, string> = {
+// What a request to an endpoint fails with when the team member's role isn't one it's for, for the accesses that aren't
+// for every role.
+export const FORBIDDEN: Partial<Record<Access, string>> = {
   staff: 'Only staff and admins can do this',
   admin: 'Only admins can do this',
 }

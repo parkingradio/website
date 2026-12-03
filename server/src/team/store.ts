@@ -50,12 +50,10 @@ export type TeamStore = {
   // grant, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Returns the
   // team member as they are then, or null if there's no such team member.
   changeRole(id: string, role: Role, by: string): Promise<StoredTeamMember | 'forbidden' | null>
-  // The version of the team member's sessions (see `sessionVersion` in db/schema.ts), and their role, as they are now, or
-  // null if there's no such team member, e.g. once they were revoked. What requireAuth checks sessions against.
-  sessionVersionAndRole(id: string): Promise<{ sessionVersion: number; role: Role } | null>
-  // The team member's email, and the version of their sessions, or null if there's no such team member. What the tokens
-  // for publishing on RA are checked against, which say who changed what they change (see ra-publication/routes.ts).
-  emailAndSessionVersion(id: string): Promise<{ email: string; sessionVersion: number } | null>
+  // The team member's email, the version of their sessions (see `sessionVersion` in db/schema.ts) and their role, as they
+  // are now, or null if there's no such team member, e.g. once they were revoked. What requireAuth checks sessions
+  // against, and the tokens for publishing on RA, which say who changed what they change (see ra-publication/routes.ts).
+  findMember(id: string): Promise<{ email: string; sessionVersion: number; role: Role } | null>
 }
 
 // 'active' once the team member has chosen their password. Until then, 'invited' while their invite lasts, and
@@ -116,6 +114,8 @@ export function teamStore(db: Queryable): TeamStore {
           .select({ id: users.id, passwordHash: users.passwordHash, role: users.role })
           .from(users)
           .where(sql`lower(${users.email}) = lower(${email})`)
+          // So that a team member accepting their invite at the same time is seen to, and refused when `active` is 'refuse'.
+          .for('update')
 
         if (existing?.passwordHash && active === 'refuse') return { kind: 'active' as const }
 
@@ -157,15 +157,7 @@ export function teamStore(db: Queryable): TeamStore {
       })
     },
 
-    async sessionVersionAndRole(id) {
-      const row = await byId(db, id)
-      return row && { sessionVersion: row.sessionVersion, role: row.role }
-    },
-
-    async emailAndSessionVersion(id) {
-      const row = await byId(db, id)
-      return row && { email: row.email, sessionVersion: row.sessionVersion }
-    },
+    findMember: (id) => byId(db, id),
   }
 }
 

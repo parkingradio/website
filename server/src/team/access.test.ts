@@ -5,7 +5,7 @@ import Fastify from 'fastify'
 import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { sessionCookies } from './test-sessions.js'
-import { FORBIDDEN, ROLES, canAccess, isRestricted } from './roles.js'
+import { ROLES } from './roles.js'
 import type { Access, Role } from './roles.js'
 
 // Which roles each team endpoint is for: the routes' `config.access` against the index of the endpoints in
@@ -16,6 +16,14 @@ import type { Access, Role } from './roles.js'
 const INDEX = path.join(import.meta.dirname, '../../../docs/design/server/README.md')
 
 type Endpoint = { method: string; url: string; access: Access }
+
+// What each role gets from the endpoints of each access, as docs/design/server/README.md has it: null when it isn't
+// refused.
+const EXPECTED: Record<Access, Record<Role, string | null>> = {
+  team: { admin: null, staff: null, resident: null },
+  staff: { admin: null, staff: null, resident: 'Only staff and admins can do this' },
+  admin: { admin: null, staff: 'Only admins can do this', resident: 'Only admins can do this' },
+}
 
 const key = ({ method, url }: Pick<Endpoint, 'method' | 'url'>) => `${method} ${url}`
 
@@ -36,7 +44,7 @@ async function teamRoutes() {
     for (const method of [route.method].flat()) if (access && method !== 'HEAD') endpoints.push({ method, url: route.url, access })
   })
   // Each team member's role is their id.
-  const team = { sessionVersionAndRole: async (id: string) => ({ sessionVersion: 0, role: id as Role }) }
+  const team = { findMember: async (id: string) => ({ email: `${id}@example.com`, sessionVersion: 0, role: id as Role }) }
   await registerRoutes(app, { team } as unknown as Dependencies)
   return { app, endpoints }
 }
@@ -62,9 +70,9 @@ describe('the team endpoints', () => {
           cookies: await sessionCookies({ id: role, email: `${role}@example.com`, sessionVersion: 0 }),
         })
         const what = `${key(endpoint)} as ${role}`
-        const { access } = endpoint
-        if (canAccess(role, access) || !isRestricted(access)) expect(response.statusCode, what).toBe(204)
-        else expect({ status: response.statusCode, body: response.json() }, what).toEqual({ status: 403, body: { ok: false, error: FORBIDDEN[access] } })
+        const error = EXPECTED[endpoint.access][role]
+        if (error === null) expect(response.statusCode, what).toBe(204)
+        else expect({ status: response.statusCode, body: response.json() }, what).toEqual({ status: 403, body: { ok: false, error } })
       }
     }
   })

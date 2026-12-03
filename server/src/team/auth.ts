@@ -4,7 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type {} from '@fastify/cookie'
 import type { ApiError } from '../api/schemas.js'
 import type { TeamStore } from './store.js'
-import { FORBIDDEN, canAccess, isRestricted } from './roles.js'
+import { FORBIDDEN, canAccess } from './roles.js'
 import type { Role } from './roles.js'
 import { config } from '../core/config.js'
 
@@ -15,7 +15,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     // What requireAuth checks sessions against, so that sessions end when their team member is revoked or chooses a new
     // password, and where it reads their role. app.ts sets it up, and so do the tests of routes that require a session.
-    loginSessions: Pick<TeamStore, 'sessionVersionAndRole'>
+    loginSessions: Pick<TeamStore, 'findMember'>
   }
 }
 
@@ -156,14 +156,14 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
   const session = token ? await verifySessionToken(token) : null
   // The session also has to be one that hasn't ended since, by its team member being revoked or choosing a new
   // password. Their role is read along with it, at each request, so that changing it takes effect right away.
-  const now = session && (await request.server.loginSessions.sessionVersionAndRole(session.user.id))
+  const now = session && (await request.server.loginSessions.findMember(session.user.id))
   if (!session || !now || now.sessionVersion !== session.user.sessionVersion) {
     return reply.code(401).send(UNAUTHORIZED)
   }
   request.user = { ...session.user, role: now.role }
   const access = request.routeOptions.config.access
-  if (access && isRestricted(access) && !canAccess(now.role, access)) {
-    return reply.code(403).send({ ok: false, error: FORBIDDEN[access] } satisfies ApiError)
+  if (access && !canAccess(now.role, access)) {
+    return reply.code(403).send({ ok: false, error: FORBIDDEN[access]! } satisfies ApiError)
   }
   // The tokens of the requests the MCP server sends for its tools are only ever a few seconds old, so they're never renewed.
   if (nowSeconds() - session.issuedAt > SESSION_RENEWAL_SECONDS) {

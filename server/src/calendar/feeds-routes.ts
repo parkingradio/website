@@ -74,11 +74,6 @@ type Options = { feeds: CalendarFeedsStore; reads: CalendarReads }
 export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }: Options) {
   const api = zodRoutes(app)
   const feed = (stored: StoredFeed) => feedBody(stored, reads.of(stored))
-  // Every feed, as `as` gives each one, e.g. with its link, as GET /api/admin/calendar/feeds gives them, or without.
-  const listFeeds = async <Item>(as: (stored: StoredFeed, read: FeedRead | undefined) => Item) => {
-    const listed = (await feeds.list()).map((stored) => as(stored, reads.of(stored)))
-    return { ok: true as const, total: listed.length, feeds: listed }
-  }
 
   // Reads the link of a feed that's added or changed, or says why it can't be read.
   async function readFeed(toRead: FeedToRead): Promise<SuccessfulRead | { status: 400 | 503; error: ApiError }> {
@@ -102,7 +97,10 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         response: { 200: FeedList },
       },
     },
-    async () => listFeeds(feedBody),
+    async () => {
+      const listed = (await feeds.list()).map(feed)
+      return { ok: true as const, total: listed.length, feeds: listed }
+    },
   )
 
   api.post(
@@ -125,7 +123,8 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         if (error instanceof ReadAborted) return reply.status(503).send(SHUTTING_DOWN)
         throw error
       }
-      return listFeeds(feedStatus)
+      const listed = (await feeds.list()).map((stored) => feedStatus(stored, reads.of(stored)))
+      return { ok: true as const, total: listed.length, feeds: listed }
     },
   )
 

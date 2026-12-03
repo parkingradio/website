@@ -129,12 +129,12 @@ describe('requireAuth', () => {
   // The version of the sessions of the team member asked about, as the database would say. Null for one who was
   // revoked.
   let version: number
-  const sessionVersionAndRole = vi.fn(async (id: string) => (id === 'user-1' ? { sessionVersion: version, role: 'staff' as const } : null))
+  const findMember = vi.fn(async (id: string) => (id === 'user-1' ? { email: 'admin@example.com', sessionVersion: version, role: 'staff' as const } : null))
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     version = 0
-    sessionVersionAndRole.mockClear()
+    findMember.mockClear()
   })
 
   afterEach(() => {
@@ -144,7 +144,7 @@ describe('requireAuth', () => {
   function buildApp() {
     const app = Fastify()
     app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersionAndRole })
+    app.decorate('loginSessions', { findMember })
     app.get('/protected', { preHandler: requireAuth }, async (request) => ({ user: request.user }))
     return app
   }
@@ -173,7 +173,7 @@ describe('requireAuth', () => {
     const response = await getProtected(buildApp())
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 0, role: 'staff' } })
-    expect(sessionVersionAndRole).toHaveBeenCalledWith('user-1')
+    expect(findMember).toHaveBeenCalledWith('user-1')
   })
 
   it('returns 401 for the session of a team member who was revoked', async () => {
@@ -241,7 +241,7 @@ describe('renewing sessions', () => {
     const app = Fastify()
     useZodSchemas(app)
     await app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersionAndRole: async (id: string) => (id === ADMIN.id ? { sessionVersion: version, role } : null) })
+    app.decorate('loginSessions', { findMember: async (id: string) => (id === ADMIN.id ? { email: ADMIN.email, sessionVersion: version, role } : null) })
     const api = zodRoutes(app)
     const admin = { access: 'team' as const, tool: null }
     api.get('/api/admin/thing', { config: admin, schema: { response: { 200: Ok } } }, async (request) => {
