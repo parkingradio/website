@@ -80,7 +80,7 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
   zodRoutes(app).post(
     '/api/admin/sessions/:id/ra-publication',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour",
         tags: ['Publishing on RA'],

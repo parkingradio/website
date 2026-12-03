@@ -81,7 +81,7 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
   api.get(
     '/api/admin/calendar',
     {
-      config: { admin: true, tool: { title: 'Voir le calendrier' } },
+      config: { access: 'team', tool: { title: 'Voir le calendrier' } },
       schema: {
         operationId: 'get_calendar',
         summary:

@@ -185,7 +185,6 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`POST /api/admin/invite`](team.md#post-apiadmininvite) | admin | Inviting someone to the team by email |
 | [`GET /api/admin/team-members`](team.md#get-apiadminteam-members) | team | Every team member, and whether they accepted their invite |
 | [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | admin | Revoking a team member, which leaves the sessions they're assigned to without an assignee |
-| [`PUT /api/admin/team-members/:id/role`](team.md#put-apiadminteam-membersidrole) | admin | Changing a team member's role, which takes effect right away |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |
 | [`GET /api/admin/oauth/authorization`](oauth.md#get-apiadminoauthauthorization) | team | What allowing an app would grant |

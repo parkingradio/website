@@ -81,7 +81,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
   api.get(
     '/api/admin/oauth/authorization',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: 'What allowing an app would grant',
         tags: ['OAuth'],
@@ -106,7 +106,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
   api.post(
     '/api/admin/oauth/authorization',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: 'Allows an app, which gets a code, or refuses',
         tags: ['OAuth'],
@@ -132,7 +132,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
   api.get(
     '/api/admin/connections',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "The logged-in team member's connected apps",
         tags: ['OAuth'],
@@ -148,7 +148,7 @@ export async function oauthRoutes(app: FastifyInstance, { store, issuer }: OAuth
   api.delete(
     '/api/admin/connections/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "Disconnects one of the logged-in team member's apps",
         tags: ['OAuth'],

@@ -71,7 +71,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
     {
       // A tool, unlike the team's other routes, since it gives no access: apps need team members' ids to assign
       // sessions.
-      config: { admin: true, tool: { title: "Voir l'équipe" } },
+      config: { access: 'team', tool: { title: "Voir l'équipe" } },
       schema: {
         operationId: 'list_team_members',
         summary: 'Every team member, with their id, and whether they accepted their invite, which they need to be assigned sessions',
@@ -89,7 +89,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
   api.delete(
     '/api/admin/team-members/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Revokes a team member, or cancels their invite',
         tags: ['The team'],
@@ -115,7 +115,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
   api.post(
     '/api/admin/invite',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Invites someone to the team by email',
         tags: ['The team'],

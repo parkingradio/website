@@ -202,7 +202,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.get(
     '/api/admin/applications',
     {
-      config: { admin: true, tool: { title: 'Lister les candidatures' } },
+      config: { access: 'team', tool: { title: 'Lister les candidatures' } },
       schema: {
         operationId: 'list_applications',
         summary:
@@ -248,7 +248,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.get(
     '/api/admin/applications/recipients',
     {
-      config: { admin: true, tool: { title: 'Voir les destinataires des candidatures' } },
+      config: { access: 'admin', tool: { title: 'Voir les destinataires des candidatures' } },
       schema: {
         operationId: 'get_application_recipients',
         summary: 'Who applications from artists are emailed to',
@@ -262,7 +262,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.put(
     '/api/admin/applications/recipients',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Chooses who applications from artists are emailed to',
         tags: ['Applications'],
@@ -280,7 +280,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.get(
     '/api/admin/applications/:id',
     {
-      config: { admin: true, tool: { title: 'Voir une candidature' } },
+      config: { access: 'team', tool: { title: 'Voir une candidature' } },
       schema: {
         operationId: 'get_application',
         summary: 'An application',
@@ -297,7 +297,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.post(
     '/api/admin/applications',
     {
-      config: { admin: true, tool: { title: 'Ajouter une candidature' } },
+      config: { access: 'team', tool: { title: 'Ajouter une candidature' } },
       schema: {
         operationId: 'create_application',
         summary: 'Creates an application for an artist or a collective',
@@ -325,7 +325,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.patch(
     '/api/admin/applications/:id',
     {
-      config: { admin: true, tool: { title: 'Modifier une candidature' } },
+      config: { access: 'team', tool: { title: 'Modifier une candidature' } },
       schema: {
         operationId: 'update_application',
         summary: "Changes an application, only the fields it's given",
@@ -344,7 +344,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.put(
     '/api/admin/applications/:id/decision',
     {
-      config: { admin: true, tool: { title: 'Retenir ou refuser une candidature' } },
+      config: { access: 'team', tool: { title: 'Retenir ou refuser une candidature' } },
       schema: {
         operationId: 'update_application_decision',
         summary: 'Accepts or rejects an application, or makes it new again: its status, unless its sets or sessions give it another (see Status)',
@@ -370,7 +370,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.put(
     '/api/admin/applications/:id/notes',
     {
-      config: { admin: true, tool: { title: "Modifier les notes d'une candidature" } },
+      config: { access: 'team', tool: { title: "Modifier les notes d'une candidature" } },
       schema: {
         operationId: 'update_application_notes',
         summary:
@@ -390,7 +390,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.delete(
     '/api/admin/applications/:id',
     {
-      config: { admin: true, tool: { title: 'Supprimer une candidature' } },
+      config: { access: 'staff', tool: { title: 'Supprimer une candidature' } },
       schema: {
         operationId: 'delete_application',
         summary: 'Deletes an application, but not its sets and sessions, which stay without it',

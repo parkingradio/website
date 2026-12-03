@@ -73,7 +73,7 @@ describe('readPhotoForm', () => {
 })
 
 describe('sendPhoto', () => {
-  it('only serves photos on admin routes, never to the public, whether as they were sent or at a size', async () => {
+  it('only serves photos on team routes, never to the public, whether as they were sent or at a size', async () => {
     const app = Fastify()
     useZodSchemas(app)
     const photos = memoryPhotos()

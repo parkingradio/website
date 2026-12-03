@@ -145,7 +145,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
 
   api.get(
     '/api/admin/me',
-    { config: { admin: true, tool: null }, schema: { summary: 'The logged-in team member', tags: ['The team'], response: { 200: LoggedIn } } },
+    { config: { access: 'team', tool: null }, schema: { summary: 'The logged-in team member', tags: ['The team'], response: { 200: LoggedIn } } },
     async (request) => ({ ok: true as const, id: request.user!.id, email: request.user!.email, role: request.user!.role }),
   )
 }

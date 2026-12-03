@@ -35,7 +35,7 @@ export async function soundCloudAppRoutes(app: FastifyInstance, { soundcloud: so
   api.get(
     '/api/admin/radio/credentials',
     {
-      config: { admin: true, tool: { title: "Voir l'app SoundCloud" } },
+      config: { access: 'staff', tool: { title: "Voir l'app SoundCloud" } },
       schema: {
         operationId: 'get_soundcloud_app',
         summary: 'The SoundCloud app the server reads SoundCloud through',
@@ -64,7 +64,7 @@ export async function soundCloudAppRoutes(app: FastifyInstance, { soundcloud: so
   api.post(
     '/api/admin/radio/credentials/check',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Whether SoundCloud accepts credentials, without saving them',
         tags: ['Radio'],
@@ -82,7 +82,7 @@ export async function soundCloudAppRoutes(app: FastifyInstance, { soundcloud: so
   api.put(
     '/api/admin/radio/credentials',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Entering the credentials of the SoundCloud app',
         tags: ['Radio'],

@@ -98,7 +98,7 @@ export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, 
   api.get(
     '/api/admin/ics-subscription-token',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "The token of the links of the team member's calendars, which they get the first time they ask for it",
         tags: ["The team's calendars"],
@@ -114,7 +114,7 @@ export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, 
   api.post(
     '/api/admin/ics-subscription-token',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "Replaces the token of the links of the team member's calendars, which makes the previous links stop working",
         tags: ["The team's calendars"],

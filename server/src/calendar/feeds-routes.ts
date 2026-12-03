@@ -94,7 +94,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.get(
     '/api/admin/calendar/feeds',
     {
-      config: { admin: true, tool: { title: 'Voir les calendriers externes' } },
+      config: { access: 'admin', tool: { title: 'Voir les calendriers externes' } },
       schema: {
         operationId: 'list_calendar_feeds',
         summary: "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
@@ -110,7 +110,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
     {
       // It only reads the feeds again, which changes nothing that the team relies on (see "Hints" in
       // docs/design/server/mcp.md).
-      config: { admin: true, tool: { title: 'Relire les calendriers externes', readOnly: true } },
+      config: { access: 'team', tool: { title: 'Relire les calendriers externes', readOnly: true } },
       schema: {
         operationId: 'refresh_calendar_feeds',
         summary: 'Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed',
@@ -133,7 +133,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.post(
     '/api/admin/calendar/feeds',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Adds a calendar feed of unavailabilities or holds, once its link gives a calendar',
         tags: ['Calendar'],
@@ -163,7 +163,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.patch(
     '/api/admin/calendar/feeds/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: "Changes a calendar feed's name, kind or link, once a new link gives a calendar",
         tags: ['Calendar'],
@@ -208,7 +208,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.delete(
     '/api/admin/calendar/feeds/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Removes a calendar feed, and forgets what was read from it',
         tags: ['Calendar'],

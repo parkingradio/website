@@ -50,7 +50,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.get(
       '/api/admin/things/:id',
       {
-        config: { admin: true, tool: { title: 'Voir une chose' } },
+        config: { access: 'team', tool: { title: 'Voir une chose' } },
         schema: {
           operationId: 'get_thing',
           summary: 'A thing',
@@ -67,12 +67,12 @@ async function buildApp(logs?: string[], environment = 'test') {
     )
     // Routes the router prefers to the tools' when a parameter is their segment.
     for (const method of ['GET', 'PUT'] as const) {
-      api.route({ method, url: '/api/admin/things/special', config: { admin: true, tool: null }, schema: {}, handler: async () => ({ ok: true, special: true }) })
+      api.route({ method, url: '/api/admin/things/special', config: { access: 'team', tool: null }, schema: {}, handler: async () => ({ ok: true, special: true }) })
     }
     api.put(
       '/api/admin/things/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier une chose' } },
+        config: { access: 'team', tool: { title: 'Modifier une chose' } },
         schema: { operationId: 'update_thing', summary: 'Changes a thing', params: ById, body: z.object({ size: z.number() }), response: { 200: z.object({ ok: z.literal(true), size: z.number() }), 409: ApiError.extend({ other: z.string() }) } },
       },
       async (request, reply) => {
@@ -83,13 +83,13 @@ async function buildApp(logs?: string[], environment = 'test') {
     // Like an artist, whose emails and phone numbers tools don't give, added as multipart/form-data, and changed as JSON.
     api.get(
       '/api/admin/artists/:id',
-      { config: { admin: true, tool: { title: 'Voir un artiste' } }, schema: { operationId: 'get_artist', summary: 'An artist', params: ById } },
+      { config: { access: 'team', tool: { title: 'Voir un artiste' } }, schema: { operationId: 'get_artist', summary: 'An artist', params: ById } },
       async () => ({ ok: true, artist: { id: 'a', ...saved } }),
     )
     api.post(
       '/api/admin/artists',
       {
-        config: { admin: true, tool: { title: 'Ajouter un artiste' } },
+        config: { access: 'team', tool: { title: 'Ajouter un artiste' } },
         schema: { operationId: 'create_artist', summary: 'Adds an artist', multipart: z.object({ artist: Profile, photo: z.file().optional() }) },
       },
       async (request, reply) => {
@@ -102,7 +102,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.patch(
       '/api/admin/artists/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier un artiste' } },
+        config: { access: 'team', tool: { title: 'Modifier un artiste' } },
         schema: {
           operationId: 'update_artist',
           summary: "Changes an artist's profile",
@@ -120,7 +120,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.patch(
       '/api/admin/sessions/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier une session' } },
+        config: { access: 'team', tool: { title: 'Modifier une session' } },
         schema: { operationId: 'update_session', summary: 'Changes a session', params: ById, body: changesTo({ name: z.string(), pinned: z.boolean() }) },
       },
       async (request) => ({ ok: true, session: request.body }),
@@ -130,7 +130,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.post(
       '/api/admin/times',
       {
-        config: { admin: true, tool: { title: 'Ajouter des heures' } },
+        config: { access: 'team', tool: { title: 'Ajouter des heures' } },
         schema: {
           operationId: 'create_times',
           summary: 'Times',
@@ -154,7 +154,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.post(
       '/api/admin/things',
       {
-        config: { admin: true, tool: { title: 'Ajouter des choses' } },
+        config: { access: 'team', tool: { title: 'Ajouter des choses' } },
         schema: { operationId: 'create_things', summary: 'Things', body: z.object({ things: z.array(Thing), names: z.array(z.string()).optional() }) },
       },
       async (request) => request.body,
@@ -162,7 +162,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     // Like the calendar's routes, whose feeds' links tools don't give, whether they succeed or fail.
     api.get(
       '/api/admin/calendar/feeds/:id',
-      { config: { admin: true, tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
+      { config: { access: 'team', tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
       async (request, reply) => {
         const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities', link: FEED_LINK }
         if (request.params.id === 'conflict') return reply.status(409).send({ ok: false, error: 'In the way', feeds: [feed] })
@@ -171,13 +171,13 @@ async function buildApp(logs?: string[], environment = 'test') {
     )
     api.get(
       '/api/admin/artists',
-      { config: { admin: true, tool: { title: 'Lister les artistes' } }, schema: { operationId: 'list_artists', summary: 'Every artist' } },
+      { config: { access: 'team', tool: { title: 'Lister les artistes' } }, schema: { operationId: 'list_artists', summary: 'Every artist' } },
       async () => ({ ok: true, total: 1, artists: [{ id: 'a', name: 'Aurore', bio: 'Long', email: 'a@example.com', phone: '555', genres: [], collectives: [] }] }),
     )
     // Like the calendar, whose sessions are summarized without their sets, and whose feeds' links tools don't give.
     api.get(
       '/api/admin/calendar',
-      { config: { admin: true, tool: { title: 'Voir le calendrier' } }, schema: { operationId: 'get_calendar', summary: 'The calendar' } },
+      { config: { access: 'team', tool: { title: 'Voir le calendrier' } }, schema: { operationId: 'get_calendar', summary: 'The calendar' } },
       async () => {
         const session = { id: 's', start: null, end: null, durationMinutes: 60, type: 'other', title: 'Atelier', takeover: null, application: null }
         const full = { ...session, status: 'planned', announced: false, name: 'Atelier', description: 'Long', sets: [{ id: 'set' }] }
