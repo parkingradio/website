@@ -76,9 +76,9 @@ export function tokenModel(store: OAuthStore): TokenModel {
     // refresh token was used again at the same time, or its user can't grant any of the code's scopes anymore, rather
     // than answering with tokens that would never work.
     async saveToken(token, client, user) {
-      const { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt } = token as LibraryTokens
-      let { scope } = token as LibraryTokens
-      const tokens = { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, scopes: scope }
+      const { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, scope: asked } = token as LibraryTokens
+      const tokens = { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, scopes: asked }
+      let scope = asked
       try {
         if (token.authorizationCode) scope = await store.createConnection(token.authorizationCode, tokens)
         else await store.refreshConnection(user.connectionId, tokens)

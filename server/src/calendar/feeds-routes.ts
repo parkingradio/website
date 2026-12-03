@@ -12,7 +12,7 @@ import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './read
 // `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of reading a link are the
 // server's own (see fetch.ts), and the MCP server's tools never give them (see mcp/tools.ts).
 
-export const Feed = z
+const Feed = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -74,9 +74,9 @@ type Options = { feeds: CalendarFeedsStore; reads: CalendarReads }
 export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }: Options) {
   const api = zodRoutes(app)
   const feed = (stored: StoredFeed) => feedBody(stored, reads.of(stored))
-  // Every feed, as GET /api/admin/calendar/feeds gives them.
-  const listFeeds = async () => {
-    const listed = (await feeds.list()).map(feed)
+  // Every feed, as `as` gives each one, e.g. with its link, as GET /api/admin/calendar/feeds gives them, or without.
+  const listFeeds = async <Item>(as: (stored: StoredFeed, read: FeedRead | undefined) => Item) => {
+    const listed = (await feeds.list()).map((stored) => as(stored, reads.of(stored)))
     return { ok: true as const, total: listed.length, feeds: listed }
   }
 
@@ -102,7 +102,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         response: { 200: FeedList },
       },
     },
-    listFeeds,
+    async () => listFeeds(feedBody),
   )
 
   api.post(
@@ -125,8 +125,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         if (error instanceof ReadAborted) return reply.status(503).send(SHUTTING_DOWN)
         throw error
       }
-      const listed = (await feeds.list()).map((stored) => feedStatus(stored, reads.of(stored)))
-      return { ok: true as const, total: listed.length, feeds: listed }
+      return listFeeds(feedStatus)
     },
   )
 

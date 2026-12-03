@@ -3,6 +3,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { checksOrigin, requireAuth } from '../team/auth.js'
+import { isRestricted } from '../team/roles.js'
 import type { Access } from '../team/roles.js'
 import { logApiErrors, useApiErrors } from './errors.js'
 
@@ -148,7 +149,7 @@ function addGenericErrors(route: RouteOptions) {
   const { params, querystring, body, headers, multipart } = route.schema
   if (params || querystring || body || headers || multipart) statuses.push(400)
   if (access) statuses.push(401)
-  if (access && (access !== 'team' || methods.some(checksOrigin))) statuses.push(403)
+  if (access && (isRestricted(access) || methods.some(checksOrigin))) statuses.push(403)
   const errors = Object.fromEntries(statuses.map((status) => [status, ApiError]))
   route.schema = { ...route.schema, response: { ...errors, ...(route.schema.response as object | undefined) } }
 }

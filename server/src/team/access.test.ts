@@ -5,7 +5,7 @@ import Fastify from 'fastify'
 import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { sessionCookies } from './test-sessions.js'
-import { FORBIDDEN, ROLES, canAccess } from './roles.js'
+import { FORBIDDEN, ROLES, canAccess, isRestricted } from './roles.js'
 import type { Access, Role } from './roles.js'
 
 // Which roles each team endpoint is for: the routes' `config.access` against the index of the endpoints in
@@ -62,8 +62,9 @@ describe('the team endpoints', () => {
           cookies: await sessionCookies({ id: role, email: `${role}@example.com`, sessionVersion: 0 }),
         })
         const what = `${key(endpoint)} as ${role}`
-        if (canAccess(role, endpoint.access)) expect(response.statusCode, what).toBe(204)
-        else expect({ status: response.statusCode, body: response.json() }, what).toEqual({ status: 403, body: { ok: false, error: FORBIDDEN[endpoint.access as Exclude<Access, 'team'>] } })
+        const { access } = endpoint
+        if (canAccess(role, access) || !isRestricted(access)) expect(response.statusCode, what).toBe(204)
+        else expect({ status: response.statusCode, body: response.json() }, what).toEqual({ status: 403, body: { ok: false, error: FORBIDDEN[access] } })
       }
     }
   })

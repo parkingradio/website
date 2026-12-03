@@ -10,11 +10,9 @@ readonly IP=198.51.100.37
 readonly STAFF_EMAIL="staff@roles.integration.test"
 readonly RESIDENT_EMAIL="resident@roles.integration.test"
 
-# member_id <email> -- the id of the team member with this email, as GET /api/admin/team-members lists them.
+# member_id <email> -- the id of the team member with this email.
 member_id() {
-    json GET "${BASE_URL}/api/admin/team-members"
-    expect_status 200
-    printf '%s' "$BODY" | grep -o "{[^{}]*\"email\":\"$1\"[^{}]*}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+    sql "select id from users where email = '$1'"
 }
 
 # change_role <id> <role> -- change a team member's role, as the team member of `cookie`.
@@ -26,11 +24,6 @@ change_role() {
 expect_refused() {
     expect_status 403
     expect_body_contains "{\"ok\":false,\"error\":\"$1\"}"
-}
-
-# refresh <refresh token> -- get new tokens with a refresh token.
-refresh() {
-    request --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$1" --data-urlencode "client_id=${CLAUDE}" "$TOKEN_ENDPOINT"
 }
 
 # new_session -- add a session, as the team member of `cookie`, and print its id.
@@ -117,8 +110,8 @@ expect_body_contains '"scope":"tools"'
 refresh "$resident_refresh"
 expect_status 400
 expect_body_contains '"error":"invalid_grant"'
-request --header "Authorization: Bearer ${resident_access}" --header 'Accept: application/json, text/event-stream' \
-    --header 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "${BASE_URL}/mcp"
+access="$resident_access"
+mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 expect_status 401
 
 echo "  residents can't allow an app, since they can't grant any scope"

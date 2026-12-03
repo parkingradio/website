@@ -4,7 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type {} from '@fastify/cookie'
 import type { ApiError } from '../api/schemas.js'
 import type { TeamStore } from './store.js'
-import { FORBIDDEN, canAccess } from './roles.js'
+import { FORBIDDEN, canAccess, isRestricted } from './roles.js'
 import type { Role } from './roles.js'
 import { config } from '../core/config.js'
 
@@ -162,7 +162,7 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
   }
   request.user = { ...session.user, role: now.role }
   const access = request.routeOptions.config.access
-  if (access && access !== 'team' && !canAccess(now.role, access)) {
+  if (access && isRestricted(access) && !canAccess(now.role, access)) {
     return reply.code(403).send({ ok: false, error: FORBIDDEN[access] } satisfies ApiError)
   }
   // The tokens of the requests the MCP server sends for its tools are only ever a few seconds old, so they're never renewed.

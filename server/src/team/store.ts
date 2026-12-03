@@ -70,9 +70,10 @@ export function teamMemberStatus({ active, inviteExpiresAt }: Pick<StoredTeamMem
 }
 
 export function teamStore(db: Queryable): TeamStore {
-  async function emailAndSessionVersion(id: string) {
+  // The team member `id`'s email, the version of their sessions and their role, or null if there's no such team member.
+  async function byId(tx: Queryable, id: string) {
     if (!isUuid(id)) return null
-    const [row] = await db.select({ email: users.email, sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, id))
+    const [row] = await tx.select({ email: users.email, sessionVersion: users.sessionVersion, role: users.role }).from(users).where(eq(users.id, id))
     return row ?? null
   }
 
@@ -101,8 +102,7 @@ export function teamStore(db: Queryable): TeamStore {
   // and revoking take, so that it stays so until it ends: two admins who demote or revoke each other at the same time
   // can't leave the team without one (see "Roles" in docs/design/server/team.md).
   async function stillAdmin(tx: Queryable, id: string) {
-    const [row] = await tx.select({ role: users.role }).from(users).where(eq(users.id, id))
-    return row?.role === 'admin'
+    return (await byId(tx, id))?.role === 'admin'
   }
 
   return {
@@ -158,12 +158,14 @@ export function teamStore(db: Queryable): TeamStore {
     },
 
     async sessionVersionAndRole(id) {
-      if (!isUuid(id)) return null
-      const [row] = await db.select({ sessionVersion: users.sessionVersion, role: users.role }).from(users).where(eq(users.id, id))
-      return row ?? null
+      const row = await byId(db, id)
+      return row && { sessionVersion: row.sessionVersion, role: row.role }
     },
 
-    emailAndSessionVersion,
+    async emailAndSessionVersion(id) {
+      const row = await byId(db, id)
+      return row && { email: row.email, sessionVersion: row.sessionVersion }
+    },
   }
 }
 

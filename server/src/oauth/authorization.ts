@@ -17,7 +17,7 @@ export function scopesOf(role: Role): Scope[] {
   return [...ROLE_SCOPES[role]]
 }
 
-export function isScope(scope: string): scope is Scope {
+function isScope(scope: string): scope is Scope {
   return (SCOPES as readonly string[]).includes(scope)
 }
 

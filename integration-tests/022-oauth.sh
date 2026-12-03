@@ -14,14 +14,6 @@ readonly CONNECTIONS="${BASE_URL}/api/admin/connections"
 readonly FILES="$(mktemp -d)"
 trap 'rm -rf "$FILES"' EXIT
 
-# refresh <refresh token> [<scope>] -- get new tokens with a refresh token.
-refresh() {
-    local scope=()
-    if [ -n "${2:-}" ]; then scope=(--data-urlencode "scope=$2"); fi
-    request --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$1" \
-        --data-urlencode "client_id=${CLAUDE}" ${scope[@]+"${scope[@]}"} "$TOKEN_ENDPOINT"
-}
-
 # connect -- connect Claude as the team member of `cookie`, setting `access` and `refresh` to its tokens, and
 # `connection` to its id.
 connect() {
