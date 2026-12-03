@@ -543,7 +543,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [error, setError] = useState<ReactNode>(null)
   // Why whether it's announced couldn't be changed.
   const [announcedError, setAnnouncedError] = useState<ReactNode>(null)
-  // Whether the admin is being made its assignee, and why that failed.
+  // Whether the team member is being made its assignee, and why that failed.
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<ReactNode>(null)
   const you = useLoggedInUser()
@@ -554,7 +554,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
   // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
-  // the session's assignee, once « m'attribuer », which is gone then, made the admin its assignee.
+  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee.
   const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | null>(null)
   const assigneeId = useId()
   // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
@@ -620,7 +620,8 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     else setAnnouncedError(failure("L'annonce n'a pas pu être changée", result, session.id))
   }
 
-  // Makes the admin the session's assignee, which only changes that (see "Changes" in docs/design/server/README.md).
+  // Makes the team member the session's assignee, which only changes that (see "Changes" in
+  // docs/design/server/README.md).
   const assignYourself = async (you: { id: string }) => {
     setAssigning(true)
     setAssignError(null)
@@ -1111,11 +1112,11 @@ type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'appli
   fromApplication?: FromApplication
 }
 
-// The session form, with every collective to pick a takeover's from, every application, and every admin to pick its
-// assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read from
-// RA, which it doesn't wait for. When the collectives or the admins can't be loaded, it says so. A new session can
-// start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when its artist
-// would like to play.
+// The session form, with every collective to pick a takeover's from, every application, and every team member to pick
+// its assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read
+// from RA, which it doesn't wait for. When the collectives or the team members can't be loaded, it says so. A new
+// session can start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when
+// its artist would like to play.
 function SessionFormWithChoices({
   takeoverId,
   fromApplication,
@@ -1138,8 +1139,8 @@ function SessionFormWithChoices({
 
   const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
   const teamList = team.kind === 'loaded' ? team.value.team : null
-  // Without its assignee once they're no longer an admin who has accepted their invite, e.g. revoked while the page was
-  // open, which the server has taken from the session already.
+  // Without its assignee once they're no longer a team member who has accepted their invite, e.g. revoked while the
+  // page was open, which the server has taken from the session already.
   const assigned = initial.assignee
   const opened = teamList && assigned && !teamList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
   // A collective's application makes the session its takeover.

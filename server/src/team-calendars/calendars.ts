@@ -8,14 +8,14 @@ import { eventVevent } from '../events/calendar.js'
 import { event } from '../events/routes.js'
 import type { StoredSession } from '../sessions/store.js'
 
-// Admins' calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
+// The team's calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
 // docs/design/server/team-calendars.md).
 
 // How often subscribers are asked to read them again: as often as the server reads the calendar feeds.
 const REFRESH_INTERVAL = 'PT15M'
 // How sessions that aren't announced are marked, after `[CANCELLED]`.
 const UNANNOUNCED = '[UNANNOUNCED]'
-// How the sessions the admin is assigned to are marked, before everything else, as Calendrier marks them.
+// How the sessions the team member is assigned to are marked, before everything else, as Calendrier marks them.
 const ASSIGNED = '★'
 // How the calendar feeds whose last read failed are marked.
 const REFRESH_ERROR = '[REFRESH ERROR]'
@@ -34,9 +34,9 @@ export type CalendarOptions = {
 // A calendar's name, e.g. "Parking Radio (test) · sessions" in the test environment.
 const calendarName = (what: string, environment: string) => `${serverName(environment)} · ${what}`
 
-// The calendar of the sessions `rows`, which all have a start, in any order, of the admin `userId`. Each one is the
-// VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and, when the admin is
-// assigned to it, marked as theirs, and showing them as busy, unless it's cancelled.
+// The calendar of the sessions `rows`, which all have a start, in any order, of the team member `userId`. Each one is
+// the VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and, when the team
+// member is assigned to it, marked as theirs, and showing them as busy, unless it's cancelled.
 export function sessionsCalendar(rows: StoredSession[], userId: string, { siteOrigin, environment, now }: CalendarOptions): string {
   const vevent = (row: StoredSession) => {
     const assigned = row.assigneeId === userId

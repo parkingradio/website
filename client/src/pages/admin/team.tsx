@@ -9,7 +9,8 @@ import { Labeled } from './fields'
 import { Button } from './button'
 import { TeamFailure } from './profile-details'
 
-// The admins section: inviting admins, and the admins there are, who can be invited again until they accept, and revoked.
+// The team's section: inviting people to the team, and the team members there are, who can be invited again until they
+// accept, and revoked.
 
 type Status = { kind: 'idle' | 'sending' | 'success' } | { kind: 'error'; message: string }
 
@@ -19,7 +20,7 @@ function describeStatus(teamMember: Schema<'TeamMember'>): string {
   return 'invitation expirée'
 }
 
-// An admin, with what can be done about them. `onChange` reloads the list once they're invited again or revoked.
+// A team member, with what can be done about them. `onChange` reloads the list once they're invited again or revoked.
 function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMember'>; onChange: () => void }) {
   // Success is only said of inviting them again, since they're no longer listed once they're revoked.
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
@@ -29,7 +30,8 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     setStatus({ kind: 'sending' })
     const result = await send()
     setStatus(result.ok ? { kind: succeeded } : { kind: 'error', message: `${failed}\u00a0: ${result.error}` })
-    // Even after a failure, which can come from the list being out of date, e.g. another admin revoked them already.
+    // Even after a failure, which can come from the list being out of date, e.g. another team member revoked them
+    // already.
     onChange()
   }
 

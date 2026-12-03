@@ -11,13 +11,14 @@ declare module 'fastify' {
     user?: SessionUser
   }
   interface FastifyInstance {
-    // What requireAuth checks sessions against, so that sessions end when their admin is revoked or chooses a new
+    // What requireAuth checks sessions against, so that sessions end when their team member is revoked or chooses a new
     // password. app.ts sets it up, and so do the tests of routes that require a session.
     loginSessions: Pick<TeamStore, 'sessionVersion'>
   }
 }
 
-// An admin, as their sessions have them, with the version their sessions have (see `sessionVersion` in db/schema.ts).
+// A team member, as their sessions have them, with the version their sessions have (see `sessionVersion` in
+// db/schema.ts).
 export type SessionUser = { id: string; email: string; sessionVersion: number }
 
 const DAY_SECONDS = 24 * 60 * 60
@@ -40,17 +41,17 @@ function jwtSecretKey(): Uint8Array {
   return new TextEncoder().encode(config.jwtSecret)
 }
 
-// A session token, as it's verified: its admin, and when it was signed and when its admin logged in, in seconds since the
-// epoch.
+// A session token, as it's verified: its team member, and when it was signed and when its team member logged in, in
+// seconds since the epoch.
 export type VerifiedSession = { user: SessionUser; issuedAt: number; loggedInAt: number }
 
 export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000)
 }
 
-// A session for `user`, with the version their sessions have when it starts (see `sessionVersion` in db/schema.ts), whose
-// admin logged in at `loggedInAt`, now unless told otherwise, and which lasts `seconds`, e.g. a short one for a request
-// the server sends itself as them (see mcp/tools.ts).
+// A session for `user`, with the version their sessions have when it starts (see `sessionVersion` in db/schema.ts), who
+// logged in at `loggedInAt`, now unless told otherwise, and which lasts `seconds`, e.g. a short one for a request the
+// server sends itself as them (see mcp/tools.ts).
 export async function signSessionToken(
   user: SessionUser,
   { seconds = SESSION_IDLE_SECONDS, loggedInAt }: { seconds?: number; loggedInAt?: number } = {},
@@ -69,10 +70,10 @@ function sign(user: SessionUser, { now, seconds, loggedInAt }: { now: number; se
     .sign(jwtSecretKey())
 }
 
-// The session a token is, with the version its admin's sessions had when it started. Null if the token isn't one we
-// signed, or has expired. Sessions that started before there were versions have none, and are of the first one, 0.
-// Those signed before tokens had `auth_time` don't say when their admin logged in, which is when they were signed, since
-// only logging in signed them.
+// The session a token is, with the version its team member's sessions had when it started. Null if the token isn't one
+// we signed, or has expired. Sessions that started before there were versions have none, and are of the first one, 0.
+// Those signed before tokens had `auth_time` don't say when their team member logged in, which is when they were
+// signed, since only logging in signed them.
 export async function verifySessionToken(token: string): Promise<VerifiedSession | null> {
   try {
     const { payload } = await jwtVerify(token, jwtSecretKey(), { requiredClaims: ['iat', 'exp'] })
@@ -129,13 +130,13 @@ function isCrossOrigin(request: FastifyRequest): boolean {
   }
 }
 
-// What admin requests without a session get (see "Admin endpoints" in docs/design/server/README.md).
+// What admin requests without a session get (see "Team endpoints" in docs/design/server/README.md).
 export const UNAUTHORIZED: ApiError = { ok: false, error: 'Unauthorized' }
 
-// Refuses requests without an admin's session, and those from another origin's page, and renews the sessions of those it
-// lets through once they're more than SESSION_RENEWAL_SECONDS old (see "Sessions" in docs/design/server/team.md).
-// Routes with zod schemas get it with `config: { admin: true }` (see api/schemas.ts). It returns the reply when it refuses
-// a request, so that Fastify waits for it to be sent.
+// Refuses requests without a team member's session, and those from another origin's page, and renews the sessions of
+// those it lets through once they're more than SESSION_RENEWAL_SECONDS old (see "Sessions" in
+// docs/design/server/team.md). Routes with zod schemas get it with `config: { admin: true }` (see api/schemas.ts). It
+// returns the reply when it refuses a request, so that Fastify waits for it to be sent.
 //
 // A request still being answered when its session's cookie is cleared, e.g. by logging out or accepting an invite, can
 // renew the session after the response that cleared it, if it's the session's first in a day, and so put it back.
@@ -146,7 +147,8 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
   if (!request.server.hasDecorator('loginSessions')) throw new Error("requireAuth needs the app's `loginSessions` (see app.ts)")
   const token = request.cookies[config.sessionCookie]
   const session = token ? await verifySessionToken(token) : null
-  // The session also has to be one that hasn't ended since, by its admin being revoked or choosing a new password.
+  // The session also has to be one that hasn't ended since, by its team member being revoked or choosing a new
+  // password.
   if (!session || (await request.server.loginSessions.sessionVersion(session.user.id)) !== session.user.sessionVersion) {
     return reply.code(401).send(UNAUTHORIZED)
   }

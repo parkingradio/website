@@ -5,13 +5,13 @@ import { storedSession as session, storedSet as set } from '../sessions/test-row
 import { availabilityCalendar, unavailabilitiesCalendar, sessionsCalendar } from './calendars.js'
 import type { CalendarOptions, FeedWithRead } from './calendars.js'
 
-// Admins' calendars, as iCalendar (see docs/design/server/team-calendars.md). An iCalendar parser, ical.js, reads
+// The team's calendars, as iCalendar (see docs/design/server/team-calendars.md). An iCalendar parser, ical.js, reads
 // them back, as calendar apps would.
 
 const SITE = 'https://parking.radio'
 const NOW = new Date('2026-11-19T15:30:00Z')
 const OPTIONS: CalendarOptions = { siteOrigin: SITE, environment: 'production', now: NOW }
-// The admin whose calendar of sessions it is.
+// The team member whose calendar of sessions it is.
 const ADMIN = 'admin-1'
 
 // The events of a calendar, as a parser reads them.
@@ -57,7 +57,7 @@ describe('sessionsCalendar', () => {
     )
   })
 
-  it("shows the admin as busy during the sessions they're assigned to, unless they're cancelled, and free during the others", () => {
+  it("shows the team member as busy during the sessions they're assigned to, unless they're cancelled, and free during the others", () => {
     const transp = (fields: Partial<StoredSession>) => onlyEvent(fields).value('transp')
     const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
     expect(transp(assigned)).toBe('OPAQUE')
@@ -69,7 +69,7 @@ describe('sessionsCalendar', () => {
     expect(onlyEvent(assigned).value('description')).not.toMatch(/admin-1/)
   })
 
-  it("marks the sessions the admin is assigned to with a ★, before everything else, even when they're cancelled", () => {
+  it("marks the sessions the team member is assigned to with a ★, before everything else, even when they're cancelled", () => {
     const summary = (fields: Partial<StoredSession>) => onlyEvent(fields).value('summary')
     const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
     expect(summary(assigned)).toBe('★ GUEST MIXES')

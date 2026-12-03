@@ -27,9 +27,9 @@ The server checks them with Discord before it saves them, so that a typo, or a b
   Manage Webhooks, to post messages in it under other names than its own. Discord works them out from the bot's roles
   and the channel's permissions, and a bot with the Administrator permission has them all.
 
-The bot's username and the channel's name, as Discord gives them then, are kept with them, so that admins can tell which bot
-and channel they are, e.g. a test deployment's rather than production's. They aren't updated when they change on
-Discord.
+The bot's username and the channel's name, as Discord gives them then, are kept with them, so that the team can tell
+which bot and channel they are, e.g. a test deployment's rather than production's. They aren't updated when they change
+on Discord.
 
 ## `GET /api/admin/chat/discord` (admin)
 
@@ -39,7 +39,7 @@ The Discord bot the server reaches the chat through, and its channel (see
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The `channelId`, the bot's username and the channel's name (`botName`, and `channelName`, without `#`), who last changed the credentials (`updatedBy`, an admin's email) and when (`updatedAt`). Null until they're entered |
+| `credentials` | object or null | The `channelId`, the bot's username and the channel's name (`botName`, and `channelName`, without `#`), who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`). Null until they're entered |
 
 ## `PUT /api/admin/chat/discord` (admin)
 

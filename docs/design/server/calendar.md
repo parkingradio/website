@@ -18,8 +18,8 @@ they're read from are added, changed and removed on the admin pages, not with th
 The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
 [available time](#availability), and what needs settling: the sessions outside protected time, the sessions without an
 assignee, and the sessions without a date (see [The calendar](#the-calendar)). It gives the calendar's
-[conflicts](#conflicts) on their own: they need settling too, unless an admin approved them because they're expected
-(see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
+[conflicts](#conflicts) on their own: they need settling too, unless a team member approved them because they're
+expected (see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
 
 ## Feeds
 
@@ -29,8 +29,8 @@ can be several with the same name. Each one also has a kind, which says what its
 `"holds"` (see [Events](#events)).
 
 The titles of an `unavailabilities` feed's events reach the admin pages, the apps connected to the site, and the
-calendar apps that admins subscribe to the unavailabilities in, through their calendar of unavailabilities (see
-[Admins' calendars](team-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
+calendar apps that team members subscribe to the unavailabilities in, through their calendar of unavailabilities (see
+[The team's calendars](team-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
@@ -46,9 +46,9 @@ A feed has these fields:
 | `name` | string | |
 | `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
 | `link` | string | Its link, as an `https` link when it was given as a `webcal` one |
-| `createdBy` | string | The email of the admin who added it |
+| `createdBy` | string | The email of the team member who added it |
 | `createdAt` | string | When it was added |
-| `updatedBy`, `updatedAt` | string or null | Who last changed it (an admin's email), and when, or null until it's changed |
+| `updatedBy`, `updatedAt` | string or null | Who last changed it (a team member's email), and when, or null until it's changed |
 | `readAt` | string or null | When it was last read successfully, or null until then (see [Reading the feeds](#reading-the-feeds)) |
 | `error` | string or null | Why its last read failed, or null when it succeeded, or until it's read |
 
@@ -124,11 +124,11 @@ and haven't ended when the calendar is asked for.
 Unavailabilities and holds are what the feeds' last reads gave (see [Reading the feeds](#reading-the-feeds)): a feed
 whose last read failed still gives what it read before, and one that hasn't been read yet, e.g. right after the server
 restarts, gives nothing. What the calendar works out from such a feed, its unavailabilities, conflicts, available time
-and sessions outside protected time, can then be wrong or out of date, so apps should tell the admin. They can have
-every feed read again first when they need the calendar to be up to date, e.g. right after the admin changed an event,
-but not before every calendar they ask for, since that waits for every read. Reads also only keep events from a year
-back to two years after them (see [Events](#events)), so the calendar, and the conflicts, of days outside that can lack
-them.
+and sessions outside protected time, can then be wrong or out of date, so apps should tell the team member. They can
+have every feed read again first when they need the calendar to be up to date, e.g. right after the team member changed
+an event, but not before every calendar they ask for, since that waits for every read. Reads also only keep events from
+a year back to two years after them (see [Events](#events)), so the calendar, and the conflicts, of days outside that
+can lack them.
 
 An unavailability has `feedId`, the id of its feed, one of the calendar's feeds, whose name is how the unavailability
 is known, its `start` and `end`, whether it takes whole days (`wholeDay`), and its `title` (see [Events](#events)).
@@ -161,12 +161,12 @@ has:
 - `session`: its session's `id`, `title`, `start`, `end` and `status`,
 - `unavailability`: its unavailability, with its fields (see [The calendar](#the-calendar)),
 - `approval`: null, or its approval (see [Approving conflicts](#approving-conflicts)), with its `reason`, `approvedBy`,
-  the email of the admin who approved it, and `approvedAt`, when.
+  the email of the team member who approved it, and `approvedAt`, when.
 
 ### Approving conflicts
 
 Some conflicts are expected, and nothing can be done about them, e.g. a session whose DJ is the guest staying at the
-studio during it. An admin approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
+studio during it. A team member approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
 studio »: it then no longer needs settling. Approving it again replaces its reason, and who approved it and when.
 Un-approving it makes it need settling again.
 
@@ -188,7 +188,8 @@ removing the feed, forgets it.
 
 Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved
 ones as needing settling, though they can say which ones are approved, and why, when they're asked. They only approve a
-conflict when the admin says that it's expected, with the reason the admin gives, never just to make it go away.
+conflict when the team member says that it's expected, with the reason the team member gives, never just to make it go
+away.
 
 ## Protected time
 
@@ -219,14 +220,14 @@ Available time is where sessions can go: a session placed within a stretch is wi
 nothing. It doesn't include the time a session takes itself: a session that's moved can go within its own time and the
 available time around it. The calendar gives the stretches that take some of the days asked for, each with its `start`
 and `end`, whole, e.g. one that goes on after the last day: to see where a session can go, apps ask for the calendar of
-the days it would take. Admins also subscribe to it in their calendar apps, from a year back (see
-[`GET /availability.ics`, in Admins' calendars](team-calendars.md#get-availabilityics)).
+the days it would take. Team members also subscribe to it in their calendar apps, from a year back (see
+[`GET /availability.ics`, in The team's calendars](team-calendars.md#get-availabilityics)).
 
 ## Sessions without an assignee
 
 The [sessions to come](#the-calendar) without an assignee (see [Assignees, in Sessions](sessions.md#assignees)) need
-one, an admin to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`,
-by start.
+one, a team member to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`, by
+start.
 
 ## Sessions without a date
 
@@ -286,7 +287,7 @@ out, or when there are more than 400 days from `from` to `to`, both included.
 ## `PUT /api/admin/calendar/conflicts/:id/approval` (admin)
 
 Approves the conflict `id`, one the server has, whatever its days (see [Conflicts](#conflicts)), or replaces its
-approval, as the admin, now (see [Approving conflicts](#approving-conflicts)).
+approval, as the team member, now (see [Approving conflicts](#approving-conflicts)).
 
 | Request field | Type | |
 |---|---|---|

@@ -169,7 +169,8 @@ export function LinksField({
 }) {
   const [left, setLeft] = useState<Set<LinkSiteId>>(new Set())
   const parsed = LINK_SITES.map((site) => ({ site, raw: links[site.id] ?? '', ...parseLink(site, links[site.id] ?? '') }))
-  // Each link says what's wrong with it, which is what the field's error is about, since admins can leave out the links.
+  // Each link says what's wrong with it, which is what the field's error is about, since team members can leave out the
+  // links.
   return (
     <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
       <legend>Liens</legend>

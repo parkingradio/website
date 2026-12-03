@@ -4,7 +4,7 @@ import type { SoundCloudCredentials } from './soundcloud.js'
 
 // The credentials of the SoundCloud app the server reads SoundCloud through, as entered on the admin pages.
 export type StoredSoundCloudCredentials = SoundCloudCredentials & {
-  // The email of the admin who last changed them, and when.
+  // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
 }

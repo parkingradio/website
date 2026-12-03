@@ -44,15 +44,15 @@ export type ApplicationsStore = {
   // of their dates from `from` to `to`, both included.
   list(filter?: { artist?: string; collective?: string; from?: string; to?: string }): Promise<StoredApplication[]>
   get(id: string): Promise<StoredApplication | null>
-  // `createdBy` is the email of the admin who creates the application, or null if the artist sends it themselves.
+  // `createdBy` is the email of the team member who creates the application, or null if the artist sends it themselves.
   // `receivedAt` is when the artist sent it, now if it's left out. Throws a NoSuchArtist or a NoSuchCollective.
   create(application: ApplicationFields & ApplicationOwner & { createdBy: string | null; receivedAt?: Date }): Promise<StoredApplication>
   // Changes the application's fields that `changes` has, and returns the updated application.
   update(id: string, changes: ApplicationChange & { updatedBy: string; updatedAt: Date }): Promise<StoredApplication | null>
-  // Changes what admins decided about the application, and returns the updated application. Throws a RejectedWhileBooked
-  // when it's rejected while it has a set or a session that's planned or done.
+  // Changes what the team decided about the application, and returns the updated application. Throws a
+  // RejectedWhileBooked when it's rejected while it has a set or a session that's planned or done.
   decide(id: string, change: { decision: ApplicationDecision; decisionUpdatedBy: string; decisionUpdatedAt: Date }): Promise<StoredApplication | null>
-  // Replaces what admins note about the application, and returns the updated application.
+  // Replaces what the team notes about the application, and returns the updated application.
   writeNotes(id: string, change: { notes: string; notesUpdatedBy: string; notesUpdatedAt: Date }): Promise<StoredApplication | null>
   // Returns false if the application didn't exist. Its sets and sessions stay, without it.
   delete(id: string): Promise<boolean>

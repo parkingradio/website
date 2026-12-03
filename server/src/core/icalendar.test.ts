@@ -68,7 +68,7 @@ describe('contentLine', () => {
     expect(contentLine(`${'A'.repeat(74)}éB`)).toBe(`${'A'.repeat(74)}\r\n éB`)
     // 73 octets, then a character of 4 octets.
     expect(contentLine(`${'A'.repeat(73)}🎛B`)).toBe(`${'A'.repeat(73)}\r\n 🎛B`)
-    // 73 octets, then a character of 3 octets, e.g. the ★ that marks an admin's own sessions.
+    // 73 octets, then a character of 3 octets, e.g. the ★ that marks a team member's own sessions.
     expect(contentLine(`${'A'.repeat(73)}★B`)).toBe(`${'A'.repeat(73)}\r\n ★B`)
     // 71 octets, then a character of 4 octets, which ends at 75.
     expect(contentLine(`${'A'.repeat(71)}🎛B`)).toBe(`${'A'.repeat(71)}🎛\r\n B`)

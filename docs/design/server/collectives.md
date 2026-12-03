@@ -10,9 +10,10 @@ Each collective has a profile, a photo maybe, and its members, and is a row of t
 
 The rules a profile has to follow are the schema `AdminCollectiveProfile` of `server/src/collectives/profile.ts`, and
 the server checks every profile it's sent against it. Most rules are an artist's (see [Profiles](artists.md#profiles)),
-and so are their messages, in French, except those about members' ids, which are in English, since only admins send ids.
+and so are their messages, in French, except those about members' ids, which are in English, since only the team sends
+ids.
 
-Admins can leave out the same fields as for an artist, i.e. the country, city, description, links, email and phone,
+The team can leave out the same fields as for an artist, i.e. the country, city, description, links, email and phone,
 e.g. for collectives the team only knows by name, from their past takeovers. They're stored the same way, whether
 they're left out when a collective is added, or removed when some of its fields are changed: an empty string or object,
 and null for the email, so that any number of collectives can be without one. A collective
@@ -44,8 +45,8 @@ A collective, as the endpoints below return it, is its profile, where `members` 
 |---|---|---|
 | `id` | string | |
 | `createdAt` | string | When the collective was added |
-| `createdBy` | string or null | The email of the admin who added the collective, or null when it added itself, by applying (see [Applying](applications.md#applying)) |
-| `updatedBy` | string or null | The email of the admin who last changed the collective. Changing its members' profiles, or deleting them, doesn't count |
+| `createdBy` | string or null | The email of the team member who added the collective, or null when it added itself, by applying (see [Applying](applications.md#applying)) |
+| `updatedBy` | string or null | The email of the team member who last changed the collective. Changing its members' profiles, or deleting them, doesn't count |
 | `updatedAt` | string or null | When |
 | `hasPhoto` | boolean | Whether the collective has a photo |
 
@@ -58,7 +59,7 @@ Requests send the members as a list of objects, in order, each one either:
 
 - `{"id": <id>}`: an artist who exists. An id that's there twice is dropped, keeping the first.
 - `{"name": <name>}`: a new artist, with that name, which follows an artist's rules, and everything else left out. The
-  server creates them along with the collective, as the admin who sends the request (see `createdBy` in
+  server creates them along with the collective, as the team member who sends the request (see `createdBy` in
   [Profiles](artists.md#profiles)). Each one is a new artist, even when another artist has that name.
 
 Other fields are ignored, so that the members a collective returns can be sent back as they are: when there's both an
@@ -87,7 +88,7 @@ makes its collective public, and un-announcing it, or making it another type of 
 it has another takeover that's an event. Every other collective is private: there's no public list of collectives, and
 the public endpoints fail with 404 for a private collective, as for one that doesn't exist.
 
-A collective's public profile has its `id`, `name`, `country`, `city`, `description` and `links`, as the admin endpoints
+A collective's public profile has its `id`, `name`, `country`, `city`, `description` and `links`, as the team endpoints
 give them, `members`, its members, in order, each with their `id` and `name`, and `photo`, where the public gets the
 sizes of its photo, by width, like an artist's (see [Public profiles, in Artists](artists.md#public-profiles)), e.g.
 `/api/collectives/photos/<sha256>/w320.v2.webp`, or null when it has none. Never its contact's email or phone, or who

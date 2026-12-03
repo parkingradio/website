@@ -51,7 +51,7 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
   )
 }
 
-// A thing's kind, "session", "★ session" for the admin's own (`mine`), which screen readers read "ma session", or
+// A thing's kind, "session", "★ session" for the team member's own (`mine`), which screen readers read "ma session", or
 // "indisponible", in its color and with its shape, framed in red when it's in a conflict.
 export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
   const classes = ['calendar-kind', `calendar-${kind}`, conflict && 'calendar-conflict']
@@ -69,8 +69,8 @@ export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine:
   )
 }
 
-// Who's responsible for a session, on a line of its own: "vous" for the admin's own, whose id is `you`, or else its
-// assignee's email, which never breaks across lines, or none.
+// Who's responsible for a session, on a line of its own: "vous" for the team member's own, whose id is `you`, or else
+// its assignee's email, which never breaks across lines, or none.
 export function SessionAssignee({ assignee, you }: { assignee: TeamMemberReference | null; you: string | undefined }) {
   if (assignee === null) return <span className="calendar-note-line">sans responsable</span>
   return (

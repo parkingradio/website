@@ -7,7 +7,7 @@ export type YouTubeCredentials = {
   apiKey: string
   // The channel's uploads, read with the channel when the credentials were checked.
   uploadsPlaylistId: string
-  // The email of the admin who last changed them, and when.
+  // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
 }

@@ -311,14 +311,14 @@ function parseProfileName(site: LinkSite, profile: RegExp, value: string): { val
   return profile.test(value) && !isReserved(site, value) ? { value } : { error: `ce nom de profil ${site.name} n'est pas valide` }
 }
 
-// For a field admins can leave out (with `lenient`), from which nothing was read, whether it can be taken for one that's
-// left out: it's absent, or of its type (`ofItsType`). One of another type, e.g. a phone sent as a number, would
+// For a field team members can leave out (with `lenient`), from which nothing was read, whether it can be taken for one
+// that's left out: it's absent, or of its type (`ofItsType`). One of another type, e.g. a phone sent as a number, would
 // otherwise be lost.
 function leftOut(value: unknown, ofItsType: boolean, lenient: boolean): boolean {
   return lenient && (value === undefined || value === null || ofItsType)
 }
 
-// The error for a text field that's missing, or null if admins can leave it out (with `lenient`) and it is.
+// The error for a text field that's missing, or null if team members can leave it out (with `lenient`) and it is.
 export function missingError(value: unknown, error: string, { lenient = false } = {}): string | null {
   return leftOut(value, typeof value === 'string', lenient) ? null : error
 }
@@ -392,7 +392,7 @@ export function checkPhone(value: unknown, { lenient = false } = {}): Checked<st
 // the form to show each error by its field. For links, that's the first link that's wrong, in the order of the sites, or that there's none.
 //
 // With `lenient`, for the admin pages, the country, city, genres, bio, links, email and phone can be left out, as the
-// server lets admins do. What's there still has to be valid. A country that's left out is "", and so
+// server lets team members do. What's there still has to be valid. A country that's left out is "", and so
 // is a city, bio or phone, genres and links are empty, and an email is null.
 export function checkProfile(
   sent: unknown,

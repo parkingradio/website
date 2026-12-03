@@ -37,7 +37,7 @@ BUILT_IMAGE="parking-radio-integration:${RUN_ID}"
 export ASSETS_DOMAIN="assets.integration.test"
 export ADMIN_EMAIL="admin@integration.test"
 export ADMIN_PASSWORD="integration-password"
-# Another admin, with the same password, e.g. whom the browser tests' seed assigns sessions to.
+# Another team member, with the same password, e.g. whom the browser tests' seed assigns sessions to.
 export COLLEAGUE_EMAIL="colleague@integration.test"
 
 # Set by start_database: the image the servers run, or without Docker, the directory that has
@@ -173,7 +173,7 @@ native_node() {
 
 # start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
 # unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
-# the image's, production, and create the admin the tests log in as, and COLLEAGUE_EMAIL. Sets
+# the image's, production, and create the team member the tests log in as, and COLLEAGUE_EMAIL. Sets
 # SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server
 # from cleanup.
 start_server() {
@@ -196,7 +196,7 @@ start_server() {
         # the development one, so that a newly required setting doesn't have to be added here too.
         #
         # It's published on a port picked by Docker, so that it can't clash with a dev server or another
-        # run, and only on the loopback interface, since the admin's password is no secret.
+        # run, and only on the loopback interface, since the team member's password is no secret.
         #
         # Without a private bucket, it keeps artists' photos in a directory it can write to.
         docker run --detach --name "$container" --label "$LABEL" --network "$NETWORK" \
@@ -216,12 +216,12 @@ start_server() {
         exit 1
     fi
 
-    # The admin the tests log in as, and another one, created the way a deployment's first admin is: with the
-    # create-admin command (see tools/create-admin), whose invite is then accepted.
+    # The team member the tests log in as, and another one, created the way a deployment's first team member is: with
+    # the create-admin command (see tools/create-admin), whose invite is then accepted.
     #
     # With the checks' helpers, in a subshell, so that what lib.sh sets up (e.g. its ERR trap and its read-only
     # variables) stays there, and with this server as theirs.
-    echo "Creating the admins..."
+    echo "Creating the team members..."
     if ! (
         CONTAINER="$container"
         BASE_URL="$url"
@@ -234,7 +234,7 @@ start_server() {
             expect_status 200
         done
     ); then
-        echo "Couldn't create the admins" >&2
+        echo "Couldn't create the team members" >&2
         server_log "$database" >&2
         exit 1
     fi

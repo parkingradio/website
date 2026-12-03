@@ -1,12 +1,12 @@
 # Radio
 
-The radio plays the **rotation of sets**, which admins choose and order among the sets of announced sessions, and whose
-tracks it streams from SoundCloud (see [The SoundCloud app](#the-soundcloud-app)), except while Parking Radio's YouTube
-channel is live: the live takes over the radio while it lasts (see [The live](#the-live)).
+The radio plays the **rotation of sets**, which the team chooses and orders among the sets of announced sessions, and
+whose tracks it streams from SoundCloud (see [The SoundCloud app](#the-soundcloud-app)), except while Parking Radio's
+YouTube channel is live: the live takes over the radio while it lasts (see [The live](#the-live)).
 
 ## The rotation of sets
 
-The rotation of sets is a list of [sets](sessions.md#sets), in the order admins give them, each one at most once. The
+The rotation of sets is a list of [sets](sessions.md#sets), in the order the team gives them, each one at most once. The
 radio goes through it in order, and around, playing each set's track on SoundCloud, so that what's on air is always a
 set, with who played it, its session, and its video on YouTube.
 
@@ -81,9 +81,9 @@ has. It reads:
   [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid-admin)), its track, if it's
   due to be read as above, so that its length, and whether it would be skipped, are known before it's added.
 
-When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and admins see
-why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that haven't
-been read stay `unread`.
+When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
+sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
+haven't been read stay `unread`.
 
 Private tracks play like the others: they're read and streamed through their private link, which ends with its secret,
 and which is never handed out (see [What's public, in Events](events.md#whats-public)).
@@ -132,7 +132,7 @@ event gives them.
 
 Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
 
-What's on air can change at any time, e.g. when admins change the rotation (see [On air](#on-air)), and the set that
+What's on air can change at any time, e.g. when the team changes the rotation (see [On air](#on-air)), and the set that
 was on air can then stop being streamed, or when a live starts or ends, so a client playing the radio has to ask again
 regularly, not only when `current` ends, and play the live while there's one, and otherwise what `current` says. What it
 gives can be a few seconds behind changes to the rotation, and a live starts and ends within about 30 seconds of
@@ -154,7 +154,7 @@ Where to stream a set of the rotation from, for every set that isn't skipped (se
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the rotation (an admin's email), and when, or null until it's first changed |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the rotation (a team member's email), and when, or null until it's first changed |
 | `current` | object or null | The set on air, its `setId` and when it went on air, `startedAt`, as [`GET /api/on-air`](#get-apion-airupcomingn) gives them, or null when the radio is off air |
 | `sets` | list of objects | The rotation's sets (below), in order, from the play head (see [On air](#on-air)) |
 
@@ -163,9 +163,9 @@ Each of the rotation's sets has:
 | Field | Type | |
 |---|---|---|
 | `id` | string | The set's id |
-| `performers` | list of objects | Its performers, as the admin endpoints give them (see [Sets](sessions.md#sets)) |
-| `genres` | list of strings | Its genres, as the admin endpoints give them (see [Sets](sessions.md#sets)) |
-| `soundcloudTrack`, `youtubeVideo` | object or null | As the admin endpoints give them (see [Links](sessions.md#links)) |
+| `performers` | list of objects | Its performers, as the team endpoints give them (see [Sets](sessions.md#sets)) |
+| `genres` | list of strings | Its genres, as the team endpoints give them (see [Sets](sessions.md#sets)) |
+| `soundcloudTrack`, `youtubeVideo` | object or null | As the team endpoints give them (see [Links](sessions.md#links)) |
 | `session` | object | Its session's `id`, `title` and `start`, which is null when the session no longer has one, which keeps the set from being added, but not from staying in the rotation, skipped as not announced |
 | `durationMs` | number or null | Its track's length, in milliseconds, as it was last read, or null when it hasn't been read |
 | `readError` | string or null | Why the last read of its track failed, or null when it didn't. The radio goes on with what was read before |
@@ -225,7 +225,7 @@ The SoundCloud app the server reads SoundCloud through (see [The SoundCloud app]
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The app's `clientId`, and who last changed the credentials (`updatedBy`, an admin's email) and when (`updatedAt`). Null until they're entered: until then, the radio is off air |
+| `credentials` | object or null | The app's `clientId`, and who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`). Null until they're entered: until then, the radio is off air |
 
 ## `PUT /api/admin/radio/credentials` (admin)
 

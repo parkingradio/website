@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { applicationStatus } from './fields.js'
 
-// An application's status, worked out from what admins decided and from its sets' or sessions' statuses (see "Status" in
-// docs/design/server/applications.md).
+// An application's status, worked out from what the team decided and from its sets' or sessions' statuses (see "Status"
+// in docs/design/server/applications.md).
 
 describe('applicationStatus', () => {
   it('is rejected when the application is, whatever its sets and sessions', () => {

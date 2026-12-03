@@ -333,10 +333,10 @@ test('a collective that applied through the form has its artists, with their pro
   const members = page.locator('dt', { hasText: 'Artistes du collectif' }).locator('+ dd').getByRole('link')
   await expect(members).toHaveText(['Mathis', 'Rosalie', 'Kofi', 'Yasmine'])
   await expect(page.locator('dt', { hasText: 'Genres de ses artistes' }).locator('+ dd')).toHaveText('hard techno, EBM / industriel')
-  // The one it sent, and the one an admin added.
+  // The one it sent, and the one a team member added.
   const applications = page.getByRole('table', { name: 'Candidatures' })
   await expect(applications.getByRole('row')).toHaveCount(3)
-  // The one an admin added is done, through its takeover, BÉTON 140, which its status leads to.
+  // The one a team member added is done, through its takeover, BÉTON 140, which its status leads to.
   await applications.getByRole('link', { name: /^jouée : BÉTON 140, / }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'BÉTON 140' })).toBeVisible()
   await page.goBack()

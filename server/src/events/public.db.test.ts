@@ -66,14 +66,14 @@ beforeEach(async () => {
   photos.reset()
 })
 
-// An admin's request, which has to succeed, with a JSON body.
+// A team member's request, which has to succeed, with a JSON body.
 async function admin(method: 'PUT' | 'PATCH', url: string, payload: object) {
   const response = await app.inject({ method, url, payload, cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)
   return response.json()
 }
 
-// An admin's request that adds something, which has to succeed, as multipart/form-data, with these parts.
+// A team member's request that adds something, which has to succeed, as multipart/form-data, with these parts.
 async function adminForm(url: string, parts: Parameters<typeof multipartBody>[0]) {
   const response = await app.inject({ method: 'POST', url, ...multipartBody(parts), cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)

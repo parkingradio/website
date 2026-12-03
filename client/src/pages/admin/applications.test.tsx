@@ -35,7 +35,7 @@ function artist(id: string, name: string): Artist {
 }
 
 const AURORE: Artist = { ...artist('artist-1', 'Aurore'), genres: ['techno', 'ambient'] }
-// An admin left out her city, genres and email.
+// A team member left out her city, genres and email.
 const BRUME: Artist = { ...artist('artist-2', 'Brume'), city: '', genres: [], email: null }
 // A collective, of Brume and Aurore, whose genres are theirs.
 const ONDES: Collective = {
@@ -453,7 +453,7 @@ describe('Changing the status of an application from the list', () => {
   const PUT = 'PUT /api/admin/applications/application-1/decision'
   const select = (of: string) => screen.findByRole('combobox', { name: `Statut : Candidature de ${of}` })
 
-  it('offers what admins decide, by a name that tells the applications apart, and only shows the status sets give', async () => {
+  it('offers what team members decide, by a name that tells the applications apart, and only shows the status sets give', async () => {
     mockFetch(LISTED)
     renderAt('/admin/candidatures?status=all')
 
@@ -774,7 +774,7 @@ describe('An application’s page', () => {
   })
 
   it('says once when the application was received and created the same day', async () => {
-    // E.g. if the admin who created it picked that day, which is received at its start.
+    // E.g. if the team member who created it picked that day, which is received at its start.
     const received = { ...APPLICATION, receivedAt: new Date('2026-10-05T00:00').toISOString(), createdAt: new Date('2026-10-05T12:00').toISOString() }
     mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: received } })
     renderAt('/admin/candidatures/application-1')
@@ -880,7 +880,7 @@ describe('An application’s page', () => {
     expect(screen.getByRole('button', { name: 'jouée' })).toHaveAccessibleDescription("Une candidature est jouée quand une de ses sessions a été jouée, et qu'aucune n'est planifiée.")
   })
 
-  it('says which admin decided, unless its sets give it its status, which no admin chose', async () => {
+  it('says which team member decided, unless its sets give it its status, which no team member chose', async () => {
     const decided = { decisionUpdatedBy: 'other@example.com', decisionUpdatedAt: '2026-10-06T16:00:00.000Z' }
     const planned = { ...APPLICATION, ...decided, status: 'planned', sets: [linkedSet('planned')] }
     mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: planned } })

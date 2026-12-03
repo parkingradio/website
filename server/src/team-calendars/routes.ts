@@ -10,7 +10,7 @@ import type { SessionsStore } from '../sessions/store.js'
 import { availabilityCalendar, sessionsCalendar, unavailabilitiesCalendar } from './calendars.js'
 import type { TeamCalendarsStore } from './store.js'
 
-// Admins' calendars, and the token in their links (see docs/design/server/team-calendars.md). The calendars aren't
+// The team's calendars, and the token in their links (see docs/design/server/team-calendars.md). The calendars aren't
 // part of the API, since they aren't JSON: like /calendar.ics, their routes have no schema, so they aren't in
 // openapi.json, nor tools of the MCP server. The token's endpoints are in openapi.json, but aren't tools either, since the
 // token is a secret.
@@ -30,8 +30,8 @@ const isRead = <Feed>(withRead: { feed: Feed; read: FeedRead | undefined }): wit
 const IcsSubscriptionToken = z
   .object({ ok: z.literal(true), token: z.string().meta({ description: "The token of the links of the team member's calendars" }) })
   .meta({ id: 'IcsSubscriptionToken' })
-// What the token's endpoints respond: also 401 when the admin is revoked after their session was checked, since their
-// session has then ended.
+// What the token's endpoints respond: also 401 when the team member is revoked after their session was checked, since
+// their session has then ended.
 const TOKEN_RESPONSE = { 200: IcsSubscriptionToken, 401: ApiError }
 
 type Options = {
@@ -46,8 +46,8 @@ type Options = {
 }
 
 export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, reads, sessions, siteOrigin, environment }: Options) {
-  // The id of the admin whose token the request's `token` is, or else null, once it's refused, before anything else is
-  // read. Its other query parameters are ignored.
+  // The id of the team member whose token the request's `token` is, or else null, once it's refused, before anything
+  // else is read. Its other query parameters are ignored.
   async function authorized(request: FastifyRequest, reply: FastifyReply): Promise<string | null> {
     const { token } = request.query as Record<string, string | string[] | undefined>
     const userId = typeof token === 'string' ? await store.ownerOf(token) : null

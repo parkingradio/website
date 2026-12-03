@@ -33,15 +33,16 @@ type VeventOptions = {
   now: Date
   // What its title is marked with, after CANCELLED for a cancelled event.
   marks?: string[]
-  // What its title is marked with first, before CANCELLED, e.g. the ★ of an admin's own sessions in their calendar.
+  // What its title is marked with first, before CANCELLED, e.g. the ★ of a team member's own sessions in their
+  // calendar.
   leading?: string
   // Whether calendar apps show the subscriber as busy then, which they only are during the sessions they're assigned to,
   // in their calendar of sessions.
   busy?: boolean
 }
 
-// An event's VEVENT, as this feed has it, or as an admin's calendar of sessions has it, with a UID, a URL and marks of its
-// own (see team-calendars/calendars.ts), so that both give sessions the same way.
+// An event's VEVENT, as this feed has it, or as a team member's calendar of sessions has it, with a UID, a URL and
+// marks of its own (see team-calendars/calendars.ts), so that both give sessions the same way.
 export function eventVevent(event: Event, { uid, url, now, marks = [], leading, busy = false }: VeventOptions): string[] {
   const about = description(event)
   return [

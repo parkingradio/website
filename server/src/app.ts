@@ -91,7 +91,7 @@ export type Dependencies = {
   calendarReads: CalendarReads
   // The approvals of the calendar's conflicts.
   conflictApprovals: ConflictApprovalsStore
-  // The tokens of admins' calendars, and their sessions.
+  // The tokens of the team's calendars, and their sessions.
   teamCalendars: TeamCalendarsStore
   // Discord, or its stand-in (see chat/stand-in.ts).
   discord: Discord

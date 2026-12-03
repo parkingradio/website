@@ -5,11 +5,11 @@ export function required(name: string): string {
   return value
 }
 
-// The admin run.sh creates when it starts the server (see integration-tests/stack.sh).
+// The team member run.sh creates when it starts the server (see integration-tests/stack.sh).
 export const admin = {
   email: required('ADMIN_EMAIL'),
   password: required('ADMIN_PASSWORD'),
 }
 
-// Another admin run.sh creates, whom the seed assigns some of its sessions to.
+// Another team member run.sh creates, whom the seed assigns some of its sessions to.
 export const colleague = required('COLLEAGUE_EMAIL')

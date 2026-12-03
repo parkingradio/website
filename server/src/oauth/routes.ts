@@ -7,7 +7,7 @@ import { findClient } from './clients.js'
 import type { OAuthStore, StoredConnection } from './store.js'
 
 // The admin routes of OAuth (see docs/design/server/oauth.md): what the authorization page shows, allowing an app or
-// refusing, which gives it a code, and the admin's own connections.
+// refusing, which gives it a code, and the team member's own connections.
 
 const CODE_LIFETIME_MS = 10 * 60 * 1000
 // Enough of a `client_id` that isn't one of the clients to tell which app it is, in the logs.

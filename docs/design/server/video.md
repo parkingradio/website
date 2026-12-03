@@ -1,7 +1,7 @@
 # Video
 
 The server reads Parking Radio's YouTube channel to detect its lives, which take over the radio while they last (see
-[On air, in Radio](radio.md#on-air)), and those that are scheduled, which only admins see. The videos of sets aren't
+[On air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees. The videos of sets aren't
 read from YouTube: they're the sets' own links (see [Links, in Sessions](sessions.md#links)).
 
 ## Reading YouTube
@@ -12,15 +12,15 @@ anything is asked for or not: about every 30 seconds, through the credentials en
 entered. Each read is of the channel's 20 newest uploads, from which it takes the live and the scheduled lives (see
 [Lives](#lives)). With a key, YouTube only shows public videos, so only public lives, and public scheduled lives, are
 known. The server keeps what it read in memory, and gives what it read last: requests never wait for YouTube, except the
-admin endpoints, for the first read through the credentials, while it's under way: until it has ended, e.g. right
-after the server starts, [`GET /api/on-air`](radio.md#get-apion-airupcomingn) gives no live.
+team endpoints, for the first read through the credentials, while it's under way: until it has ended, e.g. right after
+the server starts, [`GET /api/on-air`](radio.md#get-apion-airupcomingn) gives no live.
 
 When reading YouTube fails, e.g. because YouTube can't be reached, refuses the key, or uses up its quota, the server
 goes on with what it read before, except for the live: once a read fails 5 minutes or more after the last one that
 succeeded, there's no live anymore, so that a live that ends while YouTube can't be read doesn't hold the radio. The
 next read that succeeds finds it again if it's still live. YouTube giving a video id that isn't 11 letters, digits, `-`
-or `_` counts as a failed read, since clients put the id in addresses. Only admins see why the last read failed, in the
-`error` of the credentials and of the live: visitors never see YouTube's errors.
+or `_` counts as a failed read, since clients put the id in addresses. Only the team sees why the last read failed, in
+the `error` of the credentials and of the live: visitors never see YouTube's errors.
 
 ## Lives
 
@@ -68,7 +68,7 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, an admin's email) and when (`updatedAt`), and `error` (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
+| `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error` (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
 
 ## `PUT /api/admin/video/credentials` (admin)
 

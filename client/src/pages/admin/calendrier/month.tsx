@@ -134,8 +134,8 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
 }
 
 // What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, a « ★ » for
-// the admin's own sessions, hollow once cancelled, framed when the thing is in a conflict that needs settling, then a
-// circle when it has available time. Screen readers leave them out, since the words describe the day.
+// the team member's own sessions, hollow once cancelled, framed when the thing is in a conflict that needs settling,
+// then a circle when it has available time. Screen readers leave them out, since the words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
   const you = useLoggedInUser()?.id
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
@@ -179,7 +179,7 @@ function DayCell({ id, entries }: { id: string; entries: CalendarDay }) {
 }
 
 // A thing, in a day of the month: its part of the day, and what it is, after its kind for screen readers, and "conflit"
-// when one of its conflicts that need settling is on that day. Other admins' sessions don't say whose they are.
+// when one of its conflicts that need settling is on that day. Other team members' sessions don't say whose they are.
 function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThing: DayThing }) {
   const mine = isMine(thing, useLoggedInUser()?.id)
   const classes = [

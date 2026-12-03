@@ -4,16 +4,16 @@ What's played at the studio: **sessions**, the occasions at the studio, and the 
 played, what they did, and where the recordings are. A session is e.g. an evening of three artists, or a collective's
 4-hour takeover. A set is one performance during a session, usually about an hour, streamed as its own YouTube live and
 uploaded as its own SoundCloud track: a 4-hour takeover is one session of 4 sets. The recordings stay on SoundCloud and
-YouTube, which the server only links to. Only admins see sessions and sets, until a session is announced, which makes it
-public, as an event (see [Announced](#announced)). They have nothing to do with admins' sessions, which are about
-logging in (see [Sessions, in Admins](team.md#sessions)).
+YouTube, which the server only links to. Only the team sees sessions and sets, until a session is announced, which makes
+it public, as an event (see [Announced](#announced)). They have nothing to do with the sessions team members log in with
+(see [Sessions, in The team](team.md#sessions)).
 
 Each session is a row of the `sessions` table (`server/src/db/schema.ts`), and each set a row of `sets`, with its
 performers in `set_performers`. The rules each of their fields follows are `SESSION_FIELDS` and `SET_FIELDS` in
 `server/src/sessions/fields.ts`. The server checks the fields it's sent against them, then the rules that involve
 several fields on the session or the set as it will be once it's added or changed, with the fields a change doesn't send
-as they are, then the [rules](#rules) that involve other sessions and sets. Its errors are in English, since only admins
-see them.
+as they are, then the [rules](#rules) that involve other sessions and sets. Its errors are in English, since only the
+team sees them.
 
 ## Sessions
 
@@ -29,7 +29,7 @@ A session has:
 | `name` | string | The session's own name, which replaces the one its type gives it, as free text: see [Types and names](#types-and-names). Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 100 characters, or `""` when there's none |
 | `raEvent` | object or null | The session's event on Resident Advisor: see [Links](#links) |
 | `description` | string | The session's own description, which replaces the one its type gives it, as plain text: see [Descriptions](#descriptions). Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, or `""` when there's none |
-| `assignee` | object or null | The admin who's responsible for running the session: see [Assignees](#assignees) |
+| `assignee` | object or null | The team member who's responsible for running the session: see [Assignees](#assignees) |
 
 A session, as the endpoints below return it, also has:
 
@@ -42,12 +42,12 @@ A session, as the endpoints below return it, also has:
 | `hasFlyer` | boolean | Whether the session has a flyer: see [Flyers](#flyers) |
 | `sets` | list of sets | Its sets, in their order, cancelled ones included: see [Sets' order](#sets-order) |
 | `createdAt` | string | When the session was added |
-| `createdBy` | string | The email of the admin who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the session (an admin's email), and when, its flyer included. Changes to its status or to whether it's announced don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
+| `createdBy` | string | The email of the team member who added it |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the session (a team member's email), and when, its flyer included. Changes to its status or to whether it's announced don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
-| `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (an admin's email), and when (see [Status](#status)) |
+| `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `announced` | boolean | Whether the session is announced: see [Announced](#announced) |
-| `announcedUpdatedBy`, `announcedUpdatedAt` | string or null | Who last announced or un-announced it (an admin's email), and when |
+| `announcedUpdatedBy`, `announcedUpdatedAt` | string or null | Who last announced or un-announced it (a team member's email), and when |
 
 ## Sets
 
@@ -75,10 +75,10 @@ A set, as the endpoints below return it, also has:
 |---|---|---|
 | `id` | string | |
 | `createdAt` | string | When the set was added |
-| `createdBy` | string | The email of the admin who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (an admin's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or its application being deleted |
+| `createdBy` | string | The email of the team member who added it |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or its application being deleted |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
-| `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (an admin's email), and when (see [Status](#status)) |
+| `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 
 A set can be in the radio's rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)). Deleting it,
 or its session, takes it out. Cancelling it, removing its video, or un-announcing its session gets it skipped while that
@@ -151,14 +151,14 @@ session that overlaps one, since they're read from calendars it doesn't control:
 session outside the time that's protected for sessions (see [Protected time, in Calendar](calendar.md#protected-time)).
 Apps that add a session with a start, give a session a start, change its start or its duration, or un-cancel it, should
 look at the calendar over its time first, and its available time (see
-[Availability, in Calendar](calendar.md#availability)), and tell the admin when it would overlap something, or be
+[Availability, in Calendar](calendar.md#availability)), and tell the team member when it would overlap something, or be
 outside protected time, while there's a `holds` feed.
 
 ## Sets' order
 
 Each set is streamed as its own YouTube live, so a session's sets take place one at a time, one after the other, in the
-order admins give them, which is the order of the session's `sets`. There's no break between them: each set starts when
-the one before it ends. The server doesn't say when each set starts or ends, since sets don't keep to their times
+order the team gives them, which is the order of the session's `sets`. There's no break between them: each set starts
+when the one before it ends. The server doesn't say when each set starts or ends, since sets don't keep to their times
 exactly: only their order and their durations are known. Every set has its place in the order, whatever its status: a
 cancelled set keeps its place, and its duration still counts.
 
@@ -174,15 +174,16 @@ It then goes after that session's sets, and the sets of the session it leaves ke
 A session's sets are meant to last no longer than the session: their durations are meant to add up to no more than its
 duration, those of cancelled sets included, since they keep their place, while a duration that isn't known counts for
 nothing. The server doesn't require it, since a session's duration and its sets' are changed one at a time. Apps that add
-sets, or change a session's duration or its sets' durations, should tell the admin when its sets add up to more than
-the session. E.g. a cancelled set and the set that replaces it both count: removing the cancelled set's duration, or
-deleting it, stops it counting.
+sets, or change a session's duration or its sets' durations, should tell the team member when its sets add up to more
+than the session. E.g. a cancelled set and the set that replaces it both count: removing the cancelled set's duration,
+or deleting it, stops it counting.
 
 ## Status
 
 A new session or set is `"planned"`, then `"done"` once it's been played, or `"cancelled"`, e.g. a set whose artist
 didn't show up. Any status can be changed to any other, except as below, and except that a cancelled set or session
-whose application is rejected stays cancelled (see [Applications](#applications)). Statuses only change when an admin:
+whose application is rejected stays cancelled (see [Applications](#applications)). Statuses only change when a team
+member:
 
 - changes a session's or a set's status,
 - adds a set,
@@ -190,9 +191,9 @@ whose application is rejected stays cancelled (see [Applications](#applications)
 - deletes a set,
 
 never as time passes, e.g. once a session's end has passed. Each of these can change other statuses, as below, as the
-same admin, at the same time, and the endpoints that do so respond with the session as it then is, with its sets, or,
-for moving a set, with both sessions. Moving a set never changes its own status, only those of the sessions it leaves
-and joins.
+same team member, at the same time, and the endpoints that do so respond with the session as it then is, with its sets,
+or, for moving a set, with both sessions. Moving a set never changes its own status, only those of the sessions it
+leaves and joins.
 
 - **Cancelling a session cancels its sets**: every one that isn't already cancelled, done ones included. A cancelled
   session only has cancelled sets (see [Rules](#rules)), so while it's cancelled:
@@ -330,20 +331,22 @@ Responses give `application` as an object with the application's `id` and `recei
 
 ## Assignees
 
-A session can have an assignee: the admin who's responsible for running it. It has at most one, and doesn't need one,
-whatever its status. Any admin who has chosen their password, i.e. accepted their invite, can be assigned (see
-[Admins](team.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin
-who asks (`you`), are in the list of admins (see [`GET /api/admin/team`](team.md#get-apiadminteam-admin)).
+A session can have an assignee: the team member who's responsible for running it. It has at most one, and doesn't need
+one, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be assigned
+(see [The team](team.md)), and any team member can assign anyone, or remove the assignee. The team's ids, and which one
+is the team member who asks (`you`), are in the list of the team (see
+[`GET /api/admin/team`](team.md#get-apiadminteam-admin)).
 
-Requests send `assignee` as the admin's id, or null, or a blank string, when there's none. One that isn't a string or
-null fails with 400 (`"The assignee must be an admin's id, or null"`), and so does a string that isn't the id of an
-admin (`"No such admin"`), or that of an admin who hasn't chosen their password yet (`"The assignee must be an admin
-who has accepted their invite"`). Responses give `assignee` as an object with the admin's `id` and `email`, or null.
+Requests send `assignee` as the team member's id, or null, or a blank string, when there's none. One that isn't a string
+or null fails with 400 (`"The assignee must be a team member's id, or null"`), and so does a string that isn't the id of
+a team member (`"No such team member"`), or that of a team member who hasn't chosen their password yet
+(`"The assignee must be a team member who has accepted their invite"`). Responses give `assignee` as an object with the
+team member's `id` and `email`, or null.
 
-Changing the assignee is a change to the session (`updatedBy` and `updatedAt`). Revoking an admin leaves the sessions
-they're assigned to without an assignee, which isn't a change to them (`updatedBy` and `updatedAt` stay as they are),
-while `createdBy` and `updatedBy` keep the email of an admin who's revoked. A request sent at the same time as the admin
-it assigns is revoked either fails with 400, or leaves the session without an assignee.
+Changing the assignee is a change to the session (`updatedBy` and `updatedAt`). Revoking a team member leaves the
+sessions they're assigned to without an assignee, which isn't a change to them (`updatedBy` and `updatedAt` stay as they
+are), while `createdBy` and `updatedBy` keep the email of a team member who's revoked. A request sent at the same time
+as the team member it assigns is revoked either fails with 400, or leaves the session without an assignee.
 
 ## Descriptions
 
@@ -417,8 +420,8 @@ set's track or its video leaves it as it is.
 ## Events on RA
 
 Parking Radio lists its sessions as events on Resident Advisor, under its promoter page (see
-[RA events](ra-events.md)). A session's event there is its `raEvent` (see [Links](#links)), which an admin creates on RA,
-either with the bookmarklet, from what the server gives for the session, which then sets it as its `raEvent` (see
+[RA events](ra-events.md)). A session's event there is its `raEvent` (see [Links](#links)), which a team member creates
+on RA, either with the bookmarklet, from what the server gives for the session, which then sets it as its `raEvent` (see
 [Publishing on RA](ra-publication.md)), or by hand, then sets it as its `raEvent`. The server never creates, changes or
 removes events on RA itself: a session's `raEvent` is only a link, so un-announcing, cancelling or deleting the session
 leaves its event as it is, to be changed or removed on RA.
@@ -505,7 +508,7 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the assignee isn't an admin who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
+| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the assignee isn't a team member who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
 | 409 | The session would overlap another one, which is in `session` (see [Rules](#rules)), or one of the sets would fail with 409, with what's in the way, or, when that's another set of the list, its place in `sets`, `otherSetIndex` |
 | 413 | The flyer is larger than 10 MB |
 | 503 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |

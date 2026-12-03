@@ -99,7 +99,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.post(
     '/api/admin/calendar/feeds/refresh',
     {
-      // It only reads the feeds again, which changes nothing that admins rely on (see "Hints" in
+      // It only reads the feeds again, which changes nothing that the team relies on (see "Hints" in
       // docs/design/server/mcp.md).
       config: { admin: true, tool: { title: 'Relire les calendriers externes', readOnly: true } },
       schema: {

@@ -82,7 +82,7 @@ const ONDES: Collective = {
   updatedAt: null,
 }
 
-// What admins can leave out of a profile, as it's saved when they do.
+// What team members can leave out of a profile, as it's saved when they do.
 // A set, and its session, for the lists of an artist's sets.
 const STUB_SET: StudioSet = {
   id: 'set-1',
@@ -480,7 +480,7 @@ describe('An artist’s page', () => {
     expect(within(table).getByRole('link', { name: named('planifiée : ONDES TAKEOVER, sam. 12 sept. 2026') })).toHaveAttribute('href', '/admin/sessions/session-1')
   })
 
-  it('only shows the statuses that admins decide, even with sets, all of them cancelled', async () => {
+  it('only shows the statuses that team members decide, even with sets, all of them cancelled', async () => {
     const cancelled: Application['sets'] = [{ id: 'set-1', durationMinutes: 60, status: 'cancelled', session: { id: 'session-1', title: 'ONDES TAKEOVER', start: null } }]
     const applications = [
       application('application-1', 'artist-1', { status: 'accepted', sets: cancelled }),
@@ -1012,7 +1012,7 @@ describe('Adding an artist', () => {
 
     expect(errorOf(screen.getByLabelText("Nom d'artiste"))).toBe("Indiquez le nom d'artiste.")
     expect(errorOf(screen.getByLabelText('Adresse e-mail'))).toBe('Indiquez une adresse e-mail valide.')
-    // Admins can leave these out, unlike artists, and the photo is optional.
+    // Team members can leave these out, unlike artists, and the photo is optional.
     expect(errorOf(screen.getByLabelText('Ville'))).toBeNull()
     expect(errorOf(screen.getByRole('group', { name: 'Tous les genres' }))).toBeNull()
     expect(errorOf(screen.getByLabelText('Bio'))).toBeNull()

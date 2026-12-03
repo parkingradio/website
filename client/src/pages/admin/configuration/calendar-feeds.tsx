@@ -97,9 +97,9 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
   )
 }
 
-// What's changed in `fields`, the form's, from `feed`, and only that, so that a form opened before another admin changed
-// the feed doesn't undo their changes, e.g. a new name, when only the link is changed here. The server trims the name and
-// the link.
+// What's changed in `fields`, the form's, from `feed`, and only that, so that a form opened before another team member
+// changed the feed doesn't undo their changes, e.g. a new name, when only the link is changed here. The server trims
+// the name and the link.
 function changesOf(feed: Feed, fields: FeedFields): Partial<FeedFields> {
   const changes: Partial<FeedFields> = {}
   if (fields.name.trim() !== feed.name) changes.name = fields.name

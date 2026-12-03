@@ -44,7 +44,7 @@ function isDue({ read }: Track, now: number): boolean {
   return read.readAt!.getTime() <= now - READ_AGAIN_AFTER_MS
 }
 
-// Why a read failed, as it's kept, shown to admins and logged: only the server's own messages, which never quote what
+// Why a read failed, as it's kept, shown to the team and logged: only the server's own messages, which never quote what
 // SoundCloud answered, nor a link, since they could have a private track's secret.
 function readError(error: unknown): string {
   if (error instanceof NoSoundCloudCredentials) return NO_CREDENTIALS

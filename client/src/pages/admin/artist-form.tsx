@@ -17,9 +17,9 @@ import { CountryField, GenresField, LinksField, PhotoField } from './profile-fie
 import type { ImageChange } from './profile-fields'
 
 // A form for an artist's profile and photo, to add an artist or change one. Each field is checked as the server checks it
-// for admins (see `checkProfile`), and says what's wrong as the admin forms do (see `useCheckedForm`). The server's
-// error is shown if it refuses the artist anyway, e.g. for an email address another artist has. Collectives have their
-// own form (see collective-form.tsx).
+// for team members (see `checkProfile`), and says what's wrong as the admin forms do (see `useCheckedForm`). The
+// server's error is shown if it refuses the artist anyway, e.g. for an email address another artist has. Collectives
+// have their own form (see collective-form.tsx).
 
 const EMPTY: Profile = {
   name: '',
@@ -50,7 +50,7 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
   // Whether to remove the artist's photo, which only happens once the form is sent.
   const [removePhoto, setRemovePhoto] = useState(false)
 
-  // Admins can leave out more than artists can, e.g. for artists who applied through the original Google Form.
+  // Team members can leave out more than artists can, e.g. for artists who applied through the original Google Form.
   const checked = checkProfile(profile, { lenient: true })
   const errors: Partial<Record<Field, string>> = { ...checked.errors }
   // The artist keeps their photo, if they have one, unless another one is chosen or it's removed.

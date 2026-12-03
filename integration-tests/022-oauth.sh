@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Apps are connected through OAuth, end to end against a real database: an admin allows an app, which exchanges its code
-# for tokens and refreshes them, and its connection ends when a code or a refresh token is used twice, even at the same
-# time, when the admin disconnects it, is revoked or chooses a new password, or after going unused. The unit tests check
-# the token endpoint against a stand-in for the store.
+# Apps are connected through OAuth, end to end against a real database: a team member allows an app, which exchanges its
+# code for tokens and refreshes them, and its connection ends when a code or a refresh token is used twice, even at the
+# same time, when the team member disconnects it, is revoked or chooses a new password, or after going unused. The unit
+# tests check the token endpoint against a stand-in for the store.
 #
 # The server's address, which is the issuer, is the dev server's (see OAuth in lib.sh).
 
@@ -22,8 +22,8 @@ refresh() {
         --data-urlencode "client_id=${CLAUDE}" ${scope[@]+"${scope[@]}"} "$TOKEN_ENDPOINT"
 }
 
-# connect -- connect Claude as the admin of `cookie`, setting `access` and `refresh` to its tokens, and `connection` to
-# its id.
+# connect -- connect Claude as the team member of `cookie`, setting `access` and `refresh` to its tokens, and
+# `connection` to its id.
 connect() {
     exchange "$(authorize)"
     expect_status 200
@@ -120,7 +120,7 @@ request --data-urlencode "token=${refresh}" --data-urlencode "client_id=${CLAUDE
 expect_status 200
 expect_disconnected "$connection"
 
-echo "  an admin disconnects their app, which another admin can't"
+echo "  a team member disconnects their app, which another team member can't"
 connect
 new_admin "other@oauth.integration.test" other-password
 other_cookie="$(session_of "other@oauth.integration.test" other-password)"
@@ -133,7 +133,7 @@ expect_disconnected "$connection"
 refresh "$refresh"
 expect_error invalid_grant
 
-echo "  a new password ends the admin's connections, and the codes they were given"
+echo "  a new password ends the team member's connections, and the codes they were given"
 readonly RESET_EMAIL="reset@oauth.integration.test"
 new_admin "$RESET_EMAIL" first-password
 cookie="$(session_of "$RESET_EMAIL" first-password)"
@@ -148,7 +148,7 @@ expect_error invalid_grant
 exchange "$code"
 expect_error invalid_grant
 
-echo "  revoking an admin ends their connections"
+echo "  revoking a team member ends their connections"
 cookie="$other_cookie"
 connect
 cookie="$ADMIN_COOKIE"

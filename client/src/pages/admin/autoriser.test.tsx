@@ -85,7 +85,7 @@ describe('Autoriser une application', () => {
     expect(screen.getByRole('status')).toHaveTextContent("Retour vers l'application…")
   })
 
-  it("says when the answer couldn't be sent, and lets the admin try again", async () => {
+  it("says when the answer couldn't be sent, and lets the team member try again", async () => {
     mockFetch({ ...LOGGED_IN, [CHECK]: ASKED_BY_CLAUDE, 'POST /api/admin/oauth/authorization': { ok: false, error: 'Boom' } })
     renderAt()
 

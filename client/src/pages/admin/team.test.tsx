@@ -29,14 +29,14 @@ function invite(email: string) {
   fireEvent.click(screen.getByRole('button', { name: "envoyer l'invitation" }))
 }
 
-// The row of the admin with this email, once the list is loaded: the one that starts with it, since others can have it
-// too, as who added them.
+// The row of the team member with this email, once the list is loaded: the one that starts with it, since others can
+// have it too, as who added them.
 async function row(email: string) {
   return within(await screen.findByRole('row', { name: (name) => name.startsWith(email) }))
 }
 
-describe('Admins', () => {
-  it('shows a confirmation after inviting a new admin, and reloads the list', async () => {
+describe('Team', () => {
+  it('shows a confirmation after inviting a new team member, and reloads the list', async () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
     await row('me@example.com')
@@ -86,7 +86,7 @@ describe('Admins', () => {
     )
   })
 
-  it('lists the admins, with their status and who added them', async () => {
+  it('lists the team members, with their status and who added them', async () => {
     mockFetch({ ...LOADED })
     render(<Team />)
 
@@ -101,7 +101,7 @@ describe('Admins', () => {
     expect((await row('expired@example.com')).getByText('invitation expirée')).toBeInTheDocument()
   })
 
-  it('lets admins revoke anyone but themselves, and invite again those who have not accepted', async () => {
+  it('lets team members revoke anyone but themselves, and invite again those who have not accepted', async () => {
     mockFetch({ ...LOADED })
     render(<Team />)
 
@@ -112,7 +112,7 @@ describe('Admins', () => {
     expect(await buttons('expired@example.com')).toEqual(['renvoyer', 'révoquer'])
   })
 
-  it('revokes an admin once confirmed, and reloads the list', async () => {
+  it('revokes a team member once confirmed, and reloads the list', async () => {
     mockFetch({ ...LOADED, 'DELETE /api/admin/team/other': { ok: true } })
     const confirm = vi.fn(() => true)
     vi.stubGlobal('confirm', confirm)
@@ -137,7 +137,7 @@ describe('Admins', () => {
     expect(requestsTo('DELETE', '/api/admin/team/invited')).toHaveLength(0)
   })
 
-  it('says why an admin could not be revoked', async () => {
+  it('says why a team member could not be revoked', async () => {
     mockFetch({ ...LOADED, 'DELETE /api/admin/team/other': { ok: false, error: 'No such team member' } })
     vi.stubGlobal('confirm', () => true)
     render(<Team />)
@@ -146,11 +146,11 @@ describe('Admins', () => {
     fireEvent.click(other.getByRole('button', { name: 'révoquer' }))
 
     await waitFor(() => expect(other.getByRole('alert')).toHaveTextContent("L'accès n'a pas pu être révoqué : No such team member"))
-    // In case the list is out of date, e.g. another admin revoked them already.
+    // In case the list is out of date, e.g. another team member revoked them already.
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
   })
 
-  it('invites again an admin who has not accepted their invite', async () => {
+  it('invites again a team member who has not accepted their invite', async () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
 
@@ -162,7 +162,7 @@ describe('Admins', () => {
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
   })
 
-  it("says so when the admins can't be loaded", async () => {
+  it("says so when the team members can't be loaded", async () => {
     mockFetch({ ...LOADED, '/api/admin/team': { ok: false, error: 'Boom' } })
     render(<Team />)
 

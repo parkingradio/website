@@ -11,7 +11,7 @@ describe('teamMemberStatus', () => {
   const later = new Date('2026-10-15T12:00:00Z')
   const earlier = new Date('2026-10-13T12:00:00Z')
 
-  it('is active once the admin has chosen their password, whatever their invites', () => {
+  it('is active once the team member has chosen their password, whatever their invites', () => {
     expect(teamMemberStatus({ active: true, inviteExpiresAt: null }, now)).toBe('active')
     expect(teamMemberStatus({ active: true, inviteExpiresAt: later }, now)).toBe('active')
   })
@@ -25,13 +25,13 @@ describe('teamMemberStatus', () => {
 })
 
 describe('inviteLink', () => {
-  it('leads to the page where admins choose their password', () => {
+  it('leads to the page where team members choose their password', () => {
     expect(inviteLink('https://parking.radio', 'abc')).toBe('https://parking.radio/accept-invite?token=abc')
   })
 })
 
 describe('createAdmin', () => {
-  it('invites active admins too, as invited by nobody', async () => {
+  it('invites active team members too, as invited by nobody', async () => {
     const store = storeInviting({ kind: 'invited', token: 'abc', invitee: 'new' })
     await createAdmin(store, 'new@example.com', 'https://parking.radio')
     expect(store.invite).toHaveBeenCalledWith('new@example.com', { active: 'reinvite', invitedBy: null })

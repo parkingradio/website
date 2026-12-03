@@ -3,9 +3,9 @@ import { admin, colleague } from './env.ts'
 import { seed } from './seed.ts'
 
 // Seeds each server under test, the one of each engine (see playwright.config.ts), at once, before any test runs, as the
-// admin run.sh creates, with its colleague. The servers use the stand-in for SoundCloud, which .env.example sets (see
-// integration-tests/stack.sh). Not with the calendar feed of the stand-in for calendars, whose conflicts would be every
-// test's: the tests fake their own (see `withCalendar` in tests/fixtures.ts).
+// team member run.sh creates, with its colleague. The servers use the stand-in for SoundCloud, which .env.example sets
+// (see integration-tests/stack.sh). Not with the calendar feed of the stand-in for calendars, whose conflicts would be
+// every test's: the tests fake their own (see `withCalendar` in tests/fixtures.ts).
 export default async function globalSetup(config: FullConfig) {
   const servers = new Set(config.projects.map((project) => project.use.baseURL!))
   await Promise.all([...servers].map((url) => seed({ url, credentials: admin, colleague, soundcloud: true })))

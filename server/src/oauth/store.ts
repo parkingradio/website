@@ -4,10 +4,11 @@ import type { Queryable } from '../db/connection.js'
 import { oauthCodes, oauthConnections, oauthRefreshTokens, users } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
 
-// The connections of the apps admins allowed to act as them, the codes that make them, and their refresh tokens (see
-// docs/design/server/oauth.md). The store takes codes and tokens as apps send them, and only keeps their hashes (see
-// core/tokens.ts). A code or a refresh token that's used twice ends its connection, since someone else may have it: each
-// step that uses one is a single conditional statement, so that two requests at the same time can't both use it.
+// The connections of the apps team members allowed to act as them, the codes that make them, and their refresh tokens
+// (see docs/design/server/oauth.md). The store takes codes and tokens as apps send them, and only keeps their hashes
+// (see core/tokens.ts). A code or a refresh token that's used twice ends its connection, since someone else may have
+// it: each step that uses one is a single conditional statement, so that two requests at the same time can't both use
+// it.
 
 export type NewCode = {
   userId: string

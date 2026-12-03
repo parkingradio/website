@@ -7,24 +7,24 @@ import { isUuid } from '../db/uuid.js'
 import { endsAfter, sessionsWhere } from '../sessions/store.js'
 import type { StoredSession } from '../sessions/store.js'
 
-// The tokens of admins' calendars, and the sessions of their calendar of sessions (see
-// docs/design/server/team-calendars.md). Each admin's token is in their row, so that revoking them, which deletes it, makes
-// their links stop working.
+// The tokens of the team's calendars, and the sessions of their calendar of sessions (see
+// docs/design/server/team-calendars.md). Each team member's token is in their row, so that revoking them, which deletes
+// it, makes their links stop working.
 
 export type TeamCalendarsStore = {
-  // The admin's token, which they get the first time it's asked for, or null when there's no such admin, e.g. once
-  // they're revoked.
+  // The team member's token, which they get the first time it's asked for, or null when there's no such team member,
+  // e.g. once they're revoked.
   token(userId: string): Promise<string | null>
-  // Replaces the admin's token, and returns the new one, or null when there's no such admin.
+  // Replaces the team member's token, and returns the new one, or null when there's no such team member.
   replace(userId: string): Promise<string | null>
-  // The id of the admin whose token `token` is, or null when it's no admin's.
+  // The id of the team member whose token `token` is, or null when it's no team member's.
   ownerOf(token: string): Promise<string | null>
   // The sessions with a start that end after `since`, whatever their status, announced or not, in any order.
   sessions(since: Date): Promise<StoredSession[]>
 }
 
 export function teamCalendarsStore(db: Queryable): TeamCalendarsStore {
-  // Sets the admin's token to `value`, and returns it as it is then.
+  // Sets the team member's token to `value`, and returns it as it is then.
   async function setToken(userId: string, value: SQL | string): Promise<string | null> {
     if (!isUuid(userId)) return null
     const [row] = await db.update(users).set({ icsSubscriptionToken: value }).where(eq(users.id, userId)).returning({ token: users.icsSubscriptionToken })

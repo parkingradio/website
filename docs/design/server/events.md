@@ -1,8 +1,8 @@
 # Events
 
 Parking Radio's public schedule. Publicly, an **event** is an announced [session](sessions.md), with its sets: what's
-played at the studio, once admins have made it public (see [Announced](sessions.md#announced)). It has the session's id.
-The events are also a calendar feed, which calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)).
+played at the studio, once the team has made it public (see [Announced](sessions.md#announced)). It has the session's
+id. The events are also a calendar feed, which calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)).
 The admin side keeps calling them sessions. They have nothing to do with RA events, Parking Radio's events on Resident
 Advisor, which the server reads from there (see [RA events](ra-events.md)).
 
@@ -37,10 +37,10 @@ A set of an event has:
 | `id` | string | The set's id |
 | `performers` | list of objects | Its performers, in order, each with their `id` and `name` |
 | `durationMinutes` | number or null | |
-| `performanceTypes`, `otherPerformanceType`, `genres` | | As the admin endpoints give them (see [Sets](sessions.md#sets)) |
+| `performanceTypes`, `otherPerformanceType`, `genres` | | As the team endpoints give them (see [Sets](sessions.md#sets)) |
 | `cancelled` | boolean | Whether the set is cancelled |
-| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the admin endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track, like those of the radio's rotation, which aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
-| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the admin endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
+| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track, like those of the radio's rotation, which aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
+| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
 
 Nothing else is public: not who added or changed a session or a set, their statuses, other than whether they're
 cancelled, nor their applications.
@@ -91,7 +91,7 @@ missing.
 
 The events as a calendar feed, in iCalendar (RFC 5545), which calendar apps subscribe to and read again on their own
 schedule, so that their calendar follows as events are announced, changed or cancelled. It's public, and it isn't JSON,
-so it isn't under `/api`, nor a tool of the [MCP server](mcp.md). It takes no parameters. Admins also have a private
+so it isn't under `/api`, nor a tool of the [MCP server](mcp.md). It takes no parameters. The team also has a private
 feed of every session, announced or not, which gives them as this one gives events
 ([`GET /sessions.ics`](team-calendars.md#get-sessionsics)).
 

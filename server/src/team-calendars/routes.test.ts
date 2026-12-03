@@ -10,12 +10,12 @@ import { storedSession } from '../sessions/test-rows.js'
 import { teamCalendarsRoutes } from './routes.js'
 import type { TeamCalendarsStore } from './store.js'
 
-// Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
-// unavailabilities is given (see docs/design/server/team-calendars.md). The tokens and the sessions are tested against
-// a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
+// The routes of the team's calendars, without a database: what's refused before anything is read, and when the calendar
+// of unavailabilities is given (see docs/design/server/team-calendars.md). The tokens and the sessions are tested
+// against a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)
-// The admin whose token it is.
+// The team member whose token it is.
 const ADMIN = 'admin-1'
 
 const store = {
@@ -88,7 +88,7 @@ const PATHS = ['/sessions.ics', '/unavailabilities.ics', '/availability.ics']
 const span = (start: string, end: string, { title = '', wholeDay = false } = {}) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
 
 describe('the calendars', () => {
-  it("refuse requests whose token isn't an admin's, before anything else is read, without quoting the token", async () => {
+  it("refuse requests whose token isn't a team member's, before anything else is read, without quoting the token", async () => {
     const app = await buildApp()
     const other = 'b'.repeat(64)
     for (const path of PATHS) {
@@ -149,7 +149,7 @@ describe('GET /sessions.ics', () => {
     }
   })
 
-  it("shows the admin whose token it is as busy during the sessions they're assigned to", async () => {
+  it("shows the team member whose token it is as busy during the sessions they're assigned to", async () => {
     const app = await buildApp()
     const assigned = (id: string, assigneeId: string) => storedSession({ id, assigneeId, assignee: { id: assigneeId, email: `${assigneeId}@example.com` } })
     store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
@@ -383,7 +383,7 @@ describe('GET /availability.ics', () => {
 })
 
 describe('the token', () => {
-  it("is the logged-in admin's, and replacing it gives the new one", async () => {
+  it("is the logged-in team member's, and replacing it gives the new one", async () => {
     const app = await buildApp()
     const cookies = await sessionCookies()
     expect((await app.inject({ method: 'GET', url: '/api/admin/ics-subscription-token', cookies })).json()).toEqual({ ok: true, token: TOKEN })

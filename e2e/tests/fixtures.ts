@@ -20,9 +20,9 @@ import { TURNSTILE_TOKEN } from '../seed.ts'
 // them, once every other test of their engine has run (see playwright.config.ts). A test that needs a live fakes it for
 // its own page instead (see `withLive`).
 //
-// In particular, feature flags apply to every visitor at once: tests assume they're all off, as they are until an admin
-// turns one on. A test that needs a flag on fakes it for its own page instead, with the configuration the server gives
-// and the flag on (see `withFeature`), which leaves the server as it is.
+// In particular, feature flags apply to every visitor at once: tests assume they're all off, as they are until a team
+// member turns one on. A test that needs a flag on fakes it for its own page instead, with the configuration the server
+// gives and the flag on (see `withFeature`), which leaves the server as it is.
 
 // The options projects set (see playwright.config.ts).
 export type Options = {
@@ -275,13 +275,13 @@ export const scrollsSideways = (page: Page) => page.evaluate(() => document.docu
 export const NARROW = { width: 360, height: 800 }
 
 // Goes to a page of the admin pages, `/admin` unless told otherwise, and sends the login form shown in its place, as the
-// admin unless told otherwise.
+// team member unless told otherwise.
 export async function logIn(page: Page, { at = '/admin', email = admin.email, password = admin.password } = {}) {
   await page.goto(at)
   await submitLogin(page, { email, password })
 }
 
-// Sends the login form that the page shows, as the admin unless told otherwise.
+// Sends the login form that the page shows, as the team member unless told otherwise.
 export async function submitLogin(page: Page, { email = admin.email, password = admin.password } = {}) {
   await page.getByLabel('Courriel').fill(email)
   await page.getByLabel('Mot de passe').fill(password)

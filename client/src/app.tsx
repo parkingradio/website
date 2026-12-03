@@ -22,11 +22,11 @@ function App() {
           <Route path="synth-meetups" element={<SynthMeetups />} />
           <Route path="appliquer" element={<Appliquer />} />
           <Route path="contribuer" element={<Contribuer />} />
-          {/* Where apps send admins once they're done connecting. It loads with the public pages, needing nothing of the admin ones. */}
+          {/* Where apps send team members once they're done connecting. It loads with the public pages, needing nothing of the admin ones. */}
           <Route path="autoriser/termine" element={<AutoriserTermine />} />
           <Route element={<AdminShell />}>
             <Route path="accept-invite" element={<AdminPage page="AcceptInvite" />} />
-            {/* Where apps, e.g. Claude, send admins to allow them. */}
+            {/* Where apps, e.g. Claude, send team members to allow them. */}
             <Route path="autoriser" element={<AdminPage page="Autoriser" />} />
             <Route path="admin" element={<AdminPage page="AdminLayout" />}>
               <Route index element={<Navigate to="/admin/calendrier" replace />} />

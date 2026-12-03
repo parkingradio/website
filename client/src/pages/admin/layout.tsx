@@ -8,7 +8,7 @@ import type { LoggedInUser } from './logged-in'
 import { RequireSession } from './session'
 
 // Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page,
-// which knows who the logged-in admin is.
+// which knows who the logged-in team member is.
 export function AdminLayout() {
   return <RequireSession>{(user, loggedOut) => <AdminMenu user={user} loggedOut={loggedOut} />}</RequireSession>
 }

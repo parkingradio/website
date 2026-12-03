@@ -34,9 +34,9 @@ export type CollectivesStore = {
   // The key of the photo named `name` (see `photoName` in artists/keys.ts) that a public collective has, or null when
   // none has it.
   getPublicPhoto(name: string): Promise<string | null>
-  // `createdBy` is the email of the admin who adds the collective, or null if it adds itself by applying. The members
-  // sent by name are created, as artists whom `createdBy` adds. `photo` is its photo, once it's stored, or null for
-  // none. Throws an EmailTaken or an InvalidMember.
+  // `createdBy` is the email of the team member who adds the collective, or null if it adds itself by applying. The
+  // members sent by name are created, as artists whom `createdBy` adds. `photo` is its photo, once it's stored, or null
+  // for none. Throws an EmailTaken or an InvalidMember.
   create(collective: CollectiveProfile & { photo: NewPhoto | null; createdBy: string | null }): Promise<StoredCollective>
   // Changes the fields of the collective's profile that `changes` has, its members when it has them, and its photo when
   // it has one: a new one, once it's stored, or null to remove it. The members sent by name are created, as artists
@@ -83,7 +83,7 @@ async function lockMembers(tx: Queryable, members: SentMember[]) {
 }
 
 // A new member of a collective, known only by their name, as the artist to create: everything but their name is left
-// out, as admins can leave it out (see `AdminArtistProfile` in artists/profile.ts).
+// out, as the team can leave it out (see `AdminArtistProfile` in artists/profile.ts).
 function newMember(name: string, createdBy: string | null): Parameters<ArtistsStore['create']>[0] {
   return {
     name,

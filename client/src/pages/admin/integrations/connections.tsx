@@ -5,12 +5,12 @@ import { useApi } from '../../../api/use-api'
 import { formatDateTime } from '../describe'
 import { Button } from '../button'
 
-// Connecting Claude to the admin pages, and the apps the admin connected, in the integrations section (see
+// Connecting Claude to the admin pages, and the apps the team member connected, in the integrations section (see
 // docs/design/client/admin/integrations.md).
 
 export function ConnectClaude() {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
-  // The MCP server's, which admins give Claude.
+  // The MCP server's, which team members give Claude.
   const address = `${window.location.origin}/mcp`
 
   const copyAddress = async () => {
@@ -58,7 +58,7 @@ export function ConnectClaude() {
   )
 }
 
-// One of the admin's connections. `onChange` reloads the list once it's ended, or failed to.
+// One of the team member's connections. `onChange` reloads the list once it's ended, or failed to.
 function ConnectionRow({ connection, onChange }: { connection: Schema<'Connection'>; onChange: () => void }) {
   const [status, setStatus] = useState<{ kind: 'idle' | 'sending' } | { kind: 'error'; message: string }>({ kind: 'idle' })
 

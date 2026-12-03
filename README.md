@@ -54,16 +54,17 @@ npm run dev
 This starts the Vite dev server at http://localhost:5173 and the Fastify server at http://localhost:3000, unless `.env`
 says otherwise (see "Several checkouts" below).
 
-To log in to the admin pages at http://localhost:5173/admin, create an admin once the server has started (it creates the
-database's tables when it starts). This prints a link where you choose your password:
+To log in to the admin pages at http://localhost:5173/admin, add yourself to the team with `create-admin` once the
+server has started (it creates the database's tables when it starts). This prints a link where you choose your password:
 
 ```sh
 npm run create-admin -w server -- you@example.com
 ```
 
-Running it again for an existing admin gives a link that resets their password. Logging in, like applying through the
-"Appliquer" form, takes a Cloudflare Turnstile token, which the browser gets from Cloudflare, and the server checks with
-it: both need Cloudflare to be reachable, and use the Turnstile test keys from `.env.example`, which let everyone through.
+Running it again for an existing team member gives a link that resets their password. Logging in, like applying through
+the "Appliquer" form, takes a Cloudflare Turnstile token, which the browser gets from Cloudflare, and the server checks
+with it: both need Cloudflare to be reachable, and use the Turnstile test keys from `.env.example`, which let everyone
+through.
 
 ### Seed data
 
@@ -75,9 +76,9 @@ show (see `e2e/seed-data.ts`):
 npm run seed
 ```
 
-It goes through the server's API, as an admin of its own, `seed@example.com`, whom it creates with `create-admin`, along
-with another one, `seed-colleague@example.com`, both of whom are then listed among the admins: some of the sessions are
-assigned to the one, some to the other, and some to none. You still log in as your own admin. Seeding again only adds
+It goes through the server's API, as a team member of its own, `seed@example.com`, whom it creates with `create-admin`,
+along with another one, `seed-colleague@example.com`, both of whom are then listed among the team: some of the sessions
+are assigned to the one, some to the other, and some to none. You still log in as yourself. Seeding again only adds
 the artists and the collectives that aren't there, by their email, or by their name for those without one, so to seed an
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
@@ -155,7 +156,7 @@ With `npm run dev` running, connect Claude Code to the dev server's MCP server (
 claude mcp add --transport http parking-radio "http://localhost:${CLIENT_PORT:-5173}/mcp"
 ```
 
-Then `/mcp` in Claude Code opens the page where you allow it, once logged in as an admin.
+Then `/mcp` in Claude Code opens the page where you allow it, once logged in.
 
 ### Testing and building
 

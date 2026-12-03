@@ -2,8 +2,9 @@ import { z } from 'zod'
 import type { Queryable } from '../db/connection.js'
 import { featureFlags } from '../db/schema.js'
 
-// Feature flags: switches that admins turn on and off, to change what the site does without deploying it again (see
-// docs/design/server/features.md). Every flag is off until an admin turns it on, and "off" has to be the safe option.
+// Feature flags: switches that the team turns on and off, to change what the site does without deploying it again (see
+// docs/design/server/features.md). Every flag is off until a team member turns it on, and "off" has to be the safe
+// option.
 
 // The flags, in the order the admin pages show them. Adding a flag takes adding its id here, then its name on the admin
 // pages (FEATURE_LABELS in the client), which gets the ids from openapi.json, once it's regenerated with
@@ -15,11 +16,11 @@ export const FEATURES = ['evenements-publics'] as const
 export const FeatureId = z.enum(FEATURES).meta({ id: 'FeatureId' })
 export type FeatureId = z.infer<typeof FeatureId>
 
-// A flag, as admins turned it on or off.
+// A flag, as the team turned it on or off.
 export type StoredFeature = {
   id: FeatureId
   enabled: boolean
-  // The email of the admin who last turned the flag on or off, and when. Null until then.
+  // The email of the team member who last turned the flag on or off, and when. Null until then.
   updatedBy: string | null
   updatedAt: Date | null
 }

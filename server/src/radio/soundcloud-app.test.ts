@@ -37,7 +37,7 @@ describe('soundCloudApp', () => {
     expect(newClient).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the client of the same credentials entered again, e.g. by another admin, and shows who entered them', async () => {
+  it('keeps the client of the same credentials entered again, e.g. by another team member, and shows who entered them', async () => {
     const { app, newClient, stored } = setUp()
     stored.entered = ENTERED
     const client = await app.client()

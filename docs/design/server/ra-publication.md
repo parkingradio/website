@@ -1,11 +1,11 @@
 # Publishing on RA
 
 What the bookmarklet that creates a session's event on Resident Advisor gets from the server, and how it saves the event
-in the session (see [Publier sur RA](../client/admin/publier-sur-ra.md)). The bookmarklet runs on RA's site, as the
-admin logged in to RA there, since RA only takes their login from their own browser: it's the one that calls RA, and the
-server never does. Everything else, i.e. what the event is, comes from the server. A session's event on RA is its
+in the session (see [Publier sur RA](../client/admin/publier-sur-ra.md)). The bookmarklet runs on RA's site, as the team
+member logged in to RA there, since RA only takes their login from their own browser: it's the one that calls RA, and
+the server never does. Everything else, i.e. what the event is, comes from the server. A session's event on RA is its
 `raEvent` (see [Links, in Sessions](sessions.md#links)), which the bookmarklet sets once it created the event on RA, or
-an admin sets by hand.
+a team member sets by hand.
 
 These endpoints aren't tools of the [MCP server](mcp.md), since the token is a secret.
 
@@ -17,15 +17,15 @@ bookmarklet. The token gives access to that session's event and its flyer for pu
 session's event on RA while it has none, and to nothing else.
 
 It's signed by the server, with a key it derives from its secret for this purpose only, so that it can never pass for
-another of its tokens, e.g. an admin's session. It holds the session, the admin who asked for it, and when it expires,
-1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature, that it hasn't expired,
-and that the admin hasn't been revoked or chosen a new password since it was given, which end it as they end the
-admin's sessions (see [Sessions, in Admins](team.md#sessions)).
+another of its tokens, e.g. a team member's session. It holds the session, the team member who asked for it, and when it
+expires, 1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature, that it hasn't
+expired, and that the team member hasn't been revoked or chosen a new password since it was given, which end it as they
+end the team member's sessions (see [Sessions, in The team](team.md#sessions)).
 
 Requests send it in their `Authorization` header, as `Bearer <token>`, rather than in their address, which the
 servers in front of this one log, e.g. nginx and Cloudflare. Requests without a valid one fail with 403, and an error
-that doesn't quote it, before anything else is read. Not 401, which only admin endpoints give (see
-[Admin endpoints, in Conventions](README.md#conventions)). There's no rate limit (see
+that doesn't quote it, before anything else is read. Not 401, which only team endpoints give (see
+[Team endpoints, in Conventions](README.md#conventions)). There's no rate limit (see
 [Rate limits, in Conventions](README.md#conventions)): tokens can't be guessed.
 
 The bookmarklet gets the token through the fragment of RA's page's address, which RA's own scripts can read before the
@@ -71,7 +71,7 @@ its transparent parts, if any, on white, lowering its quality only as far as it 
 
 ## `POST /api/admin/sessions/:id/ra-publication` (admin)
 
-Takes no body. Gives a new token for the session (see [The token](#the-token)), for the logged-in admin.
+Takes no body. Gives a new token for the session (see [The token](#the-token)), for the logged-in team member.
 
 | Response field | Type | |
 |---|---|---|
@@ -108,8 +108,8 @@ is missing.
 ## `PUT /api/ra-publication/ra-event`
 
 Sets the session's `raEvent`, for the token in `Authorization`, once the bookmarklet created the event on RA. It's the
-only endpoint where the token, rather than an admin's session, changes something, and it only changes that: the
-session's `raEvent`, only while it has none. It counts as changing the session, by the admin the token is for, now
+only endpoint where the token, rather than a team member's session, changes something, and it only changes that: the
+session's `raEvent`, only while it has none. It counts as changing the session, by the team member the token is for, now
 (`updatedBy` and `updatedAt`), whatever the session's status or start, since the event is on RA all the same.
 
 | Request field | Type | |

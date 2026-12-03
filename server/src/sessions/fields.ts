@@ -6,15 +6,15 @@ import { GENRES } from '../artists/profile.js'
 import { raEventId, soundcloudTrackLink, youtubeVideoId } from './links.js'
 
 // The fields of sessions and sets: the rules every session and set has to follow (see docs/design/server/sessions.md),
-// as the zod schemas the server checks them with, which openapi.json is generated from. Only admins send them, so their
-// errors are in English. Each error is a whole sentence, and the server answers with the first one, in the order of the
-// fields.
+// as the zod schemas the server checks them with, which openapi.json is generated from. Only the team sends them, so
+// their errors are in English. Each error is a whole sentence, and the server answers with the first one, in the order
+// of the fields.
 //
 // Responses are checked against the lists that sets' performance types and genres are from too, which are applications'
 // and artists' (see applications/fields.ts and artists/profile.ts).
 
-// Admins follow sessions and sets on the admin pages: every one starts as "planned", then is "done" once it's been
-// played, or "cancelled". Admins can change a status to any other, except that a cancelled session only has cancelled
+// The team follows sessions and sets on the admin pages: every one starts as "planned", then is "done" once it's been
+// played, or "cancelled". The team can change a status to any other, except that a cancelled session only has cancelled
 // sets (see sessions/store.ts).
 export const STATUSES = ['planned', 'done', 'cancelled'] as const
 export const BAD_STATUS = `The status must be one of ${STATUSES.join(', ')}`
@@ -178,7 +178,7 @@ const RA_EVENT_DESCRIPTION = "The event's id on RA, or a link to it"
 // docs/design/server/ra-publication.md), reduced to its id.
 export const SentRaEvent = z.string({ error: RA_EVENT }).meta({ description: RA_EVENT_DESCRIPTION }).transform(parsing(raEventId, RA_EVENT))
 
-// A session's fields, as admins send them, cleaned up as they're checked: links are reduced to what's kept (see
+// A session's fields, as the team sends them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts). Each one on its own, as a change can send some of them (see `changesTo` in api/schemas.ts), then,
 // when a session is added, together, in `NewSessionFields`, while a change's are checked together on the session as it
 // would then be (see `brokenSessionRule`, which the store checks too).
@@ -244,7 +244,7 @@ export const Genre = z.enum(GENRES, { error: BAD_GENRE })
 export const MAX_VIDEO_OFFSET_MS = 24 * 60 * 60 * 1000
 const VIDEO_OFFSET = `The video offset must be a whole number of milliseconds, from -${MAX_VIDEO_OFFSET_MS} to ${MAX_VIDEO_OFFSET_MS}`
 
-// A set's fields, as admins send them, cleaned up as they're checked: links are reduced to what's kept (see
+// A set's fields, as the team sends them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts), performance types are in the order of PERFORMANCE_TYPES, and performance types and genres are
 // without duplicates. Each one on its own, like a session's, then together, in `SetFields`. A set's place among its
 // session's sets isn't one of them: it's changed on its own (see `SetPosition`).

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # The MCP server, end to end against a real database and the image's own design documents: Claude, connected through
-# OAuth, lists the tools and calls them, as the admin who connected it, without seeing artists' emails and phone numbers,
-# and can't anymore once the admin disconnects it. The unit tests check the tools against routes of their own.
+# OAuth, lists the tools and calls them, as the team member who connected it, without seeing artists' emails and phone
+# numbers, and can't anymore once the team member disconnects it. The unit tests check the tools against routes of their
+# own.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -53,14 +54,14 @@ expect_status 200
 expect_body_contains '"name":"create_artist","title":"Ajouter un artiste","description":"Once per conversation, before using it, read the rules with `read_documentation`, area `artists`. '
 expect_body_contains '"name":"read_documentation"'
 
-echo "  a tool adds an artist as the admin, and gives it back without its email and phone"
+echo "  a tool adds an artist as the team member, and gives it back without its email and phone"
 call create_artist "{\"name\":\"MCP Integration\",\"email\":\"${EMAIL}\",\"phone\":\"514 555 0123\",\"links\":{\"web\":\"https://example.com\"}}"
 expect_body_contains '\"name\":\"MCP Integration\"'
 expect_body_lacks "$EMAIL"
 expect_body_lacks '\"phone\"'
 artist="$(sql "select id from artists where lower(email) = '${EMAIL}'")"
 [ -n "$artist" ] || fail "expected the artist to be added"
-[ "$(sql "select created_by from artists where id = '${artist}'")" = "$ADMIN_EMAIL" ] || fail "expected the admin to have added the artist"
+[ "$(sql "select created_by from artists where id = '${artist}'")" = "$ADMIN_EMAIL" ] || fail "expected the team member to have added the artist"
 
 echo "  changing the artist only changes what it's given, which keeps the email and phone, without giving them back"
 call update_artist "{\"id\":\"${artist}\",\"name\":\"MCP Integration 2\"}"
@@ -122,10 +123,10 @@ expect_body_contains '\"durationMinutes\":null,\"performanceTypes\"'
 expect_body_lacks 'offsetMinutes'
 expect_body_contains '\"soundcloudTrack\":null'
 
-echo "  the admins are listed, with their ids, so that a session can be given an assignee"
+echo "  the team is listed, with their ids, so that a session can be given an assignee"
 call list_team_members '{}'
 admin="$(printf '%s' "$BODY" | sed -n 's/.*\\"id\\":\\"\([^\\]*\)\\",\\"email\\":\\"'"${ADMIN_EMAIL}"'\\".*/\1/p')"
-[ -n "$admin" ] || fail "expected the admin to be listed with their id"
+[ -n "$admin" ] || fail "expected the team member to be listed with their id"
 call update_session "{\"id\":\"${session}\",\"assignee\":\"${admin}\"}"
 expect_body_contains "\\\"assignee\\\":{\\\"id\\\":\\\"${admin}\\\",\\\"email\\\":\\\"${ADMIN_EMAIL}\\\"}"
 call update_session "{\"id\":\"${session}\",\"assignee\":null}"
@@ -161,23 +162,23 @@ other="$(sql "select id from sets where session_id = '${session}' and id <> '${s
 call update_set_position "{\"id\":\"${other}\",\"position\":0}"
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${other}\\\""
 [ "$(sql "select position from sets where id = '${set}'")" = 1 ] || fail "expected the first set to be moved second"
-echo "  a set is moved to another session, as the admin, which gives both sessions"
+echo "  a set is moved to another session, as the team member, which gives both sessions"
 call create_session '{"durationMinutes":120,"type":"other","name":"AILLEURS","description":""}'
 elsewhere="$(sql "select id from sessions where name = 'AILLEURS'")"
 call update_set_session "{\"id\":\"${set}\",\"session\":\"${elsewhere}\"}"
 expect_body_contains "\\\"session\\\":{\\\"id\\\":\\\"${elsewhere}\\\""
 expect_body_contains "\\\"previousSession\\\":{\\\"id\\\":\\\"${session}\\\""
 [ "$(sql "select session_id || ' ' || updated_by from sets where id = '${set}'")" = "${elsewhere} ${ADMIN_EMAIL}" ] \
-    || fail "expected the set to be moved, as the admin who connected the app"
+    || fail "expected the set to be moved, as the team member who connected the app"
 call update_set_session "{\"id\":\"${set}\",\"session\":\"${session}\"}"
 [ "$(sql "select session_id || ' ' || position from sets where id = '${set}'")" = "${session} 1" ] || fail "expected the set to be moved back, last"
 call delete_session "{\"id\":\"${elsewhere}\"}"
-echo "  a set's status is changed as the admin, which makes its session done once none of its sets is planned, and deleting one gives its session"
+echo "  a set's status is changed as the team member, which makes its session done once none of its sets is planned, and deleting one gives its session"
 call update_set_status "{\"id\":\"${other}\",\"status\":\"done\"}"
 call delete_set "{\"id\":\"${set}\"}"
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${other}\\\""
 [ "$(sql "select status || ' ' || status_updated_by from sessions where id = '${session}'")" = "done ${ADMIN_EMAIL}" ] \
-    || fail "expected the session to be done, as the admin who connected the app"
+    || fail "expected the session to be done, as the team member who connected the app"
 call delete_set "{\"id\":\"${other}\"}"
 
 echo "  a session's description alone is changed, keeping the rest and its flyer, which tools can't send, but remove"
@@ -207,7 +208,7 @@ request "${MCP}/other"
 expect_status 404
 expect_body '^\{"ok":false,"error":"Not found"\}$'
 
-echo "  once the admin disconnects Claude, its access token doesn't work anymore"
+echo "  once the team member disconnects Claude, its access token doesn't work anymore"
 json DELETE "${BASE_URL}/api/admin/connections/${connection}"
 expect_status 200
 mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

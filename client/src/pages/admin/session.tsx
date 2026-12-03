@@ -14,9 +14,9 @@ type Session =
 
 // What requires a session goes through here, e.g. every admin page: logged out, it shows the login form in its place, so
 // that logging in leads straight to what was asked for. That's also the case when the session ends while it's open: it
-// goes away, and logging in shows it again, loaded anew. `children` gets the logged-in admin, and what to call once they
-// logged out, which shows the login form without saying that the session ended. `notice` says why logging in is
-// needed, e.g. to allow an app, unless the session ended.
+// goes away, and logging in shows it again, loaded anew. `children` gets the logged-in team member, and what to call
+// once they logged out, which shows the login form without saying that the session ended. `notice` says why logging in
+// is needed, e.g. to allow an app, unless the session ended.
 export function RequireSession({ notice, children }: { notice?: string; children: (user: LoggedInUser, loggedOut: () => void) => ReactNode }) {
   const [session, setSession] = useState<Session>({ status: 'checking' })
 

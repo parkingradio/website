@@ -13,7 +13,7 @@ function bookmarklet(origin: string): string {
 }
 
 export function RaBookmarklet() {
-  // Outside production, its name says which environment it's from, so that admins tell their bookmarks apart.
+  // Outside production, its name says which environment it's from, so that team members tell their bookmarks apart.
   const stamp = useEnvironmentStamp()
   return (
     <>

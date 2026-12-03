@@ -17,8 +17,8 @@ import type { RaPublication } from './token.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
-    // What the token of a request to the endpoints that take one is for, with its admin's email, who changes what it
-    // changes.
+    // What the token of a request to the endpoints that take one is for, with its team member's email, who changes what
+    // it changes.
     raPublication: (RaPublication & { email: string }) | null
   }
 }
@@ -68,7 +68,7 @@ const RaPublicationResponse = z
 
 type Options = {
   store: SessionsStore
-  // Who the tokens' admins are, and the version of their sessions.
+  // Who the tokens' team members are, and the version of their sessions.
   team: Pick<TeamStore, 'emailAndSessionVersion'>
   // Where sessions' flyers are kept.
   photos: Pick<Photos, 'read'>
@@ -110,8 +110,8 @@ async function tokenRoutes(app: FastifyInstance, { store, team, photos, environm
     if (fromRa(request)) reply.header('access-control-allow-origin', request.headers.origin)
   })
 
-  // The token is checked before anything else is read, e.g. a body. It's only valid while its admin's sessions have its
-  // version: revoking them, or their choosing a new password, ends it.
+  // The token is checked before anything else is read, e.g. a body. It's only valid while its team member's sessions
+  // have its version: revoking them, or their choosing a new password, ends it.
   app.addHook('onRequest', async (request, reply) => {
     if (request.method === 'OPTIONS') return
     const token = bearerToken(request)

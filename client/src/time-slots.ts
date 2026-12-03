@@ -1,5 +1,6 @@
-// The programmation's time slots, in Québec time: artists pick from them on Appliquer, and the admin's session forms
-// fill a session's times in from them (see docs/design/client/appliquer.md and docs/design/client/admin/sessions.md).
+// The programmation's time slots, in Québec time: artists pick from them on Appliquer, and the admin pages' session
+// forms fill a session's times in from them (see docs/design/client/appliquer.md and
+// docs/design/client/admin/sessions.md).
 export const TIME_SLOTS = [
   { id: '11-15', label: '11 h – 15 h', start: '11:00', end: '15:00' },
   { id: '13-17', label: '13 h – 17 h', start: '13:00', end: '17:00' },

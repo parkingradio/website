@@ -46,12 +46,12 @@ login 198.51.100.32 "$ADMIN_EMAIL" "$ADMIN_PASSWORD"
 expect_status 200
 cookie="$(session_cookie)"
 
-# add <body> -- add a feed, as the admin.
+# add <body> -- add a feed, as the team member.
 add() {
     request --header "Cookie: ${cookie}" --request POST --header 'Content-Type: application/json' --data "$1" "$URL"
 }
 
-# change <id> <body> -- change a feed, as the admin.
+# change <id> <body> -- change a feed, as the team member.
 change() {
     request --header "Cookie: ${cookie}" --request PATCH --header 'Content-Type: application/json' --data "$2" "${URL}/$1"
 }

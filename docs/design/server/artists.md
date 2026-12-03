@@ -9,13 +9,13 @@ applications for a set are in [Applications](applications.md), the collectives t
 Each artist has a profile, and maybe a photo, and is a row of the `artists` table (`server/src/db/schema.ts`).
 
 The rules a profile has to follow are the schemas of `server/src/artists/profile.ts` (`ArtistProfile`, and
-`AdminArtistProfile` for admins), and the server checks every profile it's sent against them. The server explains
-what's wrong with a profile or a photo in French, unlike its other admin errors, because artists see the same messages
-when they apply.
+`AdminArtistProfile` for the team), and the server checks every profile it's sent against them. The server explains
+what's wrong with a profile or a photo in French, unlike the other errors of its team endpoints, because artists see the
+same messages when they apply.
 
-Admins can leave out more than artists: the admin endpoints take profiles without a country, city, genres, bio, links,
-email or phone, since admins bring in artists who applied elsewhere, e.g. through the original Google Form, which didn't
-always ask for them, or whom they only know by name. When an artist is added, what's left out, or sent as null, is
+The team can leave out more than artists: the team endpoints take profiles without a country, city, genres, bio, links,
+email or phone, since the team brings in artists who applied elsewhere, e.g. through the original Google Form, which
+didn't always ask for them, or whom it only knows by name. When an artist is added, what's left out, or sent as null, is
 stored as an empty string, or an empty list or object, except the email, which is null, so that any number of artists
 can be without one. When some of their fields are changed, what's left out stays as it is, and what's sent as null, or
 empty, is removed, and stored the same way. An artist applying alone with `POST /api/applications` has to send all of
@@ -26,13 +26,13 @@ A profile has:
 | Field | Type | |
 |---|---|---|
 | `name` | string | Up to 100 characters |
-| `country` | string | ISO 3166-1 alpha-2 code, e.g. `"CA"` (one of `COUNTRIES` in `server/src/artists/profile.ts`), or `""` when an admin left it out |
-| `city` | string | As the artist wrote it. Up to 100 characters, or `""` when an admin left it out |
-| `genres` | list of strings | The ids of at least one of `GENRES` in `server/src/artists/profile.ts` (e.g. `"drum-and-bass"`), most important first, or none when an admin left them out |
-| `bio` | string | Up to 5000 characters, or `""` when an admin left it out |
-| `links` | object | By site (`soundcloud`, `instagram`, `web`, `bandcamp`, `mixcloud`, `ra`, `youtube`, `spotify`, `tiktok`), at least one, or none when an admin left them out: see below |
-| `email` | string or null | Up to 200 characters, or null when an admin left it out. Two artists can't have the same one, whatever its case |
-| `phone` | string | At least 7 digits. Up to 40 characters, or `""` when an admin left it out |
+| `country` | string | ISO 3166-1 alpha-2 code, e.g. `"CA"` (one of `COUNTRIES` in `server/src/artists/profile.ts`), or `""` when a team member left it out |
+| `city` | string | As the artist wrote it. Up to 100 characters, or `""` when a team member left it out |
+| `genres` | list of strings | The ids of at least one of `GENRES` in `server/src/artists/profile.ts` (e.g. `"drum-and-bass"`), most important first, or none when a team member left them out |
+| `bio` | string | Up to 5000 characters, or `""` when a team member left it out |
+| `links` | object | By site (`soundcloud`, `instagram`, `web`, `bandcamp`, `mixcloud`, `ra`, `youtube`, `spotify`, `tiktok`), at least one, or none when a team member left them out: see below |
+| `email` | string or null | Up to 200 characters, or null when a team member left it out. Two artists can't have the same one, whatever its case |
+| `phone` | string | At least 7 digits. Up to 40 characters, or `""` when a team member left it out |
 
 A field's length is checked first: one that's too long gets only that error, e.g. not an email address's format (links
 aside, whose length is that of what's stored, so it's checked once they're read).
@@ -48,8 +48,8 @@ An artist, as the endpoints below return them, is their profile with:
 |---|---|---|
 | `id` | string | |
 | `createdAt` | string | When the artist was added |
-| `createdBy` | string or null | The email of the admin who added the artist, or null when they came through `POST /api/applications`, by applying alone or as one of the artists of a collective that applied |
-| `updatedBy` | string or null | The email of the admin who last changed the artist. Joining or leaving a collective doesn't count |
+| `createdBy` | string or null | The email of the team member who added the artist, or null when they came through `POST /api/applications`, by applying alone or as one of the artists of a collective that applied |
+| `updatedBy` | string or null | The email of the team member who last changed the artist. Joining or leaving a collective doesn't count |
 | `updatedAt` | string or null | When |
 | `hasPhoto` | boolean | Whether the artist has a photo |
 | `collectives` | list of objects | The collectives the artist is in, with the `id` and `name` of each one, by name, whatever its case |
@@ -93,8 +93,8 @@ makes its sets' performers public, and un-announcing it makes them private again
 public. Everyone else is private, e.g. the artists who only applied: there's no public list of artists, and the public
 endpoints fail with 404 for a private artist, as for one that doesn't exist.
 
-An artist's public profile has their `id`, `name`, `country`, `city`, `genres`, `bio` and `links`, as the admin
-endpoints give them, and `photo`, where the public gets the sizes of their photo (see [Photos](#photos)), by width,
+An artist's public profile has their `id`, `name`, `country`, `city`, `genres`, `bio` and `links`, as the team endpoints
+give them, and `photo`, where the public gets the sizes of their photo (see [Photos](#photos)), by width,
 `{"320": "<url>", "1280": "<url>"}`, or null when they have none. Never their email or phone, who added or changed them,
 or their collectives, which could name collectives that aren't public.
 

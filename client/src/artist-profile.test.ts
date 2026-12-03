@@ -203,7 +203,7 @@ describe('checkProfile, as the server answers', () => {
 
   describe('leniently', () => {
     const LENIENT = { lenient: true }
-    // What admins can leave out, as it's saved when they do.
+    // What team members can leave out, as it's saved when they do.
     const LEFT_OUT: Partial<Profile> = { country: '', city: '', genres: [], bio: '', links: {}, email: null, phone: '' }
 
     it('takes a profile without a country, city, genres, bio, links, email or phone', () => {

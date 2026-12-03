@@ -6,7 +6,7 @@ import type { TeamStore, StoredTeamMember } from './store.js'
 import type { SendEmail } from '../core/email.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
 
-// Admin routes for the admins themselves: see them, invite them, and revoke them. Logging in is in
+// Admin routes for the team itself: see them, invite them, and revoke them. Logging in is in
 // team/auth-routes.ts.
 
 const TeamMember = z
@@ -16,12 +16,12 @@ const TeamMember = z
     status: TeamMemberStatus,
     // While they're invited.
     inviteExpiresAt: Timestamp.nullable(),
-    // The email of the admin who invited them. Null when they were created with the create-admin command, or before that
-    // was known.
+    // The email of the team member who invited them. Null when they were created with the create-admin command, or
+    // before that was known.
     invitedBy: z.string().nullable(),
     // When they were invited.
     createdAt: Timestamp,
-    // Whether this is the admin who asked.
+    // Whether this is the team member who asked.
     you: z.boolean(),
   })
   .meta({ id: 'TeamMember' })
@@ -38,7 +38,7 @@ const InviteEmail = z
   .refine(isEmailAddress, NOT_AN_EMAIL_ADDRESS)
   .meta({ description: `An email address, which is trimmed, up to ${EMAIL_MAX_LENGTH} characters` })
 
-// An admin, as the admin pages show them to `you`, the admin who asked, `now`.
+// A team member, as the admin pages show them to `you`, the team member who asked, `now`.
 function teamMember(stored: StoredTeamMember, you: string, now: Date): z.infer<typeof TeamMember> {
   const status = teamMemberStatus(stored, now)
   return {
@@ -66,7 +66,8 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
   api.get(
     '/api/admin/team',
     {
-      // A tool, unlike the others of admins, since it gives no access: apps need admins' ids to assign sessions.
+      // A tool, unlike the team's other routes, since it gives no access: apps need team members' ids to assign
+      // sessions.
       config: { admin: true, tool: { title: "Voir l'équipe" } },
       schema: {
         operationId: 'list_team_members',
@@ -89,20 +90,20 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
       schema: {
         summary: 'Revokes a team member, or cancels their invite',
         tags: ['The team'],
-        // Any id, so that one that isn't an admin's gets a 404.
+        // Any id, so that one that isn't a team member's gets a 404.
         params: z.object({ id: z.string() }),
         response: { 200: Ok, 404: ApiError, 409: ApiError },
       },
     },
     async (request, reply) => {
-      // There's always an admin left this way, and if two revoke each other at once, the create-admin command remains. Ids
-      // are UUIDs, which the database matches whatever their case, and are lowercase in sessions.
+      // There's always a team member left this way, and if two revoke each other at once, the create-admin command
+      // remains. Ids are UUIDs, which the database matches whatever their case, and are lowercase in sessions.
       if (request.params.id.toLowerCase() === request.user!.id) {
         return reply.status(409).send({ ok: false, error: "You can't revoke yourself" })
       }
       const revoked = await store.delete(request.params.id)
       if (!revoked) return reply.status(404).send(NO_SUCH_TEAM_MEMBER)
-      // Nothing else keeps track of it once the admin is gone.
+      // Nothing else keeps track of it once the team member is gone.
       request.log.info({ admin: revoked.email, by: request.user!.email }, 'Revoked a team member')
       return { ok: true as const }
     },

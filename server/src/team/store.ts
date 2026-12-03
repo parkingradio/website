@@ -6,14 +6,14 @@ import { isUuid } from '../db/uuid.js'
 import { generateToken } from '../core/tokens.js'
 import { lockSessions } from '../sessions/store.js'
 
-// The admins, and the invites that let them choose their password. Admins are invited from the admin pages, or with the
-// create-admin command (see create-admin.ts), which is also how the first admin is created.
+// The team, and the invites that let team members choose their password. Team members are invited from the admin pages,
+// or with the create-admin command (see create-admin.ts), which is also how the first team member is created.
 
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000
 
 export type InviteOutcome =
-  // `admin` is who the invite is for: a new admin, one who hadn't accepted their invite yet, or one who had, whose
-  // password it resets.
+  // `invitee` is who the invite is for: a new team member, one who hadn't accepted their invite yet, or one who had,
+  // whose password it resets.
   | { kind: 'invited'; token: string; invitee: 'new' | 'pending' | 'active' }
   | { kind: 'active' } // only when `active` is 'refuse'
 
@@ -29,29 +29,30 @@ export type StoredTeamMember = {
 }
 
 export type TeamStore = {
-  // Every admin, by email whatever its case.
+  // Every team member, by email whatever its case.
   list(): Promise<StoredTeamMember[]>
   // Creates an invite to `email` that lasts INVITE_TTL_MS, replacing any earlier invite to that address, and creating the
-  // admin if there's none, as invited by `invitedBy` (an admin's email, or null for the create-admin command). An admin
-  // who already accepted an invite is refused, unless `active` is 'reinvite': then the invite resets their password once
-  // accepted, and their current one keeps working until then.
+  // team member if there's none, as invited by `invitedBy` (a team member's email, or null for the create-admin
+  // command). A team member who already accepted an invite is refused, unless `active` is 'reinvite': then the invite
+  // resets their password once accepted, and their current one keeps working until then.
   invite(email: string, options: { active: 'refuse' | 'reinvite'; invitedBy: string | null }): Promise<InviteOutcome>
-  // Deletes an admin, with their invites, and takes them from the sessions they're assigned to, and returns their email.
-  // Null if there's no such admin.
+  // Deletes a team member, with their invites, and takes them from the sessions they're assigned to, and returns their
+  // email. Null if there's no such team member.
   delete(id: string): Promise<{ email: string } | null>
-  // The version of the admin's sessions (see `sessionVersion` in db/schema.ts), or null if there's no such admin, e.g.
-  // once they were revoked. What requireAuth checks sessions against.
+  // The version of the team member's sessions (see `sessionVersion` in db/schema.ts), or null if there's no such team
+  // member, e.g. once they were revoked. What requireAuth checks sessions against.
   sessionVersion(id: string): Promise<number | null>
-  // The admin's email, and the version of their sessions, or null if there's no such admin. What the tokens for
-  // publishing on RA are checked against, which say who changed what they change (see ra-publication/routes.ts).
+  // The team member's email, and the version of their sessions, or null if there's no such team member. What the tokens
+  // for publishing on RA are checked against, which say who changed what they change (see ra-publication/routes.ts).
   emailAndSessionVersion(id: string): Promise<{ email: string; sessionVersion: number } | null>
 }
 
-// 'active' once the admin has chosen their password. Until then, 'invited' while their invite lasts, and 'expired' after.
+// 'active' once the team member has chosen their password. Until then, 'invited' while their invite lasts, and
+// 'expired' after.
 export const TeamMemberStatus = z.enum(['active', 'invited', 'expired'])
 export type TeamMemberStatus = z.infer<typeof TeamMemberStatus>
 
-// What the admin pages say of an admin, `now`.
+// What the admin pages say of a team member, `now`.
 export function teamMemberStatus({ active, inviteExpiresAt }: Pick<StoredTeamMember, 'active' | 'inviteExpiresAt'>, now: Date): TeamMemberStatus {
   if (active) return 'active'
   return inviteExpiresAt && inviteExpiresAt > now ? 'invited' : 'expired'
@@ -66,7 +67,8 @@ export function teamStore(db: Queryable): TeamStore {
 
   return {
     async list() {
-      // Admins only have more than one invite if two were sent at once, in which case the latest is the one that counts.
+      // Team members only have more than one invite if two were sent at once, in which case the latest is the one that
+      // counts.
       return db
         .select({
           id: users.id,
@@ -121,14 +123,14 @@ export function teamStore(db: Queryable): TeamStore {
   }
 }
 
-// Where an invite leads: the page where the admin chooses their password, on the site at `origin`.
+// Where an invite leads: the page where the team member chooses their password, on the site at `origin`.
 export function inviteLink(origin: string, token: string): string {
   return `${origin}/accept-invite?token=${token}`
 }
 
-// What the create-admin command does: invites `email` whatever the admin's state, and returns what to tell whoever ran
-// it, invite link included. The command gives them the link rather than emailing it, so that it works before email is set
-// up, and so that whoever has access to the server can always get back into the admin pages.
+// What the create-admin command does: invites `email` whatever the team member's state, and returns what to tell
+// whoever ran it, invite link included. The command gives them the link rather than emailing it, so that it works
+// before email is set up, and so that whoever has access to the server can always get back into the admin pages.
 export async function createAdmin(store: Pick<TeamStore, 'invite'>, email: string, origin: string): Promise<string> {
   const outcome = await store.invite(email, { active: 'reinvite', invitedBy: null })
   if (outcome.kind !== 'invited') throw new Error(`Unexpected outcome: ${outcome.kind}`)

@@ -66,7 +66,7 @@ describe('session tokens', () => {
     expect(decodeJwt(token).exp).toBe(now() + SESSION_IDLE_SECONDS)
   })
 
-  it('keeps when the admin logged in, when told', async () => {
+  it('keeps when the team member logged in, when told', async () => {
     const loggedInAt = now() - 20 * DAY
     expect((await verifySessionToken(await signSessionToken(ADMIN, { loggedInAt })))?.loggedInAt).toBe(loggedInAt)
   })
@@ -125,7 +125,8 @@ describe('session tokens', () => {
 
 describe('requireAuth', () => {
   const originalEnv = { ...process.env }
-  // The version of the sessions of the admin asked about, as the database would say. Null for an admin who was revoked.
+  // The version of the sessions of the team member asked about, as the database would say. Null for one who was
+  // revoked.
   let version: number
   const sessionVersion = vi.fn(async (id: string) => (id === 'user-1' ? version : null))
 
@@ -174,12 +175,12 @@ describe('requireAuth', () => {
     expect(sessionVersion).toHaveBeenCalledWith('user-1')
   })
 
-  it('returns 401 for the session of an admin who was revoked', async () => {
+  it('returns 401 for the session of a team member who was revoked', async () => {
     const response = await getProtected(buildApp(), { id: 'revoked-user', email: 'revoked@example.com', sessionVersion: 0 })
     expect(response.statusCode).toBe(401)
   })
 
-  it('returns 401 for a session that started before the admin chose a new password', async () => {
+  it('returns 401 for a session that started before the team member chose a new password', async () => {
     const app = buildApp()
     const cookies = await sessionCookies({ id: 'user-1', email: 'admin@example.com', sessionVersion: 0 })
     version = 1
@@ -217,7 +218,7 @@ describe('requireAuth', () => {
 
 describe('renewing sessions', () => {
   const originalEnv = { ...process.env }
-  // The version of the sessions of the admin asked about, as the database would say.
+  // The version of the sessions of the team member asked about, as the database would say.
   let version: number
 
   beforeEach(() => {
@@ -240,7 +241,7 @@ describe('renewing sessions', () => {
     const api = zodRoutes(app)
     const admin = { admin: true, tool: null }
     api.get('/api/admin/thing', { config: admin, schema: { response: { 200: Ok } } }, async (request) => {
-      // The admin, as routes get them, without when they logged in.
+      // The team member, as routes get them, without when they logged in.
       expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion'])
       return { ok: true as const }
     })
@@ -348,7 +349,7 @@ describe('renewing sessions', () => {
       status: 403,
       cookie: undefined,
     })
-    // Once the admin chose a new password.
+    // Once the team member chose a new password.
     version = 1
     expect(await send(app, token)).toEqual({ status: 401, cookie: undefined })
   })

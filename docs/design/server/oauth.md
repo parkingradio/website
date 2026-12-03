@@ -1,7 +1,7 @@
 # OAuth
 
-Apps that act as an admin, e.g. Claude, through the [MCP server](mcp.md). The server is its own OAuth 2.1 authorization
-server: an admin allows an app on a page of the site, once logged in (see
+Apps that act as a team member, e.g. Claude, through the [MCP server](mcp.md). The server is its own OAuth 2.1
+authorization server: a team member allows an app on a page of the site, once logged in (see
 [Autoriser une application](../client/admin/autoriser.md)), and the app then gets tokens with which it uses the MCP
 server as them. The admin pages keep using the session cookie (see [Sessions](team.md#sessions)): tokens are only for
 apps (see [Conventions](README.md#conventions)).
@@ -67,7 +67,7 @@ What a connection can do. There's only one scope:
 
 | Scope | |
 |---|---|
-| `admin` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, who has to be an admin |
+| `admin` | Everything the MCP server's tools do (see [Tools](mcp.md#tools)), as the user, who has to be a team member |
 
 A connection gets the scopes the app asks for. By default, when it asks for none that the server knows, it gets all of
 its user's scopes, which may become fewer once there are other scopes. Scopes the server doesn't know are ignored, and
@@ -242,7 +242,7 @@ it is. Fails with 400 (`invalid_request`) without `token` or `client_id`, or wit
 |---|---|---|
 | `ok` | `true` | |
 | `total` | number | How many connections `connections` has (see [Conventions](README.md#conventions)) |
-| `connections` | list of connections | The logged-in admin's own, the most recently used first |
+| `connections` | list of connections | The logged-in team member's own, the most recently used first |
 
 A connection has:
 
@@ -256,5 +256,5 @@ A connection has:
 
 ## `DELETE /api/admin/connections/:id` (admin)
 
-Ends one of the logged-in admin's connections (see [Connections](#connections)), and responds `{"ok": true}`. Fails with
-404 when there's no such connection, including when it's another admin's.
+Ends one of the logged-in team member's connections (see [Connections](#connections)), and responds `{"ok": true}`.
+Fails with 404 when there's no such connection, including when it's another team member's.

@@ -5,8 +5,8 @@ At `/admin/rotation`: the radio's rotation of sets, in the order they come on ai
 
 ## The rotation
 
-The page says which admin last changed the rotation, and when, once one has. Until the credentials of the SoundCloud app
-have been entered, a line says that the radio can't read any track until then, and links to
+The page says which team member last changed the rotation, and when, once one has. Until the credentials of the
+SoundCloud app have been entered, a line says that the radio can't read any track until then, and links to
 [Configuration](configuration.md), where they're entered.
 
 The sets are listed in the order they come on air, as the server gives them, from the play head (see
@@ -84,8 +84,8 @@ clicked. Otherwise, « enregistrer » asks to confirm, in a dialog on the page r
 - The set on air goes on, and the changes apply from the next set: it's the set under the play head.
 - The set under the play head will go on air right away, in place of the set on air.
 
-The list is saved in the order shown, replacing whatever was saved in the meantime, e.g. by another admin. While the
-page asks to confirm, and while the list is sent, it can't be changed, and while it's sent, « confirmer » reads
+The list is saved in the order shown, replacing whatever was saved in the meantime, e.g. by another team member. While
+the page asks to confirm, and while the list is sent, it can't be changed, and while it's sent, « confirmer » reads
 « enregistrement… ».
 
 Once it's saved, the page shows the rotation as the server returns it, and says that it was saved. When it can't be

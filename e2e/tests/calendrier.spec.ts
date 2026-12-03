@@ -196,7 +196,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   for (const added of [id, newId]) expect((await page.request.delete(`/api/admin/sessions/${added}`)).ok()).toBe(true)
 })
 
-test("the admin's own sessions stand out, another admin's say whose they are on their day, and those to come without one need one", async ({ page }, testInfo) => {
+test("the team member's own sessions stand out, another team member's say whose they are on their day, and those to come without one need one", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
@@ -216,7 +216,7 @@ test("the admin's own sessions stand out, another admin's say whose they are on 
     `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
     `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
   ])
-  // The month tells the admin's own apart, without naming the other admin.
+  // The month tells the team member's own apart, without naming the other team member.
   await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText(`E2E MINE ${unique}`)
   await expect(dayCell(page, day)).not.toContainText(colleague)
 
@@ -554,15 +554,15 @@ test('on phones, the month marks the things on each day, with a "+" as large as 
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-// Only reads the admin's links: "régénérer les liens", on Intégrations, would replace them under the other tests, and its
-// unit tests and the server's integration tests cover it.
-test("the legend says what each kind is, in tooltips, and links to the admin's own calendars", async ({ page, baseURL, isMobile }) => {
+// Only reads the team member's links: "régénérer les liens", on Intégrations, would replace them under the other tests,
+// and its unit tests and the server's integration tests cover it.
+test("the legend says what each kind is, in tooltips, and links to the team member's own calendars", async ({ page, baseURL, isMobile }) => {
   if (isMobile) await page.setViewportSize(NARROW)
   await logIn(page, { at: '/admin/calendrier' })
   const legend = page.getByRole('list', { name: 'Légende' })
   const tooltip = page.getByRole('tooltip')
 
-  // Once the links to the admin's calendars, which move the words, are there.
+  // Once the links to the team member's calendars, which move the words, are there.
   await expect(legend.getByRole('link')).toHaveCount(3)
   const tips = {
     session: 'Toutes les sessions qui ont une date.',

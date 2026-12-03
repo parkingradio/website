@@ -169,8 +169,8 @@ export function sendMissingPhoto(reply: FastifyReply, key: string, what: PhotoOf
   return reply.status(404).send({ ok: false, error })
 }
 
-// Admins' photos can be kept, only in the browser that asked, never in a shared cache, e.g. Cloudflare's, after checking
-// with the server.
+// The photos the team gets as they were sent can be kept, only in the browser that asked, never in a shared cache, e.g.
+// Cloudflare's, after checking with the server.
 const ADMIN_CACHE_CONTROL = 'private, no-cache'
 
 // The options of an admin route that serves a photo or a flyer with `sendPhoto`, along with its summary and tags.
@@ -219,12 +219,12 @@ function hasEtag(ifNoneMatch: string | undefined, etag: string): boolean {
   return ifNoneMatch?.split(',').some((tag) => tag.trim().replace(/^W\//, '') === etag) ?? false
 }
 
-// Sends the photo of an artist or a collective, or the flyer of a session (as `what` says), to an admin, on a route
-// declared with `photoRoute`, as it was sent, or its size at `width`, or a 404 when they have none, when it's missing,
-// or when it has no such size (see artists/backfill.ts). The ETag of a photo is its key, and that of a size the key it's
-// kept under, which are only ever that photo's, wherever it's used (see `photoKey` in keys.ts): it changes exactly when
-// the photo does, and, for a size, when how sizes are made does (see `sizeName` in sizes.ts). So a request that already
-// has it gets a 304 without anything being read, even when the photo is missing.
+// Sends the photo of an artist or a collective, or the flyer of a session (as `what` says), to a team member, on a
+// route declared with `photoRoute`, as it was sent, or its size at `width`, or a 404 when they have none, when it's
+// missing, or when it has no such size (see artists/backfill.ts). The ETag of a photo is its key, and that of a size
+// the key it's kept under, which are only ever that photo's, wherever it's used (see `photoKey` in keys.ts): it changes
+// exactly when the photo does, and, for a size, when how sizes are made does (see `sizeName` in sizes.ts). So a request
+// that already has it gets a 304 without anything being read, even when the photo is missing.
 export async function sendPhoto(
   reply: FastifyReply,
   photos: Photos,
@@ -232,7 +232,7 @@ export async function sendPhoto(
   what: PhotoOf,
   width: PhotoWidth | undefined,
 ) {
-  // Only admins ever get a photo as it was sent: the public gets its sizes from `sendPublicSize`.
+  // Only the team ever gets a photo as it was sent: the public gets its sizes from `sendPublicSize`.
   if (reply.request.routeOptions.config.admin !== true) throw new Error('Photos are only served to the team as they were sent')
   const image = imageOf(what)
   if (!row.photoKey) return sendNoPhoto(reply, what)
@@ -322,7 +322,7 @@ export async function sendPublicSize(
   const key = width && (await find(params.image))
   if (!width || !key) return reply.status(404).send({ ok: false, error: `No such ${image}` })
   const size = await photos.readSize(key, width)
-  // As for admins (see `sendPhoto`).
+  // As for the team (see `sendPhoto`).
   if (!size) return reply.status(404).send({ ok: false, error: `This ${image} has no size ${width} pixels wide` })
   return reply
     .header('Content-Type', SIZE_TYPE)

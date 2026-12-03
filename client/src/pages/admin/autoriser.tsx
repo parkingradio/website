@@ -7,8 +7,9 @@ import { SCOPE_DESCRIPTIONS } from './describe'
 import { RequireSession } from './session'
 import { Button } from './button'
 
-// The page where an admin allows an app, e.g. Claude, to act as them (see docs/design/client/admin/autoriser.md). Apps send
-// the admin's browser here with their request in the address, and the page sends it back to them with the answer.
+// The page where a team member allows an app, e.g. Claude, to act as them (see docs/design/client/admin/autoriser.md).
+// Apps send the team member's browser here with their request in the address, and the page sends it back to them with
+// the answer.
 
 // The request's parameters, as they're in the page's address, with those that are there more than once as lists, which the
 // server refuses.

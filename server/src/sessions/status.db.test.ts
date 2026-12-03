@@ -20,7 +20,7 @@ import { checkSessionsInvariants } from './test-invariants.js'
 // its sets are played, even with requests sent at the same time (see "Status" in docs/design/server/sessions.md). The
 // property-based tests of rules.db.test.ts check these after random requests too.
 
-// Another admin than the one who adds the sessions, to tell who changed a status.
+// Another team member than the one who adds the sessions, to tell who changed a status.
 const OTHER_ADMIN = { ...TEST_ADMIN, id: 'other-admin-id', email: 'other@example.com' }
 
 type Tracked = {
@@ -108,7 +108,7 @@ beforeEach(async () => {
 })
 
 describe('a planned session', () => {
-  it('becomes done once none of its sets is planned, a cancelled one counting as finished, as the admin who changed the last one, at the same time', async () => {
+  it('becomes done once none of its sets is planned, a cancelled one counting as finished, as the team member who changed the last one, at the same time', async () => {
     const { sets } = await sessionWithSets(['done', 'planned', 'planned'])
     expect((await setStatus(sets[1], 'cancelled')).json().session.status).toBe('planned')
 
@@ -154,7 +154,7 @@ describe('a planned session', () => {
 })
 
 describe('a session that is done', () => {
-  it('is planned again when one of its sets is, from done or from cancelled, as the admin who did it, at the same time', async () => {
+  it('is planned again when one of its sets is, from done or from cancelled, as the team member who did it, at the same time', async () => {
     const { session, sets } = await sessionWithSets(['done', 'cancelled'])
     expect((await sessionOf(session)).status).toBe('done')
     const changed: Session = (await setStatus(sets[0], 'planned', OTHER_ADMIN)).json().session
@@ -165,7 +165,7 @@ describe('a session that is done', () => {
     await checkSessionsInvariants(database.db)
   })
 
-  it('is planned again when a set is added to it, as the admin who added it, when they did, and done again once that set is', async () => {
+  it('is planned again when a set is added to it, as the team member who added it, when they did, and done again once that set is', async () => {
     const { session } = await sessionWithSets(['done'])
     const changed: Session = (await request('POST', `/api/admin/sessions/${session}/sets`, newSet(), OTHER_ADMIN)).json().session
     const added = changed.sets[1]
@@ -176,7 +176,7 @@ describe('a session that is done', () => {
 })
 
 describe('marking a session done', () => {
-  it('marks its planned sets done, as the same admin, at the same time, and leaves the others as they are', async () => {
+  it('marks its planned sets done, as the same team member, at the same time, and leaves the others as they are', async () => {
     const { session, sets } = await sessionWithSets(['done', 'cancelled', 'planned', 'planned'])
     const before = await sessionOf(session)
     const response = await sessionStatus(session, 'done', OTHER_ADMIN)
@@ -206,7 +206,7 @@ describe('marking a session done', () => {
 })
 
 describe('moving a set to another session', () => {
-  it('makes the session it leaves follow its sets, as if it were deleted, and the one it joins, as if it were added, as the admin who moved it, when they did', async () => {
+  it('makes the session it leaves follow its sets, as if it were deleted, and the one it joins, as if it were added, as the team member who moved it, when they did', async () => {
     const from = await sessionWithSets(['done', 'planned'])
     const to = await sessionWithSets(['done'])
     const response = await moveTo(from.sets[1], to.session, OTHER_ADMIN)

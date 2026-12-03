@@ -50,7 +50,7 @@ describe('zodRoutes', () => {
 
     expect(statuses('/public')).toEqual(['200', '500'])
     expect(statuses('/public/:id')).toEqual(['200', '400', '500'])
-    // Admin GETs can't fail with 403 (see requireAuth).
+    // GETs of admin routes can't fail with 403 (see requireAuth).
     expect(statuses('/api/admin/thing')).toEqual(['200', '401', '500'])
     expect(statuses('/api/admin/thing/:id')).toEqual(['200', '400', '401', '403', '404', '500'])
   })

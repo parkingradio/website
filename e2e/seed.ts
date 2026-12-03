@@ -36,8 +36,8 @@ type ApiError = components['schemas']['ApiError']
 export type SeedOptions = {
   // Where the server is, e.g. "http://localhost:3000".
   url: string
-  // The admin to log in as, and the email of another admin, who has accepted their invite: the sessions of SEED_SESSIONS
-  // are assigned to either one, as they say.
+  // The team member to log in as, and the email of another team member, who has accepted their invite: the sessions of
+  // SEED_SESSIONS are assigned to either one, as they say.
   credentials: Credentials
   colleague: string
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
@@ -49,9 +49,9 @@ export type SeedOptions = {
 }
 
 // Where the seed's requests come from, as far as the server's rate limits are concerned (see
-// server/src/api/client-address.ts): one address for the admin's requests, apart from the developer's browser, and one
-// for each artist or collective who applies through the form, since an address can only apply a few times an hour. They're in
-// 192.0.2.0/24, apart from those the tests use.
+// server/src/api/client-address.ts): one address for the team member's requests, apart from the developer's browser,
+// and one for each artist or collective who applies through the form, since an address can only apply a few times an
+// hour. They're in 192.0.2.0/24, apart from those the tests use.
 const LOGIN_ADDRESS = '192.0.2.1'
 const formAddress = (nth: number) => `192.0.2.${10 + nth}`
 
@@ -185,7 +185,7 @@ function seedKeyOf(emailOrName: string): string {
 
 type Server = {
   url: string
-  // Sends a request with the admin's session, and returns the response's body, throwing unless it succeeded.
+  // Sends a request with the team member's session, and returns the response's body, throwing unless it succeeded.
   call<T>(method: string, path: string, body?: object | FormData): Promise<T>
 }
 
@@ -218,7 +218,7 @@ async function request(url: string, method: string, path: string, body: object |
   return response
 }
 
-// Adds the artist as an admin would, and returns their id.
+// Adds the artist as a team member would, and returns their id.
 async function addArtist(server: Server, artist: SeedArtist): Promise<string> {
   const form = new FormData()
   form.set('artist', JSON.stringify(artist.profile))
@@ -226,8 +226,8 @@ async function addArtist(server: Server, artist: SeedArtist): Promise<string> {
   return (await server.call<ArtistResponse>('POST', '/api/admin/artists', form)).artist.id
 }
 
-// Adds the collective as an admin would, with its members: the seeded artists' ids, by `seedKey`, in `artistIds`, and
-// new ones, by name, and returns its id.
+// Adds the collective as a team member would, with its members: the seeded artists' ids, by `seedKey`, in `artistIds`,
+// and new ones, by name, and returns its id.
 async function addCollective(server: Server, collective: Extract<SeedCollective, { form?: undefined }>, artistIds: Map<string, string>): Promise<string> {
   const members = collective.members.map((member) => {
     if ('name' in member) return member
@@ -290,7 +290,7 @@ async function firstApplication(server: Server, query: string): Promise<string> 
   return applications[0].id
 }
 
-// Adds an application for the artist or the collective, as an admin would, with what they decided about it.
+// Adds an application for the artist or the collective, as a team member would, with what they decided about it.
 async function addApplication(server: Server, owner: { artistId: string } | { collectiveId: string }, application: SeedApplication): Promise<void> {
   const body: NewApplication = { ...applicationFields(application), ...owner }
   if (application.receivedDaysAgo !== undefined) body.receivedAt = quebecDateTime(new Date(Date.now() - application.receivedDaysAgo * DAY_MS))
@@ -298,7 +298,7 @@ async function addApplication(server: Server, owner: { artistId: string } | { co
   await decide(server, id, application.decision)
 }
 
-// Gives an application what admins decided about it, which is "new" until then.
+// Gives an application what team members decided about it, which is "new" until then.
 async function decide(server: Server, id: string, decision: ApplicationDecision): Promise<void> {
   if (decision !== 'new') await server.call('PUT', `/api/admin/applications/${id}/decision`, { decision })
 }
@@ -322,10 +322,10 @@ async function performersApplication(server: Server, performers: { id: string }[
   return null
 }
 
-// The admins sessions are assigned to: the seed's, or its colleague.
+// The team members sessions are assigned to: the seed's, or its colleague.
 type Assignee = NonNullable<SeedSession['assignee']>
 
-// The ids of the seed's admin and of its colleague, by their emails, whatever their case.
+// The ids of the seed's team member and of its colleague, by their emails, whatever their case.
 async function assigneeIds(server: Server, emails: Record<Assignee, string>): Promise<Record<Assignee, string>> {
   const { team } = await server.call<TeamResponse>('GET', '/api/admin/team')
   const idOf = (email: string) => {
@@ -336,12 +336,12 @@ async function assigneeIds(server: Server, emails: Record<Assignee, string>): Pr
   return { seeder: idOf(emails.seeder), colleague: idOf(emails.colleague) }
 }
 
-// Adds the session and its sets as an admin would, with their statuses: its takeover's collective, in `collectiveIds`, and
-// its sets' performers, in `artistIds`, each by their email, or else, for those without one, by their name (see
-// `seedKey`), and the applications they come from, unless they can't be found (see `applicationWithDays`). Each set is
-// given its status once it's added, and the session once its sets are, since a cancelled session can't be added to, then
-// it's announced, if it is, and its assignee, among `assignees`. With `soundcloud`, its sets have their tracks. Returns the
-// ids of those that are in the rotation, in their order.
+// Adds the session and its sets as a team member would, with their statuses: its takeover's collective, in
+// `collectiveIds`, and its sets' performers, in `artistIds`, each by their email, or else, for those without one, by
+// their name (see `seedKey`), and the applications they come from, unless they can't be found (see
+// `applicationWithDays`). Each set is given its status once it's added, and the session once its sets are, since a
+// cancelled session can't be added to, then it's announced, if it is, and its assignee, among `assignees`. With
+// `soundcloud`, its sets have their tracks. Returns the ids of those that are in the rotation, in their order.
 async function addSession(
   server: Server,
   session: SeedSession,
@@ -456,15 +456,15 @@ function messageOf(error: unknown): string {
 
 const ROOT = path.join(import.meta.dirname, '..')
 const SEED_ADMIN = 'seed@example.com'
-// Another admin, whom some of the sessions are assigned to.
+// Another team member, whom some of the sessions are assigned to.
 const SEED_COLLEAGUE = 'seed-colleague@example.com'
 
-// Creates an admin of the seed's, `email`, in the dev server's database, or gives them a new password if they're there
-// already, the way the integration tests create theirs (see integration-tests/stack.sh).
+// Creates a team member of the seed's, `email`, in the dev server's database, or gives them a new password if they're
+// there already, the way the integration tests create theirs (see integration-tests/stack.sh).
 async function seedAdmin(url: string, email: string): Promise<Credentials> {
   const created = spawnSync('npm', ['run', '--silent', 'create-admin', '-w', 'server', '--', email], { cwd: ROOT, encoding: 'utf8' })
   const token = /accept-invite\?token=([0-9a-f]+)/.exec(created.stdout)?.[1]
-  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's admin ${email}:\n${created.stdout}${created.stderr}`)
+  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's team member ${email}:\n${created.stdout}${created.stderr}`)
   const password = randomBytes(16).toString('hex')
   await request(url, 'POST', '/api/auth/accept-invite', { token, password }, {})
   return { email, password }

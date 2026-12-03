@@ -32,11 +32,11 @@ export function performanceTypeName(id: PerformanceTypeId): string {
 }
 
 // In the order applications usually go through them (see describe.ts for their names). The server works out "planned"
-// and "done" from the application's sets and sessions, and only takes the others, what admins decide.
+// and "done" from the application's sets and sessions, and only takes the others, what team members decide.
 export const APPLICATION_STATUSES = everyOne<ApplicationStatus>()(['new', 'accepted', 'planned', 'done', 'rejected'])
 const APPLICATION_DECISIONS = everyOne<ApplicationDecision>()(['new', 'accepted', 'rejected'])
 
-// Whether `status` is one that admins decide, rather than one that an application's sets and sessions give it.
+// Whether `status` is one that team members decide, rather than one that an application's sets and sessions give it.
 export function isDecision(status: ApplicationStatus): status is ApplicationDecision {
   return (APPLICATION_DECISIONS as readonly ApplicationStatus[]).includes(status)
 }
@@ -51,7 +51,7 @@ function applicationStatus(decision: ApplicationDecision, linked: readonly Sessi
   return decision === 'accepted' || linked.length > 0 ? 'accepted' : 'new'
 }
 
-// What admins can decide about `application` that it then shows as its status (see "Status" in
+// What team members can decide about `application` that it then shows as its status (see "Status" in
 // docs/design/server/applications.md), e.g. not "new" while it has sets or sessions, all of them cancelled, which keep it
 // accepted. Nothing while its sets or sessions make it planned or done, which the server doesn't let it be rejected for
 // either.
@@ -62,8 +62,8 @@ export function pickableDecisions({ status, sets, sessions }: Application): read
 }
 
 // The session that `application`'s status comes from, when its sets or sessions give it (see `applicationStatus`): that of
-// the first of them with that status, in their order, which for a set is its session, or null for a status that admins
-// decide.
+// the first of them with that status, in their order, which for a set is its session, or null for a status that team
+// members decide.
 export function statusSession({ status, sets, sessions }: Application): Application['sets'][number]['session'] | null {
   if (isDecision(status)) return null
   return sets.find((set) => set.status === status)?.session ?? sessions.find((session) => session.status === status) ?? null
@@ -71,7 +71,8 @@ export function statusSession({ status, sets, sessions }: Application): Applicat
 
 export const OTHER_PERFORMANCE_TYPE_MAX_LENGTH = 60
 export const DETAILS_MAX_LENGTH = 2000
-// What admins note about an application, which the server checks (see applications/routes.ts): they change together.
+// What team members note about an application, which the server checks (see applications/routes.ts): they change
+// together.
 export const NOTES_MAX_LENGTH = 2000
 
 // Whether `value` is a "YYYY-MM-DD" day that exists (not e.g. 2026-02-30).
@@ -86,9 +87,9 @@ export function isTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 }
 
-// Checks when an admin says an application was received, which the form sends in Québec time, with Québec's offset then
-// (see `quebecDateTime`), whose format is then the server's: it can't be before the year 2000, in UTC, or later than
-// `now`.
+// Checks when a team member says an application was received, which the form sends in Québec time, with Québec's offset
+// then (see `quebecDateTime`), whose format is then the server's: it can't be before the year 2000, in UTC, or later
+// than `now`.
 export function checkReceivedAt(receivedAt: Date, now = new Date()): string | null {
   if (receivedAt.getUTCFullYear() < 2000) return "La date de réception doit être en l'an 2000 ou après."
   if (receivedAt > now) return 'La date de réception ne peut pas être dans le futur.'

@@ -110,7 +110,7 @@ describe('the tools of the API', () => {
       "Gives a summary of each event, with its lineup rather than its sets: an event has its session's id, and `get_session` gives all of that session.",
     )
     expect(tools.find(({ name }) => name === 'get_calendar')!.inputSchema.required).toEqual(['from', 'to'])
-    // Only what admins decide: sets and sessions make applications planned or done.
+    // Only what the team decides: sets and sessions make applications planned or done.
     const decide = tools.find(({ name }) => name === 'update_application_decision')!
     expect(decide.inputSchema.properties).toMatchObject({ decision: { enum: ['new', 'accepted', 'rejected'] } })
     // Applications are listed by some of their statuses, as a list, and by a range of days, which are days, `to` included.
@@ -172,7 +172,7 @@ describe('the tools of the API', () => {
     for (const route of routes) {
       for (const [status, response] of Object.entries((route.schema.response ?? {}) as Record<string, z.ZodType>)) {
         const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
-        // Admins' emails aren't contact details, which are artists' and collectives' (see "Results" in
+        // The team's emails aren't contact details, which are artists' and collectives' (see "Results" in
         // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
         const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !TEAM.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
@@ -216,7 +216,7 @@ describe('the tools of the API', () => {
     const { team, sessions } = await loadRules()
     expect(team).toMatch(/can only list the\s+team/)
     expect(sessions).toContain('## Assignees')
-    expect(sessions).toContain('see `GET /api/admin/team` (read_documentation, area `team`)')
+    expect(sessions).toMatch(/see\s+`GET \/api\/admin\/team` \(read_documentation, area `team`\)/)
   })
 
   it('list the conflicts over days, the year ahead by default, approved or not, and approve them with a reason', async () => {

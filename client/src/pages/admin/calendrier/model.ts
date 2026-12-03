@@ -158,11 +158,11 @@ export function startDay({ start }: Pick<Times, 'start'>, near: string): string 
   return dayOf(Date.parse(start)).slice(0, 4) === near.slice(0, 4) ? formatQuebecDayInYear(start) : formatQuebecDay(start)
 }
 
-// Whether a thing is one of the admin's own sessions, those whose assignee is the admin whose id is `you`.
+// Whether a thing is one of the team member's own sessions, those whose assignee is the team member whose id is `you`.
 export const isMine = (thing: Thing, you: string | undefined): thing is Extract<Thing, { kind: 'session' }> =>
   thing.kind === 'session' && thing.assignee !== null && thing.assignee.id === you
 
-// What the admin's own sessions are called, in place of their kind.
+// What the team member's own sessions are called, in place of their kind.
 export const MINE = 'ma session'
 
 // A thing's name alone, without its calendar's: a session's title, or an unavailability's, or its calendar's name when

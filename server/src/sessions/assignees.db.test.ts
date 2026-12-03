@@ -14,9 +14,9 @@ import type { TestDatabase } from '../db/test-database.js'
 import { sessionsRoutes } from './routes.js'
 import { sessionsStore } from './store.js'
 
-// Sessions' assignees, against a real database (see "Assignees" in docs/design/server/sessions.md): only an admin who has
-// accepted their invite can be assigned, and revoking them leaves their sessions without an assignee, even while a
-// session is being given them.
+// Sessions' assignees, against a real database (see "Assignees" in docs/design/server/sessions.md): only a team member
+// who has accepted their invite can be assigned, and revoking them leaves their sessions without an assignee, even
+// while a session is being given them.
 
 let database: TestDatabase
 let app: FastifyInstance
@@ -30,7 +30,7 @@ async function createSession(fields: object = {}) {
   return app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session: JSON.stringify(session) }), cookies: await sessionCookies() })
 }
 
-// Adds an admin, who has chosen their password unless `invited`, and returns their id.
+// Adds a team member, who has chosen their password unless `invited`, and returns their id.
 async function addAdmin(email: string, { invited = false } = {}): Promise<string> {
   const [{ id }] = await database.db
     .insert(users)
@@ -59,7 +59,7 @@ beforeEach(async () => {
 })
 
 describe('assignees', () => {
-  it('are admins who have accepted their invite, given with their email, and changing them is a change to the session', async () => {
+  it('are team members who have accepted their invite, given with their email, and changing them is a change to the session', async () => {
     const louis = await addAdmin('Louis@example.com')
     const added = await createSession({ assignee: louis.toUpperCase() })
     expect(added.statusCode, added.body).toBe(200)
@@ -73,12 +73,12 @@ describe('assignees', () => {
     expect((await request('PATCH', `/api/admin/sessions/${id}`, { assignee: '' })).json().session.assignee).toBeNull()
   })
 
-  it("refuses an admin who doesn't exist, or hasn't accepted their invite, when a session is added or changed", async () => {
+  it("refuses a team member who doesn't exist, or hasn't accepted their invite, when a session is added or changed", async () => {
     const invited = await addAdmin('invited@example.com', { invited: true })
     for (const [assignee, error] of [
-      ['not-an-id', 'No such admin'],
-      ['00000000-0000-4000-8000-000000000000', 'No such admin'],
-      [invited, 'The assignee must be an admin who has accepted their invite'],
+      ['not-an-id', 'No such team member'],
+      ['00000000-0000-4000-8000-000000000000', 'No such team member'],
+      [invited, 'The assignee must be a team member who has accepted their invite'],
     ]) {
       const response = await createSession({ assignee })
       expect(response.statusCode, assignee).toBe(400)
@@ -110,7 +110,7 @@ describe('assignees', () => {
     for (let i = 0; i < 20; i++) {
       const admin = await addAdmin(`admin-${i}@example.com`)
       const [assigned] = await Promise.all([request('PATCH', `/api/admin/sessions/${id}`, { assignee: admin }), admins.delete(admin)])
-      if (assigned.statusCode === 400) expect(assigned.json()).toEqual({ ok: false, error: 'No such admin' })
+      if (assigned.statusCode === 400) expect(assigned.json()).toEqual({ ok: false, error: 'No such team member' })
       else expect(assigned.statusCode, assigned.body).toBe(200)
       expect((await request('GET', `/api/admin/sessions/${id}`)).json().session.assignee).toBeNull()
     }

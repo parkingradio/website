@@ -31,10 +31,11 @@ const store = {
     return Object.assign(row, change)
   }),
 }
-// The version of each admin's sessions, as the database has it: every admin's is 0, unless they were revoked (null).
+// The version of each team member's sessions, as the database has it: every one's is 0, unless they were revoked
+// (null).
 const versions = new Map<string, number | null>()
 const sessionVersion = vi.fn<TeamStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
-// Every admin is TEST_ADMIN, by their email.
+// Every team member is TEST_ADMIN, by their email.
 const emailAndSessionVersion = vi.fn<TeamStore['emailAndSessionVersion']>(async (id) => {
   const version = await sessionVersion(id)
   return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version }
@@ -173,7 +174,7 @@ describe('GET /api/ra-publication', () => {
       publication(app, 'not-a-token'),
       publication(app, null, { authorization: token }),
       publication(app, null, { authorization: `Basic ${token}` }),
-      // Its admin chose a new password since.
+      // Its team member chose a new password since.
       publication(app, other),
       // A token in the query, which it never takes.
       app.inject({ method: 'GET', url: `/api/ra-publication?token=${token}` }),
@@ -187,7 +188,7 @@ describe('GET /api/ra-publication', () => {
     expect(store.get).not.toHaveBeenCalled()
   })
 
-  it('refuses the tokens of admins who were revoked since', async () => {
+  it('refuses the tokens of team members who were revoked since', async () => {
     const app = await buildApp()
     const token = await tokenFor(app)
     versions.set(TEST_ADMIN.id, null)
@@ -310,7 +311,7 @@ describe('GET /api/ra-publication/flyer', () => {
 })
 
 describe('PUT /api/ra-publication/ra-event', () => {
-  it("saves the event as the session's, as the token's admin, now, only while it has none, and never kept", async () => {
+  it("saves the event as the session's, as the token's team member, now, only while it has none, and never kept", async () => {
     const app = await buildApp()
     const token = await tokenFor(app)
     const before = Date.now()

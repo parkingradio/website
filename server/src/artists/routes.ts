@@ -165,7 +165,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
       },
     },
     async (request, reply) => {
-      // Only admins add and change artists here, so the profile is an admin's.
+      // Only the team adds and changes artists here, so the profile is `AdminArtistProfile`.
       const sent = await readProfileForm(request, 'artist', AdminArtistProfile)
       if ('error' in sent) return reply.status(sent.status).send({ ok: false, error: sent.error })
 

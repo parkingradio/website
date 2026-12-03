@@ -4,7 +4,7 @@ The site is a single-page application: changing to another page does not require
 opens at its top, except when going back or forward in the browser's history, or when the page says otherwise (see
 [From an application](admin/sessions.md#from-an-application)).
 
-The site declares French as its language. Pages' paths are in French, like everything visitors and admins read, while
+The site declares French as its language. Pages' paths are in French, like everything visitors and the team read, while
 their query parameters, and the values in them, are in English, [like the API's](../server/README.md#conventions).
 
 ## Dates, times and durations
@@ -58,7 +58,7 @@ of the site, and a page they already have open stays as it was until they load i
 ### Environment
 
 Outside production, every page says which environment it's in (see
-[`GET /api/config`](../server/README.md#get-apiconfig)), so that an admin with several tabs open doesn't change
+[`GET /api/config`](../server/README.md#get-apiconfig)), so that a team member with several tabs open doesn't change
 production's data thinking it's another environment's: "DEV" for `development`, and otherwise the environment's name in
 capitals, e.g. "TEST" for `test`. The navigation bar shows it as a red stamp at the logo's corner, with a red line along
 the bar's bottom. The tab's title, otherwise "parking.radio", starts with it too, e.g. "[TEST] parking.radio". When the

@@ -147,12 +147,12 @@ describe('auth routes', () => {
       expect(cookie!.maxAge).toBe(SESSION_IDLE_SECONDS)
     })
 
-    // A password is checked, once, whoever the email is, so that how long a 401 takes doesn't tell whether the email is an
-    // admin's, nor whether that admin has chosen a password yet.
-    it('returns 401, having checked the password once, for a wrong password, an unknown email, or an admin who has not chosen a password yet', async () => {
+    // A password is checked, once, whoever the email is, so that how long a 401 takes doesn't tell whether the email is
+    // a team member's, nor whether they have chosen a password yet.
+    it('returns 401, having checked the password once, for a wrong password, an unknown email, or a team member who has not chosen a password yet', async () => {
       const app = await buildApp()
-      // Against a hash of the same cost as an admin's, which bcrypt's take as long to check: the first 7 characters of a
-      // bcrypt hash are its version and its cost, e.g. "$2b$10$".
+      // Against a hash of the same cost as a team member's, which bcrypt's take as long to check: the first 7
+      // characters of a bcrypt hash are its version and its cost, e.g. "$2b$10$".
       const cost = (await hashPassword('x')).slice(0, 7)
       const users = [
         { id: 'user-1', email: 'admin@example.com', passwordHash: await hashPassword('correct-password') },
@@ -324,14 +324,14 @@ describe('auth routes', () => {
       expect(response.json()).toEqual({ ok: true })
       expect(dbState.updatedPasswordHashes).toHaveLength(1)
       expect(dbState.updatedPasswordHashes[0]).not.toBe('new-password-123')
-      // Which ends the sessions that started before, e.g. when the invite resets the password of an admin, by changing the
-      // version of their sessions (incremented in SQL).
+      // Which ends the sessions that started before, e.g. when the invite resets the password of a team member, by
+      // changing the version of their sessions (incremented in SQL).
       expect(dbState.updatedSessionVersions[0]).toBeDefined()
       // And the apps they connected, along with the codes they were given.
       expect(dbState.deleteWhereArgs.slice(1)).toEqual([eq(oauthCodes.userId, 'user-1'), eq(oauthConnections.userId, 'user-1')])
     })
 
-    it("clears the session cookie, logging out whoever was logged in in this browser, e.g. the admin who sent the invite", async () => {
+    it("clears the session cookie, logging out whoever was logged in in this browser, e.g. the team member who sent the invite", async () => {
       const { token } = generateToken()
       selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
       const app = await buildApp()

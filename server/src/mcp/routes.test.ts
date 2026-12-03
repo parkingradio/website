@@ -510,7 +510,7 @@ describe('the MCP server', () => {
       expect(await call(app, 'update_thing', { id: 'x', sise: 2 })).toMatchObject({ isError: true, body: { status: 400, error: "`sise` isn't an argument of this tool" } })
     })
 
-    it("act as the connected admin, whatever else the request to the MCP server sends", async () => {
+    it("act as the connected team member, whatever else the request to the MCP server sends", async () => {
       const app = await buildApp()
       const other = await sessionCookies({ id: 'other-id', email: 'other@example.com', sessionVersion: 0 })
       const cookie = Object.entries(other).map(([name, value]) => `${name}=${value}`).join('; ')

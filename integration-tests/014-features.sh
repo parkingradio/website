@@ -31,13 +31,13 @@ login 198.51.100.20 "$ADMIN_EMAIL" "$ADMIN_PASSWORD"
 expect_status 200
 cookie="$(session_cookie)"
 
-# switch <flag> <true|false> -- turn a flag on or off, as the admin.
+# switch <flag> <true|false> -- turn a flag on or off, as the team member.
 switch() {
     request --header "Cookie: ${cookie}" --request PUT --header 'Content-Type: application/json' --data "{\"enabled\":$2}" \
         "${BASE_URL}/api/admin/features/$1"
 }
 
-echo "  admins see every flag, but not the retired one"
+echo "  the team sees every flag, but not the retired one"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/features"
 expect_status 200
 expect_body_contains "{\"ok\":true,\"total\":1,\"features\":[{\"id\":\"${FLAG}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null}]}"

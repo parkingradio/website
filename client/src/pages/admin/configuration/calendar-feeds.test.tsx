@@ -301,7 +301,7 @@ describe('The calendar feeds', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('removes a feed once the admin confirms', async () => {
+  it('removes a feed once the team member confirms', async () => {
     mockFetch({ ...list(TEAM, STAYS), [`DELETE ${URL}/feed-1`]: { ok: true } })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     render(<CalendarFeeds />)

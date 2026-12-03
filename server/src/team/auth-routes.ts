@@ -14,7 +14,7 @@ import { clientAddress } from '../api/client-address.js'
 import { checkTurnstile } from '../api/turnstile.js'
 import type { TurnstileVerifier } from '../api/turnstile.js'
 
-// Logging in and out, and choosing a password from an invite. Admins themselves are seen and invited through
+// Logging in and out, and choosing a password from an invite. The team itself is seen and invited through
 // team/routes.ts.
 
 const MIN_PASSWORD_LENGTH = 8
@@ -26,13 +26,13 @@ const LOGIN_WINDOW = '15 minutes'
 const TURNSTILE_REFUSED = { ok: false as const, error: 'The anti-bot check failed, try again' }
 const TURNSTILE_UNAVAILABLE = { ok: false as const, error: "The anti-bot check couldn't be done, try again in a few minutes" }
 
-// What a password is checked against when there's none to check it against: no admin has the email, or they haven't
-// chosen their password yet. That way, logging in takes as long either way, so how long a 401 takes doesn't tell which
-// emails are admins'. Made by hashPassword, so that checking it takes as long as checking an admin's. No password
-// matches it, and it's never taken as a match anyway.
+// What a password is checked against when there's none to check it against: no team member has the email, or they
+// haven't chosen their password yet. That way, logging in takes as long either way, so how long a 401 takes doesn't
+// tell which emails are the team's. Made by hashPassword, so that checking it takes as long as checking a team
+// member's. No password matches it, and it's never taken as a match anyway.
 const dummyHash = hashPassword(randomBytes(32).toString('hex'))
 
-// The logged-in admin.
+// The logged-in team member.
 const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string() }).meta({ id: 'LoggedIn' })
 
 export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: { db: Queryable; verifyTurnstile: TurnstileVerifier }) {
@@ -120,8 +120,8 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
           return false
         }
 
-        // A new password ends the sessions that started with the old one, e.g. when an admin's password is reset with the
-        // create-admin command, and the apps they connected.
+        // A new password ends the sessions that started with the old one, e.g. when a team member's password is reset
+        // with the create-admin command, and the apps they connected.
         const passwordHash = await hashPassword(password)
         await tx
           .update(users)
@@ -135,8 +135,8 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
         return reply.status(400).send({ ok: false, error: 'Invalid or expired invite link' })
       }
 
-      // As logging out does, so that whoever was logged in in this browser, e.g. the admin who sent the invite, isn't
-      // anymore.
+      // As logging out does, so that whoever was logged in in this browser, e.g. the team member who sent the invite,
+      // isn't anymore.
       clearSessionCookie(reply)
       return { ok: true as const }
     },

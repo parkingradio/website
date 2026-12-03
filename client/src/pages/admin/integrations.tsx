@@ -2,8 +2,8 @@ import { CalendarLinks } from './integrations/calendars'
 import { ConnectClaude, ConnectedApps } from './integrations/connections'
 import { RaBookmarklet } from './integrations/ra-bookmarklet'
 
-// What lets other apps and sites work with the admin pages: connecting Claude, the apps the admin connected, the links to
-// the admin's calendars, and the bookmarklet that publishes sessions' events on RA.
+// What lets other apps and sites work with the admin pages: connecting Claude, the apps the team member connected, the
+// links to the team member's calendars, and the bookmarklet that publishes sessions' events on RA.
 export function Integrations() {
   return (
     <>

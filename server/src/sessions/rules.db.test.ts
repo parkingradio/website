@@ -89,7 +89,8 @@ async function statuses(database: TestDatabase): Promise<Statuses> {
 }
 
 // The statuses that the sessions and the sets of `before` should have once `request` succeeded, by id, and whether it
-// changed them, as the admin who sent it, all at the same time, with the sets of each session as they are `after` it:
+// changed them, as the team member who sent it, all at the same time, with the sets of each session as they are `after`
+// it:
 // - a session's status changes, and cancelling it cancels its sets that aren't, while marking it done marks its planned
 //   sets done;
 // - a set's status changes, or it's added, as planned, or deleted, after which its session, if it's done, with a set
@@ -127,10 +128,10 @@ function expectedStatuses(before: Statuses, after: Statuses, request: StatusRequ
   return expected
 }
 
-// Checks that statuses changed from `before` to `after` as `request`, if it's sent and succeeded, says, and that nothing
-// else changed them: what's added is planned, and what's changed is changed by the admin, at the same time, since the
-// step started, `since`, give or take a second when a set is added, whose session's status then has the time of the
-// database's clock, as the set's addition does. A set that's moved changes its session, and nothing else.
+// Checks that statuses changed from `before` to `after` as `request`, if it's sent and succeeded, says, and that
+// nothing else changed them: what's added is planned, and what's changed is changed by the team member, at the same
+// time, since the step started, `since`, give or take a second when a set is added, whose session's status then has the
+// time of the database's clock, as the set's addition does. A set that's moved changes its session, and nothing else.
 function expectStatuses(before: Statuses, after: Statuses, request: StatusRequest | null, since: number, where: string) {
   const expected = request ? expectedStatuses(before, after, request) : null
   const at = new Set<number | null>()
@@ -160,7 +161,7 @@ const VIDEO_TAKEN = "This YouTube video is another set's"
 const HAS_TAKEOVERS = 'This collective has takeovers: give them another collective, or another type, first'
 const REJECTED = "A rejected application has no set or session that's planned or done"
 
-// What admins decided about the application of the session or the set `id`, if it has one.
+// What the team decided about the application of the session or the set `id`, if it has one.
 async function decisionOf({ database }: Context, table: 'sessions' | 'sets', id: string): Promise<string | null> {
   const { rows } = await database.db.execute<{ decision: string }>(
     sql`select applications.decision from ${sql.identifier(table)} join applications on applications.id = application_id where ${sql.identifier(table)}.id = ${id}`,
@@ -597,7 +598,8 @@ const OPERATIONS = {
     statusRequest: (context, set) => ({ deletedSet: pick(context.ids.sets, set) }),
   } satisfies Operation<number>,
 
-  // What admins decide about an application: rejecting it fails while it has a set or a session that's planned or done.
+  // What the team decides about an application: rejecting it fails while it has a set or a session that's planned or
+  // done.
   decideApplication: {
     weight: 2,
     args: fc.record({ application: fc.nat(), decision: mostly(fc.constantFrom('new', 'accepted', 'rejected'), fc.constantFrom('planned', 'scheduled')) }),

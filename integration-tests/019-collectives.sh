@@ -36,7 +36,7 @@ photo() {
     request --header "Cookie: ${cookie}" --request PUT --form "photo=@$2" "$1"
 }
 
-# admin <method> <url> -- any other request, as the admin.
+# admin <method> <url> -- any other request, as the team member.
 admin() {
     request --header "Cookie: ${cookie}" --request "$1" "$2"
 }

@@ -995,7 +995,7 @@ describe('Adding a collective', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'ajouter le collectif' }))
     expect(errorOf(screen.getByLabelText('Nom du collectif'))).toBe('Indiquez le nom du collectif.')
     expect(errorOf(membersField())).toBe('Indiquez au moins un artiste du collectif.')
-    // Admins can leave these out, and the photo is optional.
+    // Team members can leave these out, and the photo is optional.
     for (const label of ['Ville', 'Description', 'SoundCloud', 'Adresse e-mail du contact', 'Téléphone du contact', 'Photo']) {
       expect(errorOf(screen.getByLabelText(label))).toBeNull()
     }

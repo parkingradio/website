@@ -32,7 +32,7 @@ export type Reference = Schema<'Reference'>
 export type RaEventLink = Schema<'SessionLink'>
 // The application a session or a set comes from, by its id and when it was received, as they give it.
 export type ApplicationLink = Schema<'ApplicationLink'>
-// An admin, by their id and email, as sessions name their assignee.
+// A team member, by their id and email, as sessions name their assignee.
 export type TeamMemberReference = Schema<'TeamMemberReference'>
 // Who an application belongs to, by their id.
 type ApplicationOwner = Pick<Schema<'Application'>, 'id' | 'artistId' | 'collectiveId'>

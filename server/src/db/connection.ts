@@ -18,8 +18,8 @@ export function poolConfig(): PoolConfig {
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MILLIS,
     // Idle connections stay open, rather than being closed after pg's default of 10 s: opening one is slow in
     // production (fetching the password from Secrets Manager, then TLS and SCRAM authentication with RDS), which made the
-    // first requests after a pause slow, e.g. an admin's click after reading a page. The pool has at most 10 connections,
-    // which RDS has room for.
+    // first requests after a pause slow, e.g. a team member's click after reading a page. The pool has at most 10
+    // connections, which RDS has room for.
     idleTimeoutMillis: 0,
     // A connection that died silently, e.g. when the database's host vanishes, is discarded once TCP keepalive notices:
     // after 10 s without traffic, Node probes once a second and gives up after 10, ~20 s after its last traffic (pg's

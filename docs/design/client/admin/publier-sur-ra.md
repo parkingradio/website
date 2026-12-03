@@ -1,11 +1,11 @@
 # Publier sur RA
 
 Creating a session's event on Resident Advisor from its page, with a bookmarklet: a bookmark that runs Parking Radio's
-code on RA's site, as the admin logged in to RA there. RA has no public API, so the bookmarklet calls the GraphQL
+code on RA's site, as the team member logged in to RA there. RA has no public API, so the bookmarklet calls the GraphQL
 endpoint RA's own site calls, like the server already does to read events (see [RA events](../../server/ra-events.md)).
 What it creates comes from the server (see [Publishing on RA](../../server/ra-publication.md)): the calls to RA are the
 bookmarklet's, and only its. It's a convenience that can stop working whenever RA changes its site, without warning:
-admins then create the event on RA by hand, from the session's page, and paste its link in the session (see
+the team then creates the event on RA by hand, from the session's page, and pastes its link in the session (see
 [Creating its event on RA](sessions.md#creating-its-event-on-ra)), while it gets fixed. Nothing else depends on it: a
 session's event on RA is its `raEvent`, which can always be set by hand.
 
@@ -22,8 +22,8 @@ session de TEST. ».
    from the server (see [The token](../../server/ra-publication.md#the-token)), and opens RA's form to create an event
    (`https://ra.co/pro/event/create`) in a new tab, with the token, and only it, in the address's fragment, which never
    reaches RA's server: `#parking-radio=<token>`.
-2. The admin logs in to RA with their own account, if they aren't already, and clicks the bookmarklet, which shows a
-   panel over RA's page. If logging in lost the fragment, or the token expired, it says to click « Publier sur RA »
+2. The team member logs in to RA with their own account, if they aren't already, and clicks the bookmarklet, which shows
+   a panel over RA's page. If logging in lost the fragment, or the token expired, it says to click « Publier sur RA »
    again.
 3. The bookmarklet gets the event and its flyer from the site, checks RA, then shows the event: the RA account it's
    logged in as, the title, the start and the end, as the site writes them (see
@@ -44,7 +44,7 @@ a query that changes each time, so that no cache gives an old one. The script is
 bookmarklet changes that script, and never requires reinstalling it. The script is public, and holds no secrets (see
 [Serving the client](../../server/README.md#serving-the-client)). It relies on RA's pages letting it load the script,
 and reach the site: should RA ever send a Content-Security-Policy that doesn't, the bookmarklet stops working, and
-admins publish by hand.
+the team publishes by hand.
 Each environment has its own bookmarklet, which loads the script from its own site. In development, the script and the
 event come from `http://localhost`: the browser may ask to allow RA's site to reach the local network, and the
 bookmarklet only works once that's allowed.

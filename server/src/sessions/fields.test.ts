@@ -206,7 +206,7 @@ describe('NewSessionFields', () => {
     }
   })
 
-  it("takes an assignee, an admin's id in lower case, and refuses one that is not an id, or that is left out", () => {
+  it("takes an assignee, a team member's id in lower case, and refuses one that is not an id, or that is left out", () => {
     expect(parse({ assignee: ' Admin-1 ' }).assignee).toBe('admin-1')
     for (const assignee of [42, undefined, 'admin-1\0']) {
       expect(sessionError(sessionFields({ assignee })), String(assignee)).toBe("The assignee must be a team member's id, or null")

@@ -10,7 +10,7 @@ import { TEST_ADMIN, acceptSessions, sessionCookies } from './test-sessions.js'
 import { teamRoutes } from './routes.js'
 import { inQuebecTime } from '../api/formats.js'
 
-// The admins, as the store would list them, and what it says inviting does.
+// The team, as the store would list them, and what it says inviting does.
 let admins: StoredTeamMember[] = []
 let outcome: InviteOutcome
 const store: TeamStore = {
@@ -43,7 +43,7 @@ async function request(app: App, method: 'GET' | 'POST' | 'DELETE', url: string,
 
 const HOUR_MS = 60 * 60 * 1000
 
-describe('admin routes', () => {
+describe('team routes', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     const createdAt = new Date('2026-10-01T12:00:00Z')
@@ -52,7 +52,7 @@ describe('admin routes', () => {
     admins = [
       { id: TEST_ADMIN.id, email: TEST_ADMIN.email, active: true, inviteExpiresAt: null, invitedBy: null, createdAt },
       { id: 'other-id', email: 'other@example.com', active: true, inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt },
-      // An admin whose password is being reset, e.g. with the create-admin command, is still active.
+      // A team member whose password is being reset, e.g. with the create-admin command, is still active.
       { id: 'reset-id', email: 'reset@example.com', active: true, inviteExpiresAt: later, invitedBy: null, createdAt },
       { id: 'invited-id', email: 'invited@example.com', active: false, inviteExpiresAt: later, invitedBy: TEST_ADMIN.email, createdAt },
       { id: 'expired-id', email: 'expired@example.com', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
@@ -99,11 +99,11 @@ describe('admin routes', () => {
   })
 
   describe('GET /api/admin/team', () => {
-    it('lists every admin, with their status, who invited them, and which one is the admin who asks', async () => {
+    it('lists every team member, with their status, who invited them, and which one is the team member who asks', async () => {
       const app = await buildApp()
       const response = await request(app, 'GET', '/api/admin/team')
       expect(response.statusCode).toBe(200)
-      // When invites expire is only said for admins who are invited.
+      // When invites expire is only said for team members who are invited.
       const expires = inQuebecTime(admins[3].inviteExpiresAt!)
       const createdAt = '2026-10-01T08:00:00-04:00'
       expect(response.json().team).toEqual([
@@ -119,7 +119,7 @@ describe('admin routes', () => {
   })
 
   describe('DELETE /api/admin/team/:id', () => {
-    it('revokes an admin, and logs who did', async () => {
+    it('revokes a team member, and logs who did', async () => {
       const logs: string[] = []
       const app = await buildApp({ logs })
       const response = await request(app, 'DELETE', '/api/admin/team/other-id')
@@ -130,13 +130,13 @@ describe('admin routes', () => {
       expect(logged).toMatchObject({ admin: 'other@example.com', by: TEST_ADMIN.email })
     })
 
-    it('cancels the invite of an admin who has not accepted it', async () => {
+    it('cancels the invite of a team member who has not accepted it', async () => {
       const app = await buildApp()
       expect((await request(app, 'DELETE', '/api/admin/team/invited-id')).statusCode).toBe(200)
       expect(admins.map(({ id }) => id)).not.toContain('invited-id')
     })
 
-    it('fails with 409 for the admin who asks, whatever the case of their id', async () => {
+    it('fails with 409 for the team member who asks, whatever the case of their id', async () => {
       const app = await buildApp()
       for (const id of [TEST_ADMIN.id, TEST_ADMIN.id.toUpperCase()]) {
         const response = await request(app, 'DELETE', `/api/admin/team/${id}`)
@@ -146,7 +146,7 @@ describe('admin routes', () => {
       expect(store.delete).not.toHaveBeenCalled()
     })
 
-    it("fails with 404 for an admin who doesn't exist", async () => {
+    it("fails with 404 for a team member who doesn't exist", async () => {
       const app = await buildApp()
       const response = await request(app, 'DELETE', '/api/admin/team/no-such-id')
       expect(response.statusCode).toBe(404)
@@ -155,7 +155,7 @@ describe('admin routes', () => {
   })
 
   describe('POST /api/admin/invite', () => {
-    it('creates an invite, as invited by the admin who asks, refusing active admins, and emails its link', async () => {
+    it('creates an invite, as invited by the team member who asks, refusing active team members, and emails its link', async () => {
       const app = await buildApp()
       const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
       expect(response.statusCode).toBe(200)
@@ -167,7 +167,7 @@ describe('admin routes', () => {
       expect(email.text).toContain('https://parking.radio/accept-invite?token=the-token')
     })
 
-    it('fails with 409 for an admin who already accepted their invite', async () => {
+    it('fails with 409 for a team member who already accepted their invite', async () => {
       outcome = { kind: 'active' }
       const app = await buildApp()
       const response = await request(app, 'POST', '/api/admin/invite', { email: 'already-admin@example.com' })
@@ -228,7 +228,7 @@ describe('admin routes', () => {
       expect(store.invite).not.toHaveBeenCalled()
     })
 
-    it("keeps the invited admin's email out of the logs and the response when the database fails", async () => {
+    it("keeps the invited team member's email out of the logs and the response when the database fails", async () => {
       const cause = Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' })
       const query = 'insert into "users" ("email") values ($1)'
       vi.mocked(store.invite).mockRejectedValueOnce(new DrizzleQueryError(query, ['new-admin@example.com'], cause))

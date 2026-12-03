@@ -15,8 +15,8 @@ import { CountryField, LinksField, PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange } from './profile-fields'
 
 // A form for a collective's profile, members and photo, to add a collective or change one. Like the artist form (see
-// artist-form.tsx), each field is checked as the server checks it for admins (see `checkCollectiveProfile`), and says
-// what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is shown if it refuses the
+// artist-form.tsx), each field is checked as the server checks it for team members (see `checkCollectiveProfile`), and
+// says what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is shown if it refuses the
 // collective anyway.
 
 // A member: an artist who exists, with their id, or a new one, whom the server creates with this name.

@@ -1,7 +1,7 @@
-# Admins' calendars
+# The team's calendars
 
-Admins' calendars, which each admin subscribes to in their calendar app, so that it shows the studio's sessions, its
-unavailabilities and its available time:
+The team's calendars, which each team member subscribes to in their calendar app, so that it shows the studio's
+sessions, its unavailabilities and its available time:
 
 - [`GET /sessions.ics`](#get-sessionsics): the sessions, announced or not (see [Sessions](sessions.md)).
 - [`GET /unavailabilities.ics`](#get-unavailabilitiesics): the unavailabilities, read from the `unavailabilities`
@@ -12,26 +12,26 @@ unavailabilities and its available time:
 They're separate calendars rather than one, so that calendar apps show, hide and color them separately: a subscription
 is one calendar in every app. Like the calendar feed of the public events
 ([`GET /calendar.ics`](events.md#get-calendarics)), they aren't JSON, so they aren't under `/api`. Calendar apps can't
-log in, so it's a token in their link that gives access to them, rather than an admin's session. They aren't tools of
-the [MCP server](mcp.md), nor are the endpoints of the token, since their links are secrets.
+log in, so it's a token in their link that gives access to them, rather than a team member's logged-in session. They
+aren't tools of the [MCP server](mcp.md), nor are the endpoints of the token, since their links are secrets.
 
 ## The token
 
-Each admin has one token, for all the calendars, which is in their links: `<site>/sessions.ics?token=<token>`,
+Each team member has one token, for all the calendars, which is in their links: `<site>/sessions.ics?token=<token>`,
 `<site>/unavailabilities.ics?token=<token>` and `<site>/availability.ics?token=<token>`, where `<site>` is the site's
 address, e.g. `https://parking.radio`. Tokens are random, so they can't be guessed. Unlike the other tokens the server
 gives out, e.g. those of apps (see [OAuth](oauth.md#connections)), the server keeps the token itself, so that the admin
-pages can show the links again whenever the admin asks for them
+pages can show the links again whenever the team member asks for them
 ([`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token-admin)).
 
-The links are only given to their admin. Whoever has them can read the calendars, until the token is replaced:
+The links are only given to their team member. Whoever has them can read the calendars, until the token is replaced:
 
 - **Replacing it**, e.g. when a link was shared by mistake
   ([`POST /api/admin/ics-subscription-token`](#post-apiadminics-subscription-token-admin)), makes the previous links
   stop working. Calendar apps subscribed with them keep what they already have, but get nothing new.
-- **Revoking the admin** makes their links stop working (see [Admins](team.md)). Choosing a new password doesn't:
-  unlike their sessions and connections, their links keep working, since every calendar app they subscribed in would
-  otherwise have to subscribe again.
+- **Revoking the team member** makes their links stop working (see [The team](team.md)). Choosing a new password
+  doesn't: unlike their logged-in sessions and connections, their links keep working, since every calendar app they
+  subscribed in would otherwise have to subscribe again.
 
 The token is in the links, so it can end up in logs other than the server's, e.g. a proxy's, or a calendar app's, and
 a calendar app that reads a `webcal` link over http sends it unencrypted until it's redirected to https. The server's
@@ -41,10 +41,10 @@ own logs never have it, since they leave out the values of query strings (see
 
 ## The calendars
 
-The calendars are in iCalendar (RFC 5545), and each takes one query parameter, `token`, the admin's token. Their
+The calendars are in iCalendar (RFC 5545), and each takes one query parameter, `token`, the team member's token. Their
 requests fail with 403, and an error that doesn't quote the token, when `token` is missing, given more than once, or
-isn't an admin's token, before anything else is read. Not 401, which only admin endpoints give (see
-[Admin endpoints, in Conventions](README.md#conventions)), and which some calendar apps take as a request for a user
+isn't a team member's token, before anything else is read. Not 401, which only team endpoints give (see
+[Team endpoints, in Conventions](README.md#conventions)), and which some calendar apps take as a request for a user
 name and a password. Other query parameters are ignored.
 
 Unless they fail, they respond with a calendar, even without any event, with `Content-Type: text/calendar;
@@ -54,14 +54,15 @@ they're never kept, by browsers, calendar apps or what's between them and the se
 A calendar has `VERSION:2.0`, a `PRODID`, and its name, in both `NAME` and `X-WR-CALNAME`: "Parking Radio · sessions",
 "Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin pages' words, with the server's
 environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g.
-"Parking Radio (test) · sessions", so that admins tell their environments' calendars apart. It asks apps to read it
+"Parking Radio (test) · sessions", so that the team tells their environments' calendars apart. It asks apps to read it
 again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do,
 while others keep their own schedule, e.g. up to a day.
 
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
-and `TRANSP:TRANSPARENT`, so that calendar apps don't show the admin as busy then: these calendars are about the studio,
-not the admin's own time, but for the sessions they're assigned to (see [`GET /sessions.ics`](#get-sessionsics)). Times
+and `TRANSP:TRANSPARENT`, so that calendar apps don't show the team member as busy then: these calendars are about the
+studio, not the team member's own time, but for the sessions they're assigned to (see
+[`GET /sessions.ics`](#get-sessionsics)). Times
 are in UTC, e.g. `20261115T020000Z`, and what takes whole days, i.e. whole-day unavailabilities and the events about
 feeds whose last read failed, has dates (`VALUE=DATE`), in Québec, e.g. `20261115`, with the day after the last one as
 `DTEND`. Text values are escaped and folded as in
@@ -77,9 +78,9 @@ one is a `VEVENT` with:
 |---|---|
 | `UID` | `session-<id>@parking.radio`, from its `id`: not the `UID` of its event in `/calendar.ics`, which is another calendar's |
 | `DTSTART`, `DTEND` | Its `start` and `end` |
-| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, before that, `[CANCELLED] ` for a cancelled one, and before all of it, `★ ` for a session the token's admin is assigned to, even cancelled, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES`, or `★ [CANCELLED] LES NUITS BASSES TAKEOVER` |
+| `SUMMARY` | Its `title`, after `[UNANNOUNCED] ` for a session that isn't announced, before that, `[CANCELLED] ` for a cancelled one, and before all of it, `★ ` for a session the token's team member is assigned to, even cancelled, e.g. `[CANCELLED] [UNANNOUNCED] GUEST MIXES`, or `★ [CANCELLED] LES NUITS BASSES TAKEOVER` |
 | `STATUS` | `CANCELLED` for a cancelled session, which stays in the calendar. Other sessions don't have one |
-| `TRANSP` | `OPAQUE` for the sessions the token's admin is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless they're cancelled, so that calendar apps show the admin as busy then: running them is their own time. `TRANSPARENT` for the others |
+| `TRANSP` | `OPAQUE` for the sessions the token's team member is assigned to (see [Assignees, in Sessions](sessions.md#assignees)), unless they're cancelled, so that calendar apps show the team member as busy then: running them is their own time. `TRANSPARENT` for the others |
 | `LOCATION` | `parking.radio` |
 | `DESCRIPTION` | As in `/calendar.ics`: the names of its lineup (see [What's public, in Events](events.md#whats-public)), then its `effectiveDescription`, with "OPEN JAM" for a synth meetup without a lineup that isn't cancelled |
 | `URL` | Its page on the admin pages, `<site>/admin/sessions/<id>` |
@@ -107,9 +108,9 @@ Each unavailability is a `VEVENT` with:
 | `DTSTART`, `DTEND` | Its `start` and `end`: dates for a whole-day unavailability, which stays whole-day, and times otherwise |
 | `SUMMARY` | What it is, as the admin pages name it: its title, then its feed's name in parentheses, e.g. `Réparation (Calendrier de l'équipe)`, or its feed's name alone when it has no title |
 
-`unavailabilities` feeds whose last read failed are in it too, so that admins who only look at their calendar app find
-out that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in Québec,
-with:
+`unavailabilities` feeds whose last read failed are in it too, so that team members who only look at their calendar app
+find out that what it shows of them can be missing or out of date: each one is a whole-day `VEVENT` on today, in
+Québec, with:
 
 | Property | Value |
 |---|---|
@@ -127,7 +128,7 @@ The studio's available time (see [Availability, in Calendar](calendar.md#availab
 [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does: a feed whose last read failed still counts
 with what it read before. It has one event per stretch, whole, e.g. across midnight or a year back, except the one going
 on at the end of the year ahead, which ends there. Its stretches' `SUMMARY`, `disponible`, is the only one the server
-writes in French: it's what the admin pages call available time, so that admins recognize it.
+writes in French: it's what the admin pages call available time, so that the team recognizes it.
 
 Without any `holds` feed, there's no available time, and it gives an empty calendar right away. Otherwise, like
 [`GET /unavailabilities.ics`](#get-unavailabilitiesics), it fails with 503 until every feed, of both kinds, has been
@@ -146,19 +147,19 @@ Each stretch is a `VEVENT` with:
 While there's a `holds` feed, the feeds whose last read failed, of both kinds, are in it too, as in
 [`GET /unavailabilities.ics`](#get-unavailabilitiesics), since its available time can then be wrong or out of date, but
 with `availability-feed-<id>@parking.radio` as their `UID`, so that each calendar has its own: an `unavailabilities`
-feed whose last read failed shows in both calendars of an admin subscribed to both.
+feed whose last read failed shows in both calendars of a team member subscribed to both.
 
 ## `GET /api/admin/ics-subscription-token` (admin)
 
-The logged-in admin's token (see [The token](#the-token)), which they get the first time they ask for it, and which
-stays the same until it's replaced.
+The logged-in team member's token (see [The token](#the-token)), which they get the first time they ask for it, and
+which stays the same until it's replaced.
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `token` | string | The token of the admin's links |
+| `token` | string | The token of the team member's links |
 
 ## `POST /api/admin/ics-subscription-token` (admin)
 
-Takes no body. Replaces the logged-in admin's token with a new one, which makes their previous links stop working, and
-responds with the new one, as [`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token-admin) does.
+Takes no body. Replaces the logged-in team member's token with a new one, which makes their previous links stop working,
+and responds with the new one, as [`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token-admin) does.
