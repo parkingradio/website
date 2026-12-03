@@ -100,9 +100,8 @@ Tells whether there's a session, and whose.
 | `email` | string | Who to invite: an email address like an artist's (see [Profiles](artists.md#profiles)), up to 200 characters. It's trimmed |
 
 Emails an invite to `email` (see [Invites](#invites)), and responds `{"ok": true}`. Fails with 400 (an `email` that
-isn't such an address), 409 (already a team member who accepted their invite) or 500 (the server isn't set up to send
-email).
-An email that fails to send is only logged.
+isn't such an address), 409 (already that of a team member who accepted their invite) or 500 (the server isn't set up
+to send email). An email that fails to send is only logged.
 
 ## `GET /api/admin/team`
 

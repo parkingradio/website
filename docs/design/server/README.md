@@ -165,7 +165,7 @@ the request failing.
 
 ## Endpoints
 
-Endpoints are public, team (see [Conventions](#conventions)), for apps, which need a connection's token (see
+Endpoints are public, for the team (see [Conventions](#conventions)), for apps, which need a connection's token (see
 [Authorization](mcp.md#authorization)), or need another token: a team member's calendar app needs their token in its
 link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the bookmarklet that publishes a
 session's event on RA needs a token for it (see [The token, in Publishing on RA](ra-publication.md#the-token)).

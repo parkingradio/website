@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import type { TeamStore, InviteOutcome, StoredTeamMember } from './store.js'
+import type { InviteOutcome, StoredTeamMember, TeamStore } from './store.js'
 import { EmailNotSent } from '../core/email.js'
 import type { SendEmail } from '../core/email.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from './test-sessions.js'
@@ -172,7 +172,7 @@ describe('team routes', () => {
       const app = await buildApp()
       const response = await request(app, 'POST', '/api/admin/invite', { email: 'already-admin@example.com' })
       expect(response.statusCode).toBe(409)
-      expect(response.json()).toEqual({ ok: false, error: 'This email address is already a team member who accepted their invite' })
+      expect(response.json()).toEqual({ ok: false, error: 'This email address is already that of a team member who accepted their invite' })
       expect(send).not.toHaveBeenCalled()
     })
 

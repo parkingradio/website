@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
-import type { TeamMemberReference, SessionStatus } from '../../../session-fields'
+import type { SessionStatus, TeamMemberReference } from '../../../session-fields'
 import { MINE } from './model'
 import type { Thing, UnavailabilityName } from './model'
 

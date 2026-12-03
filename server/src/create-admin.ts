@@ -1,4 +1,4 @@
-import { teamStore, createAdmin } from './team/store.js'
+import { createAdmin, teamStore } from './team/store.js'
 import { isEmailAddress } from './artists/profile.js'
 import { config } from './core/config.js'
 import { db } from './db/connection.js'

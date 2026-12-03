@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull,
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
-import type { TeamMemberReference, Reference } from '../api/schemas.js'
+import type { Reference, TeamMemberReference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
@@ -13,11 +13,11 @@ import {
   NOT_AN_ACTIVE_TEAM_MEMBER,
   NOT_THE_SESSIONS_APPLICATION,
   NOT_THE_SETS_APPLICATION,
-  NO_SUCH_TEAM_MEMBER,
   NO_SUCH_APPLICATION,
   NO_SUCH_ARTIST,
   NO_SUCH_COLLECTIVE,
   NO_SUCH_SESSION,
+  NO_SUCH_TEAM_MEMBER,
   brokenSessionRule,
 } from './fields.js'
 import type { BrokenRule, SentPerformer, Status } from './fields.js'

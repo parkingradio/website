@@ -1,13 +1,13 @@
-// Parking Radio → RA: creates a session's event on Resident Advisor, from RA's own site, as the admin logged in to RA
-// there (see docs/design/client/admin/publier-sur-ra.md). The bookmarklet that Intégrations gives admins loads this
+// Parking Radio → RA: creates a session's event on Resident Advisor, from RA's own site, as whoever is logged in to RA
+// there (see docs/design/client/admin/publier-sur-ra.md). The bookmarklet that Intégrations gives the team loads this
 // file from Parking Radio's site each time it's clicked, so that fixing it never requires reinstalling it. It's public,
 // and holds no secrets.
 //
 // RA has no public API, so this calls the GraphQL endpoint RA's own site calls, like the server does to read events
 // (see server/src/ra-events/routes.ts). The event comes from the site, with the token that the session's page put in the
 // address, which it then saves the event with, as the session's (see docs/design/server/ra-publication.md): the calls
-// to RA are this script's, and only its. It can stop working whenever RA changes its site: it then says so, and admins
-// create the event on RA by hand, from the session's page.
+// to RA are this script's, and only its. It can stop working whenever RA changes its site: it then says so, and the team
+// creates the event on RA by hand, from the session's page.
 //
 // What it shows comes from the site and from RA: it's only ever shown as text, and the flyer as the image the site sent.
 ;(() => {
@@ -29,7 +29,7 @@
   // Where RA's own form uploads images, which answers with the image's address on RA, `filename`.
   const IMAGE_UPLOADER = 'https://image-uploader.ra.co/upload'
   const INPUT_FIELDS = 'inputFields { name defaultValue type { kind } }'
-  // What it checks before showing what it would create, in one request that changes nothing: that the admin is logged
+  // What it checks before showing what it would create, in one request that changes nothing: that someone is logged
   // in to RA, that Parking Radio's venue is there, and that RA still takes what it sends, the flyer's fields included
   // when it sends one.
   const checksQuery = (withFlyer) => `query ($venue: ID!) {
@@ -113,7 +113,7 @@
     return `${day} à ${Number(hours)}\u00a0h${minutes === '00' ? '' : `\u00a0${minutes}`}`
   }
 
-  // Sends a request to RA's GraphQL endpoint, as the admin logged in to RA, whose token RA's site keeps in a cookie, and
+  // Sends a request to RA's GraphQL endpoint, as whoever is logged in to RA, whose token RA's site keeps in a cookie, and
   // returns its answer, whatever its status, since RA's errors come with it, or throws when there's none.
   async function graphql(token, query, variables) {
     const response = await fetch('/graphql', {
@@ -188,7 +188,7 @@
     return image
   }
 
-  // Uploads the flyer to RA, as RA's own form does, as the admin logged in to RA, and returns its address on RA, or
+  // Uploads the flyer to RA, as RA's own form does, as whoever is logged in to RA, and returns its address on RA, or
   // throws, saying why.
   async function upload(token, flyer) {
     const form = new FormData()

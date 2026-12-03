@@ -22,7 +22,7 @@ export default defineConfig({
     proxy: {
       '/healthz': server,
       '/api': server,
-      // The calendar feeds, the public events' and admins' own, which calendar apps read from the dev server too.
+      // The calendar feeds, the public events' and the team's own, which calendar apps read from the dev server too.
       '/calendar.ics': server,
       '/sessions.ics': server,
       '/unavailabilities.ics': server,

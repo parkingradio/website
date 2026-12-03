@@ -43,11 +43,11 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     )
 
   const revoke = () => {
-    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Ses sessions et ses connexions prendront fin aussitôt, les liens de ses calendriers ne marcheront plus, et les sessions dont cette personne est responsable n'auront plus de responsable.`
+    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Cette personne sera déconnectée aussitôt, ainsi que ses applications connectées, les liens de ses calendriers ne marcheront plus, et les sessions dont elle est responsable n'auront plus de responsable.`
     if (!window.confirm(question)) return
     return act(
       () => api.DELETE('/api/admin/team/{id}', { params: { path: { id: teamMember.id } } }),
-      "L'accès n'a pas pu être révoqué",
+      pending ? "L'invitation n'a pas pu être révoquée" : "L'accès n'a pas pu être révoqué",
       'idle',
     )
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { teamMemberStatus, createAdmin, inviteLink } from './store.js'
-import type { TeamStore, InviteOutcome } from './store.js'
+import { createAdmin, inviteLink, teamMemberStatus } from './store.js'
+import type { InviteOutcome, TeamStore } from './store.js'
 
 function storeInviting(outcome: InviteOutcome) {
   return { invite: vi.fn<TeamStore['invite']>(async () => outcome) }

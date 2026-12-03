@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Ok, Timestamp, Total, zodRoutes } from '../api/schemas.js'
-import { TeamMemberStatus, teamMemberStatus, inviteLink } from './store.js'
-import type { TeamStore, StoredTeamMember } from './store.js'
+import { TeamMemberStatus, inviteLink, teamMemberStatus } from './store.js'
+import type { StoredTeamMember, TeamStore } from './store.js'
 import type { SendEmail } from '../core/email.js'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../artists/profile.js'
 
@@ -130,7 +130,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
 
       const outcome = await store.invite(email, { active: 'refuse', invitedBy: request.user!.email })
       if (outcome.kind === 'active') {
-        return reply.status(409).send({ ok: false, error: 'This email address is already a team member who accepted their invite' })
+        return reply.status(409).send({ ok: false, error: 'This email address is already that of a team member who accepted their invite' })
       }
 
       try {

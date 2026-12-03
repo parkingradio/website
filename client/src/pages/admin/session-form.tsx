@@ -23,14 +23,14 @@ import {
   startChanges,
   typeName,
 } from '../../session-fields'
-import type { TeamMemberReference, ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType } from '../../session-fields'
+import type { ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType, TeamMemberReference } from '../../session-fields'
 import { raEventId } from '../../session-links'
 import { TIME_SLOTS } from '../../time-slots'
 import type { TimeSlot, TimeSlotId } from '../../time-slots'
 import { ApplicationField } from './application-field'
 import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
-import { SESSION_TYPE_LABELS, teamMemberName, collectiveOption, formatDuration, formatQuebecDay } from './describe'
+import { SESSION_TYPE_LABELS, collectiveOption, formatDuration, formatQuebecDay, teamMemberName } from './describe'
 import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput } from './fields'
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
