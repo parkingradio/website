@@ -101,10 +101,11 @@ collective's profiles, except:
 There's also [`read_documentation`](#read_documentation).
 
 `tools/list` only lists the tools that the connection's user can use, as their role is at that request (see
-[Roles](team.md#roles)): those whose scope their role can grant, and whose endpoint is public or for their role (see
-the index of the [endpoints](README.md#endpoints)), and `read_documentation`, when their role can grant its scope. Apps
-can keep the list they got earlier, e.g. once the user's role changes: a tool that isn't listed then fails like a tool
-that doesn't exist, with a JSON-RPC error (`-32602`) rather than a result, e.g. "Tool delete_session not found".
+[Roles](team.md#roles)): those whose scope their role can grant, and whose endpoint is public or for their role (see the
+index of the [endpoints](README.md#endpoints)), and `read_documentation`, when their role can grant its scope: for now,
+admins and staff get every tool, and residents none. Apps can keep the list they got earlier, e.g. once the user's role
+changes: a tool that isn't listed then fails like a tool that doesn't exist, with a JSON-RPC error (`-32602`) rather
+than a result, e.g. "Tool delete_session not found".
 
 Each tool's name is its endpoint's operation id in `server/openapi.json`, in snake case: a verb (`list`, `get`,
 `create`, `update`, `delete`, or another one for what the others don't say, e.g. `preview`), then what it acts on, then

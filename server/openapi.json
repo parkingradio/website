@@ -1264,8 +1264,8 @@
             "$ref": "#/components/schemas/CalendarFeedKind"
           },
           "link": {
-            "type": "string",
-            "description": "Its link, as the server keeps it"
+            "description": "Its link, as the server keeps it. Only admins get it",
+            "type": "string"
           },
           "createdBy": {
             "type": "string",
@@ -1318,7 +1318,6 @@
           "id",
           "name",
           "kind",
-          "link",
           "createdBy",
           "createdAt",
           "updatedBy",

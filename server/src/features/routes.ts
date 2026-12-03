@@ -27,7 +27,7 @@ export async function featuresRoutes(app: FastifyInstance, { store }: { store: F
   api.get(
     '/api/admin/features',
     {
-      config: { access: 'admin', tool: null },
+      config: { access: 'staff', tool: null },
       schema: {
         summary: 'Every feature flag, and whether it is on',
         tags: ['Features'],

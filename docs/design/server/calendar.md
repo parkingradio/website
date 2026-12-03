@@ -35,11 +35,11 @@ calendar apps that team members subscribe to the unavailabilities in, through th
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
-A feed's link is a secret, since anyone who has it can read the calendar: only
-[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) and the endpoints that add and change a feed give it,
-which are for admins, while the others give feeds without it. It never appears in the logs, in any error, or in what the
-[MCP server](mcp.md)'s tools give. Two feeds can't have the same link, where a `webcal` link is the same as the `https`
-link it stands for.
+A feed's link is a secret, since anyone who has it can read the calendar: only admins get it, from
+[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) and the endpoints that add and change a feed, which only
+admins can use. Staff get the feeds from `GET /api/admin/calendar/feeds` without it, as every other endpoint gives them.
+It never appears in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have the
+same link, where a `webcal` link is the same as the `https` link it stands for.
 
 A feed has these fields:
 
@@ -48,7 +48,7 @@ A feed has these fields:
 | `id` | string | |
 | `name` | string | |
 | `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
-| `link` | string | Its link, as an `https` link when it was given as a `webcal` one. Only some endpoints give it (see above) |
+| `link` | string | Its link, as an `https` link when it was given as a `webcal` one. Only admins get it, from some endpoints (see above) |
 | `createdBy` | string | The email of the team member who added it |
 | `createdAt` | string | When it was added |
 | `updatedBy`, `updatedAt` | string or null | Who last changed it (a team member's email), and when, or null until it's changed |
@@ -310,7 +310,7 @@ approval, even when it had none. Fails with 404 or 503 like
 
 ## `GET /api/admin/calendar/feeds`
 
-Every feed, with its link, in the order they were added.
+Every feed, in the order they were added, with its link for admins, and without it for staff (see [Feeds](#feeds)).
 
 | Response field | Type | |
 |---|---|---|

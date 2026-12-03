@@ -55,14 +55,14 @@ describe('the tools of the API', () => {
     )
   })
 
-  it("are for the roles their endpoints are for, which can grant their scope: staff don't get the configuration's", async () => {
+  it('are for the roles their endpoints are for, which can grant their scope: staff get every one, as admins do', async () => {
     const { tools } = await apiTools()
     const names = tools.map(({ name }) => name)
     const usable = (role: Parameters<typeof usableBy>[0]) => tools.filter((tool) => usableBy(role, tool)).map(({ name }) => name)
     expect(usable('admin')).toEqual(names)
-    const configuration = ['get_application_recipients', 'get_youtube_credentials', 'list_calendar_feeds']
-    expect(usable('staff')).toEqual(names.filter((name) => !configuration.includes(name)))
-    expect(usable('staff')).toEqual(expect.arrayContaining(['get_soundcloud_app', 'get_rotation', 'get_youtube_live', 'delete_session', 'list_events']))
+    // The configuration's reads included, which don't give its secrets.
+    expect(usable('staff')).toEqual(names)
+    expect(names).toEqual(expect.arrayContaining(['get_application_recipients', 'get_youtube_credentials', 'list_calendar_feeds']))
     // Residents can't grant the tools' scope.
     expect(usable('resident')).toEqual([])
     expect([usableBy('admin'), usableBy('staff'), usableBy('resident')]).toEqual([true, true, false])

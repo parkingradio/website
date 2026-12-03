@@ -99,7 +99,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   api.get(
     '/api/admin/video/credentials',
     {
-      config: { access: 'admin', tool: { title: 'Voir la connexion YouTube' } },
+      config: { access: 'staff', tool: { title: 'Voir la connexion YouTube' } },
       schema: {
         operationId: 'get_youtube_credentials',
         summary: 'The YouTube channel the site reads its lives from, and why the last read failed, if it did',

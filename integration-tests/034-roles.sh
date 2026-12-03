@@ -85,15 +85,19 @@ expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/features"
-expect_refused 'Only admins can do this'
+expect_refused 'Only staff and admins can do this'
 change_role "$staff_id" resident
 expect_refused 'Only admins can do this'
 json GET "${BASE_URL}/api/admin/team-members"
 expect_status 200
 
-echo "  staff do everything but manage the team and the configuration"
+echo "  staff see everything, the configuration included, but change neither it nor the team"
 cookie="$staff_cookie"
 json GET "${BASE_URL}/api/admin/radio/credentials"
+expect_status 200
+json GET "${BASE_URL}/api/admin/features"
+expect_status 200
+json GET "${BASE_URL}/api/admin/calendar/feeds"
 expect_status 200
 json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":true}'
 expect_refused 'Only admins can do this'
@@ -125,7 +129,7 @@ cookie="$ADMIN_COOKIE"
 change_role "$resident_id" admin
 expect_status 200
 cookie="$resident_cookie"
-json GET "${BASE_URL}/api/admin/features"
+json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":false}'
 expect_status 200
 
 echo "  invites take a role"

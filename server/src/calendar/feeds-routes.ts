@@ -5,11 +5,12 @@ import type { CalendarFeedsStore, StoredFeed } from './feeds.js'
 import { LinkTaken } from './feeds.js'
 import { FeedReadError, ReadAborted } from './fetch.js'
 import { FeedKind, FeedName, Link } from './fields.js'
+import { canAccess } from '../team/roles.js'
 import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './reads.js'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from (see docs/design/server/calendar.md).
-// Their links are secrets, which only the endpoints of feeds give, and the others give feeds without them (see
-// `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of reading a link are the
+// Their links are secrets, which only admins get, from the endpoints that list, add and change feeds, while the others
+// give feeds without them (see `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of reading a link are the
 // server's own (see fetch.ts), and the MCP server's tools never give them (see mcp/tools.ts).
 
 const Feed = z
@@ -17,7 +18,8 @@ const Feed = z
     id: z.string(),
     name: z.string(),
     kind: FeedKind,
-    link: z.string().meta({ description: 'Its link, as the server keeps it' }),
+    // Only admins get it: staff, who see the feeds too, get them without it (see `feedStatus`).
+    link: z.string().optional().meta({ description: 'Its link, as the server keeps it. Only admins get it' }),
     createdBy: z.string().meta({ description: 'The email of the team member who added it' }),
     createdAt: Timestamp,
     updatedBy: z.string().nullable().meta({ description: 'The email of the team member who last changed it, or null until it is changed' }),
@@ -89,7 +91,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.get(
     '/api/admin/calendar/feeds',
     {
-      config: { access: 'admin', tool: { title: 'Voir les calendriers externes' } },
+      config: { access: 'staff', tool: { title: 'Voir les calendriers externes' } },
       schema: {
         operationId: 'list_calendar_feeds',
         summary: "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
@@ -97,8 +99,9 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         response: { 200: FeedList },
       },
     },
-    async () => {
-      const listed = (await feeds.list()).map(feed)
+    async (request) => {
+      const withLinks = canAccess(request.user!.role, 'admin')
+      const listed = (await feeds.list()).map((stored) => (withLinks ? feed(stored) : feedStatus(stored, reads.of(stored))))
       return { ok: true as const, total: listed.length, feeds: listed }
     },
   )
