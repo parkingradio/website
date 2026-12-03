@@ -69,8 +69,8 @@ describe('team routes', () => {
   it('requires a session, whatever the request', async () => {
     const app = await buildApp()
     const responses = await Promise.all([
-      app.inject({ method: 'GET', url: '/api/admin/team' }),
-      app.inject({ method: 'DELETE', url: '/api/admin/team/other-id' }),
+      app.inject({ method: 'GET', url: '/api/admin/team-members' }),
+      app.inject({ method: 'DELETE', url: '/api/admin/team-members/other-id' }),
       app.inject({ method: 'POST', url: '/api/admin/invite', payload: { email: 'new-admin@example.com' } }),
       app.inject({ method: 'POST', url: '/api/admin/invite', payload: { email: 42 } }),
     ])
@@ -85,7 +85,7 @@ describe('team routes', () => {
   it('refuses changes from another origin, whatever the request', async () => {
     const app = await buildApp()
     const requests = [
-      { method: 'DELETE' as const, url: '/api/admin/team/other-id' },
+      { method: 'DELETE' as const, url: '/api/admin/team-members/other-id' },
       { method: 'POST' as const, url: '/api/admin/invite', payload: { email: 'new-admin@example.com' } },
       { method: 'POST' as const, url: '/api/admin/invite', payload: { email: 42 } },
     ]
@@ -98,15 +98,15 @@ describe('team routes', () => {
     expect(store.invite).not.toHaveBeenCalled()
   })
 
-  describe('GET /api/admin/team', () => {
+  describe('GET /api/admin/team-members', () => {
     it('lists every team member, with their status, who invited them, and which one is the team member who asks', async () => {
       const app = await buildApp()
-      const response = await request(app, 'GET', '/api/admin/team')
+      const response = await request(app, 'GET', '/api/admin/team-members')
       expect(response.statusCode).toBe(200)
       // When invites expire is only said for team members who are invited.
       const expires = inQuebecTime(admins[3].inviteExpiresAt!)
       const createdAt = '2026-10-01T08:00:00-04:00'
-      expect(response.json().team).toEqual([
+      expect(response.json().teamMembers).toEqual([
         { id: TEST_ADMIN.id, email: TEST_ADMIN.email, status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
         { id: 'other-id', email: 'other@example.com', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
         { id: 'reset-id', email: 'reset@example.com', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
@@ -118,11 +118,11 @@ describe('team routes', () => {
     })
   })
 
-  describe('DELETE /api/admin/team/:id', () => {
+  describe('DELETE /api/admin/team-members/:id', () => {
     it('revokes a team member, and logs who did', async () => {
       const logs: string[] = []
       const app = await buildApp({ logs })
-      const response = await request(app, 'DELETE', '/api/admin/team/other-id')
+      const response = await request(app, 'DELETE', '/api/admin/team-members/other-id')
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
       expect(store.delete).toHaveBeenCalledWith('other-id')
@@ -132,14 +132,14 @@ describe('team routes', () => {
 
     it('cancels the invite of a team member who has not accepted it', async () => {
       const app = await buildApp()
-      expect((await request(app, 'DELETE', '/api/admin/team/invited-id')).statusCode).toBe(200)
+      expect((await request(app, 'DELETE', '/api/admin/team-members/invited-id')).statusCode).toBe(200)
       expect(admins.map(({ id }) => id)).not.toContain('invited-id')
     })
 
     it('fails with 409 for the team member who asks, whatever the case of their id', async () => {
       const app = await buildApp()
       for (const id of [TEST_ADMIN.id, TEST_ADMIN.id.toUpperCase()]) {
-        const response = await request(app, 'DELETE', `/api/admin/team/${id}`)
+        const response = await request(app, 'DELETE', `/api/admin/team-members/${id}`)
         expect(response.statusCode).toBe(409)
         expect(response.json()).toEqual({ ok: false, error: "You can't revoke yourself" })
       }
@@ -148,7 +148,7 @@ describe('team routes', () => {
 
     it("fails with 404 for a team member who doesn't exist", async () => {
       const app = await buildApp()
-      const response = await request(app, 'DELETE', '/api/admin/team/no-such-id')
+      const response = await request(app, 'DELETE', '/api/admin/team-members/no-such-id')
       expect(response.statusCode).toBe(404)
       expect(response.json()).toEqual({ ok: false, error: 'No such team member' })
     })

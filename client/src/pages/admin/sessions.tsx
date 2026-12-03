@@ -1126,7 +1126,7 @@ function SessionFormWithChoices({
 }: SessionFormWithChoicesProps) {
   const collectives = useApi('/api/admin/collectives')
   const applications = useApi('/api/admin/applications')
-  const team = useApi('/api/admin/team')
+  const team = useApi('/api/admin/team-members')
   // Asked for along with them, but not waited for.
   const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
   if (collectives.kind === 'loading' || applications.kind === 'loading' || team.kind === 'loading') return null
@@ -1138,7 +1138,7 @@ function SessionFormWithChoices({
   if (found === undefined && artists?.kind === 'loading') return null
 
   const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
-  const teamList = team.kind === 'loaded' ? team.value.team : null
+  const teamList = team.kind === 'loaded' ? team.value.teamMembers : null
   // Without its assignee once they're no longer a team member who has accepted their invite, e.g. revoked while the
   // page was open, which the server has taken from the session already.
   const assigned = initial.assignee

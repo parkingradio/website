@@ -46,7 +46,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Cette personne sera déconnectée aussitôt, ainsi que ses applications connectées, les liens de ses calendriers ne marcheront plus, et les sessions dont elle est responsable n'auront plus de responsable.`
     if (!window.confirm(question)) return
     return act(
-      () => api.DELETE('/api/admin/team/{id}', { params: { path: { id: teamMember.id } } }),
+      () => api.DELETE('/api/admin/team-members/{id}', { params: { path: { id: teamMember.id } } }),
       pending ? "L'invitation n'a pas pu être révoquée" : "L'accès n'a pas pu être révoqué",
       'idle',
     )
@@ -86,7 +86,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
 }
 
 function TeamList({ version, onChange }: { version: number; onChange: () => void }) {
-  const team = useApi('/api/admin/team', { version })
+  const team = useApi('/api/admin/team-members', { version })
   if (team.kind === 'loading') return null
   if (team.kind === 'error') return <TeamFailure message={team.message} />
   return (
@@ -100,7 +100,7 @@ function TeamList({ version, onChange }: { version: number; onChange: () => void
         </tr>
       </thead>
       <tbody>
-        {team.value.team.map((teamMember) => (
+        {team.value.teamMembers.map((teamMember) => (
           <TeamMemberRow key={teamMember.id} teamMember={teamMember} onChange={onChange} />
         ))}
       </tbody>

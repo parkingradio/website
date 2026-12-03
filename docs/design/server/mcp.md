@@ -75,8 +75,8 @@ collective's profiles, except:
 
 - The endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
-  give someone access, or send applicants' personal data to someone. `GET /api/admin/team`, which gives no access, and
-  which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and
+  give someone access, or send applicants' personal data to someone. `GET /api/admin/team-members`, which gives no
+  access, and which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and
   `GET /api/admin/applications/recipients` are tools.
 - The endpoints that enter or check the credentials of the SoundCloud app (see
   [The SoundCloud app](radio.md#the-soundcloud-app)), of YouTube (see

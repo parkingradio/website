@@ -26,8 +26,8 @@ logged in.
 
 ## Endpoints
 
-- `GET /api/admin/team`, for the list.
+- `GET /api/admin/team-members`, for the list.
 - `POST /api/admin/invite`, for "Inviter dans l'équipe" and "renvoyer".
-- `DELETE /api/admin/team/:id`, for "révoquer".
+- `DELETE /api/admin/team-members/:id`, for "révoquer".
 - `GET /api/admin/me`, on `/accept-invite`, to say who's logged in.
 - `POST /api/auth/accept-invite`, from `/accept-invite`.

@@ -450,7 +450,7 @@ its sets in the way is named without a link.
   and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
 - `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the team member's id, which the admin pages have (see
   [Admin](layout.md)).
-- `GET /api/admin/team`, in the session form, to pick its assignee, each time it opens.
+- `GET /api/admin/team-members`, in the session form, to pick its assignee, each time it opens.
 - `GET /api/admin/collectives`, in the session form, to pick a takeover's collective and list its artists first in a new
   session's sets, and `GET /api/admin/artists`, in a set's form, to pick the performers and take their genres, each
   time the form opens.

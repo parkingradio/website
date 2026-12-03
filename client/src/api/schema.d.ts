@@ -299,7 +299,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/team": {
+    "/api/admin/team-members": {
         parameters: {
             query?: never;
             header?: never;
@@ -316,7 +316,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/team/{id}": {
+    "/api/admin/team-members/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4751,7 +4751,7 @@ export interface operations {
                         ok: true;
                         /** @description How many items the list has */
                         total: number;
-                        team: components["schemas"]["TeamMember"][];
+                        teamMembers: components["schemas"]["TeamMember"][];
                     };
                 };
             };

@@ -22,7 +22,7 @@ const ADMINS = [
   admin({ id: 'invited', email: 'invited@example.com', status: 'invited', inviteExpiresAt, invitedBy: 'me@example.com' }),
   admin({ id: 'expired', email: 'expired@example.com', status: 'expired' }),
 ]
-const LOADED = { '/api/admin/team': { ok: true, team: ADMINS } }
+const LOADED = { '/api/admin/team-members': { ok: true, teamMembers: ADMINS } }
 
 function invite(email: string) {
   fireEvent.change(screen.getByLabelText('Courriel'), { target: { value: email } })
@@ -46,7 +46,7 @@ describe('Équipe', () => {
     await waitFor(() => expect(screen.getByText('Invitation envoyée.')).toBeInTheDocument())
     expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new-admin@example.com' }])
     expect(screen.getByLabelText('Courriel')).toHaveValue('')
-    await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 
   it('says what is wrong with an address that is not one, blank included, rather than sending it', async () => {
@@ -113,7 +113,7 @@ describe('Équipe', () => {
   })
 
   it('revokes a team member once confirmed, and reloads the list', async () => {
-    mockFetch({ ...LOADED, 'DELETE /api/admin/team/other': { ok: true } })
+    mockFetch({ ...LOADED, 'DELETE /api/admin/team-members/other': { ok: true } })
     const confirm = vi.fn(() => true)
     vi.stubGlobal('confirm', confirm)
     render(<Team />)
@@ -121,8 +121,8 @@ describe('Équipe', () => {
     fireEvent.click((await row('other@example.com')).getByRole('button', { name: 'révoquer' }))
 
     expect(confirm).toHaveBeenCalledWith("Révoquer l'accès de other@example.com ? Cette personne sera déconnectée aussitôt, ainsi que ses applications connectées, les liens de ses calendriers ne marcheront plus, et les sessions dont elle est responsable n'auront plus de responsable.")
-    await waitFor(() => expect(requestsTo('DELETE', '/api/admin/team/other')).toHaveLength(1))
-    await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('DELETE', '/api/admin/team-members/other')).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 
   it("doesn't revoke anyone unless confirmed", async () => {
@@ -134,11 +134,11 @@ describe('Équipe', () => {
     fireEvent.click((await row('invited@example.com')).getByRole('button', { name: 'révoquer' }))
 
     expect(confirm).toHaveBeenCalledWith("Révoquer l'invitation de invited@example.com ?")
-    expect(requestsTo('DELETE', '/api/admin/team/invited')).toHaveLength(0)
+    expect(requestsTo('DELETE', '/api/admin/team-members/invited')).toHaveLength(0)
   })
 
   it('says why a team member could not be revoked', async () => {
-    mockFetch({ ...LOADED, 'DELETE /api/admin/team/other': { ok: false, error: 'No such team member' } })
+    mockFetch({ ...LOADED, 'DELETE /api/admin/team-members/other': { ok: false, error: 'No such team member' } })
     vi.stubGlobal('confirm', () => true)
     render(<Team />)
 
@@ -147,11 +147,11 @@ describe('Équipe', () => {
 
     await waitFor(() => expect(other.getByRole('alert')).toHaveTextContent("L'accès n'a pas pu être révoqué : No such team member"))
     // In case the list is out of date, e.g. another team member revoked them already.
-    await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 
   it('says why an invite could not be revoked', async () => {
-    mockFetch({ ...LOADED, 'DELETE /api/admin/team/invited': { ok: false, error: 'No such team member' } })
+    mockFetch({ ...LOADED, 'DELETE /api/admin/team-members/invited': { ok: false, error: 'No such team member' } })
     vi.stubGlobal('confirm', () => true)
     render(<Team />)
 
@@ -170,11 +170,11 @@ describe('Équipe', () => {
 
     await waitFor(() => expect(expired.getByText('Invitation renvoyée.')).toBeInTheDocument())
     expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'expired@example.com' }])
-    await waitFor(() => expect(requestsTo('GET', '/api/admin/team')).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 
   it("says so when the team members can't be loaded", async () => {
-    mockFetch({ ...LOADED, '/api/admin/team': { ok: false, error: 'Boom' } })
+    mockFetch({ ...LOADED, '/api/admin/team-members': { ok: false, error: 'Boom' } })
     render(<Team />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent("L'équipe n'a pas pu être chargée : Boom")

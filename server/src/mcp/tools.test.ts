@@ -216,7 +216,7 @@ describe('the tools of the API', () => {
     const { team, sessions } = await loadRules()
     expect(team).toMatch(/can only list the\s+team/)
     expect(sessions).toContain('## Assignees')
-    expect(sessions).toMatch(/see\s+`GET \/api\/admin\/team` \(read_documentation, area `team`\)/)
+    expect(sessions).toMatch(/see\s+`GET \/api\/admin\/team-members` \(read_documentation, area `team`\)/)
   })
 
   it('list the conflicts over days, the year ahead by default, approved or not, and approve them with a reason', async () => {

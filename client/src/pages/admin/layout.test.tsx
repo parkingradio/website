@@ -92,7 +92,7 @@ describe('Admin pages', () => {
   })
 
   it('stays logged in when logging out fails, and says so until trying again', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/team': { ok: true, team: [] }, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
     renderAt('/admin/equipe')
 
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
@@ -134,7 +134,7 @@ describe('Admin pages', () => {
   })
 
   it('shows the login form when the session ends, in StrictMode too', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/team': UNAUTHORIZED })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': UNAUTHORIZED })
     render(
       <StrictMode>
         <MemoryRouter initialEntries={['/admin/equipe']}>
@@ -148,7 +148,7 @@ describe('Admin pages', () => {
   })
 
   it("doesn't say that the session ended after logging out, even when a request fails with 401 meanwhile", async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/team': { ok: true, team: [] }, '/api/admin/features': UNAUTHORIZED, '/api/auth/logout': { ok: true } })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/admin/features': UNAUTHORIZED, '/api/auth/logout': { ok: true } })
     // A request of the section's, which fails with 401 while the logout is under way.
     const answer = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -166,7 +166,7 @@ describe('Admin pages', () => {
   })
 
   it('stops listening for the session ending once the admin pages are gone', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/team': { ok: true, team: [] }, '/api/admin/features': UNAUTHORIZED })
+    mockFetch({ ...LOGGED_IN, '/api/admin/team-members': { ok: true, teamMembers: [] }, '/api/admin/features': UNAUTHORIZED })
     const { unmount } = renderAt('/admin/equipe')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     const error = vi.spyOn(console, 'error')
@@ -210,7 +210,7 @@ describe("The menu's badge on calendrier", () => {
   // What Calendrier reads: the calendar of November's grid, and every conflict of the year ahead.
   const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
   const CONFLICTS = '/api/admin/calendar/conflicts'
-  const ADMINS = { '/api/admin/team': { ok: true, team: [] } }
+  const ADMINS = { '/api/admin/team-members': { ok: true, teamMembers: [] } }
   const calendar = {
     ok: true,
     today: '2026-11-19',

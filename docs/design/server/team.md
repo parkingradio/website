@@ -103,13 +103,13 @@ Emails an invite to `email` (see [Invites](#invites)), and responds `{"ok": true
 isn't such an address), 409 (already that of a team member who accepted their invite) or 500 (the server isn't set up
 to send email). An email that fails to send is only logged.
 
-## `GET /api/admin/team`
+## `GET /api/admin/team-members`
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `total` | number | How many team members `team` has (see [Conventions](README.md#conventions)) |
-| `team` | list of team members | By email |
+| `total` | number | How many team members `teamMembers` has (see [Conventions](README.md#conventions)) |
+| `teamMembers` | list of team members | By email |
 
 A team member has:
 
@@ -123,7 +123,7 @@ A team member has:
 | `createdAt` | string | When they were invited |
 | `you` | boolean | Whether this is the team member who asks |
 
-## `DELETE /api/admin/team/:id`
+## `DELETE /api/admin/team-members/:id`
 
 Revokes the team member, and responds `{"ok": true}`: they can't log in anymore, their logged-in sessions, connections
 and tokens to publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working

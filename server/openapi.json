@@ -4943,7 +4943,7 @@
         }
       }
     },
-    "/api/admin/team": {
+    "/api/admin/team-members": {
       "get": {
         "operationId": "list_team_members",
         "summary": "Every team member, with their id, and whether they accepted their invite, which they need to be assigned sessions",
@@ -4970,7 +4970,7 @@
                       "maximum": 9007199254740991,
                       "description": "How many items the list has"
                     },
-                    "team": {
+                    "teamMembers": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/TeamMember"
@@ -4980,7 +4980,7 @@
                   "required": [
                     "ok",
                     "total",
-                    "team"
+                    "teamMembers"
                   ],
                   "additionalProperties": false
                 }
@@ -5010,7 +5010,7 @@
         }
       }
     },
-    "/api/admin/team/{id}": {
+    "/api/admin/team-members/{id}": {
       "delete": {
         "summary": "Revokes a team member, or cancels their invite",
         "tags": [

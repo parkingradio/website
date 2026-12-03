@@ -201,8 +201,8 @@ test("the team member's own sessions stand out, another team member's say whose 
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   const { id: you } = await (await page.request.get('/api/admin/me')).json()
-  const { team } = await (await page.request.get('/api/admin/team')).json()
-  const other: string = team.find(({ email }: { email: string }) => email === colleague).id
+  const { teamMembers } = await (await page.request.get('/api/admin/team-members')).json()
+  const other: string = teamMembers.find(({ email }: { email: string }) => email === colleague).id
   const add = async (name: string, start: string, assignee: string) => {
     const fields = { start: `${day}T${start}-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee }
     const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })

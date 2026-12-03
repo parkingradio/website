@@ -19,7 +19,7 @@ function admin(id: string, email: string, status: 'active' | 'invited' = 'active
 const ADMINS = [admin('admin-id', 'admin@example.com'), admin('admin-2', 'louis@example.com'), admin('admin-3', 'nouveau@example.com', 'invited')]
 
 // Logged in, with the team members the session form picks the assignee from.
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/team': { ok: true, total: ADMINS.length, team: ADMINS } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/team-members': { ok: true, total: ADMINS.length, teamMembers: ADMINS } }
 
 function artist(id: string, name: string, genres: Artist['genres']): Artist {
   return {
@@ -1238,7 +1238,7 @@ describe("A session's page", () => {
 
   it("keeps the session's assignee when the team members couldn't be loaded, which it says", async () => {
     const session = { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } }
-    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team': { ok: false, error: 'Boom' } })
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))

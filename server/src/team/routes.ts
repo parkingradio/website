@@ -63,7 +63,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
   const api = zodRoutes(app)
 
   api.get(
-    '/api/admin/team',
+    '/api/admin/team-members',
     {
       // A tool, unlike the team's other routes, since it gives no access: apps need team members' ids to assign
       // sessions.
@@ -72,18 +72,18 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
         operationId: 'list_team_members',
         summary: 'Every team member, with their id, and whether they accepted their invite, which they need to be assigned sessions',
         tags: ['The team'],
-        response: { 200: z.object({ ok: z.literal(true), total: Total, team: z.array(TeamMember) }) },
+        response: { 200: z.object({ ok: z.literal(true), total: Total, teamMembers: z.array(TeamMember) }) },
       },
     },
     async (request) => {
       const now = new Date()
-      const team = (await store.list()).map((stored) => teamMember(stored, request.user!.id, now))
-      return { ok: true as const, total: team.length, team }
+      const teamMembers = (await store.list()).map((stored) => teamMember(stored, request.user!.id, now))
+      return { ok: true as const, total: teamMembers.length, teamMembers }
     },
   )
 
   api.delete(
-    '/api/admin/team/:id',
+    '/api/admin/team-members/:id',
     {
       config: { admin: true, tool: null },
       schema: {
