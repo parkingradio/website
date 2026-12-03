@@ -2,7 +2,7 @@
 
 At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)).
 
-- "Inviter dans l'équipe": emails an invite to a given address. It checks the address as the server does first (see
+- "Ajouter un membre": emails an invite to a given address. It checks the address as the server does first (see
   [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even
   when it's blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous
   invite said, until the field changes.
@@ -27,7 +27,7 @@ logged in.
 ## Endpoints
 
 - `GET /api/admin/team-members`, for the list.
-- `POST /api/admin/invite`, for "Inviter dans l'équipe" and "renvoyer".
+- `POST /api/admin/invite`, for "Ajouter un membre" and "renvoyer".
 - `DELETE /api/admin/team-members/:id`, for "révoquer".
 - `GET /api/admin/me`, on `/accept-invite`, to say who's logged in.
 - `POST /api/auth/accept-invite`, from `/accept-invite`.

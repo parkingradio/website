@@ -43,7 +43,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     )
 
   const revoke = () => {
-    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Cette personne sera déconnectée aussitôt, ainsi que ses applications connectées, les liens de ses calendriers ne marcheront plus, et les sessions dont elle est responsable n'auront plus de responsable.`
+    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Les sessions dont cette personne est responsable n'auront plus de responsable.`
     if (!window.confirm(question)) return
     return act(
       () => api.DELETE('/api/admin/team-members/{id}', { params: { path: { id: teamMember.id } } }),
@@ -142,7 +142,7 @@ export function Team() {
     <>
       <h1>Équipe</h1>
 
-      <h2>Inviter dans l'équipe</h2>
+      <h2>Ajouter un membre</h2>
       <form className="admin-form" onSubmit={invite} noValidate>
         <Labeled label="Courriel" error={emailError}>
           <input

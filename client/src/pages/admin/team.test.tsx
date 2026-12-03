@@ -86,6 +86,15 @@ describe('Équipe', () => {
     )
   })
 
+  it('has a section to add a team member, and one that lists the team members', async () => {
+    mockFetch({ ...LOADED })
+    render(<Team />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Équipe' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Ajouter un membre', "Membres de l'équipe"])
+    await row('me@example.com')
+  })
+
   it('lists the team members, with their status and who added them', async () => {
     mockFetch({ ...LOADED })
     render(<Team />)
@@ -120,7 +129,7 @@ describe('Équipe', () => {
 
     fireEvent.click((await row('other@example.com')).getByRole('button', { name: 'révoquer' }))
 
-    expect(confirm).toHaveBeenCalledWith("Révoquer l'accès de other@example.com ? Cette personne sera déconnectée aussitôt, ainsi que ses applications connectées, les liens de ses calendriers ne marcheront plus, et les sessions dont elle est responsable n'auront plus de responsable.")
+    expect(confirm).toHaveBeenCalledWith("Révoquer l'accès de other@example.com ? Les sessions dont cette personne est responsable n'auront plus de responsable.")
     await waitFor(() => expect(requestsTo('DELETE', '/api/admin/team-members/other')).toHaveLength(1))
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
