@@ -195,7 +195,6 @@ describe("The menu's badge on calendrier", () => {
   const FEED = {
     name: "Calendrier de l'équipe",
     kind: 'unavailabilities',
-    link: 'https://example.com/team.ics',
     createdBy: 'admin@example.com',
     createdAt: '2026-11-01T12:00:00Z',
     updatedBy: null,

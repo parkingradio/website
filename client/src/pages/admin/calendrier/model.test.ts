@@ -237,7 +237,7 @@ describe('things', () => {
 })
 
 function feed(id: string, name: string, kind: Feed['kind'] = 'unavailabilities'): Feed {
-  return { id, name, kind, link: `https://example.com/${id}.ics`, createdBy: 'a@example.com', createdAt: '2026-11-01T12:00:00Z', updatedBy: null, updatedAt: null, readAt: null, error: null }
+  return { id, name, kind, createdBy: 'a@example.com', createdAt: '2026-11-01T12:00:00Z', updatedBy: null, updatedAt: null, readAt: null, error: null }
 }
 
 // A session of the calendar, with what the page shows of it.

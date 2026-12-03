@@ -127,7 +127,7 @@ describe('calendar feeds routes', () => {
     const refresh = async (app: App, headers: Record<string, string> = {}) =>
       app.inject({ method: 'POST', url: `${URL}/refresh`, headers, cookies: await sessionCookies() })
 
-    it('reads every feed, then gives every feed as it is once each read has ended, with its link', async () => {
+    it('reads every feed, then gives every feed as it is once each read has ended, without its link', async () => {
       const app = await buildApp()
       // What the reads keep is only there once they've ended.
       vi.mocked(reads.refresh).mockImplementation(async () => {
@@ -140,7 +140,7 @@ describe('calendar feeds routes', () => {
         total: 1,
         feeds: [
           {
-            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities', link: LINK },
+            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities' },
             ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00' },
             ...{ updatedBy: null, updatedAt: null, readAt: '2026-11-22T12:00:00-05:00', error: "The link can't be read: its server fails (503)" },
           },

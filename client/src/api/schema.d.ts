@@ -2729,7 +2729,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reads every calendar feed now, and gives every feed once each read is done or failed */
+        /** Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed */
         post: operations["refresh_calendar_feeds"];
         delete?: never;
         options?: never;
@@ -4071,6 +4071,23 @@ export interface components {
          * @enum {string}
          */
         CalendarFeedKind: "unavailabilities" | "holds";
+        CalendarFeedStatus: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["CalendarFeedKind"];
+            /** @description The email of the team member who added it */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The email of the team member who last changed it, or null until it is changed */
+            updatedBy: string | null;
+            /** @description When it was last changed, or null until it is */
+            updatedAt: string | null;
+            /** @description When it was last read successfully, or null until then */
+            readAt: string | null;
+            /** @description Why its last read failed, or null when it succeeded, or until it is read */
+            error: string | null;
+        };
         CalendarUnassignedSession: {
             id: string;
             /** @description What the session is called: its name, or else the one its type gives it. Never empty */
@@ -8036,7 +8053,7 @@ export interface operations {
                         ok: true;
                         /** @description How many items the list has */
                         total: number;
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                     };
                 };
             };
@@ -8106,8 +8123,8 @@ export interface operations {
                          * @description The day the sessions outside protected time and the available time are counted from: today, in Québec
                          */
                         today: string;
-                        /** @description Every feed, in the order they were added, with when each was last read, and why that failed */
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        /** @description Every feed, without its link, in the order they were added, with when each was last read, and why that failed */
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                         /** @description The sessions with a start that take some of the days, whatever their status, by start */
                         sessions: components["schemas"]["Session"][];
                         /** @description The unavailabilities that take some of the days, by start, then end */
@@ -8182,7 +8199,7 @@ export interface operations {
                         /** @description The last day, as it was given, or worked out from `from` */
                         to: string;
                         /** @description Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed */
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                         /** @description How many items the list has */
                         total: number;
                         /** @description By start, then end */

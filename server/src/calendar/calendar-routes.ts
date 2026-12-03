@@ -8,7 +8,7 @@ import { compareStrings, takesSomeOf, thingOrder } from './conflicts.js'
 import type { UnavailabilityThing } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
 import type { CalendarReads } from './reads.js'
-import { Feed, feedBody } from './feeds-routes.js'
+import { FeedStatus, feedStatus } from './feeds-routes.js'
 import { calendarInputs } from './inputs.js'
 import { unprotectedSessions } from './protected-time.js'
 import { unassignedSessions } from './to-come.js'
@@ -48,7 +48,7 @@ const UnassignedSession = SessionToSettle.meta({ id: 'CalendarUnassignedSession'
 const CalendarResponse = z.object({
   ok: z.literal(true),
   today: Day.meta({ description: 'The day the sessions outside protected time and the available time are counted from: today, in Québec' }),
-  feeds: z.array(Feed).meta({ description: 'Every feed, in the order they were added, with when each was last read, and why that failed' }),
+  feeds: z.array(FeedStatus).meta({ description: 'Every feed, without its link, in the order they were added, with when each was last read, and why that failed' }),
   sessions: z.array(SessionBody).meta({ description: 'The sessions with a start that take some of the days, whatever their status, by start' }),
   unavailabilities: z.array(Unavailability).meta({ description: 'The unavailabilities that take some of the days, by start, then end' }),
   availability: z.array(AvailableStretch).meta({
@@ -111,7 +111,7 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
       return {
         ok: true as const,
         today,
-        feeds: withReads.map(({ feed, read }) => feedBody(feed, read)),
+        feeds: withReads.map(({ feed, read }) => feedStatus(feed, read)),
         sessions: sessionsInRange.map(sessionBody),
         unavailabilities: unavailabilities.filter(inRange).sort(thingOrder).map(unavailabilityBody),
         availability: available.filter(inRange).map(timesBody),
