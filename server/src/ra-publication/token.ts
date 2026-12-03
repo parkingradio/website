@@ -12,7 +12,7 @@ export const RA_PUBLICATION_SECONDS = 60 * 60
 export type RaPublication = { session: string; admin: string; sessionVersion: number }
 
 // The tokens' key, derived from the server's secret for them only, so that they can never pass for another kind of token
-// signed with that secret, e.g. an admin's session (see admins/auth.ts), nor the other way round.
+// signed with that secret, e.g. an admin's session (see team/auth.ts), nor the other way round.
 function key(): Uint8Array {
   return new Uint8Array(hkdfSync('sha256', config.jwtSecret, '', 'parking-radio ra-publication', 32))
 }

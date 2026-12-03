@@ -8,7 +8,7 @@ At `/admin/sessions`: the sessions at the studio and their sets: who played, whe
 as "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre" (see
 [Types and names](../../server/sessions.md#types-and-names)). A session's assignee (see
 [Assignees](../../server/sessions.md#assignees)) is its "Responsable", shown by their email, with "(vous)" next to the
-admin's own, as [Admins](admins.md) lists them.
+admin's own, as [Admins](equipe.md) lists them.
 
 ## Names
 

@@ -3,7 +3,7 @@ import { pino } from 'pino'
 import type { DestinationStream, Logger } from 'pino'
 
 // The URL of a request, without the values of its query string, which can be secrets, e.g. the token of an invite's link
-// (see docs/design/server/admins.md).
+// (see docs/design/server/team.md).
 export function withoutQueryValues(url: string): string {
   const start = url.indexOf('?')
   return start === -1 ? url : url.slice(0, start + 1) + url.slice(start + 1).replace(/=[^&]*/g, '=[redacted]')

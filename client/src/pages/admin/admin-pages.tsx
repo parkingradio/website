@@ -1,7 +1,7 @@
 import { AcceptInvite } from './accept-invite'
 import { Autoriser } from './autoriser'
 import { AdminLayout } from './layout'
-import { Admins } from './admins'
+import { Admins } from './team'
 import { Calendrier } from './calendrier'
 import { Rotation } from './rotation'
 import { Direct } from './direct'

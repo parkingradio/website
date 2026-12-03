@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
 import { EmailTaken, photoColumns } from '../artists/store.js'

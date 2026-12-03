@@ -331,7 +331,7 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
 // collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions, revoking
 // an admin, which takes them from the sessions they're assigned to, and changing what admins decided about an
 // application, since a rejected one mustn't have sets or sessions that are planned or done (see artists/store.ts,
-// collectives/store.ts, applications/store.ts and admins/store.ts). They're done one at a time, so that:
+// collectives/store.ts, applications/store.ts and team/store.ts). They're done one at a time, so that:
 // - Two sessions that would overlap can't both be inserted into the index of the exclusion constraint sessions_no_overlap,
 //   then each wait for the other to end before it could tell whether they overlap, which Postgres would end as a
 //   deadlock, rather than with the constraint's error. Taking an application, or an assignee, from a session rewrites

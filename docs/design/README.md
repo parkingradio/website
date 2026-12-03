@@ -41,8 +41,8 @@ design: when they disagree, these documents still win.
 | [Sessions](server/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings on SoundCloud and YouTube |
 | [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, and their calendar feed |
 | [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which admins approve when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
-| [Admins' calendars](server/admin-calendars.md) | Admins' calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
-| [Admins](server/admins.md) | Admins, invites and sessions |
+| [Admins' calendars](server/team-calendars.md) | Admins' calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
+| [Admins](server/team.md) | Admins, invites and sessions |
 | [OAuth](server/oauth.md) | Apps that act as an admin, e.g. Claude: connecting them, and their connections |
 | [MCP server](server/mcp.md) | What connected apps can do: the API's endpoints, as tools |
 | [RA events](server/ra-events.md) | Parking Radio's events, read from Resident Advisor |
@@ -73,7 +73,7 @@ design: when they disagree, these documents still win.
 | [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, and its scheduled lives |
 | [Intégrations](client/admin/integrations.md) | Connecting Claude, the admin's connected apps, and the RA bookmarklet |
 | [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the admin, and the page that ends connecting an app |
-| [Admins](client/admin/admins.md) | Who can access the admin pages |
+| [Admins](client/admin/equipe.md) | Who can access the admin pages |
 | [Configuration](client/admin/configuration.md) | The settings that change what the site does |
 
 The deployment is described in [deployment.md](../deployment.md).

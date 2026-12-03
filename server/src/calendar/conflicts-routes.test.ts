@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { addDays } from '../api/formats.js'
 import { useZodSchemas } from '../api/schemas.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'

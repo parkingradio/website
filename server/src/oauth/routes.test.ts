@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { OAuthStore } from './store.js'
 import { oauthRoutes } from './routes.js'
 

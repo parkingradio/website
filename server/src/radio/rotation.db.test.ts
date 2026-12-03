@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { multipartBody } from '../api/test-multipart.js'
-import { sessionCookies } from '../admins/test-sessions.js'
+import { sessionCookies } from '../team/test-sessions.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
 import type { SoundCloudClient, TrackRead } from './soundcloud.js'

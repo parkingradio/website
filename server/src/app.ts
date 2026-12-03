@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { authRoutes } from './admins/auth-routes.js'
-import { adminRoutes } from './admins/routes.js'
-import type { AdminsStore } from './admins/store.js'
+import { authRoutes } from './team/auth-routes.js'
+import { adminRoutes } from './team/routes.js'
+import type { AdminsStore } from './team/store.js'
 import { useZodSchemas } from './api/schemas.js'
 import { applyRoutes } from './applications/apply-routes.js'
 import type { ApplyStore } from './applications/apply-store.js'
@@ -51,8 +51,8 @@ import { collectToolRoutes } from './mcp/tools.js'
 import { oauthRoutes } from './oauth/routes.js'
 import type { OAuthStore } from './oauth/store.js'
 import { configRoutes } from './site/runtime-config.js'
-import { adminCalendarsRoutes } from './admin-calendars/routes.js'
-import type { AdminCalendarsStore } from './admin-calendars/store.js'
+import { adminCalendarsRoutes } from './team-calendars/routes.js'
+import type { AdminCalendarsStore } from './team-calendars/store.js'
 
 // What the routes use to handle requests: the database, the stores built on it, and the services the server talks to.
 export type Dependencies = {

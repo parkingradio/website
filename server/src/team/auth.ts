@@ -22,7 +22,7 @@ export type AdminSession = { id: string; email: string; sessionVersion: number }
 
 const DAY_SECONDS = 24 * 60 * 60
 // How long a session lasts from when its cookie was last set, and from logging in at most (see "Sessions" in
-// docs/design/server/admins.md).
+// docs/design/server/team.md).
 export const SESSION_IDLE_SECONDS = 7 * DAY_SECONDS
 const SESSION_MAX_SECONDS = 30 * DAY_SECONDS
 // How old a session's token gets before an admin request renews it.
@@ -133,7 +133,7 @@ function isCrossOrigin(request: FastifyRequest): boolean {
 export const UNAUTHORIZED: ApiError = { ok: false, error: 'Unauthorized' }
 
 // Refuses requests without an admin's session, and those from another origin's page, and renews the sessions of those it
-// lets through once they're more than SESSION_RENEWAL_SECONDS old (see "Sessions" in docs/design/server/admins.md).
+// lets through once they're more than SESSION_RENEWAL_SECONDS old (see "Sessions" in docs/design/server/team.md).
 // Routes with zod schemas get it with `config: { admin: true }` (see api/schemas.ts). It returns the reply when it refuses
 // a request, so that Fastify waits for it to be sent.
 //

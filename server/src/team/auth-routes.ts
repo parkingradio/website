@@ -15,7 +15,7 @@ import { checkTurnstile } from '../api/turnstile.js'
 import type { TurnstileVerifier } from '../api/turnstile.js'
 
 // Logging in and out, and choosing a password from an invite. Admins themselves are seen and invited through
-// admins/routes.ts.
+// team/routes.ts.
 
 const MIN_PASSWORD_LENGTH = 8
 

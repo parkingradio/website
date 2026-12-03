@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Admins' calendars, in the server's Docker image (see docs/design/server/admin-calendars.md):
+# Admins' calendars, in the server's Docker image (see docs/design/server/team-calendars.md):
 # - the token's endpoints require a session, and give the admin the same token until it's replaced
 # - the calendars refuse requests without an admin's token, with a 403 that doesn't quote it
 # - the calendar of sessions has the sessions, announced or not, marked, and is never kept, and marks the sessions the
@@ -13,7 +13,7 @@
 #   either kind
 # - replacing the token, or revoking the admin, makes the links stop working
 # - the tokens are never logged
-# What the calendars give is tested by the server's own tests (server/src/admin-calendars).
+# What the calendars give is tested by the server's own tests (server/src/team-calendars).
 
 source "$(dirname "$0")/lib.sh"
 

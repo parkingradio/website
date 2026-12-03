@@ -290,7 +290,7 @@ toolbar's heading, "À venir".
 
 In the legend, "session", "indisponible" and "disponible" are each followed by a small icon, a calendar with a plus, in
 the legend's grey, which stands out when it's hovered or has the focus. It's a link to the admin's own calendar of the
-sessions, of the unavailabilities, or of the available time (see [Admins' calendars](../../server/admin-calendars.md)),
+sessions, of the unavailabilities, or of the available time (see [Admins' calendars](../../server/team-calendars.md)),
 which opens the calendar app, as Programmation's does: `webcal://<site's host>/sessions.ics?token=<token>`,
 `…/unavailabilities.ics?token=<token>` or `…/availability.ics?token=<token>`. Screen readers name them « s'abonner au
 calendrier des sessions », « s'abonner au calendrier des indisponibilités » and « s'abonner au calendrier des

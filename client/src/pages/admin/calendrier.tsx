@@ -392,7 +392,7 @@ function Legend({ token }: { token: string | null }) {
 }
 
 // A link to one of the admin's calendars, at `path`, the calendar of `of`, which opens the calendar app (see
-// docs/design/server/admin-calendars.md): a calendar with a plus.
+// docs/design/server/team-calendars.md): a calendar with a plus.
 function SubscribeLink({ calendar: { path, of }, token }: { calendar: { path: string; of: string }; token: string }) {
   const name = `s'abonner au calendrier des ${of}`
   return (

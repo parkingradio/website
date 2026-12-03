@@ -29,7 +29,7 @@ The links are only given to their admin. Whoever has them can read the calendars
 - **Replacing it**, e.g. when a link was shared by mistake
   ([`POST /api/admin/ics-subscription-token`](#post-apiadminics-subscription-token-admin)), makes the previous links
   stop working. Calendar apps subscribed with them keep what they already have, but get nothing new.
-- **Revoking the admin** makes their links stop working (see [Admins](admins.md)). Choosing a new password doesn't:
+- **Revoking the admin** makes their links stop working (see [Admins](team.md)). Choosing a new password doesn't:
   unlike their sessions and connections, their links keep working, since every calendar app they subscribed in would
   otherwise have to subscribe again.
 

@@ -9,7 +9,7 @@ import { event } from '../events/routes.js'
 import type { StoredSession } from '../sessions/store.js'
 
 // Admins' calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
-// docs/design/server/admin-calendars.md).
+// docs/design/server/team-calendars.md).
 
 // How often subscribers are asked to read them again: as often as the server reads the calendar feeds.
 const REFRESH_INTERVAL = 'PT15M'

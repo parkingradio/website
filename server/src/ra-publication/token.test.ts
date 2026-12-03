@@ -1,7 +1,7 @@
 import { hkdfSync } from 'node:crypto'
 import { SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { signSessionToken, verifySessionToken } from '../admins/auth.js'
+import { signSessionToken, verifySessionToken } from '../team/auth.js'
 import { RA_PUBLICATION_SECONDS, signRaPublicationToken, verifyRaPublicationToken } from './token.js'
 
 // The tokens with which the bookmarklet publishes a session's event on RA (see "The token" in

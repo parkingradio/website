@@ -30,7 +30,7 @@ import { applicationsSettingsStore } from './applications/settings.js'
 import { applyStore } from './applications/apply-store.js'
 import { turnstileVerifier } from './api/turnstile.js'
 import { sesEmailSender } from './core/email.js'
-import { adminsStore } from './admins/store.js'
+import { adminsStore } from './team/store.js'
 import { featuresStore } from './features/store.js'
 import { sessionsStore } from './sessions/store.js'
 import { eventsStore } from './events/store.js'
@@ -42,7 +42,7 @@ import { discordCredentialsStore } from './chat/credentials.js'
 import { discord } from './chat/discord.js'
 import { discordStandIn } from './chat/stand-in.js'
 import { oauthStore } from './oauth/store.js'
-import { adminCalendarsStore } from './admin-calendars/store.js'
+import { adminCalendarsStore } from './team-calendars/store.js'
 
 // As a FastifyBaseLogger, so that `app` is the FastifyInstance that registerRoutes takes.
 const loggerInstance: FastifyBaseLogger = logger

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../api/client'
 import { jsonBody, mockFetch, requestsTo } from '../../test-utils'
-import { Admins } from './admins'
+import { Admins } from './team'
 import { dateFormat } from './describe'
 
 const createdAt = '2026-10-01T12:00:00.000Z'

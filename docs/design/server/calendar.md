@@ -30,7 +30,7 @@ can be several with the same name. Each one also has a kind, which says what its
 
 The titles of an `unavailabilities` feed's events reach the admin pages, the apps connected to the site, and the
 calendar apps that admins subscribe to the unavailabilities in, through their calendar of unavailabilities (see
-[Admins' calendars](admin-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
+[Admins' calendars](team-calendars.md)), e.g. Google's or Apple's, whose servers then keep them: so a calendar whose
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
@@ -220,7 +220,7 @@ nothing. It doesn't include the time a session takes itself: a session that's mo
 available time around it. The calendar gives the stretches that take some of the days asked for, each with its `start`
 and `end`, whole, e.g. one that goes on after the last day: to see where a session can go, apps ask for the calendar of
 the days it would take. Admins also subscribe to it in their calendar apps, from a year back (see
-[`GET /availability.ics`, in Admins' calendars](admin-calendars.md#get-availabilityics)).
+[`GET /availability.ics`, in Admins' calendars](team-calendars.md#get-availabilityics)).
 
 ## Sessions without an assignee
 

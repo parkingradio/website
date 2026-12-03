@@ -5,7 +5,7 @@ import { storedSession as session, storedSet as set } from '../sessions/test-row
 import { availabilityCalendar, unavailabilitiesCalendar, sessionsCalendar } from './calendars.js'
 import type { CalendarOptions, FeedWithRead } from './calendars.js'
 
-// Admins' calendars, as iCalendar (see docs/design/server/admin-calendars.md). An iCalendar parser, ical.js, reads
+// Admins' calendars, as iCalendar (see docs/design/server/team-calendars.md). An iCalendar parser, ical.js, reads
 // them back, as calendar apps would.
 
 const SITE = 'https://parking.radio'

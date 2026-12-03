@@ -6,9 +6,9 @@ import ICAL from 'ical.js'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
-import { adminsStore } from '../admins/store.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
-import type { TEST_ADMIN } from '../admins/test-sessions.js'
+import { adminsStore } from '../team/store.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import type { TEST_ADMIN } from '../team/test-sessions.js'
 import { memoryPhotos } from '../artists/test-photos.js'
 import type { CalendarFeedsStore } from '../calendar/feeds.js'
 import type { CalendarReads } from '../calendar/reads.js'
@@ -22,7 +22,7 @@ import { adminCalendarsStore } from './store.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars, against a real database: their tokens, and the sessions of the calendar of sessions (see
-// docs/design/server/admin-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
+// docs/design/server/team-calendars.md). The unavailabilities, which are only in memory, are tested without one (see
 // routes.test.ts).
 
 let database: TestDatabase

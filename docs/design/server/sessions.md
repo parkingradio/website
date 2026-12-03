@@ -6,7 +6,7 @@ played, what they did, and where the recordings are. A session is e.g. an evenin
 uploaded as its own SoundCloud track: a 4-hour takeover is one session of 4 sets. The recordings stay on SoundCloud and
 YouTube, which the server only links to. Only admins see sessions and sets, until a session is announced, which makes it
 public, as an event (see [Announced](#announced)). They have nothing to do with admins' sessions, which are about
-logging in (see [Sessions, in Admins](admins.md#sessions)).
+logging in (see [Sessions, in Admins](team.md#sessions)).
 
 Each session is a row of the `sessions` table (`server/src/db/schema.ts`), and each set a row of `sets`, with its
 performers in `set_performers`. The rules each of their fields follows are `SESSION_FIELDS` and `SET_FIELDS` in
@@ -332,8 +332,8 @@ Responses give `application` as an object with the application's `id` and `recei
 
 A session can have an assignee: the admin who's responsible for running it. It has at most one, and doesn't need one,
 whatever its status. Any admin who has chosen their password, i.e. accepted their invite, can be assigned (see
-[Admins](admins.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin
-who asks (`you`), are in the list of admins (see [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin)).
+[Admins](team.md)), and any admin can assign anyone, or remove the assignee. Admins' ids, and which one is the admin
+who asks (`you`), are in the list of admins (see [`GET /api/admin/admins`](team.md#get-apiadminadmins-admin)).
 
 Requests send `assignee` as the admin's id, or null, or a blank string, when there's none. One that isn't a string or
 null fails with 400 (`"The assignee must be an admin's id, or null"`), and so does a string that isn't the id of an

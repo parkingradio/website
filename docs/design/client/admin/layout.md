@@ -3,10 +3,10 @@
 This part of the site provides the tools Parking Radio's team uses to run the project. It lives under
 `/admin`, which isn't linked from the navigation bar.
 
-Every admin page requires being logged in (see [Admins](../../server/admins.md)). Logged out, a page shows a login
+Every admin page requires being logged in (see [Admins](../../server/team.md)). Logged out, a page shows a login
 form in its place, and once logged in it shows the page that was asked for. This includes a session that ends while a
 page is open, e.g. when it expires or when the admin logs out in another tab (see
-[Sessions](../../server/admins.md#sessions)): as soon as an admin request fails because there's no session (see
+[Sessions](../../server/team.md#sessions)): as soon as an admin request fails because there's no session (see
 [Conventions](../../server/README.md#conventions)), the page gives way to the login form, losing what wasn't saved, with
 a notice saying that the session ended. Logging in then shows the page again, loaded anew. When the pages can't tell
 whether there's a session, e.g. because the server can't be reached, they say so in place of the page, rather than
@@ -19,7 +19,7 @@ says so if they try: « La vérification anti-robot n'est pas terminée. Attende
 elle n'apparaît pas. » Nor can it be sent when the configuration, which has Turnstile's site key, can't be fetched (see
 [Configuration](../architecture.md#configuration)): it then says « La connexion n'est pas possible pour le moment.
 Rechargez la page. » After any failed attempt, it shows why, and gets a new token, since Cloudflare only accepts each one
-once (see [`POST /api/auth/login`](../../server/admins.md#post-apiauthlogin)).
+once (see [`POST /api/auth/login`](../../server/team.md#post-apiauthlogin)).
 
 The public pages don't load the admin pages, nor the pages at `/accept-invite` and `/autoriser`, which load together the
 first time one of them opens. When they can't be loaded, they say so in their place: « La page n'a pas pu être chargée.
@@ -35,7 +35,7 @@ logged-in admin's email and a "se déconnecter" button:
 - [Rotation radio](rotation.md)
 - [En direct](direct.md)
 - [Intégrations](integrations.md)
-- [Admins](admins.md)
+- [Admins](equipe.md)
 - [Configuration](configuration.md)
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a

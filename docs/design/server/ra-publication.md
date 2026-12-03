@@ -20,7 +20,7 @@ It's signed by the server, with a key it derives from its secret for this purpos
 another of its tokens, e.g. an admin's session. It holds the session, the admin who asked for it, and when it expires,
 1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature, that it hasn't expired,
 and that the admin hasn't been revoked or chosen a new password since it was given, which end it as they end the
-admin's sessions (see [Sessions, in Admins](admins.md#sessions)).
+admin's sessions (see [Sessions, in Admins](team.md#sessions)).
 
 Requests send it in their `Authorization` header, as `Bearer <token>`, rather than in their address, which the
 servers in front of this one log, e.g. nginx and Cloudflare. Requests without a valid one fail with 403, and an error

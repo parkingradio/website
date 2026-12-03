@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { CalendarFeedsStore, StoredFeed } from '../calendar/feeds.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
@@ -11,7 +11,7 @@ import { adminCalendarsRoutes } from './routes.js'
 import type { AdminCalendarsStore } from './store.js'
 
 // Admins' calendars' routes, without a database: what's refused before anything is read, and when the calendar of
-// unavailabilities is given (see docs/design/server/admin-calendars.md). The tokens and the sessions are tested against
+// unavailabilities is given (see docs/design/server/team-calendars.md). The tokens and the sessions are tested against
 // a real database (see store.db.test.ts), and the calendars themselves in calendars.test.ts.
 
 const TOKEN = 'a'.repeat(64)

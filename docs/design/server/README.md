@@ -2,8 +2,8 @@
 
 The server provides the API under `/api`, which this directory specifies, and the [MCP server](mcp.md) at `/mcp`, which
 apps connect to through [OAuth](oauth.md), the calendar feed of the public events at
-[`/calendar.ics`](events.md#get-calendarics), the admins' calendars at [`/sessions.ics`](admin-calendars.md),
-[`/unavailabilities.ics`](admin-calendars.md) and [`/availability.ics`](admin-calendars.md), and serves the client
+[`/calendar.ics`](events.md#get-calendarics), the admins' calendars at [`/sessions.ics`](team-calendars.md),
+[`/unavailabilities.ics`](team-calendars.md) and [`/availability.ics`](team-calendars.md), and serves the client
 app.
 
 Only one server works on the database at a time, deploys included (see
@@ -15,7 +15,7 @@ moving along the radio's rotation, is done once.
 - **JSON.** Requests with a body send JSON (`Content-Type: application/json`), unless said otherwise, and every response
   is JSON, except for photos, flyers, the calendar feed of the events
   ([`GET /calendar.ics`](events.md#get-calendarics)), and the admins' calendars
-  ([`GET /sessions.ics`, `GET /unavailabilities.ics` and `GET /availability.ics`](admin-calendars.md)). A body of a
+  ([`GET /sessions.ics`, `GET /unavailabilities.ics` and `GET /availability.ics`](team-calendars.md)). A body of a
   type the endpoint doesn't take fails with a 4xx, and the server refuses bodies other than `multipart/form-data` that are
   larger than any endpoint needs, with a 413. One exception: in production, nginx itself refuses requests whose body is
   over 52 MB, with a 413 that isn't JSON: that's room for a collective's application with 5 photos.
@@ -34,7 +34,7 @@ moving along the radio's rotation, is done once.
 - **A year back.** At a given time, e.g. a request's, a year back is 00:00 on the day 365 days before that day, in
   Québec. What's kept or given from a year back is what ends after it, whole, even when it started before: e.g. the
   calendars that calendar apps subscribe to, [`GET /calendar.ics`](events.md#get-calendarics) and
-  [the admins'](admin-calendars.md), have what ends after a year back at their request, so that calendar apps keep the
+  [the admins'](team-calendars.md), have what ends after a year back at their request, so that calendar apps keep the
   past year. How far ahead each one goes is in its section.
 - **Text.** Text that endpoints keep or look up can't contain the NUL character (U+0000), which the database can't
   store: requests with it fail with 400 rather than having it removed.
@@ -68,7 +68,7 @@ moving along the radio's rotation, is done once.
   request sent, though they can name things, e.g. a field. Bodies, tokens, and tools' arguments other than the ids in
   their paths are never logged.
 - **Admin endpoints.** Endpoints marked "admin", which are exactly those under `/api/admin/`, require an admin's session
-  (see [Sessions](admins.md#sessions)), and fail with 401 (`{"ok": false, "error": "Unauthorized"}`) without a valid
+  (see [Sessions](team.md#sessions)), and fail with 401 (`{"ok": false, "error": "Unauthorized"}`) without a valid
   one. That's the only reason they ever fail with 401, so callers can take it to mean that there's no session. Admin
   requests other than `GET` that a browser says come from another origin, in `Sec-Fetch-Site` or else `Origin`, fail
   with 403. The tokens of apps (see [OAuth](oauth.md)) don't work there: they only work at `/mcp`.
@@ -80,11 +80,11 @@ moving along the radio's rotation, is done once.
   their /64 prefix, since a client is usually given a whole range of them. Over the limit, clients get a 429 error.
   The endpoints that apps call for OAuth and MCP have none: their tokens can't be guessed, and apps like Claude send
   their requests from their own servers, which share a few addresses. Neither do admins' calendars (see
-  [Admins' calendars](admin-calendars.md)), for the same reasons: calendar apps like Google's read them from their own
+  [Admins' calendars](team-calendars.md)), for the same reasons: calendar apps like Google's read them from their own
   servers too. Nor do the endpoints that take a token for publishing on RA (see [Publishing on RA](ra-publication.md)),
   whose tokens can't be guessed either.
 - **Turnstile.** [`POST /api/applications`](applications.md#post-apiapplications) and
-  [`POST /api/auth/login`](admins.md#post-apiauthlogin), which bots could flood, or guess passwords with, take a token
+  [`POST /api/auth/login`](team.md#post-apiauthlogin), which bots could flood, or guess passwords with, take a token
   from Cloudflare Turnstile: pages show its widget, with the site key from [`GET /api/config`](#get-apiconfig), which
   gives them a token once it has checked that the visitor is a person, and the server asks Cloudflare whether the token
   is valid. Cloudflare only accepts each token once, so each endpoint says after which errors a new one is needed. A
@@ -164,20 +164,20 @@ the request failing.
 
 Endpoints are public, admin (see [Conventions](#conventions)), for apps, which need a connection's token (see
 [Authorization](mcp.md#authorization)), or need another token: an admin's calendar app needs the admin's token in its
-link (see [The token, in Admins' calendars](admin-calendars.md#the-token)), and the bookmarklet that publishes a
+link (see [The token, in Admins' calendars](team-calendars.md#the-token)), and the bookmarklet that publishes a
 session's event on RA needs a token for it (see [The token, in Publishing on RA](ra-publication.md#the-token)).
 
 | Endpoint | Access | What it's for |
 |---|---|---|
 | [`GET /healthz`](#get-healthz) | public | Whether the server and its database work |
 | [`GET /api/config`](#get-apiconfig) | public | Environment-specific values the client needs |
-| [`POST /api/auth/login`](admins.md#post-apiauthlogin) | public | Logging in as an admin |
-| [`POST /api/auth/logout`](admins.md#post-apiauthlogout) | public | Logging out |
-| [`POST /api/auth/accept-invite`](admins.md#post-apiauthaccept-invite) | public | Setting an invited admin's password |
-| [`GET /api/admin/me`](admins.md#get-apiadminme-admin) | admin | The logged-in admin |
-| [`POST /api/admin/invite`](admins.md#post-apiadmininvite-admin) | admin | Inviting a new admin by email |
-| [`GET /api/admin/admins`](admins.md#get-apiadminadmins-admin) | admin | Every admin, and whether they accepted their invite |
-| [`DELETE /api/admin/admins/:id`](admins.md#delete-apiadminadminsid-admin) | admin | Revoking an admin, which leaves the sessions they're assigned to without an assignee |
+| [`POST /api/auth/login`](team.md#post-apiauthlogin) | public | Logging in as an admin |
+| [`POST /api/auth/logout`](team.md#post-apiauthlogout) | public | Logging out |
+| [`POST /api/auth/accept-invite`](team.md#post-apiauthaccept-invite) | public | Setting an invited admin's password |
+| [`GET /api/admin/me`](team.md#get-apiadminme-admin) | admin | The logged-in admin |
+| [`POST /api/admin/invite`](team.md#post-apiadmininvite-admin) | admin | Inviting a new admin by email |
+| [`GET /api/admin/admins`](team.md#get-apiadminadmins-admin) | admin | Every admin, and whether they accepted their invite |
+| [`DELETE /api/admin/admins/:id`](team.md#delete-apiadminadminsid-admin) | admin | Revoking an admin, which leaves the sessions they're assigned to without an assignee |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |
 | [`GET /api/admin/oauth/authorization`](oauth.md#get-apiadminoauthauthorization-admin) | admin | What allowing an app would grant |
@@ -249,11 +249,11 @@ session's event on RA needs a token for it (see [The token, in Publishing on RA]
 | [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
-| [`GET /sessions.ics`](admin-calendars.md#get-sessionsics) | token | An admin's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
-| [`GET /unavailabilities.ics`](admin-calendars.md#get-unavailabilitiesics) | token | An admin's calendar of the unavailabilities, from a year back, in iCalendar, once every calendar feed of unavailabilities has been read, and of those whose last read failed |
-| [`GET /availability.ics`](admin-calendars.md#get-availabilityics) | token | An admin's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
-| [`GET /api/admin/ics-subscription-token`](admin-calendars.md#get-apiadminics-subscription-token-admin) | admin | The token of the links of the admin's calendars |
-| [`POST /api/admin/ics-subscription-token`](admin-calendars.md#post-apiadminics-subscription-token-admin) | admin | Replacing that token, which makes the previous links stop working |
+| [`GET /sessions.ics`](team-calendars.md#get-sessionsics) | token | An admin's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
+| [`GET /unavailabilities.ics`](team-calendars.md#get-unavailabilitiesics) | token | An admin's calendar of the unavailabilities, from a year back, in iCalendar, once every calendar feed of unavailabilities has been read, and of those whose last read failed |
+| [`GET /availability.ics`](team-calendars.md#get-availabilityics) | token | An admin's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
+| [`GET /api/admin/ics-subscription-token`](team-calendars.md#get-apiadminics-subscription-token-admin) | admin | The token of the links of the admin's calendars |
+| [`POST /api/admin/ics-subscription-token`](team-calendars.md#post-apiadminics-subscription-token-admin) | admin | Replacing that token, which makes the previous links stop working |
 | [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) | admin | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date |
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts-admin) | admin | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval-admin) | admin | Approving a conflict that's expected, with the reason, or changing the reason |

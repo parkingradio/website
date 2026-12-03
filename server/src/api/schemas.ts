@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifySchemaValidationError, RouteOptions } from
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { checksOrigin, requireAuth } from '../admins/auth.js'
+import { checksOrigin, requireAuth } from '../team/auth.js'
 import { logApiErrors, useApiErrors } from './errors.js'
 
 // What the routes' zod schemas share. The schemas validate requests and responses, and openapi.json is generated from

@@ -123,7 +123,7 @@ export function Admins() {
 
   const invite = async (event: FormEvent) => {
     event.preventDefault()
-    // Checked as the server does (see server/src/admins/routes.ts), blank included.
+    // Checked as the server does (see server/src/team/routes.ts), blank included.
     const address = email.trim()
     if (!isEmailAddress(address)) {
       setEmailError('Adresse e-mail invalide.')

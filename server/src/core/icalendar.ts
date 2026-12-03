@@ -1,11 +1,11 @@
 // Writing calendars in iCalendar (RFC 5545), for the calendars that calendar apps subscribe to: the public events' feed
 // (see `GET /calendar.ics` in docs/design/server/events.md) and admins' calendars (see
-// docs/design/server/admin-calendars.md).
+// docs/design/server/team-calendars.md).
 
 const PRODUCT = '-//Parking Radio//Calendrier//FR'
 // The line every event of the site's calendars has, so that calendar apps leave the time it takes free, rather than busy,
 // as they make it by default: none of these calendars is about the subscriber's own time, but for the sessions an admin
-// is assigned to, in their calendar of sessions, which have OPAQUE (see docs/design/server/admin-calendars.md).
+// is assigned to, in their calendar of sessions, which have OPAQUE (see docs/design/server/team-calendars.md).
 export const TRANSPARENT = 'TRANSP:TRANSPARENT'
 export const OPAQUE = 'TRANSP:OPAQUE'
 // Lines are at most this many octets long, without their CRLF.

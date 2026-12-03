@@ -13,7 +13,7 @@ who forgot their password a link to choose a new one.
 ## Invites
 
 Admins invite others by email. The invite links to the client's `/accept-invite?token=<token>` page (see
-[Accepting an invite](../client/admin/admins.md#accepting-an-invite)), which sets the admin's password with
+[Accepting an invite](../client/admin/equipe.md#accepting-an-invite)), which sets the admin's password with
 `POST /api/auth/accept-invite`. An invite lasts 24 hours and can only be used once. Inviting an address again, whatever
 its case, replaces its earlier invite, but keeps the address as it was first invited, and when and by whom. Invites
 can't be sent when `MAIL_DOMAIN` isn't set (see [Conventions](README.md#conventions)).
@@ -33,7 +33,7 @@ Admins can also connect apps, e.g. Claude, which then act as them through the MC
 cookie (see [OAuth](oauth.md)). Their connections end along with their sessions, when they're revoked or choose a new
 password, but not when they log out.
 
-Their calendar apps read their calendars with the token in their links (see [Admins' calendars](admin-calendars.md)),
+Their calendar apps read their calendars with the token in their links (see [Admins' calendars](team-calendars.md)),
 which stop working when they're revoked, but not when they choose a new password, or log out.
 
 The tokens with which the bookmarklet publishes sessions' events on RA, which last an hour, end along with their
@@ -125,6 +125,6 @@ An admin has:
 
 Revokes the admin, and responds `{"ok": true}`: they can't log in anymore, their sessions, connections and tokens to
 publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working (see
-[Admins' calendars](admin-calendars.md)), and the sessions they're assigned to are left without an assignee (see
+[Admins' calendars](team-calendars.md)), and the sessions they're assigned to are left without an assignee (see
 [Assignees, in Sessions](sessions.md#assignees)). For an admin who hasn't accepted their invite, this cancels it. Fails
 with 404 (no such admin) or 409 (the admin who asks).

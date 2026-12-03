@@ -3,11 +3,11 @@
 Apps that act as an admin, e.g. Claude, through the [MCP server](mcp.md). The server is its own OAuth 2.1 authorization
 server: an admin allows an app on a page of the site, once logged in (see
 [Autoriser une application](../client/admin/autoriser.md)), and the app then gets tokens with which it uses the MCP
-server as them. The admin pages keep using the session cookie (see [Sessions](admins.md#sessions)): tokens are only for
+server as them. The admin pages keep using the session cookie (see [Sessions](team.md#sessions)): tokens are only for
 apps (see [Conventions](README.md#conventions)).
 
 The site's address, e.g. `https://parking.radio`, written `<site>` below, is the one the deployment gives it, which
-invites link to (see [Invites](admins.md#invites)), rather than the one requests are sent to. It's the authorization
+invites link to (see [Invites](team.md#invites)), rather than the one requests are sent to. It's the authorization
 server's issuer, and the MCP server is at `<site>/mcp`.
 
 ## Connections
@@ -29,7 +29,7 @@ Tokens are random, so they can't be guessed, and the server doesn't keep them, o
 A connection ends, and its tokens stop working right away, even an access token that hasn't expired:
 
 - when its user disconnects it from the admin pages, or the app revokes it,
-- when its user is revoked, or chooses a new password, like their sessions (see [Sessions](admins.md#sessions)), but
+- when its user is revoked, or chooses a new password, like their sessions (see [Sessions](team.md#sessions)), but
   not when they log out,
 - when its refresh token goes unused for 90 days,
 - when its code or a refresh token that was already used is used again, since someone else may have it. So an app

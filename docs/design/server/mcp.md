@@ -72,7 +72,7 @@ endpoints, `GET /api/on-air`, `GET /api/ra-events`, and the public `GET /api/eve
 `GET /api/collectives/:id`, e.g. to check that a session is public once it's announced, and so are its artists' and its
 collective's profiles, except:
 
-- The admin endpoints of [Admins](admins.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
+- The admin endpoints of [Admins](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
   give someone access, or send applicants' personal data to someone. `GET /api/admin/admins`, which gives no access, and
   which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and
@@ -87,7 +87,7 @@ collective's profiles, except:
   its link, which is a secret (see [Calendar feeds' links](#results)), and a feed that's removed can only be added
   again with its link. `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every
   feed again, are tools, without the links.
-- The endpoints of the token of admins' calendars (see [Admins' calendars](admin-calendars.md)), since the token is a
+- The endpoints of the token of admins' calendars (see [Admins' calendars](team-calendars.md)), since the token is a
   secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the
   token is a secret, and only the bookmarklet uses it (see [Publishing on RA](ra-publication.md)).

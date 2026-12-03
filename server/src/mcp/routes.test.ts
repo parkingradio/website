@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { ApiError, ById, Timestamp, changesTo, repeatable, zodRoutes, useZodSchemas } from '../api/schemas.js'
 import { readProfileForm } from '../artists/photo-form.js'
 import { createLogger } from '../core/logger.js'
-import { TEST_ADMIN, acceptSessions, sessionCookies } from '../admins/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { AccessGrant, OAuthStore } from '../oauth/store.js'
 import { DOCUMENTS, INSTRUCTIONS, instructions, rules } from './documentation.js'
 import { mcpRoutes } from './routes.js'
@@ -493,7 +493,7 @@ describe('the MCP server', () => {
         expect(await call(app, 'get_thing', { id }), String(id)).toMatchObject({ isError: true, body: { status: 400, error: "`id` isn't valid" } })
       }
       // Encoded, they stay one segment, which the route gets as it was sent.
-      for (const id of ['../admins/x', '%2e%2e', 'a/b', 'a?b#c']) {
+      for (const id of ['../team/x', '%2e%2e', 'a/b', 'a?b#c']) {
         expect(await call(app, 'get_thing', { id }), id).toMatchObject({ body: { ok: true, id } })
       }
       // Nor through one that's another route's segment.

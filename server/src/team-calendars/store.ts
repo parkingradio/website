@@ -8,7 +8,7 @@ import { endsAfter, sessionsWhere } from '../sessions/store.js'
 import type { StoredSession } from '../sessions/store.js'
 
 // The tokens of admins' calendars, and the sessions of their calendar of sessions (see
-// docs/design/server/admin-calendars.md). Each admin's token is in their row, so that revoking them, which deletes it, makes
+// docs/design/server/team-calendars.md). Each admin's token is in their row, so that revoking them, which deletes it, makes
 // their links stop working.
 
 export type AdminCalendarsStore = {
