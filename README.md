@@ -80,15 +80,16 @@ npm run seed
 
 It gives the team a login for each role, all with the password `test1234`: `admin@example.com`, an admin,
 `staff@example.com`, staff, and `resident@example.com`, a resident, so that the admin pages can be tried as each. It
-creates them with `create-admin`, then gives staff and the resident their role, and leaves those already on the team as
-they are. It goes through the server's API as `admin@example.com`, and assigns some of the sessions to each of them, and
-some to none. Seeding again only adds the artists and the collectives that aren't there, by their email, or by their
-name for those without one, so to seed an artist or a collective again, delete them first. It only seeds the sessions
-while there are none, so to seed them again, delete them all first. It doesn't change any setting, e.g. feature flags.
-With `SOUNDCLOUD_STAND_IN` (see "SoundCloud" below), it also gives the sets their tracks, entering the stand-in's
-credentials if none are entered, and fills the radio's rotation of sets. With `CALENDAR_STAND_IN` (see "Calendar feeds"
-below), it also adds a calendar feed of the stand-in's, with unavailabilities during some of the upcoming sessions, and
-approves one of their conflicts, along with the sessions.
+creates them with `create-admin`, gives staff and the resident their role, then their password, and leaves those who
+have chosen theirs as they are, roles and passwords included. Since it acts as `admin@example.com`, it stops if that
+login's password was changed. It goes through the server's API as `admin@example.com`, and assigns some of the sessions
+to each of them, and some to none. Seeding again only adds the artists and the collectives that aren't there, by their
+email, or by their name for those without one, so to seed an artist or a collective again, delete them first. It only
+seeds the sessions while there are none, so to seed them again, delete them all first. It doesn't change any setting,
+e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud" below), it also gives the sets their tracks, entering
+the stand-in's credentials if none are entered, and fills the radio's rotation of sets. With `CALENDAR_STAND_IN` (see
+"Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities during some of the
+upcoming sessions, and approves one of their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,

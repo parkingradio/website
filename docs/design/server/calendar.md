@@ -36,10 +36,10 @@ titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities
 events are never given.
 
 A feed's link is a secret, since anyone who has it can read the calendar: only admins get it, from
-[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds) and the endpoints that add and change a feed, which only
-admins can use. Staff get the feeds from `GET /api/admin/calendar/feeds` without it, as every other endpoint gives them.
-It never appears in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have the
-same link, where a `webcal` link is the same as the `https` link it stands for.
+[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds), and from the endpoints that add and change a feed, which
+are for admins only. Staff get the feeds from `GET /api/admin/calendar/feeds` without it, as every other endpoint gives
+them. It never appears in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have
+the same link, where a `webcal` link is the same as the `https` link it stands for.
 
 A feed has these fields:
 

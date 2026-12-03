@@ -97,8 +97,19 @@ json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_status 200
 json GET "${BASE_URL}/api/admin/features"
 expect_status 200
+cookie="$ADMIN_COOKIE"
+json POST "${BASE_URL}/api/admin/calendar/feeds" '{"name":"Roles","kind":"unavailabilities","link":"https://calendar.stand-in.invalid/roles.ics?event=2031-01-01/2031-01-02/Roles"}'
+expect_status 200
+feed="$(first_id)"
+cookie="$staff_cookie"
 json GET "${BASE_URL}/api/admin/calendar/feeds"
 expect_status 200
+expect_body_contains "{\"id\":\"${feed}\",\"name\":\"Roles\",\"kind\":\"unavailabilities\",\"createdBy\""
+expect_body_lacks 'roles.ics'
+cookie="$ADMIN_COOKIE"
+json DELETE "${BASE_URL}/api/admin/calendar/feeds/${feed}"
+expect_status 200
+cookie="$staff_cookie"
 json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":true}'
 expect_refused 'Only admins can do this'
 json DELETE "${BASE_URL}/api/admin/team-members/${resident_id}"

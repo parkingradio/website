@@ -10,8 +10,8 @@ import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './read
 
 // The calendar feeds that the studio's unavailabilities and holds are read from (see docs/design/server/calendar.md).
 // Their links are secrets, which only admins get, from the endpoints that list, add and change feeds, while the others
-// give feeds without them (see `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of reading a link are the
-// server's own (see fetch.ts), and the MCP server's tools never give them (see mcp/tools.ts).
+// give feeds without them (see `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of
+// reading a link are the server's own (see fetch.ts), and the MCP server's tools never give them (see mcp/tools.ts).
 
 const Feed = z
   .object({

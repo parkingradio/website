@@ -213,9 +213,18 @@ async function request(url: string, method: string, path: string, body: object |
   })
   if (!response.ok) {
     const error = ((await response.json().catch(() => null)) as ApiError | null)?.error
-    throw new Error(`${method} ${path}: HTTP ${response.status}${error ? `: ${error}` : ''}`)
+    throw new HttpError(`${method} ${path}: HTTP ${response.status}${error ? `: ${error}` : ''}`, response.status)
   }
   return response
+}
+
+// A request that failed, with its status.
+class HttpError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
 }
 
 // Adds the artist as a team member would, and returns their id.
@@ -456,38 +465,47 @@ function messageOf(error: unknown): string {
 
 const ROOT = path.join(import.meta.dirname, '..')
 // The logins the seed gives the dev server, one for each role, so that the admin pages can be tried as each, with the
-// same password. The seed logs in as the admin. The server doesn't send emails while it's seeded (see below), so the
-// password can be known.
+// same password. The seed logs in as the admin. The password can be known since the seed refuses to run when
+// MAIL_DOMAIN is set (see below), which every deployment sets.
 const SEED_PASSWORD = 'test1234'
 const SEED_LOGINS = { admin: 'admin@example.com', staff: 'staff@example.com', resident: 'resident@example.com' } as const
 
-// Creates `email` in the dev server's database, as an admin, with SEED_PASSWORD, the way the integration tests create
-// their team members (see integration-tests/stack.sh), and returns true, or returns false when they're already on the
-// team and have chosen their password: create-admin then only gives a link that would reset it, which is left unused.
-async function createLogin(url: string, email: string): Promise<boolean> {
+// Invites `email` to the dev server's team with create-admin, as an admin unless they're on the team already, the way
+// the integration tests create their team members (see integration-tests/stack.sh), and returns the token that sets
+// their password, or null when they've already chosen it: create-admin then only gives a link that would reset it,
+// which is left unused.
+function invite(email: string): string | null {
   const created = spawnSync('npm', ['run', '--silent', 'create-admin', '-w', 'server', '--', email], { cwd: ROOT, encoding: 'utf8' })
   const token = /accept-invite\?token=([0-9a-f]+)/.exec(created.stdout)?.[1]
   if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's login ${email}:\n${created.stdout}${created.stderr}`)
-  if (/already on the team/.test(created.stdout)) return false
-  await request(url, 'POST', '/api/auth/accept-invite', { token, password: SEED_PASSWORD }, {})
-  return true
+  return /already on the team/.test(created.stdout) ? null : token
 }
 
-// Gives the dev server those of SEED_LOGINS that aren't on the team yet, with their roles, and returns the admin's
-// credentials. Those already on the team are left as they are, roles and passwords included.
+const acceptInvite = (url: string, token: string) => request(url, 'POST', '/api/auth/accept-invite', { token, password: SEED_PASSWORD }, {})
+
+// Gives the dev server those of SEED_LOGINS who haven't chosen their password yet, with SEED_PASSWORD and their roles,
+// and returns the admin's credentials. Those who have are left as they are, roles and passwords included. The role is
+// given before the password, so that a run that stops in between leaves a login that the next one finishes, rather
+// than an admin.
 async function seedLogins(url: string): Promise<Credentials> {
   const admin = { email: SEED_LOGINS.admin, password: SEED_PASSWORD }
-  const server = await logIn(url, admin).catch(async () => {
-    if (!(await createLogin(url, admin.email))) throw new Error(`${admin.email} is on the team, but its password is no longer ${SEED_PASSWORD}`)
+  const server = await logIn(url, admin).catch(async (error: unknown) => {
+    // Any other failure, e.g. Turnstile that can't be reached, isn't about the admin's login.
+    if (!(error instanceof HttpError && error.status === 401)) throw error
+    const token = invite(admin.email)
+    if (!token) throw new Error(`${admin.email} is on the team, but its password is no longer ${SEED_PASSWORD}: change it back, or remove them`)
+    await acceptInvite(url, token)
     return logIn(url, admin)
   })
   const listed = async () => (await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')).teamMembers
-  const there = new Set((await listed()).filter(({ status }) => status === 'active').map(({ email }) => email.toLowerCase()))
+  const active = new Set((await listed()).filter(({ status }) => status === 'active').map(({ email }) => email.toLowerCase()))
   for (const role of ['staff', 'resident'] as const) {
     const email = SEED_LOGINS[role]
-    if (there.has(email) || !(await createLogin(url, email))) continue
+    const token = active.has(email) ? null : invite(email)
+    if (!token) continue
     const { id } = (await listed()).find((teamMember) => teamMember.email.toLowerCase() === email)!
     await server.call('PUT', `/api/admin/team-members/${id}/role`, { role })
+    await acceptInvite(url, token)
   }
   return admin
 }
