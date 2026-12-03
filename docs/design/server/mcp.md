@@ -118,7 +118,7 @@ A tool's arguments are its endpoint's path parameters, its query parameters, whi
 fields of its body. A query parameter that can be given more than once, e.g. `status` for `list_applications`, is a
 list, sent as the parameter given once per value: an empty list is the same as leaving it out. For the endpoints that
 add an artist or a collective with a photo, or a session with a flyer, which are `multipart/form-data` (see
-[`POST /api/admin/artists`](artists.md#post-apiadminartists-admin)), they're the fields of the profile or the session.
+[`POST /api/admin/artists`](artists.md#post-apiadminartists)), they're the fields of the profile or the session.
 Tools can't send photos or flyers: what's added with a tool has none.
 
 In the tools of `POST` endpoints, a field of the body that can be null can be left out, which sends it as null, e.g. a
@@ -178,7 +178,7 @@ them to the model, then the part of
 that area's document in this directory before its first endpoint, as it is, except for its links, which the model can't
 follow: a link to another of these areas says to read it with `read_documentation`, and the others only keep their text.
 That part is, e.g., [Sessions](sessions.md) from its beginning to
-[`GET /api/admin/sessions`](sessions.md#get-apiadminsessions-admin). The endpoints are left out, since the tools already
+[`GET /api/admin/sessions`](sessions.md#get-apiadminsessions). The endpoints are left out, since the tools already
 say what they take and give, and so is what comes after them, e.g. applying through the form and its emails, in
 [Applications](applications.md), which tools don't do. Those parts of the documents are therefore written so that
 they're enough to use the API correctly (see [Design](../README.md)).

@@ -72,9 +72,9 @@ is, but changing its members then takes at least one member again. Its other fie
 ## Photos
 
 A collective's photo is optional, and follows the same rules as an artist's (see [Photos](artists.md#photos)): it's
-sent, replaced and removed the same way, with [`POST /api/admin/collectives`](#post-apiadmincollectives-admin), and
-[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto-admin) and
-[`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto-admin), served at the same sizes, and
+sent, replaced and removed the same way, with [`POST /api/admin/collectives`](#post-apiadmincollectives), and
+[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto) and
+[`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto), served at the same sizes, and
 deleted the same way, with its sizes, once no collective has it anymore: removing or replacing a collective's photo, or
 deleting the collective, never removes it from another collective that has the same. The public gets its sizes while
 a public collective has it, and can keep them for good, like an artist's: even once the collective is private again, or
@@ -94,7 +94,7 @@ sizes of its photo, by width, like an artist's (see [Public profiles, in Artists
 `/api/collectives/photos/<sha256>/w320.v2.webp`, or null when it has none. Never its contact's email or phone, or who
 added or changed it.
 
-## `GET /api/admin/collectives` (admin)
+## `GET /api/admin/collectives`
 
 | Response field | Type | |
 |---|---|---|
@@ -102,7 +102,7 @@ added or changed it.
 | `total` | number | How many collectives `collectives` has (see [Conventions](README.md#conventions)) |
 | `collectives` | list of collectives | By name, whatever its case |
 
-## `GET /api/admin/collectives/:id` (admin)
+## `GET /api/admin/collectives/:id`
 
 | Response field | Type | |
 |---|---|---|
@@ -111,29 +111,29 @@ added or changed it.
 
 Fails with 404 when there's no such collective.
 
-## `GET /api/admin/collectives/:id/photo` (admin)
+## `GET /api/admin/collectives/:id/photo`
 
-Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto-admin), which takes the same
+Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto), which takes the same
 `width`, with the collective's photo, one of its sizes, or a 304, and fails like it, with 404 when there's no such
 collective, when it has no photo, or when its photo is missing.
 
-## `PUT /api/admin/collectives/:id/photo` (admin)
+## `PUT /api/admin/collectives/:id/photo`
 
 Gives a collective a photo, or replaces its photo, like
-[`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto-admin), and responds like it, with
+[`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto), and responds like it, with
 `collective`, as it is then, rather than `artist`. Fails like it, with 404 when there's no such collective.
 
-## `DELETE /api/admin/collectives/:id/photo` (admin)
+## `DELETE /api/admin/collectives/:id/photo`
 
 Removes a collective's photo, like
-[`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto-admin), and responds like
-[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto-admin). Fails with 404 when there's no such
+[`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto), and responds like
+[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto). Fails with 404 when there's no such
 collective.
 
-## `POST /api/admin/collectives` (admin)
+## `POST /api/admin/collectives`
 
 Adds a collective, and creates the members it sends by name. It takes a request like
-[`POST /api/admin/artists`](artists.md#post-apiadminartists-admin), with the profile in a `collective` part rather than
+[`POST /api/admin/artists`](artists.md#post-apiadminartists), with the profile in a `collective` part rather than
 `artist`.
 
 | Response field | Type | |
@@ -144,7 +144,7 @@ Adds a collective, and creates the members it sends by name. It takes a request 
 Fails with 400 (an invalid profile or photo, a member who isn't an artist, or a malformed request), 409 (another collective
 has that email) or 413 (a photo larger than 10 MB). When it fails, nothing is created.
 
-## `PATCH /api/admin/collectives/:id` (admin)
+## `PATCH /api/admin/collectives/:id`
 
 Changes the fields of a collective's profile it's sent, and leaves the others as they are, its photo included (see
 [Changes, in Conventions](README.md#conventions), and [Photos](#photos)). It takes JSON, with any of the fields of a
@@ -153,7 +153,7 @@ creates those sent by name, as `POST` does. Responds like `POST /api/admin/colle
 then. Fails with 400 when a field isn't valid, a member isn't an artist, or there's no field, 404 when there's no such
 collective, and 409 when another collective has that email. When it fails, nothing is saved.
 
-## `DELETE /api/admin/collectives/:id` (admin)
+## `DELETE /api/admin/collectives/:id`
 
 Deletes a collective, its photo if no other collective has it, and its [applications](applications.md), but not its
 members, and responds `{"ok": true}`. Fails with 404 when there's no such collective, or with 409 while it has

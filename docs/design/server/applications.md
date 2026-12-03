@@ -99,7 +99,7 @@ application fails with 409 while it has one, but one whose sets and sessions are
 keep it. Then, until it's accepted or made new again, giving it to a set or a session that's planned or done fails with
 400, and un-cancelling one of its sets or sessions, i.e. marking it planned or done, with 409.
 
-## `GET /api/admin/applications` (admin)
+## `GET /api/admin/applications`
 
 Every query parameter can be left out, and the list only has the applications that match all of those given. Like the
 calendar's, and unlike the `from` and `to` of the lists of sessions and of events, which are instants, `from` and `to`
@@ -124,7 +124,7 @@ Fails with 400 if a query parameter other than `status` is given more than once,
 given, if a `status` isn't one of the statuses, if `from` or `to` is empty or isn't a day from 2000-01-01 to
 2999-12-31, or if `to` is before `from`.
 
-## `GET /api/admin/applications/:id` (admin)
+## `GET /api/admin/applications/:id`
 
 | Response field | Type | |
 |---|---|---|
@@ -133,7 +133,7 @@ given, if a `status` isn't one of the statuses, if `from` or `to` is empty or is
 
 Fails with 404 if the application doesn't exist.
 
-## `POST /api/admin/applications` (admin)
+## `POST /api/admin/applications`
 
 Creates an application for an existing artist or collective. The request has the application's fields, plus:
 
@@ -152,7 +152,7 @@ Exactly one of `artistId` and `collectiveId` has to be there (neither can be nul
 or `receivedAt` isn't valid (with a message in French), or else if there's neither or both, or if the one that's there
 isn't the id of an artist or a collective that exists (in English, since only the team sends ids).
 
-## `PATCH /api/admin/applications/:id` (admin)
+## `PATCH /api/admin/applications/:id`
 
 Changes the fields of an application it's sent, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It takes any of the fields that `POST /api/admin/applications` takes
@@ -161,7 +161,7 @@ its notes, which have endpoints of their own. `receivedAt` can't be null, as for
 `POST /api/admin/applications`, with the updated application. Fails with 400 if a field isn't valid, or if there's no
 field, and 404 if the application doesn't exist.
 
-## `PUT /api/admin/applications/:id/decision` (admin)
+## `PUT /api/admin/applications/:id/decision`
 
 | Request field | Type | |
 |---|---|---|
@@ -173,7 +173,7 @@ sessions make it so. Fails with 400 if `decision` isn't one of these values, e.g
 doesn't exist, or 409 (`"A rejected application has no set or session that's planned or done"`) when it's rejected
 while it has a set or a session that's planned or done.
 
-## `PUT /api/admin/applications/:id/notes` (admin)
+## `PUT /api/admin/applications/:id/notes`
 
 | Request field | Type | |
 |---|---|---|
@@ -184,7 +184,7 @@ meantime, and says who changed them and when, but not that the application chang
 response is the same as for `POST /api/admin/applications`. Fails with 400 if `notes` isn't a string, or is too long,
 and 404 if the application doesn't exist.
 
-## `DELETE /api/admin/applications/:id` (admin)
+## `DELETE /api/admin/applications/:id`
 
 Deletes an application, and responds `{"ok": true}`. The artist or the collective stays, and so do the application's
 sets and sessions, without it. Fails with 404 if the
@@ -289,7 +289,7 @@ server's address (see [Conventions](README.md#conventions)):
 Emails that can't be sent are only logged: the application is saved either way, and the request still succeeds.
 Applications that the team creates aren't emailed.
 
-## `GET /api/admin/applications/recipients` (admin)
+## `GET /api/admin/applications/recipients`
 
 Who applications sent with `POST /api/applications` are emailed to (see [Emails](#emails)).
 
@@ -299,7 +299,7 @@ Who applications sent with `POST /api/applications` are emailed to (see [Emails]
 | `recipients` | list of strings | Email addresses. Empty until the team chooses them |
 | `updatedBy`, `updatedAt` | string or null | Who last changed the recipients (a team member's email), and when |
 
-## `PUT /api/admin/applications/recipients` (admin)
+## `PUT /api/admin/applications/recipients`
 
 | Request field | Type | |
 |---|---|---|

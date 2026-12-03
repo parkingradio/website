@@ -78,7 +78,7 @@ has. It reads:
 - when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
   read then, unless they were read within the hour,
 - and when one of the sets that can be added is asked for (see
-  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid-admin)), its track, if it's
+  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, if it's
   due to be read as above, so that its length, and whether it would be skipped, are known before it's added.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
@@ -121,7 +121,7 @@ What's on air, and what comes next.
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `live` | object or null | The YouTube channel's live, while there's one, which is on the radio rather than `current` (see [The live](#the-live)): its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/admin/video/live`](video.md#get-apiadminvideolive-admin) gives it. Null otherwise, including while the YouTube credentials haven't been entered, or until YouTube has been read since the server started |
+| `live` | object or null | The YouTube channel's live, while there's one, which is on the radio rather than `current` (see [The live](#the-live)): its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) gives it. Null otherwise, including while the YouTube credentials haven't been entered, or until YouTube has been read since the server started |
 | `current` | object or null | The set on air of the rotation, which goes on during a live, or null when the rotation is off air: `set`, a set (below), `startedAt`, when it went on air, and `durationMs`, how long it lasts, in milliseconds: its track's length. It's played from the current time minus `startedAt`, and on air until `startedAt` plus `durationMs` |
 | `upcoming` | list of objects | The sets that come next, in order, each with `set`, `durationMs`, and `startsAt`, when it goes on air if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of `current` and of the sets before it in `upcoming`. Empty when the radio is off air. They can still change |
 
@@ -149,7 +149,7 @@ YouTube saying so (see [Reading YouTube](video.md#reading-youtube)), but it neve
 Where to stream a set of the rotation from, for every set that isn't skipped (see [On air](#on-air)). Fails with 404
 (not a set of the rotation, or skipped) or 503 (the stream can't be read right now, e.g. SoundCloud can't be reached).
 
-## `GET /api/admin/radio/rotation` (admin)
+## `GET /api/admin/radio/rotation`
 
 | Response field | Type | |
 |---|---|---|
@@ -172,7 +172,7 @@ Each of the rotation's sets has:
 | `skipped` | list of strings | Why it's skipped, or empty when it isn't (see [Which sets](#which-sets)) |
 | `startsAt` | string or null | When it goes on air next, if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of the set on air and of the sets between it and this one that aren't skipped. For the set on air, when it went on air. Null when it's skipped, or the radio is off air |
 
-## `PUT /api/admin/radio/rotation` (admin)
+## `PUT /api/admin/radio/rotation`
 
 | Request field | Type | |
 |---|---|---|
@@ -184,7 +184,7 @@ already is stays, even when it doesn't meet them anymore, skipped. Then reads th
 [Reading the tracks](#reading-the-tracks)), for up to about 8 seconds, those that aren't read by then being read later,
 as they would anyway. When that makes another of the sets the first that can be played, e.g. a set just added at the
 play head whose track hadn't been read, it goes on air then, as if the rotation were given again, unless it has been
-changed again meanwhile. Then responds like [`GET /api/admin/radio/rotation`](#get-apiadminradiorotation-admin). It sets
+changed again meanwhile. Then responds like [`GET /api/admin/radio/rotation`](#get-apiadminradiorotation). It sets
 `updatedBy` and `updatedAt`, even when nothing changes.
 
 Fails with:
@@ -196,7 +196,7 @@ Fails with:
 
 The errors about one of the sets have `setIndex`, its place in `sets`, from 0. When it fails, nothing changes.
 
-## `GET /api/admin/radio/rotation/candidates` (admin)
+## `GET /api/admin/radio/rotation/candidates`
 
 | Response field | Type | |
 |---|---|---|
@@ -204,12 +204,12 @@ The errors about one of the sets have `setIndex`, its place in `sets`, from 0. W
 | `total` | number | How many sets `sets` has (see [Conventions](README.md#conventions)) |
 | `sets` | list of objects | The sets that can be added to the rotation (see [Which sets](#which-sets)), and aren't in it, each with its `id`, `performers`, `genres`, `soundcloudTrack`, `youtubeVideo` and `session`, as the rotation's sets have them. The most recent session first (by `start`), then in the session's order |
 
-## `GET /api/admin/radio/rotation/candidates/:id` (admin)
+## `GET /api/admin/radio/rotation/candidates/:id`
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `set` | object | The set, as [`GET /api/admin/radio/rotation/candidates`](#get-apiadminradiorotationcandidates-admin) gives it, with `durationMs`, `readError` and `skipped`, as the rotation's sets have them: what it would be once added |
+| `set` | object | The set, as [`GET /api/admin/radio/rotation/candidates`](#get-apiadminradiorotationcandidates) gives it, with `durationMs`, `readError` and `skipped`, as the rotation's sets have them: what it would be once added |
 
 A set that can be added to the rotation, with what its track says of it. First reads its track, when it's due to be read
 (see [Reading the tracks](#reading-the-tracks)), waiting up to about 8 seconds, like changing the rotation: a read that
@@ -218,7 +218,7 @@ hasn't ended by then goes on, and what it reads is kept once it ends. So `skippe
 ended. Fails with 404 when it isn't one of the sets that can be added, before or once its track is read, e.g. because
 it's in the rotation already.
 
-## `GET /api/admin/radio/credentials` (admin)
+## `GET /api/admin/radio/credentials`
 
 The SoundCloud app the server reads SoundCloud through (see [The SoundCloud app](#the-soundcloud-app)).
 
@@ -227,7 +227,7 @@ The SoundCloud app the server reads SoundCloud through (see [The SoundCloud app]
 | `ok` | `true` | |
 | `credentials` | object or null | The app's `clientId`, and who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`). Null until they're entered: until then, the radio is off air |
 
-## `PUT /api/admin/radio/credentials` (admin)
+## `PUT /api/admin/radio/credentials`
 
 | Request field | Type | |
 |---|---|---|
@@ -238,7 +238,7 @@ Asks SoundCloud for a token with the credentials, and only if it gives one, save
 `GET /api/admin/radio/credentials`, with them. Fails with 400 (either one is blank or too long, or SoundCloud refuses
 them) or 503 (SoundCloud can't be reached).
 
-## `POST /api/admin/radio/credentials/check` (admin)
+## `POST /api/admin/radio/credentials/check`
 
 Takes the same request as `PUT /api/admin/radio/credentials`, and asks SoundCloud for a token with the credentials the
 same way, but doesn't save them: it responds `{"ok": true}` when SoundCloud accepts them, and fails like `PUT`

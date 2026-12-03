@@ -12,7 +12,7 @@ These endpoints aren't tools of the [MCP server](mcp.md), since the token is a s
 ## The token
 
 The session's page asks for a token for the session
-([`POST /api/admin/sessions/:id/ra-publication`](#post-apiadminsessionsidra-publication-admin)), which it hands to the
+([`POST /api/admin/sessions/:id/ra-publication`](#post-apiadminsessionsidra-publication)), which it hands to the
 bookmarklet. The token gives access to that session's event and its flyer for publishing them, and to setting the
 session's event on RA while it has none, and to nothing else.
 
@@ -69,7 +69,7 @@ upright and without any of its metadata, e.g. where it was taken, as photos' siz
 [Photos, in Artists](artists.md#photos)), in sRGB without a colour profile, converted from its own when it has one, with
 its transparent parts, if any, on white, lowering its quality only as far as it needs to fit.
 
-## `POST /api/admin/sessions/:id/ra-publication` (admin)
+## `POST /api/admin/sessions/:id/ra-publication`
 
 Takes no body. Gives a new token for the session (see [The token](#the-token)), for the logged-in team member.
 

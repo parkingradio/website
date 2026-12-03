@@ -33,7 +33,7 @@ One line, saying that the links to the team member's calendars in the legend of 
 [Subscribing, in Calendrier](calendrier.md#subscribing)), are personal, so that whoever has them sees these calendars,
 and that regenerating them stops the calendars subscribed with the current ones from being updated. Then "régénérer les
 liens", which replaces them (see
-[`POST /api/admin/ics-subscription-token`](../../server/team-calendars.md#post-apiadminics-subscription-token-admin)),
+[`POST /api/admin/ics-subscription-token`](../../server/team-calendars.md#post-apiadminics-subscription-token)),
 once the team member confirms « Régénérer vos liens ? Les calendriers abonnés avec les liens actuels ne seront plus
 mis à jour. ». The section then says « Liens régénérés : abonnez-vous à nouveau depuis la légende du Calendrier, puis
 retirez les anciens calendriers de votre application. ». While the links are replaced, and only then, the button is greyed out

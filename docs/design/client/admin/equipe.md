@@ -3,7 +3,7 @@
 At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)).
 
 - "Inviter dans l'équipe": emails an invite to a given address. It checks the address as the server does first (see
-  [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite-admin)): when it isn't an email address, even
+  [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even
   when it's blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous
   invite said, until the field changes.
 - "Membres de l'équipe": lists the team by email, with "(vous)" next to the logged-in team member, their status

@@ -55,7 +55,7 @@ Every set belongs to a session: the one it's added to, or added with, or the one
 [Sets' order](#sets-order)). Sets aren't listed on their own: they're in their sessions, and the `total` of a list of
 sessions counts sessions, not sets. A session can be added with its sets, all of them or nothing, in a single request,
 whose errors about one of the sets say which it is, by its place in the list of sets sent, from 0, `setIndex` (see
-[`POST /api/admin/sessions`](#post-apiadminsessions-admin)). A set has:
+[`POST /api/admin/sessions`](#post-apiadminsessions)). A set has:
 
 | Field | Type | |
 |---|---|---|
@@ -144,7 +144,7 @@ in the way, or that set's session. In particular:
 - When several things are in the way, it's one of them.
 - Both are null for the 409s that aren't about a session or a set, e.g. those about a rejected application, and when the
   set in the way is another one of the same request, which `otherSetIndex` gives instead, by its place in the list of
-  sets sent, from 0 (see [`POST /api/admin/sessions`](#post-apiadminsessions-admin)).
+  sets sent, from 0 (see [`POST /api/admin/sessions`](#post-apiadminsessions)).
 
 The studio can't have a session during an unavailability (see [Calendar](calendar.md)), but the server doesn't refuse a
 session that overlaps one, since they're read from calendars it doesn't control: that's a conflict. Nor does it refuse a
@@ -164,11 +164,11 @@ cancelled set keeps its place, and its duration still counts.
 
 A new set goes after the session's other sets, and the sets added with their session are in the order they're sent.
 Giving a set another place, e.g. one that was added last, takes moving it afterwards, with
-[`PUT /api/admin/sets/:id/position`](#put-apiadminsetsidposition-admin), to its place among the session's sets, from 0
+[`PUT /api/admin/sets/:id/position`](#put-apiadminsetsidposition), to its place among the session's sets, from 0
 for the first, cancelled ones included: the other sets keep their order. Deleting a set leaves the others in their
 order.
 
-A set can also be moved to another session, with [`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession-admin).
+A set can also be moved to another session, with [`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession).
 It then goes after that session's sets, and the sets of the session it leaves keep their order, as when it's deleted.
 
 A session's sets are meant to last no longer than the session: their durations are meant to add up to no more than its
@@ -267,7 +267,7 @@ A session has one type, which says what kind of session it is, and gives it its 
 A takeover is a collective's session. The performers of its sets are usually the collective's artists, but they don't
 have to be, e.g. for a guest. Only takeovers have a collective (`takeover`), and every takeover has one, so a collective
 can't be deleted while it has takeovers (see
-[`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid-admin)).
+[`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid)).
 
 A session's `name` is its own name, which replaces the one its type gives it, e.g. for a special evening,
 `"SPECIAL HALLOWEEN — MINIMALTIDE TAKEOVER"`. Any type can have one, and `"other"` needs one. It's kept as it's sent,
@@ -335,7 +335,7 @@ A session can have an assignee: the team member who's responsible for running it
 one, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be assigned
 (see [The team](team.md)), and any team member can assign anyone, or remove the assignee. The team's ids, and which one
 is the team member who asks (`you`), are in the list of the team (see
-[`GET /api/admin/team`](team.md#get-apiadminteam-admin)).
+[`GET /api/admin/team`](team.md#get-apiadminteam)).
 
 Requests send `assignee` as the team member's id, or null, or a blank string, when there's none. One that isn't a string
 or null fails with 400 (`"The assignee must be a team member's id, or null"`), and so does a string that isn't the id of
@@ -372,9 +372,9 @@ A session can have a flyer, an image, which follows the same rules as an artist'
 that can be read, and kept in the app's private files, with the same sizes. It's deleted, with its sizes, once no
 session has it anymore: removing or replacing a session's flyer, or deleting the session, never removes it from another
 session that has the same, e.g. the same flyer for every session of a month. It's sent along with the session's fields
-when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions-admin)), or on its own, with
-[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer-admin), which gives the session a flyer or replaces
-its own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer-admin): changing
+when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions)), or on its own, with
+[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), which gives the session a flyer or replaces
+its own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer): changing
 the session's fields never changes it. The MCP server's tools can't send one, so a session added with a tool has none,
 but they can remove one. The sizes of an announced session's flyer are public, as its event's (see [Events](events.md)),
 and can be kept for good, like those of photos (see [Photos](artists.md#photos)), even once it's un-announced, or its
@@ -426,7 +426,7 @@ on RA, either with the bookmarklet, from what the server gives for the session, 
 removes events on RA itself: a session's `raEvent` is only a link, so un-announcing, cancelling or deleting the session
 leaves its event as it is, to be changed or removed on RA.
 
-## `GET /api/admin/sessions` (admin)
+## `GET /api/admin/sessions`
 
 Every query parameter can be left out, and the list only has the sessions that match all of those given:
 
@@ -447,7 +447,7 @@ Fails with 400 if a query parameter is given more than once, if both `artist` an
 `to` is empty or isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999, in UTC,
 or if `from` isn't before `to`.
 
-## `GET /api/admin/sessions/:id` (admin)
+## `GET /api/admin/sessions/:id`
 
 | Response field | Type | |
 |---|---|---|
@@ -456,13 +456,13 @@ or if `from` isn't before `to`.
 
 Fails with 404 when there's no such session.
 
-## `GET /api/admin/sessions/:id/flyer` (admin)
+## `GET /api/admin/sessions/:id/flyer`
 
-Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto-admin), which takes the same
+Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto), which takes the same
 `width`, with the session's flyer, one of its sizes, or a 304, and fails like it, with 404 when there's no such session,
 when it has no flyer, or when its flyer is missing.
 
-## `PUT /api/admin/sessions/:id/flyer` (admin)
+## `PUT /api/admin/sessions/:id/flyer`
 
 Gives a session a flyer, or replaces its flyer, and changes nothing else. It's `multipart/form-data`, with one part,
 `flyer`, the flyer (see [Flyers](#flyers)). A few other fields or files are ignored, but a second flyer isn't: the
@@ -477,23 +477,23 @@ session's `updatedBy` and `updatedAt`, since its flyer is part of it.
 Fails with 400 when the request is malformed, has no flyer, or the flyer isn't a JPEG, PNG or WebP image that can be
 read (see [Flyers](#flyers)), 404 when there's no such session, and 413 when the flyer is larger than 10 MB.
 
-## `DELETE /api/admin/sessions/:id/flyer` (admin)
+## `DELETE /api/admin/sessions/:id/flyer`
 
 Removes a session's flyer, which is deleted unless another session has it, and changes nothing else. It sets the
 session's `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#conventions)). Responds like
-[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer-admin), with the session as it is then. Fails with
+[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), with the session as it is then. Fails with
 404 when there's no such session.
 
-## `POST /api/admin/sessions` (admin)
+## `POST /api/admin/sessions`
 
 Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, like
-[`POST /api/admin/artists`](artists.md#post-apiadminartists-admin), with two parts: `session`, the session's fields as
+[`POST /api/admin/artists`](artists.md#post-apiadminartists), with two parts: `session`, the session's fields as
 JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
 `name`, `raEvent`, `description` and `assignee`, as above, none of them left out, along with `sets`, which can be left
 out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
 the request fails.
 
-`sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets-admin) takes it,
+`sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets) takes it,
 refusing the fields it doesn't take, which are added in order, as that endpoint would add each one right after the
 session and the sets before it. Their
 tracks are resolved once every field is valid, before anything is checked against what's saved, e.g. that the session
@@ -515,7 +515,7 @@ Fails with:
 
 Only an error about one of the sets has `setIndex`: that set's place in `sets`, from 0. When it fails, nothing is saved.
 
-## `PATCH /api/admin/sessions/:id` (admin)
+## `PATCH /api/admin/sessions/:id`
 
 Changes the fields of a session it's sent, and leaves the others as they are, its flyer included (see
 [Changes, in Conventions](README.md#conventions), and [Flyers](#flyers)). It doesn't change its status, whether it's
@@ -529,7 +529,7 @@ no such session. Changing its `start` or its `durationMinutes` forgets the appro
 those of the unavailabilities it no longer overlaps (see
 [Approving conflicts, in Calendar](calendar.md#approving-conflicts)).
 
-## `PUT /api/admin/sessions/:id/status` (admin)
+## `PUT /api/admin/sessions/:id/status`
 
 | Request field | Type | |
 |---|---|---|
@@ -541,7 +541,7 @@ there's no such session, or 409 when the session would then overlap another one,
 when it wouldn't be cancelled anymore while its application is rejected, with `session` and `set` null (see
 [Applications](#applications)).
 
-## `PUT /api/admin/sessions/:id/announced` (admin)
+## `PUT /api/admin/sessions/:id/announced`
 
 | Request field | Type | |
 |---|---|---|
@@ -551,13 +551,13 @@ Announces a session, or un-announces it (see [Announced](#announced)), and respo
 Fails with 400 if `announced` isn't a boolean, or when it's announced without a start, and 404 when there's no such
 session.
 
-## `DELETE /api/admin/sessions/:id` (admin)
+## `DELETE /api/admin/sessions/:id`
 
 Deletes a session, its flyer if no other session has it, and its sets, which leave the radio's rotation (see
 [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)), and responds `{"ok": true}`. Their performers
 stay, and so do their applications. Fails with 404 when there's no such session.
 
-## `POST /api/admin/sessions/:id/sets` (admin)
+## `POST /api/admin/sessions/:id/sets`
 
 Adds a set to a session, as `"planned"`, after its other sets (see [Sets' order](#sets-order)), which makes the session
 planned again if it's done (see [Status](#status)). The request has the set's `performers`, `durationMinutes`,
@@ -580,17 +580,17 @@ Fails with:
 
 When it fails, nothing is saved.
 
-## `PATCH /api/admin/sets/:id` (admin)
+## `PATCH /api/admin/sets/:id`
 
 Changes the fields of a set it's sent, even when its session is cancelled, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It doesn't change the set's session (see
-[`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession-admin)), its place among its session's sets, or its
+[`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession)), its place among its session's sets, or its
 status. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and only resolves `soundcloudTrack`
 when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is then,
 and fails like it, but with 400 when there's no field, with 404 when there's no such set, which is checked before the
 track is resolved, and without the 409 for a cancelled session.
 
-## `PUT /api/admin/sets/:id/status` (admin)
+## `PUT /api/admin/sets/:id/status`
 
 | Request field | Type | |
 |---|---|---|
@@ -602,7 +602,7 @@ of these values, 404 when there's no such set, or 409 when the set wouldn't be c
 with that session in `session`, or else while its application is rejected, with `session` and `set` null (see
 [Applications](#applications)).
 
-## `PUT /api/admin/sets/:id/position` (admin)
+## `PUT /api/admin/sets/:id/position`
 
 | Request field | Type | |
 |---|---|---|
@@ -613,7 +613,7 @@ their order (see [Sets' order](#sets-order)). It doesn't change the set's fields
 Responds like `POST /api/admin/sessions/:id/sets`. Fails with 400 if `position` isn't a whole number from 0 to 2^53 − 1,
 and 404 when there's no such set.
 
-## `PUT /api/admin/sets/:id/session` (admin)
+## `PUT /api/admin/sets/:id/session`
 
 | Request field | Type | |
 |---|---|---|
@@ -634,7 +634,7 @@ Fails with 400 if `session` isn't a string, or when there's no such session (`"N
 such set, which is checked before the session, or 409 when the set isn't cancelled and the session is, with that
 session in `session` (see [Rules](#rules)).
 
-## `DELETE /api/admin/sets/:id` (admin)
+## `DELETE /api/admin/sets/:id`
 
 Deletes a set, which can make its session done (see [Status](#status)), and takes it out of the radio's rotation (see
 [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)), and responds like

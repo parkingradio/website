@@ -145,7 +145,7 @@ The authorization server's metadata ([RFC 8414](https://www.rfc-editor.org/rfc/r
 | `client_id_metadata_document_supported` | `true` |
 | `authorization_response_iss_parameter_supported` | `true` |
 
-## `GET /api/admin/oauth/authorization` (admin)
+## `GET /api/admin/oauth/authorization`
 
 What allowing an app would grant, for the authorization page. Its query has the parameters of
 [Authorizing an app](#authorizing-an-app).
@@ -160,7 +160,7 @@ Fails with 400 when the parameters aren't valid (see [Authorizing an app](#autho
 app's redirect URI with the error, when the app can be told, and otherwise with `unknownClient`, which is `true` when
 `client_id` isn't one of the clients.
 
-## `POST /api/admin/oauth/authorization` (admin)
+## `POST /api/admin/oauth/authorization`
 
 Allows the app, or refuses. The request has the parameters of [Authorizing an app](#authorizing-an-app), as strings,
 and:
@@ -236,7 +236,7 @@ Responds with an empty object, even when `token` isn't one the server knows, or 
 it is. Fails with 400 (`invalid_request`) without `token` or `client_id`, or with an `Authorization` header or a
 `client_secret`, like the token endpoint.
 
-## `GET /api/admin/connections` (admin)
+## `GET /api/admin/connections`
 
 | Response field | Type | |
 |---|---|---|
@@ -254,7 +254,7 @@ A connection has:
 | `createdAt` | string | When the app was connected |
 | `lastUsedAt` | string | When the app last used the connection, give or take a few minutes |
 
-## `DELETE /api/admin/connections/:id` (admin)
+## `DELETE /api/admin/connections/:id`
 
 Ends one of the logged-in team member's connections (see [Connections](#connections)), and responds `{"ok": true}`.
 Fails with 404 when there's no such connection, including when it's another team member's.

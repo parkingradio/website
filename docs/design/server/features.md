@@ -24,7 +24,7 @@ an older backup, would read what was saved for one of the two flags as the other
 
 The retired flags are `nouveau-formulaire-candidature`, `nouveau-lecteur` and `rotation-de-sets`.
 
-## `GET /api/admin/features` (admin)
+## `GET /api/admin/features`
 
 | Response field | Type | |
 |---|---|---|
@@ -40,7 +40,7 @@ Each flag:
 | `enabled` | boolean | Whether it's on |
 | `updatedBy`, `updatedAt` | string or null | Who last turned it on or off (a team member's email), and when |
 
-## `PUT /api/admin/features/:id` (admin)
+## `PUT /api/admin/features/:id`
 
 | Request field | Type | |
 |---|---|---|

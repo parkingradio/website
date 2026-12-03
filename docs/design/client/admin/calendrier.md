@@ -237,7 +237,7 @@ anything, « Rien ce jour-là. ».
 
 A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
 on its heading. It adds the session with only what's needed to add one, without sets, and with its other fields empty
-(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions-admin)): the rest is added on its page,
+(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions)): the rest is added on its page,
 which its link on the chosen day leads to. Its fields are:
 
 - "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",

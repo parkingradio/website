@@ -25,7 +25,7 @@ Logging in sets a `session` cookie (`session-<port>` in development, with the se
 the [README](../../../README.md#several-checkouts)): a JWT signed by the server, HTTP-only, `SameSite=Lax`, `Secure` in
 production. A logged-in session lasts 7 days from when its cookie was last set, and 30 days from logging in at most. Any
 request to a team endpoint that isn't refused, whatever its response, gets a new cookie for the same session once its
-own is more than a day old, e.g. [`GET /api/admin/me`](#get-apiadminme-admin) when an admin page opens. The new cookie
+own is more than a day old, e.g. [`GET /api/admin/me`](#get-apiadminme) when an admin page opens. The new cookie
 lasts 7 days from then, or until those 30 days are up if that's sooner. A session also ends when its team member is
 revoked, or chooses a new password. Since `SameSite=Lax` still lets pages on other subdomains send the cookie, requests
 to team endpoints other than `GET` that come from another origin are refused (see [Conventions](README.md#conventions)).
@@ -83,7 +83,7 @@ the team member who sent the invite, then logs in as themselves; the team member
 in other browsers. Fails with 400, which changes nothing: missing fields, a password that's too short, or an invalid or
 expired invite.
 
-## `GET /api/admin/me` (admin)
+## `GET /api/admin/me`
 
 | Response field | Type | |
 |---|---|---|
@@ -93,7 +93,7 @@ expired invite.
 
 Tells whether there's a session, and whose.
 
-## `POST /api/admin/invite` (admin)
+## `POST /api/admin/invite`
 
 | Request field | Type | |
 |---|---|---|
@@ -104,7 +104,7 @@ isn't such an address), 409 (already a team member who accepted their invite) or
 email).
 An email that fails to send is only logged.
 
-## `GET /api/admin/team` (admin)
+## `GET /api/admin/team`
 
 | Response field | Type | |
 |---|---|---|
@@ -124,7 +124,7 @@ A team member has:
 | `createdAt` | string | When they were invited |
 | `you` | boolean | Whether this is the team member who asks |
 
-## `DELETE /api/admin/team/:id` (admin)
+## `DELETE /api/admin/team/:id`
 
 Revokes the team member, and responds `{"ok": true}`: they can't log in anymore, their logged-in sessions, connections
 and tokens to publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working

@@ -45,7 +45,7 @@ air ends. When it can't be loaded again, the page goes on showing what it loaded
 [Reordering](layout.md#reordering)), and a « × » that takes one out. Each set says its length after its session, once
 its track has been read, and why it's skipped, with its warnings, and shows its genres as when the rotation isn't being
 changed. Each time a set that wasn't in the rotation is added, its track is read (see
-[`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid-admin)):
+[`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid)):
 once that answers, the set is shown as the answer says, with its length, why it's skipped, if it is, and its warning,
 like the others. Until it answers, or when it can't, the set is shown as its last answer since « modifier » was clicked
 said, if there's one, or else its length isn't known, and it counts as one that can be played, since saving reads its
@@ -66,9 +66,9 @@ worked out again with the times.
 
 Under the list, « Ajouter un set » adds a set at the end of it, and keeps the focus. It offers the sets that can be
 added (see
-[`GET /api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates-admin)), then
+[`GET /api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates)), then
 those taken out of the list since « modifier » was clicked, even skipped ones, since a set already in the rotation can
-stay in it (see [`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation-admin)). They're
+stay in it (see [`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation)). They're
 named with their session (see [Names, in Sessions](sessions.md#names)), followed by their genres, if they have any, e.g.
 « GUEST MIXES, ven. 16 oct. 2026 · ambient, techno », and searched (see [Searching lists](layout.md#searching-lists)) by
 their performers, their session's title and day, and their genres. A line under the field says which sets can be added.

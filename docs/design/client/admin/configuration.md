@@ -15,7 +15,7 @@ At `/admin/configuration`: the settings that change what the site does. From top
 Chooses who the applications artists send are emailed to (see [Emails](../../server/applications.md#emails)): email
 addresses, each typed then added with + (or Enter) and removed with its ×, like a collective's new artists (see
 [Artistes](artistes.md#adding-a-collective)). It says how many there can be (see
-[`PUT /api/admin/applications/recipients`](../../server/applications.md#put-apiadminapplicationsrecipients-admin)).
+[`PUT /api/admin/applications/recipients`](../../server/applications.md#put-apiadminapplicationsrecipients)).
 Each change is saved right away. It also says which team member last changed them, and when. While there are none, it
 says that applications aren't emailed to anyone, but are still listed in [Candidatures](candidatures.md).
 
@@ -96,7 +96,7 @@ saving. Either way, the focus goes back to "modifier".
 
 Under the table, "ajouter un calendrier" opens, in its place, a form that adds a feed, with the same fields, empty,
 where no type is picked at first, so that it's always chosen (see
-[`POST /api/admin/calendar/feeds`](../../server/calendar.md#post-apiadmincalendarfeeds-admin)), and "Nom" gets the
+[`POST /api/admin/calendar/feeds`](../../server/calendar.md#post-apiadmincalendarfeeds)), and "Nom" gets the
 focus. "ajouter" adds the feed, which then shows in the table, and closes the form; "annuler" closes it without adding
 it, losing what was typed. Either way, the focus goes back to "ajouter un calendrier".
 

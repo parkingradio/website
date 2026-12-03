@@ -59,9 +59,9 @@ An artist, as the endpoints below return them, is their profile with:
 An artist's photo is optional. It's a JPEG, PNG or WebP image of up to 10 MB, whose type is checked from its contents,
 and which the server can read in full, of at most 100 million pixels: one it can't, e.g. because it's cut short, or too
 damaged to be decoded, is refused. It's sent with the artist's profile when they're added (see
-[`POST /api/admin/artists`](#post-apiadminartists-admin)), or on its own, with
-[`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto-admin), which replaces theirs, and it's removed with
-[`DELETE /api/admin/artists/:id/photo`](#delete-apiadminartistsidphoto-admin): changing their profile never changes it.
+[`POST /api/admin/artists`](#post-apiadminartists)), or on its own, with
+[`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto), which replaces theirs, and it's removed with
+[`DELETE /api/admin/artists/:id/photo`](#delete-apiadminartistsidphoto): changing their profile never changes it.
 The MCP server's tools can't send a photo, but they can remove one. It's kept in the app's private S3 bucket, or in a
 local directory in development, and only the server reads it. It's deleted once no artist has it anymore: removing or
 replacing an artist's photo, or deleting the artist, never removes it from another artist who has the same. It then
@@ -103,7 +103,7 @@ content, and the size, e.g. `/api/artists/photos/<sha256>/w320.v2.webp` (see
 [`GET /api/artists/photos/:image/:size`](#get-apiartistsphotosimagesize)): so it's the same for every artist who has the
 same photo, and it changes whenever what it serves would, when the photo changes, or how its sizes are made.
 
-## `GET /api/admin/artists[?collective=<id>]` (admin)
+## `GET /api/admin/artists[?collective=<id>]`
 
 | Response field | Type | |
 |---|---|---|
@@ -113,7 +113,7 @@ same photo, and it changes whenever what it serves would, when the photo changes
 
 Fails with 400 if `collective` is given more than once.
 
-## `GET /api/admin/artists/:id` (admin)
+## `GET /api/admin/artists/:id`
 
 | Response field | Type | |
 |---|---|---|
@@ -122,7 +122,7 @@ Fails with 400 if `collective` is given more than once.
 
 Fails with 404 when there's no such artist.
 
-## `GET /api/admin/artists/:id/photo` (admin)
+## `GET /api/admin/artists/:id/photo`
 
 | Query parameter | |
 |---|---|
@@ -140,7 +140,7 @@ than once, and 404 when there's no such artist, when they have no photo, or when
 or, with `width`, that size of it, e.g. one it doesn't have yet (see [Photos](#photos)), though the photo can still be
 had as it was sent, and replaced.
 
-## `PUT /api/admin/artists/:id/photo` (admin)
+## `PUT /api/admin/artists/:id/photo`
 
 Gives an artist a photo, or replaces their photo, and changes nothing else. It's `multipart/form-data`, with one part,
 `photo`, the photo (see [Photos](#photos)). A few other fields or files are ignored, but a second photo isn't: the
@@ -156,14 +156,14 @@ of them.
 Fails with 400 when the request is malformed, has no photo, or the photo isn't a JPEG, PNG or WebP image that can be
 read, 404 when there's no such artist, and 413 when the photo is larger than 10 MB.
 
-## `DELETE /api/admin/artists/:id/photo` (admin)
+## `DELETE /api/admin/artists/:id/photo`
 
 Removes an artist's photo, which is deleted unless another artist has it, and changes nothing else. It sets the artist's
 `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#conventions)). Responds like
-[`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto-admin), with the artist as they are then. Fails with
+[`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto), with the artist as they are then. Fails with
 404 when there's no such artist.
 
-## `POST /api/admin/artists` (admin)
+## `POST /api/admin/artists`
 
 Adds an artist. It's `multipart/form-data`, with two parts: `artist`, the profile as JSON, in a field rather than a
 file, and `photo`, the artist's photo, which can be left out. A few other fields or files, e.g. a form's submit button,
@@ -177,7 +177,7 @@ are ignored. A second photo isn't: the request fails.
 Fails with 400 (an invalid profile or photo, including one that can't be read, see [Photos](#photos), or a malformed
 request), 409 (another artist has that email) or 413 (a photo larger than 10 MB).
 
-## `PATCH /api/admin/artists/:id` (admin)
+## `PATCH /api/admin/artists/:id`
 
 Changes the fields of an artist's profile it's sent, and leaves the others as they are, their photo included (see
 [Changes, in Conventions](README.md#conventions), and [Photos](#photos)). It takes JSON, with any of the fields of a
@@ -185,7 +185,7 @@ profile, as `POST /api/admin/artists` takes them. Responds like `POST /api/admin
 then. Fails with 400 when a field isn't valid, or when there's no field, 404 when there's no such artist, and 409 when
 another artist has that email.
 
-## `DELETE /api/admin/artists/:id` (admin)
+## `DELETE /api/admin/artists/:id`
 
 Deletes an artist, their photo if no other artist has it, and their own applications, but not those of their
 collectives, takes them out of their collectives and their [sets](sessions.md#performers), and their applications out of

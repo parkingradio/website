@@ -59,18 +59,18 @@ reaches it (see "YouTube" in the [README](../../../README.md#youtube)): it accep
 and lives are simulated through endpoints that only exist with the stand-in, with videos of their own, or with a real
 YouTube video, so that the site can play it.
 
-## `GET /api/admin/video/credentials` (admin)
+## `GET /api/admin/video/credentials`
 
 The YouTube channel the server reads the lives from (see
 [The YouTube credentials](#the-youtube-credentials)), as the server last loaded the credentials. Fails with 503 until
-the server has loaded them since it started, like [`GET /api/admin/video/live`](#get-apiadminvideolive-admin).
+the server has loaded them since it started, like [`GET /api/admin/video/live`](#get-apiadminvideolive).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error` (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
 
-## `PUT /api/admin/video/credentials` (admin)
+## `PUT /api/admin/video/credentials`
 
 | Request field | Type | |
 |---|---|---|
@@ -83,13 +83,13 @@ can fail even though they were saved. Fails with 400 (either one is blank, too l
 refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses requests for now,
 e.g. its quota is used up).
 
-## `POST /api/admin/video/credentials/check` (admin)
+## `POST /api/admin/video/credentials/check`
 
 Takes the same request as `PUT /api/admin/video/credentials`, and asks YouTube for the channel with the key the same
 way, but doesn't save them: it responds `{"ok": true}` when YouTube accepts the key and finds the channel, and fails
 like `PUT` otherwise. This lets credentials be verified before they're saved.
 
-## `GET /api/admin/video/live` (admin)
+## `GET /api/admin/video/live`
 
 Whether the channel is live, and its scheduled lives, as the server last read them (see [Lives](#lives)).
 

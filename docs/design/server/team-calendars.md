@@ -22,12 +22,12 @@ Each team member has one token, for all the calendars, which is in their links: 
 address, e.g. `https://parking.radio`. Tokens are random, so they can't be guessed. Unlike the other tokens the server
 gives out, e.g. those of apps (see [OAuth](oauth.md#connections)), the server keeps the token itself, so that the admin
 pages can show the links again whenever the team member asks for them
-([`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token-admin)).
+([`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token)).
 
 The links are only given to their team member. Whoever has them can read the calendars, until the token is replaced:
 
 - **Replacing it**, e.g. when a link was shared by mistake
-  ([`POST /api/admin/ics-subscription-token`](#post-apiadminics-subscription-token-admin)), makes the previous links
+  ([`POST /api/admin/ics-subscription-token`](#post-apiadminics-subscription-token)), makes the previous links
   stop working. Calendar apps subscribed with them keep what they already have, but get nothing new.
 - **Revoking the team member** makes their links stop working (see [The team](team.md)). Choosing a new password
   doesn't: unlike their logged-in sessions and connections, their links keep working, since every calendar app they
@@ -89,7 +89,7 @@ one is a `VEVENT` with:
 
 The unavailabilities, as the server has them from the last reads of the `unavailabilities` calendar feeds (see
 [Reading the feeds, in Calendar](calendar.md#reading-the-feeds)): a feed whose last read failed still gives what it read
-before, as [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does, and nothing when no read of it
+before, as [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar) does, and nothing when no read of it
 succeeded. It has those that end after a year back (see [A year back, in Conventions](README.md#conventions)), as far
 ahead as reads keep them (see [Events, in Calendar](calendar.md#events)).
 
@@ -125,7 +125,7 @@ Québec, with:
 The studio's available time (see [Availability, in Calendar](calendar.md#availability)) from a year back (see
 [A year back, in Conventions](README.md#conventions)) to the end of the year ahead (see
 [The calendar, in Calendar](calendar.md#the-calendar)), worked out as
-[`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar-admin) does: a feed whose last read failed still counts
+[`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar) does: a feed whose last read failed still counts
 with what it read before. It has one event per stretch, whole, e.g. across midnight or a year back, except the one going
 on at the end of the year ahead, which ends there. Its stretches' `SUMMARY`, `disponible`, is the only one the server
 writes in French: it's what the admin pages call available time, so that the team recognizes it.
@@ -149,7 +149,7 @@ While there's a `holds` feed, the feeds whose last read failed, of both kinds, a
 with `availability-feed-<id>@parking.radio` as their `UID`, so that each calendar has its own: an `unavailabilities`
 feed whose last read failed shows in both calendars of a team member subscribed to both.
 
-## `GET /api/admin/ics-subscription-token` (admin)
+## `GET /api/admin/ics-subscription-token`
 
 The logged-in team member's token (see [The token](#the-token)), which they get the first time they ask for it, and
 which stays the same until it's replaced.
@@ -159,7 +159,7 @@ which stays the same until it's replaced.
 | `ok` | `true` | |
 | `token` | string | The token of the team member's links |
 
-## `POST /api/admin/ics-subscription-token` (admin)
+## `POST /api/admin/ics-subscription-token`
 
 Takes no body. Replaces the logged-in team member's token with a new one, which makes their previous links stop working,
-and responds with the new one, as [`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token-admin) does.
+and responds with the new one, as [`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token) does.
