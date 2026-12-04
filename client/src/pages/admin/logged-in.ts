@@ -23,17 +23,18 @@ export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 // Why the logged-in team member can't `act`, when it's only for `needed` (see `onlyFor`), or null when they can.
 export const useOnlyFor = (needed: Restricted, act: string) => onlyFor(useRole(), needed, act)
 
-// The logged-in team member, from `loggedIn`, as RequireSession found them, then read again each time another admin page
-// opens, at `pathname`, when the tab is shown again, at most once a minute, and as soon as a request to a team endpoint is
-// refused for their role, so that what they see follows their role when it changes (see
+// The logged-in team member, from `loggedIn`, as RequireSession found them, then read again each time another admin
+// page opens, at `pathname`, when the tab is shown again, at most once a minute, and as soon as a request to a team
+// endpoint is refused for their role, so that what they see follows their role when it changes (see
 // docs/design/client/admin/layout.md). It stays the same object while they're the same, so that the pages aren't
-// rendered again for nothing. When it can't be read, it stays as it was. It's read once at a time, e.g. for a page whose
-// requests are all refused at once, and once more when something asked for it meanwhile.
+// rendered again for nothing. When it can't be read, it stays as it was. It's read once at a time, e.g. for a page
+// whose requests are all refused at once, and once more when something asked for it meanwhile.
 export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): LoggedInUser {
   const [user, setUser] = useState(loggedIn)
   const tabShown = useTabShownCount()
   const [refusals, setRefusals] = useState(0)
-  useEffect(() => onForbidden(() => setRefusals((count) => count + 1)), [])
+  // But not `/api/admin/me`'s own, which would read it again, and again.
+  useEffect(() => onForbidden((path) => path !== '/api/admin/me' && setRefusals((count) => count + 1)), [])
   // What it was last read for, starting with what RequireSession read it for, so that it's only read again once one of
   // them changes, even when React runs the effect twice, e.g. in StrictMode.
   const readFor = useRef({ pathname, tabShown, refusals })

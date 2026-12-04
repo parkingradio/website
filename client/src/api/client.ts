@@ -82,20 +82,21 @@ export function onSessionEnded(listener: () => void): () => void {
   return () => sessionEndedListeners.delete(listener)
 }
 
-const forbiddenListeners = new Set<() => void>()
+const forbiddenListeners = new Set<(path: string) => void>()
 
-// Calls `listener` whenever a request to a team endpoint fails with 403, until the function it returns is called: the
-// team member's role isn't one the endpoint is for (see docs/design/server/README.md), e.g. since it changed. Listeners
-// are called like `onSessionEnded`'s.
-export function onForbidden(listener: () => void): () => void {
+// Calls `listener` with the endpoint's path, e.g. `/api/admin/team-members`, whenever a request to a team endpoint
+// fails with 403, until the function it returns is called: the team member's role isn't one the endpoint is for (see
+// docs/design/server/README.md), e.g. since it changed. Listeners are called like `onSessionEnded`'s.
+export function onForbidden(listener: (path: string) => void): () => void {
   forbiddenListeners.add(listener)
   return () => forbiddenListeners.delete(listener)
 }
 
 async function settle<Data>(
   request: Promise<{ data?: Data; error?: unknown; response: Response }>,
-  admin: boolean,
+  path: string,
 ): Promise<Result<Data, ApiError>> {
+  const admin = path.startsWith('/api/admin/')
   let settled: Awaited<typeof request>
   try {
     settled = await request
@@ -106,7 +107,7 @@ async function settle<Data>(
   if (response.ok) return { ...data, ok: true } as Data & { ok: true }
   // Outside the `try`, so that a listener that throws isn't taken for a request that failed.
   if (admin && response.status === 401) sessionEndedListeners.forEach((listener) => listener())
-  if (admin && response.status === 403) forbiddenListeners.forEach((listener) => listener())
+  if (admin && response.status === 403) forbiddenListeners.forEach((listener) => listener(path))
   // The server's error, with everything it has.
   const message = (error as Partial<ApiError> | undefined)?.error
   return typeof message === 'string'
@@ -116,7 +117,7 @@ async function settle<Data>(
 
 function method<M extends Method>(name: M) {
   return <Path extends PathsWith<M>>(path: Path, ...[init]: InitParam<Init<M, Path>>) =>
-    settle(client.request(name, path, init as never), path.startsWith('/api/admin/')) as Promise<Result<Data<M, Path>, ErrorOf<M, Path>>>
+    settle(client.request(name, path, init as never), path) as Promise<Result<Data<M, Path>, ErrorOf<M, Path>>>
 }
 
 export const api = { GET: method('get'), PUT: method('put'), PATCH: method('patch'), POST: method('post'), DELETE: method('delete') }

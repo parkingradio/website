@@ -26,7 +26,8 @@ export function Button({
   // Whether it can't be used for a moment, e.g. while a change is saved. It then ignores `disabled` too.
   busy?: boolean
 }) {
-  const lines = unavailable ? (unavailable === true ? [] : [unavailable]) : typeof tip === 'string' ? [tip] : (tip ?? [])
+  const tips = typeof tip === 'string' ? [tip] : (tip ?? [])
+  const lines = unavailable ? (unavailable === true ? [] : [unavailable]) : tips
   const greyed = !!unavailable || busy
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)
@@ -96,7 +97,7 @@ export function Button({
         type={type}
         disabled={greyed ? undefined : disabled}
         aria-disabled={greyed || undefined}
-        aria-describedby={lines.length > 0 ? id : props['aria-describedby']}
+        aria-describedby={[lines.length > 0 && id, props['aria-describedby']].filter(Boolean).join(' ') || undefined}
         onPointerDown={(event) => (tapping.current = event.pointerType !== 'mouse')}
         onClick={click}
         // Only the keyboard's focus shows it, since browsers also focus a button when it's clicked or tapped.

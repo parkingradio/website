@@ -87,16 +87,13 @@ function described(input: string | Request, options?: RequestInit): { method: st
 /** What team endpoints answer without a session, which `mockFetch` answers with a 401 status. */
 export const UNAUTHORIZED: Body = { ok: false, error: 'Unauthorized' }
 
-/**
- * What team endpoints answer to a team member whose role they aren't for, which `mockFetch` answers with a 403 status.
- */
+/** What team endpoints answer to a member whose role they aren't for, which `mockFetch` answers with a 403 status. */
 export const FORBIDDEN: Body = { ok: false, error: 'Only staff and admins can do this' }
 
 // A team member with this role, e.g. `staff@example.com` for staff.
 const memberAs = (role: Schema<'TeamRole'>) => ({ id: `${role}-id`, email: `${role}@example.com`, role })
 
-/** What `GET /api/admin/me` answers for a team member with this role, e.g. `{ '/api/admin/me': loggedInAs('staff') }`.
- */
+/** What `GET /api/admin/me` answers for a team member with this role, e.g. `loggedInAs('staff')`. */
 export const loggedInAs = (role: Schema<'TeamRole'>): Body => ({ ok: true, ...memberAs(role) })
 
 /** `ui`, e.g. a part of an admin page rendered alone, as the admin layout gives it to a team member with this role. */

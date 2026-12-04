@@ -296,6 +296,19 @@ describe('What each role sees', () => {
     expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
   })
 
+  it("doesn't read the role again when reading it is what's refused", async () => {
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    mockFetch({ '/api/admin/me': FORBIDDEN, '/api/admin/connections': { ok: true, connections: [] } })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await screen.findByText('Aucune application connectée.')
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+  })
+
   it('shows the login form when the session ends while the role is read again', async () => {
     mockFetch({ ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } })
     renderAt('/admin/integrations')

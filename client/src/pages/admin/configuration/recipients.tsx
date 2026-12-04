@@ -92,7 +92,8 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
                   {recipient}
                   <Button
                     aria-label={`retirer ${recipient}`}
-                    unavailable={readOnly} aria-describedby={note}
+                    unavailable={readOnly}
+                    aria-describedby={note}
                     busy={busy}
                     onClick={() => save(saved.recipients.filter((other) => other !== recipient))}
                   >

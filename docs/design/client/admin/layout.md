@@ -172,8 +172,8 @@ A control that the team member's [role](../../server/team.md#roles) isn't for, e
 residents, is greyed out like one that a rule keeps from being used, and its tooltip says who it's for, e.g. « Seuls le
 staff et les admins peuvent supprimer un artiste. ». What's around it stays, e.g. what deleting the artist would do. When
 none of the controls of a page or a list are for the role, e.g. [Configuration](configuration.md)'s for staff, it says
-why once, above them, instead: they're only greyed out, without a tooltip, since that's what's next to them, and screen
-readers read that sentence as their buttons' description.
+why once, above them, instead: they're only greyed out, without a tooltip of their own, since that sentence says why for
+all of them, and screen readers read it as their buttons' description.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.

@@ -4,7 +4,7 @@ At `/admin/configuration`: the settings that change what the site does. It's for
 [Admin](layout.md)), but only admins change it. Staff see it as admins do, except that the page says « Seuls les admins
 peuvent modifier la configuration. » under its title, its text fields are read-only, though they can still be focused,
 its switches are disabled, its buttons are greyed out, without a tooltip (see
-[Controls that can't be used](layout.md#controls-that-cant-be-used)), and they don't get calendar feeds' links, nor who
+[Controls that can't be used](layout.md#controls-that-cant-be-used)), and staff don't get calendar feeds' links, nor who
 added them and changed them (see "Calendriers externes"). From top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
