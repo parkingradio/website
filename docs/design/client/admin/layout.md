@@ -168,7 +168,9 @@ nothing, nor does Enter in the form it sends. An option that a rule keeps from b
 rejected application in a planned set's form, is listed greyed out, and screen readers announce it as unavailable.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
-replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.
+replaced by its value, written out, and the list says why once, above it, rather than in a tooltip. Likewise, when
+every control of a page or a list can't be used, e.g. [Configuration](configuration.md) for staff, it says why once,
+above it, and its buttons are only greyed out, without a tooltip.
 
 A control that the team member's [role](../../server/team.md#roles) isn't for, e.g. « supprimer l'artiste » for
 residents, is greyed out like one that a rule keeps from being used, and its tooltip says who it's for, e.g. « Seuls le

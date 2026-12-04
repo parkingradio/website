@@ -2,8 +2,8 @@ import { Fragment, useId, useImperativeHandle, useLayoutEffect, useRef, useState
 import type { ButtonHTMLAttributes, MouseEvent, PointerEvent, Ref } from 'react'
 
 // A button of the admin pages, which can have a tooltip, `tip`, a sentence per line, or be greyed out, `unavailable`
-// saying why in its tooltip, or `busy`, for a moment, without one (see "Tooltips" and "Controls that can't be used" in
-// docs/design/client/admin/layout.md). A greyed-out button is only aria-disabled, so that it keeps the focus, and its
+// saying why in its tooltip, unless what's around it says, or `busy`, for a moment, without one (see "Tooltips" and
+// "Controls that can't be used" in docs/design/client/admin/layout.md). A greyed-out button is only aria-disabled, so that it keeps the focus, and its
 // tooltip can be read. Clicking it does nothing, nor does Enter in the form it sends, which clicks it. Clicking a button
 // with a tooltip does nothing either, except that tapping it toggles the tooltip, which is why only buttons that do
 // nothing else when clicked have one.
@@ -20,13 +20,13 @@ export function Button({
   // The <button> itself, e.g. to focus it.
   ref?: Ref<HTMLButtonElement>
   tip?: string | readonly string[]
-  // Why the button can't be used, or null when it can. It then ignores `disabled`, so that it keeps the focus and its
-  // tooltip.
-  unavailable?: string | null
+  // Why the button can't be used, or `true` when what's around it says why, e.g. for a whole page, or null when it can.
+  // It then ignores `disabled`, so that it keeps the focus and its tooltip.
+  unavailable?: string | true | null
   // Whether it can't be used for a moment, e.g. while a change is saved. It then ignores `disabled` too.
   busy?: boolean
 }) {
-  const lines = unavailable ? [unavailable] : typeof tip === 'string' ? [tip] : (tip ?? [])
+  const lines = unavailable && unavailable !== true ? [unavailable] : typeof tip === 'string' ? [tip] : (tip ?? [])
   const greyed = !!unavailable || busy
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)

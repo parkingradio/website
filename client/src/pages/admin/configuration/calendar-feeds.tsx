@@ -7,13 +7,14 @@ import { everyOne } from '../../../checks'
 import { FEED_KIND_LABELS, byWhom, formatDateTime } from '../describe'
 import { useFormOpenedBy } from '../use-form-opened-by'
 import { Button } from '../button'
+import { useReadOnly } from './read-only'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
 // docs/design/client/admin/configuration.md).
 
 type Feed = Schema<'CalendarFeed'>
 type FeedKind = Schema<'CalendarFeedKind'>
-// Only admins get feeds' links, and only admins use this page for now (see docs/design/server/calendar.md).
+// Only admins get feeds' links (see docs/design/server/calendar.md), and only admins add and change feeds.
 type FeedFields = Pick<Feed, 'name' | 'kind'> & { link: string }
 // What the form has, where no kind is picked at first when it adds a feed, so that it's always chosen.
 type FormFields = Omit<FeedFields, 'kind'> & { kind: FeedKind | null }
@@ -48,6 +49,7 @@ export function CalendarFeeds() {
 // The feeds, as they're added, changed and removed, in a table, one per row, then "ajouter un calendrier", which opens the
 // form that adds one in its place.
 function Feeds({ loaded }: { loaded: Feed[] }) {
+  const readOnly = useReadOnly()
   const [feeds, setFeeds] = useState(loaded)
   const { open: adding, button: addButton, openForm: openAdd, close: closeAdd } = useFormOpenedBy()
 
@@ -89,9 +91,9 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
         />
       ) : (
         <div className="admin-toolbar">
-          <button ref={addButton} type="button" onClick={openAdd}>
+          <Button ref={addButton} unavailable={readOnly || null} onClick={openAdd}>
             ajouter un calendrier
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -125,6 +127,7 @@ function SpanRow({ headers, continued, children }: { headers?: string; continued
 // failed, or why it couldn't be removed, if either did.
 function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed: Feed) => void; onRemoved: () => void }) {
   const nameId = useId()
+  const readOnly = useReadOnly()
   const { open: editing, button: editButton, openForm: edit, close } = useFormOpenedBy()
   const [busy, setBusy] = useState(false)
   // Why it couldn't be removed, if it couldn't.
@@ -173,10 +176,10 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <td>{FEED_KIND_LABELS[feed.kind]}</td>
           <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? formatDateTime(feed.readAt) : 'pas encore lu'}</td>
           <td>
-            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} busy={busy} onClick={edit}>
+            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} unavailable={readOnly || null} busy={busy} onClick={edit}>
               modifier
             </Button>{' '}
-            <Button aria-label={`retirer : ${feed.name}`} busy={busy} onClick={remove}>
+            <Button aria-label={`retirer : ${feed.name}`} unavailable={readOnly || null} busy={busy} onClick={remove}>
               retirer
             </Button>
           </td>

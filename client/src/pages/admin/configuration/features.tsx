@@ -3,6 +3,7 @@ import { api } from '../../../api/client'
 import type { FeatureId, Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { FEATURE_LABELS, byWhom } from '../describe'
+import { useReadOnly } from './read-only'
 
 // The feature flags, in the configuration section.
 export function Features() {
@@ -38,6 +39,7 @@ export function Features() {
 function FeatureSwitch({ loaded }: { loaded: Schema<'Feature'> }) {
   // The API's types can't tell that it's a FeatureId while there are no flags (see FeatureId).
   const id = loaded.id as FeatureId
+  const readOnly = useReadOnly()
   const [feature, setFeature] = useState(loaded)
   const [busy, setBusy] = useState(false)
   // Why the flag couldn't be switched, if it couldn't.
@@ -60,7 +62,7 @@ function FeatureSwitch({ loaded }: { loaded: Schema<'Feature'> }) {
           type="checkbox"
           role="switch"
           checked={feature.enabled}
-          disabled={busy}
+          disabled={busy || readOnly}
           onChange={(event) => toggle(event.target.checked)}
         />
         {name}

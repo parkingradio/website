@@ -1,8 +1,11 @@
 import { act, fireEvent, within } from '@testing-library/react'
+import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { expect, vi } from 'vitest'
 import type { Schema } from './api/client'
 import type { AppConfig, ConfigState } from './config-context'
 import type { TurnstileApi } from './turnstile'
+import { LoggedInProvider } from './pages/admin/logged-in'
 
 export type Body = Record<string, unknown>
 
@@ -89,6 +92,9 @@ export const FORBIDDEN: Body = { ok: false, error: 'Only staff and admins can do
 
 /** What `GET /api/admin/me` answers for a team member with this role, e.g. `{ '/api/admin/me': loggedInAs('staff') }`. */
 export const loggedInAs = (role: Schema<'TeamRole'>): Body => ({ ok: true, id: `${role}-id`, email: `${role}@example.com`, role })
+
+/** `ui`, e.g. a part of an admin page rendered alone, as the admin layout gives it to a team member with this role. */
+export const asRole = (role: Schema<'TeamRole'>, ui: ReactNode) => createElement(LoggedInProvider, { value: { id: `${role}-id`, email: `${role}@example.com`, role } }, ui)
 
 /**
  * Stubs `fetch` to answer each of these URLs with its body: with a 401 status for `UNAUTHORIZED`, a 403 status for

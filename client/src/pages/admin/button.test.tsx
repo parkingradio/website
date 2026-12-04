@@ -44,6 +44,22 @@ describe('Button', () => {
     expect(button).toBeDisabled()
   })
 
+  it("is only greyed out, without a tooltip, when what's around it says why it can't be used", () => {
+    const onClick = vi.fn()
+    render(
+      <Button unavailable onClick={onClick} disabled>
+        enregistrer
+      </Button>,
+    )
+    const button = screen.getByRole('button', { name: 'enregistrer' })
+    expect(button).toBeEnabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
   it('describes the button with its tooltip, a sentence per line, kept apart', () => {
     render(<Button tip={['La session est annulée.', 'Elle n\'a pas de date.']}>⚠</Button>)
     const button = screen.getByRole('button')

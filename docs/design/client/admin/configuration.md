@@ -1,7 +1,10 @@
 # Configuration
 
 At `/admin/configuration`: the settings that change what the site does. It's for staff and admins (see
-[Admin](layout.md)). From top to bottom, it shows:
+[Admin](layout.md)), but only admins change it. Staff see it as admins do, except that the page says « Seuls les admins
+peuvent modifier la configuration. » under its title, its text fields are read-only, though they can still be focused,
+its switches are disabled, and its buttons are greyed out, without a tooltip (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)). From top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.
@@ -93,7 +96,9 @@ gets the focus, "Type", « Indisponibilités » or « Plages protégées », one
 heure>. », and which team member last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The
 line under the feed's row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a
 form opened before another team member's change doesn't undo it, and closes the form; "annuler" closes it without
-saving. Either way, the focus goes back to "modifier".
+saving. Either way, the focus goes back to "modifier". Staff can't use "modifier", so they don't see the feed's link,
+which only admins get (see [Feeds](../../server/calendar.md#feeds)), nor who added it and changed it, which only its
+form shows.
 
 Under the table, "ajouter un calendrier" opens, in its place, a form that adds a feed, with the same fields, empty,
 where no type is picked at first, so that it's always chosen (see
