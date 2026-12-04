@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { mockFetch } from '../../test-utils'
+import { loggedInAs, mockFetch } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -35,5 +35,14 @@ describe('The integrations section', () => {
       'Publier sur RA',
     ])
     await screen.findByText('Aucune application connectée.')
+  })
+
+  it.each(['staff', 'resident'] as const)('shows %s how to connect Claude only when they can', async (role) => {
+    mockFetch({ ...PAGE, '/api/admin/me': loggedInAs(role) })
+    renderAt('/admin/integrations')
+
+    await screen.findByText('Aucune application connectée.')
+    const sections = ['Vos applications connectées', 'Calendriers', 'Publier sur RA']
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(role === 'staff' ? ['Connecter Claude', ...sections] : sections)
   })
 })
