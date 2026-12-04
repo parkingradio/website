@@ -32,6 +32,8 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
   // The role they were given here, until the list is loaded again, which gives them anew, as they are then: the list's
   // own role is shown from then on, even when another team member changed it meanwhile.
   const [changed, setChanged] = useState<{ role: Role; in: Schema<'TeamMember'> } | null>(null)
+  // Their role as the row shows it, which inviting them again gives them too.
+  const role = changed?.in === teamMember ? changed.role : teamMember.role
 
   const act = async (send: () => Promise<{ ok: true } | ApiError>, failed: string, succeeded: 'idle' | 'success') => {
     setStatus({ kind: 'sending' })
@@ -44,14 +46,14 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
 
   // Changing an active team member's role to resident ends their connections, e.g. Claude's, since residents can't grant
   // the scope they have (see docs/design/server/oauth.md): it's confirmed first. Invited team members have none yet.
-  const changeRole = async (role: Role) => {
-    if (role === 'resident' && teamMember.status === 'active') {
+  const changeRole = async (picked: Role) => {
+    if (picked === 'resident' && teamMember.status === 'active') {
       if (!window.confirm(`${teamMember.email} deviendra résident\u00a0: ses applications connectées, comme Claude, seront déconnectées.`)) return
     }
     await act(
       async () => {
-        const result = await api.PUT('/api/admin/team-members/{id}/role', { params: { path: { id: teamMember.id } }, body: { role } })
-        if (result.ok) setChanged({ role, in: teamMember })
+        const result = await api.PUT('/api/admin/team-members/{id}/role', { params: { path: { id: teamMember.id } }, body: { role: picked } })
+        if (result.ok) setChanged({ role: picked, in: teamMember })
         return result
       },
       "Le rôle n'a pas pu être changé",
@@ -61,7 +63,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
 
   const reinvite = () =>
     act(
-      () => api.POST('/api/admin/invite', { body: { email: teamMember.email, role: teamMember.role } }),
+      () => api.POST('/api/admin/invite', { body: { email: teamMember.email, role } }),
       "L'invitation n'a pas pu être renvoyée",
       'success',
     )
@@ -91,7 +93,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
             label={`Rôle : ${teamMember.email}`}
             statuses={ROLES}
             labels={ROLE_LABELS}
-            status={changed?.in === teamMember ? changed.role : teamMember.role}
+            status={role}
             disabled={status.kind === 'sending'}
             onChange={changeRole}
           />

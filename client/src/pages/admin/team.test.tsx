@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../api/client'
-import { jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { held, jsonBody, mockFetch, requestsTo } from '../../test-utils'
 import { Team } from './team'
 import { dateFormat } from './describe'
 
@@ -300,6 +300,28 @@ describe('Équipe', () => {
     await waitFor(() => expect(expired.getByText('Invitation renvoyée.')).toBeInTheDocument())
     expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'expired@example.com', role: 'staff' }])
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
+  })
+
+  it('invites again with the role just picked, before the list is loaded again', async () => {
+    mockFetch(LOADED)
+    render(<Team />)
+    const invited = await row('invited@example.com')
+    const select = await roleOf('invited@example.com')
+
+    const list = held()
+    mockFetch({
+      '/api/admin/team-members': list.body,
+      'PUT /api/admin/team-members/invited/role': { ok: true, teamMember: { ...ADMINS[2], role: 'resident' } },
+      'POST /api/admin/invite': { ok: true },
+    })
+    fireEvent.change(select, { target: { value: 'resident' } })
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toBeEnabled())
+    expect(select).toHaveValue('resident')
+
+    fireEvent.click(invited.getByRole('button', { name: 'renvoyer' }))
+    await waitFor(() => expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'invited@example.com', role: 'resident' }]))
+    await list.answer(LOADED['/api/admin/team-members'])
   })
 
   it("says so when the team members can't be loaded", async () => {
