@@ -11,7 +11,7 @@ import { jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, requestsT
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
 
 beforeEach(() => {
   // jsdom has neither, and the form uses both to show the photo picked.

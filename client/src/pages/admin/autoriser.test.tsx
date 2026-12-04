@@ -8,7 +8,7 @@ import { browser } from '../../browser'
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
 const PARAMS = {
   response_type: 'code',
@@ -39,7 +39,7 @@ describe('Autoriser une application', () => {
   })
 
   it('shows the login form while logged out, without the admin menu, then what the app asks for', async () => {
-    mockFetch({ '/api/admin/me': UNAUTHORIZED, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' }, [CHECK]: ASKED_BY_CLAUDE })
+    mockFetch({ '/api/admin/me': UNAUTHORIZED, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, [CHECK]: ASKED_BY_CLAUDE })
     renderAt()
 
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
@@ -104,7 +104,7 @@ describe('Autoriser une application', () => {
       ...LOGGED_IN,
       [CHECK]: ASKED_BY_CLAUDE,
       'POST /api/admin/oauth/authorization': UNAUTHORIZED,
-      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' },
+      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' },
     })
     renderAt()
 

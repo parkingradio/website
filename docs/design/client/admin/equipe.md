@@ -1,6 +1,7 @@
 # Équipe
 
-At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)).
+At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)). It's for
+admins (see [Admin](layout.md)).
 
 - "Ajouter un membre": emails an invite to a given address, with the admin role (see
   [Roles](../../server/team.md#roles)). It checks the address as the server does first (see

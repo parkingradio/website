@@ -28,6 +28,11 @@ done
 export E2E_ENGINES="$engines"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# A staff member and a resident, whom start_server creates as admins, like ADMIN_EMAIL, and global-setup.ts gives their
+# roles before any test runs.
+export STAFF_EMAIL="staff@integration.test"
+export RESIDENT_EMAIL="resident@integration.test"
+MORE_TEAM_EMAILS="${STAFF_EMAIL} ${RESIDENT_EMAIL}"
 source "${HERE}/../integration-tests/stack.sh"
 start_database
 for engine in $E2E_ENGINES; do

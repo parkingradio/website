@@ -26,18 +26,25 @@ The public pages don't load the admin pages, nor the pages at `/accept-invite` a
 first time one of them opens. When they can't be loaded, they say so in their place: « La page n'a pas pu être chargée.
 Rechargez la page pour réessayer. »
 
-The admin pages keep the site's navigation bar. Under it, a menu lists the sections, in this order, followed by the
-logged-in team member's email and a "se déconnecter" button:
+The admin pages keep the site's navigation bar. Under it, a menu lists the sections the logged-in team member's
+[role](../../server/team.md#roles) is for, in this order, followed by their email and a "se déconnecter" button:
 
 - [Calendrier](calendrier.md)
 - [Candidatures](candidatures.md)
 - [Sessions](sessions.md)
 - [Artistes](artistes.md)
-- [Rotation radio](rotation.md)
-- [En direct](direct.md)
+- [Rotation radio](rotation.md), for staff and admins
+- [En direct](direct.md), for staff and admins
 - [Intégrations](integrations.md)
-- [Équipe](equipe.md)
-- [Configuration](configuration.md)
+- [Équipe](equipe.md), for admins
+- [Configuration](configuration.md), for staff and admins
+
+A team member who goes to a page of a section their role isn't for, e.g. by typing its address, gets the section's
+title, then « Cette page est réservée aux admins. », or « Cette page est réservée au staff et aux admins. », in its
+place, rather than [Page introuvable](../not-found.md), since the page exists. The role is read again each time an admin
+page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
+for the role (see [Conventions](../../server/README.md#conventions)), so that what's shown follows a change of role, a
+page that's no longer for it included, which gives way to that message, losing what wasn't saved.
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
@@ -201,7 +208,7 @@ server's message.
 ## Endpoints
 
 - `GET /api/admin/me`, to know whether there's a session, and the team member's id and email, which the pages use to
-  tell what's assigned to them (see [Assignees](../../server/sessions.md#assignees)).
+  tell what's assigned to them (see [Assignees](../../server/sessions.md#assignees)), and role.
 - `POST /api/auth/login`, from the login form.
 - `POST /api/auth/logout`, from "se déconnecter".
 - `GET /api/admin/calendar/conflicts?approved=false`, for the badge on "calendrier": its `total`.

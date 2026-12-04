@@ -1,12 +1,51 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { api, onForbidden } from '../../api/client'
+import { useTabShownCount } from '../../api/use-tab-shown'
+import type { Role } from './roles'
 
 // The logged-in team member, whom the admin pages tell apart from other team members, e.g. as the assignee of their own
-// sessions (see docs/design/client/admin/layout.md).
+// sessions, and whose role says what they see and use (see docs/design/client/admin/layout.md).
 
-export type LoggedInUser = { id: string; email: string }
+export type LoggedInUser = { id: string; email: string; role: Role }
 
 // What the layout gives the admin pages. Nothing outside the layout, e.g. in tests of a page alone, which then has no
 // team member of its own.
 const LoggedIn = createContext<LoggedInUser | null>(null)
 export const LoggedInProvider = LoggedIn.Provider
 export const useLoggedInUser = () => useContext(LoggedIn)
+
+// The logged-in team member's role. A page outside the layout, e.g. in tests of a page alone, shows what admins see,
+// which is everything: the server decides what each role can do anyway.
+export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
+
+// The logged-in team member, from `loggedIn`, as RequireSession found them, then read again each time another admin page
+// opens, at `pathname`, when the tab is shown again, at most once a minute, and as soon as a request to a team endpoint is
+// refused for their role, so that what they see follows their role when it changes (see
+// docs/design/client/admin/layout.md). It stays the same object while they're the same, so that the pages aren't
+// rendered again for nothing. When it can't be read, it stays as it was.
+export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): LoggedInUser {
+  const [user, setUser] = useState(loggedIn)
+  const tabShown = useTabShownCount()
+  const [refusals, setRefusals] = useState(0)
+  useEffect(() => onForbidden(() => setRefusals((count) => count + 1)), [])
+  // What it was last read for, starting with what RequireSession read it for, so that it's only read again once one of
+  // them changes, even when React runs the effect twice, e.g. in StrictMode.
+  const readFor = useRef({ pathname, tabShown, refusals })
+
+  useEffect(() => {
+    const last = readFor.current
+    if (last.pathname === pathname && last.tabShown === tabShown && last.refusals === refusals) return
+    readFor.current = { pathname, tabShown, refusals }
+    let cancelled = false
+    api.GET('/api/admin/me').then((result) => {
+      if (cancelled || !result.ok) return
+      const { id, email, role } = result
+      setUser((user) => (user.id === id && user.email === email && user.role === role ? user : { id, email, role }))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [pathname, tabShown, refusals])
+
+  return user
+}

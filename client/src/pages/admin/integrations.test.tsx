@@ -11,7 +11,7 @@ beforeAll(() => import('./admin-pages'))
 // integrations/connections.test.tsx, integrations/calendars.test.tsx and integrations/ra-bookmarklet.test.tsx: these are
 // for the section that gathers them.
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
 const PAGE = { ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } }
 
 function renderAt(path: string) {

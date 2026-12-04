@@ -39,6 +39,9 @@ export ADMIN_EMAIL="admin@integration.test"
 export ADMIN_PASSWORD="integration-password"
 # Another team member, with the same password, e.g. whom the browser tests' seed assigns sessions to.
 export COLLEAGUE_EMAIL="colleague@integration.test"
+# Others that start_server creates the same way, as admins, space-separated, e.g. those the browser tests then give
+# another role (see e2e/run.sh). None unless it's set.
+MORE_TEAM_EMAILS="${MORE_TEAM_EMAILS:-}"
 
 # Set by start_database: the image the servers run, or without Docker, the directory that has
 # Postgres's data and log and the servers' logs and files, and Postgres's binaries and port. And
@@ -173,7 +176,7 @@ native_node() {
 
 # start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
 # unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
-# the image's, production, and create the team member the tests log in as, and COLLEAGUE_EMAIL. Sets
+# the image's, production, and create the team member the tests log in as, COLLEAGUE_EMAIL and MORE_TEAM_EMAILS. Sets
 # SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server
 # from cleanup.
 start_server() {
@@ -227,7 +230,7 @@ start_server() {
         BASE_URL="$url"
         source "${STACK_DIR}/lib.sh"
         if [ "$STACK" = native ]; then server_node() { (native_node "$database" "$port" "$node_env" "$@"); }; fi
-        for email in "$ADMIN_EMAIL" "$COLLEAGUE_EMAIL"; do
+        for email in "$ADMIN_EMAIL" "$COLLEAGUE_EMAIL" $MORE_TEAM_EMAILS; do
             create_admin "$email"
             expect_output "Created admin"
             accept_invite "$(invite_token)" "$ADMIN_PASSWORD"

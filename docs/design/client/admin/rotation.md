@@ -1,7 +1,7 @@
 # Rotation radio
 
 At `/admin/rotation`: the radio's rotation of sets, in the order they come on air, and changing it (see
-[The rotation of sets](../../server/radio.md#the-rotation-of-sets)).
+[The rotation of sets](../../server/radio.md#the-rotation-of-sets)). It's for staff and admins (see [Admin](layout.md)).
 
 ## The rotation
 

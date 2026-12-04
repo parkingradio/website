@@ -6,6 +6,8 @@ import { conflictCount, formatMinutes, sessionPerformers } from '../describe'
 import { useCheckedForm } from '../checked-form'
 import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
+import { useRole } from '../logged-in'
+import { isAtLeast } from '../roles'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
@@ -449,11 +451,13 @@ function IssueGroup({ tag, heading, children }: { tag: ReactNode; heading: strin
   )
 }
 
-// The feeds whose last read failed, which are changed in Configuration, or that haven't been read yet, each with what
-// it affects: an `unavailabilities` feed's conflicts, and available time while there's a `holds` feed, which there's
-// none of otherwise, and a `holds` feed's available time and sessions outside protected time.
+// The feeds whose last read failed, which are changed in Configuration, which those who see it are led to, or that
+// haven't been read yet, each with what it affects: an `unavailabilities` feed's conflicts, and available time while
+// there's a `holds` feed, which there's none of otherwise, and a `holds` feed's available time and sessions outside
+// protected time.
 function FeedWarnings({ feeds }: { feeds: Feed[] }) {
   const holds = feeds.some(({ kind }) => kind === 'holds')
+  const seesConfiguration = isAtLeast(useRole(), 'staff')
   return feeds
     .filter((feed) => feed.error !== null || feed.readAt === null)
     .map((feed) => {
@@ -473,7 +477,13 @@ function FeedWarnings({ feeds }: { feeds: Feed[] }) {
           {feed.error !== null ? (
             <>
               {affected} peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier «&nbsp;{feed.name}&nbsp;» a
-              échoué&nbsp;: {feed.error}. Voir <Link to="/admin/configuration">Configuration</Link>.
+              échoué&nbsp;: {feed.error}.
+              {seesConfiguration && (
+                <>
+                  {' '}
+                  Voir <Link to="/admin/configuration">Configuration</Link>.
+                </>
+              )}
             </>
           ) : (
             `Le calendrier «\u00a0${feed.name}\u00a0» n'a pas encore été lu\u00a0: ${missing}.`

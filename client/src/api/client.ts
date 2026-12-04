@@ -13,7 +13,8 @@ import type { components, paths } from './schema'
 //
 // Calls never throw: they return the response with `ok: true` if it succeeded, or else the server's error, as the
 // endpoint's schema says (see `ErrorOf`), or an `ApiError` for failures that never reach the server, which say so (see
-// `Failure`). A request to a team endpoint that fails with 401 also tells `onSessionEnded`'s listeners.
+// `Failure`). A request to a team endpoint that fails with 401 also tells `onSessionEnded`'s listeners, and one that fails
+// with 403 `onForbidden`'s.
 
 // A schema of the API, by name, e.g. `Schema<'Feature'>`.
 export type Schema<Name extends keyof components['schemas']> = components['schemas'][Name]
@@ -81,6 +82,16 @@ export function onSessionEnded(listener: () => void): () => void {
   return () => sessionEndedListeners.delete(listener)
 }
 
+const forbiddenListeners = new Set<() => void>()
+
+// Calls `listener` whenever a request to a team endpoint fails with 403, until the function it returns is called: the
+// team member's role isn't one the endpoint is for (see docs/design/server/README.md), e.g. since it changed. Listeners
+// are called like `onSessionEnded`'s.
+export function onForbidden(listener: () => void): () => void {
+  forbiddenListeners.add(listener)
+  return () => forbiddenListeners.delete(listener)
+}
+
 async function settle<Data>(
   request: Promise<{ data?: Data; error?: unknown; response: Response }>,
   admin: boolean,
@@ -95,6 +106,7 @@ async function settle<Data>(
   if (response.ok) return { ...data, ok: true } as Data & { ok: true }
   // Outside the `try`, so that a listener that throws isn't taken for a request that failed.
   if (admin && response.status === 401) sessionEndedListeners.forEach((listener) => listener())
+  if (admin && response.status === 403) forbiddenListeners.forEach((listener) => listener())
   // The server's error, with everything it has.
   const message = (error as Partial<ApiError> | undefined)?.error
   return typeof message === 'string'

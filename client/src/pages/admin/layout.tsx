@@ -3,19 +3,39 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { api } from '../../api/client'
 import { ConflictCountReporter, useConflictCount } from './conflict-count'
 import { conflictCount } from './describe'
-import { LoggedInProvider } from './logged-in'
+import { LoggedInProvider, useCurrentUser } from './logged-in'
 import type { LoggedInUser } from './logged-in'
+import { isAtLeast, reservedFor } from './roles'
+import type { Role } from './roles'
 import { RequireSession } from './session'
 
 // Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page,
-// which knows who the logged-in team member is.
+// which knows who the logged-in team member is, and shows them the sections their role is for.
 export function AdminLayout() {
   return <RequireSession>{(user, loggedOut) => <AdminMenu user={user} loggedOut={loggedOut} />}</RequireSession>
 }
 
-function AdminMenu({ user, loggedOut }: { user: LoggedInUser; loggedOut: () => void }) {
+// The sections after the first, in the menu's order, with the role each one is for, if it isn't for every role, and
+// those above it: the menu only lists a team member's, and the others' pages, those under their path, say that they're
+// reserved in their place, without being shown, so that they don't send requests the server would refuse.
+const SECTIONS: readonly { path: string; label: string; role?: Exclude<Role, 'resident'> }[] = [
+  { path: '/admin/candidatures', label: 'candidatures' },
+  { path: '/admin/sessions', label: 'sessions' },
+  { path: '/admin/artistes', label: 'artistes' },
+  { path: '/admin/rotation', label: 'rotation radio', role: 'staff' },
+  { path: '/admin/direct', label: 'en direct', role: 'staff' },
+  { path: '/admin/integrations', label: 'intégrations' },
+  { path: '/admin/equipe', label: 'équipe', role: 'admin' },
+  { path: '/admin/configuration', label: 'configuration', role: 'staff' },
+]
+
+function AdminMenu({ user: loggedIn, loggedOut }: { user: LoggedInUser; loggedOut: () => void }) {
   const [logoutError, setLogoutError] = useState<string>()
-  const [conflicts, reportConflicts] = useConflictCount(useLocation().pathname)
+  const { pathname } = useLocation()
+  const [conflicts, reportConflicts] = useConflictCount(pathname)
+  const user = useCurrentUser(loggedIn, pathname)
+  const section = SECTIONS.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
+  const reservedTo = section?.role && !isAtLeast(user.role, section.role) ? section.role : null
 
   // Still logged in if the server couldn't be asked to clear the session's cookie. Once it was, logged out without saying
   // that the session ended, even if a request failed with 401 in the meantime, e.g. one that a section sent.
@@ -37,14 +57,11 @@ function AdminMenu({ user, loggedOut }: { user: LoggedInUser; loggedOut: () => v
             calendrier
             {conflicts ? <span className="admin-badge">{conflicts}</span> : null}
           </NavLink>
-          <NavLink to="/admin/candidatures">candidatures</NavLink>
-          <NavLink to="/admin/sessions">sessions</NavLink>
-          <NavLink to="/admin/artistes">artistes</NavLink>
-          <NavLink to="/admin/rotation">rotation radio</NavLink>
-          <NavLink to="/admin/direct">en direct</NavLink>
-          <NavLink to="/admin/integrations">intégrations</NavLink>
-          <NavLink to="/admin/equipe">équipe</NavLink>
-          <NavLink to="/admin/configuration">configuration</NavLink>
+          {SECTIONS.filter(({ role }) => !role || isAtLeast(user.role, role)).map(({ path, label }) => (
+            <NavLink key={path} to={path}>
+              {label}
+            </NavLink>
+          ))}
         </div>
         <div className="admin-session">
           <span>{user.email}</span>
@@ -62,7 +79,14 @@ function AdminMenu({ user, loggedOut }: { user: LoggedInUser; loggedOut: () => v
       <div>
         <LoggedInProvider value={user}>
           <ConflictCountReporter value={reportConflicts}>
-            <Outlet />
+            {reservedTo ? (
+              <>
+                <h1>{section!.label[0].toUpperCase() + section!.label.slice(1)}</h1>
+                <p className="admin-placeholder">{reservedFor(reservedTo)}</p>
+              </>
+            ) : (
+              <Outlet />
+            )}
           </ConflictCountReporter>
         </LoggedInProvider>
       </div>

@@ -1,15 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import { api } from '../../api/client'
-import { UNAUTHORIZED, held, mockFetch, requestsTo } from '../../test-utils'
+import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
 const LOGGED_OUT = { '/api/admin/me': UNAUTHORIZED }
 const SESSION_ENDED = 'La session a pris fin. Connectez-vous à nouveau pour continuer.'
 
@@ -63,7 +63,7 @@ describe('Admin pages', () => {
   })
 
   it('shows the login form in place of the page while logged out, then the page once logged in', async () => {
-    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/invite': { ok: true } })
+    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, '/api/admin/invite': { ok: true } })
     renderAt('/admin/equipe')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument())
@@ -123,7 +123,7 @@ describe('Admin pages', () => {
       '/api/admin/applications': { ok: true, applications: [] },
       '/api/admin/artists': { ok: true, artists: [] },
       '/api/admin/collectives': { ok: true, collectives: [] },
-      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' },
+      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' },
     })
     logIn()
 
@@ -188,6 +188,92 @@ describe('Admin pages', () => {
     )
     expect(screen.queryByRole('heading', { name: 'Connexion' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
+  })
+})
+
+describe('What each role sees', () => {
+  const TEAM = '/api/admin/team-members'
+  const TEAM_LISTED = { [TEAM]: { ok: true, total: 0, teamMembers: [] } }
+  const menuLinks = () => within(adminMenu()).getAllByRole('link').map((link) => link.textContent)
+  // Every request `fetch` was asked to make, by its URL.
+  const requested = () => vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url.slice(location.origin.length) : String(input)))
+
+  it("doesn't list in the menu the sections a role isn't for", async () => {
+    mockFetch({ '/api/admin/me': loggedInAs('resident') })
+    const resident = renderAt('/admin/integrations')
+    await waitFor(() => expect(adminMenu()).toBeInTheDocument())
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations'])
+    resident.unmount()
+
+    mockFetch({ '/api/admin/me': loggedInAs('staff') })
+    renderAt('/admin/integrations')
+    await waitFor(() => expect(adminMenu()).toBeInTheDocument())
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations', 'configuration'])
+  })
+
+  it.each([
+    ['/admin/rotation', 'Rotation radio', 'resident', 'Cette page est réservée au staff et aux admins.'],
+    ['/admin/direct', 'En direct', 'resident', 'Cette page est réservée au staff et aux admins.'],
+    ['/admin/configuration', 'Configuration', 'resident', 'Cette page est réservée au staff et aux admins.'],
+    ['/admin/equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
+    ['/admin/equipe/', 'Équipe', 'staff', 'Cette page est réservée aux admins.'],
+  ] as const)('says that %s is reserved, without showing it, to a %s', async (path, title, role, reserved) => {
+    mockFetch({ '/api/admin/me': loggedInAs(role) })
+    renderAt(path)
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument())
+    expect(screen.getByText(reserved)).toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent(path)
+    // Nothing but the session, the badge, the configuration and the player.
+    expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
+  })
+
+  it('reads the role again when another page opens, and follows it', async () => {
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, '/api/admin/connections': { ok: true, connections: [] } })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+
+    mockFetch({ '/api/admin/me': loggedInAs('resident'), '/api/admin/connections': { ok: true, connections: [] } })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await waitFor(() => expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations']))
+    expect(within(adminMenu()).getByText('resident@example.com')).toBeInTheDocument()
+  })
+
+  it('reads the role again as soon as the server refuses a request for it, and stops showing what it is no longer for', async () => {
+    const team = held()
+    mockFetch({ ...LOGGED_IN, [TEAM]: team.body })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    // Meanwhile, another admin made them staff.
+    mockFetch({ '/api/admin/me': loggedInAs('staff') })
+    await team.answer(FORBIDDEN)
+    await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+    expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
+  })
+
+  it("reads the role again when the tab is shown, without showing the page anew while it's the same", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      mockFetch({ ...LOGGED_IN, ...TEAM_LISTED })
+      renderAt('/admin/equipe')
+      await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+      await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+      vi.setSystemTime(Date.now() + 61 * 1000)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2))
+      await act(async () => {})
+      expect(requestsTo('GET', TEAM)).toHaveLength(1)
+
+      mockFetch({ '/api/admin/me': loggedInAs('staff'), ...TEAM_LISTED })
+      vi.setSystemTime(Date.now() + 61 * 1000)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

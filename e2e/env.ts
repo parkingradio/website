@@ -13,3 +13,8 @@ export const admin = {
 
 // Another team member run.sh creates, whom the seed assigns some of its sessions to.
 export const colleague = required('COLLEAGUE_EMAIL')
+
+// A staff member and a resident, whom run.sh creates with the team member's password, and global-setup.ts gives their
+// roles.
+export const staff = { email: required('STAFF_EMAIL'), password: admin.password }
+export const resident = { email: required('RESIDENT_EMAIL'), password: admin.password }

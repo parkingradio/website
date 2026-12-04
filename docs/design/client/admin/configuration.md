@@ -1,6 +1,7 @@
 # Configuration
 
-At `/admin/configuration`: the settings that change what the site does. From top to bottom, it shows:
+At `/admin/configuration`: the settings that change what the site does. It's for staff and admins (see
+[Admin](layout.md)). From top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.

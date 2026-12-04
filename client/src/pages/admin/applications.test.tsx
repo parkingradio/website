@@ -12,7 +12,7 @@ import { clearUnreadable, expectUsable, held, jsonBody, mockFetch, named, reques
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
 
 function artist(id: string, name: string): Artist {
   return {
