@@ -174,6 +174,7 @@ sql "insert into sessions (id, created_by, start_at, duration_minutes, type, nam
 request --header "Cookie: ${cookie}" "${CALENDAR}?from=2031-03-10&to=2031-03-10"
 expect_status 200
 expect_body_contains "\"kind\":\"holds\""
+expect_body_lacks "$SECRET"
 expect_body_contains "\"unprotectedSessions\":[{\"id\":\"${UPCOMING}\",\"title\":\"Bientôt\",\"start\":"
 # Without an assignee, it needs one too, whatever the feeds.
 [ "$(printf '%s' "$BODY" | grep -o "{\"id\":\"${UPCOMING}\",\"title\":\"Bientôt\"" | wc -l | tr -d ' ')" = 2 ] \
@@ -209,12 +210,13 @@ sql "insert into sessions (id, created_by, start_at, duration_minutes, type, nam
      values ('${GUESTS}', '${ADMIN_EMAIL}', ('${day} 20:00'::timestamp at time zone 'America/Toronto'), 120, 'other', 'Invités', 'planned')"
 # stay <end> -- the link of a stand-in feed with a stay on the session's day, from 19:00 to <end>.
 stay() {
-    printf 'https://calendar.stand-in.invalid/stays.ics?event=%sT19:00/%sT%s/Séjour' "$day" "$day" "$1"
+    printf 'https://calendar.stand-in.invalid/%s-stays.ics?event=%sT19:00/%sT%s/Séjour' "$SECRET" "$day" "$day" "$1"
 }
 json POST "$URL" "{\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"link\":\"$(stay 23:00)\"}"
 expect_status 200
 feed="$(body_id)"
 expect_body_contains '"error":null'
+expect_body_lacks "$SECRET"
 # conflict_id -- the id of the first conflict in the body of the last request.
 conflict_id() {
     printf '%s' "$BODY" | grep -o '"conflicts":\[{"id":"[0-9a-f]*"' | cut -d'"' -f6
@@ -225,6 +227,7 @@ expect_body_contains '"total":1,"conflicts":[{"id":"'
 expect_body_contains "\"session\":{\"id\":\"${GUESTS}\",\"title\":\"Invités\""
 expect_body_contains "\"unavailability\":{\"feedId\":\"${feed}\""
 expect_body_contains '"approval":null}]}'
+expect_body_lacks "$SECRET"
 conflict="$(conflict_id)"
 json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"  Artiste invité au studio "}'
 expect_status 200
@@ -247,6 +250,7 @@ expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 json GET "${CALENDAR}?from=${day}&to=${day}"
 expect_status 200
 expect_body_contains '"title":"Séjour"'
+expect_body_lacks "$SECRET"
 expect_body_lacks 'approval'
 echo "  once the stay changes, its conflict is another one, which needs settling, and is un-approved"
 json PATCH "${URL}/${feed}" "{\"link\":\"$(stay 23:30)\"}"

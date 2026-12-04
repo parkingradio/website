@@ -471,7 +471,7 @@ export const featureFlags = pgTable('feature_flags', {
 })
 
 // The calendars that the studio's unavailabilities and holds are read from (see calendar/feeds.ts). A feed's link is a
-// secret, which only the admin pages show. Two feeds can't have the same link, as the server keeps it (see
+// secret, which nothing gives back once it's added. Two feeds can't have the same link, as the server keeps it (see
 // calendar/fields.ts). What's read from them is only kept in memory.
 export const calendarFeeds = pgTable(
   'calendar_feeds',

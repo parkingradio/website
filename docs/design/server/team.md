@@ -14,9 +14,9 @@ Every team member is an admin, staff or a resident:
   of YouTube and of the chat's Discord bot, the calendar feeds, the feature flags, and who applications are emailed to.
 - **Staff** do everything but manage the team and the configuration, e.g. delete artists, collectives and applications,
   remove artists' and collectives' photos, change the radio's rotation, and see the YouTube channel's lives. They see
-  the team, but not the configuration's own endpoints, except the SoundCloud app's, which the radio's rotation needs,
-  though they still see what the calendar, the YouTube channel's lives and the site give of it, e.g. the calendar
-  feeds and when each was last read, or whether the YouTube credentials are entered.
+  the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though the calendar and
+  the YouTube channel's lives still show some of it, e.g. the feeds and when each was last read, or whether the YouTube
+  credentials are entered.
 - **Residents** schedule and run sessions, and go through applications. They have the calendar, approving and
   un-approving its conflicts included, applications, their decisions and notes included, artists and collectives, and
   sessions and sets, which they add, change and delete, whose status they change, and which they announce, un-announce

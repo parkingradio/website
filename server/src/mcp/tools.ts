@@ -192,31 +192,24 @@ function descriptionOf(route: ToolRoute, name: string): string {
   // The tools that change some of an item's fields (see "Changes" in docs/design/server/README.md).
   if (route.method === 'PATCH') sentences.push("What it isn't given stays as it is, and a list or an object it's given replaces the whole one.")
   if (route.schema.multipart) sentences.push(`Tools can't send a ${multipartParts(route.schema.multipart).file}.`)
-  const hidden = hiddenBy(route)
-  if (mayGive(route)) sentences.push(...hidden.map(({ said }) => said))
-  if (hidden.includes(CONTACT_DETAILS) && route.method === 'PATCH') sentences.push('Given as null or "", the email or phone is removed.')
+  if (givesContactDetails(route)) {
+    // Not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`.
+    if ((route.schema.response as Record<number, z.ZodType> | undefined)?.[200] !== Ok) sentences.push('Emails and phone numbers are never shown.')
+    if (route.method === 'PATCH') sentences.push('Given as null or "", the email or phone is removed.')
+  }
   return sentences.join(' ')
 }
 
-// What tools never give, whether they succeed or fail, wherever it is in what the routes under `path` answer, since what a
-// tool gives is sent to the model's provider (see "Results" in docs/design/server/mcp.md), and what their descriptions say
-// about it.
-type Hidden = { path: RegExp; fields: string[]; said: string }
-// The emails and phone numbers of artists and collectives.
-const CONTACT_DETAILS: Hidden = { path: /^\/api\/admin\/(artists|collectives)(\/|$)/, fields: ['email', 'phone'], said: 'Emails and phone numbers are never shown.' }
-export const HIDDEN = [CONTACT_DETAILS]
+// The fields that tools never give, whether they succeed or fail, wherever they are in what their routes answer, since
+// what a tool gives is sent to the model's provider (see "Results" in docs/design/server/mcp.md): the emails and phone
+// numbers of artists and collectives, which their descriptions say.
+export const CONTACT_DETAILS = ['email', 'phone']
 
-const hiddenBy = (route: Pick<ToolRoute, 'url'>) => HIDDEN.filter(({ path }) => path.test(route.url))
-
-// Whether what the tool of `route` gives when it succeeds could have hidden fields, which its description then says it
-// never gives: not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`.
-function mayGive(route: ToolRoute): boolean {
-  return (route.schema.response as Record<number, z.ZodType> | undefined)?.[200] !== Ok
-}
+const givesContactDetails = (route: Pick<ToolRoute, 'url'>) => /^\/api\/admin\/(artists|collectives)(\/|$)/.test(route.url)
 
 // The fields that the tool of `route` never gives.
 export function hiddenFields(route: Pick<ToolRoute, 'url'>): string[] {
-  return hiddenBy(route).flatMap(({ fields }) => fields)
+  return givesContactDetails(route) ? CONTACT_DETAILS : []
 }
 
 // `value`, without its `fields`, wherever they are.

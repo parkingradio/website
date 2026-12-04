@@ -255,7 +255,7 @@ function FeedForm({
         <label>
           Lien
           <input
-            className="admin-secret"
+            className={feed && 'admin-secret'}
             value={link}
             placeholder={feed && SAVED_SECRET}
             autoComplete="off"

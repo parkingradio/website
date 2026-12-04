@@ -12,7 +12,7 @@ export type StoredFeed = {
   id: string
   name: string
   kind: FeedKind
-  // A secret, which only the admin pages show (see "Feeds" in docs/design/server/calendar.md).
+  // A secret, which nothing gives back once it's added (see "Feeds" in docs/design/server/calendar.md).
   link: string
   createdBy: string
   createdAt: Date

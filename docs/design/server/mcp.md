@@ -86,8 +86,7 @@ collective's profiles, except:
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
   its link, which is a secret, and a feed that's removed can only be added again with its link.
-  `GET /api/admin/calendar/feeds`, and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are
-  tools.
+  `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
 - The endpoints of the token of the team's calendars (see [The team's calendars](team-calendars.md)), since the token is
   a secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the

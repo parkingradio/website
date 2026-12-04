@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { AREAS, loadRules, rules } from './documentation.js'
-import { HIDDEN, buildTools, collectToolRoutes, hiddenFields, usableBy } from './tools.js'
+import { CONTACT_DETAILS, buildTools, collectToolRoutes, hiddenFields, usableBy } from './tools.js'
 
 // The tools of the API's routes, against docs/design/server/mcp.md. Registering the routes only needs their
 // dependencies to handle requests, which these tests don't send.
@@ -55,7 +55,7 @@ describe('the tools of the API', () => {
     )
   })
 
-  it('are for the roles their endpoints are for, which can grant their scope: staff get every one but the configuration\'s', async () => {
+  it('are for the roles their endpoints are for, which can grant their scope: staff get every one but the configuration\'s that are for admins', async () => {
     const { tools } = await apiTools()
     const names = tools.map(({ name }) => name)
     const usable = (role: Parameters<typeof usableBy>[0]) => tools.filter((tool) => usableBy(role, tool)).map(({ name }) => name)
@@ -190,13 +190,10 @@ describe('the tools of the API', () => {
         // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
         const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !TEAM.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
-        for (const { fields } of HIDDEN) {
-          for (const field of fields.filter((field) => names.has(field))) expect(hiddenFields(route), `${where}: ${field}`).toContain(field)
-        }
+        for (const field of CONTACT_DETAILS.filter((field) => names.has(field))) expect(hiddenFields(route), `${where}: ${field}`).toContain(field)
       }
     }
     expect(hiddenFields({ url: '/api/admin/artists/:id' })).toEqual(['email', 'phone'])
-    expect(hiddenFields({ url: '/api/admin/calendar/feeds' })).toEqual([])
     expect(hiddenFields({ url: '/api/admin/sessions' })).toEqual([])
   })
 
