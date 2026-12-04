@@ -36,7 +36,7 @@ export function RequireSession({ notice, children }: { notice?: string; children
       if (cancelled) return
       setSession((session) => {
         if (session.status !== 'checking') return session
-        return result.ok ? { status: 'logged-in', user: { id: result.id, email: result.email } } : { status: 'error', message: result.error }
+        return result.ok ? { status: 'logged-in', user: { id: result.id, email: result.email, role: result.role } } : { status: 'error', message: result.error }
       })
     })
     return () => {

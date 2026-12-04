@@ -1,15 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import { api } from '../../api/client'
-import { UNAUTHORIZED, held, mockFetch, requestsTo } from '../../test-utils'
+import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 const LOGGED_OUT = { '/api/admin/me': UNAUTHORIZED }
 const SESSION_ENDED = 'La session a pris fin. Connectez-vous à nouveau pour continuer.'
 
@@ -63,7 +63,7 @@ describe('Admin pages', () => {
   })
 
   it('shows the login form in place of the page while logged out, then the page once logged in', async () => {
-    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' }, '/api/admin/invite': { ok: true } })
+    mockFetch({ ...LOGGED_OUT, '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, '/api/admin/invite': { ok: true } })
     renderAt('/admin/equipe')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument())
@@ -123,7 +123,7 @@ describe('Admin pages', () => {
       '/api/admin/applications': { ok: true, applications: [] },
       '/api/admin/artists': { ok: true, artists: [] },
       '/api/admin/collectives': { ok: true, collectives: [] },
-      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com' },
+      '/api/auth/login': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' },
     })
     logIn()
 
@@ -188,6 +188,194 @@ describe('Admin pages', () => {
     )
     expect(screen.queryByRole('heading', { name: 'Connexion' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
+  })
+})
+
+describe('What each role sees', () => {
+  const TEAM = '/api/admin/team-members'
+  const TEAM_LISTED = { [TEAM]: { ok: true, total: 0, teamMembers: [] } }
+  const NO_CONNECTIONS = { '/api/admin/connections': { ok: true, connections: [] } }
+  const menuLinks = () => within(adminMenu()).getAllByRole('link').map((link) => link.textContent)
+  // Every request `fetch` was asked to make, by its URL.
+  const requested = () => vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url.slice(location.origin.length) : String(input)))
+
+  it("doesn't list in the menu the sections a role isn't for", async () => {
+    mockFetch({ '/api/admin/me': loggedInAs('resident') })
+    const resident = renderAt('/admin/integrations')
+    await waitFor(() => expect(adminMenu()).toBeInTheDocument())
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations'])
+    resident.unmount()
+
+    mockFetch({ '/api/admin/me': loggedInAs('staff') })
+    renderAt('/admin/integrations')
+    await waitFor(() => expect(adminMenu()).toBeInTheDocument())
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
+  })
+
+  // « Page introuvable », as for an unknown address under /admin, next to the menu.
+  const expectNotFound = async () => {
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument())
+    expect(adminMenu()).toBeInTheDocument()
+    expect(document.querySelector('.admin .not-found')).toBeInTheDocument()
+  }
+
+  it.each([
+    ['/admin/rotation', 'resident'],
+    ['/admin/direct', 'resident'],
+    ['/admin/configuration', 'resident'],
+    ['/admin/configuration', 'staff'],
+    ['/admin/equipe', 'resident'],
+    ['/admin/equipe/', 'staff'],
+    // The router finds pages whatever the case of their address.
+    ['/admin/Equipe', 'resident'],
+    ['/admin/CONFIGURATION', 'staff'],
+  ] as const)("shows « Page introuvable » at %s, for the role %s, without showing the page", async (path, role) => {
+    mockFetch({ '/api/admin/me': loggedInAs(role) })
+    renderAt(path)
+
+    await expectNotFound()
+    expect(screen.getByTestId('path')).toHaveTextContent(path)
+    // Nothing but the session, the badge, the configuration and the player.
+    expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
+  })
+
+  it('shows « Page introuvable » once logged in through the form, with the role logging in gives', async () => {
+    // The session can't be read again, so the role can only be the one logging in gives.
+    mockFetch({ ...LOGGED_OUT, '/api/auth/login': loggedInAs('staff') })
+    renderAt('/admin/configuration')
+    await screen.findByRole('heading', { name: 'Connexion' })
+
+    logIn()
+    await expectNotFound()
+    expect(within(adminMenu()).getByText('staff@example.com')).toBeInTheDocument()
+    expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
+  })
+
+  it('shows « Page introuvable » at an unknown address, next to the menu, once logged in', async () => {
+    mockFetch(LOGGED_OUT)
+    const loggedOut = renderAt('/admin/foo')
+    await screen.findByRole('button', { name: 'se connecter' })
+    expect(screen.queryByRole('heading', { name: 'Page introuvable' })).not.toBeInTheDocument()
+    loggedOut.unmount()
+
+    mockFetch(LOGGED_IN)
+    renderAt('/admin/foo')
+    await expectNotFound()
+  })
+
+  it('reads the role again when another page opens, and follows it', async () => {
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...NO_CONNECTIONS })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+
+    mockFetch({ '/api/admin/me': loggedInAs('resident'), ...NO_CONNECTIONS })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await waitFor(() => expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations']))
+    expect(within(adminMenu()).getByText('resident@example.com')).toBeInTheDocument()
+  })
+
+  it('reads the role again as soon as the server refuses a request for it, and stops showing what it is no longer for', async () => {
+    const team = held()
+    mockFetch({ ...LOGGED_IN, [TEAM]: team.body })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    // Meanwhile, another admin made them staff.
+    mockFetch({ '/api/admin/me': loggedInAs('staff') })
+    await team.answer(FORBIDDEN)
+    await expectNotFound()
+    expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
+  })
+
+  it('reads the role once at a time, and once more when it was asked for meanwhile', async () => {
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...NO_CONNECTIONS })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    const me = held()
+    mockFetch({ ...TEAM_LISTED, ...NO_CONNECTIONS, '/api/admin/me': me.body })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2))
+    await act(async () => {})
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2)
+  })
+
+  it('reads the role once more when a request is refused while it was read, since the role may have changed after', async () => {
+    mockFetch({ ...LOGGED_IN, ...NO_CONNECTIONS })
+    renderAt('/admin/integrations')
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+
+    // Opening Équipe reads the role, and the team, which is refused, since another admin has just made them staff.
+    const me = held()
+    mockFetch({ '/api/admin/me': me.body, [TEAM]: FORBIDDEN })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+    mockFetch({ '/api/admin/me': loggedInAs('staff'), [TEAM]: FORBIDDEN })
+    // The role read when Équipe opened, before the change.
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await expectNotFound()
+    expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
+  })
+
+  it("doesn't read the role again when reading it is what's refused", async () => {
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    mockFetch({ '/api/admin/me': FORBIDDEN, ...NO_CONNECTIONS })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await screen.findByText('Aucune application connectée.')
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+  })
+
+  it('shows the login form when the session ends while the role is read again', async () => {
+    mockFetch({ ...LOGGED_IN, ...NO_CONNECTIONS })
+    renderAt('/admin/integrations')
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+
+    const me = held()
+    mockFetch({ '/api/admin/me': me.body, [TEAM]: FORBIDDEN })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+    mockFetch({ '/api/admin/me': UNAUTHORIZED })
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await waitFor(() => expect(screen.getByText(SESSION_ENDED)).toBeInTheDocument())
+    expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+  })
+
+  it("reads the role again when the tab is shown, without showing the page anew while it's the same", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      mockFetch({ ...LOGGED_IN, ...TEAM_LISTED })
+      renderAt('/admin/equipe')
+      await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+      await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+      vi.setSystemTime(Date.now() + 61 * 1000)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2))
+      await act(async () => {})
+      expect(requestsTo('GET', TEAM)).toHaveLength(1)
+
+      mockFetch({ '/api/admin/me': loggedInAs('staff'), ...TEAM_LISTED })
+      vi.setSystemTime(Date.now() + 61 * 1000)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await expectNotFound()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

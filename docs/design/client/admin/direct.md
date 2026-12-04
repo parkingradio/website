@@ -2,10 +2,10 @@
 
 At `/admin/direct`: whether Parking Radio's YouTube channel is live, as the server detects it, and its scheduled lives
 (see [Lives](../../server/video.md#lives)), so that the team can check that it does. The site plays the live while it
-lasts (see [The live, in Radio](../../server/radio.md#the-live)).
+lasts (see [The live, in Radio](../../server/radio.md#the-live)). It's for staff and admins (see [Admin](layout.md)).
 
 Until the YouTube credentials have been entered, a line at the top says that lives can't be detected until then, and
-links to [Configuration](configuration.md), where they're entered.
+that they're entered in [Configuration](configuration.md), linking to it for admins (see [Admin](layout.md)).
 
 While the channel is live, the page says so, and since when, « La chaîne est en direct depuis le <date et heure>. »,
 then gives the live's title on YouTube, which links to its page there (`https://www.youtube.com/watch?v=<id>`), and

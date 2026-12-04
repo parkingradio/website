@@ -29,6 +29,13 @@
   line-height: 1.5;
 }
 
+/* « Page introuvable », next to the menu, at an unknown address under /admin or a section the team member's role isn't
+   for (see app.tsx), reads like any section. */
+.admin .not-found {
+  padding: 0;
+  text-align: left;
+}
+
 /* Pills, like the navbar's links and the programmation page's buttons. Menu links are black when selected,
    and buttons when hovered. A form's submit button is always black, since it's the main thing to do on the
    page. Rows' buttons overflow into their cells' padding by as much as their vertical padding and border (see
@@ -674,11 +681,11 @@
   font-weight: 700;
 }
 
-/* A status, as a dropdown that changes it in a list's row, e.g. an application's: a pill, with its own arrow, in the
-   color and the weight of the row's text, which overflows into its cell's padding (see `.admin-table-controls`). Its
-   line height is set since, otherwise, Chrome makes it a pixel taller the first time it's hovered or focused. The
-   button that stands in for one that can't be used (see list-controls.tsx) looks the same, rather than like the pills
-   that `.admin button` makes, even when hovered, since it's greyed out. */
+/* A status, or a team member's role, as a dropdown that changes it in a list's row, e.g. an application's status: a
+   pill, with its own arrow, in the color and the weight of the row's text, which overflows into its cell's padding (see
+   `.admin-table-controls`). Its line height is set since, otherwise, Chrome makes it a pixel taller the first time it's
+   hovered or focused. The button that stands in for one that can't be used (see list-controls.tsx) looks the same,
+   rather than like the pills that `.admin button` makes, even when hovered, since it's greyed out. */
 .admin-status-select,
 .admin button.admin-status-select,
 .admin button.admin-status-select[aria-disabled='true']:hover {
@@ -788,13 +795,13 @@ select.admin-status-select {
 }
 
 .admin-photo img,
-.admin-photo span {
+.admin-photo-name {
   display: block;
   width: 100%;
   border: 1px solid #ddd;
 }
 
-.admin-photo span {
+.admin-photo-name {
   padding: 1rem 0.5rem;
   overflow-wrap: anywhere;
   color: #666;
@@ -809,6 +816,12 @@ select.admin-status-select {
   background: #fff;
   font-size: 1.1rem;
   line-height: 1.5;
+}
+
+/* Its circle stays white over the photo when it's greyed out and hovered, e.g. for residents (see the greyed-out
+   buttons above). */
+.admin .admin-photo button[aria-disabled='true']:hover {
+  background: #fff;
 }
 
 /* In place of the photo of an artist who has none, so that it shows. */

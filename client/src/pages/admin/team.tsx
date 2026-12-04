@@ -1,16 +1,19 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { ApiError, Schema } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../artist-profile'
 import { dateFormat, formatDateTime } from './describe'
-import { Labeled } from './fields'
+import { FieldError, Labeled } from './fields'
 import { Button } from './button'
 import { TeamFailure } from './profile-details'
+import { StatusSelect } from './list-controls'
+import { ROLES, ROLE_LABELS } from './roles'
+import type { Role } from './roles'
 
-// The team's section: inviting people to the team, and the team members there are, who can be invited again until they
-// accept, and revoked.
+// The team's section, for admins: inviting people to the team, with their role, and the team members there are, whose
+// role can be changed, who can be invited again until they accept, and revoked.
 
 type Status = { kind: 'idle' | 'sending' | 'success' } | { kind: 'error'; message: string }
 
@@ -20,11 +23,17 @@ function describeStatus(teamMember: Schema<'TeamMember'>): string {
   return 'invitation expirée'
 }
 
-// A team member, with what can be done about them. `onChange` reloads the list once they're invited again or revoked.
+// A team member, with what can be done about them. `onChange` reloads the list once their role is changed, or they're
+// invited again or revoked.
 function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMember'>; onChange: () => void }) {
   // Success is only said of inviting them again, since they're no longer listed once they're revoked.
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const pending = teamMember.status !== 'active'
+  // The role they were given here, until the list is loaded again, which gives them anew, as they are then: the list's
+  // own role is shown from then on, even when another team member changed it meanwhile.
+  const [changed, setChanged] = useState<{ role: Role; in: Schema<'TeamMember'> } | null>(null)
+  // Their role as the row shows it, which inviting them again gives them too.
+  const role = changed?.in === teamMember ? changed.role : teamMember.role
 
   const act = async (send: () => Promise<{ ok: true } | ApiError>, failed: string, succeeded: 'idle' | 'success') => {
     setStatus({ kind: 'sending' })
@@ -35,9 +44,26 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     onChange()
   }
 
+  // Changing an active team member's role to resident ends their connections, e.g. Claude's, since residents can't grant
+  // the scope they have (see docs/design/server/oauth.md): it's confirmed first. Invited team members have none yet.
+  const changeRole = async (picked: Role) => {
+    if (picked === 'resident' && teamMember.status === 'active') {
+      if (!window.confirm(`${teamMember.email} deviendra résident\u00a0: ses applications connectées, comme Claude, seront déconnectées.`)) return
+    }
+    await act(
+      async () => {
+        const result = await api.PUT('/api/admin/team-members/{id}/role', { params: { path: { id: teamMember.id } }, body: { role: picked } })
+        if (result.ok) setChanged({ role: picked, in: teamMember })
+        return result
+      },
+      "Le rôle n'a pas pu être changé",
+      'idle',
+    )
+  }
+
   const reinvite = () =>
     act(
-      () => api.POST('/api/admin/invite', { body: { email: teamMember.email, role: teamMember.role } }),
+      () => api.POST('/api/admin/invite', { body: { email: teamMember.email, role } }),
       "L'invitation n'a pas pu être renvoyée",
       'success',
     )
@@ -57,6 +83,21 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
       <td>
         {teamMember.email}
         {teamMember.you && ' (vous)'}
+      </td>
+      <td>
+        {/* Admins can't change their own role. */}
+        {teamMember.you ? (
+          ROLE_LABELS[teamMember.role]
+        ) : (
+          <StatusSelect
+            label={`Rôle : ${teamMember.email}`}
+            statuses={ROLES}
+            labels={ROLE_LABELS}
+            status={role}
+            disabled={status.kind === 'sending'}
+            onChange={changeRole}
+          />
+        )}
       </td>
       <td>{describeStatus(teamMember)}</td>
       <td>
@@ -94,6 +135,7 @@ function TeamList({ version, onChange }: { version: number; onChange: () => void
       <thead>
         <tr>
           <th>Courriel</th>
+          <th>Rôle</th>
           <th>Statut</th>
           <th>Ajouté</th>
           <th />
@@ -110,29 +152,40 @@ function TeamList({ version, onChange }: { version: number; onChange: () => void
 
 export function Team() {
   const [email, setEmail] = useState('')
+  // None at first, so that it's always chosen, rather than making someone an admin by mistake.
+  const [role, setRole] = useState<Role | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   // Changed to reload the list, e.g. once someone is invited.
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((version) => version + 1)
 
-  // What's wrong with the address, once the form was sent with it.
+  // What's wrong with the address, once the form was sent with it, and that the role is missing.
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [roleError, setRoleError] = useState<string | null>(null)
+  const emailInput = useRef<HTMLInputElement>(null)
+  const roleInput = useRef<HTMLInputElement>(null)
+  const roleName = useId()
 
   const invite = async (event: FormEvent) => {
     event.preventDefault()
     // Checked as the server does (see server/src/team/routes.ts), blank included.
     const address = email.trim()
-    if (!isEmailAddress(address)) {
-      setEmailError('Adresse e-mail invalide.')
+    const wrongEmail = isEmailAddress(address) ? null : 'Adresse e-mail invalide.'
+    const noRole = role ? null : 'Choisissez un rôle.'
+    if (wrongEmail || !role) {
+      setEmailError(wrongEmail)
+      setRoleError(noRole)
       setStatus({ kind: 'idle' })
+      const firstWrong = wrongEmail ? emailInput : roleInput
+      firstWrong.current?.focus()
       return
     }
     setStatus({ kind: 'sending' })
-    // As an admin, the only role the page invites with for now (see docs/design/client/admin/equipe.md).
-    const result = await api.POST('/api/admin/invite', { body: { email: address, role: 'admin' } })
+    const result = await api.POST('/api/admin/invite', { body: { email: address, role } })
     if (result.ok) {
       setStatus({ kind: 'success' })
       setEmail('')
+      setRole(null)
       reload()
     } else {
       setStatus({ kind: 'error', message: result.error })
@@ -147,6 +200,7 @@ export function Team() {
       <form className="admin-form" onSubmit={invite} noValidate>
         <Labeled label="Courriel" error={emailError}>
           <input
+            ref={emailInput}
             type="email"
             value={email}
             maxLength={EMAIL_MAX_LENGTH}
@@ -157,6 +211,28 @@ export function Team() {
             }}
           />
         </Labeled>
+        <fieldset className="admin-fields">
+          <legend>Rôle</legend>
+          <div className="admin-choices">
+            {ROLES.map((value, i) => (
+              <label key={value}>
+                <input
+                  ref={i === 0 ? roleInput : undefined}
+                  type="radio"
+                  name={roleName}
+                  checked={role === value}
+                  aria-invalid={roleError ? true : undefined}
+                  onChange={() => {
+                    setRole(value)
+                    setRoleError(null)
+                  }}
+                />
+                {ROLE_LABELS[value]}
+              </label>
+            ))}
+          </div>
+          <FieldError message={roleError} />
+        </fieldset>
         <Button type="submit" busy={status.kind === 'sending'}>
           envoyer l'invitation
         </Button>

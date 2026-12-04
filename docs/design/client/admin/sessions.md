@@ -259,10 +259,10 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   in the empty field, and, while the field doesn't hold it, "reprendre le texte par défaut" fills the field with it, so
   that a few words of it can be changed, which makes it the session's own.
 - "Flyer": the session's flyer, like an artist's photo (see [An artist's page](artistes.md#an-artists-page)): an ×
-  removes it once the session is saved, and a flyer that's chosen replaces it. It's checked as soon as it's chosen, as
-  the server checks it (see [Flyers](../../server/sessions.md#flyers)). A session's page saves it after the session's
-  fields, like an artist's photo, saying « La session a été enregistrée, mais pas le flyer : … » when only the flyer
-  can't be saved.
+  removes it once the session is saved, and a flyer that's chosen replaces it, either of them whatever the role. It's
+  checked as soon as it's chosen, as the server checks it (see [Flyers](../../server/sessions.md#flyers)). A session's
+  page saves it after the session's fields, like an artist's photo, saying « La session a été enregistrée, mais pas le
+  flyer : … » when only the flyer can't be saved.
 - "Événement RA": picked from every one of Parking Radio's events, past ones included, read from RA (see
   [RA events](../../server/ra-events.md)), or "Aucun événement RA", which leaves it out. Each event is shown by its
   title and the day it starts on in Québec, e.g. "GUEST MIXES, sam. 14 nov. 2026", with its number on RA, e.g.

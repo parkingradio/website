@@ -33,7 +33,7 @@ export function Login({ onLogin, notice }: { onLogin: (user: LoggedInUser) => vo
     setStatus({ kind: 'sending' })
     const result = await api.POST('/api/auth/login', { body: { email, password, turnstileToken } })
     if (result.ok) {
-      onLogin({ id: result.id, email: result.email })
+      onLogin({ id: result.id, email: result.email, role: result.role })
       return
     }
     // The server may have checked the token.

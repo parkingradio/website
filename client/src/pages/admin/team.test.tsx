@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../api/client'
-import { jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { held, jsonBody, mockFetch, requestsTo } from '../../test-utils'
 import { Team } from './team'
 import { dateFormat } from './describe'
 
@@ -25,10 +25,14 @@ const ADMINS = [
 ]
 const LOADED = { '/api/admin/team-members': { ok: true, teamMembers: ADMINS } }
 
-function invite(email: string) {
+// Sends the invite form with this email, and this role, picked first, unless there's none.
+function invite(email: string, role?: 'résident' | 'staff' | 'admin') {
   fireEvent.change(screen.getByLabelText('Courriel'), { target: { value: email } })
+  if (role) fireEvent.click(screen.getByRole('radio', { name: role }))
   fireEvent.click(screen.getByRole('button', { name: "envoyer l'invitation" }))
 }
+
+const roleOf = async (email: string) => (await row(email)).getByRole('combobox', { name: `Rôle : ${email}` })
 
 // The row of the team member with this email, once the list is loaded: the one that starts with it, since others can
 // have it too, as who added them.
@@ -37,16 +41,18 @@ async function row(email: string) {
 }
 
 describe('Équipe', () => {
-  it('shows a confirmation after inviting a new team member, as an admin, and reloads the list', async () => {
+  it('shows a confirmation after inviting a new team member, with the role picked, and reloads the list', async () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
     await row('me@example.com')
 
-    invite('new-admin@example.com')
+    invite('new-staff@example.com', 'staff')
 
     await waitFor(() => expect(screen.getByText('Invitation envoyée.')).toBeInTheDocument())
-    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new-admin@example.com', role: 'admin' }])
+    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new-staff@example.com', role: 'staff' }])
     expect(screen.getByLabelText('Courriel')).toHaveValue('')
+    // The next invite's role is chosen again.
+    expect(screen.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
 
@@ -54,11 +60,11 @@ describe('Équipe', () => {
     mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
     render(<Team />)
     await row('me@example.com')
-    invite('new-admin@example.com')
+    invite('new-admin@example.com', 'admin')
     await screen.findByText('Invitation envoyée.')
 
     for (const address of ['foo', 'Admin <admin@example.com>', '']) {
-      invite(address)
+      invite(address, 'admin')
       expect(screen.getByText('Adresse e-mail invalide.')).toBeInTheDocument()
       expect(screen.getByLabelText('Courriel')).toHaveAttribute('aria-invalid', 'true')
       // What an earlier invite said no longer stays.
@@ -71,6 +77,33 @@ describe('Équipe', () => {
     expect(screen.getByLabelText('Courriel')).not.toHaveAttribute('aria-invalid')
   })
 
+  it('has no role picked at first, and only sends the invite once one is', async () => {
+    mockFetch({ ...LOADED, 'POST /api/admin/invite': { ok: true } })
+    render(<Team />)
+    await row('me@example.com')
+
+    const roles = within(screen.getByRole('group', { name: 'Rôle' })).getAllByRole('radio')
+    expect(roles.map((radio) => radio.closest('label')!.textContent)).toEqual(['résident', 'staff', 'admin'])
+    roles.forEach((radio) => expect(radio).not.toBeChecked())
+
+    invite('new@example.com')
+    expect(screen.getByText('Choisissez un rôle.')).toBeInTheDocument()
+    expect(roles[0]).toHaveFocus()
+    expect(requestsTo('POST', '/api/admin/invite')).toHaveLength(0)
+
+    // Both errors, with the focus on the first field to fix.
+    invite('foo')
+    expect(screen.getByText('Adresse e-mail invalide.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez un rôle.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Courriel')).toHaveFocus()
+
+    fireEvent.click(roles[0])
+    expect(screen.queryByText('Choisissez un rôle.')).not.toBeInTheDocument()
+    invite('new@example.com')
+    await screen.findByText('Invitation envoyée.')
+    expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'new@example.com', role: 'resident' }])
+  })
+
   it('shows the error after a failed invite', async () => {
     mockFetch({
       ...LOADED,
@@ -78,7 +111,7 @@ describe('Équipe', () => {
     })
     render(<Team />)
 
-    invite('already-admin@example.com')
+    invite('already-admin@example.com', 'admin')
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -109,6 +142,92 @@ describe('Équipe', () => {
     // In Québec time.
     expect((await row('invited@example.com')).getByText('invitation envoyée, expire le 15 octobre 2026 à 8 h')).toBeInTheDocument()
     expect((await row('expired@example.com')).getByText('invitation expirée')).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Courriel', 'Rôle', 'Statut', 'Ajouté', ''])
+  })
+
+  it('shows each team member’s role, which admins change for anyone but themselves', async () => {
+    mockFetch({ ...LOADED })
+    render(<Team />)
+
+    const me = await row('me@example.com')
+    expect(me.getByText('admin')).toBeInTheDocument()
+    expect(me.queryByRole('combobox')).not.toBeInTheDocument()
+    const other = await roleOf('other@example.com')
+    expect(other).toHaveValue('admin')
+    expect(within(other).getAllByRole('option').map((option) => option.textContent)).toEqual(['résident', 'staff', 'admin'])
+    expect(await roleOf('expired@example.com')).toHaveValue('staff')
+  })
+
+  it('changes a role as soon as it is picked, and reloads the list', async () => {
+    mockFetch({ ...LOADED, 'PUT /api/admin/team-members/other/role': { ok: true, teamMember: { ...ADMINS[1], role: 'staff' } } })
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    render(<Team />)
+
+    const select = await roleOf('other@example.com')
+    fireEvent.change(select, { target: { value: 'staff' } })
+    // While it's saved, the role picked shows.
+    expect(select).toHaveValue('staff')
+    expect(select).toBeDisabled()
+
+    await waitFor(() => expect(requestsTo('PUT', '/api/admin/team-members/other/role').map(jsonBody)).toEqual([{ role: 'staff' }]))
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('shows the role the list has once it is loaded again, even when another admin changed it back meanwhile', async () => {
+    const listing = (role: Admin['role']) => ({ '/api/admin/team-members': { ok: true, teamMembers: ADMINS.map((each) => (each.id === 'other' ? { ...each, role } : each)) } })
+    mockFetch(listing('staff'))
+    render(<Team />)
+    const select = await roleOf('other@example.com')
+    expect(select).toHaveValue('staff')
+
+    mockFetch({ ...listing('admin'), 'PUT /api/admin/team-members/other/role': { ok: true, teamMember: { ...ADMINS[1], role: 'admin' } } })
+    fireEvent.change(select, { target: { value: 'admin' } })
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toBeEnabled())
+    expect(select).toHaveValue('admin')
+
+    // Another admin makes them staff again, which the list has once it's loaded again, e.g. after an invite.
+    mockFetch({ ...listing('staff'), 'POST /api/admin/invite': { ok: true } })
+    invite('new@example.com', 'résident')
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toHaveValue('staff'))
+  })
+
+  it('confirms making an active team member a resident, which disconnects their apps, but not an invited one', async () => {
+    mockFetch({
+      ...LOADED,
+      'PUT /api/admin/team-members/other/role': { ok: true, teamMember: { ...ADMINS[1], role: 'resident' } },
+      'PUT /api/admin/team-members/invited/role': { ok: true, teamMember: { ...ADMINS[2], role: 'resident' } },
+    })
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('confirm', confirm)
+    render(<Team />)
+
+    const other = await roleOf('other@example.com')
+    fireEvent.change(other, { target: { value: 'resident' } })
+    expect(confirm).toHaveBeenLastCalledWith('other@example.com deviendra résident\u00a0: ses applications connectées, comme Claude, seront déconnectées.')
+    await waitFor(() => expect(other).toHaveValue('admin'))
+    expect(requestsTo('PUT', '/api/admin/team-members/other/role')).toHaveLength(0)
+
+    fireEvent.change(other, { target: { value: 'resident' } })
+    await waitFor(() => expect(requestsTo('PUT', '/api/admin/team-members/other/role').map(jsonBody)).toEqual([{ role: 'resident' }]))
+
+    fireEvent.change(await roleOf('invited@example.com'), { target: { value: 'resident' } })
+    await waitFor(() => expect(requestsTo('PUT', '/api/admin/team-members/invited/role').map(jsonBody)).toEqual([{ role: 'resident' }]))
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('says why a role could not be changed, and shows the role they have', async () => {
+    mockFetch({ ...LOADED, 'PUT /api/admin/team-members/other/role': { ok: false, error: 'No such team member' } })
+    render(<Team />)
+
+    const select = await roleOf('other@example.com')
+    fireEvent.change(select, { target: { value: 'staff' } })
+
+    await waitFor(() => expect(within(select.closest('tr')!).getByRole('alert')).toHaveTextContent("Le rôle n'a pas pu être changé : No such team member"))
+    expect(select).toHaveValue('admin')
   })
 
   it('lets team members revoke anyone but themselves, and invite again those who have not accepted', async () => {
@@ -181,6 +300,28 @@ describe('Équipe', () => {
     await waitFor(() => expect(expired.getByText('Invitation renvoyée.')).toBeInTheDocument())
     expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'expired@example.com', role: 'staff' }])
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
+  })
+
+  it('invites again with the role just picked, before the list is loaded again', async () => {
+    mockFetch(LOADED)
+    render(<Team />)
+    const invited = await row('invited@example.com')
+    const select = await roleOf('invited@example.com')
+
+    const list = held()
+    mockFetch({
+      '/api/admin/team-members': list.body,
+      'PUT /api/admin/team-members/invited/role': { ok: true, teamMember: { ...ADMINS[2], role: 'resident' } },
+      'POST /api/admin/invite': { ok: true },
+    })
+    fireEvent.change(select, { target: { value: 'resident' } })
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toBeEnabled())
+    expect(select).toHaveValue('resident')
+
+    fireEvent.click(invited.getByRole('button', { name: 'renvoyer' }))
+    await waitFor(() => expect(requestsTo('POST', '/api/admin/invite').map(jsonBody)).toEqual([{ email: 'invited@example.com', role: 'resident' }]))
+    await list.answer(LOADED['/api/admin/team-members'])
   })
 
   it("says so when the team members can't be loaded", async () => {

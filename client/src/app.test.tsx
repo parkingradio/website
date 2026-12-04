@@ -67,7 +67,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Choisir un mot de passe' })).toBeInTheDocument()
   })
 
-  it.each(['/foo', '/admin/foo', '/autoriser/termine/x'])('renders a not found page, with the navbar, at %s', (path) => {
+  it.each(['/foo', '/autoriser/termine/x'])('renders a not found page, with the navbar, at %s', (path) => {
     render(
       <MemoryRouter initialEntries={[path]}>
         <App />

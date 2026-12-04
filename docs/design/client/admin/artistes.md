@@ -25,8 +25,9 @@ so that the team notices), their links rebuilt from the profile names, the colle
 if any, linking to them, their bio, cut when it's long (see [Long bios and descriptions](#long-bios-and-descriptions)),
 who added them (or that they came through the "Appliquer" form, alone or with a collective) and who last changed them. A
 button changes the artist in a form in its place. The form shows the artist's photo with an × that removes it once the
-artist is saved, and a photo that's chosen replaces it, shown in its place with an × that takes it back. Saving it sends
-the profile first, then, only when the photo was changed, the new photo, or its removal (see
+artist is saved, which residents can't use (see [Controls that can't be used](layout.md#controls-that-cant-be-used)),
+and a photo that's chosen replaces it, whatever the role, shown in its place with an × that takes it back. Saving
+it sends the profile first, then, only when the photo was changed, the new photo, or its removal (see
 [Photos](../../server/artists.md#photos)), so that a profile that's refused leaves the photo as it was. When only the
 photo can't be saved, the form stays open and says so, « Le profil a été enregistré, mais pas la photo : … »: sending it
 again sends both again, and cancelling it shows the profile as it was saved. Under it, their applications are listed
@@ -39,6 +40,7 @@ they played, whatever their status, but not the other sets of the same sessions,
 added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted either. At
 the bottom, the artist can be deleted for good, with their photo, if they have one, and applications, after confirming.
 They're then taken out of their collectives and their sets, which stay, which the page says of those they have.
+Residents can't use « supprimer l'artiste » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## A collective's page
 
@@ -59,9 +61,10 @@ deleted for good, with its photo, if it has one, and applications, after confirm
 own applications. A collective that has takeovers can't be deleted (see [Types and
 names](../../server/sessions.md#types-and-names)): while it has some, « supprimer le collectif » can't be used, saying
 « Un collectif avec des takeovers ne peut pas être supprimé. » (see [Controls that can't be
-used](layout.md#controls-that-cant-be-used)). When its sessions can't be loaded, it can be used, and the server's
-refusal shows if it has some, naming the takeover in the way and linking to it, like the errors of
-[Sessions](sessions.md#errors).
+used](layout.md#controls-that-cant-be-used)). Residents can't use it either, whether it has takeovers or not: its
+tooltip then says so. Nor can they use the × of its photo in its form. When its sessions can't be loaded, it can be
+used, and the server's refusal shows if it has some, naming the takeover in the way and linking to it, like the errors
+of [Sessions](sessions.md#errors).
 
 ## Long bios and descriptions
 

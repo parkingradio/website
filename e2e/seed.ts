@@ -203,6 +203,23 @@ async function logIn(url: string, { email, password }: Credentials): Promise<Ser
   }
 }
 
+type Role = components['schemas']['TeamRole']
+
+// Gives the team member with this email their role, as the team member logged in to `server`.
+async function giveRole(server: Server, email: string, role: Role) {
+  const { teamMembers } = await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')
+  const teamMember = teamMembers.find((each) => each.email.toLowerCase() === email.toLowerCase())
+  if (!teamMember) throw new Error(`Couldn't give ${email} the ${role} role: they aren't on the team`)
+  await server.call('PUT', `/api/admin/team-members/${teamMember.id}/role`, { role })
+}
+
+// Gives these team members, by email, their roles on the server at `url`, as the team member of `credentials`, e.g. the
+// browser tests' resident (see global-setup.ts).
+export async function giveRoles(url: string, credentials: Credentials, roles: Record<string, Role>) {
+  const server = await logIn(url, credentials)
+  for (const [email, role] of Object.entries(roles)) await giveRole(server, email, role)
+}
+
 // Sends a request, and returns the response, throwing unless it succeeded. An object body is sent as JSON.
 async function request(url: string, method: string, path: string, body: object | FormData | undefined, headers: Record<string, string>) {
   const json = body !== undefined && !(body instanceof FormData)
@@ -497,14 +514,13 @@ async function seedLogins(url: string): Promise<Credentials> {
     await acceptInvite(url, token)
     return logIn(url, admin)
   })
-  const listed = async () => (await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')).teamMembers
-  const active = new Set((await listed()).filter(({ status }) => status === 'active').map(({ email }) => email.toLowerCase()))
+  const { teamMembers } = await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')
+  const active = new Set(teamMembers.filter(({ status }) => status === 'active').map(({ email }) => email.toLowerCase()))
   for (const role of ['staff', 'resident'] as const) {
     const email = SEED_LOGINS[role]
     const token = active.has(email) ? null : invite(email)
     if (!token) continue
-    const { id } = (await listed()).find((teamMember) => teamMember.email.toLowerCase() === email)!
-    await server.call('PUT', `/api/admin/team-members/${id}/role`, { role })
+    await giveRole(server, email, role)
     await acceptInvite(url, token)
   }
   return admin

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { mockFetch } from '../../test-utils'
+import { loggedInAs, mockFetch } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -11,7 +11,7 @@ beforeAll(() => import('./admin-pages'))
 // integrations/connections.test.tsx, integrations/calendars.test.tsx and integrations/ra-bookmarklet.test.tsx: these are
 // for the section that gathers them.
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 const PAGE = { ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } }
 
 function renderAt(path: string) {
@@ -35,5 +35,14 @@ describe('The integrations section', () => {
       'Publier sur RA',
     ])
     await screen.findByText('Aucune application connectée.')
+  })
+
+  it.each(['staff', 'resident'] as const)('shows %s how to connect Claude only when they can', async (role) => {
+    mockFetch({ ...PAGE, '/api/admin/me': loggedInAs(role) })
+    renderAt('/admin/integrations')
+
+    await screen.findByText('Aucune application connectée.')
+    const sections = ['Vos applications connectées', 'Calendriers', 'Publier sur RA']
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(role === 'staff' ? ['Connecter Claude', ...sections] : sections)
   })
 })

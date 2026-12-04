@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { api } from '../../api/client'
 import type { Schema } from '../../api/client'
 import { youtubeVideoUrl } from '../../session-links'
 import { formatDateTime } from './describe'
+import { SectionLink } from './section-link'
 
 // Whether the YouTube channel is live, as the server detects it, and its scheduled lives (see
 // docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30 seconds, so that a
@@ -44,7 +44,7 @@ export function Direct() {
       {value && !value.credentialsEntered && (
         <p className="admin-placeholder">
           Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la{' '}
-          <Link to="/admin/configuration">configuration</Link>.
+          <SectionLink page="Configuration">configuration</SectionLink>.
         </p>
       )}
       {value && <Live value={value} />}

@@ -16,6 +16,7 @@ import { useSorting } from './use-sortable'
 import { sessionPath } from './session-errors'
 import { Performers } from './set-cells'
 import { Button } from './button'
+import { SectionLink } from './section-link'
 
 // The radio's rotation of sets, from its play head, and changing it (see docs/design/client/admin/rotation.md).
 
@@ -112,7 +113,7 @@ export function Rotation() {
       {credentials.kind === 'loaded' && credentials.value.credentials === null && (
         <p className="admin-error" role="alert">
           La radio ne peut lire aucune piste sur SoundCloud tant que les identifiants de son application n'ont pas été entrés
-          dans la <Link to="/admin/configuration">configuration</Link>.
+          dans la <SectionLink page="Configuration">configuration</SectionLink>.
         </p>
       )}
       {updated && <p className="admin-meta">{updated}</p>}

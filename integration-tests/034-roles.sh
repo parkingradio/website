@@ -74,13 +74,15 @@ expect_status 400
 change_role 00000000-0000-0000-0000-000000000000 staff
 expect_status 404
 
-echo "  which takes effect right away, for the logged-in sessions they already had"
+echo "  which takes effect right away, for the logged-in sessions they already had: a resident deletes a session, but not an artist"
 cookie="$resident_cookie"
 json GET "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains '"role":"resident"'
 session="$(new_session)"
 json DELETE "${BASE_URL}/api/admin/sessions/${session}"
+expect_status 200
+json DELETE "${BASE_URL}/api/admin/artists/00000000-0000-0000-0000-000000000000"
 expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_refused 'Only staff and admins can do this'
@@ -114,8 +116,6 @@ json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":true}'
 expect_refused 'Only admins can do this'
 json DELETE "${BASE_URL}/api/admin/team-members/${resident_id}"
 expect_refused 'Only admins can do this'
-json DELETE "${BASE_URL}/api/admin/sessions/${session}"
-expect_status 200
 
 echo "  a role that can't grant the scope of a connection ends it, while one that can keeps it"
 refresh "$staff_refresh"

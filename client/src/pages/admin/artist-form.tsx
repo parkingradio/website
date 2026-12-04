@@ -13,6 +13,7 @@ import type { Artist, Profile } from '../../artist-profile'
 import { photoUrl, shownUrl } from './describe'
 import { useCheckedForm } from './checked-form'
 import { FormActions, Labeled } from './fields'
+import { useNotForResidents } from './logged-in'
 import { CountryField, GenresField, LinksField, PhotoField } from './profile-fields'
 import type { ImageChange } from './profile-fields'
 
@@ -49,6 +50,7 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
   const [photo, setPhoto] = useState<File | null>(null)
   // Whether to remove the artist's photo, which only happens once the form is sent.
   const [removePhoto, setRemovePhoto] = useState(false)
+  const cantRemovePhoto = useNotForResidents('retirer une photo')
 
   // Team members can leave out more than artists can, e.g. for artists who applied through the original Google Form.
   const checked = checkProfile(profile, { lenient: true })
@@ -125,6 +127,7 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
           leave('photo')()
         }}
         error={shown('photo')}
+        cantRemove={cantRemovePhoto}
       />
 
       <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />

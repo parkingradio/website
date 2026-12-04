@@ -11,6 +11,8 @@ import { CollectivePage, NewCollectivePage } from './collectives'
 import { NewSessionPage, SessionPage, SessionsPage } from './sessions'
 import { Integrations } from './integrations'
 import { Configuration } from './configuration'
+import { useSees } from './logged-in'
+import { NotFound } from '../not-found'
 import './admin.css'
 
 // Every page behind AdminShell (see AdminPage in shell.tsx).
@@ -37,7 +39,12 @@ const pages = {
   Configuration,
 }
 
-export default function AdminPage({ page }: { page: keyof typeof pages }) {
+export type PageName = keyof typeof pages
+
+// The page, as the router found it for the address, or « Page introuvable » in its place when it's for a section that
+// the team member's role isn't for (see SECTIONS in roles.ts), as for an unknown address under /admin (see app.tsx).
+export default function AdminPage({ page }: { page: PageName }) {
+  if (!useSees(page)) return <NotFound />
   const Page = pages[page]
   return <Page />
 }

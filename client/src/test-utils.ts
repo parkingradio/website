@@ -1,8 +1,11 @@
 import { act, fireEvent, within } from '@testing-library/react'
+import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { expect, vi } from 'vitest'
 import type { Schema } from './api/client'
 import type { AppConfig, ConfigState } from './config-context'
 import type { TurnstileApi } from './turnstile'
+import { LoggedInProvider } from './pages/admin/logged-in'
 
 export type Body = Record<string, unknown>
 
@@ -84,14 +87,27 @@ function described(input: string | Request, options?: RequestInit): { method: st
 /** What team endpoints answer without a session, which `mockFetch` answers with a 401 status. */
 export const UNAUTHORIZED: Body = { ok: false, error: 'Unauthorized' }
 
+/** What team endpoints answer to a member whose role they aren't for, which `mockFetch` answers with a 403 status. */
+export const FORBIDDEN: Body = { ok: false, error: 'Only staff and admins can do this' }
+
+// A team member with this role, e.g. `staff@example.com` for staff.
+const memberAs = (role: Schema<'TeamRole'>) => ({ id: `${role}-id`, email: `${role}@example.com`, role })
+
+/** What `GET /api/admin/me` answers for a team member with this role, e.g. `loggedInAs('staff')`. */
+export const loggedInAs = (role: Schema<'TeamRole'>): Body => ({ ok: true, ...memberAs(role) })
+
+/** `ui`, e.g. a part of an admin page rendered alone, as the admin layout gives it to a team member with this role. */
+export const asRole = (role: Schema<'TeamRole'>, ui: ReactNode) =>
+  createElement(LoggedInProvider, { value: memberAs(role) }, ui)
+
 /**
- * Stubs `fetch` to answer each of these URLs with its body: with a 401 status for `UNAUTHORIZED`, a 500 status when the
- * body is any other error, i.e. has `ok` set to `false`, and 200 otherwise, e.g. for endpoints whose responses don't
- * have `ok`. A URL can be preceded by a method, e.g. `PUT /api/thing`, to answer only that method, which takes
- * precedence over the URL alone. `/api/config`, which ConfigProvider fetches whenever the app is rendered, and what's on
- * air, which the player asks for, are answered unless they're given: the radio is then off air. Any other URL makes
- * `fetch` throw, which the typed client of api/client.ts turns into a failed request, as when the network fails, rather
- * than failing the test.
+ * Stubs `fetch` to answer each of these URLs with its body: with a 401 status for `UNAUTHORIZED`, a 403 status for
+ * `FORBIDDEN`, a 500 status when the body is any other error, i.e. has `ok` set to `false`, and 200 otherwise, e.g. for
+ * endpoints whose responses don't have `ok`. A URL can be preceded by a method, e.g. `PUT /api/thing`, to answer only
+ * that method, which takes precedence over the URL alone. `/api/config`, which ConfigProvider fetches whenever the app
+ * is rendered, and what's on air, which the player asks for, are answered unless they're given: the radio is then off
+ * air. Any other URL makes `fetch` throw, which the typed client of api/client.ts turns into a failed request, as when
+ * the network fails, rather than failing the test.
  *
  * Requests can be made with a URL and options, or with a `Request`, like the typed client of api/client.ts
  * makes them, whose URL is then the part after the origin. The body of a request made with a FormData is that FormData.
@@ -121,7 +137,8 @@ export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
       const given = all[`${request.method} ${request.url}`] ?? all[request.url]
       if (!given) throw new Error(`Unexpected fetch to ${request.method} ${request.url}`)
       const body = await given
-      return Response.json(body, { status: body === UNAUTHORIZED ? 401 : body.ok === false ? 500 : 200 })
+      const status = body === UNAUTHORIZED ? 401 : body === FORBIDDEN ? 403 : body.ok === false ? 500 : 200
+      return Response.json(body, { status })
     }),
   )
 }
@@ -160,6 +177,16 @@ export function expectBusy(button: HTMLElement) {
   expect(button).toBeEnabled()
   expect(button).toHaveAttribute('aria-disabled', 'true')
   expect(button).not.toHaveAttribute('aria-describedby')
+}
+
+/**
+ * Expects `button` to be kept from being used by a rule, e.g. the team member's role (see pages/admin/button.tsx): only
+ * aria-disabled, so that it keeps the focus, with `why` as its tooltip.
+ */
+export function expectUnavailable(button: HTMLElement, why: string) {
+  expect(button).toBeEnabled()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAccessibleDescription(why)
 }
 
 /** Expects `button` to be usable: neither disabled nor greyed out, e.g. busy (see `expectBusy`). */

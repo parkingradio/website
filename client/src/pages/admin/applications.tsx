@@ -43,6 +43,7 @@ import { compareText, listedWith, search, useListAddress, useSearchQuery, useSor
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { Button } from './button'
+import { useNotForResidents } from './logged-in'
 
 // The applications section: every application, each one's page, where its status is changed and it's changed or
 // deleted, and creating one by hand, e.g. to bring in one that came through the original Google Form.
@@ -514,6 +515,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const cantDelete = useNotForResidents('supprimer une candidature')
   const address = useApplicationsAddress()
   const params = { path: { id: application.id } }
 
@@ -623,7 +625,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         {application.sets.length > 0 && ' Les sets associés restent.'}
         {application.sessions.length > 0 && ' Les sessions associées restent.'}
       </p>
-      <Button onClick={remove} busy={busy}>
+      <Button unavailable={cantDelete} onClick={remove} busy={busy}>
         supprimer la candidature
       </Button>
     </>

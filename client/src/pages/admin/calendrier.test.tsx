@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, expectBusy, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, expectBusy, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -15,7 +15,7 @@ const NOW = new Date('2026-11-19T12:00:00-05:00')
 // The team member, and the token of the legend's links to their calendars, which the page reads once it opens.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), [TOKEN_URL]: { ok: true, token: TOKEN } }
 const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
@@ -1348,6 +1348,17 @@ describe('Calendrier', () => {
         "⚠ Le calendrier « Nouveau » n'a pas encore été lu : des conflits peuvent manquer.",
       ])
       expect(within(box.querySelector('.admin-warning')!).getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
+    })
+
+    it.each(['resident', 'staff'] as const)("doesn't lead a %s to Configuration, which isn't for them", async (role) => {
+      mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs(role), [NOVEMBER]: { ...CALENDAR, feeds: [TEAM, STAYS] }, [CONFLICTS]: conflictsOf([]) })
+      renderAt('/admin/calendrier')
+      const box = await loaded()
+
+      expect([...box.querySelectorAll('.admin-warning')].map(visibleText)).toEqual([
+        "⚠ Des conflits peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier « Séjours » a échoué : The link can't be read: its server fails (503).",
+      ])
+      expect(within(box).queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument()
     })
 
     it('warns of the holds feeds that were not read, and of available time with the unavailabilities feeds then', async () => {

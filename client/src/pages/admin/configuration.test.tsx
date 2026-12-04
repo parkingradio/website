@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { mockFetch } from '../../test-utils'
+import { loggedInAs, mockFetch } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -12,7 +12,7 @@ beforeAll(() => import('./admin-pages'))
 // configuration/youtube.test.tsx, configuration/discord.test.tsx, configuration/calendar-feeds.test.tsx and
 // configuration/features.test.tsx: these are for the section that gathers them.
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com' } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 // No flags, so that these tests don't depend on flags that are bound to be retired.
 const NO_FEATURES = { '/api/admin/features': { ok: true, features: [] } }
 // Nobody gets applications by email yet, as on a new server.

@@ -3,7 +3,7 @@
 # Sourced by the scripts that start the servers they test: run.sh here, and e2e/run.sh.
 #
 #   [PARKING_RADIO_IMAGE=<image>] start_stack                 # one server (integration tests)
-#   start_database; start_server <database> [<NODE_ENV>]...   # several, e.g. one per engine
+#   start_database; start_server <database> [<NODE_ENV> [<email>...]]...   # several, e.g. one per engine
 #
 # Runs the image PARKING_RADIO_IMAGE names, or else one built from the tree, against a throwaway
 # Postgres, all torn down when the script that sourced this exits. E2E_STACK=native, for the
@@ -171,13 +171,15 @@ native_node() {
         exec node --env-file=.env.example "$@"
 }
 
-# start_server <database> [<NODE_ENV>] -- start a server on the database of that name, creating it
-# unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV rather than
-# the image's, production, and create the team member the tests log in as, and COLLEAGUE_EMAIL. Sets
-# SERVER_URL, where it's reachable. Not to be called in $(...), whose subshell would keep the server
-# from cleanup.
+# start_server <database> [<NODE_ENV> [<email>...]] -- start a server on the database of that name,
+# creating it unless it's parking_radio, which the Docker Postgres starts with, with that NODE_ENV
+# rather than the image's, production, and create the team member the tests log in as,
+# COLLEAGUE_EMAIL, and the emails, the same way, as admins, e.g. those the browser tests then give
+# another role (see e2e/run.sh). Sets SERVER_URL, where it's reachable. Not to be called in $(...),
+# whose subshell would keep the server from cleanup.
 start_server() {
     local database="$1" node_env="${2:-production}"
+    local more_emails=("${@:3}")
     local container="" url port
     if [ "$STACK" = native ]; then
         "${PG_BIN}/createdb" --host 127.0.0.1 --port "$PG_PORT" --username parking_radio "$database"
@@ -227,7 +229,7 @@ start_server() {
         BASE_URL="$url"
         source "${STACK_DIR}/lib.sh"
         if [ "$STACK" = native ]; then server_node() { (native_node "$database" "$port" "$node_env" "$@"); }; fi
-        for email in "$ADMIN_EMAIL" "$COLLEAGUE_EMAIL"; do
+        for email in "$ADMIN_EMAIL" "$COLLEAGUE_EMAIL" ${more_emails[@]+"${more_emails[@]}"}; do
             create_admin "$email"
             expect_output "Created admin"
             accept_invite "$(invite_token)" "$ADMIN_PASSWORD"
