@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
 import { loggedInAs, mockFetch } from '../../test-utils'
@@ -68,78 +68,4 @@ describe('The configuration section', () => {
     expect(screen.queryByRole('textbox', { name: "Adresse e-mail d'un destinataire" })).not.toBeInTheDocument()
   })
 
-  it('shows staff the whole configuration, without letting them change any of it, which it says once', async () => {
-    const feed = {
-      id: 'feed-1',
-      name: 'Séjours',
-      kind: 'unavailabilities',
-      createdBy: 'admin@example.com',
-      createdAt: '2026-11-07T16:30:00-05:00',
-      updatedBy: null,
-      updatedAt: null,
-      readAt: null,
-      error: null,
-    }
-    mockFetch({
-      ...PAGE,
-      '/api/admin/me': loggedInAs('staff'),
-      '/api/admin/applications/recipients': { ok: true, recipients: ['team@example.com'], updatedBy: null, updatedAt: null },
-      '/api/admin/radio/credentials': { ok: true, credentials: { clientId: 'client-id', updatedBy: 'admin@example.com', updatedAt: '2026-10-07T16:30:00.000Z' } },
-      // Without its link, which only admins get.
-      '/api/admin/calendar/feeds': { ok: true, total: 1, feeds: [feed] },
-    })
-    renderAt('/admin/configuration')
-
-    await waitFor(() => expect(screen.getByText('Seuls les admins peuvent modifier la configuration.')).toBeInTheDocument())
-    await screen.findByRole('rowheader', { name: 'Séjours' })
-    await screen.findByText('Aucune feature pour le moment.')
-    expect(await screen.findByRole('textbox', { name: 'Client ID' })).toHaveValue('client-id')
-    await screen.findByRole('textbox', { name: 'ID de la chaîne' })
-    await screen.findByRole('textbox', { name: 'ID du salon Discord' })
-
-    // Its fields can be read, and focused, but not changed, and its buttons are only greyed out, without a tooltip, since
-    // the page says why, in a sentence that describes them.
-    const section = screen.getByRole('heading', { level: 1, name: 'Configuration' }).parentElement!
-    const fields = [...section.querySelectorAll('input')]
-    expect(fields).toHaveLength(7)
-    for (const field of fields) {
-      expect(field).toHaveAttribute('readonly')
-      expect(field).toBeEnabled()
-    }
-    expect(screen.getByLabelText('Client secret')).toHaveAttribute('placeholder', '•'.repeat(32))
-    const buttons = within(section).getAllByRole('button')
-    expect(buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
-      'retirer team@example.com',
-      'ajouter ce destinataire',
-      'vérifier',
-      'enregistrer',
-      'vérifier',
-      'enregistrer',
-      'vérifier',
-      'enregistrer',
-      'modifier : Séjours',
-      'retirer : Séjours',
-      'ajouter un calendrier',
-    ])
-    for (const button of buttons) {
-      expect(button).toHaveAttribute('aria-disabled', 'true')
-      expect(button).toHaveAccessibleDescription('Seuls les admins peuvent modifier la configuration.')
-    }
-    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
-
-    const confirm = vi.spyOn(window, 'confirm')
-    buttons.forEach((button) => fireEvent.click(button))
-    expect(confirm).not.toHaveBeenCalled()
-    expect(screen.queryByRole('textbox', { name: 'Nom' })).not.toBeInTheDocument()
-    // Nothing but what the page reads.
-    expect(vi.mocked(fetch).mock.calls.filter(([request]) => (request as Request).method !== 'GET')).toEqual([])
-  })
-
-  it("doesn't say that admins can't change it", async () => {
-    mockFetch(PAGE)
-    renderAt('/admin/configuration')
-    await screen.findByText('Aucune feature pour le moment.')
-    expect(screen.queryByText('Seuls les admins peuvent modifier la configuration.')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'ajouter un calendrier' })).not.toHaveAttribute('aria-describedby')
-  })
 })

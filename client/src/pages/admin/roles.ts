@@ -44,7 +44,7 @@ export const SECTIONS: readonly { path: string; label: string; only?: { role: Re
   { path: '/admin/direct', label: 'en direct', only: { role: 'staff', page: 'Direct' } },
   { path: '/admin/integrations', label: 'intégrations' },
   { path: '/admin/equipe', label: 'équipe', only: { role: 'admin', page: 'Team' } },
-  { path: '/admin/configuration', label: 'configuration', only: { role: 'staff', page: 'Configuration' } },
+  { path: '/admin/configuration', label: 'configuration', only: { role: 'admin', page: 'Configuration' } },
 ]
 
 // The section that `page` is, as AdminPage knows it, if it's one that's only for a role.

@@ -6,8 +6,8 @@ At `/admin/rotation`: the radio's rotation of sets, in the order they come on ai
 ## The rotation
 
 The page says which team member last changed the rotation, and when, once one has. Until the credentials of the
-SoundCloud app have been entered, a line says that the radio can't read any track until then, and links to
-[Configuration](configuration.md), where they're entered.
+SoundCloud app have been entered, a line says that the radio can't read any track until then, and that they're entered
+in [Configuration](configuration.md), linking to it for admins, who see it (see [Admin](layout.md)).
 
 The sets are listed in the order they come on air, as the server gives them, from the play head (see
 [On air](../../server/radio.md#on-air)), the one on air first, one per row, set apart like the rows of the admin pages'

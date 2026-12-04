@@ -208,18 +208,19 @@ describe('What each role sees', () => {
     mockFetch({ '/api/admin/me': loggedInAs('staff') })
     renderAt('/admin/integrations')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
-    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations', 'configuration'])
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
   })
 
   it.each([
     ['/admin/rotation', 'Rotation radio', 'resident', 'Cette page est réservée au staff et aux admins.'],
     ['/admin/direct', 'En direct', 'resident', 'Cette page est réservée au staff et aux admins.'],
-    ['/admin/configuration', 'Configuration', 'resident', 'Cette page est réservée au staff et aux admins.'],
+    ['/admin/configuration', 'Configuration', 'resident', 'Cette page est réservée aux admins.'],
+    ['/admin/configuration', 'Configuration', 'staff', 'Cette page est réservée aux admins.'],
     ['/admin/equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
     ['/admin/equipe/', 'Équipe', 'staff', 'Cette page est réservée aux admins.'],
     // The router finds pages whatever the case of their address.
     ['/admin/Equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
-    ['/admin/CONFIGURATION', 'Configuration', 'resident', 'Cette page est réservée au staff et aux admins.'],
+    ['/admin/CONFIGURATION', 'Configuration', 'resident', 'Cette page est réservée aux admins.'],
   ] as const)('says that %s is reserved, without showing it, to a %s', async (path, title, role, reserved) => {
     mockFetch({ '/api/admin/me': loggedInAs(role) })
     renderAt(path)

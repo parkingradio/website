@@ -7,7 +7,6 @@ import { EMAIL_MAX_LENGTH, isEmailAddress } from '../../../artist-profile'
 import { byWhom } from '../describe'
 import { FieldError } from '../fields'
 import { Button } from '../button'
-import { useReadOnly } from './read-only'
 
 // Who the applications artists send are emailed to, in the configuration section.
 
@@ -31,7 +30,6 @@ export function Recipients() {
 // The recipients, as they're saved: each address is typed, then added with + (or Enter), or removed with its ×, which
 // saves the recipients right away.
 function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> }) {
-  const { readOnly, note } = useReadOnly()
   const [saved, setSaved] = useState(loaded)
   // The address being typed, and what's wrong with it.
   const [entry, setEntry] = useState('')
@@ -92,8 +90,6 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
                   {recipient}
                   <Button
                     aria-label={`retirer ${recipient}`}
-                    unavailable={readOnly}
-                    aria-describedby={note}
                     busy={busy}
                     onClick={() => save(saved.recipients.filter((other) => other !== recipient))}
                   >
@@ -111,13 +107,12 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
               aria-invalid={entryError ? true : undefined}
               value={entry}
               maxLength={EMAIL_MAX_LENGTH}
-              readOnly={readOnly}
               onChange={(event) => {
                 setEntry(event.target.value)
                 setEntryError(null)
               }}
             />
-            <Button type="submit" aria-label="ajouter ce destinataire" unavailable={readOnly} aria-describedby={note} busy={busy} disabled={full}>
+            <Button type="submit" aria-label="ajouter ce destinataire" busy={busy} disabled={full}>
               +
             </Button>
           </div>

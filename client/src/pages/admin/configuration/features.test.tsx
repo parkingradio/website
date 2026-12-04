@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { asRole, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { Features } from './features'
 
 // These tests use flags of their own, so that they don't depend on which flags there are.
@@ -76,15 +76,5 @@ describe('Features', () => {
     render(<Features />)
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les features n'ont pas pu être chargées : Boom"))
-  })
-
-  it("shows staff each flag, without letting them switch it", async () => {
-    mockFetch({ [URL]: { ok: true, features: [OFF] } })
-    render(asRole('staff', <Features />))
-
-    await waitFor(() => expect(toggle()).toBeDisabled())
-    fireEvent.click(toggle())
-    expect(toggle()).not.toBeChecked()
-    expect(requestsTo('PUT', `${URL}/new-thing`)).toHaveLength(0)
   })
 })

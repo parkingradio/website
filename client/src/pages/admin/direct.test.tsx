@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../api/client'
-import { mockFetch, requestsTo } from '../../test-utils'
+import { asRole, mockFetch, requestsTo } from '../../test-utils'
 import { Direct } from './direct'
 
 const URL = '/api/admin/video/live'
@@ -18,12 +18,8 @@ function answer(fields: Partial<Schema<'VideoLive'>> | 'failure') {
   })
 }
 
-function renderPage() {
-  return render(
-    <MemoryRouter>
-      <Direct />
-    </MemoryRouter>,
-  )
+function renderPage(role: Schema<'TeamRole'> = 'admin') {
+  return render(<MemoryRouter>{asRole(role, <Direct />)}</MemoryRouter>)
 }
 
 const video = (container: HTMLElement) => container.querySelector('iframe')
@@ -91,6 +87,14 @@ describe('En direct', () => {
     // Not an error: a state the page is in until then.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'configuration' })).toHaveAttribute('href', '/admin/configuration')
+  })
+
+  it("says it to staff without the link, since Configuration isn't for them", async () => {
+    answer({ credentialsEntered: false })
+    renderPage('staff')
+
+    expect(await screen.findByText(/^Les directs ne peuvent pas être détectés/)).toHaveTextContent(/dans la configuration\.$/)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it("only says why when it can't be loaded", async () => {

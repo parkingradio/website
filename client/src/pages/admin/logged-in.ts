@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, onForbidden } from '../../api/client'
 import { useTabShownCount } from '../../api/use-tab-shown'
-import { onlyFor } from './roles'
+import { onlyFor, sectionOf, sees } from './roles'
+import type { PageName } from './admin-pages'
 import type { Restricted, Role } from './roles'
 
 // The logged-in team member, whom the admin pages tell apart from other team members, e.g. as the assignee of their own
@@ -22,6 +23,9 @@ export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 
 // Why the logged-in team member can't `act`, when it's only for `needed` (see `onlyFor`), or null when they can.
 export const useOnlyFor = (needed: Restricted, act: string) => onlyFor(useRole(), needed, act)
+
+// Whether the logged-in team member sees `page`, e.g. to link to it.
+export const useSees = (page: PageName) => sees(useRole(), sectionOf(page))
 
 // The logged-in team member, from `loggedIn`, as RequireSession found them, then read again each time another admin
 // page opens, at `pathname`, when the tab is shown again, at most once a minute, and as soon as a request to a team

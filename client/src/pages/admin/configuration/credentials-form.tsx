@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Button } from '../button'
-import { useReadOnly } from './read-only'
 
 // A form that replaces the credentials the server reads a service with, e.g. the SoundCloud app's, in the configuration
 // section: one that's shown, e.g. a client ID, filled in with the one that's saved, and a secret, which is never sent back,
@@ -40,7 +39,6 @@ type Props<Saved> = {
 }
 
 export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service, check, save, status, children }: Props<Saved>) {
-  const { readOnly, note } = useReadOnly()
   const [saved, setSaved] = useState(loaded)
   const [id, setId] = useState(savedId)
   const [secret, setSecret] = useState('')
@@ -96,7 +94,6 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
             value={id}
             maxLength={CREDENTIAL_MAX_LENGTH}
             autoComplete="off"
-            readOnly={readOnly}
             onChange={(event) => change(() => setId(event.target.value))}
             required
           />
@@ -110,13 +107,12 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
             placeholder={saved ? SAVED_SECRET : undefined}
             maxLength={CREDENTIAL_MAX_LENGTH}
             autoComplete="off"
-            readOnly={readOnly}
             onChange={(event) => change(() => setSecret(event.target.value))}
             required
           />
         </label>
         <div className="admin-row">
-          <Button onClick={verify} unavailable={readOnly} aria-describedby={note} busy={busy} disabled={!complete || isVerified}>
+          <Button onClick={verify} busy={busy} disabled={!complete || isVerified}>
             vérifier
           </Button>
           {isVerified && (
@@ -124,7 +120,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
               ✓
             </span>
           )}
-          <Button type="submit" unavailable={readOnly} aria-describedby={note} busy={busy} disabled={!isVerified}>
+          <Button type="submit" busy={busy} disabled={!isVerified}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { Schema } from '../../api/client'
-import { expectBusy, expectUsable, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
+import { asRole, expectBusy, expectUsable, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
 import type { Body } from '../../test-utils'
 import { Rotation } from './rotation'
 
@@ -71,7 +71,7 @@ const withTrack = (set: Schema<'RotationCandidate'>, minutes: number | null, cha
 
 const CREDENTIALS = { ok: true, credentials: { clientId: 'id', updatedBy: 'someone@example.com', updatedAt: '2026-09-01T12:00:00.000Z', error: null } }
 
-function renderPage(bodies: Record<string, Body | Promise<Body>> = {}) {
+function renderPage(bodies: Record<string, Body | Promise<Body>> = {}, role: Schema<'TeamRole'> = 'admin') {
   mockFetch({
     [ROTATION_URL]: ROTATION,
     [CREDENTIALS_URL]: CREDENTIALS,
@@ -80,10 +80,7 @@ function renderPage(bodies: Record<string, Body | Promise<Body>> = {}) {
     [candidateUrl(G)]: NO_ANSWER,
     ...bodies,
   })
-  render(
-    <MemoryRouter>
-      <Rotation />
-    </MemoryRouter>,
+  render(<MemoryRouter>{asRole(role, <Rotation />)}</MemoryRouter>,
   )
 }
 
@@ -346,6 +343,15 @@ describe('Rotation', () => {
       const alert = await screen.findByRole('alert')
       expect(alert).toHaveTextContent(/^La radio ne peut lire aucune piste sur SoundCloud tant que/)
       expect(within(alert).getByRole('link', { name: 'configuration' })).toHaveAttribute('href', '/admin/configuration')
+      await loaded()
+    })
+
+    it("says it to staff without the link, since Configuration isn't for them", async () => {
+      renderPage({ [CREDENTIALS_URL]: { ok: true, credentials: null } }, 'staff')
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(/dans la configuration\.$/)
+      expect(within(alert).queryByRole('link')).not.toBeInTheDocument()
       await loaded()
     })
   })

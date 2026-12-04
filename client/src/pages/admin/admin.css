@@ -199,13 +199,6 @@
   font-size: 16px;
 }
 
-/* A field that can be read but not changed, e.g. the configuration's for staff, is greyed, so that it doesn't look
-   editable. */
-.admin-form input[readonly] {
-  border-color: #999;
-  background: #f4f4f4;
-}
-
 .admin-form input:focus-visible,
 .admin-form select:focus-visible,
 .admin-form textarea:focus-visible,

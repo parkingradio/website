@@ -1350,8 +1350,8 @@ describe('Calendrier', () => {
       expect(within(box.querySelector('.admin-warning')!).getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
     })
 
-    it("doesn't lead residents to Configuration, which isn't for them", async () => {
-      mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs('resident'), [NOVEMBER]: { ...CALENDAR, feeds: [TEAM, STAYS] }, [CONFLICTS]: conflictsOf([]) })
+    it.each(['resident', 'staff'] as const)("doesn't lead a %s to Configuration, which isn't for them", async (role) => {
+      mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs(role), [NOVEMBER]: { ...CALENDAR, feeds: [TEAM, STAYS] }, [CONFLICTS]: conflictsOf([]) })
       renderAt('/admin/calendrier')
       const box = await loaded()
 

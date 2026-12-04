@@ -37,7 +37,7 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [En direct](direct.md), for staff and admins
 - [Intégrations](integrations.md)
 - [Équipe](equipe.md), for admins
-- [Configuration](configuration.md), for staff and admins
+- [Configuration](configuration.md), for admins
 
 A team member who goes to a page of a section their role isn't for, e.g. by typing its address, gets the section's
 title, then « Cette page est réservée aux admins. », or « Cette page est réservée au staff et aux admins. », in its
@@ -170,10 +170,7 @@ rejected application in a planned set's form, is listed greyed out, and screen r
 
 A control that the team member's [role](../../server/team.md#roles) isn't for, e.g. « supprimer l'artiste » for
 residents, is greyed out like one that a rule keeps from being used, and its tooltip says who it's for, e.g. « Seuls le
-staff et les admins peuvent supprimer un artiste. ». What's around it stays, e.g. what deleting the artist would do. When
-none of the controls of a page or a list are for the role, e.g. [Configuration](configuration.md)'s for staff, it says
-why once, above them, instead: they're only greyed out, without a tooltip of their own, since that sentence says why for
-all of them, and screen readers read it as their buttons' description.
+staff et les admins peuvent supprimer un artiste. ». What's around it stays, e.g. what deleting the artist would do.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.

@@ -4,6 +4,7 @@ import { api } from '../../api/client'
 import type { Schema } from '../../api/client'
 import { youtubeVideoUrl } from '../../session-links'
 import { formatDateTime } from './describe'
+import { useSees } from './logged-in'
 
 // Whether the YouTube channel is live, as the server detects it, and its scheduled lives (see
 // docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30 seconds, so that a
@@ -18,6 +19,7 @@ type Shown = { value?: VideoLive; error?: string }
 
 export function Direct() {
   const [shown, setShown] = useState<Shown>({})
+  const seesConfiguration = useSees('Configuration')
 
   useEffect(() => {
     let stopped = false
@@ -44,7 +46,7 @@ export function Direct() {
       {value && !value.credentialsEntered && (
         <p className="admin-placeholder">
           Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la{' '}
-          <Link to="/admin/configuration">configuration</Link>.
+          {seesConfiguration ? <Link to="/admin/configuration">configuration</Link> : 'configuration'}.
         </p>
       )}
       {value && <Live value={value} />}
