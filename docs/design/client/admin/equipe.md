@@ -3,15 +3,23 @@
 At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)). It's for
 admins (see [Admin](layout.md)).
 
-- "Ajouter un membre": emails an invite to a given address, with the admin role (see
-  [Roles](../../server/team.md#roles)). It checks the address as the server does first (see
-  [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even
-  when it's blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous
-  invite said, until the field changes.
-- "Membres de l'équipe": lists the team by email, each with their status ("actif", "invitation envoyée" with when it
-  expires, or "invitation expirée") and when they were added and by whom, and "(vous)" next to the logged-in team
-  member. "révoquer" revokes another team member after confirming, which ends their logged-in sessions and
-  connections, makes the links to their calendars stop working (see
+- "Ajouter un membre": emails an invite to a given address, with a role (see [Roles](../../server/team.md#roles)),
+  picked with radio buttons, « résident », « staff » and « admin », in that order, none of which is picked at first, so
+  that no one is made an admin by mistake. It checks the address as the server does first (see
+  [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even when it's
+  blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous invite
+  said, until the field changes. Likewise, when no role is picked, « Choisissez un rôle. » shows under the roles, until
+  one is. Once an invite is sent, the field is emptied, and no role is picked anymore.
+- "Membres de l'équipe": lists the team by email, each with their role, « admin », « staff » or « résident », their
+  status ("actif", "invitation envoyée" with when it expires, or "invitation expirée") and when they were added and by
+  whom, and "(vous)" next to the logged-in team member. Another team member's role is a dropdown, which changes it as
+  soon as another one is picked, and shows it while it's saved: it takes effect right away (see
+  [`PUT /api/admin/team-members/:id/role`](../../server/team.md#put-apiadminteam-membersidrole)). Making a team member
+  who accepted their invite a resident first asks to confirm « <email> deviendra résident : ses applications
+  connectées, comme Claude, seront déconnectées. », since residents can't keep them (see
+  [Scopes](../../server/oauth.md#scopes)). The logged-in team member's own role is only written out, since it can't be
+  changed. When a role can't be changed, the row says why. "révoquer" revokes another team member after confirming,
+  which ends their logged-in sessions and connections, makes the links to their calendars stop working (see
   [The team's calendars](../../server/team-calendars.md#the-token)), and leaves the sessions they're responsible for
   without a "Responsable" (see [Assignees](../../server/sessions.md#assignees)), or cancels their invite if they haven't
   accepted it. Those who haven't can be invited again with "renvoyer", with their role.
@@ -30,6 +38,7 @@ logged in.
 
 - `GET /api/admin/team-members`, for the list.
 - `POST /api/admin/invite`, for "Ajouter un membre" and "renvoyer".
+- `PUT /api/admin/team-members/:id/role`, to change a team member's role.
 - `DELETE /api/admin/team-members/:id`, for "révoquer".
 - `GET /api/admin/me`, on `/accept-invite`, to say who's logged in.
 - `POST /api/auth/accept-invite`, from `/accept-invite`.

@@ -681,11 +681,11 @@
   font-weight: 700;
 }
 
-/* A status, as a dropdown that changes it in a list's row, e.g. an application's: a pill, with its own arrow, in the
-   color and the weight of the row's text, which overflows into its cell's padding (see `.admin-table-controls`). Its
-   line height is set since, otherwise, Chrome makes it a pixel taller the first time it's hovered or focused. The
-   button that stands in for one that can't be used (see list-controls.tsx) looks the same, rather than like the pills
-   that `.admin button` makes, even when hovered, since it's greyed out. */
+/* A status, or a team member's role, as a dropdown that changes it in a list's row, e.g. an application's status: a
+   pill, with its own arrow, in the color and the weight of the row's text, which overflows into its cell's padding (see
+   `.admin-table-controls`). Its line height is set since, otherwise, Chrome makes it a pixel taller the first time it's
+   hovered or focused. The button that stands in for one that can't be used (see list-controls.tsx) looks the same,
+   rather than like the pills that `.admin button` makes, even when hovered, since it's greyed out. */
 .admin-status-select,
 .admin button.admin-status-select,
 .admin button.admin-status-select[aria-disabled='true']:hover {
