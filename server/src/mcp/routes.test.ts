@@ -14,13 +14,21 @@ import type { AccessGrant, OAuthStore } from '../oauth/store.js'
 import { DOCUMENTS, INSTRUCTIONS, instructions, rules } from './documentation.js'
 import { mcpRoutes } from './routes.js'
 import { collectToolRoutes, readFirst } from './tools.js'
+import type { Role } from '../team/roles.js'
 
 // The MCP server, with routes of its own as tools, which say how they were called. Those of the API are checked against
 // the design by tools.test.ts, and end to end by integration-tests/023-mcp.sh.
 
 const ISSUER = 'https://parking.radio'
 const USER = TEST_ADMIN
+// The connection's user's role, as the access token's grant and the routes have it.
+const roles: Record<string, Role> = {}
 let grant: AccessGrant | null
+
+function setRole(role: Role) {
+  grant = { ...grant!, user: { ...grant!.user, role } }
+  roles[USER.id] = role
+}
 const store = { findAccessToken: vi.fn<OAuthStore['findAccessToken']>(async () => grant) }
 
 const FEED_LINK = 'https://example.com/private-secret.ics'
@@ -43,14 +51,14 @@ async function buildApp(logs?: string[], environment = 'test') {
   useZodSchemas(app)
   const routes = collectToolRoutes(app)
   await app.register(fastifyCookie)
-  acceptSessions(app)
+  acceptSessions(app, roles)
   await app.register(async (app: FastifyInstance) => {
     const api = zodRoutes(app)
     await app.register(multipart)
     api.get(
       '/api/admin/things/:id',
       {
-        config: { admin: true, tool: { title: 'Voir une chose' } },
+        config: { access: 'team', tool: { title: 'Voir une chose' } },
         schema: {
           operationId: 'get_thing',
           summary: 'A thing',
@@ -67,12 +75,12 @@ async function buildApp(logs?: string[], environment = 'test') {
     )
     // Routes the router prefers to the tools' when a parameter is their segment.
     for (const method of ['GET', 'PUT'] as const) {
-      api.route({ method, url: '/api/admin/things/special', config: { admin: true, tool: null }, schema: {}, handler: async () => ({ ok: true, special: true }) })
+      api.route({ method, url: '/api/admin/things/special', config: { access: 'team', tool: null }, schema: {}, handler: async () => ({ ok: true, special: true }) })
     }
     api.put(
       '/api/admin/things/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier une chose' } },
+        config: { access: 'team', tool: { title: 'Modifier une chose' } },
         schema: { operationId: 'update_thing', summary: 'Changes a thing', params: ById, body: z.object({ size: z.number() }), response: { 200: z.object({ ok: z.literal(true), size: z.number() }), 409: ApiError.extend({ other: z.string() }) } },
       },
       async (request, reply) => {
@@ -80,16 +88,27 @@ async function buildApp(logs?: string[], environment = 'test') {
         return { ok: true as const, size: request.body.size }
       },
     )
+    // Routes for some roles only, whose tools only those roles get.
+    api.delete(
+      '/api/admin/things/:id',
+      { config: { access: 'staff', tool: { title: 'Supprimer une chose' } }, schema: { operationId: 'delete_thing', summary: 'Deletes a thing', params: ById } },
+      async () => ({ ok: true }),
+    )
+    api.get(
+      '/api/admin/secret',
+      { config: { access: 'admin', tool: { title: 'Voir le secret' } }, schema: { operationId: 'get_secret', summary: 'The secret' } },
+      async () => ({ ok: true }),
+    )
     // Like an artist, whose emails and phone numbers tools don't give, added as multipart/form-data, and changed as JSON.
     api.get(
       '/api/admin/artists/:id',
-      { config: { admin: true, tool: { title: 'Voir un artiste' } }, schema: { operationId: 'get_artist', summary: 'An artist', params: ById } },
+      { config: { access: 'team', tool: { title: 'Voir un artiste' } }, schema: { operationId: 'get_artist', summary: 'An artist', params: ById } },
       async () => ({ ok: true, artist: { id: 'a', ...saved } }),
     )
     api.post(
       '/api/admin/artists',
       {
-        config: { admin: true, tool: { title: 'Ajouter un artiste' } },
+        config: { access: 'team', tool: { title: 'Ajouter un artiste' } },
         schema: { operationId: 'create_artist', summary: 'Adds an artist', multipart: z.object({ artist: Profile, photo: z.file().optional() }) },
       },
       async (request, reply) => {
@@ -102,7 +121,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.patch(
       '/api/admin/artists/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier un artiste' } },
+        config: { access: 'team', tool: { title: 'Modifier un artiste' } },
         schema: {
           operationId: 'update_artist',
           summary: "Changes an artist's profile",
@@ -120,7 +139,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.patch(
       '/api/admin/sessions/:id',
       {
-        config: { admin: true, tool: { title: 'Modifier une session' } },
+        config: { access: 'team', tool: { title: 'Modifier une session' } },
         schema: { operationId: 'update_session', summary: 'Changes a session', params: ById, body: changesTo({ name: z.string(), pinned: z.boolean() }) },
       },
       async (request) => ({ ok: true, session: request.body }),
@@ -130,7 +149,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.post(
       '/api/admin/times',
       {
-        config: { admin: true, tool: { title: 'Ajouter des heures' } },
+        config: { access: 'team', tool: { title: 'Ajouter des heures' } },
         schema: {
           operationId: 'create_times',
           summary: 'Times',
@@ -154,7 +173,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     api.post(
       '/api/admin/things',
       {
-        config: { admin: true, tool: { title: 'Ajouter des choses' } },
+        config: { access: 'team', tool: { title: 'Ajouter des choses' } },
         schema: { operationId: 'create_things', summary: 'Things', body: z.object({ things: z.array(Thing), names: z.array(z.string()).optional() }) },
       },
       async (request) => request.body,
@@ -162,7 +181,7 @@ async function buildApp(logs?: string[], environment = 'test') {
     // Like the calendar's routes, whose feeds' links tools don't give, whether they succeed or fail.
     api.get(
       '/api/admin/calendar/feeds/:id',
-      { config: { admin: true, tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
+      { config: { access: 'team', tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
       async (request, reply) => {
         const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities', link: FEED_LINK }
         if (request.params.id === 'conflict') return reply.status(409).send({ ok: false, error: 'In the way', feeds: [feed] })
@@ -171,13 +190,13 @@ async function buildApp(logs?: string[], environment = 'test') {
     )
     api.get(
       '/api/admin/artists',
-      { config: { admin: true, tool: { title: 'Lister les artistes' } }, schema: { operationId: 'list_artists', summary: 'Every artist' } },
+      { config: { access: 'team', tool: { title: 'Lister les artistes' } }, schema: { operationId: 'list_artists', summary: 'Every artist' } },
       async () => ({ ok: true, total: 1, artists: [{ id: 'a', name: 'Aurore', bio: 'Long', email: 'a@example.com', phone: '555', genres: [], collectives: [] }] }),
     )
     // Like the calendar, whose sessions are summarized without their sets, and whose feeds' links tools don't give.
     api.get(
       '/api/admin/calendar',
-      { config: { admin: true, tool: { title: 'Voir le calendrier' } }, schema: { operationId: 'get_calendar', summary: 'The calendar' } },
+      { config: { access: 'team', tool: { title: 'Voir le calendrier' } }, schema: { operationId: 'get_calendar', summary: 'The calendar' } },
       async () => {
         const session = { id: 's', start: null, end: null, durationMinutes: 60, type: 'other', title: 'Atelier', takeover: null, application: null }
         const full = { ...session, status: 'planned', announced: false, name: 'Atelier', description: 'Long', sets: [{ id: 'set' }] }
@@ -228,7 +247,8 @@ async function call(app: App, name: string, args: object = {}) {
 describe('the MCP server', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
-    grant = { connectionId: 'connection-id', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', scopes: ['admin'], user: USER }
+    grant = { connectionId: 'connection-id', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', scopes: ['tools'], user: { ...USER, role: 'admin' } }
+    roles[USER.id] = 'admin'
     saved = { name: 'Aurore', email: 'aurore@example.com', phone: '555 0100' }
   })
 
@@ -242,7 +262,7 @@ describe('the MCP server', () => {
       const app = await buildApp()
       const response = await app.inject({ method: 'POST', url: '/mcp', headers: { ...HEADERS, authorization: '' }, payload: '{}' })
       expect(response.statusCode).toBe(401)
-      expect(response.headers['www-authenticate']).toBe(`Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="admin"`)
+      expect(response.headers['www-authenticate']).toBe(`Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="tools"`)
       expect(response.json()).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'An access token is required' } })
     })
 
@@ -266,8 +286,38 @@ describe('the MCP server', () => {
       const app = await buildApp()
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_thing', arguments: { id: 'x' } } })
       expect(response.statusCode).toBe(403)
-      expect(response.headers['www-authenticate']).toMatch(/^Bearer error="insufficient_scope", .*scope="admin"/)
+      expect(response.headers['www-authenticate']).toMatch(/^Bearer error="insufficient_scope", .*scope="tools"/)
       expect(response.headers['www-authenticate']).toContain(`resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp"`)
+    })
+  })
+
+  describe('roles', () => {
+    const list = async (app: App) => ((await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json().result.tools as { name: string }[]).map(({ name }) => name)
+
+    it("only lists the tools of the routes for the user's role, as it is at each request, and the public ones", async () => {
+      const app = await buildApp()
+      expect(await list(app)).toEqual(expect.arrayContaining(['delete_thing', 'get_secret', 'get_thing', 'list_events', 'read_documentation']))
+      setRole('staff')
+      const staff = await list(app)
+      expect(staff).toEqual(expect.arrayContaining(['delete_thing', 'get_thing', 'list_events', 'read_documentation']))
+      expect(staff).not.toContain('get_secret')
+      expect((await call(app, 'delete_thing', { id: 'x' })).body).toEqual({ ok: true })
+    })
+
+    it("fails to call a tool that isn't listed, e.g. one the app listed before the user's role changed, as one that doesn't exist", async () => {
+      const app = await buildApp()
+      setRole('staff')
+      const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_secret', arguments: {} } })
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Tool get_secret not found' } })
+    })
+
+    it("lists no tool for a user whose role can't grant their scope, e.g. a connection that a role change hasn't ended yet", async () => {
+      const app = await buildApp()
+      setRole('resident')
+      expect(await list(app)).toEqual([])
+      const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_documentation', arguments: { area: 'team' } } })
+      expect(response.json().error).toEqual({ code: -32602, message: 'Tool read_documentation not found' })
     })
   })
 
@@ -434,7 +484,7 @@ describe('the MCP server', () => {
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = response.json().result.tools as { name: string; title: string; description: string; annotations: object; inputSchema: object }[]
       expect(tools.map(({ name }) => name)).toEqual([
-        ...['get_thing', 'update_thing', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'get_calendar_feed', 'list_artists', 'get_calendar'],
+        ...['get_thing', 'update_thing', 'delete_thing', 'get_secret', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'get_calendar_feed', 'list_artists', 'get_calendar'],
         'list_events',
         'read_documentation',
       ])

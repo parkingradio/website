@@ -93,11 +93,11 @@ describe('auth routes', () => {
   })
 
   // If `logs` is given, every line the app logs is added to it.
-  async function buildApp(logs?: string[]) {
+  async function buildApp(logs?: string[], roles?: Parameters<typeof acceptSessions>[1]) {
     const app = Fastify(logs ? { logger: { stream: { write: (line: string) => logs.push(line) } } } : {})
     useZodSchemas(app)
     await app.register(fastifyCookie)
-    acceptSessions(app)
+    acceptSessions(app, roles)
     await app.register(authRoutes, { db, verifyTurnstile })
     return app
   }
@@ -116,14 +116,14 @@ describe('auth routes', () => {
 
     it('logs in and sets a session cookie, of the current version of their sessions, when the password matches', async () => {
       selectResult.rows = [
-        { id: 'user-1', email: 'admin@example.com', passwordHash: await hashPassword('correct-password'), sessionVersion: 2 },
+        { id: 'user-1', email: 'admin@example.com', role: 'staff', passwordHash: await hashPassword('correct-password'), sessionVersion: 2 },
       ]
       const app = await buildApp()
 
       const response = await login(app, { email: 'admin@example.com', password: 'correct-password' }, { clientAddress: '198.51.100.7' })
 
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual({ ok: true, id: 'user-1', email: 'admin@example.com' })
+      expect(response.json()).toEqual({ ok: true, id: 'user-1', email: 'admin@example.com', role: 'staff' })
       expect(verifyTurnstile).toHaveBeenCalledExactlyOnceWith('the-token', '198.51.100.7')
       const cookie = response.cookies.find((c) => c.name === config.sessionCookie)
       const session = await verifySessionToken(cookie!.value)
@@ -503,13 +503,13 @@ describe('auth routes', () => {
       expect(response.json()).toEqual({ ok: false, error: 'Unauthorized' })
     })
 
-    it('returns the current user when the session cookie is valid', async () => {
-      const app = await buildApp()
+    it('returns the current user, with their role as it is now, when the session cookie is valid', async () => {
+      const app = await buildApp(undefined, { 'admin-id': 'resident' })
 
       const response = await app.inject({ method: 'GET', url: '/api/admin/me', cookies: await sessionCookies() })
 
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual({ ok: true, id: 'admin-id', email: 'admin@example.com' })
+      expect(response.json()).toEqual({ ok: true, id: 'admin-id', email: 'admin@example.com', role: 'resident' })
       // A session that just started isn't renewed.
       expect(response.cookies).toEqual([])
     })

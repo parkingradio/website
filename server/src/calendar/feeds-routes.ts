@@ -5,19 +5,21 @@ import type { CalendarFeedsStore, StoredFeed } from './feeds.js'
 import { LinkTaken } from './feeds.js'
 import { FeedReadError, ReadAborted } from './fetch.js'
 import { FeedKind, FeedName, Link } from './fields.js'
+import { canAccess } from '../team/roles.js'
 import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './reads.js'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from (see docs/design/server/calendar.md).
-// Their links are secrets, which only the admin pages get: they're never logged, since requests' bodies never are, and
-// the errors of reading a link are the server's own (see fetch.ts), and the MCP server's tools never give them (see
-// mcp/tools.ts).
+// Their links are secrets, which only admins get, from the endpoints that list, add and change feeds, while the others
+// give feeds without them (see `FeedStatus`): they're never logged, since requests' bodies never are, and the errors of
+// reading a link are the server's own (see fetch.ts), and the MCP server's tools never give them (see mcp/tools.ts).
 
-export const Feed = z
+const Feed = z
   .object({
     id: z.string(),
     name: z.string(),
     kind: FeedKind,
-    link: z.string().meta({ description: 'Its link, as the server keeps it' }),
+    // Only admins get it: staff, who see the feeds too, get them without it (see `feedStatus`).
+    link: z.string().optional().meta({ description: 'Its link, as the server keeps it. Only admins get it' }),
     createdBy: z.string().meta({ description: 'The email of the team member who added it' }),
     createdAt: Timestamp,
     updatedBy: z.string().nullable().meta({ description: 'The email of the team member who last changed it, or null until it is changed' }),
@@ -27,11 +29,15 @@ export const Feed = z
   })
   .meta({ id: 'CalendarFeed' })
 
+// A feed, without its link, as the calendar, its conflicts and reading every feed again give it.
+export const FeedStatus = Feed.omit({ link: true }).meta({ id: 'CalendarFeedStatus' })
+
 const FEED_FIELDS = { name: FeedName, kind: FeedKind, link: Link }
 const NewFeed = z.strictObject(FEED_FIELDS, { error: objectError('The feed must be an object with its name, kind and link') })
 const FeedChanges = changesTo(FEED_FIELDS)
 
 const FeedList = z.object({ ok: z.literal(true), total: Total, feeds: z.array(Feed) })
+const FeedStatusList = z.object({ ok: z.literal(true), total: Total, feeds: z.array(FeedStatus) })
 
 const NO_SUCH_FEED: ApiError = { ok: false, error: 'No such feed' }
 const SHUTTING_DOWN: ApiError = { ok: false, error: 'The server is shutting down' }
@@ -41,16 +47,16 @@ const linkTaken = (feed: Pick<StoredFeed, 'name'> | null): ApiError => ({
   error: feed ? `The feed "${feed.name}" already has this link` : 'Another feed already has this link',
 })
 
-// A feed, as the endpoints give it, with `read`, what was read from it as it is now, if anything (see `CalendarReads.of`).
-export function feedBody(
-  { id, name, kind, link, createdBy, createdAt, updatedBy, updatedAt }: StoredFeed,
+// A feed without its link (see `FeedStatus`), with `read`, what was read from it as it is now, if anything (see
+// `CalendarReads.of`).
+export function feedStatus(
+  { id, name, kind, createdBy, createdAt, updatedBy, updatedAt }: StoredFeed,
   read: FeedRead | undefined,
-): z.infer<typeof Feed> {
+): z.infer<typeof FeedStatus> {
   return {
     id,
     name,
     kind,
-    link,
     createdBy,
     createdAt: createdAt.toISOString(),
     updatedBy,
@@ -60,16 +66,16 @@ export function feedBody(
   }
 }
 
+// A feed, as the endpoints of feeds give it, with its link.
+function feedBody(stored: StoredFeed, read: FeedRead | undefined): z.infer<typeof Feed> {
+  return { ...feedStatus(stored, read), link: stored.link }
+}
+
 type Options = { feeds: CalendarFeedsStore; reads: CalendarReads }
 
 export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }: Options) {
   const api = zodRoutes(app)
   const feed = (stored: StoredFeed) => feedBody(stored, reads.of(stored))
-  // Every feed, as GET /api/admin/calendar/feeds gives them.
-  const listFeeds = async () => {
-    const listed = (await feeds.list()).map(feed)
-    return { ok: true as const, total: listed.length, feeds: listed }
-  }
 
   // Reads the link of a feed that's added or changed, or says why it can't be read.
   async function readFeed(toRead: FeedToRead): Promise<SuccessfulRead | { status: 400 | 503; error: ApiError }> {
@@ -85,7 +91,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.get(
     '/api/admin/calendar/feeds',
     {
-      config: { admin: true, tool: { title: 'Voir les calendriers externes' } },
+      config: { access: 'staff', tool: { title: 'Voir les calendriers externes' } },
       schema: {
         operationId: 'list_calendar_feeds',
         summary: "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
@@ -93,7 +99,11 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         response: { 200: FeedList },
       },
     },
-    listFeeds,
+    async (request) => {
+      const withLinks = canAccess(request.user!.role, 'admin')
+      const listed = (await feeds.list()).map((stored) => (withLinks ? feed(stored) : feedStatus(stored, reads.of(stored))))
+      return { ok: true as const, total: listed.length, feeds: listed }
+    },
   )
 
   api.post(
@@ -101,12 +111,12 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
     {
       // It only reads the feeds again, which changes nothing that the team relies on (see "Hints" in
       // docs/design/server/mcp.md).
-      config: { admin: true, tool: { title: 'Relire les calendriers externes', readOnly: true } },
+      config: { access: 'team', tool: { title: 'Relire les calendriers externes', readOnly: true } },
       schema: {
         operationId: 'refresh_calendar_feeds',
-        summary: 'Reads every calendar feed now, and gives every feed once each read is done or failed',
+        summary: 'Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed',
         tags: ['Calendar'],
-        response: { 200: FeedList, 503: ApiError },
+        response: { 200: FeedStatusList, 503: ApiError },
       },
     },
     async (_request, reply) => {
@@ -116,14 +126,15 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         if (error instanceof ReadAborted) return reply.status(503).send(SHUTTING_DOWN)
         throw error
       }
-      return listFeeds()
+      const listed = (await feeds.list()).map((stored) => feedStatus(stored, reads.of(stored)))
+      return { ok: true as const, total: listed.length, feeds: listed }
     },
   )
 
   api.post(
     '/api/admin/calendar/feeds',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Adds a calendar feed of unavailabilities or holds, once its link gives a calendar',
         tags: ['Calendar'],
@@ -153,7 +164,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.patch(
     '/api/admin/calendar/feeds/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: "Changes a calendar feed's name, kind or link, once a new link gives a calendar",
         tags: ['Calendar'],
@@ -198,7 +209,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.delete(
     '/api/admin/calendar/feeds/:id',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Removes a calendar feed, and forgets what was read from it',
         tags: ['Calendar'],

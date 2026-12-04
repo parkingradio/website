@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { AREAS, loadRules, rules } from './documentation.js'
-import { HIDDEN, buildTools, collectToolRoutes, hiddenFields } from './tools.js'
+import { HIDDEN, buildTools, collectToolRoutes, hiddenFields, usableBy } from './tools.js'
 
 // The tools of the API's routes, against docs/design/server/mcp.md. Registering the routes only needs their
 // dependencies to handle requests, which these tests don't send.
@@ -53,6 +53,19 @@ describe('the tools of the API', () => {
         ...['list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval'],
       ].sort(),
     )
+  })
+
+  it('are for the roles their endpoints are for, which can grant their scope: staff get every one, as admins do', async () => {
+    const { tools } = await apiTools()
+    const names = tools.map(({ name }) => name)
+    const usable = (role: Parameters<typeof usableBy>[0]) => tools.filter((tool) => usableBy(role, tool)).map(({ name }) => name)
+    expect(usable('admin')).toEqual(names)
+    // The configuration's reads included, which don't give its secrets.
+    expect(usable('staff')).toEqual(names)
+    expect(names).toEqual(expect.arrayContaining(['get_application_recipients', 'get_youtube_credentials', 'list_calendar_feeds']))
+    // Residents can't grant the tools' scope.
+    expect(usable('resident')).toEqual([])
+    expect([usableBy('admin'), usableBy('staff'), usableBy('resident')]).toEqual([true, true, false])
   })
 
   it('only read when their endpoint does, and are destructive otherwise', async () => {
@@ -189,21 +202,19 @@ describe('the tools of the API', () => {
     expect(hiddenFields({ url: '/api/admin/sessions' })).toEqual([])
   })
 
-  it("say that calendar feeds' links are never shown, and that the calendar has available time and the sessions outside protected time", async () => {
+  it("say that calendar feeds' links are never shown where they could be, and that the calendar has available time and the sessions outside protected time", async () => {
     const { tools } = await apiTools()
     expect(tools.find(({ name }) => name === 'list_calendar_feeds')!.description).toBe(
       "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added. Calendar feeds' links are never shown.",
     )
     const calendar = tools.find(({ name }) => name === 'get_calendar')!.description
-    expect(calendar).toMatch(/ Calendar feeds' links are never shown\.$/)
     expect(calendar).toContain('its available time')
     expect(calendar).toContain('the sessions outside protected time and those without an assignee of the next 365 days')
     expect(tools.find(({ name }) => name === 'refresh_calendar_feeds')!.description).toBe(
-      "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed once each read is done or failed. Calendar feeds' links are never shown.",
+      'Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed.',
     )
-    expect(tools.find(({ name }) => name === 'list_calendar_conflicts')!.description).toMatch(/ Calendar feeds' links are never shown\.$/)
-    // Only those that give feeds say so.
-    for (const name of ['update_calendar_conflict_approval', 'delete_calendar_conflict_approval']) {
+    // Only those whose endpoints give feeds with their links say so: the calendar and its conflicts give them without.
+    for (const name of ['get_calendar', 'list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval']) {
       expect(tools.find((tool) => tool.name === name)!.description, name).not.toContain('Calendar feeds')
     }
   })

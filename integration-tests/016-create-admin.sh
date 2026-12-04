@@ -30,7 +30,7 @@ expect_body_contains "\"email\":\"${ADMIN_EMAIL}\""
 
 echo "  a team member who accepted their invite gets a link that resets their password, whatever the case of the email"
 create_admin "$upper_email"
-expect_output "is already an admin: this link resets their password"
+expect_output "is already on the team, as an admin: this link resets their password"
 reset_token="$(invite_token)"
 
 echo "  their password keeps working until the link is used"

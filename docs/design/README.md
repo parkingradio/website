@@ -42,7 +42,7 @@ design: when they disagree, these documents still win.
 | [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, and their calendar feed |
 | [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which the team approves when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
 | [The team's calendars](server/team-calendars.md) | The team's calendars of the sessions, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
-| [The team](server/team.md) | Who can log in to the admin pages, invites and logged-in sessions |
+| [The team](server/team.md) | Who can log in to the admin pages, their roles, invites and logged-in sessions |
 | [OAuth](server/oauth.md) | Apps that act as a team member, e.g. Claude: connecting them, and their connections |
 | [MCP server](server/mcp.md) | What connected apps can do: the API's endpoints, as tools |
 | [RA events](server/ra-events.md) | Parking Radio's events, read from Resident Advisor |

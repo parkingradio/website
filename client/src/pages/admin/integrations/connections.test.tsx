@@ -34,7 +34,7 @@ describe('The connected apps', () => {
   const connection = (fields: Partial<Schema<'Connection'>> = {}): Schema<'Connection'> => ({
     id: 'connection-id',
     client: 'Claude',
-    scopes: ['admin'],
+    scopes: ['tools'],
     createdAt,
     lastUsedAt,
     ...fields,

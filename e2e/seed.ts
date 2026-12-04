@@ -3,7 +3,6 @@
 // what it does, and doesn't.
 
 import { spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { components, paths } from '../client/src/api/schema.d.ts'
@@ -36,10 +35,11 @@ type ApiError = components['schemas']['ApiError']
 export type SeedOptions = {
   // Where the server is, e.g. "http://localhost:3000".
   url: string
-  // The team member to log in as, and the email of another team member, who has accepted their invite: the sessions of
-  // SEED_SESSIONS are assigned to either one, as they say.
+  // The team member to log in as, and the emails of two others, who have accepted their invite: the sessions of
+  // SEED_SESSIONS are assigned to the first one, to the staff or the resident of these, or to none, as they say. Their
+  // roles don't matter to the seed, which only assigns them.
   credentials: Credentials
-  colleague: string
+  team: { staff: string; resident: string }
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
   // there, so that they can have them, and be in the radio's rotation of sets.
   soundcloud?: boolean
@@ -70,7 +70,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // SoundCloud, unless some are entered, and the radio's rotation of sets is then made those that are in it. With
 // `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same days, whose conflicts with them
 // are approved as it says.
-export async function seed({ url, credentials, colleague, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
+export async function seed({ url, credentials, team, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
   const server = await logIn(url, credentials)
   const there = new Set((await server.call<ArtistsResponse>('GET', '/api/admin/artists')).artists.map(seedKey))
   const seeded: string[] = []
@@ -129,7 +129,7 @@ export async function seed({ url, credentials, colleague, soundcloud = false, ca
   const [{ artists }, { collectives: allCollectives }, assignees] = await Promise.all([
     server.call<ArtistsResponse>('GET', '/api/admin/artists'),
     server.call<CollectivesResponse>('GET', '/api/admin/collectives'),
-    assigneeIds(server, { seeder: credentials.email, colleague }),
+    assigneeIds(server, { seeder: credentials.email, ...team }),
   ])
   const collectiveIds = new Map(allCollectives.map((collective) => [seedKey(collective), collective.id]))
   // Including those the collectives were seeded with.
@@ -213,9 +213,18 @@ async function request(url: string, method: string, path: string, body: object |
   })
   if (!response.ok) {
     const error = ((await response.json().catch(() => null)) as ApiError | null)?.error
-    throw new Error(`${method} ${path}: HTTP ${response.status}${error ? `: ${error}` : ''}`)
+    throw new HttpError(`${method} ${path}: HTTP ${response.status}${error ? `: ${error}` : ''}`, response.status)
   }
   return response
+}
+
+// A request that failed, with its status.
+class HttpError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
 }
 
 // Adds the artist as a team member would, and returns their id.
@@ -322,10 +331,10 @@ async function performersApplication(server: Server, performers: { id: string }[
   return null
 }
 
-// Who sessions are assigned to: the seed's team member, or its colleague.
+// Who sessions are assigned to: the seed's team member, or one of the two others.
 type Assignee = NonNullable<SeedSession['assignee']>
 
-// The ids of the seed's team member and of its colleague, by their emails, whatever their case.
+// The ids of the seed's team members, by their emails, whatever their case.
 async function assigneeIds(server: Server, emails: Record<Assignee, string>): Promise<Record<Assignee, string>> {
   const { teamMembers } = await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')
   const idOf = (email: string) => {
@@ -333,7 +342,7 @@ async function assigneeIds(server: Server, emails: Record<Assignee, string>): Pr
     if (!found) throw new Error(`${email} isn't on the team`)
     return found.id
   }
-  return { seeder: idOf(emails.seeder), colleague: idOf(emails.colleague) }
+  return { seeder: idOf(emails.seeder), staff: idOf(emails.staff), resident: idOf(emails.resident) }
 }
 
 // Adds the session and its sets as a team member would, with their statuses: its takeover's collective, in
@@ -455,19 +464,50 @@ function messageOf(error: unknown): string {
 // From the command line: seeds the dev server.
 
 const ROOT = path.join(import.meta.dirname, '..')
-const SEED_ADMIN = 'seed@example.com'
-// Another team member, whom some of the sessions are assigned to.
-const SEED_COLLEAGUE = 'seed-colleague@example.com'
+// The logins the seed gives the dev server, one for each role, so that the admin pages can be tried as each, with the
+// same password. The seed logs in as the admin. The password can be known since the seed refuses to run when
+// MAIL_DOMAIN is set (see below), which every deployment sets.
+const SEED_PASSWORD = 'test1234'
+const SEED_LOGINS = { admin: 'admin@example.com', staff: 'staff@example.com', resident: 'resident@example.com' } as const
 
-// Creates a team member of the seed's, `email`, in the dev server's database, or gives them a new password if they're
-// there already, the way the integration tests create theirs (see integration-tests/stack.sh).
-async function seedAdmin(url: string, email: string): Promise<Credentials> {
+// Invites `email` to the dev server's team with create-admin, as an admin unless they're on the team already, the way
+// the integration tests create their team members (see integration-tests/stack.sh), and returns the token that sets
+// their password, or null when they've already chosen it: create-admin then only gives a link that would reset it,
+// which is left unused.
+function invite(email: string): string | null {
   const created = spawnSync('npm', ['run', '--silent', 'create-admin', '-w', 'server', '--', email], { cwd: ROOT, encoding: 'utf8' })
   const token = /accept-invite\?token=([0-9a-f]+)/.exec(created.stdout)?.[1]
-  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's team member ${email}:\n${created.stdout}${created.stderr}`)
-  const password = randomBytes(16).toString('hex')
-  await request(url, 'POST', '/api/auth/accept-invite', { token, password }, {})
-  return { email, password }
+  if (created.status !== 0 || !token) throw new Error(`Couldn't create the seed's login ${email}:\n${created.stdout}${created.stderr}`)
+  return /already on the team/.test(created.stdout) ? null : token
+}
+
+const acceptInvite = (url: string, token: string) => request(url, 'POST', '/api/auth/accept-invite', { token, password: SEED_PASSWORD }, {})
+
+// Gives the dev server those of SEED_LOGINS who haven't chosen their password yet, with SEED_PASSWORD and their roles,
+// and returns the admin's credentials. Those who have are left as they are, roles and passwords included. The role is
+// given before the password, so that a run that stops in between leaves a login that the next one finishes, rather
+// than an admin.
+async function seedLogins(url: string): Promise<Credentials> {
+  const admin = { email: SEED_LOGINS.admin, password: SEED_PASSWORD }
+  const server = await logIn(url, admin).catch(async (error: unknown) => {
+    // Any other failure, e.g. Turnstile that can't be reached, isn't about the admin's login.
+    if (!(error instanceof HttpError && error.status === 401)) throw error
+    const token = invite(admin.email)
+    if (!token) throw new Error(`${admin.email} is on the team, but its password is no longer ${SEED_PASSWORD}: change it back, or remove them`)
+    await acceptInvite(url, token)
+    return logIn(url, admin)
+  })
+  const listed = async () => (await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')).teamMembers
+  const active = new Set((await listed()).filter(({ status }) => status === 'active').map(({ email }) => email.toLowerCase()))
+  for (const role of ['staff', 'resident'] as const) {
+    const email = SEED_LOGINS[role]
+    const token = active.has(email) ? null : invite(email)
+    if (!token) continue
+    const { id } = (await listed()).find((teamMember) => teamMember.email.toLowerCase() === email)!
+    await server.call('PUT', `/api/admin/team-members/${id}/role`, { role })
+    await acceptInvite(url, token)
+  }
+  return admin
 }
 
 if (import.meta.main) {
@@ -496,9 +536,10 @@ if (import.meta.main) {
     // Likewise, the sessions' conflicts with a calendar feed's unavailabilities need the stand-in for calendars, which
     // gives the feed (see "Calendar feeds" in the README).
     const calendar = process.env.CALENDAR_STAND_IN === 'true'
-    const credentials = await seedAdmin(url, SEED_ADMIN)
-    const { email: colleague } = await seedAdmin(url, SEED_COLLEAGUE)
-    const { seeded, skipped, sessions } = await seed({ url, credentials, colleague, soundcloud, calendar })
+    const credentials = await seedLogins(url)
+    const team = { staff: SEED_LOGINS.staff, resident: SEED_LOGINS.resident }
+    const { seeded, skipped, sessions } = await seed({ url, credentials, team, soundcloud, calendar })
+    console.log(`Logins, each with the password ${SEED_PASSWORD}: ${Object.values(SEED_LOGINS).join(', ')}.`)
     console.log(`Seeded ${seeded.length} artists and collectives, and skipped ${skipped.length} that were already there.`)
     console.log(sessions > 0 ? `Seeded ${sessions} sessions, with their sets.` : 'Seeded no sessions, since there were some already.')
     if (sessions > 0 && !soundcloud) console.log("Their sets have no tracks on SoundCloud, and the radio's rotation of sets is empty, since .env has no SOUNDCLOUD_STAND_IN.")

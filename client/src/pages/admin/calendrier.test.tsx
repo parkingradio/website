@@ -33,7 +33,6 @@ const TEAM = {
   id: 'team',
   name: "Calendrier de l'équipe",
   kind: 'unavailabilities' as const,
-  link: 'https://example.com/team.ics',
   createdBy: 'admin@example.com',
   createdAt: '2026-11-01T12:00:00Z',
   updatedBy: null,
@@ -42,9 +41,9 @@ const TEAM = {
   error: null,
 }
 // A feed of the guests' stays, whose last read failed.
-const STAYS = { ...TEAM, id: 'stays', name: 'Séjours', link: 'https://example.com/stays.ics', error: "The link can't be read: its server fails (503)" }
+const STAYS = { ...TEAM, id: 'stays', name: 'Séjours', error: "The link can't be read: its server fails (503)" }
 // A feed of the time protected for sessions, with which the server gives available time.
-const LOFT = { ...TEAM, id: 'loft', name: 'Loft', kind: 'holds' as const, link: 'https://example.com/loft.ics' }
+const LOFT = { ...TEAM, id: 'loft', name: 'Loft', kind: 'holds' as const }
 const [TODAY, LAST] = ['2026-11-19T00:00:00-05:00', '2027-11-19T00:00:00-05:00']
 
 const TAKEOVER = session('session-1', 'HAUTE RIVE TAKEOVER', '2026-11-21T21:00:00-05:00', '2026-11-22T01:00:00-05:00', { sets: [performers('Aurore', 'Brume'), performers('Cyan')] as Session['sets'] })

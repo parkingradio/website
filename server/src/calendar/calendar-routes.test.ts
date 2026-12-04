@@ -111,10 +111,10 @@ describe('GET /api/admin/calendar', () => {
     const body = response.json()
     expect(body.ok).toBe(true)
     expect(body.today).toBe('2026-11-23')
-    // With their links, which tools leave out (see mcp/tools.ts).
+    // Without their links, which only the endpoints of feeds give.
     const given = (id: string, createdAt: string) => {
-      const { name, link } = FEEDS.find((feed) => feed.id === id)!
-      return { id, name, kind: 'unavailabilities', link, createdBy: 'someone@example.com', createdAt, updatedBy: null, updatedAt: null }
+      const { name } = FEEDS.find((feed) => feed.id === id)!
+      return { id, name, kind: 'unavailabilities', createdBy: 'someone@example.com', createdAt, updatedBy: null, updatedAt: null }
     }
     expect(body.feeds).toEqual([
       { ...given(TEAM, '2026-11-01T07:00:00-05:00'), readAt: '2026-11-23T11:50:00-05:00', error: null },

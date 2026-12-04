@@ -32,7 +32,7 @@ const FAILED = "The link can't be read: its server fails (503)"
 // when it has an `error`.
 function ownFeed(id: string, name: string, day: string, { kind = 'unavailabilities', error = null, read = true }: { kind?: 'unavailabilities' | 'holds'; error?: string | null; read?: boolean } = {}) {
   const readAt = at(addDays(day, -3), '00:00')
-  return { id, name, kind, link: `https://example.com/${id}.ics`, createdBy: 'admin@example.com', createdAt: readAt, updatedBy: null, updatedAt: null, readAt: read ? readAt : null, error }
+  return { id, name, kind, createdBy: 'admin@example.com', createdAt: readAt, updatedBy: null, updatedAt: null, readAt: read ? readAt : null, error }
 }
 
 // A test's own feeds, read three days before `day`, the second one having failed its last read, a repair and a stay on

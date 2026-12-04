@@ -406,7 +406,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.get(
     '/api/admin/sessions',
     {
-      config: { admin: true, tool: { title: 'Lister les sessions' } },
+      config: { access: 'team', tool: { title: 'Lister les sessions' } },
       schema: {
         operationId: 'list_sessions',
         summary:
@@ -438,7 +438,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.get(
     '/api/admin/sessions/:id',
     {
-      config: { admin: true, tool: { title: 'Voir une session' } },
+      config: { access: 'team', tool: { title: 'Voir une session' } },
       schema: {
         operationId: 'get_session',
         summary: 'A session, with its sets',
@@ -467,7 +467,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.post(
     '/api/admin/sessions',
     {
-      config: { admin: true, tool: { title: 'Ajouter une session' } },
+      config: { access: 'team', tool: { title: 'Ajouter une session' } },
       schema: {
         operationId: 'create_session',
         summary: "Adds a session, as planned, with or without a flyer, and the sets it's given, if any, all of them or nothing",
@@ -516,7 +516,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.patch(
     '/api/admin/sessions/:id',
     {
-      config: { admin: true, tool: { title: 'Modifier une session' } },
+      config: { access: 'team', tool: { title: 'Modifier une session' } },
       schema: {
         operationId: 'update_session',
         summary: "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, or its sets, which keep their order",
@@ -533,7 +533,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/flyer',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: 'Gives a session a flyer, or replaces its flyer, which is deleted, and changes nothing else',
         tags: ['Sessions'],
@@ -552,7 +552,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sessions/:id/flyer',
     {
-      config: { admin: true, tool: { title: "Retirer le flyer d'une session" } },
+      config: { access: 'staff', tool: { title: "Retirer le flyer d'une session" } },
       schema: {
         operationId: 'delete_session_flyer',
         summary: "Removes a session's flyer, which is deleted, and changes nothing else",
@@ -567,7 +567,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/status',
     {
-      config: { admin: true, tool: { title: "Changer le statut d'une session" } },
+      config: { access: 'team', tool: { title: "Changer le statut d'une session" } },
       schema: {
         operationId: 'update_session_status',
         summary: "Marks a session as planned, done or cancelled: cancelling it cancels its sets, and marking it done marks its planned sets done",
@@ -586,7 +586,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/announced',
     {
-      config: { admin: true, tool: { title: 'Annoncer une session, ou retirer son annonce' } },
+      config: { access: 'team', tool: { title: 'Annoncer une session, ou retirer son annonce' } },
       schema: {
         operationId: 'update_session_announced',
         summary: `Announces a session, ${WHAT_ANNOUNCING_DOES}, or un-announces it`,
@@ -605,7 +605,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sessions/:id',
     {
-      config: { admin: true, tool: { title: 'Supprimer une session' } },
+      config: { access: 'staff', tool: { title: 'Supprimer une session' } },
       schema: {
         operationId: 'delete_session',
         summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
@@ -626,7 +626,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.post(
     '/api/admin/sessions/:id/sets',
     {
-      config: { admin: true, tool: { title: 'Ajouter un set' } },
+      config: { access: 'team', tool: { title: 'Ajouter un set' } },
       schema: {
         operationId: 'create_set',
         summary: 'Adds a set to a session, as planned, after its other sets, and returns the session, which this can make planned again',
@@ -651,7 +651,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.patch(
     '/api/admin/sets/:id',
     {
-      config: { admin: true, tool: { title: 'Modifier un set' } },
+      config: { access: 'team', tool: { title: 'Modifier un set' } },
       schema: {
         operationId: 'update_set',
         summary: "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session",
@@ -675,7 +675,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sets/:id/status',
     {
-      config: { admin: true, tool: { title: "Changer le statut d'un set" } },
+      config: { access: 'team', tool: { title: "Changer le statut d'un set" } },
       schema: {
         operationId: 'update_set_status',
         summary: 'Marks a set as planned, done or cancelled, and returns its session, which this can make done, or planned again',
@@ -694,7 +694,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sets/:id/position',
     {
-      config: { admin: true, tool: { title: "Changer la place d'un set dans sa session" } },
+      config: { access: 'team', tool: { title: "Changer la place d'un set dans sa session" } },
       schema: {
         operationId: 'update_set_position',
         summary: "Moves a set to another place among its session's sets, the others keeping their order, and returns its session",
@@ -710,7 +710,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sets/:id/session',
     {
-      config: { admin: true, tool: { title: 'Déplacer un set dans une autre session' } },
+      config: { access: 'team', tool: { title: 'Déplacer un set dans une autre session' } },
       schema: {
         operationId: 'update_set_session',
         summary:
@@ -735,7 +735,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sets/:id',
     {
-      config: { admin: true, tool: { title: 'Supprimer un set' } },
+      config: { access: 'staff', tool: { title: 'Supprimer un set' } },
       schema: {
         operationId: 'delete_set',
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",

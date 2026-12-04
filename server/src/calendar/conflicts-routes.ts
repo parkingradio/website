@@ -10,7 +10,7 @@ import { MAX_DAYS, Unavailability, timesBody, unavailabilityBody } from './calen
 import { conflictId } from './conflicts.js'
 import type { Conflict, ConflictSubject } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
-import { Feed, feedBody } from './feeds-routes.js'
+import { FeedStatus, feedStatus } from './feeds-routes.js'
 import { conflictInputs } from './inputs.js'
 import type { CalendarReads } from './reads.js'
 
@@ -59,7 +59,7 @@ const ConflictsResponse = z.object({
   ok: z.literal(true),
   from: z.string().meta({ description: 'The first day, as it was given, or today' }),
   to: z.string().meta({ description: 'The last day, as it was given, or worked out from `from`' }),
-  feeds: z.array(Feed).meta({
+  feeds: z.array(FeedStatus).meta({
     description: 'Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed',
   }),
   total: Total,
@@ -117,7 +117,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   api.get(
     '/api/admin/calendar/conflicts',
     {
-      config: { admin: true, tool: { title: 'Voir les conflits du calendrier' } },
+      config: { access: 'team', tool: { title: 'Voir les conflits du calendrier' } },
       schema: {
         operationId: 'list_calendar_conflicts',
         summary:
@@ -146,14 +146,14 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
           return conflictBody(conflict, id, approved.get(id) ?? null)
         })
         .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === (request.query.approved === 'true'))
-      return { ok: true as const, from, to, feeds: withReads.map(({ feed, read }) => feedBody(feed, read)), total: conflicts.length, conflicts }
+      return { ok: true as const, from, to, feeds: withReads.map(({ feed, read }) => feedStatus(feed, read)), total: conflicts.length, conflicts }
     },
   )
 
   api.put(
     '/api/admin/calendar/conflicts/:id/approval',
     {
-      config: { admin: true, tool: { title: 'Approuver un conflit' } },
+      config: { access: 'team', tool: { title: 'Approuver un conflit' } },
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
@@ -181,7 +181,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   api.delete(
     '/api/admin/calendar/conflicts/:id/approval',
     {
-      config: { admin: true, tool: { title: 'Désapprouver un conflit' } },
+      config: { access: 'team', tool: { title: 'Désapprouver un conflit' } },
       schema: {
         operationId: 'delete_calendar_conflict_approval',
         summary: "Un-approves a conflict, which then needs settling again, even when it wasn't approved",

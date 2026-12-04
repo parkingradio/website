@@ -255,7 +255,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
   api.get(
     '/api/admin/radio/rotation',
     {
-      config: { admin: true, tool: { title: 'Voir la rotation de la radio' } },
+      config: { access: 'staff', tool: { title: 'Voir la rotation de la radio' } },
       schema: {
         operationId: 'get_rotation',
         summary:
@@ -270,7 +270,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
   api.put(
     '/api/admin/radio/rotation',
     {
-      config: { admin: true, tool: { title: 'Changer la rotation de la radio' } },
+      config: { access: 'staff', tool: { title: 'Changer la rotation de la radio' } },
       schema: {
         operationId: 'update_rotation_sets',
         summary:
@@ -299,7 +299,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
   api.get(
     '/api/admin/radio/rotation/candidates',
     {
-      config: { admin: true, tool: { title: "Voir les sets qu'on peut ajouter à la rotation" } },
+      config: { access: 'staff', tool: { title: "Voir les sets qu'on peut ajouter à la rotation" } },
       schema: {
         operationId: 'list_rotation_candidates',
         summary: "The sets that can be added to the radio's rotation of sets, and aren't in it, the most recent session first",
@@ -316,7 +316,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
   api.get(
     '/api/admin/radio/rotation/candidates/:id',
     {
-      config: { admin: true, tool: { title: "Voir un set qu'on peut ajouter à la rotation" } },
+      config: { access: 'staff', tool: { title: "Voir un set qu'on peut ajouter à la rotation" } },
       schema: {
         operationId: 'get_rotation_candidate',
         summary:

@@ -34,11 +34,11 @@ const store = {
 // The version of each team member's sessions, as the database has it: every team member's is 0, unless they were
 // revoked (null).
 const versions = new Map<string, number | null>()
-const sessionVersion = vi.fn<TeamStore['sessionVersion']>(async (id) => (versions.has(id) ? versions.get(id)! : 0))
-// Every team member is TEST_ADMIN, by their email.
-const emailAndSessionVersion = vi.fn<TeamStore['emailAndSessionVersion']>(async (id) => {
+const sessionVersion = async (id: string) => (versions.has(id) ? versions.get(id)! : 0)
+// Every team member is TEST_ADMIN, by their email, and an admin.
+const findMember = vi.fn<TeamStore['findMember']>(async (id) => {
   const version = await sessionVersion(id)
-  return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version }
+  return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version, role: 'admin' }
 })
 // Where the flyers are kept: FLYER_KEY is a PNG of 3000 × 1500 pixels.
 const photos = memoryPhotos()
@@ -62,8 +62,8 @@ async function buildApp(environment = 'production') {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  app.decorate('loginSessions', { sessionVersion })
-  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { emailAndSessionVersion }, photos, environment })
+  app.decorate('loginSessions', { findMember })
+  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { findMember }, photos, environment })
   return app
 }
 type App = Awaited<ReturnType<typeof buildApp>>
@@ -193,7 +193,7 @@ describe('GET /api/ra-publication', () => {
     const token = await tokenFor(app)
     versions.set(TEST_ADMIN.id, null)
     expect((await publication(app, token)).statusCode).toBe(403)
-    expect(emailAndSessionVersion).toHaveBeenLastCalledWith(TEST_ADMIN.id)
+    expect(findMember).toHaveBeenLastCalledWith(TEST_ADMIN.id)
   })
 
   it('responds 404 once the session is deleted, and 409 when it has no start, is cancelled, or has an event on RA', async () => {

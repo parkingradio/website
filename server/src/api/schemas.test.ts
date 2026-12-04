@@ -40,26 +40,28 @@ describe('zodRoutes', () => {
       const api = zodRoutes(app)
       api.get('/public', { schema: { response: { 200: Ok } } }, handler)
       api.get('/public/:id', { schema: { params: z.object({ id: z.string() }), response: { 200: Ok } } }, handler)
-      api.get('/api/admin/thing', { config: { admin: true, tool: null }, schema: { response: { 200: Ok } } }, handler)
+      api.get('/api/admin/thing', { config: { access: 'team', tool: null }, schema: { response: { 200: Ok } } }, handler)
+      api.get('/api/admin/staff-thing', { config: { access: 'staff', tool: null }, schema: { response: { 200: Ok } } }, handler)
       api.put(
         '/api/admin/thing/:id',
-        { config: { admin: true, tool: null }, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok, 404: ApiError } } },
+        { config: { access: 'team', tool: null }, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok, 404: ApiError } } },
         handler,
       )
     })
 
     expect(statuses('/public')).toEqual(['200', '500'])
     expect(statuses('/public/:id')).toEqual(['200', '400', '500'])
-    // GETs of admin routes can't fail with 403 (see requireAuth).
+    // GETs of routes for every role can't fail with 403, while those of routes for some roles can (see requireAuth).
     expect(statuses('/api/admin/thing')).toEqual(['200', '401', '500'])
+    expect(statuses('/api/admin/staff-thing')).toEqual(['200', '401', '403', '500'])
     expect(statuses('/api/admin/thing/:id')).toEqual(['200', '400', '401', '403', '404', '500'])
   })
 
-  it('checks the session of admin routes before anything else, for HEAD too', async () => {
+  it('checks the session of team routes before anything else, for HEAD too', async () => {
     const { app } = await buildApp((app) => {
       const api = zodRoutes(app)
-      api.get('/api/admin/thing', { config: { admin: true, tool: null }, schema: { response: { 200: Ok } } }, handler)
-      api.put('/api/admin/thing', { config: { admin: true, tool: null }, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok } } }, handler)
+      api.get('/api/admin/thing', { config: { access: 'team', tool: null }, schema: { response: { 200: Ok } } }, handler)
+      api.put('/api/admin/thing', { config: { access: 'team', tool: null }, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok } } }, handler)
     })
     for (const request of [{ method: 'GET' }, { method: 'HEAD' }, { method: 'PUT', payload: { on: 'yes' } }] as const) {
       expect((await app.inject({ url: '/api/admin/thing', ...request })).statusCode).toBe(401)
@@ -72,27 +74,27 @@ describe('zodRoutes', () => {
       ['need a schema', (app) => zodRoutes(app).get('/', handler)],
       [
         'one route per method',
-        (app) => zodRoutes(app).route({ method: ['GET', 'PUT'], url: '/api/admin/thing', config: { admin: true, tool: null }, schema: {}, handler }),
+        (app) => zodRoutes(app).route({ method: ['GET', 'PUT'], url: '/api/admin/thing', config: { access: 'team', tool: null }, schema: {}, handler }),
       ],
       // Without zodRoutes, nothing would check the session.
-      ['only works for the routes of zodRoutes', (app) => app.get('/', { config: { admin: true, tool: null } }, handler)],
+      ['only works for the routes of zodRoutes', (app) => app.get('/', { config: { access: 'team', tool: null } }, handler)],
       // The client takes a 401 from a route under /api/admin/ to mean that the session ended.
-      ['admin routes are those under /api/admin/', (app) => app.get('/api/admin/thing', handler)],
-      ['admin routes are those under /api/admin/', (app) => zodRoutes(app).get('/api/admin/thing', { schema: {} }, handler)],
+      ['are those under /api/admin/, and only those', (app) => app.get('/api/admin/thing', handler)],
+      ['are those under /api/admin/, and only those', (app) => zodRoutes(app).get('/api/admin/thing', { schema: {} }, handler)],
       [
-        'admin routes are those under /api/admin/',
-        (app) => zodRoutes(app).get('/api/thing', { config: { admin: true, tool: null }, schema: {} }, handler),
+        'are those under /api/admin/, and only those',
+        (app) => zodRoutes(app).get('/api/thing', { config: { access: 'team', tool: null }, schema: {} }, handler),
       ],
-      // So that no admin route becomes a tool of the MCP server, or misses being one, without saying so.
-      ["admin routes say whether they're tools", (app) => zodRoutes(app).get('/api/admin/thing', { config: { admin: true }, schema: {} }, handler)],
+      // So that no team route becomes a tool of the MCP server, or misses being one, without saying so.
+      ["team routes say whether they're tools", (app) => zodRoutes(app).get('/api/admin/thing', { config: { access: 'team' }, schema: {} }, handler)],
       [
         "a tool's `operationId` is its name",
-        (app) => zodRoutes(app).get('/api/admin/thing', { config: { admin: true, tool: { title: 'Voir' } }, schema: {} }, handler),
+        (app) => zodRoutes(app).get('/api/admin/thing', { config: { access: 'team', tool: { title: 'Voir' } }, schema: {} }, handler),
       ],
       [
         "a tool's `operationId` is its name",
         (app) =>
-          zodRoutes(app).get('/api/admin/thing', { config: { admin: true, tool: { title: 'Voir' } }, schema: { operationId: 'getThing' } }, handler),
+          zodRoutes(app).get('/api/admin/thing', { config: { access: 'team', tool: { title: 'Voir' } }, schema: { operationId: 'getThing' } }, handler),
       ],
       // Cloudflare replaces them in production, so callers couldn't read the error.
       ['never answer 502 or 504', (app) => zodRoutes(app).get('/', { schema: { response: { 200: Ok, 502: ApiError } } }, handler)],

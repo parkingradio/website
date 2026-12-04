@@ -2,6 +2,9 @@ import type { FastifyInstance, FastifySchema } from 'fastify'
 import { z } from 'zod'
 import { Ok } from '../api/schemas.js'
 import type { ToolConfig } from '../api/schemas.js'
+import { canAccess } from '../team/roles.js'
+import type { Access, Role } from '../team/roles.js'
+import { scopesOf } from '../oauth/authorization.js'
 import { signSessionToken } from '../team/auth.js'
 import { config } from '../core/config.js'
 import { areaOf } from './documentation.js'
@@ -11,8 +14,8 @@ import type { Area } from './documentation.js'
 // docs/design/server/mcp.md). A tool sends its route the request its arguments make, as the connection's user, and gives
 // back the route's response, so that the route stays the only thing that checks what's sent and decides what happens.
 
-// A route that's a tool, as it was registered.
-export type ToolRoute = { method: string; url: string; schema: FastifySchema; tool: ToolConfig }
+// A route that's a tool, as it was registered, with the roles it's for, unless it's public.
+export type ToolRoute = { method: string; url: string; schema: FastifySchema; tool: ToolConfig; access?: Access }
 
 // The user a tool acts as.
 export type ToolUser = { id: string; email: string; sessionVersion: number }
@@ -33,7 +36,18 @@ export type Tool = {
   // The JSON Schema of its arguments, an object.
   inputSchema: JsonObject
   readOnly: boolean
+  // The roles its route is for, unless it's public.
+  access?: Access
   call(args: JsonObject, as: ToolUser): Promise<ToolCall>
+}
+
+// The scope every tool needs, for now (see "Authorization" in docs/design/server/mcp.md).
+export const TOOL_SCOPE = 'tools'
+
+// Whether a team member with `role` can use `tool`, which the MCP server only lists then: whether their role can grant its
+// scope, and its route is public or for their role. `read_documentation` only needs its scope.
+export function usableBy(role: Role, tool?: Pick<Tool, 'access'>): boolean {
+  return scopesOf(role).includes(TOOL_SCOPE) && (!tool?.access || canAccess(role, tool.access))
 }
 
 // Collects the routes of `app` that are tools, as they're registered, which has to start before they are.
@@ -43,7 +57,7 @@ export function collectToolRoutes(app: FastifyInstance): ToolRoute[] {
     if (route.config?.tool) {
       // Not the HEAD routes that Fastify adds for GET routes.
       for (const method of [route.method].flat().filter((method) => method !== 'HEAD')) {
-        routes.push({ method, url: route.url, schema: route.schema ?? {}, tool: route.config.tool })
+        routes.push({ method, url: route.url, schema: route.schema ?? {}, tool: route.config.tool, access: route.config.access })
       }
     }
   })
@@ -408,6 +422,7 @@ export function buildTools(routes: ToolRoute[], app: FastifyInstance): Tool[] {
       description: descriptionOf(route, name),
       inputSchema: schema,
       readOnly: route.method === 'GET' || route.tool.readOnly === true,
+      access: route.access,
       call,
     }
   })

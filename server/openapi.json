@@ -1264,8 +1264,8 @@
             "$ref": "#/components/schemas/CalendarFeedKind"
           },
           "link": {
-            "type": "string",
-            "description": "Its link, as the server keeps it"
+            "description": "Its link, as the server keeps it. Only admins get it",
+            "type": "string"
           },
           "createdBy": {
             "type": "string",
@@ -1318,7 +1318,6 @@
           "id",
           "name",
           "kind",
-          "link",
           "createdBy",
           "createdAt",
           "updatedBy",
@@ -1335,6 +1334,78 @@
           "holds"
         ],
         "description": "What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions"
+      },
+      "CalendarFeedStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CalendarFeedKind"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The email of the team member who added it"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "description": "The email of the team member who last changed it, or null until it is changed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last changed, or null until it is"
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last read successfully, or null until then"
+          },
+          "error": {
+            "description": "Why its last read failed, or null when it succeeded, or until it is read",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "createdBy",
+          "createdAt",
+          "updatedBy",
+          "updatedAt",
+          "readAt",
+          "error"
+        ],
+        "additionalProperties": false
       },
       "CalendarUnassignedSession": {
         "type": "object",
@@ -2348,12 +2419,16 @@
           },
           "email": {
             "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
           }
         },
         "required": [
           "ok",
           "id",
-          "email"
+          "email",
+          "role"
         ],
         "additionalProperties": false
       },
@@ -4463,6 +4538,9 @@
           "email": {
             "type": "string"
           },
+          "role": {
+            "$ref": "#/components/schemas/TeamRole"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -4499,6 +4577,7 @@
         "required": [
           "id",
           "email",
+          "role",
           "status",
           "inviteExpiresAt",
           "invitedBy",
@@ -4522,6 +4601,14 @@
           "email"
         ],
         "additionalProperties": false
+      },
+      "TeamRole": {
+        "type": "string",
+        "enum": [
+          "resident",
+          "staff",
+          "admin"
+        ]
       },
       "TimeSlot": {
         "type": "object",
@@ -5100,6 +5187,130 @@
         }
       }
     },
+    "/api/admin/team-members/{id}/role": {
+      "put": {
+        "summary": "Changes a team member's role, which takes effect right away, and ends their connections that have a scope it can't grant",
+        "tags": [
+          "The team"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "$ref": "#/components/schemas/TeamRole"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "teamMember": {
+                      "$ref": "#/components/schemas/TeamMember"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "teamMember"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/invite": {
       "post": {
         "summary": "Invites someone to the team by email",
@@ -5117,10 +5328,14 @@
                     "type": "string",
                     "maxLength": 200,
                     "description": "An email address, which is trimmed, up to 200 characters"
+                  },
+                  "role": {
+                    "$ref": "#/components/schemas/TeamRole"
                   }
                 },
                 "required": [
-                  "email"
+                  "email",
+                  "role"
                 ]
               }
             }
@@ -5280,6 +5495,16 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -5647,6 +5872,16 @@
               }
             }
           },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -5806,6 +6041,16 @@
               }
             }
           },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -5883,6 +6128,16 @@
               }
             }
           },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Default Response",
             "content": {
@@ -5925,6 +6180,16 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6072,6 +6337,16 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -8676,6 +8951,16 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -11884,6 +12169,16 @@
               }
             }
           },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -12025,7 +12320,7 @@
     "/api/admin/calendar/feeds/refresh": {
       "post": {
         "operationId": "refresh_calendar_feeds",
-        "summary": "Reads every calendar feed now, and gives every feed once each read is done or failed",
+        "summary": "Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed",
         "tags": [
           "Calendar"
         ],
@@ -12052,7 +12347,7 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeed"
+                        "$ref": "#/components/schemas/CalendarFeedStatus"
                       }
                     }
                   },
@@ -12381,9 +12676,9 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeed"
+                        "$ref": "#/components/schemas/CalendarFeedStatus"
                       },
-                      "description": "Every feed, in the order they were added, with when each was last read, and why that failed"
+                      "description": "Every feed, without its link, in the order they were added, with when each was last read, and why that failed"
                     },
                     "sessions": {
                       "type": "array",
@@ -12544,7 +12839,7 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeed"
+                        "$ref": "#/components/schemas/CalendarFeedStatus"
                       },
                       "description": "Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed"
                     },
@@ -12959,6 +13254,16 @@
               }
             }
           },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -13210,6 +13515,16 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {

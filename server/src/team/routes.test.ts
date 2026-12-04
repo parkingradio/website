@@ -21,8 +21,12 @@ const store: TeamStore = {
     admins = admins.filter((admin) => admin.id !== id)
     return deleted ? { email: deleted.email } : null
   }),
-  sessionVersion: async () => 0,
-  emailAndSessionVersion: async () => null,
+  changeRole: vi.fn<TeamStore['changeRole']>(async (id, role) => {
+    const changed = admins.find((admin) => admin.id === id)
+    if (changed) changed.role = role
+    return changed ?? null
+  }),
+  findMember: async () => null,
 }
 const send = vi.fn<SendEmail>(async () => {})
 
@@ -37,7 +41,7 @@ async function buildApp({ canEmail = true, logs }: { canEmail?: boolean; logs?: 
 
 type App = Awaited<ReturnType<typeof buildApp>>
 
-async function request(app: App, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {
+async function request(app: App, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) {
   return app.inject({ method, url, payload, cookies: await sessionCookies() })
 }
 
@@ -50,15 +54,15 @@ describe('team routes', () => {
     const later = new Date(Date.now() + HOUR_MS)
     const earlier = new Date(Date.now() - HOUR_MS)
     admins = [
-      { id: TEST_ADMIN.id, email: TEST_ADMIN.email, active: true, inviteExpiresAt: null, invitedBy: null, createdAt },
-      { id: 'other-id', email: 'other@example.com', active: true, inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: TEST_ADMIN.id, email: TEST_ADMIN.email, role: 'admin', active: true, inviteExpiresAt: null, invitedBy: null, createdAt },
+      { id: 'other-id', email: 'other@example.com', role: 'staff', active: true, inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt },
       // A team member whose password is being reset, e.g. with the create-admin command, is still active.
-      { id: 'reset-id', email: 'reset@example.com', active: true, inviteExpiresAt: later, invitedBy: null, createdAt },
-      { id: 'invited-id', email: 'invited@example.com', active: false, inviteExpiresAt: later, invitedBy: TEST_ADMIN.email, createdAt },
-      { id: 'expired-id', email: 'expired@example.com', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
-      { id: 'cleaned-up-id', email: 'cleaned-up@example.com', active: false, inviteExpiresAt: null, invitedBy: null, createdAt },
+      { id: 'reset-id', email: 'reset@example.com', role: 'resident', active: true, inviteExpiresAt: later, invitedBy: null, createdAt },
+      { id: 'invited-id', email: 'invited@example.com', role: 'staff', active: false, inviteExpiresAt: later, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: 'expired-id', email: 'expired@example.com', role: 'admin', active: false, inviteExpiresAt: earlier, invitedBy: TEST_ADMIN.email, createdAt },
+      { id: 'cleaned-up-id', email: 'cleaned-up@example.com', role: 'admin', active: false, inviteExpiresAt: null, invitedBy: null, createdAt },
     ]
-    outcome = { kind: 'invited', token: 'the-token', invitee: 'new' }
+    outcome = { kind: 'invited', token: 'the-token', invitee: 'new', role: 'admin' }
     vi.clearAllMocks()
   })
 
@@ -99,7 +103,7 @@ describe('team routes', () => {
   })
 
   describe('GET /api/admin/team-members', () => {
-    it('lists every team member, with their status, who invited them, and which one is the team member who asks', async () => {
+    it('lists every team member, with their role, their status, who invited them, and which one is the team member who asks', async () => {
       const app = await buildApp()
       const response = await request(app, 'GET', '/api/admin/team-members')
       expect(response.statusCode).toBe(200)
@@ -107,12 +111,12 @@ describe('team routes', () => {
       const expires = inQuebecTime(admins[3].inviteExpiresAt!)
       const createdAt = '2026-10-01T08:00:00-04:00'
       expect(response.json().teamMembers).toEqual([
-        { id: TEST_ADMIN.id, email: TEST_ADMIN.email, status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
-        { id: 'other-id', email: 'other@example.com', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'reset-id', email: 'reset@example.com', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
-        { id: 'invited-id', email: 'invited@example.com', status: 'invited', inviteExpiresAt: expires, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'expired-id', email: 'expired@example.com', status: 'expired', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
-        { id: 'cleaned-up-id', email: 'cleaned-up@example.com', status: 'expired', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
+        { id: TEST_ADMIN.id, email: TEST_ADMIN.email, role: 'admin', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: true },
+        { id: 'other-id', email: 'other@example.com', role: 'staff', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'reset-id', email: 'reset@example.com', role: 'resident', status: 'active', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
+        { id: 'invited-id', email: 'invited@example.com', role: 'staff', status: 'invited', inviteExpiresAt: expires, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'expired-id', email: 'expired@example.com', role: 'admin', status: 'expired', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt, you: false },
+        { id: 'cleaned-up-id', email: 'cleaned-up@example.com', role: 'admin', status: 'expired', inviteExpiresAt: null, invitedBy: null, createdAt, you: false },
       ])
       expect(response.json().total).toBe(6)
     })
@@ -125,9 +129,16 @@ describe('team routes', () => {
       const response = await request(app, 'DELETE', '/api/admin/team-members/other-id')
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
-      expect(store.delete).toHaveBeenCalledWith('other-id')
+      expect(store.delete).toHaveBeenCalledWith('other-id', TEST_ADMIN.id)
       const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Revoked a team member')
-      expect(logged).toMatchObject({ admin: 'other@example.com', by: TEST_ADMIN.email })
+      expect(logged).toMatchObject({ teamMember: 'other@example.com', by: TEST_ADMIN.email })
+    })
+
+    it('fails with 403 when the team member who asks is no longer an admin, e.g. since another one changed their role', async () => {
+      vi.mocked(store.delete).mockResolvedValueOnce('forbidden')
+      const response = await request(await buildApp(), 'DELETE', '/api/admin/team-members/other-id')
+      expect(response.statusCode).toBe(403)
+      expect(response.json()).toEqual({ ok: false, error: 'Only admins can do this' })
     })
 
     it('cancels the invite of a team member who has not accepted it', async () => {
@@ -154,13 +165,56 @@ describe('team routes', () => {
     })
   })
 
+  describe('PUT /api/admin/team-members/:id/role', () => {
+    it("changes a team member's role, gives them back as they are then, and logs who did", async () => {
+      const logs: string[] = []
+      const app = await buildApp({ logs })
+      const response = await request(app, 'PUT', '/api/admin/team-members/other-id/role', { role: 'resident' })
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({
+        ok: true,
+        teamMember: { id: 'other-id', email: 'other@example.com', role: 'resident', status: 'active', inviteExpiresAt: null, invitedBy: TEST_ADMIN.email, createdAt: '2026-10-01T08:00:00-04:00', you: false },
+      })
+      expect(store.changeRole).toHaveBeenCalledWith('other-id', 'resident', TEST_ADMIN.id)
+      const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === "Changed a team member's role")
+      expect(logged).toMatchObject({ teamMember: 'other@example.com', role: 'resident', by: TEST_ADMIN.email })
+      // Including of a team member who hasn't accepted their invite.
+      expect((await request(app, 'PUT', '/api/admin/team-members/invited-id/role', { role: 'admin' })).json().teamMember).toMatchObject({ role: 'admin', status: 'invited' })
+    })
+
+    it('fails with 409 for the team member who asks, whatever the case of their id, and 404 for one who does not exist', async () => {
+      const app = await buildApp()
+      for (const id of [TEST_ADMIN.id, TEST_ADMIN.id.toUpperCase()]) {
+        const response = await request(app, 'PUT', `/api/admin/team-members/${id}/role`, { role: 'staff' })
+        expect(response.statusCode).toBe(409)
+        expect(response.json()).toEqual({ ok: false, error: "You can't change your own role" })
+      }
+      expect(store.changeRole).not.toHaveBeenCalled()
+      const response = await request(app, 'PUT', '/api/admin/team-members/no-such-id/role', { role: 'staff' })
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ ok: false, error: 'No such team member' })
+    })
+
+    it("fails with 400 for a role that isn't one, and with 403 when the team member who asks is no longer an admin", async () => {
+      const app = await buildApp()
+      for (const body of [{}, { role: 'owner' }, { role: null }]) {
+        expect((await request(app, 'PUT', '/api/admin/team-members/other-id/role', body)).statusCode).toBe(400)
+      }
+      expect(store.changeRole).not.toHaveBeenCalled()
+      vi.mocked(store.changeRole).mockResolvedValueOnce('forbidden')
+      const response = await request(app, 'PUT', '/api/admin/team-members/other-id/role', { role: 'staff' })
+      expect(response.statusCode).toBe(403)
+      expect(response.json()).toEqual({ ok: false, error: 'Only admins can do this' })
+    })
+  })
+
   describe('POST /api/admin/invite', () => {
     it('creates an invite, as invited by the team member who asks, refusing active team members, and emails its link', async () => {
       const app = await buildApp()
-      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
+      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com', role: 'staff' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
-      expect(store.invite).toHaveBeenCalledWith('new-admin@example.com', { active: 'refuse', invitedBy: TEST_ADMIN.email })
+      expect(store.invite).toHaveBeenCalledWith('new-admin@example.com', { active: 'refuse', invitedBy: TEST_ADMIN.email, role: 'staff' })
       expect(send).toHaveBeenCalledTimes(1)
       const [email] = send.mock.calls[0]
       expect(email.to).toEqual(['new-admin@example.com'])
@@ -170,7 +224,7 @@ describe('team routes', () => {
     it('fails with 409 for a team member who already accepted their invite', async () => {
       outcome = { kind: 'active' }
       const app = await buildApp()
-      const response = await request(app, 'POST', '/api/admin/invite', { email: 'already-admin@example.com' })
+      const response = await request(app, 'POST', '/api/admin/invite', { email: 'already-admin@example.com', role: 'admin' })
       expect(response.statusCode).toBe(409)
       expect(response.json()).toEqual({ ok: false, error: 'This email address is already that of a team member who accepted their invite' })
       expect(send).not.toHaveBeenCalled()
@@ -183,8 +237,8 @@ describe('team routes', () => {
         ['  New-Admin@example.com \n', 'New-Admin@example.com'],
         [longest, longest],
       ]) {
-        expect((await request(app, 'POST', '/api/admin/invite', { email: sent })).statusCode).toBe(200)
-        expect(store.invite).toHaveBeenLastCalledWith(invited, { active: 'refuse', invitedBy: TEST_ADMIN.email })
+        expect((await request(app, 'POST', '/api/admin/invite', { email: sent, role: 'admin' })).statusCode).toBe(200)
+        expect(store.invite).toHaveBeenLastCalledWith(invited, { active: 'refuse', invitedBy: TEST_ADMIN.email, role: 'admin' })
         expect(send.mock.lastCall![0].to).toEqual([invited])
       }
     })
@@ -211,7 +265,8 @@ describe('team routes', () => {
           method: 'POST',
           url: '/api/admin/invite',
           headers: { 'content-type': 'application/json' },
-          payload: JSON.stringify(body),
+          // With a role, which isn't what's wrong.
+          payload: JSON.stringify(body && typeof body === 'object' && !Array.isArray(body) ? { role: 'admin', ...body } : body),
           cookies: await sessionCookies(),
         })
         expect(response.statusCode).toBe(400)
@@ -220,9 +275,19 @@ describe('team routes', () => {
       expect(store.invite).not.toHaveBeenCalled()
     })
 
+    it("fails with 400 without a role, or with one that isn't one", async () => {
+      const app = await buildApp()
+      for (const role of [undefined, 'owner', null]) {
+        const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com', role })
+        expect(response.statusCode, String(role)).toBe(400)
+        expect(response.json().error).toMatch(/^`role`: /)
+      }
+      expect(store.invite).not.toHaveBeenCalled()
+    })
+
     it("fails with 500, without replacing any earlier invite, when the server can't send emails", async () => {
       const app = await buildApp({ canEmail: false })
-      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
+      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com', role: 'staff' })
       expect(response.statusCode).toBe(500)
       expect(response.json()).toEqual({ ok: false, error: 'Server is not configured to send email' })
       expect(store.invite).not.toHaveBeenCalled()
@@ -234,7 +299,7 @@ describe('team routes', () => {
       vi.mocked(store.invite).mockRejectedValueOnce(new DrizzleQueryError(query, ['new-admin@example.com'], cause))
       const logs: string[] = []
       const app = await buildApp({ logs })
-      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
+      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com', role: 'staff' })
       expect(response.statusCode).toBe(500)
       expect(response.json()).toEqual({ ok: false, error: 'Internal server error' })
       expect(logs.join('')).toContain('57P01')
@@ -245,7 +310,7 @@ describe('team routes', () => {
     it('still succeeds when the email fails to send', async () => {
       send.mockRejectedValueOnce(new EmailNotSent('MessageRejected'))
       const app = await buildApp()
-      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com' })
+      const response = await request(app, 'POST', '/api/admin/invite', { email: 'new-admin@example.com', role: 'staff' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ ok: true })
       expect(store.invite).toHaveBeenCalledTimes(1)

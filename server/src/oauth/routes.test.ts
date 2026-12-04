@@ -5,6 +5,7 @@ import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { OAuthStore } from './store.js'
 import { oauthRoutes } from './routes.js'
+import type { Role } from '../team/roles.js'
 
 const ISSUER = 'https://parking.radio'
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
@@ -20,11 +21,11 @@ const store = {
   delete: vi.fn<OAuthStore['delete']>(async () => true),
 }
 
-async function buildApp(logs?: string[]) {
+async function buildApp(logs?: string[], role: Role = 'admin') {
   const app = Fastify(logs ? { logger: { stream: { write: (line: string) => logs.push(line) } } } : {})
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  acceptSessions(app)
+  acceptSessions(app, { [TEST_ADMIN.id]: role })
   await app.register(oauthRoutes, { store: store as unknown as OAuthStore, issuer: ISSUER })
   return app
 }
@@ -83,7 +84,24 @@ describe('OAuth routes', () => {
       const app = await buildApp()
       const response = await getAuthorization(app, new URLSearchParams(params()).toString())
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual({ ok: true, client: 'Claude', scopes: ['admin'] })
+      expect(response.json()).toEqual({ ok: true, client: 'Claude', scopes: ['tools'] })
+    })
+
+    it("gives the scopes the user's role can grant, and refuses a user whose role can't grant any, e.g. a resident", async () => {
+      expect((await getAuthorization(await buildApp(undefined, 'staff'), new URLSearchParams(params()).toString())).json().scopes).toEqual(['tools'])
+      const app = await buildApp(undefined, 'resident')
+      for (const scope of [undefined, 'tools']) {
+        const response = await getAuthorization(app, new URLSearchParams(params({ scope })).toString())
+        expect(response.statusCode).toBe(400)
+        expect(new URL(response.json().redirect).searchParams.get('error')).toBe('invalid_scope')
+        const posted = await postAuthorization(app, { ...params({ scope }), allow: true })
+        expect(posted.statusCode).toBe(400)
+        // While refusing is refusing, whatever the user can grant.
+        const refused = await postAuthorization(app, { ...params({ scope }), allow: false })
+        expect(refused.statusCode).toBe(200)
+        expect(new URL(refused.json().redirect).searchParams.get('error')).toBe('access_denied')
+      }
+      expect(store.createCode).not.toHaveBeenCalled()
     })
 
     it('fails with where to send the browser to tell the app, when it can be told', async () => {
@@ -129,7 +147,7 @@ describe('OAuth routes', () => {
     it('gives the app a code, which it saves, with the state and the issuer', async () => {
       const app = await buildApp()
       const before = Date.now()
-      const response = await postAuthorization(app, { ...params({ scope: 'admin' }), allow: true })
+      const response = await postAuthorization(app, { ...params({ scope: 'tools' }), allow: true })
       expect(response.statusCode).toBe(200)
       const redirect = new URL(response.json().redirect)
       expect(redirect.origin + redirect.pathname).toBe(CALLBACK)
@@ -139,7 +157,7 @@ describe('OAuth routes', () => {
         clientId: CLAUDE,
         redirectUri: CALLBACK,
         codeChallenge: CHALLENGE,
-        scopes: ['admin'],
+        scopes: ['tools'],
         expiresAt: expect.any(Date),
       })
       const { expiresAt } = store.createCode.mock.calls[0][0]
@@ -179,13 +197,13 @@ describe('OAuth routes', () => {
     it("lists the team member's own, by the names of their apps", async () => {
       const createdAt = new Date('2026-11-01T12:00:00Z')
       const lastUsedAt = new Date('2026-11-02T12:00:00Z')
-      store.list.mockResolvedValueOnce([{ id: 'connection-id', clientId: CLAUDE_CODE, scopes: ['admin'], createdAt, lastUsedAt }])
+      store.list.mockResolvedValueOnce([{ id: 'connection-id', clientId: CLAUDE_CODE, scopes: ['tools'], createdAt, lastUsedAt }])
       const app = await buildApp()
       const response = await app.inject({ method: 'GET', url: '/api/admin/connections', cookies: await sessionCookies() })
       expect(response.json()).toEqual({
         ok: true,
         total: 1,
-        connections: [{ id: 'connection-id', client: 'Claude Code', scopes: ['admin'], createdAt: '2026-11-01T07:00:00-05:00', lastUsedAt: '2026-11-02T07:00:00-05:00' }],
+        connections: [{ id: 'connection-id', client: 'Claude Code', scopes: ['tools'], createdAt: '2026-11-01T07:00:00-05:00', lastUsedAt: '2026-11-02T07:00:00-05:00' }],
       })
       expect(store.list).toHaveBeenCalledWith(TEST_ADMIN.id)
     })

@@ -100,7 +100,7 @@ expect_status 400
 echo "  a new password ends the sessions that started before it"
 reset_cookie="$(session_of "$RESET_EMAIL" first-password)"
 create_admin "$RESET_EMAIL"
-expect_output "is already an admin: this link resets their password"
+expect_output "is already on the team, as an admin: this link resets their password"
 accept_invite "$(invite_token)" second-password
 expect_status 200
 request --header "Cookie: ${reset_cookie}" "${BASE_URL}/api/admin/me"

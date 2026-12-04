@@ -17,6 +17,7 @@ import {
   SESSION_IDLE_SECONDS,
 } from './auth.js'
 import { sessionCookies } from './test-sessions.js'
+import type { Role } from './roles.js'
 
 const DAY = 24 * 60 * 60
 const ADMIN = { id: 'user-1', email: 'admin@example.com', sessionVersion: 0 }
@@ -128,12 +129,12 @@ describe('requireAuth', () => {
   // The version of the sessions of the team member asked about, as the database would say. Null for one who was
   // revoked.
   let version: number
-  const sessionVersion = vi.fn(async (id: string) => (id === 'user-1' ? version : null))
+  const findMember = vi.fn(async (id: string) => (id === 'user-1' ? { email: 'admin@example.com', sessionVersion: version, role: 'staff' as const } : null))
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     version = 0
-    sessionVersion.mockClear()
+    findMember.mockClear()
   })
 
   afterEach(() => {
@@ -143,7 +144,7 @@ describe('requireAuth', () => {
   function buildApp() {
     const app = Fastify()
     app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersion })
+    app.decorate('loginSessions', { findMember })
     app.get('/protected', { preHandler: requireAuth }, async (request) => ({ user: request.user }))
     return app
   }
@@ -168,11 +169,11 @@ describe('requireAuth', () => {
     expect(response.statusCode).toBe(401)
   })
 
-  it('calls the handler with request.user set when the session cookie is valid', async () => {
+  it('calls the handler with request.user set when the session cookie is valid, with their role as it is now', async () => {
     const response = await getProtected(buildApp())
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 0 } })
-    expect(sessionVersion).toHaveBeenCalledWith('user-1')
+    expect(response.json()).toEqual({ user: { id: 'user-1', email: 'admin@example.com', sessionVersion: 0, role: 'staff' } })
+    expect(findMember).toHaveBeenCalledWith('user-1')
   })
 
   it('returns 401 for the session of a team member who was revoked', async () => {
@@ -218,12 +219,14 @@ describe('requireAuth', () => {
 
 describe('renewing sessions', () => {
   const originalEnv = { ...process.env }
-  // The version of the sessions of the team member asked about, as the database would say.
+  // The version of the sessions of the team member asked about, and their role, as the database would say.
   let version: number
+  let role: Role
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     version = 0
+    role = 'admin'
     vi.useFakeTimers({ toFake: ['Date'] })
   })
 
@@ -232,17 +235,18 @@ describe('renewing sessions', () => {
     vi.useRealTimers()
   })
 
-  // An app set up like the server's, errors included, with admin routes that answer, that take a body, and that fail.
+  // An app set up like the server's, errors included, with team routes that answer, that take a body, that fail, and
+  // that are only for some roles.
   async function buildApp() {
     const app = Fastify()
     useZodSchemas(app)
     await app.register(fastifyCookie)
-    app.decorate('loginSessions', { sessionVersion: async (id: string) => (id === ADMIN.id ? version : null) })
+    app.decorate('loginSessions', { findMember: async (id: string) => (id === ADMIN.id ? { email: ADMIN.email, sessionVersion: version, role } : null) })
     const api = zodRoutes(app)
-    const admin = { admin: true, tool: null }
+    const admin = { access: 'team' as const, tool: null }
     api.get('/api/admin/thing', { config: admin, schema: { response: { 200: Ok } } }, async (request) => {
       // The team member, as routes get them, without when they logged in.
-      expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion'])
+      expect(Object.keys(request.user!)).toEqual(['id', 'email', 'sessionVersion', 'role'])
       return { ok: true as const }
     })
     api.put('/api/admin/thing', { config: admin, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok } } }, async () => ({
@@ -251,6 +255,10 @@ describe('renewing sessions', () => {
     api.get('/api/admin/broken', { config: admin, schema: { response: { 200: Ok } } }, async () => {
       throw new Error('broken')
     })
+    api.get('/api/admin/staff', { config: { access: 'staff', tool: null }, schema: { response: { 200: Ok } } }, async () => ({ ok: true as const }))
+    api.put('/api/admin/admin', { config: { access: 'admin', tool: null }, schema: { body: z.object({ on: z.boolean() }), response: { 200: Ok } } }, async () => ({
+      ok: true as const,
+    }))
     return app
   }
 
@@ -340,6 +348,32 @@ describe('renewing sessions', () => {
     }
   })
 
+  it('refuses the team members whose role a route is not for, whatever they send, with their role as it is at each request', async () => {
+    const app = await buildApp()
+    const token = await signSessionToken(ADMIN)
+    const sameOrigin = { 'sec-fetch-site': 'same-origin' }
+    const staff = (headers = {}) => app.inject({ url: '/api/admin/staff', headers, cookies: { [config.sessionCookie]: token } })
+    const admin = (payload: object) => app.inject({ method: 'PUT', url: '/api/admin/admin', payload, headers: sameOrigin, cookies: { [config.sessionCookie]: token } })
+    const expected: [Role, number, number][] = [
+      ['admin', 200, 200],
+      ['staff', 200, 403],
+      ['resident', 403, 403],
+    ]
+    for (const [now, staffStatus, adminStatus] of expected) {
+      role = now
+      expect((await staff()).statusCode, now).toBe(staffStatus)
+      expect((await admin({ on: true })).statusCode, now).toBe(adminStatus)
+      // Before the request is validated.
+      expect((await admin({ on: 'yes' })).statusCode, now).toBe(adminStatus === 200 ? 400 : 403)
+      // While every role can use the routes for the team.
+      expect((await send(app, token)).status, now).toBe(200)
+    }
+    expect((await staff()).json()).toEqual({ ok: false, error: 'Only staff and admins can do this' })
+    expect((await admin({ on: true })).json()).toEqual({ ok: false, error: 'Only admins can do this' })
+    // A request without a session fails with 401 whatever its route.
+    expect((await app.inject({ url: '/api/admin/staff' })).statusCode).toBe(401)
+  })
+
   it("doesn't renew the sessions it refuses", async () => {
     const app = await buildApp()
     const token = await signSessionToken(ADMIN)
@@ -349,6 +383,9 @@ describe('renewing sessions', () => {
       status: 403,
       cookie: undefined,
     })
+    // To a route that isn't for the team member's role.
+    role = 'resident'
+    expect(await send(app, token, { url: '/api/admin/staff' })).toEqual({ status: 403, cookie: undefined })
     // Once the team member chose a new password.
     version = 1
     expect(await send(app, token)).toEqual({ status: 401, cookie: undefined })

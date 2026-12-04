@@ -2,7 +2,8 @@
 
 At `/admin/equipe`: manages the team, who can access the admin pages (see [The team](../../server/team.md)).
 
-- "Ajouter un membre": emails an invite to a given address. It checks the address as the server does first (see
+- "Ajouter un membre": emails an invite to a given address, with the admin role (see
+  [Roles](../../server/team.md#roles)). It checks the address as the server does first (see
   [`POST /api/admin/invite`](../../server/team.md#post-apiadmininvite)): when it isn't an email address, even
   when it's blank, nothing is sent, and "Adresse e-mail invalide." shows under the field, in place of what the previous
   invite said, until the field changes.
@@ -12,7 +13,7 @@ At `/admin/equipe`: manages the team, who can access the admin pages (see [The t
   connections, makes the links to their calendars stop working (see
   [The team's calendars](../../server/team-calendars.md#the-token)), and leaves the sessions they're responsible for
   without a "Responsable" (see [Assignees](../../server/sessions.md#assignees)), or cancels their invite if they haven't
-  accepted it. Those who haven't can be invited again with "renvoyer".
+  accepted it. Those who haven't can be invited again with "renvoyer", with their role.
 
 ## Accepting an invite
 

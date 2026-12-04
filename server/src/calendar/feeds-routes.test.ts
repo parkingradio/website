@@ -56,11 +56,14 @@ const reads: CalendarReads = {
 
 const EVENTS = [{ start: new Date('2026-11-23T15:00:00Z'), end: new Date('2026-11-23T16:00:00Z'), wholeDay: false, title: 'Réparation' }]
 
+// The team members, by id, who aren't admins.
+const ROLES: Parameters<typeof acceptSessions>[1] = { 'staff-id': 'staff' }
+
 async function buildApp(logs?: string[]) {
   const app = Fastify({ logger: logs ? { level: 'info', stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  acceptSessions(app)
+  acceptSessions(app, ROLES)
   await app.register(calendarFeedsRoutes, { feeds: store, reads })
   return app
 }
@@ -104,7 +107,7 @@ describe('calendar feeds routes', () => {
   })
 
   describe('GET /api/admin/calendar/feeds', () => {
-    it('gives every feed, with its kind, its link, when it was last read, and why that failed', async () => {
+    it('gives every feed, with its kind, its link to admins, when it was last read, and why that failed', async () => {
       const app = await buildApp()
       const list = async () => (await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })).json()
       const feed = {
@@ -117,6 +120,16 @@ describe('calendar feeds routes', () => {
       expect(await list()).toEqual({ ok: true, total: 1, feeds: [{ ...feed, readAt: '2026-11-22T12:00:00-05:00', error: "The link can't be read: its server fails (503)" }] })
     })
 
+    it('gives staff every feed without its link', async () => {
+      const app = await buildApp()
+      const staff = await sessionCookies({ id: 'staff-id', email: 'staff@example.com', sessionVersion: 0 })
+      const response = await app.inject({ method: 'GET', url: URL, cookies: staff })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().feeds).toEqual([expect.objectContaining({ id: FEED_A, name: "Calendrier de l'équipe" })])
+      expect(response.json().feeds[0]).not.toHaveProperty('link')
+      expect(response.body).not.toContain(LINK)
+    })
+
     it('requires a session', async () => {
       const app = await buildApp()
       expect((await app.inject({ method: 'GET', url: URL })).statusCode).toBe(401)
@@ -127,7 +140,7 @@ describe('calendar feeds routes', () => {
     const refresh = async (app: App, headers: Record<string, string> = {}) =>
       app.inject({ method: 'POST', url: `${URL}/refresh`, headers, cookies: await sessionCookies() })
 
-    it('reads every feed, then gives every feed as it is once each read has ended, with its link', async () => {
+    it('reads every feed, then gives every feed as it is once each read has ended, without its link', async () => {
       const app = await buildApp()
       // What the reads keep is only there once they've ended.
       vi.mocked(reads.refresh).mockImplementation(async () => {
@@ -140,7 +153,7 @@ describe('calendar feeds routes', () => {
         total: 1,
         feeds: [
           {
-            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities', link: LINK },
+            ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities' },
             ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00' },
             ...{ updatedBy: null, updatedAt: null, readAt: '2026-11-22T12:00:00-05:00', error: "The link can't be read: its server fails (503)" },
           },

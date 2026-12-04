@@ -1,9 +1,9 @@
 # MCP server
 
 The server is an MCP ([Model Context Protocol](https://modelcontextprotocol.io)) server at `/mcp`, so that apps like
-Claude can do what the team does on the admin pages, on behalf of a team member who connected them (see
-[OAuth](oauth.md)). Its tools are the endpoints of the API, with a few exceptions (see [Tools](#tools)). Its address,
-`<site>/mcp`, is what team members give Claude to connect it (see
+Claude can do what the team does on the admin pages, on behalf of a team member who connected them, within their role
+(see [OAuth](oauth.md)). Its tools are the endpoints of the API, with a few exceptions (see [Tools](#tools)). Its
+address, `<site>/mcp`, is what team members give Claude to connect it (see
 [Intégrations](../client/admin/integrations.md#connecter-claude)).
 
 ## The endpoint
@@ -31,7 +31,7 @@ site: its data is for testing.". Then they are:
 > knows of, their applications to play, the sessions at its studio and the sets played during them, its team, the
 > radio's rotation, the YouTube channel the site's lives are read from, and the calendars the studio's
 > unavailabilities, and the time protected for its sessions, are read from. They act as the team member who connected
-> you, and what you change is saved in their name. Before using an area's tools, read its rules with
+> you, within their role, and what you change is saved in their name. Before using an area's tools, read its rules with
 > `read_documentation`. The lists the rules name, e.g. `GENRES`, are the values the tools take, and the files they name
 > aren't available to you. Parking Radio is in Québec City: the tools give times in Québec time, with their offset from
 > UTC. Those you send must be in Québec time too, with the offset from UTC in effect at that time, which changes with
@@ -52,16 +52,16 @@ tells apps how to get one (see [Authorizing an app](oauth.md#authorizing-an-app)
 anymore, `error="invalid_token"` too:
 
 ```http
-WWW-Authenticate: Bearer resource_metadata="<site>/.well-known/oauth-protected-resource/mcp", scope="admin"
+WWW-Authenticate: Bearer resource_metadata="<site>/.well-known/oauth-protected-resource/mcp", scope="tools"
 ```
 
 `scope` is the scope of every tool for now (see below).
 
-Each tool needs a scope, which for now is always `admin` (see [Scopes](oauth.md#scopes)). A tool whose scope the
-connection doesn't have, but its user does, fails with 403, with `WWW-Authenticate: Bearer error="insufficient_scope"`,
-the scopes it needs in `scope`, and `resource_metadata`, so that the app asks the user to allow it again. When the user
-doesn't have it either, the tool fails like any other (see [Results](#results)), since allowing the app again wouldn't
-help.
+Each tool needs a scope, which for now is always `tools` (see [Scopes](oauth.md#scopes)). A tool whose scope the
+connection doesn't have, but its user can grant, fails with 403, with `WWW-Authenticate: Bearer
+error="insufficient_scope"`, the scopes it needs in `scope`, and `resource_metadata`, so that the app asks the user to
+allow it again. When the user's role can't grant it either, the tool isn't listed (see [Tools](#tools)), since allowing
+the app again wouldn't help.
 
 There's no rate limit (see [Conventions](README.md#conventions)).
 
@@ -86,8 +86,8 @@ collective's profiles, except:
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
   its link, which is a secret (see [Calendar feeds' links](#results)), and a feed that's removed can only be added
-  again with its link. `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every
-  feed again, are tools, without the links.
+  again with its link. `GET /api/admin/calendar/feeds`, whose tool gives the feeds without their links, and
+  `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
 - The endpoints of the token of the team's calendars (see [The team's calendars](team-calendars.md)), since the token is
   a secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the
@@ -99,6 +99,13 @@ collective's profiles, except:
   them are tools, e.g. `delete_session_flyer`.
 
 There's also [`read_documentation`](#read_documentation).
+
+`tools/list` only lists the tools that the connection's user can use, as their role is at that request (see
+[Roles](team.md#roles)): those whose scope their role can grant, and whose endpoint is public or for their role (see the
+index of the [endpoints](README.md#endpoints)), and `read_documentation`, when their role can grant its scope: for now,
+admins and staff get every tool, and residents none. Apps can keep the list they got earlier, e.g. once the user's role
+changes: a tool that isn't listed then fails like a tool that doesn't exist, with a JSON-RPC error (`-32602`) rather
+than a result, e.g. "Tool delete_session not found".
 
 Each tool's name is its endpoint's operation id in `server/openapi.json`, in snake case: a verb (`list`, `get`,
 `create`, `update`, `delete`, or another one for what the others don't say, e.g. `preview`), then what it acts on, then
@@ -159,7 +166,7 @@ endpoint does, and its description says that given as `null` or a blank string, 
 
 **Calendar feeds' links.** The links of [calendar feeds](calendar.md#feeds) are never in what tools give, whether they
 succeed or fail, wherever a feed is in their endpoint's response, since they're secrets. The descriptions of the tools
-whose endpoints give feeds say so.
+whose endpoints give feeds with their links say so.
 
 ### Hints
 

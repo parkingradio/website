@@ -1,20 +1,30 @@
 import { findClient, isRedirectUri } from './clients.js'
 import type { OAuthClient } from './clients.js'
+import type { Role } from '../team/roles.js'
 
 // The authorization step of OAuth (see Authorizing an app in docs/design/server/oauth.md): the request an app sends the
 // team member's browser to the authorization page with, which the page shows, then allows or refuses through the
 // routes.
 
-export const SCOPES = ['admin'] as const
+// What connections can do (see Scopes in docs/design/server/oauth.md): `tools` is the MCP server's tools.
+export const SCOPES = ['tools'] as const
 export type Scope = (typeof SCOPES)[number]
 
-// The scopes a user can give apps. Every user has them all for now.
-export function scopesOf(): Scope[] {
-  return [...SCOPES]
+// The scopes a user with each role can grant apps.
+const ROLE_SCOPES: Record<Role, readonly Scope[]> = { admin: ['tools'], staff: ['tools'], resident: [] }
+
+export function scopesOf(role: Role): Scope[] {
+  return [...ROLE_SCOPES[role]]
 }
 
 function isScope(scope: string): scope is Scope {
   return (SCOPES as readonly string[]).includes(scope)
+}
+
+// The scopes the server knows of those an app sent, separated by spaces, each once, in their order: the others are
+// ignored.
+export function knownScopes(scope: string): Scope[] {
+  return [...new Set(scope.split(/\s+/).filter(isScope))]
 }
 
 // The address of the MCP server, which tokens are for (`resource`), on the site at `issuer`.
@@ -52,7 +62,7 @@ export function redirectTo(redirectUri: string, params: Record<string, string | 
   return url.href
 }
 
-// Checks an authorization request for a user who has `userScopes`, on the site at `issuer`. `client_id` and
+// Checks an authorization request for a user who can grant `userScopes`, on the site at `issuer`. `client_id` and
 // `redirect_uri` are checked first, since until they are, the browser can't be sent back to the app.
 export function checkAuthorization(params: AuthorizationParams, { issuer, userScopes }: { issuer: string; userScopes: Scope[] }): CheckedAuthorization {
   const clientId = params.client_id
@@ -83,8 +93,11 @@ export function checkAuthorization(params: AuthorizationParams, { issuer, userSc
   if (resource !== undefined && !isResource(resource, mcpAddress(issuer))) {
     return back('invalid_target', '`resource` has to be the MCP server')
   }
-  // Those the server doesn't know are ignored, and asking for none of those it knows means all of the user's.
-  const asked = [...new Set((scope ?? '').split(/\s+/).filter(isScope))]
-  if (asked.some((scope) => !userScopes.includes(scope))) return back('invalid_scope', "The app asks for a scope the user doesn't have")
-  return { ok: true, client, redirectUri, codeChallenge, scopes: asked.length > 0 ? asked : userScopes, state }
+  // Those the server doesn't know are ignored, and asking for none of those it knows means all of those the user can
+  // grant, which can be none.
+  const asked = knownScopes(scope ?? '')
+  if (asked.some((scope) => !userScopes.includes(scope))) return back('invalid_scope', "The app asks for a scope the user can't grant")
+  const scopes = asked.length > 0 ? asked : userScopes
+  if (scopes.length === 0) return back('invalid_scope', "The user can't grant any scope")
+  return { ok: true, client, redirectUri, codeChallenge, scopes, state }
 }

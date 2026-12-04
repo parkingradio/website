@@ -116,7 +116,7 @@ describe('the token', () => {
     expect(await tokenOf(ana)).toBe(token)
     expect((await sessionsFeed(token)).statusCode).toBe(200)
 
-    await teamStore(database.db).delete(ana.id)
+    await teamStore(database.db).delete(ana.id, (await createAdmin('revoker@example.com')).id)
     expect((await sessionsFeed(token)).statusCode).toBe(403)
     // A request whose session was checked before the team member was revoked.
     for (const method of ['GET', 'POST'] as const) {

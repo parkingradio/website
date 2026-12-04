@@ -256,6 +256,20 @@ exchange() {
         --data-urlencode "resource=${ISSUER}/mcp" "$TOKEN_ENDPOINT"
 }
 
+# refresh <refresh token> [<scope>] -- get new tokens with a refresh token.
+refresh() {
+    local scope=()
+    if [ -n "${2:-}" ]; then scope=(--data-urlencode "scope=$2"); fi
+    request --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$1" \
+        --data-urlencode "client_id=${CLAUDE}" ${scope[@]+"${scope[@]}"} "$TOKEN_ENDPOINT"
+}
+
+# mcp <JSON-RPC message> -- send a message to the MCP server, with the access token in `access`.
+mcp() {
+    request --header "Authorization: Bearer ${access}" --header 'Accept: application/json, text/event-stream' \
+        --header 'Content-Type: application/json' --header 'MCP-Protocol-Version: 2025-11-25' --data "$1" "${BASE_URL}/mcp"
+}
+
 # token_hash <code or token> -- the hash the server keeps of it, in SQL.
 token_hash() {
     printf "encode(sha256(convert_to('%s', 'UTF8')), 'hex')" "$1"

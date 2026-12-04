@@ -127,7 +127,8 @@ describe('GET /api/admin/calendar/conflicts', () => {
       [STAYS, true, 'It failed'],
       [UNREAD, true, null],
     ])
-    expect(body.feeds[0].link).toBe('https://example.com/team.ics')
+    // Without their links, which only the endpoints of feeds give.
+    expect(body.feeds[0]).not.toHaveProperty('link')
     expect(body.conflicts).toEqual([
       {
         id: expect.stringMatching(/^[0-9a-f]{32}$/),

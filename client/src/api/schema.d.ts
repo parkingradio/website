@@ -408,6 +408,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/team-members/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a team member's role, which takes effect right away, and ends their connections that have a scope it can't grant */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        role: components["schemas"]["TeamRole"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            teamMember: components["schemas"]["TeamMember"];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/invite": {
         parameters: {
             query?: never;
@@ -430,6 +532,7 @@ export interface paths {
                     "application/json": {
                         /** @description An email address, which is trimmed, up to 200 characters */
                         email: string;
+                        role: components["schemas"]["TeamRole"];
                     };
                 };
             };
@@ -2729,7 +2832,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reads every calendar feed now, and gives every feed once each read is done or failed */
+        /** Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed */
         post: operations["refresh_calendar_feeds"];
         delete?: never;
         options?: never;
@@ -3108,6 +3211,15 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -3324,6 +3436,15 @@ export interface paths {
                 };
                 /** @description Default Response */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4051,8 +4172,8 @@ export interface components {
             id: string;
             name: string;
             kind: components["schemas"]["CalendarFeedKind"];
-            /** @description Its link, as the server keeps it */
-            link: string;
+            /** @description Its link, as the server keeps it. Only admins get it */
+            link?: string;
             /** @description The email of the team member who added it */
             createdBy: string;
             /** Format: date-time */
@@ -4071,6 +4192,23 @@ export interface components {
          * @enum {string}
          */
         CalendarFeedKind: "unavailabilities" | "holds";
+        CalendarFeedStatus: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["CalendarFeedKind"];
+            /** @description The email of the team member who added it */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The email of the team member who last changed it, or null until it is changed */
+            updatedBy: string | null;
+            /** @description When it was last changed, or null until it is */
+            updatedAt: string | null;
+            /** @description When it was last read successfully, or null until then */
+            readAt: string | null;
+            /** @description Why its last read failed, or null when it succeeded, or until it is read */
+            error: string | null;
+        };
         CalendarUnassignedSession: {
             id: string;
             /** @description What the session is called: its name, or else the one its type gives it. Never empty */
@@ -4251,6 +4389,7 @@ export interface components {
             ok: true;
             id: string;
             email: string;
+            role: components["schemas"]["TeamRole"];
         };
         MovedSetResponse: {
             /** @constant */
@@ -4666,6 +4805,7 @@ export interface components {
         TeamMember: {
             id: string;
             email: string;
+            role: components["schemas"]["TeamRole"];
             /** @enum {string} */
             status: "active" | "invited" | "expired";
             inviteExpiresAt: string | null;
@@ -4678,6 +4818,8 @@ export interface components {
             id: string;
             email: string;
         };
+        /** @enum {string} */
+        TeamRole: "resident" | "staff" | "admin";
         /** @description In Québec time, ending later the same day */
         TimeSlot: {
             start: string;
@@ -4855,6 +4997,15 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -4926,6 +5077,15 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5050,6 +5210,15 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -5095,6 +5264,15 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5150,6 +5328,15 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -5189,6 +5376,15 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6388,6 +6584,15 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8006,6 +8211,15 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -8036,7 +8250,7 @@ export interface operations {
                         ok: true;
                         /** @description How many items the list has */
                         total: number;
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                     };
                 };
             };
@@ -8106,8 +8320,8 @@ export interface operations {
                          * @description The day the sessions outside protected time and the available time are counted from: today, in Québec
                          */
                         today: string;
-                        /** @description Every feed, in the order they were added, with when each was last read, and why that failed */
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        /** @description Every feed, without its link, in the order they were added, with when each was last read, and why that failed */
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                         /** @description The sessions with a start that take some of the days, whatever their status, by start */
                         sessions: components["schemas"]["Session"][];
                         /** @description The unavailabilities that take some of the days, by start, then end */
@@ -8182,7 +8396,7 @@ export interface operations {
                         /** @description The last day, as it was given, or worked out from `from` */
                         to: string;
                         /** @description Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed */
-                        feeds: components["schemas"]["CalendarFeed"][];
+                        feeds: components["schemas"]["CalendarFeedStatus"][];
                         /** @description How many items the list has */
                         total: number;
                         /** @description By start, then end */

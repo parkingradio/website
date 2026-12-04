@@ -1,8 +1,8 @@
 # Admin
 
 This part of the site provides the tools Parking Radio's team uses to run the project. It lives under
-`/admin`, which isn't linked from the navigation bar. The whole team uses the admin pages: "admin" only names this part
-of the site, and what's named after it, not who uses it (see [The team](../../server/team.md)).
+`/admin`, which isn't linked from the navigation bar. The whole team uses the admin pages, whatever their role: besides
+the admin role, "admin" names this part of the site and what's named after it (see [The team](../../server/team.md)).
 
 Every admin page requires being logged in as a team member. Logged out, a page shows a login form in its place, and
 once logged in it shows the page that was asked for. This includes a session that ends while a page is open, e.g. when

@@ -99,7 +99,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   api.get(
     '/api/admin/video/credentials',
     {
-      config: { admin: true, tool: { title: 'Voir la connexion YouTube' } },
+      config: { access: 'staff', tool: { title: 'Voir la connexion YouTube' } },
       schema: {
         operationId: 'get_youtube_credentials',
         summary: 'The YouTube channel the site reads its lives from, and why the last read failed, if it did',
@@ -117,7 +117,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   api.get(
     '/api/admin/video/live',
     {
-      config: { admin: true, tool: { title: 'Voir le direct YouTube' } },
+      config: { access: 'staff', tool: { title: 'Voir le direct YouTube' } },
       schema: {
         operationId: 'get_youtube_live',
         summary: 'Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did',
@@ -153,7 +153,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   api.post(
     '/api/admin/video/credentials/check',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Whether YouTube accepts a key and finds a channel, without saving them',
         tags: ['Video'],
@@ -171,7 +171,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
   api.put(
     '/api/admin/video/credentials',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'Entering the YouTube channel and the key it is read with',
         tags: ['Video'],

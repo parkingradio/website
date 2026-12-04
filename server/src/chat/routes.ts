@@ -65,7 +65,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
   api.get(
     '/api/admin/chat/discord',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'staff', tool: null },
       schema: {
         summary: 'The Discord bot the server reaches the chat through, and its channel',
         tags: ['Chat'],
@@ -89,7 +89,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
   api.post(
     '/api/admin/chat/discord/check',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: "Whether a bot's token and a channel pass the check with Discord, without saving them",
         tags: ['Chat'],
@@ -107,7 +107,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
   api.put(
     '/api/admin/chat/discord',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: "Entering the Discord bot's token and the channel it reaches",
         tags: ['Chat'],

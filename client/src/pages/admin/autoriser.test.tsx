@@ -20,7 +20,7 @@ const PARAMS = {
 }
 const SEARCH = new URLSearchParams(PARAMS).toString()
 const CHECK = `/api/admin/oauth/authorization?${SEARCH}`
-const ASKED_BY_CLAUDE = { ok: true, client: 'Claude', scopes: ['admin'] }
+const ASKED_BY_CLAUDE = { ok: true, client: 'Claude', scopes: ['tools'] }
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback?code=the-code&state=the-state&iss=https%3A%2F%2Fparking.radio'
 
 function renderAt(search = SEARCH) {

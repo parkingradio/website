@@ -4,22 +4,28 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type {} from '@fastify/cookie'
 import type { ApiError } from '../api/schemas.js'
 import type { TeamStore } from './store.js'
+import { FORBIDDEN, canAccess } from './roles.js'
+import type { Role } from './roles.js'
 import { config } from '../core/config.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
-    user?: SessionUser
+    user?: LoggedInUser
   }
   interface FastifyInstance {
     // What requireAuth checks sessions against, so that sessions end when their team member is revoked or chooses a new
-    // password. app.ts sets it up, and so do the tests of routes that require a session.
-    loginSessions: Pick<TeamStore, 'sessionVersion'>
+    // password, and where it reads their role. app.ts sets it up, and so do the tests of routes that require a session.
+    loginSessions: Pick<TeamStore, 'findMember'>
   }
 }
 
 // A team member, as their sessions have them, with the version their sessions have (see `sessionVersion` in
 // db/schema.ts).
 export type SessionUser = { id: string; email: string; sessionVersion: number }
+
+// The team member of a request's session, with their role as it is at that request (see "Roles" in
+// docs/design/server/team.md), which sessions don't have.
+export type LoggedInUser = SessionUser & { role: Role }
 
 const DAY_SECONDS = 24 * 60 * 60
 // How long a session lasts from when its cookie was last set, and from logging in at most (see "Sessions" in
@@ -133,10 +139,11 @@ function isCrossOrigin(request: FastifyRequest): boolean {
 // What requests to team endpoints get without a session (see "Team endpoints" in docs/design/server/README.md).
 export const UNAUTHORIZED: ApiError = { ok: false, error: 'Unauthorized' }
 
-// Refuses requests without a team member's session, and those from another origin's page, and renews the sessions of
-// those it lets through once they're more than SESSION_RENEWAL_SECONDS old (see "Sessions" in
-// docs/design/server/team.md). Routes with zod schemas get it with `config: { admin: true }` (see api/schemas.ts). It
-// returns the reply when it refuses a request, so that Fastify waits for it to be sent.
+// Refuses requests without a team member's session, those from another origin's page, and those of a team member whose
+// role isn't one the route is for (its `config.access`), and renews the sessions of those it lets through once they're
+// more than SESSION_RENEWAL_SECONDS old (see "Sessions" in docs/design/server/team.md). Routes with zod schemas get it
+// with `config.access` (see api/schemas.ts). It returns the reply when it refuses a request, so that Fastify waits for
+// it to be sent.
 //
 // A request still being answered when its session's cookie is cleared, e.g. by logging out or accepting an invite, can
 // renew the session after the response that cleared it, if it's the session's first in a day, and so put it back.
@@ -148,11 +155,16 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
   const token = request.cookies[config.sessionCookie]
   const session = token ? await verifySessionToken(token) : null
   // The session also has to be one that hasn't ended since, by its team member being revoked or choosing a new
-  // password.
-  if (!session || (await request.server.loginSessions.sessionVersion(session.user.id)) !== session.user.sessionVersion) {
+  // password. Their role is read along with it, at each request, so that changing it takes effect right away.
+  const now = session && (await request.server.loginSessions.findMember(session.user.id))
+  if (!session || !now || now.sessionVersion !== session.user.sessionVersion) {
     return reply.code(401).send(UNAUTHORIZED)
   }
-  request.user = session.user
+  request.user = { ...session.user, role: now.role }
+  const access = request.routeOptions.config.access
+  if (access && !canAccess(now.role, access)) {
+    return reply.code(403).send({ ok: false, error: FORBIDDEN[access]! } satisfies ApiError)
+  }
   // The tokens of the requests the MCP server sends for its tools are only ever a few seconds old, so they're never renewed.
   if (nowSeconds() - session.issuedAt > SESSION_RENEWAL_SECONDS) {
     await setSessionCookie(reply, session.user, session.loggedInAt)

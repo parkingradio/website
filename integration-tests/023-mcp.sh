@@ -8,14 +8,7 @@
 source "$(dirname "$0")/lib.sh"
 
 readonly IP=198.51.100.23
-readonly MCP="${BASE_URL}/mcp"
 readonly EMAIL="mcp-artist@integration.test"
-
-# mcp <JSON-RPC message> -- send a message to the MCP server, with the access token in `access`.
-mcp() {
-    request --header "Authorization: Bearer ${access}" --header 'Accept: application/json, text/event-stream' \
-        --header 'Content-Type: application/json' --header 'MCP-Protocol-Version: 2025-11-25' --data "$1" "$MCP"
-}
 
 # call <tool> <arguments as JSON> -- call a tool.
 call() {
@@ -31,7 +24,7 @@ echo "  without an access token, the MCP server says where to get one"
 access=""
 mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 expect_status 401
-expect_header WWW-Authenticate "Bearer resource_metadata=\"${ISSUER}/.well-known/oauth-protected-resource/mcp\", scope=\"admin\""
+expect_header WWW-Authenticate "Bearer resource_metadata=\"${ISSUER}/.well-known/oauth-protected-resource/mcp\", scope=\"tools\""
 
 exchange "$(authorize)"
 expect_status 200
@@ -201,10 +194,10 @@ call delete_artist "{\"id\":\"${artist}\"}"
 expect_body_contains '{\"ok\":true}'
 
 echo "  only POST is answered at /mcp, and other paths under it don't exist"
-request --header "Authorization: Bearer ${access}" "$MCP"
+request --header "Authorization: Bearer ${access}" "${BASE_URL}/mcp"
 expect_status 405
 expect_header Allow 'POST'
-request "${MCP}/other"
+request "${BASE_URL}/mcp/other"
 expect_status 404
 expect_body '^\{"ok":false,"error":"Not found"\}$'
 

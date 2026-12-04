@@ -225,6 +225,13 @@
       "when": 1796235506547,
       "tag": "0031_session_assignees",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796346877321,
+      "tag": "0032_team_roles_and_tools_scope",
+      "breakpoints": true
     }
   ]
 }

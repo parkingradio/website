@@ -105,7 +105,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.get(
     '/api/admin/collectives',
     {
-      config: { admin: true, tool: { title: 'Lister les collectifs' } },
+      config: { access: 'team', tool: { title: 'Lister les collectifs' } },
       schema: {
         operationId: 'list_collectives',
         summary: 'Every collective, by name',
@@ -122,7 +122,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.get(
     '/api/admin/collectives/:id',
     {
-      config: { admin: true, tool: { title: 'Voir un collectif' } },
+      config: { access: 'team', tool: { title: 'Voir un collectif' } },
       schema: {
         operationId: 'get_collective',
         summary: 'A collective',
@@ -151,7 +151,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.post(
     '/api/admin/collectives',
     {
-      config: { admin: true, tool: { title: 'Ajouter un collectif' } },
+      config: { access: 'team', tool: { title: 'Ajouter un collectif' } },
       schema: {
         operationId: 'create_collective',
         summary: 'Adds a collective, with or without a photo, and the members it names',
@@ -207,7 +207,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.patch(
     '/api/admin/collectives/:id',
     {
-      config: { admin: true, tool: { title: 'Modifier un collectif' } },
+      config: { access: 'team', tool: { title: 'Modifier un collectif' } },
       schema: {
         operationId: 'update_collective',
         summary: "Changes a collective's profile and members, only the fields it's given, but not its photo",
@@ -226,7 +226,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.put(
     '/api/admin/collectives/:id/photo',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: 'Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else',
         tags: ['Collectives'],
@@ -245,7 +245,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.delete(
     '/api/admin/collectives/:id/photo',
     {
-      config: { admin: true, tool: { title: "Retirer la photo d'un collectif" } },
+      config: { access: 'staff', tool: { title: "Retirer la photo d'un collectif" } },
       schema: {
         operationId: 'delete_collective_photo',
         summary: "Removes a collective's photo, which is deleted, and changes nothing else",
@@ -260,7 +260,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.delete(
     '/api/admin/collectives/:id',
     {
-      config: { admin: true, tool: { title: 'Supprimer un collectif' } },
+      config: { access: 'staff', tool: { title: 'Supprimer un collectif' } },
       schema: {
         operationId: 'delete_collective',
         summary:

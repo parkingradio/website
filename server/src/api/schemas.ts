@@ -3,6 +3,8 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { checksOrigin, requireAuth } from '../team/auth.js'
+import { FORBIDDEN } from '../team/roles.js'
+import type { Access } from '../team/roles.js'
 import { logApiErrors, useApiErrors } from './errors.js'
 
 // What the routes' zod schemas share. The schemas validate requests and responses, and openapi.json is generated from
@@ -10,8 +12,9 @@ import { logApiErrors, useApiErrors } from './errors.js'
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    // The route requires a team member's session: see `useZodSchemas`.
-    admin?: boolean
+    // The route requires the session of a team member, whose role it's for (see team/roles.ts), as the index of the
+    // endpoints in docs/design/server/README.md says: see `useZodSchemas`.
+    access?: Access
     // The route's tool of the MCP server (see docs/design/server/mcp.md), or null when it isn't one, which every admin
     // route has to say. Its name is the route's `operationId`.
     tool?: ToolConfig | null
@@ -119,7 +122,8 @@ export { Day, Timestamp } from './formats.js'
 // The errors that routes can fail with because of what they are, which they don't declare:
 // - 400 when the route has a schema for its request, which refuses the requests that don't match it (or describes a
 //   multipart request, which the route checks itself),
-// - 401 when it requires a team member's session, and 403 too when its method isn't GET (see requireAuth),
+// - 401 when it requires a team member's session, and 403 too when it's not for every role, or its method isn't GET (see
+//   requireAuth),
 // - 500 for every route.
 // Routes declare the other errors they send, e.g. `404: ApiError`, including generic ones they send themselves, e.g. a
 // 400 for a request that matches its schema but is still refused, so that the handler's types allow it. Errors that
@@ -128,24 +132,24 @@ function addGenericErrors(route: RouteOptions) {
   // CORS preflights aren't part of the API: they have no schema, and answer without a body.
   if (route.method === 'OPTIONS') return
   const where = `${route.method} ${route.url}`
-  // Admin routes say so with `config.admin`, rather than with requireAuth itself, so that the same option both checks the
-  // session and declares the errors that come with it.
+  // Team routes say so with `config.access`, rather than with requireAuth itself, so that the same option both checks the
+  // session and the role, and declares the errors that come with them.
   const hooks = [route.onRequest, route.preValidation, route.preHandler].flat()
-  if (hooks.includes(requireAuth)) throw new Error(`${where}: set \`config: { admin: true }\` rather than using requireAuth`)
+  if (hooks.includes(requireAuth)) throw new Error(`${where}: set \`config.access\` rather than using requireAuth`)
   if (!route.schema) throw new Error(`${where}: routes declared with zodRoutes need a schema`)
-  const admin = route.config?.admin === true
+  const access = route.config?.access
   const methods = [route.method].flat()
   // Its GET would be declared as failing with 403 too, since the document has the same responses for every method.
-  if (admin && methods.some(checksOrigin) && !methods.every(checksOrigin)) throw new Error(`${where}: one route per method`)
-  // Before the request is parsed and validated, so that requests without a session fail with 401 (or 403) whatever they
-  // send, rather than with 400.
-  if (admin) route.onRequest = [requireAuth, route.onRequest ?? []].flat()
+  if (access && methods.some(checksOrigin) && !methods.every(checksOrigin)) throw new Error(`${where}: one route per method`)
+  // Before the request is parsed and validated, so that requests without a session, or of a team member whose role it
+  // isn't for, fail with 401 or 403 whatever they send, rather than with 400.
+  if (access) route.onRequest = [requireAuth, route.onRequest ?? []].flat()
 
   const statuses = [500]
   const { params, querystring, body, headers, multipart } = route.schema
   if (params || querystring || body || headers || multipart) statuses.push(400)
-  if (admin) statuses.push(401)
-  if (admin && methods.some(checksOrigin)) statuses.push(403)
+  if (access) statuses.push(401)
+  if (access && (FORBIDDEN[access] || methods.some(checksOrigin))) statuses.push(403)
   const errors = Object.fromEntries(statuses.map((status) => [status, ApiError]))
   route.schema = { ...route.schema, response: { ...errors, ...(route.schema.response as object | undefined) } }
 }
@@ -206,17 +210,17 @@ export function useZodSchemas(app: FastifyInstance) {
     return new Error(issues.join(', '))
   })
   app.addHook('onRoute', function (route) {
-    // `config.admin` is only enforced for the routes of zodRoutes, so it mustn't go unnoticed anywhere else.
-    if (route.config?.admin && !this.hasDecorator('zodRoutes')) {
-      throw new Error(`${route.method} ${route.url}: \`config.admin\` only works for the routes of zodRoutes`)
+    // `config.access` is only enforced for the routes of zodRoutes, so it mustn't go unnoticed anywhere else.
+    if (route.config?.access && !this.hasDecorator('zodRoutes')) {
+      throw new Error(`${route.method} ${route.url}: \`config.access\` only works for the routes of zodRoutes`)
     }
-    // Clients tell admin routes by their path, e.g. to take a 401 to mean that the session ended.
-    if (Boolean(route.config?.admin) !== route.url.startsWith('/api/admin/')) {
-      throw new Error(`${route.method} ${route.url}: admin routes are those under /api/admin/, and only those`)
+    // Clients tell team routes by their path, e.g. to take a 401 to mean that the session ended.
+    if (Boolean(route.config?.access) !== route.url.startsWith('/api/admin/')) {
+      throw new Error(`${route.method} ${route.url}: the routes with \`config.access\` are those under /api/admin/, and only those`)
     }
-    // So that no admin route becomes a tool, or misses being one, without saying so.
-    if (route.config?.admin && route.config.tool === undefined) {
-      throw new Error(`${route.method} ${route.url}: admin routes say whether they're tools, with \`config.tool\``)
+    // So that no team route becomes a tool, or misses being one, without saying so.
+    if (route.config?.access && route.config.tool === undefined) {
+      throw new Error(`${route.method} ${route.url}: team routes say whether they're tools, with \`config.tool\``)
     }
     if (route.config?.tool && !TOOL_NAME.test(route.schema?.operationId ?? '')) {
       throw new Error(`${route.method} ${route.url}: a tool's \`operationId\` is its name, e.g. \`update_set_status\``)
@@ -237,8 +241,8 @@ export function useZodSchemas(app: FastifyInstance) {
 // order of the schema's fields.
 export const firstIssue = (errors: FastifySchemaValidationError[]) => new Error(errors[0].message)
 
-// The routes of a plugin, declared with zod schemas. Their responses get the generic errors, and admin routes check the
-// session (see `addGenericErrors`).
+// The routes of a plugin, declared with zod schemas. Their responses get the generic errors, and team routes check the
+// session and the role (see `addGenericErrors`).
 export function zodRoutes(app: FastifyInstance) {
   // Unless a parent plugin already did, since its routes are this plugin's too.
   if (!app.hasDecorator('zodRoutes')) {

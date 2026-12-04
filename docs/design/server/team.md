@@ -1,23 +1,50 @@
 # The team
 
-The team is everyone who can access the admin pages. Team members can be assigned sessions, which they're then
-responsible for running (see [Assignees, in Sessions](sessions.md#assignees)). Apps connected to the
-[MCP server](mcp.md) can only list the team, e.g. to find the id of the one to assign: they can't invite or revoke
-anyone.
+The team is everyone who can access the admin pages, each with a role, which says what they can do there. Team
+members can be assigned sessions, which they're then responsible for running (see
+[Assignees, in Sessions](sessions.md#assignees)). Apps connected to the [MCP server](mcp.md) can only list the team,
+e.g. to find the id of the one to assign: they can't invite or revoke anyone, or change their role.
 
 ## Roles
 
-Every team member can do everything: there are no roles. There's no one on the team to begin with: the first team
-member of a deployment is created with `tools/create-admin` (see [deployment.md](../../deployment.md#creating-admins)),
-which also gives a team member who forgot their password a link to choose a new one.
+Every team member is an admin, staff or a resident:
+
+- **Admins** can do everything, including managing the team, i.e. inviting team members, revoking them, and changing
+  their role, whatever it is, and changing the configuration: the credentials of the SoundCloud app, of YouTube and of
+  the chat's Discord bot, the calendar feeds, the feature flags, and who applications are emailed to.
+- **Staff** see everything, the team and the configuration included, but calendar feeds' links, and do everything but
+  manage the team and change the configuration, e.g. delete artists, collectives, applications, sessions and sets,
+  remove photos and flyers, change the radio's rotation, and see the YouTube channel's lives.
+- **Residents** schedule and run sessions, and go through applications. They have the calendar, approving and
+  un-approving its conflicts included, applications, their decisions and notes included, artists and collectives, and
+  sessions and sets, which they add and change, whose status they change, and which they announce, un-announce and
+  publish on RA. They can replace a photo or a flyer, but can't delete artists, collectives, applications, sessions or
+  sets, nor remove a photo or a flyer, nor use the radio's rotation or the YouTube channel's lives. What they change
+  about sets and sessions can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing
+  its track or its video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
+
+Whatever their role, every team member can list the team, e.g. to assign sessions, has their own logged-in sessions and
+calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for is in the index of the
+endpoints (see [Endpoints](README.md#endpoints)), and what apps can do depends on the role too (see
+[Scopes, in OAuth](oauth.md#scopes)).
+
+A team member's role is read at each request, so changing it takes effect right away, for their logged-in sessions and
+their connections too, which don't end, except for the connections that hold a scope the new role can't grant. Once
+there's one, there's always an admin: admins can't revoke themselves, nor change their own role, and requests sent at
+the same time can't leave the team without one.
+
+There's no one on the team to begin with: the first admin of a deployment is created with `tools/create-admin` (see
+[deployment.md](../../deployment.md#creating-admins)), which also gives a team member who forgot their password a link
+to choose a new one, without changing their role.
 
 ## Invites
 
-Team members invite others by email. The invite links to the client's `/accept-invite?token=<token>` page (see
-[Accepting an invite](../client/admin/equipe.md#accepting-an-invite)), which sets the invited team member's password
-with `POST /api/auth/accept-invite`. An invite lasts 24 hours and can only be used once. Inviting an address again,
-whatever its case, replaces its earlier invite, but keeps the address as it was first invited, and when and by whom.
-Invites can't be sent when `MAIL_DOMAIN` isn't set (see [Conventions](README.md#conventions)).
+Admins invite others by email, with their role. The invite links to the client's `/accept-invite?token=<token>` page
+(see [Accepting an invite](../client/admin/equipe.md#accepting-an-invite)), which sets the invited team member's
+password with `POST /api/auth/accept-invite`. An invite lasts 24 hours and can only be used once. Inviting an address
+again, whatever its case, replaces its earlier invite, and the role it gives, but keeps the address as it was first
+invited, and when and by whom. Invites can't be sent when `MAIL_DOMAIN` isn't set (see
+[Conventions](README.md#conventions)).
 
 ## Sessions
 
@@ -54,6 +81,7 @@ logged-in sessions, when they're revoked or choose a new password, but not when 
 | `ok` | `true` | |
 | `id` | string | The team member's id |
 | `email` | string | The team member's email, as it was invited |
+| `role` | `"admin"`, `"staff"` or `"resident"` | The team member's role (see [Roles](#roles)) |
 
 Sets the session cookie. Each client gets 10 attempts per 15 minutes, whatever they fail with. The server only sends the
 token to Cloudflare once the fields are valid, and only looks at the email and the password once Cloudflare has
@@ -90,6 +118,7 @@ expired invite.
 | `ok` | `true` | |
 | `id` | string | The logged-in team member's id |
 | `email` | string | The logged-in team member's email |
+| `role` | `"admin"`, `"staff"` or `"resident"` | The logged-in team member's role, as it is now (see [Roles](#roles)) |
 
 Tells whether there's a session, and whose.
 
@@ -98,10 +127,11 @@ Tells whether there's a session, and whose.
 | Request field | Type | |
 |---|---|---|
 | `email` | string | Who to invite: an email address like an artist's (see [Profiles](artists.md#profiles)), up to 200 characters. It's trimmed |
+| `role` | `"admin"`, `"staff"` or `"resident"` | The role they'll have (see [Roles](#roles)) |
 
 Emails an invite to `email` (see [Invites](#invites)), and responds `{"ok": true}`. Fails with 400 (an `email` that
-isn't such an address), 409 (already that of a team member who accepted their invite) or 500 (the server isn't set up
-to send email). An email that fails to send is only logged.
+isn't such an address, or a `role` that isn't one of these), 409 (already that of a team member who accepted their
+invite) or 500 (the server isn't set up to send email). An email that fails to send is only logged.
 
 ## `GET /api/admin/team-members`
 
@@ -117,6 +147,7 @@ A team member has:
 |---|---|---|
 | `id` | string | |
 | `email` | string | |
+| `role` | `"admin"`, `"staff"` or `"resident"` | Their role, which they have once they accept their invite (see [Roles](#roles)) |
 | `status` | `"active"`, `"invited"` or `"expired"` | Active once they've chosen their password, and until then, invited while their invite lasts |
 | `inviteExpiresAt` | string or null | When their invite expires, while they're invited |
 | `invitedBy` | string or null | The email of the team member who invited them. Null when they were created with `tools/create-admin`, or before that was known |
@@ -130,3 +161,20 @@ and tokens to publish on RA end (see [Publishing on RA](ra-publication.md)), the
 (see [The team's calendars](team-calendars.md)), and the sessions they're assigned to are left without an assignee (see
 [Assignees, in Sessions](sessions.md#assignees)). For a team member who hasn't accepted their invite, this cancels it.
 Fails with 404 (no such team member) or 409 (the team member who asks).
+
+## `PUT /api/admin/team-members/:id/role`
+
+| Request field | Type | |
+|---|---|---|
+| `role` | `"admin"`, `"staff"` or `"resident"` | Their new role |
+
+Changes a team member's role, whether they've accepted their invite or not, which takes effect right away (see
+[Roles](#roles)), and ends their connections, and the codes they were given that weren't exchanged yet, that hold a
+scope the new role can't grant (see [Scopes, in OAuth](oauth.md#scopes)).
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `teamMember` | team member | The team member, as [`GET /api/admin/team-members`](#get-apiadminteam-members) gives them |
+
+Fails with 400 (a `role` that isn't one of these), 404 (no such team member) or 409 (the team member who asks).

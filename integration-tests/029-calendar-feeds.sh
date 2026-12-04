@@ -119,10 +119,11 @@ expect_body_contains '"readAt":null,"error":null'
 change "$FEED" '{"kind":"occupations"}'
 expect_status 400
 expect_body_contains '`kind`: The kind must be one of unavailabilities, holds'
-echo "  reading every feed again reads it, and gives it once that has failed"
+echo "  reading every feed again reads it, and gives it once that has failed, without its link"
 request --header "Cookie: ${cookie}" --request POST "${URL}/refresh"
 expect_status 200
-expect_body_contains "\"total\":1,\"feeds\":[{\"id\":\"${FEED}\",\"name\":\"Invités\",\"kind\":\"holds\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
+expect_body_contains "\"total\":1,\"feeds\":[{\"id\":\"${FEED}\",\"name\":\"Invités\",\"kind\":\"holds\",\"createdBy\""
+expect_body_lacks "$SECRET"
 expect_body_contains "\"readAt\":null,\"error\":\"The link can't be read: its server can't be found\"}]}"
 request --header "Cookie: ${cookie}" --request DELETE "${URL}/${FEED}"
 expect_status 200

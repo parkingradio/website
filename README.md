@@ -54,16 +54,18 @@ npm run dev
 This starts the Vite dev server at http://localhost:5173 and the Fastify server at http://localhost:3000, unless `.env`
 says otherwise (see "Several checkouts" below).
 
-To log in to the admin pages at http://localhost:5173/admin, add yourself to the team with `create-admin` once the
-server has started (it creates the database's tables when it starts). This prints a link where you choose your password:
+To log in to the admin pages at http://localhost:5173/admin, add yourself to the team, as an admin, with `create-admin`
+once the server has started (it creates the database's tables when it starts). This prints a link where you choose your
+password:
 
 ```sh
 npm run create-admin -w server -- you@example.com
 ```
 
-Running it again for an existing team member gives a link that resets their password. Logging in, like applying through
-the "Appliquer" form, takes a Cloudflare Turnstile token, which the browser gets from Cloudflare, and the server checks
-with it: both need Cloudflare to be reachable, and use the Turnstile test keys from `.env.example`, which let everyone
+Running it again for an existing team member gives a link that resets their password, without changing their role. The
+seed also gives the team a login for each role (see "Seed data" below). Logging in, like applying through the
+"Appliquer" form, takes a Cloudflare Turnstile token, which the browser gets from Cloudflare, and the server checks with
+it: both need Cloudflare to be reachable, and use the Turnstile test keys from `.env.example`, which let everyone
 through.
 
 ### Seed data
@@ -76,16 +78,18 @@ show (see `e2e/seed-data.ts`):
 npm run seed
 ```
 
-It goes through the server's API, as a team member of its own, `seed@example.com`, whom it creates with `create-admin`,
-along with another one, `seed-colleague@example.com`, both of whom are then on the team: some of the sessions
-are assigned to the one, some to the other, and some to none. You still log in as yourself. Seeding again only adds
-the artists and the collectives that aren't there, by their email, or by their name for those without one, so to seed an
-artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
-delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
-below), it also gives the sets their tracks, entering the stand-in's credentials if none are entered, and fills the
-radio's rotation of sets. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the
-stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of their conflicts, along with
-the sessions.
+It gives the team a login for each role, all with the password `test1234`: `admin@example.com`, an admin,
+`staff@example.com`, staff, and `resident@example.com`, a resident, so that the admin pages can be tried as each. It
+creates them with `create-admin`, gives staff and the resident their role, then their password, and leaves those who
+have chosen theirs as they are, roles and passwords included. Since it acts as `admin@example.com`, it stops if that
+login's password was changed. It goes through the server's API as `admin@example.com`, and assigns some of the sessions
+to each of them, and some to none. Seeding again only adds the artists and the collectives that aren't there, by their
+email, or by their name for those without one, so to seed an artist or a collective again, delete them first. It only
+seeds the sessions while there are none, so to seed them again, delete them all first. It doesn't change any setting,
+e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud" below), it also gives the sets their tracks, entering
+the stand-in's credentials if none are entered, and fills the radio's rotation of sets. With `CALENDAR_STAND_IN` (see
+"Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities during some of the
+upcoming sessions, and approves one of their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,

@@ -13,6 +13,7 @@ import { endConnections } from '../oauth/store.js'
 import { clientAddress } from '../api/client-address.js'
 import { checkTurnstile } from '../api/turnstile.js'
 import type { TurnstileVerifier } from '../api/turnstile.js'
+import { Role } from './roles.js'
 
 // Logging in and out, and choosing a password from an invite. The team itself is seen and invited through
 // team/routes.ts.
@@ -32,8 +33,8 @@ const TURNSTILE_UNAVAILABLE = { ok: false as const, error: "The anti-bot check c
 // member's. No password matches it, and it's never taken as a match anyway.
 const dummyHash = hashPassword(randomBytes(32).toString('hex'))
 
-// The logged-in team member.
-const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string() }).meta({ id: 'LoggedIn' })
+// The logged-in team member, with their role as it is now.
+const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string(), role: Role }).meta({ id: 'LoggedIn' })
 
 export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: { db: Queryable; verifyTurnstile: TurnstileVerifier }) {
   const api = zodRoutes(app)
@@ -72,7 +73,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
       if (turnstile === 'refused') return reply.status(400).send(TURNSTILE_REFUSED)
 
       const [user] = await db
-        .select({ id: users.id, email: users.email, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
+        .select({ id: users.id, email: users.email, role: users.role, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
         .from(users)
         .where(sql`lower(${users.email}) = lower(${email})`)
 
@@ -82,7 +83,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
       }
 
       await setSessionCookie(reply, user)
-      return { ok: true as const, id: user.id, email: user.email }
+      return { ok: true as const, id: user.id, email: user.email, role: user.role }
     },
   )
 
@@ -144,7 +145,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
 
   api.get(
     '/api/admin/me',
-    { config: { admin: true, tool: null }, schema: { summary: 'The logged-in team member', tags: ['The team'], response: { 200: LoggedIn } } },
-    async (request) => ({ ok: true as const, id: request.user!.id, email: request.user!.email }),
+    { config: { access: 'team', tool: null }, schema: { summary: 'The logged-in team member', tags: ['The team'], response: { 200: LoggedIn } } },
+    async (request) => ({ ok: true as const, id: request.user!.id, email: request.user!.email, role: request.user!.role }),
   )
 }

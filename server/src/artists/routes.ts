@@ -102,7 +102,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.get(
     '/api/admin/artists',
     {
-      config: { admin: true, tool: { title: 'Lister les artistes' } },
+      config: { access: 'team', tool: { title: 'Lister les artistes' } },
       schema: {
         operationId: 'list_artists',
         summary: "Every artist, by name, or a collective's, in its order",
@@ -126,7 +126,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.get(
     '/api/admin/artists/:id',
     {
-      config: { admin: true, tool: { title: 'Voir un artiste' } },
+      config: { access: 'team', tool: { title: 'Voir un artiste' } },
       schema: {
         operationId: 'get_artist',
         summary: 'An artist',
@@ -155,7 +155,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.post(
     '/api/admin/artists',
     {
-      config: { admin: true, tool: { title: 'Ajouter un artiste' } },
+      config: { access: 'team', tool: { title: 'Ajouter un artiste' } },
       schema: {
         operationId: 'create_artist',
         summary: 'Adds an artist, with or without a photo',
@@ -210,7 +210,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.patch(
     '/api/admin/artists/:id',
     {
-      config: { admin: true, tool: { title: 'Modifier un artiste' } },
+      config: { access: 'team', tool: { title: 'Modifier un artiste' } },
       schema: {
         operationId: 'update_artist',
         summary: "Changes an artist's profile, only the fields it's given, but not their photo",
@@ -229,7 +229,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.put(
     '/api/admin/artists/:id/photo',
     {
-      config: { admin: true, tool: null },
+      config: { access: 'team', tool: null },
       schema: {
         summary: "Gives an artist a photo, or replaces their photo, which is deleted, and changes nothing else",
         tags: ['Artists'],
@@ -248,7 +248,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.delete(
     '/api/admin/artists/:id/photo',
     {
-      config: { admin: true, tool: { title: "Retirer la photo d'un artiste" } },
+      config: { access: 'staff', tool: { title: "Retirer la photo d'un artiste" } },
       schema: {
         operationId: 'delete_artist_photo',
         summary: "Removes an artist's photo, which is deleted, and changes nothing else",
@@ -263,7 +263,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.delete(
     '/api/admin/artists/:id',
     {
-      config: { admin: true, tool: { title: 'Supprimer un artiste' } },
+      config: { access: 'staff', tool: { title: 'Supprimer un artiste' } },
       schema: {
         operationId: 'delete_artist',
         summary: 'Deletes an artist, their photo and their applications, and takes them out of their collectives and their sets',

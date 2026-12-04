@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import OAuth2Server from '@node-oauth/oauth2-server'
 import { useApiErrors } from '../api/errors.js'
 import { logWithRequest } from '../core/logger.js'
-import { SCOPES, isResource, mcpAddress } from './authorization.js'
+import { SCOPES, isResource, knownScopes, mcpAddress } from './authorization.js'
 import { GRANT_TYPES, tokenModel } from './model.js'
 import type { OAuthOptions } from './routes.js'
 
@@ -110,6 +110,13 @@ export async function oauthAppRoutes(app: FastifyInstance, { store, issuer }: OA
     }
     if (fields.resource !== undefined && !isResource(fields.resource, resource)) {
       return sendError(reply, 400, 'invalid_target', '`resource` has to be the MCP server')
+    }
+    // Scopes the server doesn't know are ignored, as they are when an app is allowed, e.g. those it was told before they
+    // were renamed: the library refuses those the connection doesn't have.
+    if (fields.scope !== undefined) {
+      const known = knownScopes(fields.scope)
+      if (known.length > 0) fields.scope = known.join(' ')
+      else delete fields.scope
     }
     const response = new Response()
     try {

@@ -14,14 +14,6 @@ readonly CONNECTIONS="${BASE_URL}/api/admin/connections"
 readonly FILES="$(mktemp -d)"
 trap 'rm -rf "$FILES"' EXIT
 
-# refresh <refresh token> [<scope>] -- get new tokens with a refresh token.
-refresh() {
-    local scope=()
-    if [ -n "${2:-}" ]; then scope=(--data-urlencode "scope=$2"); fi
-    request --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$1" \
-        --data-urlencode "client_id=${CLAUDE}" ${scope[@]+"${scope[@]}"} "$TOKEN_ENDPOINT"
-}
-
 # connect -- connect Claude as the team member of `cookie`, setting `access` and `refresh` to its tokens, and
 # `connection` to its id.
 connect() {
@@ -80,16 +72,14 @@ connect
 expect_header Cache-Control 'no-store'
 json GET "$CONNECTIONS"
 expect_status 200
-expect_body_contains "{\"id\":\"${connection}\",\"client\":\"Claude\",\"scopes\":[\"admin\"]"
+expect_body_contains "{\"id\":\"${connection}\",\"client\":\"Claude\",\"scopes\":[\"tools\"]"
 
-echo "  refreshing gives new tokens, and can keep fewer scopes"
-refresh "$refresh" admin
+echo "  refreshing gives new tokens, ignoring the scopes the server doesn't know, e.g. admin, which tools was named before"
+refresh "$refresh" "admin tools"
 expect_status 200
-expect_body_contains '"scope":"admin"'
+expect_body_contains '"scope":"tools"'
 newer="$(body_field refresh_token)"
 [ "$(connection_of "$(body_field access_token)")" = "$connection" ] || fail "expected the refresh to keep the connection"
-refresh "$newer" other-scope
-expect_error invalid_scope
 
 echo "  a refresh token used again ends its connection, even an older one"
 refresh "$newer"
