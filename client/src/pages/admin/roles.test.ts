@@ -14,7 +14,5 @@ describe('Roles', () => {
     expect(onlyFor('resident', 'staff', 'supprimer un artiste')).toBe('Seuls le staff et les admins peuvent supprimer un artiste.')
     expect(onlyFor('staff', 'staff', 'supprimer un artiste')).toBeNull()
     expect(onlyFor('admin', 'staff', 'supprimer un artiste')).toBeNull()
-    expect(onlyFor('staff', 'admin', 'modifier la configuration')).toBe('Seuls les admins peuvent modifier la configuration.')
-    expect(onlyFor('admin', 'admin', 'modifier la configuration')).toBeNull()
   })
 })

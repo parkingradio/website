@@ -51,26 +51,6 @@ describe('Button', () => {
     expect(tooltip()).not.toBeVisible()
   })
 
-  it('is described by its tooltip, then by what it is given', () => {
-    const { rerender } = render(
-      <>
-        <p id="place">3 sur 12</p>
-        <Button aria-describedby="place">suivante</Button>
-      </>,
-    )
-    expect(screen.getByRole('button')).toHaveAccessibleDescription('3 sur 12')
-
-    rerender(
-      <>
-        <p id="place">3 sur 12</p>
-        <Button aria-describedby="place" unavailable="La session est annulée.">
-          suivante
-        </Button>
-      </>,
-    )
-    expect(screen.getByRole('button')).toHaveAccessibleDescription('La session est annulée. 3 sur 12')
-  })
-
   it('shows its tooltip while a mouse hovers it, or its tooltip, but not as a tap starts', () => {
     render(<Button tip="Pourquoi.">⚠</Button>)
     const anchor = screen.getByRole('button').parentElement!

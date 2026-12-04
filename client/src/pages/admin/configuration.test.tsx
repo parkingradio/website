@@ -67,5 +67,4 @@ describe('The configuration section', () => {
     await screen.findByRole('textbox', { name: 'Client ID' })
     expect(screen.queryByRole('textbox', { name: "Adresse e-mail d'un destinataire" })).not.toBeInTheDocument()
   })
-
 })

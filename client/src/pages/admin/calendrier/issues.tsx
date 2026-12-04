@@ -7,6 +7,7 @@ import { useCheckedForm } from '../checked-form'
 import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
 import { useSees } from '../logged-in'
+import { SectionLink } from '../section-link'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
@@ -478,7 +479,7 @@ function FeedWarnings({ feeds }: { feeds: Feed[] }) {
               {affected} peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier «&nbsp;{feed.name}&nbsp;» a
               échoué&nbsp;: {feed.error}.
               {seesConfiguration && (
-                <> Voir <Link to="/admin/configuration">Configuration</Link>.</>
+                <> Voir <SectionLink page="Configuration">Configuration</SectionLink>.</>
               )}
             </>
           ) : (
