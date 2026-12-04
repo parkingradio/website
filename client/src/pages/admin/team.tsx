@@ -29,8 +29,9 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
   // Success is only said of inviting them again, since they're no longer listed once they're revoked.
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const pending = teamMember.status !== 'active'
-  // The role they were given, over the one they had then, until the list has it.
-  const [changed, setChanged] = useState<{ role: Role; over: Role } | null>(null)
+  // The role they were given here, until the list is loaded again, which gives them anew, as they are then: the list's
+  // own role is shown from then on, even when another team member changed it meanwhile.
+  const [changed, setChanged] = useState<{ role: Role; in: Schema<'TeamMember'> } | null>(null)
 
   const act = async (send: () => Promise<{ ok: true } | ApiError>, failed: string, succeeded: 'idle' | 'success') => {
     setStatus({ kind: 'sending' })
@@ -50,7 +51,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     await act(
       async () => {
         const result = await api.PUT('/api/admin/team-members/{id}/role', { params: { path: { id: teamMember.id } }, body: { role } })
-        if (result.ok) setChanged({ role, over: teamMember.role })
+        if (result.ok) setChanged({ role, in: teamMember })
         return result
       },
       "Le rôle n'a pas pu être changé",
@@ -90,7 +91,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
             label={`Rôle : ${teamMember.email}`}
             statuses={ROLES}
             labels={ROLE_LABELS}
-            status={changed?.over === teamMember.role ? changed.role : teamMember.role}
+            status={changed?.in === teamMember ? changed.role : teamMember.role}
             disabled={status.kind === 'sending'}
             onChange={changeRole}
           />

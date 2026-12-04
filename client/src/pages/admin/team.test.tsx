@@ -175,6 +175,26 @@ describe('Équipe', () => {
     expect(confirm).not.toHaveBeenCalled()
   })
 
+  it('shows the role the list has once it is loaded again, even when another admin changed it back meanwhile', async () => {
+    const listing = (role: Admin['role']) => ({ '/api/admin/team-members': { ok: true, teamMembers: ADMINS.map((each) => (each.id === 'other' ? { ...each, role } : each)) } })
+    mockFetch(listing('staff'))
+    render(<Team />)
+    const select = await roleOf('other@example.com')
+    expect(select).toHaveValue('staff')
+
+    mockFetch({ ...listing('admin'), 'PUT /api/admin/team-members/other/role': { ok: true, teamMember: { ...ADMINS[1], role: 'admin' } } })
+    fireEvent.change(select, { target: { value: 'admin' } })
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toBeEnabled())
+    expect(select).toHaveValue('admin')
+
+    // Another admin makes them staff again, which the list has once it's loaded again, e.g. after an invite.
+    mockFetch({ ...listing('staff'), 'POST /api/admin/invite': { ok: true } })
+    invite('new@example.com', 'résident')
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(1))
+    await waitFor(() => expect(select).toHaveValue('staff'))
+  })
+
   it('confirms making an active team member a resident, which disconnects their apps, but not an invited one', async () => {
     mockFetch({
       ...LOADED,
