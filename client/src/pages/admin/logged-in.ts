@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, onForbidden } from '../../api/client'
 import { useTabShownCount } from '../../api/use-tab-shown'
-import { onlyFor, sectionOf, sees } from './roles'
+import { notForResidents, sectionOf, sees } from './roles'
 import type { PageName } from './admin-pages'
-import type { Restricted, Role } from './roles'
+import type { Role } from './roles'
 
 // The logged-in team member, whom the admin pages tell apart from other team members, e.g. as the assignee of their own
 // sessions, and whose role says what they see and use (see docs/design/client/admin/layout.md).
@@ -21,8 +21,8 @@ export const useLoggedInUser = () => useContext(LoggedIn)
 // tests of a page alone. The server decides what each role can do anyway.
 export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 
-// Why the logged-in team member can't `act`, when it's only for `needed` (see `onlyFor`), or null when they can.
-export const useOnlyFor = (needed: Restricted, act: string) => onlyFor(useRole(), needed, act)
+// Why the logged-in team member can't `act`, when they're a resident (see `notForResidents`), or null when they can.
+export const useNotForResidents = (act: string) => notForResidents(useRole(), act)
 
 // Whether the logged-in team member sees `page`, e.g. to link to it.
 export const useSees = (page: PageName) => sees(useRole(), sectionOf(page))

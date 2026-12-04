@@ -167,9 +167,10 @@ used does, so that the keyboard's place isn't lost, and screen readers announce 
 nothing, nor does Enter in the form it sends. An option that a rule keeps from being picked in a list of options, e.g. a
 rejected application in a planned set's form, is listed greyed out, and screen readers announce it as unavailable.
 
-A control that the team member's [role](../../server/team.md#roles) isn't for, e.g. « supprimer l'artiste » for
-residents, is greyed out like one that a rule keeps from being used, and its tooltip says who it's for, e.g. « Seuls le
-staff et les admins peuvent supprimer un artiste. ». What's around it stays, e.g. what deleting the artist would do.
+A control that residents can't use (see [Roles](../../server/team.md#roles)), e.g. « supprimer l'artiste », is greyed
+out for them like one that a rule keeps from being used, and its tooltip says that residents can't do it, without
+naming who can, e.g. « Les résidents ne peuvent pas supprimer un artiste. ». What's around it stays, e.g. what deleting
+the artist would do.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.

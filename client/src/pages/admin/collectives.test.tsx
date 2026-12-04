@@ -750,19 +750,19 @@ describe('A collective’s page', () => {
     renderAt('/admin/artistes/collectifs/collective-1')
     expect(await screen.findByText('Aucune session.')).toBeInTheDocument()
     const remove = screen.getByRole('button', { name: 'supprimer le collectif' })
-    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer un collectif.')
+    expectUnavailable(remove, 'Les résidents ne peuvent pas supprimer un collectif.')
     fireEvent.click(remove)
     expect(confirm).not.toHaveBeenCalled()
 
     await edit()
-    expectUnavailable(screen.getByRole('button', { name: 'retirer la photo' }), 'Seuls le staff et les admins peuvent retirer une photo.')
+    expectUnavailable(screen.getByRole('button', { name: 'retirer la photo' }), 'Les résidents ne peuvent pas retirer une photo.')
   })
 
   it('tells residents that their role keeps them from deleting a collective, rather than its takeovers', async () => {
     mockFetch({ ...ONDES_PAGE, ...TAKEOVERS, '/api/admin/me': loggedInAs('resident') })
     renderAt('/admin/artistes/collectifs/collective-1')
     expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toBeInTheDocument()
-    expectUnavailable(screen.getByRole('button', { name: 'supprimer le collectif' }), 'Seuls le staff et les admins peuvent supprimer un collectif.')
+    expectUnavailable(screen.getByRole('button', { name: 'supprimer le collectif' }), 'Les résidents ne peuvent pas supprimer un collectif.')
   })
 
   it('announces a session of its takeovers from its row, which keeps it with its new value', async () => {

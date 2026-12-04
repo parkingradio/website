@@ -16,5 +16,5 @@ test("a resident sees the sections that are for them, doesn't find the others, a
   await page.getByRole('link', { name: 'DJ Poutine', exact: true }).click()
   const remove = page.getByRole('button', { name: "supprimer l'artiste" })
   await expect(remove).toHaveAttribute('aria-disabled', 'true')
-  await expect(remove).toHaveAccessibleDescription('Seuls le staff et les admins peuvent supprimer un artiste.')
+  await expect(remove).toHaveAccessibleDescription('Les résidents ne peuvent pas supprimer un artiste.')
 })

@@ -62,7 +62,7 @@ own applications. A collective that has takeovers can't be deleted (see [Types a
 names](../../server/sessions.md#types-and-names)): while it has some, « supprimer le collectif » can't be used, saying
 « Un collectif avec des takeovers ne peut pas être supprimé. » (see [Controls that can't be
 used](layout.md#controls-that-cant-be-used)). Residents can't use it either, whether it has takeovers or not: its
-tooltip then says that it's only for staff and admins. Nor can they use the × of its photo in its form. When its
+tooltip then says that residents can't delete it. Nor can they use the × of its photo in its form. When its
 sessions can't be loaded, it can be used, and the server's refusal shows if it has some, naming the takeover in the way
 and linking to it, like the errors of [Sessions](sessions.md#errors).
 

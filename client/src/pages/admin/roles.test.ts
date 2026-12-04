@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAtLeast, onlyFor } from './roles'
+import { isAtLeast, notForResidents } from './roles'
 
 describe('Roles', () => {
   it('lets each role do what the ones before it can', () => {
@@ -10,9 +10,9 @@ describe('Roles', () => {
     expect(isAtLeast('admin', 'staff')).toBe(true)
   })
 
-  it('says why a role can’t do something, naming who can', () => {
-    expect(onlyFor('resident', 'staff', 'supprimer un artiste')).toBe('Seuls le staff et les admins peuvent supprimer un artiste.')
-    expect(onlyFor('staff', 'staff', 'supprimer un artiste')).toBeNull()
-    expect(onlyFor('admin', 'staff', 'supprimer un artiste')).toBeNull()
+  it('tells residents what they can’t do, and no one else', () => {
+    expect(notForResidents('resident', 'supprimer un artiste')).toBe('Les résidents ne peuvent pas supprimer un artiste.')
+    expect(notForResidents('staff', 'supprimer un artiste')).toBeNull()
+    expect(notForResidents('admin', 'supprimer un artiste')).toBeNull()
   })
 })

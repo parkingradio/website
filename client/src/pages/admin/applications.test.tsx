@@ -1434,7 +1434,7 @@ describe('An application’s page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
     expect(screen.getByText(/La candidature sera supprimée pour de bon\./)).toBeInTheDocument()
     const remove = screen.getByRole('button', { name: 'supprimer la candidature' })
-    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer une candidature.')
+    expectUnavailable(remove, 'Les résidents ne peuvent pas supprimer une candidature.')
     fireEvent.click(remove)
     expect(confirm).not.toHaveBeenCalled()
     expect(requestsTo('DELETE', '/api/admin/applications/application-1')).toHaveLength(0)

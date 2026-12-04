@@ -6,7 +6,7 @@ import { useApi } from '../../api/use-api'
 import type { Collective } from '../../collective-profile'
 import { OwnApplications } from './applications'
 import { Button } from './button'
-import { useOnlyFor } from './logged-in'
+import { useNotForResidents } from './logged-in'
 import { CollectiveForm } from './collective-form'
 import { failure, newSessionPath } from './session-errors'
 import { OwnSessions } from './sessions'
@@ -44,7 +44,7 @@ function CollectiveById({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   const navigate = useNavigate()
-  const cantDelete = useOnlyFor('staff', 'supprimer un collectif')
+  const cantDelete = useNotForResidents('supprimer un collectif')
 
   if (loaded.kind === 'error') return <LoadFailure>Le collectif n'a pas pu être chargé&nbsp;: {loaded.message}</LoadFailure>
   if (loaded.kind === 'loading' || members.kind === 'loading') return <BackToArtists />

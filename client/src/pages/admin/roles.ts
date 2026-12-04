@@ -18,13 +18,10 @@ export const ROLE_LABELS: Record<Role, string> = { resident: 'résident', staff:
 // Whether `role` can do what `needed` can, e.g. staff what residents can.
 export const isAtLeast = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed)
 
-// Who can do what's only for a role, after « Seuls … peuvent ».
-const WHO: Record<Restricted, string> = { staff: 'le staff et les admins', admin: 'les admins' }
-
-// Why `role` can't `act`, e.g. « supprimer un artiste », as a control's tooltip says it, or null when it can, i.e. when
-// it's at least `needed`.
-export const onlyFor = (role: Role, needed: Restricted, act: string): string | null =>
-  isAtLeast(role, needed) ? null : `Seuls ${WHO[needed]} peuvent ${act}.`
+// Why a resident can't `act`, e.g. « supprimer un artiste », as a control's tooltip tells them, without naming the roles
+// that can, or null for the other roles, which can.
+export const notForResidents = (role: Role, act: string): string | null =>
+  role === 'resident' ? `Les résidents ne peuvent pas ${act}.` : null
 
 // The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
 // page, as AdminPage knows it, which gives way to « Page introuvable » for a team member whose role it isn't for,
