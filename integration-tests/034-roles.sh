@@ -87,31 +87,20 @@ expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/features"
-expect_refused 'Only staff and admins can do this'
+expect_refused 'Only admins can do this'
 change_role "$staff_id" resident
 expect_refused 'Only admins can do this'
 json GET "${BASE_URL}/api/admin/team-members"
 expect_status 200
 
-echo "  staff see everything, the configuration included, but change neither it nor the team"
+echo "  staff see the SoundCloud app, which the rotation needs, but not the rest of the configuration, nor change it or the team"
 cookie="$staff_cookie"
 json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_status 200
-json GET "${BASE_URL}/api/admin/features"
-expect_status 200
-cookie="$ADMIN_COOKIE"
-json POST "${BASE_URL}/api/admin/calendar/feeds" '{"name":"Roles","kind":"unavailabilities","link":"https://calendar.stand-in.invalid/roles.ics?event=2031-01-01/2031-01-02/Roles"}'
-expect_status 200
-feed="$(first_id)"
-cookie="$staff_cookie"
-json GET "${BASE_URL}/api/admin/calendar/feeds"
-expect_status 200
-expect_body_contains "{\"id\":\"${feed}\",\"name\":\"Roles\",\"kind\":\"unavailabilities\",\"createdBy\""
-expect_body_lacks 'roles.ics'
-cookie="$ADMIN_COOKIE"
-json DELETE "${BASE_URL}/api/admin/calendar/feeds/${feed}"
-expect_status 200
-cookie="$staff_cookie"
+for endpoint in video/credentials chat/discord applications/recipients features calendar/feeds; do
+    json GET "${BASE_URL}/api/admin/${endpoint}"
+    expect_refused 'Only admins can do this'
+done
 json PUT "${BASE_URL}/api/admin/features/evenements-publics" '{"enabled":true}'
 expect_refused 'Only admins can do this'
 json DELETE "${BASE_URL}/api/admin/team-members/${resident_id}"

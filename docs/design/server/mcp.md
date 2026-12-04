@@ -85,9 +85,8 @@ collective's profiles, except:
   `GET /api/admin/radio/credentials` and `GET /api/admin/video/credentials`, which don't give the secrets, are tools, but
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
-  its link, which is a secret (see [Calendar feeds' links](#results)), and a feed that's removed can only be added
-  again with its link. `GET /api/admin/calendar/feeds`, whose tool gives the feeds without their links, and
-  `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
+  its link, which is a secret, and a feed that's removed can only be added again with its link.
+  `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
 - The endpoints of the token of the team's calendars (see [The team's calendars](team-calendars.md)), since the token is
   a secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the
@@ -103,9 +102,9 @@ There's also [`read_documentation`](#read_documentation).
 `tools/list` only lists the tools that the connection's user can use, as their role is at that request (see
 [Roles](team.md#roles)): those whose scope their role can grant, and whose endpoint is public or for their role (see the
 index of the [endpoints](README.md#endpoints)), and `read_documentation`, when their role can grant its scope: for now,
-admins and staff get every tool, and residents none. Apps can keep the list they got earlier, e.g. once the user's role
-changes: a tool that isn't listed then fails like a tool that doesn't exist, with a JSON-RPC error (`-32602`) rather
-than a result, e.g. "Tool delete_session not found".
+admins get every tool, staff every tool but those of the configuration that are for admins only, and residents none.
+Apps can keep the list they got earlier, e.g. once the user's role changes: a tool that isn't listed then fails like a
+tool that doesn't exist, with a JSON-RPC error (`-32602`) rather than a result, e.g. "Tool delete_session not found".
 
 Each tool's name is its endpoint's operation id in `server/openapi.json`, in snake case: a verb (`list`, `get`,
 `create`, `update`, `delete`, or another one for what the others don't say, e.g. `preview`), then what it acts on, then
@@ -141,7 +140,7 @@ and `delete_session_flyer`.
 
 A tool that succeeds gives the endpoint's response, as JSON, without spaces. One that fails says so (`isError`), with
 the status and the error, with all its fields, e.g. the `session` and `set` in the way of a 409 (see
-[Rules](sessions.md#rules)). There are three exceptions.
+[Rules](sessions.md#rules)). There are two exceptions.
 
 **Summaries.** The tools that list artists, collectives, applications, sessions and events give a summary of each one,
 and `get_calendar` of each of its sessions, with the rest of their endpoint's response as it is, e.g. its `total`, so
@@ -163,10 +162,6 @@ succeed or fail: whatever a tool gives is sent to the model's provider, and thes
 Tools take them, though, since what a team member asks the model to save is already in the conversation. A tool that
 changes an artist's or a collective's profile only changes the email and the phone when it's given them, as its `PATCH`
 endpoint does, and its description says that given as `null` or a blank string, they're removed.
-
-**Calendar feeds' links.** The links of [calendar feeds](calendar.md#feeds) are never in what tools give, whether they
-succeed or fail, wherever a feed is in their endpoint's response, since they're secrets. The descriptions of the tools
-whose endpoints give feeds with their links say so.
 
 ### Hints
 

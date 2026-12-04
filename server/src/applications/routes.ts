@@ -248,7 +248,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.get(
     '/api/admin/applications/recipients',
     {
-      config: { access: 'staff', tool: { title: 'Voir les destinataires des candidatures' } },
+      config: { access: 'admin', tool: { title: 'Voir les destinataires des candidatures' } },
       schema: {
         operationId: 'get_application_recipients',
         summary: 'Who applications from artists are emailed to',

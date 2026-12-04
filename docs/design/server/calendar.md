@@ -35,11 +35,10 @@ calendar apps that team members subscribe to the unavailabilities in, through th
 titles have personal data, e.g. guests' names, shouldn't be an `unavailabilities` feed. The titles of a `holds` feed's
 events are never given.
 
-A feed's link is a secret, since anyone who has it can read the calendar: only admins get it, from
-[`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds), and from the endpoints that add and change a feed, which
-are for admins only. Staff get the feeds from `GET /api/admin/calendar/feeds` without it, as every other endpoint gives
-them. It never appears in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have
-the same link, where a `webcal` link is the same as the `https` link it stands for.
+A feed's link is a secret, since anyone who has it can read the calendar: no endpoint gives it back once it's added, to
+anyone, so it can only be replaced (see [`PATCH /api/admin/calendar/feeds/:id`](#patch-apiadmincalendarfeedsid)). It
+never appears in the logs, or in any error. Two feeds can't have the same link, where a `webcal` link is the same as the
+`https` link it stands for.
 
 A feed has these fields:
 
@@ -48,7 +47,6 @@ A feed has these fields:
 | `id` | string | |
 | `name` | string | |
 | `kind` | `"unavailabilities"` or `"holds"` | What its events are: unavailabilities or holds (see [Events](#events)) |
-| `link` | string | Its link, as an `https` link when it was given as a `webcal` one. Only admins get it, from some endpoints (see above) |
 | `createdBy` | string | The email of the team member who added it |
 | `createdAt` | string | When it was added |
 | `updatedBy`, `updatedAt` | string or null | Who last changed it (a team member's email), and when, or null until it's changed |
@@ -310,7 +308,8 @@ approval, even when it had none. Fails with 404 or 503 like
 
 ## `GET /api/admin/calendar/feeds`
 
-Every feed, in the order they were added, with its link for admins, and without it for staff (see [Feeds](#feeds)).
+Every feed, in the order they were added, as [`GET /api/admin/calendar`](#get-apiadmincalendar) gives them (see
+[Feeds](#feeds)).
 
 | Response field | Type | |
 |---|---|---|
@@ -343,7 +342,7 @@ Fails with 503 when the server shuts down meanwhile.
 Reads the link (see [Reading the feeds](#reading-the-feeds)), and only if that gives a calendar, adds the feed, with
 that read as its first, and responds `{"ok": true, "feed": <the feed>}`. Fails with:
 
-- 409 when a feed already has that link, with an error that names it.
+- 409 when a feed already has that link, with an error that names that feed.
 - 400 when a field doesn't follow its rules, or when the link's server refuses the link, or answers with something
   that isn't a calendar, or is too big.
 - 503 when the link's server can't be reached, or fails, or refuses requests for now, or when the server shuts down

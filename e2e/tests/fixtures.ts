@@ -320,7 +320,7 @@ export type Schemas = components['schemas']
 // sessions, with those of them that are outside protected time, and the available time they leave, as if holds were
 // read too.
 export type CalendarExtra = {
-  feeds: Schemas['CalendarFeedStatus'][]
+  feeds: Schemas['CalendarFeed'][]
   unavailabilities: Schemas['CalendarUnavailability'][]
   conflicts: Schemas['CalendarConflict'][]
   availability?: Schemas['CalendarAvailableStretch'][]

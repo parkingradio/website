@@ -8,6 +8,10 @@ import { LinkTaken } from './feeds.js'
 import { FeedReadError, ReadAborted } from './fetch.js'
 import type { CalendarReads, FeedRead, SuccessfulRead } from './reads.js'
 import { calendarFeedsRoutes } from './feeds-routes.js'
+import { adminCalendarRoutes } from './calendar-routes.js'
+import { conflictsRoutes } from './conflicts-routes.js'
+import type { ConflictApprovalsStore } from './approvals.js'
+import type { SessionsStore } from '../sessions/store.js'
 
 // The endpoints of calendar feeds (see docs/design/server/calendar.md), with a fake store and fake reads.
 
@@ -56,15 +60,19 @@ const reads: CalendarReads = {
 
 const EVENTS = [{ start: new Date('2026-11-23T15:00:00Z'), end: new Date('2026-11-23T16:00:00Z'), wholeDay: false, title: 'Réparation' }]
 
-// The team members, by id, who aren't admins.
-const ROLES: Parameters<typeof acceptSessions>[1] = { 'staff-id': 'staff' }
-
-async function buildApp(logs?: string[]) {
+// With the calendar and its conflicts too, which give the feeds, when `withCalendar`, without any session or approval.
+async function buildApp({ logs, withCalendar }: { logs?: string[]; withCalendar?: boolean } = {}) {
   const app = Fastify({ logger: logs ? { level: 'info', stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  acceptSessions(app, ROLES)
+  acceptSessions(app)
   await app.register(calendarFeedsRoutes, { feeds: store, reads })
+  if (withCalendar) {
+    const sessions = { forCalendar: async () => ({ given: [], others: [] }), counted: async () => [] } as unknown as SessionsStore
+    const approvals = { current: async () => [], approve: async () => true, remove: async () => {} } satisfies ConflictApprovalsStore
+    await app.register(adminCalendarRoutes, { feeds: store, reads, sessions })
+    await app.register(conflictsRoutes, { feeds: store, reads, sessions, approvals })
+  }
   return app
 }
 
@@ -76,6 +84,10 @@ async function add(app: App, body: unknown, headers: Record<string, string> = {}
 
 async function change(app: App, id: string, body: unknown) {
   return app.inject({ method: 'PATCH', url: `${URL}/${id}`, payload: body as object, cookies: await sessionCookies() })
+}
+
+async function refresh(app: App, headers: Record<string, string> = {}) {
+  return app.inject({ method: 'POST', url: `${URL}/refresh`, headers, cookies: await sessionCookies() })
 }
 
 describe('calendar feeds routes', () => {
@@ -107,27 +119,17 @@ describe('calendar feeds routes', () => {
   })
 
   describe('GET /api/admin/calendar/feeds', () => {
-    it('gives every feed, with its kind, its link to admins, when it was last read, and why that failed', async () => {
+    it('gives every feed, with its kind, when it was last read, and why that failed', async () => {
       const app = await buildApp()
       const list = async () => (await app.inject({ method: 'GET', url: URL, cookies: await sessionCookies() })).json()
       const feed = {
-        ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities', link: LINK },
+        ...{ id: FEED_A, name: "Calendrier de l'équipe", kind: 'unavailabilities' },
         ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00', updatedBy: null, updatedAt: null },
       }
 
       expect(await list()).toEqual({ ok: true, total: 1, feeds: [{ ...feed, readAt: null, error: null }] })
       kept.set(FEED_A, { events: EVENTS, readAt: NOW, error: "The link can't be read: its server fails (503)" })
       expect(await list()).toEqual({ ok: true, total: 1, feeds: [{ ...feed, readAt: '2026-11-22T12:00:00-05:00', error: "The link can't be read: its server fails (503)" }] })
-    })
-
-    it('gives staff every feed without its link', async () => {
-      const app = await buildApp()
-      const staff = await sessionCookies({ id: 'staff-id', email: 'staff@example.com', sessionVersion: 0 })
-      const response = await app.inject({ method: 'GET', url: URL, cookies: staff })
-      expect(response.statusCode).toBe(200)
-      expect(response.json().feeds).toEqual([expect.objectContaining({ id: FEED_A, name: "Calendrier de l'équipe" })])
-      expect(response.json().feeds[0]).not.toHaveProperty('link')
-      expect(response.body).not.toContain(LINK)
     })
 
     it('requires a session', async () => {
@@ -137,10 +139,7 @@ describe('calendar feeds routes', () => {
   })
 
   describe('POST /api/admin/calendar/feeds/refresh', () => {
-    const refresh = async (app: App, headers: Record<string, string> = {}) =>
-      app.inject({ method: 'POST', url: `${URL}/refresh`, headers, cookies: await sessionCookies() })
-
-    it('reads every feed, then gives every feed as it is once each read has ended, without its link', async () => {
+    it('reads every feed, then gives every feed as it is once each read has ended', async () => {
       const app = await buildApp()
       // What the reads keep is only there once they've ended.
       vi.mocked(reads.refresh).mockImplementation(async () => {
@@ -187,7 +186,7 @@ describe('calendar feeds routes', () => {
       expect(response.json()).toEqual({
         ok: true,
         feed: {
-          ...{ id: FEED_B, name: 'Séjours', kind: 'holds', link: 'https://example.com/stays.ics' },
+          ...{ id: FEED_B, name: 'Séjours', kind: 'holds' },
           ...{ createdBy: 'admin@example.com', createdAt: '2026-11-22T12:00:00-05:00', updatedBy: null, updatedAt: null },
           ...{ readAt: '2026-11-22T12:00:00-05:00', error: null },
         },
@@ -265,19 +264,6 @@ describe('calendar feeds routes', () => {
       expect(response.statusCode).toBe(403)
       expect(read).not.toHaveBeenCalled()
     })
-
-    it('never logs the link', async () => {
-      const logs: string[] = []
-      const app = await buildApp(logs)
-      const link = `https://example.com/${SECRET}.ics`
-      await add(app, { name: 'New', kind: 'unavailabilities', link })
-      await add(app, { name: 'Again', kind: 'unavailabilities', link })
-      read.mockRejectedValueOnce(new FeedReadError(400, "The link can't be read: its server refuses it (404)"))
-      await add(app, { name: 'Other', kind: 'holds', link: `${link}?other` })
-      await add(app, { name: 'Bad', kind: 'holds', link: `http://example.com/${SECRET}` })
-      expect(logs.length).toBeGreaterThan(4)
-      for (const line of logs) expect(line).not.toContain(SECRET)
-    })
   })
 
   describe('PATCH /api/admin/calendar/feeds/:id', () => {
@@ -288,7 +274,7 @@ describe('calendar feeds routes', () => {
       const response = await change(app, FEED_A.toUpperCase(), { name: ' Équipe ' })
       expect(response.statusCode).toBe(200)
       expect(response.json().feed).toEqual({
-        ...{ id: FEED_A, name: 'Équipe', kind: 'unavailabilities', link: LINK },
+        ...{ id: FEED_A, name: 'Équipe', kind: 'unavailabilities' },
         ...{ createdBy: 'someone@example.com', createdAt: '2026-11-01T07:00:00-05:00', updatedBy: 'admin@example.com', updatedAt: '2026-11-22T12:00:00-05:00' },
         ...{ readAt: null, error: null },
       })
@@ -302,7 +288,7 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       const response = await change(app, FEED_A, { kind: 'holds' })
       expect(response.statusCode).toBe(200)
-      expect(response.json().feed).toMatchObject({ kind: 'holds', link: LINK, readAt: '2026-11-22T12:00:00-05:00', updatedBy: 'admin@example.com' })
+      expect(response.json().feed).toMatchObject({ kind: 'holds', readAt: '2026-11-22T12:00:00-05:00', updatedBy: 'admin@example.com' })
       expect(read).not.toHaveBeenCalled()
       expect(store.update).toHaveBeenCalledExactlyOnceWith(FEED_A, { kind: 'holds' }, 'admin@example.com')
       expect(reads.changed).toHaveBeenCalledExactlyOnceWith(FEED_A, LINK, undefined)
@@ -313,8 +299,8 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       const response = await change(app, FEED_A, { link: `${LINK.replace('https:', 'webcal:')}#x` })
       expect(response.statusCode).toBe(200)
-      expect(response.json().feed).toMatchObject({ link: LINK })
       expect(read).not.toHaveBeenCalled()
+      expect(store.update).toHaveBeenCalledExactlyOnceWith(FEED_A, { link: LINK }, 'admin@example.com')
       expect(reads.changed).toHaveBeenCalledExactlyOnceWith(FEED_A, LINK, undefined)
     })
 
@@ -322,8 +308,9 @@ describe('calendar feeds routes', () => {
       const app = await buildApp()
       const response = await change(app, FEED_A, { link: 'webcal://example.com/new.ics' })
       expect(response.statusCode).toBe(200)
-      expect(response.json().feed).toMatchObject({ link: NEW_LINK, readAt: '2026-11-22T12:00:00-05:00', error: null })
+      expect(response.json().feed).toMatchObject({ readAt: '2026-11-22T12:00:00-05:00', error: null })
       expect(read).toHaveBeenCalledExactlyOnceWith({ id: FEED_A, name: "Calendrier de l'équipe", link: NEW_LINK })
+      expect(store.update).toHaveBeenCalledExactlyOnceWith(FEED_A, { link: NEW_LINK }, 'admin@example.com')
       expect(reads.changed).toHaveBeenCalledExactlyOnceWith(FEED_A, NEW_LINK, { events: EVENTS, readAt: NOW, link: NEW_LINK })
     })
 
@@ -393,17 +380,6 @@ describe('calendar feeds routes', () => {
       }
       expect(store.update).not.toHaveBeenCalled()
     })
-
-    it('never logs the link', async () => {
-      const logs: string[] = []
-      const app = await buildApp(logs)
-      await change(app, FEED_A, { link: `https://example.com/${SECRET}.ics` })
-      read.mockRejectedValueOnce(new FeedReadError(400, "The link can't be read: its server refuses it (404)"))
-      await change(app, FEED_A, { link: `https://example.com/${SECRET}-2.ics` })
-      await change(app, FEED_A, { link: `http://example.com/${SECRET}` })
-      expect(logs.some((line) => line.includes('Changed a calendar feed'))).toBe(true)
-      for (const line of logs) expect(line).not.toContain(SECRET)
-    })
   })
 
   describe('DELETE /api/admin/calendar/feeds/:id', () => {
@@ -424,5 +400,46 @@ describe('calendar feeds routes', () => {
       }
       expect(reads.removed).not.toHaveBeenCalled()
     })
+  })
+
+  // Since nothing else keeps them out of what's given, e.g. the MCP server's tools.
+  it("never give a feed's link back, nor log it, whether they succeed or fail", async () => {
+    const logs: string[] = []
+    const app = await buildApp({ logs, withCalendar: true })
+    const secret = (name: string) => `https://example.com/${SECRET}-${name}.ics`
+    const get = async (url: string) => app.inject({ method: 'GET', url, cookies: await sessionCookies() })
+    // That `request` gets `status`, and doesn't give a link back: those that succeed give feeds, whose links the server
+    // has.
+    const expectGiven = async (request: Promise<Awaited<ReturnType<typeof get>>>, status: number) => {
+      const response = await request
+      expect(response.statusCode, response.body).toBe(status)
+      expect(response.body).not.toContain(SECRET)
+      if (status === 200) expect(response.json().feed ?? response.json().feeds[0]).toMatchObject({ id: expect.any(String) })
+    }
+
+    await expectGiven(get(URL), 200)
+    await expectGiven(add(app, { name: 'New', kind: 'unavailabilities', link: secret('new') }), 200)
+    await expectGiven(add(app, { name: 'Again', kind: 'unavailabilities', link: secret('new') }), 409)
+    await expectGiven(add(app, { name: 'Bad', kind: 'holds', link: `http://example.com/${SECRET}` }), 400)
+    await expectGiven(change(app, FEED_A, { name: 'Équipe' }), 200)
+    await expectGiven(change(app, FEED_A, { link: secret('changed') }), 200)
+    await expectGiven(change(app, FEED_A, { link: secret('new') }), 409)
+    await expectGiven(refresh(app), 200)
+    await expectGiven(get('/api/admin/calendar?from=2026-11-22&to=2026-11-28'), 200)
+    await expectGiven(get('/api/admin/calendar/conflicts'), 200)
+    for (const [status, message] of [
+      [400, "The link can't be read: its server refuses it (404)"],
+      [503, "The link can't be read: its server can't be found"],
+    ] as const) {
+      read.mockRejectedValueOnce(new FeedReadError(status, message))
+      await expectGiven(add(app, { name: 'Unread', kind: 'holds', link: secret('unread') }), status)
+      read.mockRejectedValueOnce(new FeedReadError(status, message))
+      await expectGiven(change(app, FEED_A, { link: secret('unread') }), status)
+    }
+    vi.mocked(reads.refresh).mockRejectedValueOnce(new ReadAborted())
+    await expectGiven(refresh(app), 503)
+
+    expect(logs.some((line) => line.includes('Changed a calendar feed'))).toBe(true)
+    for (const line of logs) expect(line).not.toContain(SECRET)
   })
 })

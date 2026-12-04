@@ -4,12 +4,12 @@ import { expectBusy, expectUsable, jsonBody, mockFetch, requestsTo, spaced } fro
 import { CalendarFeeds } from './calendar-feeds'
 
 const URL = '/api/admin/calendar/feeds'
-const TEAM_LINK = 'https://calendar.google.com/calendar/ical/team%40group.calendar.google.com/private-abc/basic.ics'
+// What the link's field shows in its place, since a feed's link is never sent back.
+const DOTS = '•'.repeat(32)
 const TEAM = {
   id: 'feed-1',
   name: "Calendrier de l'équipe",
   kind: 'unavailabilities',
-  link: TEAM_LINK,
   createdBy: 'admin@example.com',
   createdAt: '2026-11-07T16:30:00-05:00',
   updatedBy: null,
@@ -22,7 +22,6 @@ const STAYS = {
   id: 'feed-2',
   name: 'Séjours',
   kind: 'holds',
-  link: 'https://example.com/stays.ics',
   readAt: null,
   error: "The link can't be read: its server fails (503)",
 }
@@ -67,7 +66,7 @@ describe('The calendar feeds', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it('lists the feeds in a table, one per row, with their type and when they were last read, but not their link nor who added them', async () => {
+  it('lists the feeds in a table, one per row, with their type and when they were last read, but not who added them', async () => {
     const unread = { ...TEAM, id: 'feed-3', name: 'Répétitions', readAt: null }
     mockFetch(list(TEAM, STAYS, unread))
     render(<CalendarFeeds />)
@@ -84,7 +83,6 @@ describe('The calendar feeds', () => {
     button('retirer', "Calendrier de l'équipe")
     expect(cells('Séjours').slice(0, 2)).toEqual(['Plages protégées', 'échec'])
     expect(cells('Répétitions').slice(0, 2)).toEqual(['Indisponibilités', 'pas encore lu'])
-    expect(table()).not.toHaveTextContent(TEAM_LINK)
     expect(table()).not.toHaveTextContent('admin@example.com')
   })
 
@@ -113,16 +111,18 @@ describe('The calendar feeds', () => {
     expect(within(feedOf('Séjours')).getAllByRole('row')[1]).toHaveTextContent(/^La dernière lecture a échoué : The link can't be read: its server fails \(503\)\.$/)
   })
 
-  it('takes the link as text', async () => {
+  it('takes the link as text, shown as it is typed, without dots in its place when adding a feed', async () => {
     mockFetch(list())
     render(<CalendarFeeds />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'ajouter un calendrier' }))
     expect(linkField()).toHaveAttribute('autocomplete', 'off')
+    expect(linkField()).not.toHaveAttribute('placeholder')
+    expect(linkField()).toBeRequired()
   })
 
   it('adds a feed, in the form "ajouter un calendrier" opens, once its name, its type and its link are filled in, then lists it', async () => {
-    const added = { ...TEAM, id: 'feed-3', name: 'Nouveau', kind: 'holds', link: 'https://example.com/secret.ics', readAt: '2026-11-22T12:20:00-05:00' }
+    const added = { ...TEAM, id: 'feed-3', name: 'Nouveau', kind: 'holds', readAt: '2026-11-22T12:20:00-05:00' }
     mockFetch({ ...list(TEAM), [`POST ${URL}`]: { ok: true, feed: added } })
     render(<CalendarFeeds />)
 
@@ -140,6 +140,10 @@ describe('The calendar feeds', () => {
     expect(addButton()).toBeDisabled()
     fireEvent.click(kindChoice('Plages protégées'))
     expect(addButton()).toBeEnabled()
+    // A link is needed, which blanks aren't.
+    fireEvent.change(linkField(), { target: { value: ' ' } })
+    expect(addButton()).toBeDisabled()
+    fireEvent.change(linkField(), { target: { value: 'webcal://example.com/secret.ics' } })
     fireEvent.click(addButton())
     // The server reads the link first, which takes a while.
     expectBusy(addButton())
@@ -192,8 +196,8 @@ describe('The calendar feeds', () => {
     expectUsable(addButton())
   })
 
-  it('changes a feed in a row across the table, with its link and who added it, then shows it as it is then', async () => {
-    const changed = { ...TEAM, name: 'Équipe', link: 'https://example.com/new.ics', updatedBy: 'other@example.com', updatedAt: '2026-11-23T09:05:00-05:00' }
+  it('changes a feed in a row across the table, with who added it and dots in its link\'s place, then shows it as it is then', async () => {
+    const changed = { ...TEAM, name: 'Équipe', updatedBy: 'other@example.com', updatedAt: '2026-11-23T09:05:00-05:00' }
     mockFetch({ ...list(TEAM), [`PATCH ${URL}/feed-1`]: { ok: true, feed: changed } })
     render(<CalendarFeeds />)
 
@@ -210,7 +214,11 @@ describe('The calendar feeds', () => {
     expect(cell).toContainElement(form)
     expect(nameField(form)).toHaveValue("Calendrier de l'équipe")
     expect(kindChoice('Indisponibilités', form)).toBeChecked()
-    expect(linkField(form)).toHaveValue(TEAM_LINK)
+    // Its link is never sent back, so it's only dots, which it keeps, until one is typed.
+    expect(linkField(form)).toHaveValue('')
+    expect(linkField(form)).toHaveAttribute('placeholder', DOTS)
+    expect(linkField(form)).not.toBeRequired()
+    expect(within(form).getByRole('button', { name: 'enregistrer' })).toBeEnabled()
     fireEvent.change(nameField(form), { target: { value: 'Équipe' } })
     fireEvent.change(linkField(form), { target: { value: 'https://example.com/new.ics' } })
     fireEvent.click(within(form).getByRole('button', { name: 'enregistrer' }))
@@ -224,7 +232,8 @@ describe('The calendar feeds', () => {
     // Who changed it is in its form.
     fireEvent.click(button('modifier', 'Équipe'))
     expect(within(feeds()[0]).getByText('Modifié par other@example.com le 23 novembre 2026 à 9 h 05.')).toBeInTheDocument()
-    expect(linkField(editForm())).toHaveValue('https://example.com/new.ics')
+    expect(linkField(editForm())).toHaveValue('')
+    expect(linkField(editForm())).toHaveAttribute('placeholder', DOTS)
   })
 
   it("keeps the line that says why a feed's last read failed under its form", async () => {
@@ -248,8 +257,8 @@ describe('The calendar feeds', () => {
     fireEvent.click(button('modifier', "Calendrier de l'équipe"))
     let form = editForm()
     expect(nameField(form)).toHaveFocus()
-    // The link as it was typed, with spaces around it, isn't a change.
-    fireEvent.change(linkField(form), { target: { value: ` ${TEAM_LINK} ` } })
+    // Blanks in the link's place keep the feed's link.
+    fireEvent.change(linkField(form), { target: { value: '  ' } })
     fireEvent.click(within(form).getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(button('modifier', "Calendrier de l'équipe")).toHaveFocus())
     expect(requestsTo('PATCH', `${URL}/feed-1`)).toHaveLength(0)
@@ -266,7 +275,7 @@ describe('The calendar feeds', () => {
     expect(button('modifier', 'Équipe')).toHaveFocus()
   })
 
-  it('changes only the type, without the server reading the link', async () => {
+  it('changes only the type, keeping the link, without the server reading it', async () => {
     mockFetch({ ...list(TEAM), [`PATCH ${URL}/feed-1`]: { ok: true, feed: { ...TEAM, kind: 'holds' } } })
     render(<CalendarFeeds />)
 

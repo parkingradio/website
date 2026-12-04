@@ -55,6 +55,10 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
   },
 }
 
+// What a field shows in the place of a secret that's saved, e.g. a credentials' secret or a calendar feed's link, since
+// the secret itself is never sent back.
+export const SAVED_SECRET = '•'.repeat(32)
+
 // What a calendar feed's events are, as Configuration names its kinds (see docs/design/client/admin/configuration.md).
 export const FEED_KIND_LABELS: Record<Schema<'CalendarFeedKind'>, string> = { unavailabilities: 'Indisponibilités', holds: 'Plages protégées' }
 

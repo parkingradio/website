@@ -192,40 +192,24 @@ function descriptionOf(route: ToolRoute, name: string): string {
   // The tools that change some of an item's fields (see "Changes" in docs/design/server/README.md).
   if (route.method === 'PATCH') sentences.push("What it isn't given stays as it is, and a list or an object it's given replaces the whole one.")
   if (route.schema.multipart) sentences.push(`Tools can't send a ${multipartParts(route.schema.multipart).file}.`)
-  const hidden = hiddenBy(route)
-  sentences.push(...hidden.filter((each) => mayGive(route, each)).map(({ said }) => said))
-  if (hidden.includes(CONTACT_DETAILS) && route.method === 'PATCH') sentences.push('Given as null or "", the email or phone is removed.')
+  if (givesContactDetails(route)) {
+    // Not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`.
+    if ((route.schema.response as Record<number, z.ZodType> | undefined)?.[200] !== Ok) sentences.push('Emails and phone numbers are never shown.')
+    if (route.method === 'PATCH') sentences.push('Given as null or "", the email or phone is removed.')
+  }
   return sentences.join(' ')
 }
 
-// What tools never give, whether they succeed or fail, wherever it is in what the routes under `path` answer, since what a
-// tool gives is sent to the model's provider (see "Results" in docs/design/server/mcp.md), and what their descriptions say
-// about it.
-// `of` is the id of the schema whose fields they are, e.g. CalendarFeed, when their names alone don't tell, which a test
-// relies on to check that every route that gives them is under `path`.
-type Hidden = { path: RegExp; fields: string[]; of?: string; said: string }
-// The emails and phone numbers of artists and collectives.
-const CONTACT_DETAILS: Hidden = { path: /^\/api\/admin\/(artists|collectives)(\/|$)/, fields: ['email', 'phone'], said: 'Emails and phone numbers are never shown.' }
-// The links of calendar feeds, which are secrets. Any other `link` in the calendar's responses would be left out too.
-const FEED_LINKS: Hidden = { path: /^\/api\/admin\/calendar(\/|$)/, fields: ['link'], of: 'CalendarFeed', said: "Calendar feeds' links are never shown." }
-export const HIDDEN = [CONTACT_DETAILS, FEED_LINKS]
+// The fields that tools never give, whether they succeed or fail, wherever they are in what their routes answer, since
+// what a tool gives is sent to the model's provider (see "Results" in docs/design/server/mcp.md): the emails and phone
+// numbers of artists and collectives, which their descriptions say.
+export const CONTACT_DETAILS = ['email', 'phone']
 
-const hiddenBy = (route: Pick<ToolRoute, 'url'>) => HIDDEN.filter(({ path }) => path.test(route.url))
-
-// Whether what the tool of `route` gives when it succeeds could have `hidden`'s fields, which its description then says
-// it never gives: not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`, nor for those whose response
-// doesn't have the schema the fields are of, e.g. `update_calendar_conflict_approval`, which gives no feeds.
-function mayGive(route: ToolRoute, { of }: Hidden): boolean {
-  const response = (route.schema.response as Record<number, z.ZodType> | undefined)?.[200]
-  if (response === Ok) return false
-  if (!of || !response) return true
-  const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
-  return json.$defs !== undefined && of in json.$defs
-}
+const givesContactDetails = (route: Pick<ToolRoute, 'url'>) => /^\/api\/admin\/(artists|collectives)(\/|$)/.test(route.url)
 
 // The fields that the tool of `route` never gives.
 export function hiddenFields(route: Pick<ToolRoute, 'url'>): string[] {
-  return hiddenBy(route).flatMap(({ fields }) => fields)
+  return givesContactDetails(route) ? CONTACT_DETAILS : []
 }
 
 // `value`, without its `fields`, wherever they are.

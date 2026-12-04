@@ -1263,10 +1263,6 @@
           "kind": {
             "$ref": "#/components/schemas/CalendarFeedKind"
           },
-          "link": {
-            "description": "Its link, as the server keeps it. Only admins get it",
-            "type": "string"
-          },
           "createdBy": {
             "type": "string",
             "description": "The email of the team member who added it"
@@ -1334,78 +1330,6 @@
           "holds"
         ],
         "description": "What its events are: unavailabilities, when the studio can't have a session, or holds, which protect time for sessions"
-      },
-      "CalendarFeedStatus": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/CalendarFeedKind"
-          },
-          "createdBy": {
-            "type": "string",
-            "description": "The email of the team member who added it"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedBy": {
-            "description": "The email of the team member who last changed it, or null until it is changed",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updatedAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When it was last changed, or null until it is"
-          },
-          "readAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When it was last read successfully, or null until then"
-          },
-          "error": {
-            "description": "Why its last read failed, or null when it succeeded, or until it is read",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "kind",
-          "createdBy",
-          "createdAt",
-          "updatedBy",
-          "updatedAt",
-          "readAt",
-          "error"
-        ],
-        "additionalProperties": false
       },
       "CalendarUnassignedSession": {
         "type": "object",
@@ -12320,7 +12244,7 @@
     "/api/admin/calendar/feeds/refresh": {
       "post": {
         "operationId": "refresh_calendar_feeds",
-        "summary": "Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed",
+        "summary": "Reads every calendar feed now, and gives every feed once each read is done or failed",
         "tags": [
           "Calendar"
         ],
@@ -12347,7 +12271,7 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeedStatus"
+                        "$ref": "#/components/schemas/CalendarFeed"
                       }
                     }
                   },
@@ -12676,9 +12600,9 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeedStatus"
+                        "$ref": "#/components/schemas/CalendarFeed"
                       },
-                      "description": "Every feed, without its link, in the order they were added, with when each was last read, and why that failed"
+                      "description": "Every feed, in the order they were added, with when each was last read, and why that failed"
                     },
                     "sessions": {
                       "type": "array",
@@ -12839,7 +12763,7 @@
                     "feeds": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CalendarFeedStatus"
+                        "$ref": "#/components/schemas/CalendarFeed"
                       },
                       "description": "Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed"
                     },

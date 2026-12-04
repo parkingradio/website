@@ -4,7 +4,7 @@ import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { everyOne } from '../../../checks'
-import { FEED_KIND_LABELS, byWhom, formatDateTime } from '../describe'
+import { FEED_KIND_LABELS, SAVED_SECRET, byWhom, formatDateTime } from '../describe'
 import { useFormOpenedBy } from '../use-form-opened-by'
 import { Button } from '../button'
 
@@ -13,10 +13,8 @@ import { Button } from '../button'
 
 type Feed = Schema<'CalendarFeed'>
 type FeedKind = Schema<'CalendarFeedKind'>
-// Only admins get feeds' links, and only admins use this page for now (see docs/design/server/calendar.md).
+// The link that's typed, if any: a feed's own is never sent back (see docs/design/server/calendar.md).
 type FeedFields = Pick<Feed, 'name' | 'kind'> & { link: string }
-// What the form has, where no kind is picked at first when it adds a feed, so that it's always chosen.
-type FormFields = Omit<FeedFields, 'kind'> & { kind: FeedKind | null }
 // In the order the form offers them.
 const FEED_KINDS = everyOne<FeedKind>()(['unavailabilities', 'holds'])
 
@@ -77,7 +75,6 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
       )}
       {adding ? (
         <FeedForm
-          initial={{ name: '', kind: null, link: '' }}
           action="ajouter"
           failure="Le calendrier n'a pas pu être ajouté"
           save={(fields) => api.POST('/api/admin/calendar/feeds', { body: fields })}
@@ -99,13 +96,13 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
 }
 
 // What's changed in `fields`, the form's, from `feed`, and only that, so that a form opened before another team member
-// changed the feed doesn't undo their changes, e.g. a new name, when only the link is changed here. The server trims
-// the name and the link.
+// changed the feed doesn't undo their changes, e.g. a new name, when only the link is changed here: the link only when
+// one is typed, since the form starts without the feed's. The server trims the name and the link.
 function changesOf(feed: Feed, fields: FeedFields): Partial<FeedFields> {
   const changes: Partial<FeedFields> = {}
   if (fields.name.trim() !== feed.name) changes.name = fields.name
   if (fields.kind !== feed.kind) changes.kind = fields.kind
-  if (fields.link.trim() !== feed.link) changes.link = fields.link
+  if (fields.link.trim() !== '') changes.link = fields.link
   return changes
 }
 
@@ -150,7 +147,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <p className="admin-meta">{byWhom('Ajouté', feed.createdBy, feed.createdAt)}</p>
           {feed.updatedBy && <p className="admin-meta">{byWhom('Modifié', feed.updatedBy, feed.updatedAt)}</p>}
           <FeedForm
-            initial={{ ...feed, link: feed.link ?? '' }}
+            feed={feed}
             action="enregistrer"
             failure="Le calendrier n'a pas pu être enregistré"
             save={async (fields) => {
@@ -204,32 +201,34 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
 
 type Saved = { ok: true; feed: Feed } | { ok: false; error: string }
 
-// The form that adds a feed or changes one, which closes once it's saved, and whose name gets the focus when it opens.
+// The form that adds a feed, or changes `feed`, which closes once it's saved, and whose name gets the focus when it opens.
+// Adding one, no kind is picked at first, so that it's always chosen. Changing one, its link starts empty, with dots in
+// its place, and is only replaced when one is typed.
 function FeedForm({
-  initial,
+  feed,
   action,
   failure,
   save,
   onSaved,
   onCancel,
 }: {
-  initial: FormFields
+  feed?: Feed
   action: string
   failure: string
   save: (fields: FeedFields) => Promise<Saved>
   onSaved: (feed: Feed) => void
   onCancel: () => void
 }) {
-  const [name, setName] = useState(initial.name)
-  const [kind, setKind] = useState(initial.kind)
-  const [link, setLink] = useState(initial.link)
+  const [name, setName] = useState(feed?.name ?? '')
+  const [kind, setKind] = useState<FeedKind | null>(feed?.kind ?? null)
+  const [link, setLink] = useState('')
   // While the server saves the feed, which can take up to 30 seconds, or longer while it goes through other calendars,
   // when it reads a new link.
   const [busy, setBusy] = useState(false)
   // Why the feed couldn't be saved, if it couldn't.
   const [error, setError] = useState<string | null>(null)
-  const complete = name.trim() !== '' && kind !== null && link.trim() !== ''
-  const reads = link.trim() !== initial.link
+  const typed = link.trim() !== ''
+  const complete = name.trim() !== '' && kind !== null && (feed !== undefined || typed)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -255,7 +254,15 @@ function FeedForm({
         <KindField kind={kind} onChange={setKind} />
         <label>
           Lien
-          <input value={link} autoComplete="off" spellCheck={false} onChange={(event) => setLink(event.target.value)} required />
+          <input
+            className={feed && 'admin-secret'}
+            value={link}
+            placeholder={feed && SAVED_SECRET}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setLink(event.target.value)}
+            required={!feed}
+          />
         </label>
         <div className="admin-row">
           <Button type="submit" busy={busy} disabled={!complete}>
@@ -264,7 +271,7 @@ function FeedForm({
           <Button busy={busy} onClick={onCancel}>
             annuler
           </Button>
-          {busy && reads && <span className="admin-meta">Lecture du calendrier…</span>}
+          {busy && typed && <span className="admin-meta">Lecture du calendrier…</span>}
         </div>
       </form>
       {error && (

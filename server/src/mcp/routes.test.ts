@@ -31,8 +31,6 @@ function setRole(role: Role) {
 }
 const store = { findAccessToken: vi.fn<OAuthStore['findAccessToken']>(async () => grant) }
 
-const FEED_LINK = 'https://example.com/private-secret.ics'
-
 // What the tool gives of a public event: its summary.
 const EVENT = {
   ...{ id: 'e', title: 'GUEST MIXES', type: 'guest-mixes', start: '2026-11-24T21:00:00-05:00', end: '2026-11-24T23:00:00-05:00', cancelled: false },
@@ -178,29 +176,19 @@ async function buildApp(logs?: string[], environment = 'test') {
       },
       async (request) => request.body,
     )
-    // Like the calendar's routes, whose feeds' links tools don't give, whether they succeed or fail.
-    api.get(
-      '/api/admin/calendar/feeds/:id',
-      { config: { access: 'team', tool: { title: 'Voir un calendrier' } }, schema: { operationId: 'get_calendar_feed', summary: 'A feed', params: ById } },
-      async (request, reply) => {
-        const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities', link: FEED_LINK }
-        if (request.params.id === 'conflict') return reply.status(409).send({ ok: false, error: 'In the way', feeds: [feed] })
-        return { ok: true, feed, nested: { feeds: [feed] } }
-      },
-    )
     api.get(
       '/api/admin/artists',
       { config: { access: 'team', tool: { title: 'Lister les artistes' } }, schema: { operationId: 'list_artists', summary: 'Every artist' } },
       async () => ({ ok: true, total: 1, artists: [{ id: 'a', name: 'Aurore', bio: 'Long', email: 'a@example.com', phone: '555', genres: [], collectives: [] }] }),
     )
-    // Like the calendar, whose sessions are summarized without their sets, and whose feeds' links tools don't give.
+    // Like the calendar, whose sessions are summarized without their sets.
     api.get(
       '/api/admin/calendar',
       { config: { access: 'team', tool: { title: 'Voir le calendrier' } }, schema: { operationId: 'get_calendar', summary: 'The calendar' } },
       async () => {
         const session = { id: 's', start: null, end: null, durationMinutes: 60, type: 'other', title: 'Atelier', takeover: null, application: null }
         const full = { ...session, status: 'planned', announced: false, name: 'Atelier', description: 'Long', sets: [{ id: 'set' }] }
-        const feeds = [{ id: 'f', name: 'Séjours', kind: 'holds', link: FEED_LINK }]
+        const feeds = [{ id: 'f', name: 'Séjours', kind: 'holds' }]
         const availability = [{ start: '2026-11-23T11:00:00-05:00', end: '2026-11-23T15:00:00-05:00' }]
         const unprotectedSessions = [{ id: 'u', title: 'GUEST MIXES', start: '2026-11-24T21:00:00-05:00', end: '2026-11-24T23:00:00-05:00' }]
         const conflicts = [{ things: [{ kind: 'session', id: 's' }] }]
@@ -484,7 +472,7 @@ describe('the MCP server', () => {
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = response.json().result.tools as { name: string; title: string; description: string; annotations: object; inputSchema: object }[]
       expect(tools.map(({ name }) => name)).toEqual([
-        ...['get_thing', 'update_thing', 'delete_thing', 'get_secret', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'get_calendar_feed', 'list_artists', 'get_calendar'],
+        ...['get_thing', 'update_thing', 'delete_thing', 'get_secret', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'list_artists', 'get_calendar'],
         'list_events',
         'read_documentation',
       ])
@@ -577,17 +565,6 @@ describe('the MCP server', () => {
       expect(saved).toEqual({ name: 'Aurore B.', email: null, phone: '' })
     })
 
-    it("never give calendar feeds' links, wherever they are, whether they succeed or fail", async () => {
-      const app = await buildApp()
-      const feed = { id: 'f', name: 'Séjours', kind: 'unavailabilities' }
-      const succeeded = await call(app, 'get_calendar_feed', { id: 'f' })
-      expect(succeeded.body).toEqual({ ok: true, feed, nested: { feeds: [feed] } })
-      const failed = await call(app, 'get_calendar_feed', { id: 'conflict' })
-      expect(failed.isError).toBe(true)
-      expect(failed.body).toEqual({ status: 409, ok: false, error: 'In the way', feeds: [feed] })
-      expect(JSON.stringify([succeeded, failed])).not.toContain('private-secret')
-    })
-
     it('say what changing only some fields does, and that artists\' emails and phone numbers are never shown', async () => {
       const app = await buildApp()
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
@@ -647,7 +624,7 @@ describe('the MCP server', () => {
       expect((await call(app, 'list_artists')).body).toEqual({ ok: true, total: 1, artists: [{ id: 'a', name: 'Aurore', genres: [], collectives: [] }] })
     })
 
-    it("summarize the calendar's sessions without their sets, and give the rest as it is, the feeds' kinds included, but not their links", async () => {
+    it("summarize the calendar's sessions without their sets, and give the rest as it is", async () => {
       const app = await buildApp()
       const session = { id: 's', start: null, end: null, durationMinutes: 60, type: 'other', title: 'Atelier', takeover: null, application: null, status: 'planned', announced: false }
       expect((await call(app, 'get_calendar')).body).toEqual({
