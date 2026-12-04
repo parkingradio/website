@@ -2,11 +2,11 @@ import { Fragment, useId, useImperativeHandle, useLayoutEffect, useRef, useState
 import type { ButtonHTMLAttributes, MouseEvent, PointerEvent, Ref } from 'react'
 
 // A button of the admin pages, which can have a tooltip, `tip`, a sentence per line, or be greyed out, `unavailable`
-// saying why in its tooltip, unless what's around it says, or `busy`, for a moment, without one (see "Tooltips" and
-// "Controls that can't be used" in docs/design/client/admin/layout.md). A greyed-out button is only aria-disabled, so that it keeps the focus, and its
-// tooltip can be read. Clicking it does nothing, nor does Enter in the form it sends, which clicks it. Clicking a button
-// with a tooltip does nothing either, except that tapping it toggles the tooltip, which is why only buttons that do
-// nothing else when clicked have one.
+// saying why in its tooltip, unless what's around it says, which can be its description, or `busy`, for a moment,
+// without one (see "Tooltips" and "Controls that can't be used" in docs/design/client/admin/layout.md). A greyed-out
+// button is only aria-disabled, so that it keeps the focus, and its tooltip can be read. Clicking it does nothing, nor
+// does Enter in the form it sends, which clicks it. Clicking a button with a tooltip does nothing either, except that
+// tapping it toggles the tooltip, which is why only buttons that do nothing else when clicked have one.
 export function Button({
   tip,
   unavailable,
@@ -96,7 +96,7 @@ export function Button({
         type={type}
         disabled={greyed ? undefined : disabled}
         aria-disabled={greyed || undefined}
-        aria-describedby={lines.length > 0 ? id : undefined}
+        aria-describedby={lines.length > 0 ? id : props['aria-describedby']}
         onPointerDown={(event) => (tapping.current = event.pointerType !== 'mouse')}
         onClick={click}
         // Only the keyboard's focus shows it, since browsers also focus a button when it's clicked or tapped.

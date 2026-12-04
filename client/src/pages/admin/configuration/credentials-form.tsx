@@ -40,7 +40,7 @@ type Props<Saved> = {
 }
 
 export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service, check, save, status, children }: Props<Saved>) {
-  const readOnly = useReadOnly()
+  const { readOnly, note } = useReadOnly()
   const [saved, setSaved] = useState(loaded)
   const [id, setId] = useState(savedId)
   const [secret, setSecret] = useState('')
@@ -116,7 +116,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
           />
         </label>
         <div className="admin-row">
-          <Button onClick={verify} unavailable={readOnly} busy={busy} disabled={!complete || isVerified}>
+          <Button onClick={verify} unavailable={readOnly} aria-describedby={note} busy={busy} disabled={!complete || isVerified}>
             vérifier
           </Button>
           {isVerified && (
@@ -124,7 +124,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
               ✓
             </span>
           )}
-          <Button type="submit" unavailable={readOnly} busy={busy} disabled={!isVerified}>
+          <Button type="submit" unavailable={readOnly} aria-describedby={note} busy={busy} disabled={!isVerified}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

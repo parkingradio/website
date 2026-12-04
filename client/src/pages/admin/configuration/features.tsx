@@ -39,7 +39,7 @@ export function Features() {
 function FeatureSwitch({ loaded }: { loaded: Schema<'Feature'> }) {
   // The API's types can't tell that it's a FeatureId while there are no flags (see FeatureId).
   const id = loaded.id as FeatureId
-  const readOnly = useReadOnly()
+  const { readOnly } = useReadOnly()
   const [feature, setFeature] = useState(loaded)
   const [busy, setBusy] = useState(false)
   // Why the flag couldn't be switched, if it couldn't.

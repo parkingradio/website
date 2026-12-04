@@ -49,7 +49,7 @@ export function CalendarFeeds() {
 // The feeds, as they're added, changed and removed, in a table, one per row, then "ajouter un calendrier", which opens the
 // form that adds one in its place.
 function Feeds({ loaded }: { loaded: Feed[] }) {
-  const readOnly = useReadOnly()
+  const { readOnly, note } = useReadOnly()
   const [feeds, setFeeds] = useState(loaded)
   const { open: adding, button: addButton, openForm: openAdd, close: closeAdd } = useFormOpenedBy()
 
@@ -91,7 +91,7 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
         />
       ) : (
         <div className="admin-toolbar">
-          <Button ref={addButton} unavailable={readOnly} onClick={openAdd}>
+          <Button ref={addButton} unavailable={readOnly} aria-describedby={note} onClick={openAdd}>
             ajouter un calendrier
           </Button>
         </div>
@@ -127,7 +127,7 @@ function SpanRow({ headers, continued, children }: { headers?: string; continued
 // failed, or why it couldn't be removed, if either did.
 function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed: Feed) => void; onRemoved: () => void }) {
   const nameId = useId()
-  const readOnly = useReadOnly()
+  const { readOnly, note } = useReadOnly()
   const { open: editing, button: editButton, openForm: edit, close } = useFormOpenedBy()
   const [busy, setBusy] = useState(false)
   // Why it couldn't be removed, if it couldn't.
@@ -176,10 +176,10 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <td>{FEED_KIND_LABELS[feed.kind]}</td>
           <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? formatDateTime(feed.readAt) : 'pas encore lu'}</td>
           <td>
-            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} unavailable={readOnly} busy={busy} onClick={edit}>
+            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} unavailable={readOnly} aria-describedby={note} busy={busy} onClick={edit}>
               modifier
             </Button>{' '}
-            <Button aria-label={`retirer : ${feed.name}`} unavailable={readOnly} busy={busy} onClick={remove}>
+            <Button aria-label={`retirer : ${feed.name}`} unavailable={readOnly} aria-describedby={note} busy={busy} onClick={remove}>
               retirer
             </Button>
           </td>

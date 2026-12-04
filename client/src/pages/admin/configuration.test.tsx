@@ -97,7 +97,8 @@ describe('The configuration section', () => {
     await screen.findByRole('textbox', { name: 'ID de la chaîne' })
     await screen.findByRole('textbox', { name: 'ID du salon Discord' })
 
-    // Its fields can be read, and focused, but not changed, and its buttons are only greyed out, since the page says why.
+    // Its fields can be read, and focused, but not changed, and its buttons are only greyed out, without a tooltip, since
+    // the page says why, in a sentence that describes them.
     const section = screen.getByRole('heading', { level: 1, name: 'Configuration' }).parentElement!
     const fields = [...section.querySelectorAll('input')]
     expect(fields).toHaveLength(7)
@@ -122,8 +123,9 @@ describe('The configuration section', () => {
     ])
     for (const button of buttons) {
       expect(button).toHaveAttribute('aria-disabled', 'true')
-      expect(button).not.toHaveAttribute('aria-describedby')
+      expect(button).toHaveAccessibleDescription('Seuls les admins peuvent modifier la configuration.')
     }
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
 
     const confirm = vi.spyOn(window, 'confirm')
     buttons.forEach((button) => fireEvent.click(button))
@@ -138,5 +140,6 @@ describe('The configuration section', () => {
     renderAt('/admin/configuration')
     await screen.findByText('Aucune feature pour le moment.')
     expect(screen.queryByText('Seuls les admins peuvent modifier la configuration.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ajouter un calendrier' })).not.toHaveAttribute('aria-describedby')
   })
 })
