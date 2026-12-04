@@ -23,9 +23,9 @@ Every team member is an admin, staff or a resident:
   about sets and sessions can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing
   its track or its video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
-Whatever their role, every team member sees the team, has their own logged-in sessions and calendar links, and sees and
-disconnects their connected apps. Which roles each endpoint is for is in the index of the endpoints (see
-[Endpoints](README.md#endpoints)), and what apps can do depends on the role too (see
+Whatever their role, every team member can list the team, e.g. to assign sessions, has their own logged-in sessions and
+calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for is in the index of the
+endpoints (see [Endpoints](README.md#endpoints)), and what apps can do depends on the role too (see
 [Scopes, in OAuth](oauth.md#scopes)).
 
 A team member's role is read at each request, so changing it takes effect right away, for their logged-in sessions and
