@@ -239,6 +239,18 @@ describe('What each role sees', () => {
     expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
   })
 
+  it('shows « Page introuvable » once logged in through the form, with the role logging in gives', async () => {
+    // The session can't be read again, so the role can only be the one logging in gives.
+    mockFetch({ ...LOGGED_OUT, '/api/auth/login': loggedInAs('staff') })
+    renderAt('/admin/configuration')
+    await screen.findByRole('heading', { name: 'Connexion' })
+
+    logIn()
+    await expectNotFound()
+    expect(within(adminMenu()).getByText('staff@example.com')).toBeInTheDocument()
+    expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
+  })
+
   it('shows « Page introuvable » at an unknown address, next to the menu, once logged in', async () => {
     mockFetch(LOGGED_OUT)
     const loggedOut = renderAt('/admin/foo')
