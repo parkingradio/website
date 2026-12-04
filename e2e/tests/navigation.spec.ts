@@ -130,8 +130,11 @@ test('the navigation bar and the title say which environment this is', async ({ 
 })
 
 test('unknown URLs show that there is no such page', async ({ page }) => {
-  for (const path of ['/nope', '/archives/nope', '/admin/nope']) {
+  for (const path of ['/nope', '/archives/nope']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Page introuvable' })).toBeVisible()
   }
+  // Under /admin, only once logged in, like the pages a team member's role isn't for.
+  await page.goto('/admin/nope')
+  await expect(page.getByRole('button', { name: 'se connecter' })).toBeVisible()
 })

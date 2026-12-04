@@ -39,13 +39,12 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Équipe](equipe.md), for admins
 - [Configuration](configuration.md), for admins
 
-A team member who goes to a page of a section their role isn't for, e.g. by typing its address, gets the section's
-title, then « Cette page est réservée aux admins. », or « Cette page est réservée au staff et aux admins. », in its
-place, rather than [Page introuvable](../not-found.md), since the page exists. The role is read again each time an admin
-page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
-for the role (see [Conventions](../../server/README.md#conventions)), so that what's shown follows a change of role, a
-page that's no longer for it included, which gives way to that message, losing what wasn't saved: screen readers then
-announce the message, like the login form's notice when the session ends.
+An address under `/admin` that isn't one of its pages, and a page of a section the team member's role isn't for, e.g.
+typed in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once logged in: logged out,
+they show the login form first, like the admin pages. The role is read again each time an admin page opens, when the
+browser's tab is shown again, at most once a minute, and as soon as the server refuses a request for the role (see
+[Conventions](../../server/README.md#conventions)), so that what's shown follows a change of role, a page that's no
+longer for it included, which gives way to Page introuvable, losing what wasn't saved.
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number

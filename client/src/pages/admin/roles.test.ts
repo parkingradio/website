@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAtLeast, onlyFor, reservedFor } from './roles'
+import { isAtLeast, onlyFor } from './roles'
 
 describe('Roles', () => {
   it('lets each role do what the ones before it can', () => {
@@ -16,10 +16,5 @@ describe('Roles', () => {
     expect(onlyFor('admin', 'staff', 'supprimer un artiste')).toBeNull()
     expect(onlyFor('staff', 'admin', 'modifier la configuration')).toBe('Seuls les admins peuvent modifier la configuration.')
     expect(onlyFor('admin', 'admin', 'modifier la configuration')).toBeNull()
-  })
-
-  it('says whom a page is reserved for', () => {
-    expect(reservedFor('staff')).toBe('Cette page est réservée au staff et aux admins.')
-    expect(reservedFor('admin')).toBe('Cette page est réservée aux admins.')
   })
 })

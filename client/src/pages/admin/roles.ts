@@ -18,24 +18,18 @@ export const ROLE_LABELS: Record<Role, string> = { resident: 'résident', staff:
 // Whether `role` can do what `needed` can, e.g. staff what residents can.
 export const isAtLeast = (role: Role, needed: Role) => ROLES.indexOf(role) >= ROLES.indexOf(needed)
 
-// Who can do what's only for a role, after « Seuls … peuvent », and after « réservée … ».
-const WHO: Record<Restricted, { only: string; reserved: string }> = {
-  staff: { only: 'le staff et les admins', reserved: 'au staff et aux admins' },
-  admin: { only: 'les admins', reserved: 'aux admins' },
-}
+// Who can do what's only for a role, after « Seuls … peuvent ».
+const WHO: Record<Restricted, string> = { staff: 'le staff et les admins', admin: 'les admins' }
 
 // Why `role` can't `act`, e.g. « supprimer un artiste », as a control's tooltip says it, or null when it can, i.e. when
 // it's at least `needed`.
 export const onlyFor = (role: Role, needed: Restricted, act: string): string | null =>
-  isAtLeast(role, needed) ? null : `Seuls ${WHO[needed].only} peuvent ${act}.`
-
-// What a page that's only for `needed` says in its place to a team member whose role it isn't for.
-export const reservedFor = (needed: Restricted) => `Cette page est réservée ${WHO[needed].reserved}.`
+  isAtLeast(role, needed) ? null : `Seuls ${WHO[needed]} peuvent ${act}.`
 
 // The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
-// page, as AdminPage knows it, which gives way to a message that says that it's reserved for a team member whose role
-// it isn't for, without being shown, so that it doesn't send requests the server would refuse, and the menu doesn't
-// list them for that team member.
+// page, as AdminPage knows it, which gives way to « Page introuvable » for a team member whose role it isn't for,
+// without being shown, so that it doesn't send requests the server would refuse, and the menu doesn't list them for
+// that team member.
 export const SECTIONS: readonly { path: string; label: string; only?: { role: Restricted; page: PageName } }[] = [
   { path: '/admin/candidatures', label: 'candidatures' },
   { path: '/admin/sessions', label: 'sessions' },

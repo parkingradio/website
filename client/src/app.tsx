@@ -49,9 +49,10 @@ function App() {
               <Route path="artistes/collectifs/:id" element={<AdminPage page="CollectivePage" />} />
               <Route path="integrations" element={<AdminPage page="Integrations" />} />
               <Route path="configuration" element={<AdminPage page="Configuration" />} />
+              {/* Unknown paths under /admin are shown like the pages a team member's role isn't for: once logged in, next to the menu. */}
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
-          {/* Also catches unknown paths under /admin, which are shown like any other unknown URL. */}
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

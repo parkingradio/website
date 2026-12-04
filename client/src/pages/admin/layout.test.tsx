@@ -211,26 +211,43 @@ describe('What each role sees', () => {
     expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
   })
 
+  // « Page introuvable », as for an unknown address under /admin, next to the menu.
+  const expectNotFound = async () => {
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument())
+    expect(adminMenu()).toBeInTheDocument()
+    expect(document.querySelector('.admin .not-found')).toBeInTheDocument()
+  }
+
   it.each([
-    ['/admin/rotation', 'Rotation radio', 'resident', 'Cette page est réservée au staff et aux admins.'],
-    ['/admin/direct', 'En direct', 'resident', 'Cette page est réservée au staff et aux admins.'],
-    ['/admin/configuration', 'Configuration', 'resident', 'Cette page est réservée aux admins.'],
-    ['/admin/configuration', 'Configuration', 'staff', 'Cette page est réservée aux admins.'],
-    ['/admin/equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
-    ['/admin/equipe/', 'Équipe', 'staff', 'Cette page est réservée aux admins.'],
+    ['/admin/rotation', 'resident'],
+    ['/admin/direct', 'resident'],
+    ['/admin/configuration', 'resident'],
+    ['/admin/configuration', 'staff'],
+    ['/admin/equipe', 'resident'],
+    ['/admin/equipe/', 'staff'],
     // The router finds pages whatever the case of their address.
-    ['/admin/Equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
-    ['/admin/CONFIGURATION', 'Configuration', 'resident', 'Cette page est réservée aux admins.'],
-  ] as const)('says that %s is reserved, without showing it, to a %s', async (path, title, role, reserved) => {
+    ['/admin/Equipe', 'resident'],
+    ['/admin/CONFIGURATION', 'staff'],
+  ] as const)("shows « Page introuvable » at %s, for the role %s, without showing the page", async (path, role) => {
     mockFetch({ '/api/admin/me': loggedInAs(role) })
     renderAt(path)
 
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument())
+    await expectNotFound()
     expect(screen.getByTestId('path')).toHaveTextContent(path)
-    // Not announced, since it doesn't replace anything.
-    expect(screen.getByText(reserved)).not.toHaveAttribute('role')
     // Nothing but the session, the badge, the configuration and the player.
     expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
+  })
+
+  it('shows « Page introuvable » at an unknown address, next to the menu, once logged in', async () => {
+    mockFetch(LOGGED_OUT)
+    const loggedOut = renderAt('/admin/foo')
+    await screen.findByRole('button', { name: 'se connecter' })
+    expect(screen.queryByRole('heading', { name: 'Page introuvable' })).not.toBeInTheDocument()
+    loggedOut.unmount()
+
+    mockFetch(LOGGED_IN)
+    renderAt('/admin/foo')
+    await expectNotFound()
   })
 
   it('reads the role again when another page opens, and follows it', async () => {
@@ -254,8 +271,7 @@ describe('What each role sees', () => {
     // Meanwhile, another admin made them staff.
     mockFetch({ '/api/admin/me': loggedInAs('staff') })
     await team.answer(FORBIDDEN)
-    // Which screen readers announce, since it replaces the page.
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Cette page est réservée aux admins.'))
+    await expectNotFound()
     expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
   })
 
@@ -293,7 +309,7 @@ describe('What each role sees', () => {
     mockFetch({ '/api/admin/me': loggedInAs('staff'), [TEAM]: FORBIDDEN })
     // The role read when Équipe opened, before the change.
     await me.answer(LOGGED_IN['/api/admin/me'])
-    await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+    await expectNotFound()
     expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
   })
 
@@ -344,7 +360,7 @@ describe('What each role sees', () => {
       mockFetch({ '/api/admin/me': loggedInAs('staff'), ...TEAM_LISTED })
       vi.setSystemTime(Date.now() + 61 * 1000)
       document.dispatchEvent(new Event('visibilitychange'))
-      await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+      await expectNotFound()
     } finally {
       vi.useRealTimers()
     }
