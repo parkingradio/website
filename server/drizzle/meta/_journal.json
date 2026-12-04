@@ -229,15 +229,8 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1796274241081,
-      "tag": "0032_team_roles",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1796274782437,
-      "tag": "0033_tools_scope",
+      "when": 1796346877321,
+      "tag": "0032_team_roles_and_tools_scope",
       "breakpoints": true
     }
   ]
