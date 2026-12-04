@@ -92,11 +92,11 @@ approved conflicts. A row without any tag does nothing: it's greyed out, without
 announce it as unavailable.
 
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
-saying why, and that what it affects can be missing or out of date, and linking to Configuration for admins, who see it
-(see [Admin](layout.md)), and about each feed that hasn't been read yet, naming it, and saying what can be missing, or
-there wrongly. An `unavailabilities` feed affects conflicts, and available time while there's a `holds` feed. A
-`holds` feed affects available time and the sessions outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas
-encore été lu : des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée. »
+saying why, and that what it affects can be missing or out of date, and linking to Configuration for admins (see
+[Admin](layout.md)), and about each feed that hasn't been read yet, naming it, and saying what can be missing, or there
+wrongly. An `unavailabilities` feed affects conflicts, and available time while there's a `holds` feed. A `holds` feed
+affects available time and the sessions outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas encore été lu :
+des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée. »
 
 Opened, it has a group for each kind of thing to settle, each under a divider, with its tag and a heading, then a row
 for each one, on one line: when it is, then what it is. The whole row is what's done about it, by clicking it, or with

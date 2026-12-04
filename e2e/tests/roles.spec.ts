@@ -1,7 +1,7 @@
 import { test, expect, adminMenu, logIn, resident } from './fixtures.ts'
 
 // What a role sees of the admin pages, as the server gives it to the client: the role the team member logs in with. The
-// unit tests check what each role sees. This one only looks, since the resident is every test's.
+// unit tests check what each role sees. It changes nothing, since every test and project shares the resident.
 
 test("a resident sees the sections that are for them, doesn't find the others, and can't delete an artist", async ({ page }) => {
   await logIn(page, resident)

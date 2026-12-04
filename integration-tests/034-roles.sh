@@ -74,7 +74,7 @@ expect_status 400
 change_role 00000000-0000-0000-0000-000000000000 staff
 expect_status 404
 
-echo "  which takes effect right away, for the logged-in sessions they already had"
+echo "  which takes effect right away, for the logged-in sessions they already had: a resident deletes a session, but not an artist"
 cookie="$resident_cookie"
 json GET "${BASE_URL}/api/admin/me"
 expect_status 200

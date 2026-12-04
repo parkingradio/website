@@ -40,7 +40,7 @@ they played, whatever their status, but not the other sets of the same sessions,
 added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted either. At
 the bottom, the artist can be deleted for good, with their photo, if they have one, and applications, after confirming.
 They're then taken out of their collectives and their sets, which stay, which the page says of those they have.
-Residents get that section too, but can't use its « supprimer l'artiste ».
+Residents can't use « supprimer l'artiste » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## A collective's page
 

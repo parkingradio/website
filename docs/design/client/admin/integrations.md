@@ -4,7 +4,7 @@ At `/admin/integrations`: what lets other apps and sites work with the admin pag
 Resident Advisor. From top to bottom, it shows:
 
 - "Connecter Claude": how to let Claude do what the team member does on the admin pages, as them (see
-  [MCP server](../../server/mcp.md)), only for admins and staff, since residents can't let it (see
+  [MCP server](../../server/mcp.md)), only for admins and staff, since residents can't grant the scope it needs (see
   [Scopes](../../server/oauth.md#scopes)).
 - "Vos applications connectées": the apps the team member connected (see
   [Connections](../../server/oauth.md#connections)), whatever their role.

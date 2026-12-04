@@ -12,14 +12,14 @@ admins (see [Admin](layout.md)).
   one is. Once an invite is sent, the field is emptied, and no role is picked anymore.
 - "Membres de l'équipe": lists the team by email, each with their role, « admin », « staff » or « résident », their
   status ("actif", "invitation envoyée" with when it expires, or "invitation expirée") and when they were added and by
-  whom, and "(vous)" next to the logged-in team member. Another team member's role is a dropdown, which changes it as
-  soon as another one is picked, and shows it while it's saved: it takes effect right away (see
+  whom, and "(vous)" next to the logged-in team member. Another team member's role is a dropdown like an application's
+  status in the list of [Candidatures](candidatures.md), which changes it as soon as another role is picked (see
   [`PUT /api/admin/team-members/:id/role`](../../server/team.md#put-apiadminteam-membersidrole)). Making a team member
-  who accepted their invite a resident first asks to confirm « <email> deviendra résident : ses applications
-  connectées, comme Claude, seront déconnectées. », since residents can't keep them (see
-  [Scopes](../../server/oauth.md#scopes)). The logged-in team member's own role is only written out, since it can't be
-  changed. When a role can't be changed, the row says why. "révoquer" revokes another team member after confirming,
-  which ends their logged-in sessions and connections, makes the links to their calendars stop working (see
+  who accepted their invite a resident first asks to confirm « <email> deviendra résident : ses applications connectées,
+  comme Claude, seront déconnectées. », since residents can't keep them (see [Scopes](../../server/oauth.md#scopes)).
+  The logged-in team member's own role is only written out, since it can't be changed. When changing a role fails, the
+  row says why, and shows the role they still have. "révoquer" revokes another team member after confirming, which ends
+  their logged-in sessions and connections, makes the links to their calendars stop working (see
   [The team's calendars](../../server/team-calendars.md#the-token)), and leaves the sessions they're responsible for
   without a "Responsable" (see [Assignees](../../server/sessions.md#assignees)), or cancels their invite if they haven't
   accepted it. Those who haven't can be invited again with "renvoyer", with their role.
