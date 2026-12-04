@@ -90,11 +90,14 @@ export const UNAUTHORIZED: Body = { ok: false, error: 'Unauthorized' }
 /** What team endpoints answer to a team member whose role they aren't for, which `mockFetch` answers with a 403 status. */
 export const FORBIDDEN: Body = { ok: false, error: 'Only staff and admins can do this' }
 
+// A team member with this role, e.g. `staff@example.com` for staff.
+const memberAs = (role: Schema<'TeamRole'>) => ({ id: `${role}-id`, email: `${role}@example.com`, role })
+
 /** What `GET /api/admin/me` answers for a team member with this role, e.g. `{ '/api/admin/me': loggedInAs('staff') }`. */
-export const loggedInAs = (role: Schema<'TeamRole'>): Body => ({ ok: true, id: `${role}-id`, email: `${role}@example.com`, role })
+export const loggedInAs = (role: Schema<'TeamRole'>): Body => ({ ok: true, ...memberAs(role) })
 
 /** `ui`, e.g. a part of an admin page rendered alone, as the admin layout gives it to a team member with this role. */
-export const asRole = (role: Schema<'TeamRole'>, ui: ReactNode) => createElement(LoggedInProvider, { value: { id: `${role}-id`, email: `${role}@example.com`, role } }, ui)
+export const asRole = (role: Schema<'TeamRole'>, ui: ReactNode) => createElement(LoggedInProvider, { value: memberAs(role) }, ui)
 
 /**
  * Stubs `fetch` to answer each of these URLs with its body: with a 401 status for `UNAUTHORIZED`, a 403 status for

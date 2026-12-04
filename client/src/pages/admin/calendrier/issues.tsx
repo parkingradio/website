@@ -7,7 +7,7 @@ import { useCheckedForm } from '../checked-form'
 import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
 import { useRole } from '../logged-in'
-import { isAtLeast } from '../roles'
+import { sees } from '../roles'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
@@ -457,7 +457,7 @@ function IssueGroup({ tag, heading, children }: { tag: ReactNode; heading: strin
 // protected time.
 function FeedWarnings({ feeds }: { feeds: Feed[] }) {
   const holds = feeds.some(({ kind }) => kind === 'holds')
-  const seesConfiguration = isAtLeast(useRole(), 'staff')
+  const seesConfiguration = sees(useRole(), '/admin/configuration')
   return feeds
     .filter((feed) => feed.error !== null || feed.readAt === null)
     .map((feed) => {
@@ -479,10 +479,7 @@ function FeedWarnings({ feeds }: { feeds: Feed[] }) {
               {affected} peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier «&nbsp;{feed.name}&nbsp;» a
               échoué&nbsp;: {feed.error}.
               {seesConfiguration && (
-                <>
-                  {' '}
-                  Voir <Link to="/admin/configuration">Configuration</Link>.
-                </>
+                <> Voir <Link to="/admin/configuration">Configuration</Link>.</>
               )}
             </>
           ) : (

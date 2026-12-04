@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, onForbidden } from '../../api/client'
 import { useTabShownCount } from '../../api/use-tab-shown'
-import type { Role } from './roles'
+import { onlyFor } from './roles'
+import type { Restricted, Role } from './roles'
 
 // The logged-in team member, whom the admin pages tell apart from other team members, e.g. as the assignee of their own
 // sessions, and whose role says what they see and use (see docs/design/client/admin/layout.md).
@@ -18,11 +19,15 @@ export const useLoggedInUser = () => useContext(LoggedIn)
 // which is everything: the server decides what each role can do anyway.
 export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 
+// Why the logged-in team member can't `act`, when it's only for `needed` (see `onlyFor`), or null when they can.
+export const useOnlyFor = (needed: Restricted, act: string) => onlyFor(useRole(), needed, act)
+
 // The logged-in team member, from `loggedIn`, as RequireSession found them, then read again each time another admin page
 // opens, at `pathname`, when the tab is shown again, at most once a minute, and as soon as a request to a team endpoint is
 // refused for their role, so that what they see follows their role when it changes (see
 // docs/design/client/admin/layout.md). It stays the same object while they're the same, so that the pages aren't
-// rendered again for nothing. When it can't be read, it stays as it was.
+// rendered again for nothing. When it can't be read, it stays as it was. It's read once at a time, e.g. for a page whose
+// requests are all refused at once, since what's read meanwhile is already for the latest of them.
 export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): LoggedInUser {
   const [user, setUser] = useState(loggedIn)
   const tabShown = useTabShownCount()
@@ -31,20 +36,20 @@ export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): Logged
   // What it was last read for, starting with what RequireSession read it for, so that it's only read again once one of
   // them changes, even when React runs the effect twice, e.g. in StrictMode.
   const readFor = useRef({ pathname, tabShown, refusals })
+  const reading = useRef(false)
 
   useEffect(() => {
     const last = readFor.current
     if (last.pathname === pathname && last.tabShown === tabShown && last.refusals === refusals) return
     readFor.current = { pathname, tabShown, refusals }
-    let cancelled = false
+    if (reading.current) return
+    reading.current = true
     api.GET('/api/admin/me').then((result) => {
-      if (cancelled || !result.ok) return
+      reading.current = false
+      if (!result.ok) return
       const { id, email, role } = result
       setUser((user) => (user.id === id && user.email === email && user.role === role ? user : { id, email, role }))
     })
-    return () => {
-      cancelled = true
-    }
   }, [pathname, tabShown, refusals])
 
   return user

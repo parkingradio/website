@@ -91,7 +91,7 @@ function Feeds({ loaded }: { loaded: Feed[] }) {
         />
       ) : (
         <div className="admin-toolbar">
-          <Button ref={addButton} unavailable={readOnly || null} onClick={openAdd}>
+          <Button ref={addButton} unavailable={readOnly} onClick={openAdd}>
             ajouter un calendrier
           </Button>
         </div>
@@ -176,10 +176,10 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <td>{FEED_KIND_LABELS[feed.kind]}</td>
           <td>{failed ? <span className="admin-warning">échec</span> : feed.readAt ? formatDateTime(feed.readAt) : 'pas encore lu'}</td>
           <td>
-            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} unavailable={readOnly || null} busy={busy} onClick={edit}>
+            <Button ref={editButton} aria-label={`modifier : ${feed.name}`} unavailable={readOnly} busy={busy} onClick={edit}>
               modifier
             </Button>{' '}
-            <Button aria-label={`retirer : ${feed.name}`} unavailable={readOnly || null} busy={busy} onClick={remove}>
+            <Button aria-label={`retirer : ${feed.name}`} unavailable={readOnly} busy={busy} onClick={remove}>
               retirer
             </Button>
           </td>

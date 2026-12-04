@@ -92,7 +92,7 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
                   {recipient}
                   <Button
                     aria-label={`retirer ${recipient}`}
-                    unavailable={readOnly || null}
+                    unavailable={readOnly}
                     busy={busy}
                     onClick={() => save(saved.recipients.filter((other) => other !== recipient))}
                   >
@@ -116,7 +116,7 @@ function RecipientsForm({ loaded }: { loaded: Schema<'ApplicationRecipients'> })
                 setEntryError(null)
               }}
             />
-            <Button type="submit" aria-label="ajouter ce destinataire" unavailable={readOnly || null} busy={busy} disabled={full}>
+            <Button type="submit" aria-label="ajouter ce destinataire" unavailable={readOnly} busy={busy} disabled={full}>
               +
             </Button>
           </div>

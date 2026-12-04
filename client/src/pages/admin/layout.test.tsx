@@ -9,7 +9,7 @@ import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo } from
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 const LOGGED_OUT = { '/api/admin/me': UNAUTHORIZED }
 const SESSION_ENDED = 'La session a pris fin. Connectez-vous à nouveau pour continuer.'
 

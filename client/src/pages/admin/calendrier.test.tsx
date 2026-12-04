@@ -15,7 +15,7 @@ const NOW = new Date('2026-11-19T12:00:00-05:00')
 // The team member, and the token of the legend's links to their calendars, which the page reads once it opens.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, [TOKEN_URL]: { ok: true, token: TOKEN } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), [TOKEN_URL]: { ok: true, token: TOKEN } }
 const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'

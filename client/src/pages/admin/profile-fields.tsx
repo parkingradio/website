@@ -6,8 +6,7 @@ import { COUNTRY_OPTIONS, genreName, genreNames } from './describe'
 import { Button } from './button'
 import { leaving } from './checked-form'
 import { FieldError } from './fields'
-import { useRole } from './logged-in'
-import { onlyFor } from './roles'
+import { useOnlyFor } from './logged-in'
 
 // The fields that the forms for artists' and collectives' profiles share, and the genres, which sets' have too.
 
@@ -85,7 +84,7 @@ export function PhotoField({
   image?: keyof typeof IMAGE_TEXTS
 }) {
   const texts = IMAGE_TEXTS[image]
-  const role = useRole()
+  const cantRemove = useOnlyFor('staff', texts.removeAny)
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   // The address of the photo picked, to show it, made when it's picked and released once it's replaced or the form is
@@ -133,7 +132,7 @@ export function PhotoField({
             <img src={kept} alt={texts.current} />
             <Button
               aria-label={texts.removeCurrent}
-              unavailable={onlyFor(role, 'staff', texts.removeAny)}
+              unavailable={cantRemove}
               onClick={() => {
                 onRemove()
                 input.current?.focus()

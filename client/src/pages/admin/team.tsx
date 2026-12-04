@@ -8,14 +8,12 @@ import { dateFormat, formatDateTime } from './describe'
 import { FieldError, Labeled } from './fields'
 import { Button } from './button'
 import { TeamFailure } from './profile-details'
-import { ROLE_LABELS } from './roles'
+import { StatusSelect } from './list-controls'
+import { ROLES, ROLE_LABELS } from './roles'
 import type { Role } from './roles'
 
 // The team's section, for admins: inviting people to the team, with their role, and the team members there are, whose
 // role can be changed, who can be invited again until they accept, and revoked.
-
-// In the order the pages offer them: from the role that can do the least to the one that can do everything.
-const ROLES: readonly Role[] = ['resident', 'staff', 'admin']
 
 type Status = { kind: 'idle' | 'sending' | 'success' } | { kind: 'error'; message: string }
 
@@ -31,8 +29,8 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
   // Success is only said of inviting them again, since they're no longer listed once they're revoked.
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const pending = teamMember.status !== 'active'
-  // The role picked for them, while it's saved and until the list has it, over the one they had then.
-  const [picked, setPicked] = useState<{ role: Role; over: Role } | null>(null)
+  // The role they were given, over the one they had then, until the list has it.
+  const [changed, setChanged] = useState<{ role: Role; over: Role } | null>(null)
 
   const act = async (send: () => Promise<{ ok: true } | ApiError>, failed: string, succeeded: 'idle' | 'success') => {
     setStatus({ kind: 'sending' })
@@ -45,15 +43,14 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
 
   // Changing an active team member's role to resident ends their connections, e.g. Claude's, since residents can't grant
   // the scope they have (see docs/design/server/oauth.md): it's confirmed first. Invited team members have none yet.
-  const changeRole = (role: Role) => {
+  const changeRole = async (role: Role) => {
     if (role === 'resident' && teamMember.status === 'active') {
       if (!window.confirm(`${teamMember.email} deviendra résident\u00a0: ses applications connectées, comme Claude, seront déconnectées.`)) return
     }
-    setPicked({ role, over: teamMember.role })
-    return act(
+    await act(
       async () => {
         const result = await api.PUT('/api/admin/team-members/{id}/role', { params: { path: { id: teamMember.id } }, body: { role } })
-        if (!result.ok) setPicked(null)
+        if (result.ok) setChanged({ role, over: teamMember.role })
         return result
       },
       "Le rôle n'a pas pu être changé",
@@ -89,19 +86,14 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
         {teamMember.you ? (
           ROLE_LABELS[teamMember.role]
         ) : (
-          <select
-            className="admin-status-select"
-            aria-label={`Rôle : ${teamMember.email}`}
-            value={picked?.over === teamMember.role ? picked.role : teamMember.role}
+          <StatusSelect
+            label={`Rôle : ${teamMember.email}`}
+            statuses={ROLES}
+            labels={ROLE_LABELS}
+            status={changed?.over === teamMember.role ? changed.role : teamMember.role}
             disabled={status.kind === 'sending'}
-            onChange={(event) => changeRole(event.target.value as Role)}
-          >
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
+            onChange={changeRole}
+          />
         )}
       </td>
       <td>{describeStatus(teamMember)}</td>

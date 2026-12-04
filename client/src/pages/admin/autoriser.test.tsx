@@ -2,13 +2,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { UNAUTHORIZED, expectBusy, expectUsable, jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { UNAUTHORIZED, expectBusy, expectUsable, jsonBody, loggedInAs, mockFetch, requestsTo } from '../../test-utils'
 import { browser } from '../../browser'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
 const PARAMS = {
   response_type: 'code',

@@ -188,7 +188,7 @@ describe('Équipe', () => {
     const other = await roleOf('other@example.com')
     fireEvent.change(other, { target: { value: 'resident' } })
     expect(confirm).toHaveBeenLastCalledWith('other@example.com deviendra résident\u00a0: ses applications connectées, comme Claude, seront déconnectées.')
-    expect(other).toHaveValue('admin')
+    await waitFor(() => expect(other).toHaveValue('admin'))
     expect(requestsTo('PUT', '/api/admin/team-members/other/role')).toHaveLength(0)
 
     fireEvent.change(other, { target: { value: 'resident' } })

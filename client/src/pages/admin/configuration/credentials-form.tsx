@@ -116,7 +116,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
           />
         </label>
         <div className="admin-row">
-          <Button onClick={verify} unavailable={readOnly || null} busy={busy} disabled={!complete || isVerified}>
+          <Button onClick={verify} unavailable={readOnly} busy={busy} disabled={!complete || isVerified}>
             vérifier
           </Button>
           {isVerified && (
@@ -124,7 +124,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
               ✓
             </span>
           )}
-          <Button type="submit" unavailable={readOnly || null} busy={busy} disabled={!isVerified}>
+          <Button type="submit" unavailable={readOnly} busy={busy} disabled={!isVerified}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

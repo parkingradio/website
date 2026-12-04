@@ -12,7 +12,7 @@ import { expectUnavailable, expectUsable, jsonBody, loggedInAs, mockFetch, named
 beforeAll(() => import('./admin-pages'))
 
 // Logged in, and without collectives, unless a test says otherwise.
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, '/api/admin/collectives': { ok: true, collectives: [] } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), '/api/admin/collectives': { ok: true, collectives: [] } }
 
 beforeEach(() => {
   // jsdom has neither, and the form uses both to show the photo picked.

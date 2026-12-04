@@ -20,13 +20,13 @@ export function Button({
   // The <button> itself, e.g. to focus it.
   ref?: Ref<HTMLButtonElement>
   tip?: string | readonly string[]
-  // Why the button can't be used, or `true` when what's around it says why, e.g. for a whole page, or null when it can.
-  // It then ignores `disabled`, so that it keeps the focus and its tooltip.
-  unavailable?: string | true | null
+  // Why the button can't be used, or `true` when what's around it says why, e.g. for a whole page, or null or `false`
+  // when it can. It then ignores `disabled`, so that it keeps the focus and its tooltip, if any, and `tip`.
+  unavailable?: string | boolean | null
   // Whether it can't be used for a moment, e.g. while a change is saved. It then ignores `disabled` too.
   busy?: boolean
 }) {
-  const lines = unavailable && unavailable !== true ? [unavailable] : typeof tip === 'string' ? [tip] : (tip ?? [])
+  const lines = unavailable ? (unavailable === true ? [] : [unavailable]) : typeof tip === 'string' ? [tip] : (tip ?? [])
   const greyed = !!unavailable || busy
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)

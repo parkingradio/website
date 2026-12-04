@@ -19,7 +19,7 @@ function admin(id: string, email: string, status: 'active' | 'invited' = 'active
 const ADMINS = [admin('admin-id', 'admin@example.com'), admin('admin-2', 'louis@example.com'), admin('admin-3', 'nouveau@example.com', 'invited')]
 
 // Logged in, with the team members the session form picks the assignee from.
-const LOGGED_IN = { '/api/admin/me': { ok: true, id: 'admin-id', email: 'admin@example.com', role: 'admin' }, '/api/admin/team-members': { ok: true, total: ADMINS.length, teamMembers: ADMINS } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), '/api/admin/team-members': { ok: true, total: ADMINS.length, teamMembers: ADMINS } }
 
 function artist(id: string, name: string, genres: Artist['genres']): Artist {
   return {

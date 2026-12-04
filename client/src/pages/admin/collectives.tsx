@@ -6,8 +6,7 @@ import { useApi } from '../../api/use-api'
 import type { Collective } from '../../collective-profile'
 import { OwnApplications } from './applications'
 import { Button } from './button'
-import { useRole } from './logged-in'
-import { onlyFor } from './roles'
+import { useOnlyFor } from './logged-in'
 import { CollectiveForm } from './collective-form'
 import { failure, newSessionPath } from './session-errors'
 import { OwnSessions } from './sessions'
@@ -45,7 +44,7 @@ function CollectiveById({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   const navigate = useNavigate()
-  const role = useRole()
+  const cantDelete = useOnlyFor('staff', 'supprimer un collectif')
 
   if (loaded.kind === 'error') return <LoadFailure>Le collectif n'a pas pu être chargé&nbsp;: {loaded.message}</LoadFailure>
   if (loaded.kind === 'loading' || members.kind === 'loading') return <BackToArtists />
@@ -136,9 +135,7 @@ function CollectiveById({ id }: { id: string }) {
         </p>
       )}
       <Button
-        unavailable={
-          onlyFor(role, 'staff', 'supprimer un collectif') ?? (hasTakeovers ? 'Un collectif avec des takeovers ne peut pas être supprimé.' : null)
-        }
+        unavailable={cantDelete ?? (hasTakeovers ? 'Un collectif avec des takeovers ne peut pas être supprimé.' : null)}
         onClick={remove}
         busy={busy}
       >
