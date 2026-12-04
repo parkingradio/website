@@ -204,7 +204,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials) | staff | The SoundCloud app the server reads SoundCloud through |
 | [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials) | admin | Entering the credentials of that SoundCloud app |
 | [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck) | admin | Whether SoundCloud accepts credentials, without saving them |
-| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | staff | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
+| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
 | [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
@@ -236,7 +236,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`PUT /api/admin/applications/:id/notes`](applications.md#put-apiadminapplicationsidnotes) | team | Changing what the team notes about an application, for each other |
 | [`DELETE /api/admin/applications/:id`](applications.md#delete-apiadminapplicationsid) | staff | Deleting an application, but not its sets and sessions, which stay without it |
 | [`POST /api/applications`](applications.md#post-apiapplications) | public | A new artist or collective applying, with their profile and maybe a photo |
-| [`GET /api/admin/applications/recipients`](applications.md#get-apiadminapplicationsrecipients) | staff | Who applications from artists are emailed to |
+| [`GET /api/admin/applications/recipients`](applications.md#get-apiadminapplicationsrecipients) | admin | Who applications from artists are emailed to |
 | [`PUT /api/admin/applications/recipients`](applications.md#put-apiadminapplicationsrecipients) | admin | Choosing who applications from artists are emailed to |
 | [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) | team | Every session, or those with a set an artist played, or a collective's takeovers, only those that start in a time range when one is given, with their sets |
 | [`GET /api/admin/sessions/:id`](sessions.md#get-apiadminsessionsid) | team | A session, with its sets |
@@ -266,7 +266,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts) | team | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | team | Approving a conflict that's expected, with the reason, or changing the reason |
 | [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | team | Un-approving a conflict, which then needs settling again |
-| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | staff | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links for admins, and when each was last read, or why that failed |
+| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
 | [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds once each read has ended |
 | [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
 | [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
@@ -276,8 +276,8 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/ra-publication/flyer`](ra-publication.md#get-apira-publicationflyer) | token | The flyer of a token's session, as the bookmarklet uploads it to Resident Advisor |
 | [`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event) | token | Setting a token's session's event on Resident Advisor, once the bookmarklet created it, only while it has none |
 | [`GET /api/ra-events`](ra-events.md#get-apira-events) | public | Parking Radio's events, from Resident Advisor: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
-| [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | staff | The Discord bot the server reaches the chat through, and its channel |
+| [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | admin | The Discord bot the server reaches the chat through, and its channel |
 | [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | admin | Entering the bot's token and the channel, once they pass the check with Discord |
 | [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | admin | Whether a bot's token and a channel pass the check with Discord, without saving them |
-| [`GET /api/admin/features`](features.md#get-apiadminfeatures) | staff | Every feature flag, and whether it's on |
+| [`GET /api/admin/features`](features.md#get-apiadminfeatures) | admin | Every feature flag, and whether it's on |
 | [`PUT /api/admin/features/:id`](features.md#put-apiadminfeaturesid) | admin | Turning a feature flag on or off |

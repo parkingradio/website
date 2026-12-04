@@ -4172,8 +4172,8 @@ export interface components {
             id: string;
             name: string;
             kind: components["schemas"]["CalendarFeedKind"];
-            /** @description Its link, as the server keeps it. Only admins get it */
-            link?: string;
+            /** @description Its link, as the server keeps it */
+            link: string;
             /** @description The email of the team member who added it */
             createdBy: string;
             /** Format: date-time */

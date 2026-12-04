@@ -65,7 +65,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
   api.get(
     '/api/admin/chat/discord',
     {
-      config: { access: 'staff', tool: null },
+      config: { access: 'admin', tool: null },
       schema: {
         summary: 'The Discord bot the server reaches the chat through, and its channel',
         tags: ['Chat'],

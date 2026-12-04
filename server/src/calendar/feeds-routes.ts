@@ -5,7 +5,6 @@ import type { CalendarFeedsStore, StoredFeed } from './feeds.js'
 import { LinkTaken } from './feeds.js'
 import { FeedReadError, ReadAborted } from './fetch.js'
 import { FeedKind, FeedName, Link } from './fields.js'
-import { canAccess } from '../team/roles.js'
 import type { CalendarReads, FeedRead, FeedToRead, SuccessfulRead } from './reads.js'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from (see docs/design/server/calendar.md).
@@ -18,8 +17,7 @@ const Feed = z
     id: z.string(),
     name: z.string(),
     kind: FeedKind,
-    // Only admins get it: staff, who see the feeds too, get them without it (see `feedStatus`).
-    link: z.string().optional().meta({ description: 'Its link, as the server keeps it. Only admins get it' }),
+    link: z.string().meta({ description: 'Its link, as the server keeps it' }),
     createdBy: z.string().meta({ description: 'The email of the team member who added it' }),
     createdAt: Timestamp,
     updatedBy: z.string().nullable().meta({ description: 'The email of the team member who last changed it, or null until it is changed' }),
@@ -91,7 +89,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
   api.get(
     '/api/admin/calendar/feeds',
     {
-      config: { access: 'staff', tool: { title: 'Voir les calendriers externes' } },
+      config: { access: 'admin', tool: { title: 'Voir les calendriers externes' } },
       schema: {
         operationId: 'list_calendar_feeds',
         summary: "Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added",
@@ -99,9 +97,8 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         response: { 200: FeedList },
       },
     },
-    async (request) => {
-      const withLinks = canAccess(request.user!.role, 'admin')
-      const listed = (await feeds.list()).map((stored) => (withLinks ? feed(stored) : feedStatus(stored, reads.of(stored))))
+    async () => {
+      const listed = (await feeds.list()).map(feed)
       return { ok: true as const, total: listed.length, feeds: listed }
     },
   )

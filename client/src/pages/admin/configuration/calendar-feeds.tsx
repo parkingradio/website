@@ -13,8 +13,7 @@ import { Button } from '../button'
 
 type Feed = Schema<'CalendarFeed'>
 type FeedKind = Schema<'CalendarFeedKind'>
-// Only admins get feeds' links, and only admins use this page for now (see docs/design/server/calendar.md).
-type FeedFields = Pick<Feed, 'name' | 'kind'> & { link: string }
+type FeedFields = Pick<Feed, 'name' | 'kind' | 'link'>
 // What the form has, where no kind is picked at first when it adds a feed, so that it's always chosen.
 type FormFields = Omit<FeedFields, 'kind'> & { kind: FeedKind | null }
 // In the order the form offers them.
@@ -150,7 +149,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
           <p className="admin-meta">{byWhom('Ajouté', feed.createdBy, feed.createdAt)}</p>
           {feed.updatedBy && <p className="admin-meta">{byWhom('Modifié', feed.updatedBy, feed.updatedAt)}</p>}
           <FeedForm
-            initial={{ ...feed, link: feed.link ?? '' }}
+            initial={feed}
             action="enregistrer"
             failure="Le calendrier n'a pas pu être enregistré"
             save={async (fields) => {

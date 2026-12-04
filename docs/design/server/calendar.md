@@ -37,9 +37,9 @@ events are never given.
 
 A feed's link is a secret, since anyone who has it can read the calendar: only admins get it, from
 [`GET /api/admin/calendar/feeds`](#get-apiadmincalendarfeeds), and from the endpoints that add and change a feed, which
-are for admins only. Staff get the feeds from `GET /api/admin/calendar/feeds` without it, as every other endpoint gives
-them. It never appears in the logs, in any error, or in what the [MCP server](mcp.md)'s tools give. Two feeds can't have
-the same link, where a `webcal` link is the same as the `https` link it stands for.
+are for admins only: every other endpoint gives the feeds without it. It never appears in the logs, in any error, or
+in what the [MCP server](mcp.md)'s tools give. Two feeds can't have the same link, where a `webcal` link is the same as
+the `https` link it stands for.
 
 A feed has these fields:
 
@@ -310,7 +310,7 @@ approval, even when it had none. Fails with 404 or 503 like
 
 ## `GET /api/admin/calendar/feeds`
 
-Every feed, in the order they were added, with its link for admins, and without it for staff (see [Feeds](#feeds)).
+Every feed, in the order they were added, with its link (see [Feeds](#feeds)).
 
 | Response field | Type | |
 |---|---|---|
