@@ -818,6 +818,12 @@ select.admin-status-select {
   line-height: 1.5;
 }
 
+/* Its circle stays white over the photo when it's greyed out and hovered, e.g. for residents (see the greyed-out
+   buttons above). */
+.admin .admin-photo button[aria-disabled='true']:hover {
+  background: #fff;
+}
+
 /* In place of the photo of an artist who has none, so that it shows. */
 .admin-no-photo {
   display: grid;
