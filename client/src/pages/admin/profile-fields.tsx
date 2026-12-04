@@ -6,8 +6,6 @@ import { COUNTRY_OPTIONS, genreName, genreNames } from './describe'
 import { Button } from './button'
 import { leaving } from './checked-form'
 import { FieldError } from './fields'
-import { useRole } from './logged-in'
-import { onlyFor } from './roles'
 
 // The fields that the forms for artists' and collectives' profiles share, and the genres, which sets' have too.
 
@@ -62,8 +60,8 @@ const IMAGE_TEXTS = {
 
 // The photo picked, or else the artist's or collective's, if there's one and it isn't removed, each with an × that takes
 // it away, then the input that picks a photo, which replaces theirs. An × goes away once clicked, so the focus goes to the
-// input rather than being lost. Only staff and admins remove an artist's or a collective's photo, while every role
-// replaces it. A session's flyer is picked the same way (`image`), and every role removes it.
+// input rather than being lost. The current one's × can be greyed out, `cantRemove` saying why, e.g. for a role that
+// can't remove it. A session's flyer is picked the same way (`image`).
 export function PhotoField({
   current,
   removed,
@@ -72,6 +70,7 @@ export function PhotoField({
   onChange,
   error,
   image = 'photo',
+  cantRemove = null,
 }: {
   // The address of their photo, if there's one, and whether it's to be removed.
   current: string | null
@@ -81,10 +80,10 @@ export function PhotoField({
   onChange: (photo: File | null) => void
   error: string | undefined
   image?: keyof typeof IMAGE_TEXTS
+  // Why the current one can't be removed, or null when it can.
+  cantRemove?: string | null
 }) {
   const texts = IMAGE_TEXTS[image]
-  const role = useRole()
-  const cantRemove = image === 'photo' ? onlyFor(role, 'staff', 'retirer une photo') : null
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   // The address of the photo picked, to show it, made when it's picked and released once it's replaced or the form is

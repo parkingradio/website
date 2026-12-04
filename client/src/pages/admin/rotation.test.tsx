@@ -80,8 +80,7 @@ function renderPage(bodies: Record<string, Body | Promise<Body>> = {}, role: Sch
     [candidateUrl(G)]: NO_ANSWER,
     ...bodies,
   })
-  render(<MemoryRouter>{asRole(role, <Rotation />)}</MemoryRouter>,
-  )
+  render(<MemoryRouter>{asRole(role, <Rotation />)}</MemoryRouter>)
 }
 
 const list = () => document.querySelector<HTMLElement>('.rotation-sets')!

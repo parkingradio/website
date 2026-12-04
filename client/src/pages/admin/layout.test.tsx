@@ -194,6 +194,7 @@ describe('Admin pages', () => {
 describe('What each role sees', () => {
   const TEAM = '/api/admin/team-members'
   const TEAM_LISTED = { [TEAM]: { ok: true, total: 0, teamMembers: [] } }
+  const NO_CONNECTIONS = { '/api/admin/connections': { ok: true, connections: [] } }
   const menuLinks = () => within(adminMenu()).getAllByRole('link').map((link) => link.textContent)
   // Every request `fetch` was asked to make, by its URL.
   const requested = () => vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url.slice(location.origin.length) : String(input)))
@@ -251,12 +252,12 @@ describe('What each role sees', () => {
   })
 
   it('reads the role again when another page opens, and follows it', async () => {
-    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, '/api/admin/connections': { ok: true, connections: [] } })
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...NO_CONNECTIONS })
     renderAt('/admin/equipe')
     await screen.findByRole('heading', { level: 1, name: 'Équipe' })
     expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
 
-    mockFetch({ '/api/admin/me': loggedInAs('resident'), '/api/admin/connections': { ok: true, connections: [] } })
+    mockFetch({ '/api/admin/me': loggedInAs('resident'), ...NO_CONNECTIONS })
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
     await waitFor(() => expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations']))
     expect(within(adminMenu()).getByText('resident@example.com')).toBeInTheDocument()
@@ -276,13 +277,12 @@ describe('What each role sees', () => {
   })
 
   it('reads the role once at a time, and once more when it was asked for meanwhile', async () => {
-    const CONNECTIONS = { '/api/admin/connections': { ok: true, connections: [] } }
-    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...CONNECTIONS })
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...NO_CONNECTIONS })
     renderAt('/admin/equipe')
     await screen.findByRole('heading', { level: 1, name: 'Équipe' })
 
     const me = held()
-    mockFetch({ ...TEAM_LISTED, ...CONNECTIONS, '/api/admin/me': me.body })
+    mockFetch({ ...TEAM_LISTED, ...NO_CONNECTIONS, '/api/admin/me': me.body })
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
@@ -296,7 +296,7 @@ describe('What each role sees', () => {
   })
 
   it('reads the role once more when a request is refused while it was read, since the role may have changed after', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } })
+    mockFetch({ ...LOGGED_IN, ...NO_CONNECTIONS })
     renderAt('/admin/integrations')
     await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
 
@@ -318,7 +318,7 @@ describe('What each role sees', () => {
     renderAt('/admin/equipe')
     await screen.findByRole('heading', { level: 1, name: 'Équipe' })
 
-    mockFetch({ '/api/admin/me': FORBIDDEN, '/api/admin/connections': { ok: true, connections: [] } })
+    mockFetch({ '/api/admin/me': FORBIDDEN, ...NO_CONNECTIONS })
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
     await screen.findByText('Aucune application connectée.')
     await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1))
@@ -327,7 +327,7 @@ describe('What each role sees', () => {
   })
 
   it('shows the login form when the session ends while the role is read again', async () => {
-    mockFetch({ ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } })
+    mockFetch({ ...LOGGED_IN, ...NO_CONNECTIONS })
     renderAt('/admin/integrations')
     await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
 

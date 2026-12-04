@@ -214,7 +214,7 @@ async function giveRole(server: Server, email: string, role: Role) {
 }
 
 // Gives these team members, by email, their roles on the server at `url`, as the team member of `credentials`, e.g. the
-// browser tests' staff and resident (see global-setup.ts).
+// browser tests' resident (see global-setup.ts).
 export async function giveRoles(url: string, credentials: Credentials, roles: Record<string, Role>) {
   const server = await logIn(url, credentials)
   for (const [email, role] of Object.entries(roles)) await giveRole(server, email, role)
