@@ -14,6 +14,8 @@ import type { SortColumn } from './list'
 import { SearchField, SortHeader } from './list-controls'
 import { ArtistDetails, ArtistsFailure, BackToArtists, CollectivesFailure, LoadFailure } from './profile-details'
 import { Button } from './button'
+import { useRole } from './logged-in'
+import { onlyFor } from './roles'
 
 // The artists section: every artist and collective, each artist's page, where they're changed or deleted, and adding one
 // by hand, e.g. to bring in an artist who applied through the original Google Form. Collectives' pages are in
@@ -125,6 +127,7 @@ function ArtistById({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const role = useRole()
 
   if (loaded.kind === 'loading') return <BackToArtists />
   if (loaded.kind === 'error') return <LoadFailure>L'artiste n'a pas pu être chargé&nbsp;: {loaded.message}</LoadFailure>
@@ -211,7 +214,7 @@ function ArtistById({ id }: { id: string }) {
           {error}
         </p>
       )}
-      <Button onClick={remove} busy={busy}>
+      <Button unavailable={onlyFor(role, 'staff', 'supprimer un artiste')} onClick={remove} busy={busy}>
         supprimer l'artiste
       </Button>
     </>

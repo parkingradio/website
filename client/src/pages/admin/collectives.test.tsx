@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
+import { expectUnavailable, jsonBody, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -742,6 +742,27 @@ describe('A collective’s page', () => {
     fireEvent.click(remove)
     expect(confirm).not.toHaveBeenCalled()
     expect(requestsTo('DELETE', '/api/admin/collectives/collective-1')).toHaveLength(0)
+  })
+
+  it("doesn't let residents delete the collective, or remove its photo", async () => {
+    mockFetch({ ...ONDES_PAGE, '/api/admin/me': loggedInAs('resident') })
+    const confirm = vi.spyOn(window, 'confirm')
+    renderAt('/admin/artistes/collectifs/collective-1')
+    expect(await screen.findByText('Aucune session.')).toBeInTheDocument()
+    const remove = screen.getByRole('button', { name: 'supprimer le collectif' })
+    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer un collectif.')
+    fireEvent.click(remove)
+    expect(confirm).not.toHaveBeenCalled()
+
+    await edit()
+    expectUnavailable(screen.getByRole('button', { name: 'retirer la photo' }), 'Seuls le staff et les admins peuvent retirer une photo.')
+  })
+
+  it('tells residents that their role keeps them from deleting a collective, rather than its takeovers', async () => {
+    mockFetch({ ...ONDES_PAGE, ...TAKEOVERS, '/api/admin/me': loggedInAs('resident') })
+    renderAt('/admin/artistes/collectifs/collective-1')
+    expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toBeInTheDocument()
+    expectUnavailable(screen.getByRole('button', { name: 'supprimer le collectif' }), 'Seuls le staff et les admins peuvent supprimer un collectif.')
   })
 
   it('announces a session of its takeovers from its row, which keeps it with its new value', async () => {

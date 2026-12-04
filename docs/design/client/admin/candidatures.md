@@ -64,7 +64,8 @@ when, if anyone did. From top to bottom, it then shows:
   [Adding or linking sets and sessions](#adding-or-linking-sets-and-sessions)).
 - "Supprimer": deletes the application for good, after confirming, then shows the list as "← candidatures" does. The
   artist or the collective stays, and so do the sets or sessions that come from it. When there are some, the page says
-  « Les sets associés restent. » or « Les sessions associées restent. ».
+  « Les sets associés restent. » or « Les sessions associées restent. ». Residents get this section too, but can't use
+  its « supprimer la candidature » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 The field of the notes and the form of the application are never open at the same time: opening one closes the other,
 losing what wasn't saved.

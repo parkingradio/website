@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, held, jsonBody, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -1933,6 +1933,42 @@ describe("A session's page", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'supprimer la session' }))
     expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement cette session et ses 2 sets ?')
     expect(requestsTo('DELETE', '/api/admin/sessions/session-2')).toHaveLength(0)
+  })
+
+  it("doesn't let residents delete the session, its sets, or its flyer, but lets them replace the flyer", async () => {
+    const withFlyer = { ...SESSION, hasFlyer: true }
+    mockFetch({
+      ...PAGE,
+      ...COLLECTIVES,
+      ...RA_EVENTS,
+      '/api/admin/me': loggedInAs('resident'),
+      '/api/admin/sessions/session-1': { ok: true, session: withFlyer },
+      'PATCH /api/admin/sessions/session-1': { ok: true, session: withFlyer },
+      'PUT /api/admin/sessions/session-1/flyer': { ok: true, session: withFlyer },
+    })
+    const confirm = vi.spyOn(window, 'confirm')
+    renderAt('/admin/sessions/session-1')
+
+    const remove = await screen.findByRole('button', { name: 'supprimer la session' })
+    expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
+    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer une session.')
+    fireEvent.click(remove)
+    const removeSet = screen.getByRole('button', { name: 'supprimer : Set de Cyan' })
+    expectUnavailable(removeSet, 'Seuls le staff et les admins peuvent supprimer un set.')
+    fireEvent.click(removeSet)
+    expect(confirm).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    const removeFlyer = await screen.findByRole('button', { name: 'retirer le flyer' })
+    expectUnavailable(removeFlyer, 'Seuls le staff et les admins peuvent retirer un flyer.')
+    fireEvent.click(removeFlyer)
+    fireEvent.change(screen.getByLabelText('Flyer'), { target: { files: [new File(['flyer'], 'flyer.png', { type: 'image/png' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(requestsTo('PUT', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
+    expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(0)
+    expect(requestsTo('DELETE', '/api/admin/sessions/session-1')).toHaveLength(0)
+    expect(requestsTo('DELETE', '/api/admin/sets/set-2')).toHaveLength(0)
   })
 
   it('says when the session could not be loaded', async () => {

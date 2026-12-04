@@ -56,7 +56,8 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
-import { useLoggedInUser } from './logged-in'
+import { useLoggedInUser, useRole } from './logged-in'
+import { onlyFor } from './roles'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -547,6 +548,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<ReactNode>(null)
   const you = useLoggedInUser()
+  const role = useRole()
   // Why a set's status couldn't be changed, or why it couldn't be moved or deleted.
   const [setsError, setSetsError] = useState<ReactNode>(null)
   // The set that was just moved to another session, and that session, as the server answered, which the page says.
@@ -883,7 +885,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
-      <Button onClick={remove} busy={busy}>
+      <Button unavailable={onlyFor(role, 'staff', 'supprimer une session')} onClick={remove} busy={busy}>
         supprimer la session
       </Button>
     </>
@@ -1001,6 +1003,7 @@ function SetRow({
   onDelete: () => void
 }) {
   const { ref, style, dragging, handle } = useSortableItem(set.id)
+  const role = useRole()
   return (
     <tr ref={ref} style={style} className={`admin-status-${set.status}`} data-dragging={dragging || undefined}>
       <td>
@@ -1027,7 +1030,14 @@ function SetRow({
         <button type="button" aria-label={`modifier : ${setName(set)}`} onClick={onEdit}>
           modifier
         </button>{' '}
-        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} busy={busy} onClick={onDelete}>
+        <Button
+          data-set={set.id}
+          data-action="delete"
+          aria-label={`supprimer : ${setName(set)}`}
+          unavailable={onlyFor(role, 'staff', 'supprimer un set')}
+          busy={busy}
+          onClick={onDelete}
+        >
           ×
         </Button>
       </td>

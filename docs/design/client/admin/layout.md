@@ -170,6 +170,10 @@ rejected application in a planned set's form, is listed greyed out, and screen r
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.
 
+A control that the team member's [role](../../server/team.md#roles) isn't for, e.g. « supprimer l'artiste » for
+residents, is greyed out like one that a rule keeps from being used, and its tooltip says who it's for, e.g. « Seuls le
+staff et les admins peuvent supprimer un artiste. ». What's around it stays, e.g. what deleting the artist would do.
+
 ## Reordering
 
 Some lists whose order counts, e.g. a set's performers, are reordered by dragging their items by a handle, a block of

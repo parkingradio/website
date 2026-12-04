@@ -168,6 +168,16 @@ export function expectBusy(button: HTMLElement) {
   expect(button).not.toHaveAttribute('aria-describedby')
 }
 
+/**
+ * Expects `button` to be kept from being used by a rule, e.g. the team member's role (see pages/admin/button.tsx): only
+ * aria-disabled, so that it keeps the focus, with `why` as its tooltip.
+ */
+export function expectUnavailable(button: HTMLElement, why: string) {
+  expect(button).toBeEnabled()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(button).toHaveAccessibleDescription(why)
+}
+
 /** Expects `button` to be usable: neither disabled nor greyed out, e.g. busy (see `expectBusy`). */
 export function expectUsable(button: HTMLElement) {
   expect(button).toBeEnabled()

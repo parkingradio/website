@@ -6,7 +6,7 @@ import App from '../../app'
 import type { Artist, Profile } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { expectUsable, jsonBody, mockFetch, named, requestsTo, spaced } from '../../test-utils'
+import { expectUnavailable, expectUsable, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -873,6 +873,39 @@ describe('An artist’s page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
     expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument()
+  })
+
+  it("doesn't let residents delete the artist, or remove their photo, but lets them replace it", async () => {
+    mockFetch({
+      ...AURORE_PAGE,
+      '/api/admin/me': loggedInAs('resident'),
+      'PATCH /api/admin/artists/artist-1': { ok: true, artist: AURORE },
+      'PUT /api/admin/artists/artist-1/photo': { ok: true, artist: AURORE },
+    })
+    const confirm = vi.spyOn(window, 'confirm')
+    renderAt('/admin/artistes/artist-1')
+
+    // The section stays, with what deleting would do.
+    const remove = await screen.findByRole('button', { name: "supprimer l'artiste" })
+    expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
+    expect(screen.getByText(/seront supprimés pour de bon/)).toBeInTheDocument()
+    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer un artiste.')
+    fireEvent.click(remove)
+    expect(confirm).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    const removePhoto = screen.getByRole('button', { name: 'retirer la photo' })
+    expectUnavailable(removePhoto, 'Seuls le staff et les admins peuvent retirer une photo.')
+    fireEvent.click(removePhoto)
+    expect(screen.getByRole('img', { name: 'Photo actuelle' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'aurore.png', { type: 'image/png' })] } })
+    // Taking back the photo picked isn't removing theirs.
+    expectUsable(screen.getByRole('button', { name: 'retirer la photo choisie' }))
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(1))
+    expect(requestsTo('DELETE', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
+    expect(requestsTo('DELETE', '/api/admin/artists/artist-1')).toHaveLength(0)
   })
 
   it('deletes the artist once confirmed, and goes back to the list', async () => {

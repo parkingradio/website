@@ -788,13 +788,13 @@ select.admin-status-select {
 }
 
 .admin-photo img,
-.admin-photo span {
+.admin-photo-name {
   display: block;
   width: 100%;
   border: 1px solid #ddd;
 }
 
-.admin-photo span {
+.admin-photo-name {
   padding: 1rem 0.5rem;
   overflow-wrap: anywhere;
   color: #666;

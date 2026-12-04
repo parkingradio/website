@@ -7,7 +7,7 @@ import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { clearUnreadable, expectUsable, held, jsonBody, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
+import { clearUnreadable, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -1423,6 +1423,21 @@ describe('An application’s page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'supprimer la candidature' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/candidatures$/))
+  })
+
+  it("doesn't let residents delete the application, but still says what deleting it does", async () => {
+    mockFetch({ ...PAGE, ...ARTISTS, '/api/admin/me': loggedInAs('resident') })
+    const confirm = vi.spyOn(window, 'confirm')
+    renderAt('/admin/candidatures/application-1')
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Candidature de Aurore' })).toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
+    expect(screen.getByText(/La candidature sera supprimée pour de bon\./)).toBeInTheDocument()
+    const remove = screen.getByRole('button', { name: 'supprimer la candidature' })
+    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer une candidature.')
+    fireEvent.click(remove)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(requestsTo('DELETE', '/api/admin/applications/application-1')).toHaveLength(0)
   })
 
   it('lists the sets that come from it, with their sessions, linking to them, which stay once it is deleted', async () => {
