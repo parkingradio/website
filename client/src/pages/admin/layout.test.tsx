@@ -258,6 +258,61 @@ describe('What each role sees', () => {
     expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
   })
 
+  it('reads the role once at a time, and once more when it was asked for meanwhile', async () => {
+    const CONNECTIONS = { '/api/admin/connections': { ok: true, connections: [] } }
+    mockFetch({ ...LOGGED_IN, ...TEAM_LISTED, ...CONNECTIONS })
+    renderAt('/admin/equipe')
+    await screen.findByRole('heading', { level: 1, name: 'Équipe' })
+
+    const me = held()
+    mockFetch({ ...TEAM_LISTED, ...CONNECTIONS, '/api/admin/me': me.body })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2))
+    await act(async () => {})
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(2)
+  })
+
+  it('reads the role once more when a request is refused while it was read, since the role may have changed after', async () => {
+    mockFetch({ ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } })
+    renderAt('/admin/integrations')
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+
+    // Opening Équipe reads the role, and the team, which is refused, since another admin has just made them staff.
+    const me = held()
+    mockFetch({ '/api/admin/me': me.body, [TEAM]: FORBIDDEN })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+    mockFetch({ '/api/admin/me': loggedInAs('staff'), [TEAM]: FORBIDDEN })
+    // The role read when Équipe opened, before the change.
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+    expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
+  })
+
+  it('shows the login form when the session ends while the role is read again', async () => {
+    mockFetch({ ...LOGGED_IN, '/api/admin/connections': { ok: true, connections: [] } })
+    renderAt('/admin/integrations')
+    await screen.findByRole('heading', { level: 1, name: 'Intégrations' })
+
+    const me = held()
+    mockFetch({ '/api/admin/me': me.body, [TEAM]: FORBIDDEN })
+    fireEvent.click(within(adminMenu()).getByRole('link', { name: 'équipe' }))
+    await waitFor(() => expect(requestsTo('GET', TEAM)).toHaveLength(1))
+
+    mockFetch({ '/api/admin/me': UNAUTHORIZED })
+    await me.answer(LOGGED_IN['/api/admin/me'])
+    await waitFor(() => expect(screen.getByText(SESSION_ENDED)).toBeInTheDocument())
+    expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
+    expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+  })
+
   it("reads the role again when the tab is shown, without showing the page anew while it's the same", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {

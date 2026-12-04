@@ -27,7 +27,7 @@ export const useOnlyFor = (needed: Restricted, act: string) => onlyFor(useRole()
 // refused for their role, so that what they see follows their role when it changes (see
 // docs/design/client/admin/layout.md). It stays the same object while they're the same, so that the pages aren't
 // rendered again for nothing. When it can't be read, it stays as it was. It's read once at a time, e.g. for a page whose
-// requests are all refused at once, since what's read meanwhile is already for the latest of them.
+// requests are all refused at once, and once more when something asked for it meanwhile.
 export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): LoggedInUser {
   const [user, setUser] = useState(loggedIn)
   const tabShown = useTabShownCount()
@@ -36,20 +36,31 @@ export function useCurrentUser(loggedIn: LoggedInUser, pathname: string): Logged
   // What it was last read for, starting with what RequireSession read it for, so that it's only read again once one of
   // them changes, even when React runs the effect twice, e.g. in StrictMode.
   const readFor = useRef({ pathname, tabShown, refusals })
-  const reading = useRef(false)
+  // Whether it's being read, and whether it's to be read again once it is, since something asked for it meanwhile, e.g.
+  // a request refused for a role changed after that read was sent.
+  const reading = useRef<'no' | 'yes' | 'again'>('no')
 
   useEffect(() => {
     const last = readFor.current
     if (last.pathname === pathname && last.tabShown === tabShown && last.refusals === refusals) return
     readFor.current = { pathname, tabShown, refusals }
-    if (reading.current) return
-    reading.current = true
-    api.GET('/api/admin/me').then((result) => {
-      reading.current = false
-      if (!result.ok) return
-      const { id, email, role } = result
-      setUser((user) => (user.id === id && user.email === email && user.role === role ? user : { id, email, role }))
-    })
+    if (reading.current !== 'no') {
+      reading.current = 'again'
+      return
+    }
+    const read = () => {
+      reading.current = 'yes'
+      api.GET('/api/admin/me').then((result) => {
+        const again = reading.current === 'again'
+        reading.current = 'no'
+        if (result.ok) {
+          const { id, email, role } = result
+          setUser((user) => (user.id === id && user.email === email && user.role === role ? user : { id, email, role }))
+        }
+        if (again) read()
+      })
+    }
+    read()
   }, [pathname, tabShown, refusals])
 
   return user
