@@ -552,7 +552,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sessions/:id/flyer',
     {
-      config: { access: 'staff', tool: { title: "Retirer le flyer d'une session" } },
+      config: { access: 'team', tool: { title: "Retirer le flyer d'une session" } },
       schema: {
         operationId: 'delete_session_flyer',
         summary: "Removes a session's flyer, which is deleted, and changes nothing else",
@@ -605,7 +605,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sessions/:id',
     {
-      config: { access: 'staff', tool: { title: 'Supprimer une session' } },
+      config: { access: 'team', tool: { title: 'Supprimer une session' } },
       schema: {
         operationId: 'delete_session',
         summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
@@ -735,7 +735,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sets/:id',
     {
-      config: { access: 'staff', tool: { title: 'Supprimer un set' } },
+      config: { access: 'team', tool: { title: 'Supprimer un set' } },
       schema: {
         operationId: 'delete_set',
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",

@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -1935,7 +1935,7 @@ describe("A session's page", () => {
     expect(requestsTo('DELETE', '/api/admin/sessions/session-2')).toHaveLength(0)
   })
 
-  it("doesn't let residents delete the session, its sets, or its flyer, but lets them replace the flyer", async () => {
+  it('lets residents delete the session, its sets and its flyer', async () => {
     const withFlyer = { ...SESSION, hasFlyer: true }
     mockFetch({
       ...PAGE,
@@ -1944,31 +1944,30 @@ describe("A session's page", () => {
       '/api/admin/me': loggedInAs('resident'),
       '/api/admin/sessions/session-1': { ok: true, session: withFlyer },
       'PATCH /api/admin/sessions/session-1': { ok: true, session: withFlyer },
-      'PUT /api/admin/sessions/session-1/flyer': { ok: true, session: withFlyer },
+      'DELETE /api/admin/sessions/session-1/flyer': { ok: true, session: SESSION },
+      'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } },
+      'DELETE /api/admin/sessions/session-1': { ok: true },
+      '/api/admin/sessions': { ok: true, sessions: [] },
     })
-    const confirm = vi.spyOn(window, 'confirm')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAt('/admin/sessions/session-1')
 
-    const remove = await screen.findByRole('button', { name: 'supprimer la session' })
-    expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
-    expectUnavailable(remove, 'Seuls le staff et les admins peuvent supprimer une session.')
-    fireEvent.click(remove)
-    const removeSet = screen.getByRole('button', { name: 'supprimer : Set de Cyan' })
-    expectUnavailable(removeSet, 'Seuls le staff et les admins peuvent supprimer un set.')
-    fireEvent.click(removeSet)
-    expect(confirm).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     const removeFlyer = await screen.findByRole('button', { name: 'retirer le flyer' })
-    expectUnavailable(removeFlyer, 'Seuls le staff et les admins peuvent retirer un flyer.')
+    expectUsable(removeFlyer)
     fireEvent.click(removeFlyer)
-    fireEvent.change(screen.getByLabelText('Flyer'), { target: { files: [new File(['flyer'], 'flyer.png', { type: 'image/png' })] } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
 
-    await waitFor(() => expect(requestsTo('PUT', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
-    expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(0)
-    expect(requestsTo('DELETE', '/api/admin/sessions/session-1')).toHaveLength(0)
-    expect(requestsTo('DELETE', '/api/admin/sets/set-2')).toHaveLength(0)
+    const removeSet = await screen.findByRole('button', { name: 'supprimer : Set de Cyan' })
+    expectUsable(removeSet)
+    fireEvent.click(removeSet)
+    await waitFor(() => expect(requestsTo('DELETE', '/api/admin/sets/set-2')).toHaveLength(1))
+
+    const remove = screen.getByRole('button', { name: 'supprimer la session' })
+    expectUsable(remove)
+    fireEvent.click(remove)
+    await waitFor(() => expect(requestsTo('DELETE', '/api/admin/sessions/session-1')).toHaveLength(1))
   })
 
   it('says when the session could not be loaded', async () => {
@@ -2656,7 +2655,7 @@ describe("A set's form", () => {
   })
 
   it("deletes a set with the × of its row once confirmed, closing its form if it's open, or says why it couldn't", async () => {
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: [SET, SESSION.sets[2]] } } })
+    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
@@ -2726,7 +2725,7 @@ describe("A set's form", () => {
   })
 
   it("closes the form of a set opened while it's being deleted, rather than showing a new set's", async () => {
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: [SET, SESSION.sets[2]] } } })
+    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } } })
     renderAt('/admin/sessions/session-1')
 
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -3237,7 +3236,7 @@ describe('Moving a set to another session', () => {
     mockFetch({
       ...MOVE_PAGE,
       '/api/admin/sessions': { ok: false, error: 'Boom' },
-      'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: [SET, SESSION.sets[2]] } },
+      'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } },
     })
     renderAt('/admin/sessions/session-1')
 

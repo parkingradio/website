@@ -242,18 +242,18 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/sessions/:id`](sessions.md#get-apiadminsessionsid) | team | A session, with its sets |
 | [`GET /api/admin/sessions/:id/flyer`](sessions.md#get-apiadminsessionsidflyer) | team | A session's flyer, as it was sent, or one of its sizes |
 | [`PUT /api/admin/sessions/:id/flyer`](sessions.md#put-apiadminsessionsidflyer) | team | Giving a session a flyer, or replacing its flyer |
-| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | staff | Removing a session's flyer |
+| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | team | Removing a session's flyer |
 | [`POST /api/admin/sessions`](sessions.md#post-apiadminsessions) | team | Adding a session, with or without a flyer, and its sets |
 | [`PATCH /api/admin/sessions/:id`](sessions.md#patch-apiadminsessionsid) | team | Changing a session, only the fields it's sent |
 | [`PUT /api/admin/sessions/:id/status`](sessions.md#put-apiadminsessionsidstatus) | team | Marking a session as planned, done or cancelled, which can mark its sets too |
 | [`PUT /api/admin/sessions/:id/announced`](sessions.md#put-apiadminsessionsidannounced) | team | Announcing a session, or un-announcing it |
-| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | staff | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
+| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | team | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
 | [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | team | Adding a set to a session, which can make it planned again |
 | [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | team | Changing a set, only the fields it's sent |
 | [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | team | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | team | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | team | Moving a set to another session, which can change both sessions' statuses |
-| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | staff | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
+| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | team | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
 | [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |

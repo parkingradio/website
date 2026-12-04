@@ -6,7 +6,8 @@ import { COUNTRY_OPTIONS, genreName, genreNames } from './describe'
 import { Button } from './button'
 import { leaving } from './checked-form'
 import { FieldError } from './fields'
-import { useOnlyFor } from './logged-in'
+import { useRole } from './logged-in'
+import { onlyFor } from './roles'
 
 // The fields that the forms for artists' and collectives' profiles share, and the genres, which sets' have too.
 
@@ -43,7 +44,6 @@ const IMAGE_TEXTS = {
     current: 'Photo actuelle',
     removeChosen: 'retirer la photo choisie',
     removeCurrent: 'retirer la photo',
-    removeAny: 'retirer une photo',
     optional: 'Facultative',
     replaces: 'En choisir une autre remplace la photo actuelle.',
     removed: "La photo actuelle sera retirée à l'enregistrement.",
@@ -54,7 +54,6 @@ const IMAGE_TEXTS = {
     current: 'Flyer actuel',
     removeChosen: 'retirer le flyer choisi',
     removeCurrent: 'retirer le flyer',
-    removeAny: 'retirer un flyer',
     optional: 'Facultatif',
     replaces: 'En choisir un autre remplace le flyer actuel.',
     removed: "Le flyer actuel sera retiré à l'enregistrement.",
@@ -63,8 +62,8 @@ const IMAGE_TEXTS = {
 
 // The photo picked, or else the artist's or collective's, if there's one and it isn't removed, each with an × that takes
 // it away, then the input that picks a photo, which replaces theirs. An × goes away once clicked, so the focus goes to the
-// input rather than being lost. Only staff and admins remove a photo, while every role replaces it. A session's flyer is
-// picked the same way (`image`).
+// input rather than being lost. Only staff and admins remove an artist's or a collective's photo, while every role
+// replaces it. A session's flyer is picked the same way (`image`), and every role removes it.
 export function PhotoField({
   current,
   removed,
@@ -84,7 +83,8 @@ export function PhotoField({
   image?: keyof typeof IMAGE_TEXTS
 }) {
   const texts = IMAGE_TEXTS[image]
-  const cantRemove = useOnlyFor('staff', texts.removeAny)
+  const role = useRole()
+  const cantRemove = image === 'photo' ? onlyFor(role, 'staff', 'retirer une photo') : null
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   // The address of the photo picked, to show it, made when it's picked and released once it's replaced or the form is

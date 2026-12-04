@@ -138,8 +138,7 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "déplacer", which opens the panel that moves it to another session (see
     [Moving a set to another session](#moving-a-set-to-another-session)).
   - "modifier", which opens its form (see [A set's form](#a-sets-form)).
-  - "×", which deletes it for good, after confirming, and which residents can't use (see
-    [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  - "×", which deletes it for good, after confirming.
 
   Changing a set's status, adding one, moving one to another session or deleting one can change the session's status
   (see [Status](../../server/sessions.md#status)).
@@ -161,8 +160,7 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 - "Supprimer": deletes the session, its flyer and its sets for good, after confirming, then shows the list as
   "← sessions" does. Its sets' artists, and its takeover's collective, stay, which the page says of those it has. When
   the session has an event on RA, the confirmation first says « L'événement sur RA ne sera pas modifié. » (see
-  [Events on RA](../../server/sessions.md#events-on-ra)). Residents get this section too, but can't use its
-  « supprimer la session » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  [Events on RA](../../server/sessions.md#events-on-ra)).
 
 Only one form is open at a time on a session's page, the session's, the panel of its event on RA (see
 [Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another session (see
@@ -261,10 +259,10 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   in the empty field, and, while the field doesn't hold it, "reprendre le texte par défaut" fills the field with it, so
   that a few words of it can be changed, which makes it the session's own.
 - "Flyer": the session's flyer, like an artist's photo (see [An artist's page](artistes.md#an-artists-page)): an ×
-  removes it once the session is saved, which residents can't use, and a flyer that's chosen replaces it, whatever the
-  role. It's checked as soon as it's chosen, as the server checks it (see [Flyers](../../server/sessions.md#flyers)). A
-  session's page saves it after the session's fields, like an artist's photo, saying « La session a été enregistrée,
-  mais pas le flyer : … » when only the flyer can't be saved.
+  removes it once the session is saved, and a flyer that's chosen replaces it, either of them whatever the role. It's
+  checked as soon as it's chosen, as the server checks it (see [Flyers](../../server/sessions.md#flyers)). A session's
+  page saves it after the session's fields, like an artist's photo, saying « La session a été enregistrée, mais pas le
+  flyer : … » when only the flyer can't be saved.
 - "Événement RA": picked from every one of Parking Radio's events, past ones included, read from RA (see
   [RA events](../../server/ra-events.md)), or "Aucun événement RA", which leaves it out. Each event is shown by its
   title and the day it starts on in Québec, e.g. "GUEST MIXES, sam. 14 nov. 2026", with its number on RA, e.g.
