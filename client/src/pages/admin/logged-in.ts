@@ -15,8 +15,9 @@ const LoggedIn = createContext<LoggedInUser | null>(null)
 export const LoggedInProvider = LoggedIn.Provider
 export const useLoggedInUser = () => useContext(LoggedIn)
 
-// The logged-in team member's role. A page outside the layout, e.g. in tests of a page alone, shows what admins see,
-// which is everything: the server decides what each role can do anyway.
+// The logged-in team member's role. A page outside the layout shows what admins see, which is everything: in
+// production, that's only Autoriser and the page that accepts an invite, which don't depend on the role, and otherwise
+// tests of a page alone. The server decides what each role can do anyway.
 export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 
 // Why the logged-in team member can't `act`, when it's only for `needed` (see `onlyFor`), or null when they can.
