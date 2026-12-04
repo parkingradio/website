@@ -39,7 +39,7 @@ export const users = pgTable(
     sessionVersion: integer('session_version').notNull().default(0),
     // The token in the links of the team member's calendars, or null until they first ask for it (see
     // team-calendars/store.ts). Unlike other tokens, it's kept as it is, rather than hashed, so that the admin pages can
-    // show the links again, like calendar feeds' links.
+    // show the links again.
     icsSubscriptionToken: text('ics_subscription_token').unique(),
     // What they can do (see team/roles.ts). The default is only for older servers, which don't know roles, e.g. after a
     // rollback, and whose team members can do everything: this server always says which role it gives.

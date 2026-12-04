@@ -127,7 +127,7 @@ describe('GET /api/admin/calendar/conflicts', () => {
       [STAYS, true, 'It failed'],
       [UNREAD, true, null],
     ])
-    // Without their links, which only the endpoints of feeds give.
+    // Without their links, which are never given back (see feeds-routes.test.ts).
     expect(body.feeds[0]).not.toHaveProperty('link')
     expect(body.conflicts).toEqual([
       {

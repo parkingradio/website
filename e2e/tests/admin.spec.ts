@@ -513,17 +513,16 @@ async function withFeeds(page: Page) {
   const added = { createdBy: admin.email, createdAt: '2026-11-07T16:30:00-05:00', updatedBy: null, updatedAt: null }
   const read = '2026-11-22T09:00:00-05:00'
   const feeds: Schemas['CalendarFeed'][] = [
-    { ...added, id: 'e2e-team', name: "Calendrier de l'équipe", kind: 'unavailabilities', link: 'https://example.com/team.ics', readAt: read, error: null },
+    { ...added, id: 'e2e-team', name: "Calendrier de l'équipe", kind: 'unavailabilities', readAt: read, error: null },
     {
       ...added,
       id: 'e2e-stays',
       name: 'Séjours',
       kind: 'holds',
-      link: 'https://example.com/stays.ics',
       readAt: read,
       error: `The link can't be read: ${'its server fails (503), '.repeat(12)}and gives up`,
     },
-    { ...added, id: 'e2e-rehearsals', name: 'Répétitions', kind: 'unavailabilities', link: 'https://example.com/rehearsals.ics', readAt: null, error: null },
+    { ...added, id: 'e2e-rehearsals', name: 'Répétitions', kind: 'unavailabilities', readAt: null, error: null },
   ]
   await page.route(
     (url) => url.pathname === '/api/admin/calendar/feeds',

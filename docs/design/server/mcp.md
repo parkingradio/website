@@ -85,9 +85,9 @@ collective's profiles, except:
   `GET /api/admin/radio/credentials` and `GET /api/admin/video/credentials`, which don't give the secrets, are tools, but
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
-  its link, which is a secret (see [Calendar feeds' links](#results)), and a feed that's removed can only be added
-  again with its link. `GET /api/admin/calendar/feeds`, whose tool gives the feeds without their links, and
-  `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
+  its link, which is a secret, and a feed that's removed can only be added again with its link.
+  `GET /api/admin/calendar/feeds`, and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are
+  tools.
 - The endpoints of the token of the team's calendars (see [The team's calendars](team-calendars.md)), since the token is
   a secret. The feeds themselves aren't JSON, and aren't under `/api`.
 - `POST /api/admin/sessions/:id/ra-publication`, which gives a token for publishing a session's event on RA, since the
@@ -141,7 +141,7 @@ and `delete_session_flyer`.
 
 A tool that succeeds gives the endpoint's response, as JSON, without spaces. One that fails says so (`isError`), with
 the status and the error, with all its fields, e.g. the `session` and `set` in the way of a 409 (see
-[Rules](sessions.md#rules)). There are three exceptions.
+[Rules](sessions.md#rules)). There are two exceptions.
 
 **Summaries.** The tools that list artists, collectives, applications, sessions and events give a summary of each one,
 and `get_calendar` of each of its sessions, with the rest of their endpoint's response as it is, e.g. its `total`, so
@@ -163,10 +163,6 @@ succeed or fail: whatever a tool gives is sent to the model's provider, and thes
 Tools take them, though, since what a team member asks the model to save is already in the conversation. A tool that
 changes an artist's or a collective's profile only changes the email and the phone when it's given them, as its `PATCH`
 endpoint does, and its description says that given as `null` or a blank string, they're removed.
-
-**Calendar feeds' links.** The links of [calendar feeds](calendar.md#feeds) are never in what tools give, whether they
-succeed or fail, wherever a feed is in their endpoint's response, since they're secrets. The descriptions of the tools
-whose endpoints give feeds with their links say so.
 
 ### Hints
 

@@ -10,7 +10,7 @@ import { MAX_DAYS, Unavailability, timesBody, unavailabilityBody } from './calen
 import { conflictId } from './conflicts.js'
 import type { Conflict, ConflictSubject } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
-import { FeedStatus, feedStatus } from './feeds-routes.js'
+import { Feed, feedBody } from './feeds-routes.js'
 import { conflictInputs } from './inputs.js'
 import type { CalendarReads } from './reads.js'
 
@@ -59,7 +59,7 @@ const ConflictsResponse = z.object({
   ok: z.literal(true),
   from: z.string().meta({ description: 'The first day, as it was given, or today' }),
   to: z.string().meta({ description: 'The last day, as it was given, or worked out from `from`' }),
-  feeds: z.array(FeedStatus).meta({
+  feeds: z.array(Feed).meta({
     description: 'Every feed, in the order they were added, with when each was last read, and why that failed: conflicts can be missing while a feed is not read, or its last read failed',
   }),
   total: Total,
@@ -146,7 +146,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
           return conflictBody(conflict, id, approved.get(id) ?? null)
         })
         .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === (request.query.approved === 'true'))
-      return { ok: true as const, from, to, feeds: withReads.map(({ feed, read }) => feedStatus(feed, read)), total: conflicts.length, conflicts }
+      return { ok: true as const, from, to, feeds: withReads.map(({ feed, read }) => feedBody(feed, read)), total: conflicts.length, conflicts }
     },
   )
 

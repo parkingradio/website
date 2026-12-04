@@ -7,10 +7,10 @@
 # - a link that isn't https or webcal, a missing or unknown kind, or fields the endpoint doesn't take, are refused
 #   before the link is read
 # - a link whose server can't be found fails with 503
-# - a feed that's in the database is listed, with its link, and can be renamed without being read, but a new link whose
-#   server can't be found fails with 503, without changing it; its kind changes without reading it; reading every feed
-#   again gives it, with why its read failed; and it can be removed
-# - the links are never logged
+# - a feed that's in the database is listed, and can be renamed without being read, but a new link whose server can't be
+#   found fails with 503, without changing it; its kind changes without reading it; reading every feed again gives it,
+#   with why its read failed; and it can be removed
+# - the links are never given back, nor logged
 # - the calendar gives the sessions of its days, those without a date, the feeds, and available time and sessions
 #   outside protected time once there's a feed of holds, but never holds, nor conflicts, and refuses more than 400 days
 # - with a feed of the stand-in for calendars that .env.example has the server use (CALENDAR_STAND_IN), which gives the
@@ -56,6 +56,11 @@ change() {
     request --header "Cookie: ${cookie}" --request PATCH --header 'Content-Type: application/json' --data "$2" "${URL}/$1"
 }
 
+# expect_link <link> -- expect the feed FEED to have this link in the database, since no endpoint gives it back.
+expect_link() {
+    [ "$(sql "select link from calendar_feeds where id = '${FEED}'")" = "$1" ] || fail "expected the feed's link to be $1"
+}
+
 echo "  there are none until one is added"
 request --header "Cookie: ${cookie}" "$URL"
 expect_status 200
@@ -85,14 +90,15 @@ expect_body_contains "The link can't be read"
 request --header "Cookie: ${cookie}" "$URL"
 expect_body_contains '"total":0'
 
-echo "  a feed is listed with its link, can be changed, and removed, once"
+echo "  a feed is listed, without its link, can be changed, keeping its link, and removed, once"
 readonly FEED='6f1c3c8e-1b7a-4c1e-9d3f-2a1b0c9d8e7f'
 sql "insert into calendar_feeds (id, name, kind, link, created_by)
      values ('${FEED}', 'Séjours', 'unavailabilities', 'https://calendar.invalid/${SECRET}-stays.ics', '${ADMIN_EMAIL}')"
 request --header "Cookie: ${cookie}" "$URL"
 expect_status 200
 expect_body_contains '"total":1'
-expect_body_contains "\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
+expect_body_contains "\"name\":\"Séjours\",\"kind\":\"unavailabilities\",\"createdBy\""
+expect_body_lacks "$SECRET"
 change "$FEED" '{}'
 expect_status 400
 expect_body_contains 'There must be at least one field to change'
@@ -104,22 +110,27 @@ expect_status 404
 # Its own link, as a webcal link, isn't read.
 change "$FEED" "{\"name\":\"Invités\",\"link\":\"webcal://calendar.invalid/${SECRET}-stays.ics\"}"
 expect_status 200
-expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\",\"createdBy\""
+expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"createdBy\""
 expect_body_contains "\"updatedBy\":\"${ADMIN_EMAIL}\""
+expect_body_lacks "$SECRET"
+expect_link "https://calendar.invalid/${SECRET}-stays.ics"
 change "$FEED" "{\"name\":\"Other\",\"link\":\"https://calendar.invalid/${SECRET}-other.ics\"}"
 expect_status 503
 expect_body_contains "The link can't be read"
+expect_body_lacks "$SECRET"
 request --header "Cookie: ${cookie}" "$URL"
-expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
+expect_body_contains "\"name\":\"Invités\",\"kind\":\"unavailabilities\",\"createdBy\""
+expect_link "https://calendar.invalid/${SECRET}-stays.ics"
 echo "  its kind changes without reading it"
 change "$FEED" '{"kind":"holds"}'
 expect_status 200
-expect_body_contains "\"name\":\"Invités\",\"kind\":\"holds\",\"link\":\"https://calendar.invalid/${SECRET}-stays.ics\""
+expect_body_contains "\"name\":\"Invités\",\"kind\":\"holds\",\"createdBy\""
 expect_body_contains '"readAt":null,"error":null'
+expect_link "https://calendar.invalid/${SECRET}-stays.ics"
 change "$FEED" '{"kind":"occupations"}'
 expect_status 400
 expect_body_contains '`kind`: The kind must be one of unavailabilities, holds'
-echo "  reading every feed again reads it, and gives it once that has failed, without its link"
+echo "  reading every feed again reads it, and gives it once that has failed"
 request --header "Cookie: ${cookie}" --request POST "${URL}/refresh"
 expect_status 200
 expect_body_contains "\"total\":1,\"feeds\":[{\"id\":\"${FEED}\",\"name\":\"Invités\",\"kind\":\"holds\",\"createdBy\""

@@ -158,11 +158,20 @@ async function addFeed(server: Server): Promise<void> {
   const local = ({ day, time }: { day: number; time?: string }) => (time ? `${addDays(today, day)}T${time}` : addDays(today, day))
   const events = SEED_FEED.unavailabilities.map(({ from, to, title }) => ({ start: local(from), end: local(to), title }))
   const link = standInLink('demo', events)
-  // Unless it's there already, e.g. when the sessions are seeded again the same day.
-  const { feeds } = await server.call<FeedsResponse>('GET', '/api/admin/calendar/feeds')
-  const feed =
-    feeds.find((feed) => feed.link === link) ??
-    (await server.call<FeedResponse>('POST', '/api/admin/calendar/feeds', { name: SEED_FEED.name, kind: 'unavailabilities', link })).feed
+  const feed = await server
+    .call<FeedResponse>('POST', '/api/admin/calendar/feeds', { name: SEED_FEED.name, kind: 'unavailabilities', link })
+    .then(({ feed }) => feed)
+    .catch(async (error: unknown) => {
+      // A feed has its link already, e.g. when the sessions are seeded again the same day. Feeds' links are never given
+      // back, so it's found by its name: it's the last feed with that name, since feeds are listed in the order they
+      // were added, and a seed that added one after it would have done so on a later day, since the link has today's
+      // days in it. Unless one was added or renamed by hand since.
+      if (!(error instanceof HttpError && error.status === 409)) throw error
+      const { feeds } = await server.call<FeedsResponse>('GET', '/api/admin/calendar/feeds')
+      const found = feeds.findLast(({ name }) => name === SEED_FEED.name)
+      if (!found) throw error
+      return found
+    })
   const { conflicts } = await server.call<ConflictsResponse>('GET', '/api/admin/calendar/conflicts')
   for (const { title, approval } of SEED_FEED.unavailabilities) {
     if (!approval) continue

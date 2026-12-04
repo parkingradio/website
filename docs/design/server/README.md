@@ -266,7 +266,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts) | team | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
 | [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | team | Approving a conflict that's expected, with the reason, or changing the reason |
 | [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | team | Un-approving a conflict, which then needs settling again |
-| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, their links, and when each was last read, or why that failed |
+| [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, and when each was last read, or why that failed |
 | [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds once each read has ended |
 | [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
 | [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |

@@ -111,7 +111,7 @@ describe('GET /api/admin/calendar', () => {
     const body = response.json()
     expect(body.ok).toBe(true)
     expect(body.today).toBe('2026-11-23')
-    // Without their links, which only the endpoints of feeds give.
+    // Without their links, which are never given back (see feeds-routes.test.ts).
     const given = (id: string, createdAt: string) => {
       const { name } = FEEDS.find((feed) => feed.id === id)!
       return { id, name, kind: 'unavailabilities', createdBy: 'someone@example.com', createdAt, updatedBy: null, updatedAt: null }

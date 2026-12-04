@@ -89,11 +89,14 @@ showing an empty table. On narrow screens like phones, it scrolls sideways like 
 
 "modifier" replaces the feed's row with a row across the whole table, holding a form filled in with it: "Nom", which
 gets the focus, "Type", « Indisponibilités » or « Plages protégées », one of which is picked, as radio buttons, and
-"Lien", its link. Above the fields, it says which team member added the feed and when, « Ajouté par <email> le <date et
-heure>. », and which team member last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The
-line under the feed's row, if it has one, stays under the form. "enregistrer" saves only what was changed, so that a
-form opened before another team member's change doesn't undo it, and closes the form; "annuler" closes it without
-saving. Either way, the focus goes back to "modifier".
+"Lien", which starts empty, with only dots in its place, like the credentials' secrets, since the link is never sent
+back (see [Feeds](../../server/calendar.md#feeds)): left empty, or blank, the feed keeps its link, and a link typed
+there replaces it. Unlike the secrets, a link that's typed shows as it is, here and when adding a feed. Above the
+fields, it says which team member added the feed and when, « Ajouté par <email> le <date et heure>. », and which team
+member last changed it and when, if one did, « Modifié par <email> le <date et heure>. ». The line under the feed's row,
+if it has one, stays under the form. "enregistrer" saves only what was changed, so that a form opened before another
+team member's change doesn't undo it, and closes the form; "annuler" closes it without saving. Either way, the focus
+goes back to "modifier".
 
 Under the table, "ajouter un calendrier" opens, in its place, a form that adds a feed, with the same fields, empty,
 where no type is picked at first, so that it's always chosen (see
@@ -101,10 +104,10 @@ where no type is picked at first, so that it's always chosen (see
 focus. "ajouter" adds the feed, which then shows in the table, and closes the form; "annuler" closes it without adding
 it, losing what was typed. Either way, the focus goes back to "ajouter un calendrier".
 
-"enregistrer" and "ajouter" need a name, a type and a link. When the link is new, the server reads it first (see
-[Reading the feeds](../../server/calendar.md#reading-the-feeds)), which can take a while, and the button can't be used
-meanwhile. Changing only the name or the type doesn't read it. When the feed can't be saved, the form says why, e.g.
-that another feed has that link, naming it.
+"enregistrer" and "ajouter" need a name and a type, and "ajouter" a link too. When a new link is typed, the server reads
+it first (see [Reading the feeds](../../server/calendar.md#reading-the-feeds)), which can take a while, and the button
+can't be used meanwhile. Changing only the name or the type doesn't read it. When the feed can't be saved, the form says
+why, e.g. that another feed has that link, naming it.
 
 ## Features
 

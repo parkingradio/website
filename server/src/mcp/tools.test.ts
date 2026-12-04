@@ -179,9 +179,9 @@ describe('the tools of the API', () => {
     )
   })
 
-  // So that a new endpoint can't give emails, phone numbers or calendar feeds, with their links, without the tools leaving
-  // them out.
-  it('leave out of what they give every email, phone number and calendar feed link that their endpoint could give', async () => {
+  // So that a new endpoint can't give artists' and collectives' emails and phone numbers without the tools leaving them
+  // out.
+  it('leave out of what they give every email and phone number that their endpoint could give', async () => {
     const { routes } = await apiTools()
     for (const route of routes) {
       for (const [status, response] of Object.entries((route.schema.response ?? {}) as Record<string, z.ZodType>)) {
@@ -190,34 +190,27 @@ describe('the tools of the API', () => {
         // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
         const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !TEAM.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
-        for (const { fields, of } of HIDDEN) {
-          // Fields of a schema of their own are only checked where it is, since others can have the same names.
-          const given = of ? fields.filter(() => json.$defs !== undefined && of in json.$defs) : fields.filter((field) => names.has(field))
-          for (const field of given) expect(hiddenFields(route), `${where}: ${field}`).toContain(field)
+        for (const { fields } of HIDDEN) {
+          for (const field of fields.filter((field) => names.has(field))) expect(hiddenFields(route), `${where}: ${field}`).toContain(field)
         }
       }
     }
-    expect(hiddenFields({ url: '/api/admin/calendar/feeds' })).toEqual(['link'])
-    expect(hiddenFields({ url: '/api/admin/calendar' })).toEqual(['link'])
     expect(hiddenFields({ url: '/api/admin/artists/:id' })).toEqual(['email', 'phone'])
+    expect(hiddenFields({ url: '/api/admin/calendar/feeds' })).toEqual([])
     expect(hiddenFields({ url: '/api/admin/sessions' })).toEqual([])
   })
 
-  it("say that calendar feeds' links are never shown where they could be, and that the calendar has available time and the sessions outside protected time", async () => {
+  it('say that the calendar has available time and the sessions outside protected time', async () => {
     const { tools } = await apiTools()
     expect(tools.find(({ name }) => name === 'list_calendar_feeds')!.description).toBe(
-      "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added. Calendar feeds' links are never shown.",
+      "Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Every calendar feed that the studio's unavailabilities and holds are read from, with its kind, in the order they were added.",
     )
     const calendar = tools.find(({ name }) => name === 'get_calendar')!.description
     expect(calendar).toContain('its available time')
     expect(calendar).toContain('the sessions outside protected time and those without an assignee of the next 365 days')
     expect(tools.find(({ name }) => name === 'refresh_calendar_feeds')!.description).toBe(
-      'Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed, without its link, once each read is done or failed.',
+      'Once per conversation, before using it, read the rules with `read_documentation`, area `calendar`. Reads every calendar feed now, and gives every feed once each read is done or failed.',
     )
-    // Only those whose endpoints give feeds with their links say so: the calendar and its conflicts give them without.
-    for (const name of ['get_calendar', 'list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval']) {
-      expect(tools.find((tool) => tool.name === name)!.description, name).not.toContain('Calendar feeds')
-    }
   })
 
   it("list the team, with their ids, which sessions' assignees are, and point to the team's rules", async () => {

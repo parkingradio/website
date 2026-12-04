@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Button } from '../button'
+import { SAVED_SECRET } from '../describe'
 
 // A form that replaces the credentials the server reads a service with, e.g. the SoundCloud app's, in the configuration
 // section: one that's shown, e.g. a client ID, filled in with the one that's saved, and a secret, which is never sent back,
@@ -10,9 +11,6 @@ import { Button } from '../button'
 // How long each credential can be. The server's schema says so too (see `Credential` in server/src/api/schemas.ts), and
 // decides.
 const CREDENTIAL_MAX_LENGTH = 200
-
-// What the secret field shows once a secret is saved, since the secret itself is never sent back.
-const SAVED_SECRET = '•'.repeat(32)
 
 // The credentials as typed: the one that's shown, and the secret.
 export type TypedCredentials = { id: string; secret: string }
