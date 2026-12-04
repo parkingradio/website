@@ -7,7 +7,7 @@ import { useCheckedForm } from '../checked-form'
 import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
 import { useRole } from '../logged-in'
-import { sees } from '../roles'
+import { sectionOf, sees } from '../roles'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
 import type { Calendar, Conflict, Conflicts, Feed } from './model'
@@ -457,7 +457,7 @@ function IssueGroup({ tag, heading, children }: { tag: ReactNode; heading: strin
 // protected time.
 function FeedWarnings({ feeds }: { feeds: Feed[] }) {
   const holds = feeds.some(({ kind }) => kind === 'holds')
-  const seesConfiguration = sees(useRole(), '/admin/configuration')
+  const seesConfiguration = sees(useRole(), sectionOf('Configuration'))
   return feeds
     .filter((feed) => feed.error !== null || feed.readAt === null)
     .map((feed) => {

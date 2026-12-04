@@ -44,7 +44,8 @@ title, then « Cette page est réservée aux admins. », or « Cette page est r�
 place, rather than [Page introuvable](../not-found.md), since the page exists. The role is read again each time an admin
 page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
 for the role (see [Conventions](../../server/README.md#conventions)), so that what's shown follows a change of role, a
-page that's no longer for it included, which gives way to that message, losing what wasn't saved.
+page that's no longer for it included, which gives way to that message, losing what wasn't saved: screen readers then
+announce the message, like the login form's notice when the session ends.
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number

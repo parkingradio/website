@@ -217,13 +217,17 @@ describe('What each role sees', () => {
     ['/admin/configuration', 'Configuration', 'resident', 'Cette page est réservée au staff et aux admins.'],
     ['/admin/equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
     ['/admin/equipe/', 'Équipe', 'staff', 'Cette page est réservée aux admins.'],
+    // The router finds pages whatever the case of their address.
+    ['/admin/Equipe', 'Équipe', 'resident', 'Cette page est réservée aux admins.'],
+    ['/admin/CONFIGURATION', 'Configuration', 'resident', 'Cette page est réservée au staff et aux admins.'],
   ] as const)('says that %s is reserved, without showing it, to a %s', async (path, title, role, reserved) => {
     mockFetch({ '/api/admin/me': loggedInAs(role) })
     renderAt(path)
 
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument())
-    expect(screen.getByText(reserved)).toBeInTheDocument()
     expect(screen.getByTestId('path')).toHaveTextContent(path)
+    // Not announced, since it doesn't replace anything.
+    expect(screen.getByText(reserved)).not.toHaveAttribute('role')
     // Nothing but the session, the badge, the configuration and the player.
     expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
   })
@@ -249,7 +253,8 @@ describe('What each role sees', () => {
     // Meanwhile, another admin made them staff.
     mockFetch({ '/api/admin/me': loggedInAs('staff') })
     await team.answer(FORBIDDEN)
-    await waitFor(() => expect(screen.getByText('Cette page est réservée aux admins.')).toBeInTheDocument())
+    // Which screen readers announce, since it replaces the page.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Cette page est réservée aux admins.'))
     expect(within(adminMenu()).queryByRole('link', { name: 'équipe' })).not.toBeInTheDocument()
   })
 

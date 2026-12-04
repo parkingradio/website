@@ -1,4 +1,5 @@
 import type { Schema } from '../../api/client'
+import type { PageName } from './admin-pages'
 
 // The team's roles, which say what each team member sees and uses on the admin pages, as the server allows it (see
 // "Roles" in docs/design/server/team.md, and docs/design/client/admin/layout.md).
@@ -31,25 +32,23 @@ export const onlyFor = (role: Role, needed: Restricted, act: string): string | n
 // What a page that's only for `needed` says in its place to a team member whose role it isn't for.
 export const reservedFor = (needed: Restricted) => `Cette page est réservée ${WHO[needed].reserved}.`
 
-// The sections after the first, in the menu's order, with the role each one is for, if it isn't for every role, and
-// those above it: the menu only lists a team member's, and the others' pages, those under their path, say that they're
-// reserved in their place, without being shown, so that they don't send requests the server would refuse.
-export const SECTIONS: readonly { path: string; label: string; role?: Restricted }[] = [
+// The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
+// page, as AdminPage knows it, which gives way to a message that says that it's reserved for a team member whose role
+// it isn't for, without being shown, so that it doesn't send requests the server would refuse, and the menu doesn't
+// list them for that team member.
+export const SECTIONS: readonly { path: string; label: string; only?: { role: Restricted; page: PageName } }[] = [
   { path: '/admin/candidatures', label: 'candidatures' },
   { path: '/admin/sessions', label: 'sessions' },
   { path: '/admin/artistes', label: 'artistes' },
-  { path: '/admin/rotation', label: 'rotation radio', role: 'staff' },
-  { path: '/admin/direct', label: 'en direct', role: 'staff' },
+  { path: '/admin/rotation', label: 'rotation radio', only: { role: 'staff', page: 'Rotation' } },
+  { path: '/admin/direct', label: 'en direct', only: { role: 'staff', page: 'Direct' } },
   { path: '/admin/integrations', label: 'intégrations' },
-  { path: '/admin/equipe', label: 'équipe', role: 'admin' },
-  { path: '/admin/configuration', label: 'configuration', role: 'staff' },
+  { path: '/admin/equipe', label: 'équipe', only: { role: 'admin', page: 'Team' } },
+  { path: '/admin/configuration', label: 'configuration', only: { role: 'staff', page: 'Configuration' } },
 ]
 
-// The section of the page at `pathname`, if it's one of SECTIONS'.
-export const sectionOf = (pathname: string) => SECTIONS.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
+// The section that `page` is, as AdminPage knows it, if it's one that's only for a role.
+export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.page === page)
 
-// Whether `role` sees the section of the page at `pathname`, e.g. to link to it.
-export const sees = (role: Role, pathname: string) => {
-  const needed = sectionOf(pathname)?.role
-  return !needed || isAtLeast(role, needed)
-}
+// Whether `role` sees `section`, e.g. to list it in the menu, or to link to it.
+export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
