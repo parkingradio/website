@@ -208,8 +208,9 @@ type Role = components['schemas']['TeamRole']
 // Gives the team member with this email their role, as the team member logged in to `server`.
 async function giveRole(server: Server, email: string, role: Role) {
   const { teamMembers } = await server.call<TeamMembersResponse>('GET', '/api/admin/team-members')
-  const { id } = teamMembers.find((teamMember) => teamMember.email.toLowerCase() === email.toLowerCase())!
-  await server.call('PUT', `/api/admin/team-members/${id}/role`, { role })
+  const teamMember = teamMembers.find((each) => each.email.toLowerCase() === email.toLowerCase())
+  if (!teamMember) throw new Error(`Couldn't give ${email} the ${role} role: they aren't on the team`)
+  await server.call('PUT', `/api/admin/team-members/${teamMember.id}/role`, { role })
 }
 
 // Gives these team members, by email, their roles on the server at `url`, as the team member of `credentials`, e.g. the

@@ -13,6 +13,8 @@ export default async function globalSetup(config: FullConfig) {
   await Promise.all(
     [...servers].flatMap((url) => [
       giveRoles(url, admin, { [staff.email]: 'staff', [resident.email]: 'resident' }),
+      // The seed's sessions for staff and for a resident are all the colleague's, rather than the logins with those
+      // roles', which the tests only log in as, and which are given their roles meanwhile.
       seed({ url, credentials: admin, team: { staff: colleague, resident: colleague }, soundcloud: true }),
     ]),
   )

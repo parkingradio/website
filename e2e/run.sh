@@ -32,7 +32,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # roles before any test runs.
 export STAFF_EMAIL="staff@integration.test"
 export RESIDENT_EMAIL="resident@integration.test"
-MORE_TEAM_EMAILS="${STAFF_EMAIL} ${RESIDENT_EMAIL}"
 source "${HERE}/../integration-tests/stack.sh"
 start_database
 for engine in $E2E_ENGINES; do
@@ -40,7 +39,8 @@ for engine in $E2E_ENGINES; do
     # http://127.0.0.1 on some systems, e.g. GitHub's macOS 26 runners. In this server, NODE_ENV only
     # makes the cookie Secure and names it (see server/src/core/config.ts), so WebKit's server runs
     # without production's. Chromium's keeps it, as close to production as can be.
-    if [ "$engine" = webkit ]; then start_server "$engine" test; else start_server "$engine"; fi
+    if [ "$engine" = webkit ]; then node_env=test; else node_env=production; fi
+    start_server "$engine" "$node_env" "$STAFF_EMAIL" "$RESIDENT_EMAIL"
     # E.g. WEBKIT_BASE_URL, which playwright.config.ts gives the engine's projects.
     export "$(printf '%s' "$engine" | tr '[:lower:]' '[:upper:]')_BASE_URL=${SERVER_URL}"
 done
