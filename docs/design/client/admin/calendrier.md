@@ -104,6 +104,9 @@ the keyboard, as one control, which its text names, and which shows when it's ho
 links of its own. Only conflicts' rows have a button of their own too, after it, which approves them or un-approves
 them.
 
+Each group's tag and heading, then a chevron, are a button that folds the group and unfolds it. The groups are unfolded
+whenever the page opens, except the approved conflicts, and stay as they're left while the page is open.
+
 - The conflicts that aren't approved: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its
   row has the day it starts, without its year unless it's another year than today's, then the time its two things
   overlap, in brief on that day (see [What's shown](#whats-shown)), then "·" and its two things' names, joined by "et":
@@ -115,9 +118,10 @@ them.
   "annuler", which closes it, as Escape does, and puts the focus back on the row's "approuver". It says what's wrong as
   the admin forms do (see [Forms](layout.md#forms)), e.g. « Indiquez la raison. » when it's sent empty, and its buttons
   are greyed out while it's sent. Only one conflict's form is open at a time: opening another one's closes it, and so
-  does its conflict leaving the group, e.g. when the conflicts are read again, and what was typed in it is lost. Once
-  the conflict is approved, it moves to the approved conflicts, screen readers announce « Conflit approuvé. », and the
-  focus goes to the next conflict's row, or else the one before, or else to the approved conflicts' heading.
+  does folding the conflicts, or its conflict leaving the group, e.g. when the conflicts are read again, and what was
+  typed in it is lost. Once the conflict is approved, it moves to the approved conflicts, screen readers announce
+  « Conflit approuvé. », and the focus goes to the approved conflicts' heading when no conflict is left to settle, or
+  else, unless the conflicts are folded by then, to the next conflict's row, or else the one before.
 - The sessions outside protected time (see [Protected time](../../server/calendar.md#protected-time)): "hors plage
   protégée", "sessions à protéger ou à déplacer", then each one, in the server's order. Its row has the day the session
   starts, without its year unless it's another year than today's, then its times in brief on that day, "·" and its
@@ -131,13 +135,13 @@ them.
   and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h 00 min ». It opens the session's
   page.
 - Last, the approved conflicts, which don't need settling, but don't vanish without a trace: "conflits approuvés", in
-  its grey tag, without a heading after it, a button with a chevron, which unfolds them and folds them, folded whenever
-  the page opens. Unfolded, each one, in the server's order, has the row of a conflict that isn't approved, then, in
-  grey, who approved it, when, without the year unless it's another year than today's, and why, e.g. « approuvé par
-  louis@example.com le sam. 28 nov. : L'artiste est l'invité qui séjourne au studio », then "désapprouver"
-  (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it right away,
-  without asking to confirm: it moves back to the conflicts to settle, screen readers announce « Conflit désapprouvé. »,
-  and the focus goes to its "approuver". While the un-approval is sent, "désapprouver" is greyed out (see
+  its grey tag, without a heading after it. Unfolded, each one, in the server's order, has the row of a conflict that
+  isn't approved, then, in grey, who approved it, when, without the year unless it's another year than today's, and
+  why, e.g. « approuvé par louis@example.com le sam. 28 nov. : L'artiste est l'invité qui séjourne au studio », then
+  "désapprouver" (« désapprouver le conflit », followed by the row's text, for screen readers), which un-approves it
+  right away, without asking to confirm: it moves back to the conflicts to settle, screen readers announce
+  « Conflit désapprouvé. », and the focus goes to its "approuver", or to the conflicts' heading while they're folded.
+  While the un-approval is sent, "désapprouver" is greyed out (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)). When that fails, the row says why.
 
 ## The toolbar

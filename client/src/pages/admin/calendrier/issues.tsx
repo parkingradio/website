@@ -15,8 +15,8 @@ import { SessionStatus } from './things'
 
 // "À régler": one box, whose first row opens it, with how many conflicts that aren't approved, sessions outside
 // protected time, sessions without an assignee and sessions without a date there are, and approved conflicts, then what
-// the feeds' reads say, and, opened, each of them, the conflicts with what approves them, or un-approves them (see
-// "À régler" in docs/design/client/admin/calendrier.md).
+// the feeds' reads say, and, opened, each of them, in groups that fold, the conflicts with what approves them, or
+// un-approves them (see "À régler" in docs/design/client/admin/calendrier.md).
 
 // The longest reason the server takes (see docs/design/server/calendar.md).
 const REASON_MAX_LENGTH = 500
@@ -41,10 +41,12 @@ type IssuesProps = {
 // have the same, e.g. with two unavailabilities that are the same, its things' names, and what its row says.
 type Row = { key: string; conflict: Conflict; names: [string, string]; text: string }
 
+// The groups of "À régler", by what they have.
+type Group = 'conflicts' | 'unprotected' | 'unassigned' | 'undated' | 'approved'
+
 export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, onApprove, onUnapprove }: IssuesProps) {
   const titleId = useId()
   const contentId = useId()
-  const approvedId = useId()
   const box = useRef<HTMLElement>(null)
   const rows = useMemo(() => conflictRows(conflicts, today), [conflicts, today])
   const toSettle = rows.filter(({ conflict }) => needsSettling(conflict))
@@ -57,23 +59,37 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   const nothing = calendar !== null && conflicts !== null && toSettle.length + sessionsToSettle === 0
   const empty = toSettle.length + sessionsToSettle + approved.length === 0
 
-  // The conflict whose form is open, by its row's key, which closes once its row leaves the conflicts to settle, and
-  // whether the approved conflicts are unfolded.
+  // The groups that are folded, the approved conflicts when the page opens, and the conflict whose form is open, by its
+  // row's key, which closes once its row leaves the conflicts to settle, or they're folded.
+  const [folded, setFolded] = useState<ReadonlySet<Group>>(() => new Set(['approved']))
+  const fold = (group: Group) => ({
+    group,
+    folded: folded.has(group),
+    onToggle: () =>
+      setFolded((was) => {
+        const now = new Set(was)
+        if (!now.delete(group)) now.add(group)
+        return now
+      }),
+  })
   const [approving, setApproving] = useState<string | null>(null)
-  if (approving !== null && !toSettle.some(({ key }) => key === approving)) setApproving(null)
-  const [approvedOpen, setApprovedOpen] = useState(false)
+  if (approving !== null && (folded.has('conflicts') || !toSettle.some(({ key }) => key === approving))) setApproving(null)
   // What screen readers are told once a conflict is approved or un-approved.
   const [said, setSaid] = useState('')
-  // What gets the focus once the box shows a change, by its selector.
-  const focusNext = useRef<string | null>(null)
+  // What gets the focus once the box shows a change: the first of these selectors that something shown matches.
+  const focusNext = useRef<string[]>([])
   useLayoutEffect(() => {
     const next = focusNext.current
-    focusNext.current = null
-    if (next) box.current?.querySelector<HTMLElement>(next)?.focus()
+    focusNext.current = []
+    for (const selector of next) {
+      const found = box.current?.querySelector<HTMLElement>(selector)
+      if (found) return found.focus()
+    }
   })
 
-  // Every conflict with the row's id is approved with it: the focus goes to the next conflict to settle, or else the one
-  // before, or else to the approved conflicts' heading.
+  // Every conflict with the row's id is approved with it: the focus goes to the approved conflicts' heading when none is
+  // left to settle, or else to the next conflict to settle, or else the one before, unless the conflicts are folded by
+  // then, which leaves it where it is.
   const approve = async (row: Row, reason: string) => {
     setSaid('')
     const failed = await onApprove(row.conflict.id, reason)
@@ -81,23 +97,24 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
       const place = toSettle.indexOf(row)
       const other = ({ conflict }: Row) => conflict.id !== row.conflict.id
       const next = toSettle.slice(place + 1).find(other) ?? toSettle.slice(0, place).findLast(other)
-      focusNext.current = next ? `[data-line-key="${next.key}"]` : '[data-approved-toggle]'
+      focusNext.current = [next ? `[data-line-key="${next.key}"]` : '[data-group="approved"]']
       setSaid('Conflit approuvé.')
     }
     return failed
   }
-  // The focus goes to its first row's "approuver", since every conflict with its id moves back with it.
+  // The focus goes to its first row's "approuver", since every conflict with its id moves back with it, or to the
+  // conflicts' heading while they're folded.
   const unapprove = async ({ conflict: { id } }: Row) => {
     setSaid('')
     const failed = await onUnapprove(id)
     if (failed === null) {
-      focusNext.current = `[data-approve-key="${id}-0"]`
+      focusNext.current = [`[data-approve-key="${id}-0"]`, '[data-group="conflicts"]']
       setSaid('Conflit désapprouvé.')
     }
     return failed
   }
   const closeForm = (key: string) => {
-    focusNext.current = `[data-approve-key="${key}"]`
+    focusNext.current = [`[data-approve-key="${key}"]`]
     setApproving(null)
   }
 
@@ -172,10 +189,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
       {open && !empty && (
         <div id={contentId}>
           {toSettle.length > 0 && (
-            <IssueGroup
-              tag={<Tag conflict>conflits</Tag>}
-              heading="chevauchements à résoudre"
-            >
+            <IssueGroup {...fold('conflicts')} tag={<Tag conflict>conflits</Tag>} heading="chevauchements à résoudre">
               {toSettle.map((row) => (
                 <ConflictToSettle
                   key={row.key}
@@ -191,7 +205,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
             </IssueGroup>
           )}
           {unprotected.length > 0 && (
-            <IssueGroup tag={<Tag>hors plage protégée</Tag>} heading="sessions à protéger ou à déplacer">
+            <IssueGroup {...fold('unprotected')} tag={<Tag>hors plage protégée</Tag>} heading="sessions à protéger ou à déplacer">
               {unprotected.map((session) => (
                 <li key={session.id}>
                   <DayLine times={session} today={today} onShowDay={onShowDay}>
@@ -202,7 +216,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
             </IssueGroup>
           )}
           {unassigned.length > 0 && (
-            <IssueGroup tag={<Tag>sans responsable</Tag>} heading="sessions à attribuer">
+            <IssueGroup {...fold('unassigned')} tag={<Tag>sans responsable</Tag>} heading="sessions à attribuer">
               {unassigned.map((session) => (
                 <li key={session.id}>
                   <DayLine times={session} today={today} to={sessionPath(session)}>
@@ -213,10 +227,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
             </IssueGroup>
           )}
           {undated.length > 0 && (
-            <IssueGroup
-              tag={<Tag>sans date</Tag>}
-              heading="sessions à placer"
-            >
+            <IssueGroup {...fold('undated')} tag={<Tag>sans date</Tag>} heading="sessions à placer">
               {undated.map((session) => (
                 <li key={session.id} className={`admin-status-${session.status}`}>
                   <Link to={sessionPath(session)} className="calendar-line">
@@ -231,30 +242,11 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
             </IssueGroup>
           )}
           {approved.length > 0 && (
-            <div className="calendar-issue-group">
-              <h3>
-                <button
-                  type="button"
-                  className="calendar-group-toggle"
-                  data-approved-toggle
-                  aria-expanded={approvedOpen}
-                  aria-controls={approvedOpen ? approvedId : undefined}
-                  onClick={() => setApprovedOpen(!approvedOpen)}
-                >
-                  <Tag approved>conflits approuvés</Tag>
-                  <span aria-hidden="true" className="calendar-issues-chevron">
-                    {approvedOpen ? '⌄' : '›'}
-                  </span>
-                </button>
-              </h3>
-              {approvedOpen && (
-                <ul id={approvedId} className="calendar-lines">
-                  {approved.map((row) => (
-                    <ApprovedConflict key={row.key} row={row} today={today} onShowDay={onShowDay} onUnapprove={() => unapprove(row)} />
-                  ))}
-                </ul>
-              )}
-            </div>
+            <IssueGroup {...fold('approved')} tag={<Tag approved>conflits approuvés</Tag>}>
+              {approved.map((row) => (
+                <ApprovedConflict key={row.key} row={row} today={today} onShowDay={onShowDay} onUnapprove={() => unapprove(row)} />
+              ))}
+            </IssueGroup>
           )}
         </div>
       )}
@@ -439,14 +431,40 @@ function Tag({ conflict = false, approved = false, children }: { conflict?: bool
   return <span className={['calendar-tag', conflict && 'calendar-conflict-tag', approved && 'calendar-approved-tag'].filter(Boolean).join(' ')}>{children}</span>
 }
 
-// A kind of thing to settle: its tag and its heading, then a row for each one.
-function IssueGroup({ tag, heading, children }: { tag: ReactNode; heading: string; children: ReactNode }) {
+// A group: its tag and its heading, if it has one, then a chevron, which fold it and unfold it, then, unfolded, a row for
+// each thing in it.
+function IssueGroup({
+  group,
+  folded,
+  onToggle,
+  tag,
+  heading,
+  children,
+}: {
+  group: Group
+  folded: boolean
+  onToggle: () => void
+  tag: ReactNode
+  heading?: string
+  children: ReactNode
+}) {
+  const listId = useId()
   return (
     <div className="calendar-issue-group">
       <h3>
-        {tag} {heading}
+        <button type="button" className="calendar-group-toggle" data-group={group} aria-expanded={!folded} aria-controls={folded ? undefined : listId} onClick={onToggle}>
+          {tag}
+          {heading && ` ${heading}`}
+          <span aria-hidden="true" className="calendar-issues-chevron">
+            {folded ? '›' : '⌄'}
+          </span>
+        </button>
       </h3>
-      <ul className="calendar-lines">{children}</ul>
+      {!folded && (
+        <ul id={listId} className="calendar-lines">
+          {children}
+        </ul>
+      )}
     </div>
   )
 }
