@@ -9,6 +9,10 @@ import { Conflict, HAS_RA_EVENT } from '../sessions/store.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import { storedSession, storedSet as set } from '../sessions/test-rows.js'
 import { memoryPhotos, testImage } from '../artists/test-photos.js'
+import { registerRoutes } from '../app.js'
+import type { Dependencies } from '../app.js'
+import { RA_ORIGIN } from '../ra-events/ra.js'
+import { graphqlEvent, raResponse } from '../ra-events/test-responses.js'
 import { raPublicationRoutes } from './routes.js'
 import { signRaPublicationToken } from './token.js'
 
@@ -56,6 +60,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
   photos.reset()
   versions.clear()
@@ -390,6 +395,23 @@ describe('PUT /api/ra-publication/ra-event', () => {
     rows = []
     expect((await save(app, token)).statusCode).toBe(404)
     expect(raEvents.invalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it('has GET /api/ra-events read RA again once the event is saved, in the app as the server builds it', async () => {
+    // RA, which lists the event once it's created.
+    const created = { ...graphqlEvent, id: '2400123', contentUrl: '/events/2400123' }
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json(raResponse))
+    vi.stubGlobal('fetch', fetchMock)
+    const app = Fastify({ logger: false })
+    await registerRoutes(app, { sessions: store, team: { findMember } } as unknown as Dependencies)
+    const listed = async () => (await app.inject({ method: 'GET', url: '/api/ra-events' })).json().upcoming.map(({ id }: { id: string }) => id)
+    expect(await listed()).toEqual(['2512073'])
+    // Within the 2 minutes RA's events are kept.
+    fetchMock.mockImplementation(async () => Response.json({ data: { promoter: { ...raResponse.data.promoter, upcoming: [graphqlEvent, created] } } }))
+    expect(await listed()).toEqual(['2512073'])
+    expect((await save(app, await signedFor('session-1'))).statusCode).toBe(200)
+    expect(await listed()).toEqual(['2512073', '2400123'])
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === `${RA_ORIGIN}/graphql`)).toHaveLength(2)
   })
 
   it("takes the event as a session's raEvent does, an id or a link to it, and nothing else", async () => {
