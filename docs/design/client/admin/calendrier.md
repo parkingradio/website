@@ -104,10 +104,8 @@ the keyboard, as one control, which its text names, and which shows when it's ho
 links of its own. Only conflicts' rows have a button of their own too, after it, which approves them or un-approves
 them.
 
-Each group's tag and heading, then a chevron, are a button, named by them, e.g. « hors plage protégée sessions à
-protéger ou à déplacer », that folds the group, hiding its rows, and unfolds it, the focus staying on it. The groups are
-unfolded whenever the page opens, except the approved conflicts, and stay as they're left while the page is open, even
-when the box is closed and opened again.
+Each group's tag and heading, then a chevron, are a button that folds the group and unfolds it. The groups are unfolded
+whenever the page opens, except the approved conflicts, and stay as they're left while the page is open.
 
 - The conflicts that aren't approved: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its
   row has the day it starts, without its year unless it's another year than today's, then the time its two things
