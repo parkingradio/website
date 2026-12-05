@@ -300,6 +300,12 @@ test("an application's notes are saved, and shown as they were written, with who
   await page.reload()
   await expect(page.getByText(/^Venu par courriel\./)).toHaveText('Venu par courriel.\nÀ rappeler aux giboulées.', { useInnerText: true })
   await expect(page.getByText(/^Notes modifiées par/)).toContainText(`Notes modifiées par ${admin.email}`)
+  // What's typed once « modifier » opens them goes after them.
+  await page.getByRole('button', { name: 'modifier les notes' }).click()
+  const notes = page.getByRole('textbox', { name: 'Notes' })
+  await notes.pressSequentially(' Ajout.')
+  await expect(notes).toHaveValue('Venu par courriel.\nÀ rappeler aux giboulées. Ajout.')
+  await page.getByRole('button', { name: 'annuler' }).click()
 
   // The form opens in place of « Candidature », and the status, above it, can be changed while it's open.
   await page.getByRole('button', { name: 'modifier', exact: true }).click()

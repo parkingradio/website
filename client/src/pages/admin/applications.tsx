@@ -689,7 +689,7 @@ function ApplicationNotes({
     return (
       <div className="admin-notes">
         <form className="admin-form admin-form-wide" onSubmit={save}>
-          <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" autoFocus onChange={(event) => setDraft(event.target.value)} />
+          <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" ref={focusAtEnd} onChange={(event) => setDraft(event.target.value)} />
           <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
         </form>
       </div>
@@ -715,6 +715,14 @@ function ApplicationNotes({
       </p>
     </div>
   )
+}
+
+// Gives `field` the focus, with the cursor at the end of its text, placed first so that browsers scroll the field to
+// it. It's module-level so that, as a ref, it isn't called again on each render, moving the cursor back to the end.
+function focusAtEnd(field: HTMLTextAreaElement | null) {
+  if (!field) return
+  field.setSelectionRange(field.value.length, field.value.length)
+  field.focus()
 }
 
 // Creating an application, for the artist in the `artist` query parameter, or the collective in `collective`, at first,
