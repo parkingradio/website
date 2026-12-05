@@ -759,7 +759,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
                   ? await api.DELETE('/api/admin/sessions/{id}/flyer', { params })
                   : await api.PUT('/api/admin/sessions/{id}/flyer', { params, body: { flyer }, bodySerializer: formData })
               // The form stays open, and sending it again sends the flyer again, and anything changed since.
-              if (!saved.ok) return `La session a été enregistrée, mais pas le flyer : ${saved.error}`
+              if (!saved.ok) return `${changes ? 'La session a été enregistrée, mais pas le flyer' : "Le flyer n'a pas pu être enregistré"} : ${saved.error}`
               setSession(saved.session)
             }
             openForm(null)
@@ -1067,9 +1067,9 @@ function OpenSet({
       onCancel={onClose}
       onSubmit={async (fields) => {
         const changes = set ? changedFields(fields, checkSet(setFormValues(set)).fields) : fields
-        // A set saved without changes.
+        // A set saved without changes, which closes its form as saving it does.
         if (!changes) {
-          onClose()
+          onChanged(session)
           return null
         }
         const result = set

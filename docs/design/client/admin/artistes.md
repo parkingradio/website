@@ -27,11 +27,12 @@ who added them (or that they came through the "Appliquer" form, alone or with a 
 button changes the artist in a form in its place. The form shows the artist's photo with an × that removes it once the
 artist is saved, which residents can't use (see [Controls that can't be used](layout.md#controls-that-cant-be-used)),
 and a photo that's chosen replaces it, whatever the role, shown in its place with an × that takes it back. Saving
-it sends the profile first, what was changed of it if anything was (see [Forms](layout.md#forms)), then, only when the
-photo was changed, the new photo, or its removal (see [Photos](../../server/artists.md#photos)), so that a profile
-that's refused leaves the photo as it was. When only the photo can't be saved, the form stays open and says so, « Le
-profil a été enregistré, mais pas la photo : … »: sending it again sends the photo again, and anything changed since,
-and cancelling it shows the profile as it was saved. Under it, their applications are listed
+it sends what was changed of the profile, if anything was (see [Forms](layout.md#forms)), then, only when the photo was
+changed, the new photo, or its removal (see [Photos](../../server/artists.md#photos)), so that a profile that's refused
+leaves the photo as it was. When only the photo can't be saved, the form stays open and says so, « Le profil a été
+enregistré, mais pas la photo : … », or « La photo n'a pas pu être enregistrée : … » when nothing else was changed:
+sending it again sends the photo again, and anything changed since, and cancelling it shows the profile as it was
+saved. Under it, their applications are listed
 like in [Candidatures](candidatures.md), with a button to create another one. Since they're all
 the artist's, the list doesn't show the artist, their city or genres, and since they're few, it can't be searched,
 filtered or sorted. Their statuses aren't dropdowns: those that the team decides are only shown. Under them, the sets

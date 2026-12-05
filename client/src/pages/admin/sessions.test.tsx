@@ -1539,7 +1539,9 @@ describe("A session's page", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'retirer le flyer' }))
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('La session a été enregistrée, mais pas le flyer : Internal server error'))
+    // Nothing else was changed, or sent.
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le flyer n'a pas pu être enregistré : Internal server error"))
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
     expect(screen.getByText(/Le flyer actuel sera retiré à l'enregistrement\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
     expect(screen.getByRole('img', { name: 'Flyer de ONDES TAKEOVER' })).toBeInTheDocument()

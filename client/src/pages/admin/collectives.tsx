@@ -81,7 +81,7 @@ function CollectiveById({ id }: { id: string }) {
               // again sends the photo again, and anything changed since.
               if (!saved.ok) {
                 setArtistsVersion((version) => version + 1)
-                return `Le profil a été enregistré, mais pas la photo : ${saved.error}`
+                return `${changes ? 'Le profil a été enregistré, mais pas la photo' : "La photo n'a pas pu être enregistrée"} : ${saved.error}`
               }
               setChanged(saved.collective)
             }

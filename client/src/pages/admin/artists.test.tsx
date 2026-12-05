@@ -829,6 +829,19 @@ describe('An artist’s page', () => {
     expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument()
   })
 
+  it('says that only the photo could not be saved when nothing else was changed', async () => {
+    mockFetch({ ...AURORE_PAGE, 'PUT /api/admin/artists/artist-1/photo': { ok: false, error: 'La photo dépasse 10 Mo.' } })
+    renderAt('/admin/artistes/artist-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'aurore.png', { type: 'image/png' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("La photo n'a pas pu être enregistrée : La photo dépasse 10 Mo."))
+    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeInTheDocument()
+  })
+
   it('shows the profile as it was saved once the form is closed, when only the photo was refused', async () => {
     const changed: Artist = { ...AURORE, bio: 'Une bio corrigée.' }
     mockFetch({

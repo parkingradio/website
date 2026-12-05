@@ -158,7 +158,7 @@ function ArtistById({ id }: { id: string }) {
                   ? await api.DELETE('/api/admin/artists/{id}/photo', { params })
                   : await api.PUT('/api/admin/artists/{id}/photo', { params, body: { photo }, bodySerializer: formData })
               // The form stays open, and sending it again sends the photo again, and anything changed since.
-              if (!saved.ok) return `Le profil a été enregistré, mais pas la photo : ${saved.error}`
+              if (!saved.ok) return `${changes ? 'Le profil a été enregistré, mais pas la photo' : "La photo n'a pas pu être enregistrée"} : ${saved.error}`
               setChanged(saved.artist)
             }
             setEditing(false)
