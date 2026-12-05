@@ -46,24 +46,31 @@ const FLYER_KEY = 'sessions/flyer.png'
 const withFlyer = (fields: Partial<StoredSession> = {}) => session({ flyerKey: FLYER_KEY, flyerType: 'image/png', ...fields })
 
 beforeEach(async () => {
+  // Before every session of these tests, which can then be published, unless they say otherwise.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-01T12:00:00Z'))
   process.env.JWT_SECRET = 'test-secret'
   rows = [session()]
   photos.stored.set(FLYER_KEY, await testImage('png', 3000, 1500))
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.clearAllMocks()
   photos.reset()
   versions.clear()
   delete process.env.JWT_SECRET
 })
 
+// The RA events the server keeps, which it drops once the bookmarklet saved an event it created.
+const raEvents = { invalidate: vi.fn() }
+
 async function buildApp(environment = 'production') {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   app.decorate('loginSessions', { findMember })
-  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { findMember }, photos, environment })
+  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { findMember }, photos, environment, raEvents })
   return app
 }
 type App = Awaited<ReturnType<typeof buildApp>>
@@ -81,6 +88,10 @@ const withToken = (app: App, url: string, token: string | null, headers: Record<
 const publication = (app: App, token: string | null, headers: Record<string, string> = {}) => withToken(app, '/api/ra-publication', token, headers)
 const flyer = (app: App, token: string | null, headers: Record<string, string> = {}) => withToken(app, '/api/ra-publication/flyer', token, headers)
 const tokenFor = async (app: App, id = 'session-1') => (await issue(app, id)).json().token as string
+// A token for the session `id`, as the server signs them, e.g. one it gave before the session changed.
+const signedFor = (id: string) => signRaPublicationToken({ session: id, userId: TEST_ADMIN.id, sessionVersion: 0 })
+// Les Ondes' takeover (see `session`) once it's ended, from 1:00 on November 15, 2026, in Québec.
+const ENDED_AT = new Date('2026-11-15T06:00:00Z')
 // Saving an event as the session's, with `token`, as the bookmarklet does once it created it.
 const SAVED = { raEvent: '2400123' }
 const save = (app: App, token: string | null, payload: unknown = SAVED, headers: Record<string, string> = {}) =>
@@ -99,6 +110,34 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ ok: true, token: expect.any(String) })
     expect((await issue(app, 'session-9')).statusCode).toBe(404)
+  })
+
+  it("responds 409 when the session's event can't be published, saying why", async () => {
+    rows = [
+      session({ startAt: null }),
+      session({ id: 'session-2', status: 'cancelled' }),
+      session({ id: 'session-3', status: 'done' }),
+      session({ id: 'session-4', raEventId: '2400123' }),
+      // Whether it's played or not, it says that it has one.
+      session({ id: 'session-5', raEventId: '2400123', status: 'done' }),
+      session({ id: 'session-6' }),
+    ]
+    const app = await buildApp()
+    const refused = async (id: string) => {
+      const response = await issue(app, id)
+      expect(response.statusCode).toBe(409)
+      return response.json()
+    }
+    expect(await refused('session-1')).toEqual({ ok: false, error: 'The session has no start' })
+    expect(await refused('session-2')).toEqual({ ok: false, error: 'This session is cancelled' })
+    expect(await refused('session-3')).toEqual({ ok: false, error: 'This session has been played' })
+    expect(await refused('session-4')).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    expect(await refused('session-5')).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    // Until its end, though it's still planned.
+    vi.setSystemTime(ENDED_AT.getTime() - 1)
+    expect((await issue(app, 'session-6')).statusCode).toBe(200)
+    vi.setSystemTime(ENDED_AT)
+    expect(await refused('session-6')).toEqual({ ok: false, error: 'This session has ended' })
   })
 })
 
@@ -196,26 +235,26 @@ describe('GET /api/ra-publication', () => {
     expect(findMember).toHaveBeenLastCalledWith(TEST_ADMIN.id)
   })
 
-  it('responds 404 once the session is deleted, and 409 when it has no start, is cancelled, or has an event on RA', async () => {
-    rows.push(session({ id: 'session-2', startAt: null }), session({ id: 'session-3' }), session({ id: 'session-4', raEventId: '2400123' }))
+  // Every reason is checked when the token is given (see POST's tests): these sessions changed, or ended, since.
+  it("responds 404 once the session is deleted, and 409 once its event can't be published since the token was given", async () => {
+    // Its event created by the bookmarklet from a session's page that was left open.
+    rows = [session({ id: 'session-2', status: 'done' }), session({ id: 'session-3', raEventId: '2400123' }), session({ id: 'session-4' })]
     const app = await buildApp()
-    const deleted = await tokenFor(app)
-    rows.shift()
-    const response = await publication(app, deleted)
-    expect(response.statusCode).toBe(404)
-    expect(response.json()).toEqual({ ok: false, error: 'No such session' })
-    const undated = await publication(app, await tokenFor(app, 'session-2'))
-    expect(undated.statusCode).toBe(409)
-    expect(undated.json()).toEqual({ ok: false, error: 'The session has no start' })
-    // Cancelled once the token was given.
-    const token = await tokenFor(app, 'session-3')
-    find('session-3')!.status = 'cancelled'
-    const cancelled = await publication(app, token)
-    expect(cancelled.statusCode).toBe(409)
-    expect(cancelled.json()).toEqual({ ok: false, error: 'This session is cancelled' })
-    const published = await publication(app, await tokenFor(app, 'session-4'))
-    expect(published.statusCode).toBe(409)
-    expect(published.json()).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    const deleted = await publication(app, await signedFor('session-1'))
+    expect(deleted.statusCode).toBe(404)
+    expect(deleted.json()).toEqual({ ok: false, error: 'No such session' })
+    const refused = async (id: string) => {
+      const response = await publication(app, await signedFor(id))
+      expect(response.statusCode).toBe(409)
+      return response.json()
+    }
+    expect(await refused('session-2')).toEqual({ ok: false, error: 'This session has been played' })
+    expect(await refused('session-3')).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    // Within the hour the token lasts, until its end.
+    vi.setSystemTime(ENDED_AT.getTime() - 1)
+    expect((await publication(app, await signedFor('session-4'))).statusCode).toBe(200)
+    vi.setSystemTime(ENDED_AT)
+    expect(await refused('session-4')).toEqual({ ok: false, error: 'This session has ended' })
   })
 
 })
@@ -333,6 +372,19 @@ describe('PUT /api/ra-publication/ra-event', () => {
     expect(find('session-1')!.raEventId).toBe('2400123')
   })
 
+  it('drops the RA events the server keeps once the event is saved, and only then', async () => {
+    const app = await buildApp()
+    const token = await tokenFor(app)
+    expect((await save(app, token)).statusCode).toBe(200)
+    expect(raEvents.invalidate).toHaveBeenCalledTimes(1)
+    expect((await save(app, token)).statusCode).toBe(409)
+    expect((await save(app, null)).statusCode).toBe(403)
+    expect((await save(app, token, { raEvent: 'abc' })).statusCode).toBe(400)
+    rows = []
+    expect((await save(app, token)).statusCode).toBe(404)
+    expect(raEvents.invalidate).toHaveBeenCalledTimes(1)
+  })
+
   it("takes the event as a session's raEvent does, an id or a link to it, and nothing else", async () => {
     rows = [session(), session({ id: 'session-2' })]
     const app = await buildApp()
@@ -346,11 +398,11 @@ describe('PUT /api/ra-publication/ra-event', () => {
     expect(find('session-2')!.raEventId).toBeNull()
   })
 
-  it("saves it whatever the session's status or start, since the event is on RA already", async () => {
-    rows = [session({ status: 'cancelled' }), session({ id: 'session-2', startAt: null })]
+  it("saves it whatever the session's status, start or end, since the event is on RA already", async () => {
+    rows = [session({ status: 'cancelled' }), session({ id: 'session-2', startAt: null }), session({ id: 'session-3', status: 'done' }), session({ id: 'session-4' })]
     const app = await buildApp()
-    expect((await save(app, await tokenFor(app, 'session-1'))).statusCode).toBe(200)
-    expect((await save(app, await tokenFor(app, 'session-2'))).statusCode).toBe(200)
+    vi.setSystemTime(ENDED_AT)
+    for (const { id } of [...rows]) expect((await save(app, await signedFor(id))).statusCode).toBe(200)
   })
 
   it('refuses requests without a valid token, before anything else is read, the body included', async () => {

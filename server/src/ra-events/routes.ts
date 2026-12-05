@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { decodeHTML } from 'entities'
 import { z } from 'zod'
 import { Day, RECENT_PAST_EVENTS, TIME_OF_DAY, fromBeforeTo, instantIn, startRange } from '../api/formats.js'
@@ -189,22 +189,26 @@ function parseLineup(event: RaGraphqlEvent): string[] {
   return lines.length > 0 ? [...new Set(lines)] : event.artists.map((artist) => artist.name)
 }
 
-export async function raEventsRoutes(app: FastifyInstance) {
-  const api = zodRoutes(app)
-  // The messages of these routes' schemas are whole sentences, which are sent as they are.
-  app.setSchemaErrorFormatter(firstIssue)
-
-  // The outcome of the last fetch from RA, successful or not, kept for CACHE_TTL_MS so that RA is asked at
-  // most that often. Failures are kept too, so that a broken RA isn't retried on every request. A failure
-  // is never papered over with an older list: the page must show that something is wrong.
-  const fetchEvents = cached(
+// Parking Radio's events, read from RA, or null when they can't be. The outcome of the last fetch from RA, successful or
+// not, is kept for CACHE_TTL_MS so that RA is asked at most that often, unless it's invalidated once the bookmarklet
+// saved an event it created (see routes.ts in ra-publication). Failures are kept too, so that a broken RA isn't retried on
+// every request. A failure is never papered over with an older list: the page must show that something is wrong.
+export function readRaEvents(log: FastifyBaseLogger) {
+  return cached(
     () =>
       fetchFromRa().catch((error: unknown) => {
-        app.log.error(error, 'Failed to fetch events from Resident Advisor')
+        log.error(error, 'Failed to fetch events from Resident Advisor')
         return null
       }),
     (_outcome, startedAt) => startedAt + CACHE_TTL_MS,
   )
+}
+export type RaEventsReader = ReturnType<typeof readRaEvents>
+
+export async function raEventsRoutes(app: FastifyInstance, { events: fetchEvents }: { events: RaEventsReader }) {
+  const api = zodRoutes(app)
+  // The messages of these routes' schemas are whole sentences, which are sent as they are.
+  app.setSchemaErrorFormatter(firstIssue)
 
   api.get(
     '/api/ra-events',

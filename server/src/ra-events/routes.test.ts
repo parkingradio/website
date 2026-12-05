@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
-import { raEventsRoutes } from './routes.js'
+import { raEventsRoutes, readRaEvents } from './routes.js'
+import type { RaEventsReader } from './routes.js'
 
 const graphqlEvent = {
   id: '2512073',
@@ -30,10 +31,14 @@ const raResponse = {
 
 const fetchMock = vi.fn()
 
+// The events the last app built reads, which the publication's routes drop once the bookmarklet saved one.
+let events: RaEventsReader
+
 async function buildApp() {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
-  await app.register(raEventsRoutes)
+  events = readRaEvents(app.log)
+  await app.register(raEventsRoutes, { events })
   return app
 }
 
@@ -323,6 +328,28 @@ describe('GET /api/ra-events', () => {
 
     expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 200])
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks RA again once the events it keeps are dropped, even those of a fetch in flight', async () => {
+    const answers: ((response: Response) => void)[] = []
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => answers.push(resolve)))
+    const app = await buildApp()
+
+    const first = app.inject({ method: 'GET', url: '/api/ra-events' })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    events.invalidate()
+    // The request already waiting still gets that fetch's answer, but the next one asks RA again.
+    answers[0](Response.json(raResponse))
+    expect((await first).statusCode).toBe(200)
+    fetchMock.mockImplementation(async () => Response.json(raResponse))
+    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    // Within the 2 minutes, too.
+    events.invalidate()
+    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('does not fall back on the last good answer when RA fails', async () => {

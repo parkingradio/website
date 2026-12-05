@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Publishing a session's event on RA, in the server's Docker image (see docs/design/server/ra-publication.md):
-# - a team member gets a token for a session, which gives its event, as RA's EventInput, from the database, and its
-#   flyer, as a JPEG made by sharp as it's installed in the image
+# - a team member gets a token for a session, unless it has ended by the server's clock, which gives its event, as RA's
+#   EventInput, from the database, and its flyer, as a JPEG made by sharp as it's installed in the image
 # - the token sets the session's event on RA, once, while it has none, as its team member, after which it no longer
 #   gives the event
 # - RA's pages can read it, after a preflight, and it's never kept
@@ -29,7 +29,7 @@ request --header "Cookie: ${cookie}" --form-string 'artist={"name":"Brume"}' "${
 expect_status 200
 brume="$(body_id)"
 request --header "Cookie: ${cookie}" --form-string \
-    "session={\"start\":\"2026-11-14T21:00-05:00\",\"durationMinutes\":240,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT BRUME\",\"raEvent\":null,\"description\":\"Une nuit.\",\"assignee\":null,\"sets\":[{\"performers\":[{\"id\":\"${brume}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":null,\"application\":null}]}" \
+    "session={\"start\":\"2100-11-14T21:00-05:00\",\"durationMinutes\":240,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"NUIT BRUME\",\"raEvent\":null,\"description\":\"Une nuit.\",\"assignee\":null,\"sets\":[{\"performers\":[{\"id\":\"${brume}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":null,\"application\":null}]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"
@@ -54,11 +54,23 @@ echo "  the token's endpoint requires a session"
 request --request POST "${BASE_URL}/api/admin/sessions/${session}/ra-publication"
 expect_status 401
 
+echo "  no token is given for a session that has ended"
+request --header "Cookie: ${cookie}" --form-string \
+    'session={"start":"2020-11-14T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT PASSÉE","raEvent":null,"description":"","assignee":null}' \
+    "${BASE_URL}/api/admin/sessions"
+expect_status 200
+ended="$(first_id)"
+json POST "${BASE_URL}/api/admin/sessions/${ended}/ra-publication"
+expect_status 409
+expect_body_contains '"error":"This session has ended"'
+json DELETE "${BASE_URL}/api/admin/sessions/${ended}"
+expect_status 200
+
 echo "  a token gives the session's event, as RA takes it, to RA's pages, and it's never kept"
 token="$(token)"
 request --header "Authorization: Bearer ${token}" --header 'Origin: https://fr.ra.co' "$URL"
 expect_status 200
-expect_body "^\\{\"ok\":true,\"environment\":\"[a-z]+\",\"session\":\"${session}\",\"hasFlyer\":false,\"event\":\\{\"title\":\"NUIT BRUME\",\"startTime\":\"2026-11-14T21:00:00.000\",\"endTime\":\"2026-11-15T01:00:00.000\",\"lineup\":\"Brume\",\"venueId\":\"288529\",\"promoterIds\":\\[\"183980\"\\],\"content\":\"Une nuit.\","
+expect_body "^\\{\"ok\":true,\"environment\":\"[a-z]+\",\"session\":\"${session}\",\"hasFlyer\":false,\"event\":\\{\"title\":\"NUIT BRUME\",\"startTime\":\"2100-11-14T21:00:00.000\",\"endTime\":\"2100-11-15T01:00:00.000\",\"lineup\":\"Brume\",\"venueId\":\"288529\",\"promoterIds\":\\[\"183980\"\\],\"content\":\"Une nuit.\","
 expect_body_contains '"playerLinks":[{"sourceId":"https://www.youtube.com/@parkingdotradio"},{"sourceId":"https://soundcloud.com/parkingdotradio"}],"submissionSource":"SUBMITEVENTPAGE"}}'
 expect_header Access-Control-Allow-Origin 'https://fr\.ra\.co$'
 expect_header Cache-Control 'no-store'
@@ -99,7 +111,7 @@ echo "  a token sets its session's event on RA, from RA's pages, only while it h
 # Added by another team member, so that the change is the token's team member's.
 other_cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 request --header "Cookie: ${other_cookie}" --form-string \
-    'session={"start":"2026-11-21T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT CYAN","raEvent":null,"description":"","assignee":null}' \
+    'session={"start":"2100-11-21T21:00-05:00","durationMinutes":240,"type":"other","takeover":null,"application":null,"name":"NUIT CYAN","raEvent":null,"description":"","assignee":null}' \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 published="$(first_id)"

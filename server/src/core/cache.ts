@@ -1,15 +1,17 @@
 /**
  * Wraps `load` so that its outcome, successful or not, is reused until the time `expiresAt` returns for it,
  * in milliseconds since the epoch. Calls made while `load` is in flight share it rather than starting their
- * own. `forget(result)` drops the outcome if it's still `result`, so that the next call loads anew. Callers
- * that find out about a bad outcome at the same time thus only cause one new load. `initial`, if given, is
- * used as if it had just been loaded.
+ * own, until it's invalidated. `forget(result)` drops the outcome if it's still `result`, so that the next call
+ * loads anew. Callers that find out about a bad outcome at the same time thus only cause one new load.
+ * `invalidate()` drops whatever is kept, a load in flight included, whose callers still get its outcome, so
+ * that the next call loads anew, e.g. once what's loaded is known to have changed.
+ * `initial`, if given, is used as if it had just been loaded.
  */
 export function cached<T>(
   load: () => Promise<T>,
   expiresAt: (outcome: PromiseSettledResult<T>, startedAt: number) => number,
   initial?: { value: T },
-): { (): Promise<T>; forget(result: Promise<T>): void } {
+): { (): Promise<T>; forget(result: Promise<T>): void; invalidate(): void } {
   let entry: { result: Promise<T>; expiresAt: number } | null = initial
     ? { result: Promise.resolve(initial.value), expiresAt: expiresAt({ status: 'fulfilled', value: initial.value }, Date.now()) }
     : null
@@ -33,6 +35,9 @@ export function cached<T>(
   return Object.assign(get, {
     forget(result: Promise<T>) {
       if (entry?.result === result) entry = null
+    },
+    invalidate() {
+      entry = null
     },
   })
 }
