@@ -5,7 +5,7 @@ code on RA's site, as the team member logged in to RA there. RA has no public AP
 endpoint RA's own site calls, like the server already does to read events (see [RA events](../../server/ra-events.md)).
 What it creates comes from the server (see [Publishing on RA](../../server/ra-publication.md)): the calls to RA are the
 bookmarklet's, and only its. It's a convenience that can stop working whenever RA changes its site, without warning:
-the team then creates the event on RA by hand, from the session's page, and pastes its link in the session (see
+the team then creates the event on RA by hand, from the session's page, and picks it in the session's form (see
 [Creating its event on RA](sessions.md#creating-its-event-on-ra)), while it gets fixed. Nothing else depends on it: a
 session's event on RA is its `raEvent`, which can always be set by hand.
 
@@ -18,13 +18,13 @@ session de TEST. ».
 ## Steps
 
 1. In the panel that creates a session's event on RA, under its « Événement RA » (see
-   [Creating its event on RA](sessions.md#creating-its-event-on-ra)), « Publier sur RA » gets a token for the session
+   [Creating its event on RA](sessions.md#creating-its-event-on-ra)), « Ouvrir RA » gets a token for the session
    from the server (see [The token](../../server/ra-publication.md#the-token)), and opens RA's form to create an event
    (`https://ra.co/pro/event/create`) in a new tab, with the token, and only it, in the address's fragment, which never
    reaches RA's server: `#parking-radio=<token>`.
 2. The team member logs in to RA with their own account, if they aren't already, and clicks the bookmarklet, which shows
-   a panel over RA's page. If logging in lost the fragment, or the token expired, it says to click « Publier sur RA »
-   again.
+   a panel over RA's page. If logging in lost the fragment, or the token expired, it says to click « Publier sur RA »,
+   then « Ouvrir RA », again.
 3. The bookmarklet gets the event and its flyer from the site, checks RA, then shows the event: the RA account it's
    logged in as, the title, the start and the end, as the site writes them (see
    [Dates, times and durations](../architecture.md#dates-times-and-durations)), the venue's name as RA has it, the
@@ -60,14 +60,14 @@ What the script does:
   page puts it there, and once it knows which site its script came from, which the page's content, e.g. an element
   named `currentScript`, can't pass for: otherwise it says what's missing, and does nothing else. It removes the token from the address
   as soon as it reads it, so that it doesn't stay in RA's page's address, or its history: clicking it again on that
-  page then says to click « Publier sur RA » again.
+  page then says to click « Publier sur RA », then « Ouvrir RA », again.
 - It reads the RA login of the browser, the `next_id_token` cookie, and sends every request to RA's GraphQL endpoint
   (`/graphql`, on RA's site) with it, as `Authorization: Bearer <token>`. Without it, it says to log in to RA, then to
-  click « Publier sur RA » again.
+  click « Publier sur RA », then « Ouvrir RA », again.
 - It gets the event from the site it was loaded from, and never from another one, with the token
   ([`GET /api/ra-publication`](../../server/ra-publication.md#get-apira-publication)). When the site refuses the token,
-  e.g. once it expired, or when it comes from another environment's site, it says to click « Publier sur RA » on the
-  session's page again, then the bookmarklet of that session's site. When the session already has an event on RA, e.g.
+  e.g. once it expired, or when it comes from another environment's site, it says to click « Publier sur RA », then
+  « Ouvrir RA », on the session's page again, then the bookmarklet of that session's site. When the session already has an event on RA, e.g.
   one created since from a session's page left open, it says so, and to check its « Événement RA » on the session's
   page. When the site can't be reached, it says so.
 - When the session has a flyer, it gets it from the same site, with the token
@@ -100,14 +100,14 @@ the token ([`PUT /api/ra-publication/ra-event`](../../server/ra-publication.md#p
 giving up after 30 seconds without an answer. When it's saved, it says that it's the session's « Événement RA »,
 linking to the session's page. Otherwise, the event is on RA all the same: it says that it couldn't be saved in the
 session, and why, e.g. that the token is no longer valid, or that the site can't be reached, and links to the session's
-page, to paste the event's link in its « Événement RA » (see
+page, to pick the event in its « Événement RA » with « modifier » (see
 [Creating its event on RA](sessions.md#creating-its-event-on-ra)). When the session already has an event on RA, it
 says to check it there instead, and when the session no longer exists, there's no page to link to.
 
 ## Endpoints
 
-- `POST /api/admin/sessions/:id/ra-publication`, on the session's page, for « Publier sur RA » (see
-  [Sessions](sessions.md#endpoints), where the page also saves the event).
+- `POST /api/admin/sessions/:id/ra-publication`, on the session's page, for « Ouvrir RA » (see
+  [Sessions](sessions.md#endpoints)).
 - `GET /api/ra-publication`, from the bookmarklet, for the event.
 - `GET /api/ra-publication/flyer`, from the bookmarklet, for the session's flyer.
 - `PUT /api/ra-publication/ra-event`, from the bookmarklet, to save the event it created as the session's.

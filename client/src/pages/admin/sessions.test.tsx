@@ -2303,12 +2303,16 @@ describe("A session's event on RA", () => {
     vi.useRealTimers()
   })
 
+  const publishButton = () => within(value('Événement RA')).getByRole('button', { name: 'Publier sur RA' })
+  const openButton = () => screen.getByRole('button', { name: 'Ouvrir RA' })
+
   async function openPanel() {
-    fireEvent.click(within(await screen.findByLabelText('Session')).getByRole('button', { name: 'créer' }))
-    await screen.findByRole('button', { name: 'Publier sur RA' })
+    await screen.findByRole('heading', { level: 1 })
+    fireEvent.click(publishButton())
+    await screen.findByRole('button', { name: 'Ouvrir RA' })
   }
 
-  // The session's page, its panel open, with the tab « Publier sur RA » opens, before it's sent to RA's form, and the
+  // The session's page, its panel open, with the tab « Ouvrir RA » opens, before it's sent to RA's form, and the
   // server's answer to the token's request, `token`, e.g. held back.
   async function openPanelWithTab(token: Body | Promise<Body>) {
     mockFetch({ ...UNPUBLISHED_PAGE, [`POST ${PUBLICATION_URL}`]: token })
@@ -2330,7 +2334,16 @@ describe("A session's event on RA", () => {
     const link = within(value('Événement RA')).getByRole('link', { name: named('ONDES TAKEOVER, sam. 14 nov. 2026') })
     expect(link).toHaveAttribute('href', 'https://ra.co/events/6683745')
     expect(warning()).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'créer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publier sur RA' })).not.toBeInTheDocument()
+  })
+
+  it("warns when its event doesn't start on the session's day", async () => {
+    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session: SAVED } })
+    renderAt('/admin/sessions/session-1')
+    await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    const link = await within(value('Événement RA')).findByRole('link', { name: named('PLUS TARD, dim. 10 janv. 2027') })
+    expect(link).toHaveAttribute('href', 'https://ra.co/events/2400000')
+    expect(warning()).toHaveTextContent("⚠\ufe0e L'événement RA n'a pas lieu le jour de la session.")
   })
 
   it("shows its event's address when RA's events can't be read, or it isn't among them", async () => {
@@ -2367,84 +2380,54 @@ describe("A session's event on RA", () => {
     mockFetch(UNPUBLISHED_PAGE)
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
-    expect(value('Événement RA')).toHaveTextContent(/^- créer$/)
+    expect(value('Événement RA')).toHaveTextContent(/^- Publier sur RA$/)
     await openPanel()
 
     expect(within(value('Événement RA')).getByRole('link', { name: 'sur RA' })).toHaveAttribute('href', 'https://ra.co/pro/event/create')
     expect(value('Événement RA')).toHaveTextContent(
-      "« Publier sur RA » ouvre RA, où le favori « Parking Radio → RA » vous montre l'événement, puis le crée et l'enregistre dans la session. Assurez-vous d'être connecté au bon compte RA avant de cliquer sur « Publier sur RA ». Si le favori ne fonctionne pas, créez l'événement sur RA à la main d'après la page de la session, puis collez son lien ci-dessous.",
+      "« Ouvrir RA » ouvre le formulaire de RA, où le favori « Parking Radio → RA » vous montre l'événement, puis le crée et l'enregistre dans la session. Assurez-vous d'être connecté au bon compte RA avant de cliquer sur « Ouvrir RA ».",
+    )
+    expect(value('Événement RA')).toHaveTextContent(
+      "Si le favori ne fonctionne pas, créez l'événement sur RA à la main d'après la page de la session, puis choisissez-le dans « Événement RA » avec « modifier ».",
     )
     expect(within(value('Événement RA')).getByText('avant').tagName).toBe('STRONG')
     expect(within(value('Événement RA')).queryByRole('link', { name: 'Intégrations' })).not.toBeInTheDocument()
+    expect(within(value('Événement RA')).queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/^Attention/)).not.toBeInTheDocument()
-    // Nothing is asked of the server until « Publier sur RA » is clicked.
+    // Nothing is asked of the server until « Ouvrir RA » is clicked.
     expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(0)
 
-    // Closing it saves nothing, even a link that was pasted.
-    fireEvent.change(screen.getByRole('textbox', { name: "Lien de l'événement RA" }), { target: { value: 'https://ra.co/events/2400123' } })
+    // Closing it gives the focus back to « Publier sur RA ».
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
-    expect(value('Événement RA')).toHaveTextContent(/^- créer$/)
-    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
-  })
-
-  it("saves only the event's link, then shows the session as the server returns it", async () => {
-    // With a description someone else gave it since the page loaded it.
-    const saved = { ...SAVED, description: 'Changée entre-temps.', effectiveDescription: 'Changée entre-temps.' }
-    mockFetch({ ...UNPUBLISHED_PAGE, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: saved } })
-    renderAt('/admin/sessions/session-1')
-    await openPanel()
-
-    const field = screen.getByRole('textbox', { name: "Lien de l'événement RA" })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    expect(await screen.findByText("Collez le lien de l'événement RA.")).toBeInTheDocument()
-    fireEvent.change(field, { target: { value: 'https://ra.co/clubs/288529' } })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    expect(await screen.findByText("Ce n'est pas le lien d'un événement RA, p. ex. https://ra.co/events/6683745.")).toBeInTheDocument()
-    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
-
-    // With or without its https://. The page then names it, and warns that it isn't on the session's day.
-    fireEvent.change(field, { target: { value: 'ra.co/events/2400000' } })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    const link = await within(value('Événement RA')).findByRole('link', { name: named('PLUS TARD, dim. 10 janv. 2027') })
-    expect(link).toHaveAttribute('href', 'https://ra.co/events/2400000')
-    expect(warning()).toHaveTextContent("⚠\ufe0e L'événement RA n'a pas lieu le jour de la session.")
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '2400000' })
-    expect(value('Description')).toHaveTextContent(/^Changée entre-temps\.$/)
-  })
-
-  it("shows the server's error when the link can't be saved", async () => {
-    mockFetch({ ...UNPUBLISHED_PAGE, 'PATCH /api/admin/sessions/session-1': { ok: false, error: 'Something went wrong' } })
-    renderAt('/admin/sessions/session-1')
-    await openPanel()
-    fireEvent.change(screen.getByRole('textbox', { name: "Lien de l'événement RA" }), { target: { value: '2400123' } })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("L'événement RA n'a pas pu être enregistré : Something went wrong")
-    expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
+    expect(value('Événement RA')).toHaveTextContent(/^- Publier sur RA$/)
+    expect(publishButton()).toHaveFocus()
+    expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(0)
   })
 
   it("opens a tab right away, then sends it to RA's form with a token for the session, once the server gives it", async () => {
     const token = held()
     const { tab, open } = await openPanelWithTab(token.body)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publier sur RA' }))
+    fireEvent.click(openButton())
     expect(open).toHaveBeenCalledWith('', '_blank')
     // RA's page can't reach the session's.
     expect(tab.opener).toBeNull()
     await waitFor(() => expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1))
-    expectBusy(screen.getByRole('button', { name: 'Publier sur RA' }))
+    expectBusy(openButton())
     expect(tab.location.replace).not.toHaveBeenCalled()
 
     await token.answer({ ok: true, token: 'the-token' })
     expect(tab.location.replace).toHaveBeenCalledWith('https://ra.co/pro/event/create#parking-radio=the-token')
-    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
+    expectUsable(openButton())
     expect(tab.close).not.toHaveBeenCalled()
   })
 
   it("closes the tab, and says why, when the server doesn't give a token", async () => {
-    const { tab } = await openPanelWithTab({ ok: false, error: 'No such session' })
+    // E.g. once the session has ended, by the server's clock.
+    const { tab } = await openPanelWithTab({ ok: false, error: 'This session has ended' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publier sur RA' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("La publication sur RA n'a pas pu être préparée : No such session")
+    fireEvent.click(openButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent("La publication sur RA n'a pas pu être préparée : This session has ended")
     expect(tab.close).toHaveBeenCalled()
     expect(tab.location.replace).not.toHaveBeenCalled()
   })
@@ -2453,34 +2436,30 @@ describe("A session's event on RA", () => {
     const token = held()
     const { tab, open } = await openPanelWithTab(token.body)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publier sur RA' }))
+    fireEvent.click(openButton())
     await waitFor(() => expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1))
     tab.closed = true
     await token.answer({ ok: true, token: 'the-token' })
-    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
+    expectUsable(openButton())
     expect(tab.location.replace).not.toHaveBeenCalled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     open.mockReturnValue(null)
-    fireEvent.click(screen.getByRole('button', { name: 'Publier sur RA' }))
+    fireEvent.click(openButton())
     expect(await screen.findByRole('alert')).toHaveTextContent("RA n'a pas pu s'ouvrir dans un nouvel onglet.")
     expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1)
   })
 
-  it("can't publish a session that has no date, is cancelled, played or over, whose link can still be pasted", async () => {
+  it("can't publish a session that has no date, is cancelled, played or over", async () => {
     const expectUnpublished = async (session: Session, why: string) => {
-      const path = `/api/admin/sessions/${session.id}`
-      mockFetch({ ...PAGE, [path]: { ok: true, session }, [`PATCH ${path}`]: { ok: true, session: { ...session, raEvent: SAVED.raEvent } } })
+      mockFetch({ ...PAGE, [`/api/admin/sessions/${session.id}`]: { ok: true, session } })
       const page = renderAt(`/admin/sessions/${session.id}`)
-      await openPanel()
-      const button = screen.getByRole('button', { name: 'Publier sur RA' })
-      expectUnavailable(button, why)
-      fireEvent.click(button)
-      expect(requestsTo('POST', `${path}/ra-publication`)).toHaveLength(0)
-      fireEvent.change(screen.getByRole('textbox', { name: "Lien de l'événement RA" }), { target: { value: '2400000' } })
-      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-      await waitFor(() => expect(requestsTo('PATCH', path)).toHaveLength(1))
-      expect(jsonBody(requestsTo('PATCH', path)[0])).toEqual({ raEvent: '2400000' })
+      await screen.findByRole('heading', { level: 1 })
+      expectUnavailable(publishButton(), why)
+      // The panel doesn't open.
+      fireEvent.click(publishButton())
+      expect(screen.queryByRole('button', { name: 'Ouvrir RA' })).not.toBeInTheDocument()
+      expect(requestsTo('POST', `/api/admin/sessions/${session.id}/ra-publication`)).toHaveLength(0)
       page.unmount()
     }
     await expectUnpublished(UNDATED, "La session n'a pas de date.")
@@ -2496,7 +2475,22 @@ describe("A session's event on RA", () => {
     mockFetch(UNPUBLISHED_PAGE)
     renderAt('/admin/sessions/session-1')
     await openPanel()
-    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
+    expectUsable(openButton())
+  })
+
+  it("can't open RA once the session is marked as played while the panel is open", async () => {
+    const empty: Session = { ...UNPUBLISHED, sets: [] }
+    mockFetch({
+      ...PAGE,
+      '/api/admin/sessions/session-1': { ok: true, session: empty },
+      'PUT /api/admin/sessions/session-1/status': { ok: true, session: { ...empty, status: 'done' } },
+    })
+    renderAt('/admin/sessions/session-1')
+    await openPanel()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'jouée' }))
+    await waitFor(() => expectUnavailable(openButton(), 'La session a été jouée.'))
+    fireEvent.click(openButton())
+    expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(0)
   })
 
   it('warns, outside production, that the event will be created on RA all the same', async () => {

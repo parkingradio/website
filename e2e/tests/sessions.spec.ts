@@ -802,7 +802,7 @@ test.describe('in another time zone', () => {
   })
 })
 
-test("a session's event on RA is published from the panel under its « Événement RA », then saved by the bookmarklet with its token", async ({ page }, testInfo) => {
+test("a session's event on RA is published from the panel « Publier sur RA » opens, then saved by the bookmarklet with its token", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
@@ -813,9 +813,9 @@ test("a session's event on RA is published from the panel under its « Événeme
   await mockRaEvents(page)
 
   // The server under test isn't production, so publishing warns that the event will be created on RA all the same.
-  const createButton = () => value(page, 'Événement RA').getByRole('button', { name: 'créer' })
+  const publishButton = () => value(page, 'Événement RA').getByRole('button', { name: 'Publier sur RA' })
   await page.goto(`/admin/sessions/${id}`)
-  await createButton().click()
+  await publishButton().click()
   await expect(page.getByText("Attention : l'événement sera vraiment créé sur RA, à partir d'une session de DEV.")).toBeVisible()
   // RA's form opens in a new tab, with a token in its fragment, which these tests only read, since they never reach RA.
   await page.evaluate(() => {
@@ -824,7 +824,7 @@ test("a session's event on RA is published from the panel under its « Événeme
       return { closed: false, opener: window, close: () => {}, location } as unknown as Window
     }
   })
-  await page.getByRole('button', { name: 'Publier sur RA' }).click()
+  await page.getByRole('button', { name: 'Ouvrir RA' }).click()
   await expect(page.locator('body')).toHaveAttribute('data-opened', /^https:\/\/ra\.co\/pro\/event\/create#parking-radio=/)
   const opened = new URL((await page.locator('body').getAttribute('data-opened'))!)
   const token = opened.hash.slice('#parking-radio='.length)
@@ -848,7 +848,7 @@ test("a session's event on RA is published from the panel under its « Événeme
   expect(saved.status()).toBe(200)
   await page.reload()
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2400123')
-  await expect(createButton()).toHaveCount(0)
+  await expect(publishButton()).toHaveCount(0)
 
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })

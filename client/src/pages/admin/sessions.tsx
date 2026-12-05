@@ -64,7 +64,7 @@ import { compareText, listedWith, search, useListAddress, useQueryFilter, useSea
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
-import { RaEventPanel, SessionRaEvent } from './ra-event'
+import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings, MoveSet } from './session-picker'
@@ -561,9 +561,11 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
   // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
-  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee.
-  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | null>(null)
+  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee. Or « Publier sur
+  // RA », once the panel it opened is closed.
+  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | 'publish' | null>(null)
   const assigneeId = useId()
+  const publishId = useId()
   // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
   // task when the update follows a request: the focus never falls back to the page in between. After every commit, since
   // it only does something once `focusNext` is set.
@@ -572,6 +574,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     focusNext.current = null
     if (next === 'heading') document.getElementById(setsHeadingId)?.focus()
     else if (next === 'assignee') document.getElementById(assigneeId)?.focus()
+    else if (next === 'publish') document.getElementById(publishId)?.focus()
     else if (next) document.querySelector<HTMLElement>(`[data-set="${next.id}"][data-action="${next.action}"]`)?.focus()
   })
   const navigate = useNavigate()
@@ -836,11 +839,16 @@ function LoadedSession({ loaded }: { loaded: Session }) {
                 <>
                   {MISSING}{' '}
                   {open?.kind === 'raEvent' ? (
-                    <RaEventPanel session={session} onSaved={changed} onCancel={() => openForm(null)} />
+                    <RaEventPanel
+                      session={session}
+                      onCancel={() => {
+                        // Back to the button that opened it.
+                        focusNext.current = 'publish'
+                        close()
+                      }}
+                    />
                   ) : (
-                    <button type="button" onClick={() => openForm({ kind: 'raEvent' })}>
-                      créer
-                    </button>
+                    <PublishButton id={publishId} session={session} onClick={() => openForm({ kind: 'raEvent' })} />
                   )}
                 </>
               )}

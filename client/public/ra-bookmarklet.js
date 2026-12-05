@@ -86,7 +86,7 @@
   // A message, e.g. an error's, as the reason that follows a colon, before a period of its own.
   const reason = (message) => message.replace(/\.$/, '')
   const SOMETHING_WRONG = 'Quelque chose n’a pas fonctionné'
-  const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » sur la page de la session'
+  const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » et « Ouvrir RA » sur la page de la session'
   // What the site says when the session already has an event on RA.
   const HAS_RA_EVENT = 'This session already has an event on RA'
   // Outside production, that the event is created on RA all the same, naming the environment as the site's pages do.
@@ -211,10 +211,10 @@
 
   async function main() {
     // RA's site in another language is on a subdomain, e.g. fr.ra.co.
-    if (location.hostname !== 'ra.co' && !location.hostname.endsWith('.ra.co')) return fail('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Publier sur RA ».')
+    if (location.hostname !== 'ra.co' && !location.hostname.endsWith('.ra.co')) return fail('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Ouvrir RA ».')
     if (!SITE) return fail('Ce favori n’a pas pu savoir de quel site il vient.')
     const publishing = token()
-    if (!publishing) return fail('Aucun événement à créer : cliquez sur « Publier sur RA » sur la page de la session, puis sur ce favori.')
+    if (!publishing) return fail('Aucun événement à créer : cliquez sur « Publier sur RA » et « Ouvrir RA » sur la page de la session, puis sur ce favori.')
     const LOG_IN = `Connectez-vous à RA, puis ${PUBLISH_AGAIN}.`
     const login = /(?:^|;\s*)next_id_token=([^;]*)/.exec(document.cookie)?.[1]
     if (!login) return fail(`Vous n’êtes pas connecté à RA. ${LOG_IN}`)
@@ -285,7 +285,7 @@
   }
 
   // Where to save the event in the session by hand, when it couldn't be saved, before the link to its page.
-  const PASTE = 'Collez son lien dans « Événement RA », sur la '
+  const PASTE = 'Choisissez-le dans « Événement RA » avec « modifier », sur la '
   // Why the site refused to save the event in the session, and where to save it by hand, by its status.
   const NOT_SAVED = {
     403: { why: 'le lien de publication n’est plus valide', where: PASTE },
