@@ -11,9 +11,9 @@ function submit(password: string, confirmPassword = password) {
   fireEvent.click(screen.getByRole('button', { name: 'enregistrer le mot de passe' }))
 }
 
-function renderAcceptInvite() {
+function renderAcceptInvite(path = '/accept-invite?token=abc') {
   return render(
-    <MemoryRouter initialEntries={['/accept-invite?token=abc']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path="/admin" element={<AdminLayout />} />
@@ -23,11 +23,19 @@ function renderAcceptInvite() {
 }
 
 const TOO_SHORT = 'Le mot de passe doit contenir au moins 8 caractères.'
+const UNUSABLE = "Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin."
 
 // Waits until the answer of /api/admin/me has been handled, so that a note it would show is there.
 async function settle() {
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
   expect(requestsTo('GET', '/api/admin/me')).toHaveLength(1)
+}
+
+// The page says that the link can't be used, and what to do, in place of the form.
+function expectUnusableLink() {
+  expect(screen.getByRole('alert')).toHaveTextContent(UNUSABLE)
+  expect(screen.getByRole('link', { name: 'connectez-vous' })).toHaveAttribute('href', '/admin')
+  expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument()
 }
 
 describe('AcceptInvite', () => {
@@ -133,12 +141,41 @@ describe('AcceptInvite', () => {
     expect(requestsTo('POST', '/api/auth/accept-invite')).toEqual([])
   })
 
-  it('shows the server error for an invalid or expired token', async () => {
-    mockFetch({ '/api/auth/accept-invite': { ok: false, error: 'Invalid or expired invite link' }, '/api/admin/me': UNAUTHORIZED })
+  it("says in French that the link can't be used once the server refuses the invite, in place of the form", async () => {
+    mockFetch({
+      '/api/auth/accept-invite': { ok: false, error: 'Some message', invalidInvite: true },
+      '/api/admin/me': { ok: true, id: 'admin-id', email: 'inviter@example.com', role: 'admin' },
+    })
+    renderAcceptInvite()
+    expect(await screen.findByText(/Ce navigateur est connecté/)).toBeInTheDocument()
+
+    submit('new-password-123')
+
+    await waitFor(() => expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument())
+    expectUnusableLink()
+    expect(screen.getByRole('alert')).toHaveFocus()
+    expect(screen.queryByText(/Ce navigateur est connecté/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Choisir un mot de passe' })).toBeInTheDocument()
+  })
+
+  it("shows the server's other errors as it gives them, under the form", async () => {
+    mockFetch({
+      '/api/auth/accept-invite': { ok: false, error: "`token`: Text can't contain the NUL character" },
+      '/api/admin/me': UNAUTHORIZED,
+    })
     renderAcceptInvite()
 
     submit('new-password-123')
 
-    await waitFor(() => expect(screen.getByText('Invalid or expired invite link')).toBeInTheDocument())
+    expect(await screen.findByRole('alert')).toHaveTextContent("`token`: Text can't contain the NUL character")
+    expect(screen.getByLabelText('Mot de passe')).toBeInTheDocument()
+  })
+
+  it("says that the link can't be used as soon as it has no token, and shows no form", async () => {
+    renderAcceptInvite('/accept-invite')
+
+    expectUnusableLink()
+    await settle()
+    expect(requestsTo('POST', '/api/auth/accept-invite')).toEqual([])
   })
 })

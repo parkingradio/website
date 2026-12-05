@@ -38,6 +38,20 @@ test.describe('logging in', () => {
     expect(sent).toEqual([])
   })
 
+  test("an invite link the server refuses is said so in French, in place of the form, with what to do", async ({ page }) => {
+    await page.goto('/accept-invite?token=not-a-real-invite')
+    await page.getByLabel('Mot de passe', { exact: true }).fill('new-password-123')
+    await page.getByLabel('Confirmer le mot de passe').fill('new-password-123')
+    await page.getByRole('button', { name: 'enregistrer le mot de passe' }).click()
+    await expect(page.getByRole('alert')).toHaveText(
+      "Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin.",
+    )
+    await expect(page.getByLabel('Mot de passe', { exact: true })).toBeHidden()
+
+    await page.getByRole('link', { name: 'connectez-vous' }).click()
+    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  })
+
   test('the session lasts until logging out', async ({ page }) => {
     await logIn(page)
     // `/admin` shows its first section.

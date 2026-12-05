@@ -225,7 +225,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["AcceptInviteError"];
                     };
                 };
                 /** @description Default Response */
@@ -3862,6 +3862,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInviteError: {
+            /** @constant */
+            ok: false;
+            error: string;
+            /** @constant */
+            invalidInvite?: true;
+        };
         AdminArtistProfile: {
             /** @description Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then between 1 and 100 characters */
             name: string;

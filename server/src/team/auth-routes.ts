@@ -35,6 +35,8 @@ const dummyHash = hashPassword(randomBytes(32).toString('hex'))
 
 // The logged-in team member, with their role as it is now.
 const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string(), role: Role }).meta({ id: 'LoggedIn' })
+// When accepting an invite fails: with whether it's because the invite is invalid or expired.
+const AcceptInviteError = ApiError.extend({ invalidInvite: z.literal(true).optional() }).meta({ id: 'AcceptInviteError' })
 
 export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: { db: Queryable; verifyTurnstile: TurnstileVerifier }) {
   const api = zodRoutes(app)
@@ -104,7 +106,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
         tags: ['The team'],
         // An empty token is an invalid one rather than a missing field, e.g. from a link without one.
         body: z.object({ token: z.string(), password: z.string().min(MIN_PASSWORD_LENGTH) }),
-        response: { 200: Ok, 400: ApiError },
+        response: { 200: Ok, 400: AcceptInviteError },
       },
     },
     async (request, reply) => {
@@ -133,7 +135,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
       })
 
       if (!accepted) {
-        return reply.status(400).send({ ok: false, error: 'Invalid or expired invite link' })
+        return reply.status(400).send({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
       }
 
       // As logging out does, so that whoever was logged in in this browser, e.g. the team member who sent the invite,

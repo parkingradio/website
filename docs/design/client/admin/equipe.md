@@ -33,9 +33,15 @@ first, « Choisissez un mot de passe. » or « Le mot de passe doit contenir au 
 second, « Confirmez le mot de passe. » or « Les mots de passe ne correspondent pas. ». Saving the password logs out
 whoever was logged in in that browser, and the page then leads to the login form at `/admin`, which says that it was
 saved. When someone is logged in, the page says so above the form: "Ce navigateur est connecté en tant que <email>.
-Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. The link `tools/create-admin` gives
-also leads to `/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't
-require being logged in.
+Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. When the link has no token, or
+once the server refuses the invite as invalid or expired (`invalidInvite`, see
+[`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)), the page shows under its title, in
+place of the form, « Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un
+admin. », and « Si vous avez déjà choisi votre mot de passe, connectez-vous. », where « connectez-vous » leads to the
+login form at `/admin`; when it replaces the form that was sent, the message gets the focus. The server's other errors
+show under the form as it gives them, in English, like on the admin pages. The link `tools/create-admin` gives also
+leads to `/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't require
+being logged in.
 
 ## Endpoints
 
