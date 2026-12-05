@@ -5,8 +5,7 @@
    protected time are striped in the sessions' blue too. */
 
 .calendar-session,
-.calendar-mark-session,
-.calendar-unprotected {
+.calendar-mark-session {
   background: #e4eefb;
   color: #12305f;
 }
@@ -29,8 +28,8 @@
   box-shadow: inset 0 0 0 2px #c62828;
 }
 
-/* Over the sessions' light blue, stripes that the text keeps a contrast of at least 4.5:1 over, whatever else they have,
-   e.g. a conflict's frame or a « ★ ». */
+/* Stripes over the sessions' light blue, which keep the text at 4.5:1 or more,
+   with a conflict's frame or a « ★ » too. */
 .calendar-unprotected {
   background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(29 79 163 / 40%) 5px 7px);
 }
@@ -326,6 +325,10 @@
 
 .calendar-swatch.calendar-conflict {
   background: #fff;
+}
+
+.calendar-swatch.calendar-unprotected {
+  background-color: #e4eefb;
 }
 
 /* The month: seven columns as wide as each other, whatever their days have. */
