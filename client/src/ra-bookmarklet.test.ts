@@ -281,13 +281,13 @@ describe('The bookmarklet', () => {
   it.each(['https://notra.co/pro/event/create', 'https://example.com/'])('only runs on RA\'s site, not on %s', (page) => {
     goTo(page)
     run()
-    expect(screen.getByText('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Publier sur RA ».')).toBeInTheDocument()
+    expect(screen.getByText('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Ouvrir RA ».')).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it('needs a token in the address, and only reads it once', async () => {
     run({ token: null })
-    expect(screen.getByText('Aucun événement à créer : cliquez sur « Publier sur RA » sur la page de la session, puis sur ce favori.')).toBeInTheDocument()
+    expect(screen.getByText('Aucun événement à créer : cliquez sur « Publier sur RA » et « Ouvrir RA » sur la page de la session, puis sur ce favori.')).toBeInTheDocument()
     document.body.replaceChildren()
     run({ token: '' })
     expect(screen.getByText(/^Aucun événement à créer/)).toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('The bookmarklet', () => {
     run({ from: 'https://test.parking.radio' })
     expect(
       await screen.findByText(
-        'Ce lien de publication a expiré, ou ne vient pas de https://test.parking.radio : cliquez de nouveau sur « Publier sur RA » sur la page de la session, puis sur le favori de ce site.',
+        'Ce lien de publication a expiré, ou ne vient pas de https://test.parking.radio : cliquez de nouveau sur « Publier sur RA » et « Ouvrir RA » sur la page de la session, puis sur le favori de ce site.',
       ),
     ).toBeInTheDocument()
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://test.parking.radio/api/ra-publication'])
@@ -479,10 +479,10 @@ describe('The bookmarklet', () => {
     expect(panel()).not.toBe(busy)
   })
 
-  const BY_HAND = 'Collez son lien dans « Événement RA », sur la page de la session.'
+  const BY_HAND = 'Choisissez-le dans « Événement RA » avec « modifier », sur la page de la session.'
   it.each<[string, () => Response, string | null]>([
     ['le lien de publication n’est plus valide', () => Response.json({ ok: false, error: "The token isn't valid, or has expired" }, { status: 403 }), BY_HAND],
-    ['la session a déjà un événement RA', () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 }), 'Vérifiez « Événement RA » sur la page de la session.'],
+    ['la session a déjà un événement RA', () => Response.json({ ok: false, error: 'This session already has an event on RA', hasRaEvent: true }, { status: 409 }), 'Vérifiez « Événement RA » sur la page de la session.'],
     ['la session n’existe plus', () => Response.json({ ok: false, error: 'No such session' }, { status: 404 }), null],
     ['Something went wrong', () => Response.json({ ok: false, error: 'Something went wrong' }, { status: 500 }), BY_HAND],
     [`${SITE} a répondu 502`, () => new Response('Bad gateway', { status: 502 }), BY_HAND],
@@ -530,9 +530,17 @@ describe('The bookmarklet', () => {
   })
 
   it('says to check the session’s page when the session already has an event on RA, creating nothing', async () => {
-    answers.publication = () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 })
+    // By its hasRaEvent, whatever its message.
+    answers.publication = () => Response.json({ ok: false, error: 'Some message', hasRaEvent: true }, { status: 409 })
     run()
     expect(await screen.findByText('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')).toBeInTheDocument()
+    expect(toRa()).toEqual([])
+  })
+
+  it('never tells that the session already has an event on RA by the site’s message', async () => {
+    answers.publication = () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 })
+    run()
+    expect(await screen.findByText('Quelque chose n’a pas fonctionné : This session already has an event on RA.')).toBeInTheDocument()
     expect(toRa()).toEqual([])
   })
 })

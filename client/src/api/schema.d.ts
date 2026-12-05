@@ -2394,6 +2394,15 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RaPublicationConflict"];
+                    };
+                };
+                /** @description Default Response */
                 500: {
                     headers: {
                         [name: string]: unknown;
@@ -2460,7 +2469,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["RaPublicationConflict"];
                     };
                 };
                 /** @description Default Response */
@@ -2612,7 +2621,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["RaPublicationConflict"];
                     };
                 };
                 /** @description Default Response */
@@ -4572,6 +4581,13 @@ export interface components {
             /** @description Whether the session has a flyer, which GET /api/ra-publication/flyer gives */
             hasFlyer: boolean;
             event: components["schemas"]["RaPublishedEvent"];
+        };
+        RaPublicationConflict: {
+            /** @constant */
+            ok: false;
+            error: string;
+            /** @constant */
+            hasRaEvent?: true;
         };
         RaPublicationToken: {
             /** @constant */
