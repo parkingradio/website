@@ -292,9 +292,11 @@ function ConflictToSettle({
   const [sending, setSending] = useState(false)
   const approve = async (reason: string) => {
     setSending(true)
-    const failed = await onApprove(reason)
-    if (failed !== null) setSending(false)
-    return failed
+    try {
+      return await onApprove(reason)
+    } finally {
+      setSending(false)
+    }
   }
   return (
     <li>
