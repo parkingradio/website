@@ -159,8 +159,8 @@ export function held(): { body: Promise<Body>; answer: (body: Body) => Promise<v
 /**
  * What has the focus as soon as `seen` passes, e.g. once a row is gone, to check that the focus moves in the commit that
  * changes the page. It's read in the waitFor that sees the change, which runs right after React's DOM changes and layout
- * effects but before its passive effects, since waiting for the focus would also pass if it only moved later, leaving it
- * on the page in between.
+ * effects, and can run before its passive effects, e.g. when the machine is loaded, since waiting for the focus would also
+ * pass if it only moved later, leaving it on the page in between.
  */
 export async function focusedOnceSeen(seen: () => void): Promise<Element | null> {
   let focused: Element | null = null

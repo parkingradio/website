@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { AcceptInvite } from './accept-invite'
 import { AdminLayout } from './layout'
-import { UNAUTHORIZED, jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { UNAUTHORIZED, focusedOnceSeen, jsonBody, mockFetch, requestsTo } from '../../test-utils'
 
 function submit(password: string, confirmPassword = password) {
   fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: password } })
@@ -151,9 +151,9 @@ describe('AcceptInvite', () => {
 
     submit('new-password-123')
 
-    await waitFor(() => expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument())
+    // The message gets the focus in the commit that removes the form.
+    expect(await focusedOnceSeen(() => expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument())).toBe(screen.getByRole('alert'))
     expectUnusableLink()
-    expect(screen.getByRole('alert')).toHaveFocus()
     expect(screen.queryByText(/Ce navigateur est connecté/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Choisir un mot de passe' })).toBeInTheDocument()
   })

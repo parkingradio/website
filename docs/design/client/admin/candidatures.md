@@ -109,8 +109,8 @@ confirming, e.g. « Le set de Aurore et Brume, HAUTE RIVE TAKEOVER, sam. 14 nov.
 candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ? ». Linking one closes the field, and the page then
 shows the application as the server has it.
 
-Each of these fields gets the focus as it opens, and gives it back to the button that opened it as it closes, with
-"annuler" or once a set or a session is linked.
+The fields of "créer un set", "lier un set existant" and "lier une session existante" get the focus as they open, and
+give it back to the button that opened them as they close, with "annuler" or once a set or a session is linked.
 
 None of these can be used while the application is rejected, saying « Une candidature refusée ne peut pas avoir de set
 ou de session planifié ou joué. », and rejecting it closes their field.
