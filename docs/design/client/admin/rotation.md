@@ -42,9 +42,10 @@ air ends. When it can't be loaded again, the page goes on showing what it loaded
 
 « modifier » turns the list, in the order shown, into one that can be changed like a set's performers (see
 [A set's form, in Sessions](sessions.md#a-sets-form)): numbered, with handles that move the sets (see
-[Reordering](layout.md#reordering)), and a « × » that takes one out. Each set says its length after its session, once
-its track has been read, and why it's skipped, with its warnings, and shows its genres as when the rotation isn't being
-changed. Each time a set that wasn't in the rotation is added, its track is read (see
+[Reordering](layout.md#reordering)), and a « × » that takes one out, and gives the focus to the first set's handle, or
+to « Ajouter un set » when it's empty. Each set says its length after its session, once its track has been read, and why
+it's skipped, with its warnings, and shows its genres as when the rotation isn't being changed. Each time a set that
+wasn't in the rotation is added, its track is read (see
 [`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid)):
 once that answers, the set is shown as the answer says, with its length, why it's skipped, if it is, and its warning,
 like the others. Until it answers, or when it can't, the set is shown as its last answer since « modifier » was clicked
@@ -84,13 +85,17 @@ clicked. Otherwise, « enregistrer » asks to confirm, in a dialog on the page r
 - The set on air goes on, and the changes apply from the next set: it's the set under the play head.
 - The set under the play head will go on air right away, in place of the set on air.
 
+The dialog opens with the focus on « confirmer », and gives it back to « enregistrer » when it closes without saving:
+with « revenir », Escape, or once the list can't be saved.
+
 The list is saved in the order shown, replacing whatever was saved in the meantime, e.g. by another team member. While
 the page asks to confirm, and while the list is sent, it can't be changed, and while it's sent, « confirmer » reads
 « enregistrement… ».
 
-Once it's saved, the page shows the rotation as the server returns it, and says that it was saved. When it can't be
-saved, the list stays as it was being changed, and the page says why: that a set can't be added, and why, or that a set
-no longer exists, naming the set (see [Names, in Sessions](sessions.md#names)), or else the server's error.
+Once it's saved, the page shows the rotation as the server returns it, says that it was saved, and gives the focus back
+to « modifier », as it does once the rotation is left as it is. When it can't be saved, the list stays as it was being
+changed, and the page says why: that a set can't be added, and why, or that a set no longer exists, naming the set (see
+[Names, in Sessions](sessions.md#names)), or else the server's error.
 
 ## Endpoints
 
