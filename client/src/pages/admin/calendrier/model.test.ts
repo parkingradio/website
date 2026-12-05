@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../../session-fields'
 import { spaced } from '../../../test-utils'
-import { addMonths, briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridDays, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts } from './model'
+import { addMonths, briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridDays, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, nothingIn, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts, withNothingTogether } from './model'
 import type { Calendar, CalendarDay, Conflict, Conflicts, DayThing, Feed } from './model'
 
 // Québec's clocks go back on 2026-11-01, a 25-hour day, and forward on 2027-03-14, a 23-hour day.
@@ -440,6 +440,29 @@ describe('the list', () => {
       ['2027-02', '2027-02-06', 'MARATHON', marathon.start],
     ])
     expect(months[1].things).toEqual([])
+  })
+
+  it('puts the months in a row where nothing is listed together, a single one too, and the first', () => {
+    const parts = (sessions: Session[], unavailabilities: (typeof stay)[] = []) =>
+      withNothingTogether(listedMonths(calendar({ sessions, unavailabilities }), null, from, to)).map((part) => ('last' in part ? [part.first, part.last] : part.month))
+    // December has nothing listed, though the stay takes some of it, since it's listed in November.
+    expect(parts([late, marathon], [stay, meeting, repair])).toEqual(['2026-11', ['2026-12', '2026-12'], '2027-01', '2027-02', ['2027-03', '2027-11']])
+    // Over two years, from the first month.
+    expect(parts([marathon])).toEqual([['2026-11', '2027-01'], '2027-02', ['2027-03', '2027-11']])
+    expect(parts([])).toEqual([['2026-11', '2027-11']])
+  })
+
+  it('says which months nothing is listed in', () => {
+    const nothing = (first: string, last: string) => nothingIn({ first, last })
+    expect(nothing('2027-01', '2027-01')).toBe('Rien en janvier 2027.')
+    expect(nothing('2027-03', '2027-12')).toBe('Rien de mars à décembre 2027.')
+    expect(nothing('2026-12', '2027-02')).toBe('Rien de décembre 2026 à février 2027.')
+    expect(nothing('2026-11', '2027-11')).toBe('Rien de novembre 2026 à novembre 2027.')
+    // "d'" before a vowel, over one year or two.
+    expect(nothing('2027-04', '2027-06')).toBe("Rien d'avril à juin 2027.")
+    expect(nothing('2027-08', '2028-01')).toBe("Rien d'août 2027 à janvier 2028.")
+    expect(nothing('2026-10', '2027-01')).toBe("Rien d'octobre 2026 à janvier 2027.")
+    expect(nothing('2027-10', '2027-11')).toBe("Rien d'octobre à novembre 2027.")
   })
 
   it('gives each thing every one of its conflicts, saying which miss the day it is listed on', () => {

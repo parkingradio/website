@@ -157,6 +157,8 @@ const chosenDay = () => screen.queryByRole('region', { name: /2026/ })
 const loaded = () => screen.findByRole('region', { name: 'À régler' })
 const list = () => screen.getByRole('region', { name: 'À venir' })
 const listRow = (name: string | RegExp) => within(list()).getByRole('button', { name: named(name) })
+// The list's months, by their headings, and its lines.
+const listParts = () => [...list().children].map((part) => spaced(part.querySelector('h3')?.textContent ?? part.textContent))
 
 // Where the page brings the chosen day into view, which jsdom has no way to.
 const scrollIntoView = vi.fn()
@@ -992,14 +994,20 @@ describe('Calendrier', () => {
   })
 
   describe('the list', () => {
-    it('gives every month of its days, each thing once, on the first of them it takes, on one line', async () => {
+    it('gives every month of its days where something is listed, each thing once, on the first of them it takes, on one line', async () => {
       mockPage({ ...LOGGED_IN, [LIST]: LIST_CALENDAR, [CONFLICTS]: LIST_CONFLICTS })
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
-      const months = within(list()).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
-      expect(months).toHaveLength(13)
-      expect([months[0], months[1], months[2], months.at(-1)]).toEqual(['novembre 2026', 'décembre 2026', 'janvier 2027', 'novembre 2027'])
+      // The months, by their headings, and a line in place of a month where nothing is listed, or of several in a row.
+      expect(listParts()).toEqual([
+        'novembre 2026',
+        'décembre 2026',
+        'Rien en janvier 2027.',
+        'février 2027',
+        'Rien de mars à novembre 2027.',
+      ])
+      expect(within(list()).getAllByRole('heading', { level: 3 })).toHaveLength(3)
       expect(within(list()).getAllByRole('listitem').map(visibleText)).toEqual([
         // Going on since yesterday, with its conflicts: today's, and those of later days, with their day.
         'jeu. 19 nov. indisponible → mer. 2 Séjours · conflit avec HAUTE RIVE TAKEOVER (sam. 21 nov.)',
@@ -1017,12 +1025,16 @@ describe('Calendrier', () => {
       // Each row is one control, without links, and a cancelled session's in its status colors.
       expect(within(list()).queryByRole('link')).not.toBeInTheDocument()
       expect(listRow(/LIVE PERFORMANCE/).closest('li')).toHaveClass('admin-status-cancelled')
-      // A month without anything, and where the list stops.
-      expect(within(list()).getByRole('heading', { name: 'janvier 2027' }).nextElementSibling).toHaveTextContent(/^Rien\.$/)
-      expect(within(list()).getByRole('heading', { name: 'novembre 2027' }).nextElementSibling).toHaveTextContent(/^Rien\.$/)
-      expect(list().lastElementChild).toHaveTextContent("La liste s'arrête au jeudi 18 novembre 2027.")
       // Without available time.
       expect(list().querySelector('.calendar-available')).toBeNull()
+    })
+
+    it('says when nothing is listed at all', async () => {
+      mockPage({ ...LOGGED_IN, [LIST]: EMPTY })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+
+      expect(listParts()).toEqual(['Rien de novembre 2026 à novembre 2027.'])
     })
 
     it('says which sessions are outside protected time', async () => {
@@ -1123,7 +1135,7 @@ describe('Calendrier', () => {
 
       expect(await screen.findByRole('region', { name: 'À venir' })).toBeEmptyDOMElement()
       await read.answer(LIST_CALENDAR)
-      expect(within(list()).getAllByRole('heading', { level: 3 })).toHaveLength(13)
+      expect(within(list()).getAllByRole('heading', { level: 3 })).toHaveLength(3)
     })
 
     it('shows only the view asked for last, whatever order the answers come in', async () => {

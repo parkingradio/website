@@ -281,6 +281,13 @@ export function formatMonth(month: string): string {
   return monthFormat.format(new Date(`${month}-01`))
 }
 
+const monthNameFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })
+
+// E.g. "novembre", for a month as "YYYY-MM", without its year.
+export function formatMonthName(month: string): string {
+  return monthNameFormat.format(new Date(`${month}-01`))
+}
+
 const weekdayAndNumberFormat = unbroken(new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))
 
 // E.g. "mar. 24", for a day as "YYYY-MM-DD", by its weekday and its number alone.

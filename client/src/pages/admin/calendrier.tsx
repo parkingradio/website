@@ -12,7 +12,7 @@ import { NewSessionForm } from './calendrier/new-session'
 import { Issues } from './calendrier/issues'
 import { List } from './calendrier/list'
 import { Month } from './calendrier/month'
-import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth } from './calendrier/model'
+import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth, withNothingTogether } from './calendrier/model'
 import type { Calendar, Conflict, Conflicts } from './calendrier/model'
 import './calendrier/calendrier.css'
 
@@ -152,7 +152,7 @@ export function Calendrier() {
     [view, reads.shown, conflicts.conflicts, month],
   )
   const months = useMemo(
-    () => (view === 'list' && reads.shown ? listedMonths(reads.shown, conflicts.conflicts, from, to) : null),
+    () => (view === 'list' && reads.shown ? withNothingTogether(listedMonths(reads.shown, conflicts.conflicts, from, to)) : null),
     [view, reads.shown, conflicts.conflicts, from, to],
   )
   const headingId = useId()
@@ -282,7 +282,7 @@ export function Calendrier() {
         {feeds.said}
       </p>
       {view === 'list' ? (
-        <List nameId={headingId} to={to} months={months} onShowDay={goToDay} />
+        <List nameId={headingId} months={months} onShowDay={goToDay} />
       ) : (
         <>
           <Legend token={subscription.kind === 'loaded' ? subscription.value.token : null} />
