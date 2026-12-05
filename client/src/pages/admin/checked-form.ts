@@ -36,6 +36,24 @@ export function leaving(onLeave: () => void) {
   }
 }
 
+// The fields of `fields`, what a form that changes an item sends, that differ from `unchanged`, what it would have sent of
+// the item as it was when the form opened, or null when none do (see "Forms" in docs/design/client/admin/layout.md).
+// Undefined ones are never sent, and every other one is when `unchanged` isn't known. Compared as JSON: at worst, e.g.
+// with keys in another order, a field that didn't change is sent.
+export function changedFields<T extends object>(fields: T, unchanged: Partial<T> | undefined): Partial<T> | null {
+  const changes = Object.entries(fields).filter(
+    ([field, value]) => value !== undefined && (!unchanged || JSON.stringify(value) !== JSON.stringify(unchanged[field as keyof T])),
+  )
+  return changes.length > 0 ? (Object.fromEntries(changes) as Partial<T>) : null
+}
+
+// What a form that stays open after saving `changes` (e.g. when only its photo then fails) compares with next:
+// `unchanged`, with the sent fields as `saved` (what it would send of the server's answer) has them, and the others as
+// they were.
+export function savedFields<T extends object>(unchanged: Partial<T> | undefined, changes: object, saved: Partial<T> | undefined): Partial<T> {
+  return { ...unchanged, ...Object.fromEntries(Object.keys(changes).map((field) => [field, saved?.[field as keyof T]])) }
+}
+
 // A form whose fields say what's wrong with them (`errors`) once they've been left with something in them, or once the
 // form is sent. `empty` says which fields have nothing in them: those it leaves out always have something, e.g. a photo,
 // which only has errors once it's chosen. An empty field's error says that it's missing, which only shows once the form

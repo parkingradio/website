@@ -388,19 +388,38 @@ describe('A collective’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Ondes 2' })).toBeInTheDocument())
-    expect(changes()).toEqual([{
-      name: 'Ondes 2',
-      members: [{ id: 'artist-3' }, { id: 'artist-1' }, { id: 'artist-4' }, { name: 'Fé' }],
-      country: 'CA',
-      city: 'Québec',
-      description: 'Première ligne.\nDeuxième ligne.',
-      links: { instagram: 'ondes.qc' },
-      email: 'ondes@example.com',
-      phone: '418 555 0101',
-    }])
+    // Only what changed.
+    expect(changes()).toEqual([{ name: 'Ondes 2', members: [{ id: 'artist-3' }, { id: 'artist-1' }, { id: 'artist-4' }, { name: 'Fé' }] }])
     expect(requestsTo('PUT', '/api/admin/collectives/collective-1/photo')).toHaveLength(0)
     expect(requestsTo('DELETE', '/api/admin/collectives/collective-1/photo')).toHaveLength(0)
     expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example.com le 6 octobre 2026/)
+  })
+
+  it('sends nothing, and only closes the form, when the collective is saved without changes', async () => {
+    mockFetch(ONDES_PAGE)
+    renderAt('/admin/artistes/collectifs/collective-1')
+
+    await edit()
+    // Moved, then put back.
+    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Aurore' }), 1)
+    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Aurore' }), -1)
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(changes()).toHaveLength(0)
+    expect(screen.queryByText(/^Modifié par/)).not.toBeInTheDocument()
+  })
+
+  it('sends only its artists when they are reordered', async () => {
+    mockFetch({ ...ONDES_PAGE, 'PATCH /api/admin/collectives/collective-1': { ok: true, collective: ONDES } })
+    renderAt('/admin/artistes/collectifs/collective-1')
+
+    await edit()
+    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Aurore' }), 1)
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(changes()).toEqual([{ members: [{ id: 'artist-3' }, { id: 'artist-1' }] }])
   })
 
   it('picks among the artists who can be members, telling apart those without an email', async () => {
@@ -659,16 +678,18 @@ describe('A collective’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByText('Pas de photo')).toBeInTheDocument())
-    expect(changes()).toHaveLength(1)
+    // The profile didn't change.
+    expect(changes()).toHaveLength(0)
     expect(requestsTo('DELETE', '/api/admin/collectives/collective-1/photo')).toHaveLength(1)
   })
 
-  it('replaces the photo after the profile, and sends both again when only the photo is refused, its new artists then by id', async () => {
+  it('replaces the photo after the profile, and sends the photo again when only it is refused, its new artists then by id', async () => {
     // The artist added by name exists once the profile is saved.
     const changed: Collective = { ...ONDES, members: [...ONDES.members, { id: 'artist-5', name: 'Élise' }] }
     mockFetch({
       ...ONDES_PAGE,
-      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: changed },
+      // With another team member's change since the form opened, of a field it doesn't change, which it then doesn't undo.
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...changed, city: 'Lévis' } },
       'PUT /api/admin/collectives/collective-1/photo': { ok: false, error: 'La photo dépasse 10 Mo.' },
     })
     renderAt('/admin/artistes/collectifs/collective-1')
@@ -684,12 +705,15 @@ describe('A collective’s page', () => {
 
     mockFetch({
       ...ONDES_PAGE,
-      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: changed },
-      'PUT /api/admin/collectives/collective-1/photo': { ok: true, collective: changed },
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...changed, name: 'Ondes 2' } },
+      'PUT /api/admin/collectives/collective-1/photo': { ok: true, collective: { ...changed, name: 'Ondes 2' } },
     })
+    // Its artists are as it was saved, so only what changed since is sent, rather than creating Élise again, or the city
+    // the form still has.
+    fireEvent.change(screen.getByLabelText('Nom du collectif'), { target: { value: 'Ondes 2' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
-    expect(changes()[0].members).toEqual([{ id: 'artist-1' }, { id: 'artist-3' }, { id: 'artist-5' }])
+    expect(changes()).toEqual([{ name: 'Ondes 2' }])
     expect(((requestsTo('PUT', '/api/admin/collectives/collective-1/photo')[0].body as FormData).get('photo') as File).name).toBe('ondes.png')
     expect(screen.getByRole('link', { name: 'Élise' })).toBeInTheDocument()
   })

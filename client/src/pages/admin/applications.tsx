@@ -4,12 +4,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
-import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, isDecision, pickableDecisions, statusSession } from '../../application-fields'
+import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, checkApplication, isDecision, pickableDecisions, statusSession } from '../../application-fields'
 import type { Application, ApplicationDecision, ApplicationStatus } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import { ApplicationForm } from './application-form'
 import { ApplicationWishes } from './application-wishes'
+import { changedFields } from './checked-form'
 import {
   KIND_LABELS,
   LISTED_DATES,
@@ -507,6 +508,8 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   // e.g. a status while the notes are saved: so a response that arrives last doesn't put back what the other one changed.
   const [application, setApplication] = useState(loaded)
   const [noted, setNoted] = useState(loaded)
+  // The application as it was when its form opened, which the form starts from, and compares with (see `changedFields`).
+  const [opened, setOpened] = useState(loaded)
   // The one form open on the page, if any, the notes' or the application's: opening one closes the other, losing what
   // wasn't saved, and what goes wrong if it was being saved.
   const [open, setOpen] = useState<'notes' | 'application' | null>(null)
@@ -585,13 +588,16 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       <h2>Candidature</h2>
       {open === 'application' ? (
         <ApplicationForm
-          application={application}
+          application={opened}
           submitLabel="enregistrer"
           onCancel={() => close('application')}
           onSubmit={async (fields) => {
-            const result = await api.PATCH('/api/admin/applications/{id}', { params, body: fields })
-            if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
-            setApplication(result.application)
+            const changes = changedFields(fields, checkApplication(opened).application)
+            if (changes) {
+              const result = await api.PATCH('/api/admin/applications/{id}', { params, body: changes })
+              if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
+              setApplication(result.application)
+            }
             close('application')
             return null
           }}
@@ -599,7 +605,13 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       ) : (
         <>
           <div className="admin-toolbar">
-            <button type="button" onClick={() => setOpen('application')}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpened(application)
+                setOpen('application')
+              }}
+            >
               modifier
             </button>
           </div>

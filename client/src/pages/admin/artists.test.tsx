@@ -664,21 +664,26 @@ describe('An artist’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument())
-    // Every field, as JSON, and nothing about the photo, which stays as it is.
+    // Only what changed, as JSON, and nothing about the photo, which stays as it is.
     const [request] = requestsTo('PATCH', '/api/admin/artists/artist-1')
-    expect(jsonBody(request)).toEqual({
-      name: 'Aurore',
-      country: 'CA',
-      city: 'Montréal',
-      genres: ['techno', 'ambient'],
-      bio: 'Une bio corrigée.',
-      links: { soundcloud: 'aurore', web: 'https://aurore.example' },
-      email: 'aurore@example.com',
-      phone: '514 555 0101',
-    })
+    expect(jsonBody(request)).toEqual({ bio: 'Une bio corrigée.' })
     expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
     expect(requestsTo('DELETE', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
     expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example.com le 6 octobre 2026/)
+  })
+
+  it('sends nothing, and only closes the form, when the artist is saved without changes, but with spaces around a field', async () => {
+    mockFetch(AURORE_PAGE)
+    renderAt('/admin/artistes/artist-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.change(screen.getByLabelText('Ville'), { target: { value: ' Montréal  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
+    expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
+    expect(screen.queryByText(/^Modifié par/)).not.toBeInTheDocument()
   })
 
   it("takes out the artist's bio and email, which are then sent empty and null", async () => {
@@ -734,7 +739,8 @@ describe('An artist’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByText('Pas de photo')).toBeInTheDocument())
-    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(1)
+    // The profile didn't change.
+    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
     expect(requestsTo('DELETE', '/api/admin/artists/artist-1/photo')).toHaveLength(1)
     expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
     expect(screen.queryByRole('img', { name: 'Photo de Aurore' })).not.toBeInTheDocument()
@@ -782,6 +788,7 @@ describe('An artist’s page', () => {
     renderAt('/admin/artistes/artist-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: 'autre@example.com' } })
     fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'aurore.png', { type: 'image/png' })] } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
@@ -789,8 +796,9 @@ describe('An artist’s page', () => {
     expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
   })
 
-  it('keeps the form open when only the photo is refused, showing the profile as it was saved, and sends both again', async () => {
-    const changed: Artist = { ...AURORE, bio: 'Une bio corrigée.', updatedBy: 'other@example.com', updatedAt: '2026-10-06T16:00:00.000Z' }
+  it('keeps the form open when only the photo is refused, showing the profile as it was saved, and sends the photo again', async () => {
+    // With another team member's change since the form opened, of a field it doesn't change, which it then doesn't undo.
+    const changed: Artist = { ...AURORE, bio: 'Une bio corrigée.', city: 'Lévis', updatedBy: 'other@example.com', updatedAt: '2026-10-06T16:00:00.000Z' }
     const unreadable = 'La photo ne peut pas être lue : elle est endommagée, ou dépasse 100 millions de pixels.'
     mockFetch({
       ...AURORE_PAGE,
@@ -816,9 +824,23 @@ describe('An artist’s page', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
-    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(1)
+    // The profile, saved already, isn't sent again, nor the city the form still has.
+    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
     expect(sentPhoto(requestsTo('PUT', '/api/admin/artists/artist-1/photo')[0]).name).toBe('aurore.png')
     expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument()
+  })
+
+  it('says that only the photo could not be saved when nothing else was changed', async () => {
+    mockFetch({ ...AURORE_PAGE, 'PUT /api/admin/artists/artist-1/photo': { ok: false, error: 'La photo dépasse 10 Mo.' } })
+    renderAt('/admin/artistes/artist-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'aurore.png', { type: 'image/png' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("La photo n'a pas pu être enregistrée : La photo dépasse 10 Mo."))
+    expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeInTheDocument()
   })
 
   it('shows the profile as it was saved once the form is closed, when only the photo was refused', async () => {
@@ -864,6 +886,7 @@ describe('An artist’s page', () => {
     renderAt('/admin/artistes/artist-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.change(screen.getByLabelText('Adresse e-mail'), { target: { value: 'autre@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() =>

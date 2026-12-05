@@ -3,9 +3,11 @@ import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, formData } from '../../api/client'
 import { useApi } from '../../api/use-api'
-import type { Collective } from '../../collective-profile'
+import { checkCollectiveProfile } from '../../collective-profile'
+import type { Collective, CollectiveProfile } from '../../collective-profile'
 import { OwnApplications } from './applications'
 import { Button } from './button'
+import { changedFields, savedFields } from './checked-form'
 import { useNotForResidents } from './logged-in'
 import { CollectiveForm } from './collective-form'
 import { failure, newSessionPath } from './session-errors'
@@ -41,6 +43,8 @@ function CollectiveById({ id }: { id: string }) {
   // The collective as the last change left it, which replaces the one loaded.
   const [changed, setChanged] = useState<Collective | null>(null)
   const [editing, setEditing] = useState(false)
+  // What the form would have sent of the collective as it was when it opened, which it compares with (see `savedFields`).
+  const [unchanged, setUnchanged] = useState<Partial<CollectiveProfile>>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   const navigate = useNavigate()
@@ -62,21 +66,26 @@ function CollectiveById({ id }: { id: string }) {
           onCancel={() => setEditing(false)}
           onSubmit={async (body, photo) => {
             const params = { path: { id } }
-            // The profile first, so that a photo is only saved with a profile that's accepted.
-            const result = await api.PATCH('/api/admin/collectives/{id}', { params, body })
-            if (!result.ok) return `Le collectif n'a pas pu être enregistré : ${result.error}`
-            setChanged(result.collective)
-            setMembersVersion((version) => version + 1)
+            // What changed of the profile first, so that a photo is only saved with a profile that's accepted.
+            const changes = changedFields(body, unchanged)
+            if (changes) {
+              const result = await api.PATCH('/api/admin/collectives/{id}', { params, body: changes })
+              if (!result.ok) return `Le collectif n'a pas pu être enregistré : ${result.error}`
+              setChanged(result.collective)
+              // Its artists added by name, as saved, are by their id.
+              setUnchanged(savedFields(unchanged, changes, checkCollectiveProfile(result.collective).profile))
+              setMembersVersion((version) => version + 1)
+            }
             if (photo) {
               const saved =
                 photo === 'remove'
                   ? await api.DELETE('/api/admin/collectives/{id}/photo', { params })
                   : await api.PUT('/api/admin/collectives/{id}/photo', { params, body: { photo }, bodySerializer: formData })
               // The form stays open, with the artists it added by name by their id (see CollectiveForm), and sending it
-              // again sends both again.
+              // again sends the photo again, and anything changed since.
               if (!saved.ok) {
                 setArtistsVersion((version) => version + 1)
-                return `Le profil a été enregistré, mais pas la photo : ${saved.error}`
+                return `${changes ? 'Le profil a été enregistré, mais pas la photo' : "La photo n'a pas pu être enregistrée"} : ${saved.error}`
               }
               setChanged(saved.collective)
             }
@@ -114,7 +123,13 @@ function CollectiveById({ id }: { id: string }) {
       {members.kind === 'error' && <ArtistsFailure message={members.message} />}
 
       <div className="admin-toolbar">
-        <button type="button" onClick={() => setEditing(true)}>
+        <button
+          type="button"
+          onClick={() => {
+            setUnchanged(checkCollectiveProfile(collective).profile)
+            setEditing(true)
+          }}
+        >
           modifier
         </button>
       </div>
