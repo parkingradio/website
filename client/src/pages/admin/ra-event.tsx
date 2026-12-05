@@ -1,37 +1,72 @@
-import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { api } from '../../api/client'
 import { useEnvironmentStamp } from '../../config-context'
-import type { Session } from '../../session-fields'
-import { raEventId } from '../../session-links'
+import { quebecDay } from '../../quebec-time'
+import type { RaEventLink, Session } from '../../session-fields'
 import { Button } from './button'
-import { FormActions, Labeled } from './fields'
+import { raEventName } from './describe'
 import { failure } from './session-errors'
+import { useEveryRaEvent } from './use-every-ra-event'
 
-// Creating a session's event on Resident Advisor from its page: publishing it with the bookmarklet (see
-// docs/design/client/admin/publier-sur-ra.md), or by hand, then the field its link is pasted in (see "Creating its event
-// on RA" in docs/design/client/admin/sessions.md).
+// A session's event on Resident Advisor, on its page, named once it's read from RA (see "A session's page" in
+// docs/design/client/admin/sessions.md). While it has none, it's created by publishing it with the bookmarklet (see
+// docs/design/client/admin/publier-sur-ra.md), from a panel (see "Creating its event on RA" in
+// docs/design/client/admin/sessions.md).
 
 const RA_CREATE_EVENT = 'https://ra.co/pro/event/create'
 
-// Why the session's event can't be published on RA, if it can't. The panel only opens while it has none.
+// The session's event on RA, linking to it, named once it's found among Parking Radio's events, or else by its address,
+// e.g. while they're read, or when it's another promoter's. When the session has a date and the event doesn't start on
+// that day, it warns of it.
+export function SessionRaEvent({ event, start }: { event: RaEventLink; start: string | null }) {
+  const events = useEveryRaEvent()
+  const found = events.kind === 'loaded' ? [...events.value.upcoming, ...events.value.past].find(({ id }) => id === event.id) : undefined
+  return (
+    <>
+      <a href={event.url} target="_blank" rel="noreferrer">
+        {found ? raEventName(found) : event.url}
+      </a>
+      {found && start !== null && quebecDay(found.start) !== quebecDay(start) && (
+        <p className="admin-notice admin-warning" role="status">
+          {/* With U+FE0E, so that phones don't draw it as a colored emoji. */}
+          {'\u26a0\ufe0e'} L'événement RA n'a pas lieu le jour de la session.
+        </p>
+      )}
+    </>
+  )
+}
+
+// Why the session's event can't be published on RA, if it can't, as the server refuses to publish it (see "Which sessions
+// can be published" in docs/design/server/ra-publication.md). The panel only opens while it has none.
 function whyNotPublished(session: Session): string | null {
   if (session.start === null) return "La session n'a pas de date."
   if (session.status === 'cancelled') return 'La session est annulée.'
+  if (session.status === 'done') return 'La session a été jouée.'
+  if (session.end !== null && Date.parse(session.end) <= Date.now()) return 'La session est terminée.'
   return null
 }
 
-// The panel that opens under the session's "Événement RA" while it has none: « Publier sur RA », and the field the
-// event's link is pasted in, which saves it as the session's event.
-export function RaEventPanel({ session, onSaved, onCancel }: { session: Session; onSaved: (session: Session) => void; onCancel: () => void }) {
+// « Publier sur RA », after the session's "Événement RA" while it has none, which opens the panel below with `onClick`,
+// and has the id `id`, which gives it the focus back once the panel is closed.
+export function PublishButton({ session, id, onClick }: { session: Session; id: string; onClick: () => void }) {
+  return (
+    <Button id={id} unavailable={whyNotPublished(session)} onClick={onClick}>
+      Publier sur RA
+    </Button>
+  )
+}
+
+// The panel that « Publier sur RA » opens under the session's "Événement RA" while it has none: how to publish it with
+// the bookmarklet, or by hand, then « Ouvrir RA », which opens RA's form for the bookmarklet.
+export function RaEventPanel({ session, onCancel }: { session: Session; onCancel: () => void }) {
   // Outside production, the event is created on RA all the same, and the bookmarklet's name has the stamp too.
   const stamp = useEnvironmentStamp()
-  const [link, setLink] = useState('')
-  const [linkError, setLinkError] = useState<string | null>(null)
-  const [error, setError] = useState<ReactNode>(null)
-  const [busy, setBusy] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishError, setPublishError] = useState<ReactNode>(null)
+  // « Ouvrir RA » gets the focus as the panel opens, since « Publier sur RA », which had it, is gone.
+  const openButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => openButton.current?.focus(), [])
 
   // Opens RA's form to create an event, in a new tab, with a token for the session in its fragment, which never reaches
   // RA's server, for the bookmarklet. Browsers only let a page open a tab right when it's clicked, so the tab is opened
@@ -54,29 +89,27 @@ export function RaEventPanel({ session, onSaved, onCancel }: { session: Session;
     tab.location.replace(`${RA_CREATE_EVENT}#parking-radio=${result.token}`)
   }
 
-  // Saves the event as the session's, and only it: the session's other fields stay as they are, even if they changed since
-  // the page loaded it.
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    const typed = link.trim()
-    // Its number, or a link to it, with or without its https://.
-    const id = raEventId(typed) ?? raEventId(`https://${typed}`)
-    if (!id) return setLinkError(typed ? "Ce n'est pas le lien d'un événement RA, p. ex. https://ra.co/events/6683745." : "Collez le lien de l'événement RA.")
-    setLinkError(null)
-    setBusy(true)
-    setError(null)
-    const result = await api.PATCH('/api/admin/sessions/{id}', { params: { path: { id: session.id } }, body: { raEvent: id } })
-    setBusy(false)
-    if (!result.ok) return setError(failure("L'événement RA n'a pas pu être enregistré", result, session.id))
-    onSaved(result.session)
-  }
-
   return (
     <div className="admin-ra-panel">
-      <div className="admin-toolbar">
-        <Button unavailable={whyNotPublished(session)} busy={publishing} onClick={publish}>
-          Publier sur RA
+      <p>
+        «&nbsp;Ouvrir RA&nbsp;» ouvre le formulaire de RA, où le favori «&nbsp;Parking Radio → RA{stamp && ` [${stamp}]`}
+        &nbsp;» vous montre l'événement, puis le crée et l'enregistre dans la session. Assurez-vous d'être connecté au bon
+        compte RA <strong>avant</strong> de cliquer sur «&nbsp;Ouvrir RA&nbsp;».
+      </p>
+      <p>
+        Si le favori ne fonctionne pas, créez l'événement{' '}
+        <a href={RA_CREATE_EVENT} target="_blank" rel="noreferrer">
+          sur RA
+        </a>{' '}
+        à la main d'après la page de la session, puis choisissez-le dans «&nbsp;Événement RA&nbsp;» avec «&nbsp;modifier&nbsp;».
+      </p>
+      <div className="admin-actions">
+        <Button ref={openButton} unavailable={whyNotPublished(session)} busy={publishing} onClick={publish}>
+          Ouvrir RA
         </Button>
+        <button type="button" onClick={onCancel}>
+          annuler
+        </button>
       </div>
       {publishError && (
         <p className="admin-error" role="alert">
@@ -88,22 +121,6 @@ export function RaEventPanel({ session, onSaved, onCancel }: { session: Session;
           Attention&nbsp;: l'événement sera vraiment créé sur RA, à partir d'une session de {stamp}.
         </p>
       )}
-      <p>
-        «&nbsp;Publier sur RA&nbsp;» ouvre RA, où le favori «&nbsp;Parking Radio → RA{stamp && ` [${stamp}]`}&nbsp;» vous
-        montre l'événement, puis le crée et l'enregistre dans la session. Assurez-vous d'être connecté au bon compte RA{' '}
-        <strong>avant</strong> de cliquer sur «&nbsp;Publier sur RA&nbsp;». Si le favori ne fonctionne pas, créez
-        l'événement{' '}
-        <a href={RA_CREATE_EVENT} target="_blank" rel="noreferrer">
-          sur RA
-        </a>{' '}
-        à la main d'après la page de la session, puis collez son lien ci-dessous.
-      </p>
-      <form className="admin-form" onSubmit={save} noValidate>
-        <Labeled label="Lien de l'événement RA" error={linkError}>
-          <input type="url" value={link} placeholder="https://ra.co/events/…" onChange={(change) => setLink(change.target.value)} />
-        </Labeled>
-        <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={onCancel} />
-      </form>
     </div>
   )
 }

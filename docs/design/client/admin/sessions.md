@@ -108,11 +108,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     "date à déterminer".
   - "Durée": how long it lasts.
   - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the team member its assignee
-    right away, without confirming. Like saving its event on RA (see
-    [Creating its event on RA](#creating-its-event-on-ra)), that only changes the session's assignee. While it's saved,
-    "m'attribuer" is greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it
-    can't be, it says why under it. Once it's saved, the assignee shows in its place, and gets the focus. Another
-    assignee is picked in the form.
+    right away, without confirming. That only changes the session's assignee, and leaves its other fields as they are,
+    even if they changed since the page loaded (see [Changes, in Conventions](../../server/README.md#conventions)).
+    While it's saved, "m'attribuer" is greyed out (see
+    [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
+    Once it's saved, the assignee shows in its place, and gets the focus. Another assignee is picked in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -124,8 +124,14 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     and add it to the session's event on RA by hand, when the bookmarklet couldn't (see
     [Publier sur RA](publier-sur-ra.md)). When it has none, "Pas de flyer"
     is shown instead, so that the team notices.
-  - "Événement RA": its event on RA, linking to it, or "-" when it has none. "créer" opens a panel under it that creates
-    the event (see [Creating its event on RA](#creating-its-event-on-ra)).
+  - "Événement RA": its event on RA, linking to it, named by its title and the day it starts on in Québec, as the
+    session form names it (see [The session form](#the-session-form)), e.g. "GUEST MIXES, ven. 4 déc. 2026", or "-"
+    when it has none. Until the events are read from RA (see [RA events](../../server/ra-events.md)), when they can't
+    be, or when it isn't among them, e.g. another promoter's, it shows its address instead. When the session has a date
+    and its event doesn't start on the day the session starts on, in Québec, it warns of it under it (see
+    [Warnings](layout.md#warnings)): « ⚠ L'événement RA n'a pas lieu le jour de la session. ». While it has none,
+    « Publier sur RA » follows the "-", and opens a panel under it that publishes the event (see
+    [Creating its event on RA](#creating-its-event-on-ra)).
 - "Sets": its sets, in their order (see [Sets' order](../../server/sessions.md#sets-order)). Each set is a row with:
   - A handle, by which it's dragged to another place among the session's sets (see [Reordering](layout.md#reordering)),
     even while the session is cancelled. It shows there as soon as it's dropped, while that's saved.
@@ -181,33 +187,34 @@ in place of « précédente » and « suivante ».
 
 ## Creating its event on RA
 
-While a session has no event on Resident Advisor, "créer", after its "Événement RA", opens a panel under it, to create
-the event on RA, with the bookmarklet or by hand, and save it as the session's:
+While a session has no event on Resident Advisor, « Publier sur RA », after its "Événement RA", opens a panel under it,
+to create the event on RA with the bookmarklet (see [Publier sur RA](publier-sur-ra.md)). Since the server only
+publishes the events of sessions to come, or going on (see
+[Which sessions can be published](../../server/ra-publication.md#which-sessions-can-be-published)), it can't be used
+while the session has no date, saying « La session n'a pas de date. », is cancelled, saying « La session est annulée. »,
+is "jouée", saying « La session a été jouée. », or is over, once its end has passed, saying « La session est terminée. »
+(see [Controls that can't be used](layout.md#controls-that-cant-be-used)). The panel has:
 
-- « Publier sur RA », which gets a token for the session from the server, then opens RA's form with it, for the
-  bookmarklet that creates the event (see [Publier sur RA](publier-sur-ra.md)). Since browsers only let pages open a tab
-  right when they're clicked, it opens the tab first, then sends it to RA's form once the token is there. Until then,
-  the button is greyed out. When the token can't be had, it closes the tab, and the panel says why, « La publication
-  sur RA n'a pas pu être préparée : … ». When the browser doesn't open the tab, it says « RA n'a pas pu s'ouvrir dans
-  un nouvel onglet. », and when the team member closed it in the meantime, nothing. It can't be used while the session
-  has no date, saying « La session n'a pas de date. », or is cancelled, saying « La session est annulée. » (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Outside production, a warning in red follows
-  it: « Attention : l'événement sera vraiment créé sur RA, à partir d'une session de TEST. », with the environment's
-  stamp (see [Environment](../architecture.md#environment)).
-- A sentence says that « Publier sur RA » opens RA, where the bookmarklet, named as Intégrations names it (see
+- A sentence that says that « Ouvrir RA » opens RA's form, where the bookmarklet, named as Intégrations names it (see
   [Publier sur RA, in Intégrations](integrations.md#publier-sur-ra)), shows the event, then creates it and saves it in
-  the session, and to make sure to be logged in to the right RA account **before** clicking « Publier sur RA », since
+  the session, and to make sure to be logged in to the right RA account **before** clicking « Ouvrir RA », since
   logging in to RA loses the token, with "avant" in bold. Another says that when the bookmarklet doesn't work, the event
   can be created on RA by hand (linking to RA's form, `https://ra.co/pro/event/create`) from the session's page, then
-  its link pasted below.
-- "Lien de l'événement RA": the event's link, or its number, as a session's `raEvent` takes it (see
-  [Links](../../server/sessions.md#links)), with or without its `https://`. "enregistrer" saves it as the session's
-  event on RA, which then shows in place of the panel, and "annuler" closes the panel. Saving only changes the session's
-  event, and leaves its other fields as they are, even if they changed since the page loaded (see
-  [Changes, in Conventions](../../server/README.md#conventions)). An empty field, or one that isn't an event's link,
-  says so, and sends nothing.
+  picked in its "Événement RA" with "modifier" (see [The session form](#the-session-form)).
+- « Ouvrir RA », which gets the focus as the panel opens, since « Publier sur RA » is then gone. It gets a token for the
+  session from the server, then opens RA's form with it, for the bookmarklet that creates the event. Since browsers only
+  let pages open a tab right when they're clicked, it opens the tab first, then sends it to RA's form once the token is
+  there. Until then, the button is greyed out. When the token can't be had, e.g. when the session can no longer be
+  published, it closes the tab, and the panel says why, « La publication sur RA n'a pas pu être préparée : … ». When the
+  browser doesn't open the tab, it says « RA n'a pas pu s'ouvrir dans un nouvel onglet. », and when the team member
+  closed it in the meantime, nothing. It can't be used for the same reasons as « Publier sur RA », e.g. once the session
+  is marked "jouée" while the panel is open.
+- "annuler", which closes the panel, and gives the focus back to « Publier sur RA ».
 
-Once the session has its event on RA, its "Événement RA" only links to it: "modifier" still changes it.
+Outside production, a warning in red follows the buttons: « Attention : l'événement sera vraiment créé sur RA, à partir
+d'une session de TEST. », with the environment's stamp (see [Environment](../architecture.md#environment)).
+
+Once the session has its event on RA, its "Événement RA" only names it and links to it: "modifier" still changes it.
 
 ## The session form
 
@@ -277,9 +284,9 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   it (see [Links](../../server/sessions.md#links)), with or without its `https://`, finds that event, or nothing when it
   isn't offered. "Aucun événement RA" is found by what it shows, and the session's own event, when it isn't among those
   read (see below), by "Événement RA" and by its number, like the others. Once an event is picked, the form links to its
-  page on RA, showing its address, like the session's page. The session's own event, when it isn't among those read from
-  RA, e.g. another promoter's (see [Links](../../server/sessions.md#links)), is offered too, as
-  "Événement RA n° 6683745", so that the session keeps it unless another one is picked. The form doesn't wait for RA:
+  page on RA, showing its address. The session's own event, when it isn't among those read from RA, e.g. another
+  promoter's (see [Links](../../server/sessions.md#links)), is offered too, as "Événement RA n° 6683745", so that the
+  session keeps it unless another one is picked. The form doesn't wait for RA:
   until the events are read, or when they can't be, only the session's own event and "Aucun événement RA" can be picked,
   and the form says when they couldn't be.
 
@@ -445,8 +452,7 @@ its sets in the way is named without a link.
   and `DELETE /api/admin/sessions/:id`, for a session's page.
 - `GET /api/admin/sessions/:id/flyer?width=1280`, for its flyer, on its page and in its form, which links to
   `GET /api/admin/sessions/:id/flyer`, the flyer as it was sent (see [Flyers](../../server/sessions.md#flyers)).
-- `POST /api/admin/sessions/:id/ra-publication`, for « Publier sur RA », in the panel that creates its event on RA, and
-  `PATCH /api/admin/sessions/:id`, to save the event as the session's too.
+- `POST /api/admin/sessions/:id/ra-publication`, for « Ouvrir RA », in the panel that publishes its event on RA.
 - `POST /api/admin/sessions`, for "nouvelle session".
 - `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
   `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
@@ -462,5 +468,6 @@ its sets in the way is named without a link.
 - `GET /api/admin/applications`, in both forms, to pick the application they come from, each time the form opens, and
   on "nouvelle session", along with `GET /api/admin/artists`, to find the application of `?application`, and its
   artist.
-- `GET /api/ra-events`, in the session form, to pick the event on RA, each time it opens, from the year 2000 on, to
-  get every one (see [Time ranges](../../server/ra-events.md#time-ranges)).
+- `GET /api/ra-events`, from the year 2000 on, to get every event (see
+  [Time ranges](../../server/ra-events.md#time-ranges)), in the session form, to pick the event on RA, each time it
+  opens, and on a session's page, to name its event on RA, while it has one.

@@ -9,6 +9,16 @@ a team member sets by hand.
 
 These endpoints aren't tools of the [MCP server](mcp.md), since the token is a secret.
 
+## Which sessions can be published
+
+A session's event can only be published while the session has a start, since RA needs one, isn't cancelled or `"done"`
+(see [Status, in Sessions](sessions.md#status)), hasn't ended, i.e. its `end` hasn't passed, and has no event on RA, so
+that it isn't created twice. Otherwise,
+[`POST /api/admin/sessions/:id/ra-publication`](#post-apiadminsessionsidra-publication) gives no token for it, and
+[`GET /api/ra-publication`](#get-apira-publication) no longer gives its event: both fail with 409, with an error that
+says why. When the session has an event on RA, whatever else, the error says so, and, unlike the others, has
+`hasRaEvent` set to `true`.
+
 ## The token
 
 The session's page asks for a token for the session
@@ -78,7 +88,8 @@ Takes no body. Gives a new token for the session (see [The token](#the-token)), 
 | `ok` | `true` | |
 | `token` | string | The token |
 
-Fails with 404 when there's no such session.
+Fails with 404 when there's no such session, and 409 when its event can't be published (see
+[Which sessions can be published](#which-sessions-can-be-published)).
 
 ## `GET /api/ra-publication`
 
@@ -92,9 +103,9 @@ The session's event, for the token in `Authorization`.
 | `hasFlyer` | boolean | Whether the session has a flyer, which [`GET /api/ra-publication/flyer`](#get-apira-publicationflyer) gives |
 | `event` | object | The session's event (see [The event](#the-event)) |
 
-Fails with 403 without a valid token, 404 when the session no longer exists, and 409 when it has no start, since RA
-needs one, is cancelled, e.g. since the token was given, or already has an event on RA, e.g. one the bookmarklet created
-since, so that it isn't created twice.
+Fails with 403 without a valid token, 404 when the session no longer exists, and 409 when its event can't be published
+(see [Which sessions can be published](#which-sessions-can-be-published)), e.g. once it's cancelled, played or ended
+since the token was given, or has an event on RA that the bookmarklet created since.
 
 ## `GET /api/ra-publication/flyer`
 
@@ -111,11 +122,13 @@ Sets the session's `raEvent`, for the token in `Authorization`, once the bookmar
 only endpoint where the token, rather than a team member's logged-in session, changes something, and it only changes
 that: the session's `raEvent`, only while it has none. It counts as changing the session, by the team member the token
 is for, now (`updatedBy` and `updatedAt`), whatever the session's status or start, since the event is on RA all the
-same.
+same. Once it's saved, the server drops the RA events it keeps, so that the next request for them reads RA again (see
+[Reading the events from RA](ra-events.md#reading-the-events-from-ra)).
 
 | Request field | Type | |
 |---|---|---|
 | `raEvent` | string | The event, as a session's `raEvent` takes it (see [Links, in Sessions](sessions.md#links)), but never none |
 
 Responds `{"ok": true}`. Fails with 403 without a valid token, 400 when `raEvent` isn't an event on RA, 404 when the
-session no longer exists, and 409 when it already has an event on RA, even the same one.
+session no longer exists, and 409 when it already has an event on RA, even the same one, whose error has `hasRaEvent`
+set to `true`, as above.
