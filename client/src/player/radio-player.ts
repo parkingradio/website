@@ -48,7 +48,7 @@ export type PlayerState = {
   loading: boolean
   volume: Volume
   // Whether the radio's picture is on, which it only is while the radio plays, or is about to, and whether the radio is
-  // heard from it, in which case its stream doesn't play (see "Sound and picture" in docs/design/client/player.md).
+  // heard from it, in which case its stream doesn't play (see "Invariants" in docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
 }
@@ -213,7 +213,7 @@ export class RadioPlayer {
   /**
    * Shows the radio's picture through `source`, the YouTube player that every page shares, until the returned handle's
    * `detach` is called, e.g. when the site goes away, which turns it off. The source tells the player what happens to the
-   * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
+   * picture through the handle (see "Transitions" in docs/design/client/player.md).
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source

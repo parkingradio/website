@@ -14,7 +14,7 @@ export type OnAir = {
 export type SetVideo = { id: string; offsetMs: number }
 
 // The YouTube channel's live, as `GET /api/on-air` gives it: its video's id, its title on YouTube, and when it started.
-// It's on the radio rather than the rotation while it lasts, and only heard from the radio's picture (see "The live" in
+// It's on the radio rather than the rotation while it lasts, and only heard from the radio's picture (see "Invariants" in
 // docs/design/client/player.md).
 export type Live = { kind: 'live'; id: string; title: string; startedAt: string }
 
