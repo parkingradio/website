@@ -48,8 +48,8 @@ type ApplicationFormProps = {
   // For a new application: the artists and collectives it can be for, and the one picked at first, if any.
   owners?: { artists: Artist[]; collectives: Collective[]; initial: Owner | null }
   submitLabel: string
-  // Sends the application, with who it's for for a new one, and returns the error, if it failed. `receivedAt` is left out
-  // unless the day it was received was picked, or changed.
+  // Sends the application, as the server saves it, with who it's for for a new one, and returns the error, if it failed.
+  // `receivedAt` is left out unless the day it was received was picked, or changed.
   onSubmit: (fields: ApplicationChanges, owner: Owner) => Promise<string | null>
   onCancel?: () => void
 }
@@ -112,7 +112,8 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
     details,
   }
   const { value: receivedAt, error: receivedAtError } = checkReceivedDay(receivedDay, initialDay)
-  const errors: Partial<Record<Field, string>> = { ...checkApplication(fields).errors }
+  const checked = checkApplication(fields)
+  const errors: Partial<Record<Field, string>> = { ...checked.errors }
   if (owners && !owner) errors.owner = "Choisissez l'artiste ou le collectif."
   if (receivedAtError) errors.receivedAt = receivedAtError
   const empty = {
@@ -123,8 +124,8 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
     otherPerformanceType: !otherPerformanceType.trim(),
     details: !details.trim(),
   }
-  // There's an owner for a new application, since there are no errors by then.
-  const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit({ ...fields, receivedAt }, owner!))
+  // What's saved of the application, and an owner for a new one, since there are no errors by then.
+  const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit({ ...checked.application!, receivedAt }, owner!))
 
   const changeSlot = (id: number, changes: Partial<TimeSlot>) =>
     setTimeSlots((timeSlots) => timeSlots.map((slot) => (slot.id === id ? { ...slot, ...changes } : slot)))

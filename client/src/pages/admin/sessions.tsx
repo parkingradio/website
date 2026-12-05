@@ -9,6 +9,8 @@ import {
   EMPTY_SESSION_FORM,
   STATUSES,
   applicationLink,
+  checkSession,
+  checkSet,
   collectivesApplications,
   findApplication,
   listedSetFields,
@@ -19,10 +21,11 @@ import {
   setFormValues,
   setValuesFromApplication,
 } from '../../session-fields'
-import type { ListedSet, Session, SessionStatus, StudioSet } from '../../session-fields'
+import type { ListedSet, Session, SessionFields, SessionStatus, StudioSet } from '../../session-fields'
 import type { Artist } from '../../artist-profile'
 import { ApplicationWishes } from './application-wishes'
 import { Button } from './button'
+import { changedFields } from './checked-form'
 import {
   ANNOUNCED_LABELS,
   ANNOUNCED_PLURALS,
@@ -743,16 +746,19 @@ function LoadedSession({ loaded }: { loaded: Session }) {
           submitLabel="enregistrer"
           onCancel={close}
           onSubmit={async (fields, flyer) => {
-            // The fields first, so that a flyer is only saved with fields that are accepted.
-            const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: fields })
-            if (!result.ok) return failure("La session n'a pas pu être enregistrée", result, session.id)
-            setSession(result.session)
+            // What changed of the fields, if anything, first, so that a flyer is only saved with fields that are accepted.
+            const changes = sessionChanges(fields, session)
+            if (changes) {
+              const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: changes })
+              if (!result.ok) return failure("La session n'a pas pu être enregistrée", result, session.id)
+              setSession(result.session)
+            }
             if (flyer) {
               const saved =
                 flyer === 'remove'
                   ? await api.DELETE('/api/admin/sessions/{id}/flyer', { params })
                   : await api.PUT('/api/admin/sessions/{id}/flyer', { params, body: { flyer }, bodySerializer: formData })
-              // The form stays open, and sending it again sends both again.
+              // The form stays open, and sending it again sends the flyer again, and anything changed since.
               if (!saved.ok) return `La session a été enregistrée, mais pas le flyer : ${saved.error}`
               setSession(saved.session)
             }
@@ -1060,8 +1066,14 @@ function OpenSet({
       submitLabel={set ? 'enregistrer' : 'ajouter le set'}
       onCancel={onClose}
       onSubmit={async (fields) => {
+        const changes = set ? changedFields(fields, checkSet(setFormValues(set)).fields) : fields
+        // A set saved without changes.
+        if (!changes) {
+          onClose()
+          return null
+        }
         const result = set
-          ? await api.PATCH('/api/admin/sets/{id}', { params: { path: { id: set.id } }, body: fields })
+          ? await api.PATCH('/api/admin/sets/{id}', { params: { path: { id: set.id } }, body: changes })
           : await api.POST('/api/admin/sessions/{id}/sets', { params: { path: { id: session.id } }, body: fields })
         if (!result.ok) return failure(set ? "Le set n'a pas pu être enregistré" : "Le set n'a pas pu être ajouté", result, session.id)
         onChanged(result.session)
@@ -1085,6 +1097,15 @@ function OpenSet({
 function WithTakeover({ id, children }: { id: string; children: (takeover: Loaded<TakeoverCollective>) => ReactNode }) {
   const loaded = useApi('/api/admin/collectives/{id}', { params: { path: { id } } })
   return children(loaded.kind === 'loaded' ? { kind: 'loaded', value: loaded.value.collective } : loaded)
+}
+
+// What changed in `fields`, what the session form sends, from `session`, or null when nothing did (see `changedFields`).
+// Its « Quand », its start and its duration, counts as one field, sent whole when either changed, so that the session then
+// starts and ends as its form says, even when another team member moved its start since the form opened.
+function sessionChanges(fields: SessionFields, session: Session): Partial<SessionFields> | null {
+  const changes = changedFields(fields, checkSession(sessionFormValues(session)).fields)
+  if (changes && ('start' in changes || 'durationMinutes' in changes)) return { ...changes, start: fields.start, durationMinutes: fields.durationMinutes }
+  return changes
 }
 
 // What a new set of `session` starts with, filled in from the application whose id is `id`, once it's found, with its

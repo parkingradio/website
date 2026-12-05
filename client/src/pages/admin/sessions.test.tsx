@@ -1248,7 +1248,7 @@ describe("A session's page", () => {
     expect(assignee).toHaveValue('admin-2')
   })
 
-  it('changes the session in a form in its place, sending its start back as it was', async () => {
+  it('changes the session in a form in its place, sending only what changed', async () => {
     const changed = { ...SESSION, name: 'AUTRE', title: 'AUTRE', updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: changed } })
     renderAt('/admin/sessions/session-1')
@@ -1287,18 +1287,7 @@ describe("A session's page", () => {
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'AUTRE' })).toBeInTheDocument()
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({
-      start: '2026-11-14T21:00-05:00',
-      durationMinutes: 240,
-      type: 'takeover',
-      takeover: 'collective-1',
-      // Sent back as it is.
-      application: 'application-1',
-      name: 'AUTRE',
-      raEvent: '6683745',
-      description: '',
-      assignee: 'admin-2',
-    })
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE', assignee: 'admin-2' })
   })
 
   it.each(['planned', 'cancelled'] as const)("greys out its collective's rejected applications unless the takeover is cancelled: %s", async (status) => {
@@ -1364,7 +1353,8 @@ describe("A session's page", () => {
     expect(picker()).toHaveValue('Reçue le 10 septembre 2026')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ type: 'takeover', takeover: 'collective-2', application: 'application-5' })
+    // Still a takeover, whose type didn't change.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ takeover: 'collective-2', application: 'application-5' })
   })
 
   it.each([
@@ -1470,14 +1460,15 @@ describe("A session's page", () => {
     expect(screen.getByText(/^Facultatif\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PUT', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
-    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(2)
+    // Only the flyer changed the second time.
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1)
     const replaced = requestsTo('PUT', '/api/admin/sessions/session-1/flyer')[0].body as FormData
     expect(replaced.get('flyer')).toBeInstanceOf(File)
     expect((replaced.get('flyer') as File).name).toBe('flyer.png')
     expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(1)
   })
 
-  it('keeps the form open when only the flyer is refused, showing the session as it was saved, and sends both again', async () => {
+  it('keeps the form open when only the flyer is refused, showing the session as it was saved, and sends the flyer again', async () => {
     const changed = { ...SESSION, name: 'NUIT SPÉCIALE', title: 'NUIT SPÉCIALE' }
     mockFetch({
       ...PAGE,
@@ -1507,7 +1498,8 @@ describe("A session's page", () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
-    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1)
+    // Its fields, saved already, aren't sent again.
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
     expect(requestsTo('PUT', '/api/admin/sessions/session-1/flyer')).toHaveLength(1)
     expect(screen.getByRole('img', { name: 'Flyer de NUIT SPÉCIALE' })).toBeInTheDocument()
   })
@@ -1522,7 +1514,9 @@ describe("A session's page", () => {
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    fireEvent.change(await screen.findByLabelText('Flyer'), { target: { files: [new File(['flyer'], 'flyer.png', { type: 'image/png' })] } })
+    await screen.findByRole('group', { name: 'Début' })
+    fireEvent.change(dayInput('Début'), { target: { value: '2026-11-21' } })
+    fireEvent.change(screen.getByLabelText('Flyer'), { target: { files: [new File(['flyer'], 'flyer.png', { type: 'image/png' })] } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("La session n'a pas pu être enregistrée : Another session overlaps this one"))
@@ -1587,9 +1581,11 @@ describe("A session's page", () => {
     fireEvent.keyDown(picker, { key: 'Enter' })
     expect(picker).toHaveValue('Événement RA n° 1000000')
 
+    // Kept, so that nothing changed, and nothing is sent.
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ raEvent: '1000000' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
+    expect(value('Événement RA').querySelector('a')).toHaveAttribute('href', 'https://ra.co/events/1000000')
   })
 
   it("keeps the session's event on RA while RA's events can't be read, which it says, and only lets it be removed", async () => {
@@ -1623,7 +1619,8 @@ describe("A session's page", () => {
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ start: '2026-11-01T01:30-05:00', durationMinutes: 120 })
+    // Its « Quand » didn't change, so it isn't sent, and it stays at the second 1:30.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE' })
   })
 
   it('keeps a session that ends at the second 1:30 of the night clocks fall back where it ends while its end is unchanged', async () => {
@@ -1646,9 +1643,43 @@ describe("A session's page", () => {
     expect(lasts()).toHaveTextContent(/^Dure 1 h 30\.$/)
     fireEvent.change(dayInput('Début'), { target: { value: '2026-11-01' } })
     expect(lasts()).toHaveTextContent(/^Dure 2 h 30\.$/)
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ start: '2026-11-01T00:00-04:00', durationMinutes: 150 })
+    // Its start and its end are as they opened, so that only its name changed.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE' })
+  })
+
+  it.each([
+    ['as it is', SESSION],
+    // Which the API takes, though the form only shows minutes.
+    ['when it starts at a second other than 0', { ...SESSION, start: '2026-11-15T02:00:30.000Z', end: '2026-11-15T06:00:30.000Z' }],
+    ['without a date', { ...SESSION, start: null, end: null }],
+  ])('sends nothing, and only closes the form, when the session is saved without changes, %s', async (_, session) => {
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('group', { name: 'Quand' })
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
+    expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
+  })
+
+  it('sends its start and its duration together when only its end changes', async () => {
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('group', { name: 'Début' })
+    typeTime(timeField('Fin'), '02:00')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ start: '2026-11-14T21:00-05:00', durationMinutes: 300 })
   })
 
   it('goes through the years a date field gives as a year is typed, saying what is wrong', async () => {
@@ -1681,7 +1712,8 @@ describe("A session's page", () => {
     fireEvent.change(dayInput('Début'), { target: { value: '2026-11-21' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ start: '2026-11-21T21:00-05:00', durationMinutes: 240 })
+    // Its « Quand » counts as one field, sent whole, its duration included.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ start: '2026-11-21T21:00-05:00', durationMinutes: 240 })
   })
 
   it("moves an overnight session into one of the programmation's time slots, on its start's day, which shows as picked", async () => {
@@ -1844,6 +1876,9 @@ describe("A session's page", () => {
     // The set of Cyan saved from its form meanwhile.
     fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
     await screen.findByRole('heading', { name: 'Set de Cyan' })
+    const duration = within(screen.getByRole('group', { name: 'Durée' }))
+    fireEvent.change(duration.getByLabelText('heures'), { target: { value: '0' } })
+    fireEvent.change(duration.getByLabelText('minutes'), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(rows(setsTable()).map((row) => row.slice(0, 2))).toEqual([['1 h', 'Aurore, Brume'], ['45 min', 'Cyan'], ['1 h', '-']]))
 
@@ -1899,17 +1934,8 @@ describe("A session's page", () => {
     expect(lasts()).toHaveTextContent(/^Dure 3 h\.$/)
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-2')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-2')[0])).toEqual({
-      start: '2026-11-14T21:00-05:00',
-      durationMinutes: 180,
-      type: 'guest-mixes',
-      takeover: null,
-      application: null,
-      name: '',
-      raEvent: null,
-      description: '',
-      assignee: null,
-    })
+    // Its « Quand », whole, though its duration is the same.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-2')[0])).toEqual({ start: '2026-11-14T21:00-05:00', durationMinutes: 180 })
     expect(await screen.findByText('samedi 14 novembre 2026, de 21 h à 0 h le lendemain')).toBeInTheDocument()
   })
 
@@ -2473,7 +2499,8 @@ describe("A set's form", () => {
     expect(foldedGenres()).toBe('-')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toMatchObject({ performers: [{ id: 'artist-3' }], genres: [] })
+    // Its performers are as they were: only its genres changed.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ genres: [] })
   })
 
   it('shows the session as the server has it once a set is added, which can make it planifiée again', async () => {
@@ -2513,18 +2540,21 @@ describe("A set's form", () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({
-      performers: [{ id: 'artist-3' }],
-      durationMinutes: 330,
-      performanceTypes: ['live-performance'],
-      otherPerformanceType: 'Synthé',
-      genres: ['ambient'],
-      soundcloudTrack: null,
-      youtubeVideo: null,
-      youtubeVideoOffsetMs: -4500,
-      // Sent back as it is.
-      application: 'application-2',
-    })
+    // Only what changed.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ durationMinutes: 330, youtubeVideoOffsetMs: -4500 })
+  })
+
+  it('sends nothing, and only closes the form, when a set is saved without changes', async () => {
+    mockFetch(SET_PAGE)
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
+    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    fireEvent.change(screen.getByLabelText('Autre'), { target: { value: ' Synthé ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Cyan' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(0)
   })
 
   it('adds a set without a duration, or with one of more than a day, in a session without a date too', async () => {

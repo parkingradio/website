@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, formData } from '../../api/client'
 import { useApi } from '../../api/use-api'
+import { checkProfile } from '../../artist-profile'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import { ArtistForm } from './artist-form'
+import { changedFields } from './checked-form'
 import { OwnApplications } from './applications'
 import { OwnSets } from './sessions'
 import { KIND_LABELS, addedBy, artistEntry, byWhom, collectiveEntry, deletedWith, comparePlaces, entryPath, genreNames, place } from './describe'
@@ -143,16 +145,19 @@ function ArtistById({ id }: { id: string }) {
           onCancel={() => setEditing(false)}
           onSubmit={async (body, photo) => {
             const params = { path: { id } }
-            // The profile first, so that a photo is only saved with a profile that's accepted.
-            const result = await api.PATCH('/api/admin/artists/{id}', { params, body })
-            if (!result.ok) return `L'artiste n'a pas pu être enregistré : ${result.error}`
-            setChanged(result.artist)
+            // What changed of the profile first, so that a photo is only saved with a profile that's accepted.
+            const changes = changedFields(body, checkProfile(artist, { lenient: true }).profile)
+            if (changes) {
+              const result = await api.PATCH('/api/admin/artists/{id}', { params, body: changes })
+              if (!result.ok) return `L'artiste n'a pas pu être enregistré : ${result.error}`
+              setChanged(result.artist)
+            }
             if (photo) {
               const saved =
                 photo === 'remove'
                   ? await api.DELETE('/api/admin/artists/{id}/photo', { params })
                   : await api.PUT('/api/admin/artists/{id}/photo', { params, body: { photo }, bodySerializer: formData })
-              // The form stays open, and sending it again sends both again.
+              // The form stays open, and sending it again sends the photo again, and anything changed since.
               if (!saved.ok) return `Le profil a été enregistré, mais pas la photo : ${saved.error}`
               setChanged(saved.artist)
             }

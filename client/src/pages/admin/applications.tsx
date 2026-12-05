@@ -4,12 +4,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
-import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, isDecision, pickableDecisions, statusSession } from '../../application-fields'
+import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, checkApplication, isDecision, pickableDecisions, statusSession } from '../../application-fields'
 import type { Application, ApplicationDecision, ApplicationStatus } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import { ApplicationForm } from './application-form'
 import { ApplicationWishes } from './application-wishes'
+import { changedFields } from './checked-form'
 import {
   KIND_LABELS,
   LISTED_DATES,
@@ -589,9 +590,12 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
           submitLabel="enregistrer"
           onCancel={() => close('application')}
           onSubmit={async (fields) => {
-            const result = await api.PATCH('/api/admin/applications/{id}', { params, body: fields })
-            if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
-            setApplication(result.application)
+            const changes = changedFields(fields, checkApplication(application).application)
+            if (changes) {
+              const result = await api.PATCH('/api/admin/applications/{id}', { params, body: changes })
+              if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
+              setApplication(result.application)
+            }
             close('application')
             return null
           }}

@@ -210,6 +210,14 @@ that show update as their fields change. Sending a form with errors shows every 
 first field to fix. The server's check is the one that counts: if it refuses what the form accepted, the form shows the
 server's message.
 
+Saving a form that changes an item, rather than adding one, sends only the fields that were changed in it, and when none
+was, sends nothing and only closes the form: the server records who changed an item, and when, even when nothing changes
+(see [Changes, in Conventions](../../server/README.md#conventions)). So a form opened before another team member's change
+doesn't undo it either, unless it changes the same field. A field is changed when what the form would send of it differs
+from what it would send of the item as the page has it: spaces typed around a name, which the server trims, or a time
+slot added but left empty, which the form drops, aren't changes, and neither is a field changed then put back as it was.
+A session's « Quand » counts as one field.
+
 ## Endpoints
 
 - `GET /api/admin/me`, to know whether there's a session, and the team member's id, email and role; the pages use the

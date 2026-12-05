@@ -108,7 +108,8 @@ test('an artist is added, shown, has their photo removed, and is deleted', async
   await expect(page.getByRole('link', { name, exact: true })).toBeHidden()
 })
 
-// With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them fails without reaching the server.
+// With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them, with a city that's never saved,
+// fails without reaching the server.
 test("a button that can't be used for a moment, e.g. an artist's « enregistrer » while it's saved, keeps the focus, and sends nothing more", async ({
   page,
 }) => {
@@ -120,6 +121,8 @@ test("a button that can't be used for a moment, e.g. an artist's « enregistrer 
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill('Kwame Asante')
   await page.getByRole('link', { name: 'Kwame Asante', exact: true }).click()
   await page.getByRole('button', { name: 'modifier' }).click()
+  // A change, since saving without one sends nothing.
+  await page.getByLabel('Ville', { exact: true }).fill('Ailleurs')
   const save = page.getByRole('button', { name: 'enregistrer' })
   // With the keyboard, from the field before it, since WebKit, like Safari, doesn't focus a button that's clicked.
   const toSave = async () => {
@@ -274,6 +277,47 @@ test("an application's notes are saved, and shown as they were written, with who
   await page.reload()
   await expect(page.getByText('Corrigé.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Deleting the artist deletes their application.
+  expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
+})
+
+test('saving an application without changes sends nothing, and only closes its form', async ({ page }, testInfo) => {
+  // An application of the test's own, never changed, so that it has no « Modifiée par ».
+  const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
+  const name = `Artiste e2e ${unique}`
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
+  expect(artist.ok()).toBe(true)
+  const artistId: string = (await artist.json()).artist.id
+  const fields = {
+    artistId,
+    dates: ['2026-12-10', '2026-12-17'],
+    timeSlots: [{ start: '18:00', end: '22:00' }],
+    performanceTypes: ['dj', 'vinyl'],
+    otherPerformanceType: 'B2B',
+    details: 'Une question ?\nUne autre.',
+  }
+  const created = await page.request.post('/api/admin/applications', { data: fields })
+  expect(created.ok()).toBe(true)
+  const patched: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') patched.push(request.url())
+  })
+
+  await page.goto(`/admin/candidatures/${(await created.json()).application.id}`)
+  await expect(page.getByRole('heading', { name: `Candidature de ${name}`, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'modifier', exact: true }).click()
+  // A time slot left empty, which is dropped, isn't a change either.
+  await page.getByRole('button', { name: 'ajouter une plage horaire' }).click()
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByRole('button', { name: 'modifier', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'enregistrer' })).toBeHidden()
+  await page.reload()
+  await expect(page.getByText(/^Créée par/)).toBeVisible()
+  await expect(page.getByText(/^Modifiée par/)).toBeHidden()
+  expect(patched).toEqual([])
 
   // Deleting the artist deletes their application.
   expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
