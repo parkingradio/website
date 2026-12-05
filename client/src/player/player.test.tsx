@@ -1612,11 +1612,23 @@ describe('during a live', () => {
       expect(player().muted).toBe(true)
     })
 
+    const speaker = () => fireEvent.click(within(bar()).getByRole('button', { name: 'remettre le son' }))
+    // Has the browser unable to remember anything, e.g. in a private window.
+    const storageUnavailable = () => {
+      for (const method of ['getItem', 'setItem'] as const) {
+        vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+          throw new Error('denied')
+        })
+      }
+    }
+
     it.each([
-      ['speaker', () => fireEvent.click(within(bar()).getByRole('button', { name: 'remettre le son' })), 0.4],
-      ['slider', () => fireEvent.change(slider(), { target: { value: '0.7' } }), 0.7],
-    ])('turns the sound on from the bar’s %s, which the browser remembers', async (_, turnOn, level) => {
-      saveVolume({ level: 0.4, muted: false })
+      ['speaker', () => saveVolume({ level: 0.4, muted: false }), speaker, 0.4],
+      ['slider', () => saveVolume({ level: 0.4, muted: false }), () => fireEvent.change(slider(), { target: { value: '0.7' } }), 0.7],
+      ['speaker, with a volume muted before the visit', () => saveVolume({ level: 0.4, muted: true }), speaker, 0.4],
+      ['speaker, when the browser can’t remember it', storageUnavailable, speaker, 1],
+    ])('turns the sound on from the bar’s %s, which the browser remembers', async (_, store, turnOn, level) => {
+      store()
       await startsMuted()
       player().plays()
       turnOn()
@@ -1631,7 +1643,7 @@ describe('during a live', () => {
 
     it.each([
       ['', () => saveVolume({ level: 0.4, muted: false }), 0.4],
-      [', when the browser can’t remember it', () => vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') }), 1],
+      [', when the browser can’t remember it', storageUnavailable, 1],
     ])('has the radio back at its volume once it’s paused, and plays it again with its sound%s', async (_, store, level) => {
       store()
       await startsMuted()
@@ -1648,9 +1660,12 @@ describe('during a live', () => {
       expect(player().volume).toBe(level * 100)
     })
 
-    it('stays muted as it cuts to another live, and stops once the live ends, rather than going on with the set, muted', async () => {
+    it.each([
+      ['', { level: 0.4, muted: false }, '0.4'],
+      [', with a volume muted before the visit', { level: 0.4, muted: true }, '0'],
+    ])('stays muted as it cuts to another live, and stops once the live ends, rather than going on with the set, muted%s', async (_, volume, slid) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      saveVolume({ level: 0.4, muted: false })
+      saveVolume(volume)
       await startsMuted(FILMED)
       player().plays()
 
@@ -1664,10 +1679,24 @@ describe('during a live', () => {
       await later(30 * 1000)
       await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion'))
       expect(playButton()).toHaveAccessibleName('écouter la radio')
-      expect(slider()).toHaveValue('0.4')
+      expect(slider()).toHaveValue(slid)
+      expect(loadVolume()).toEqual(volume)
       expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
       expect(loads()).toEqual(['load liveVideo01', 'load liveVideo02'])
       expect(play).not.toHaveBeenCalled()
+    })
+
+    it('goes on with the set’s stream once the live ends, without a click, when its sound was turned on', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await startsMuted()
+      player().plays()
+      speaker()
+      answer(null)
+      await later(30 * 1000)
+      await waitFor(() => expect(streamPlays()).toBe(true))
+      expect(audio()!.muted).toBe(false)
+      expect(playButton()).toHaveAccessibleName('pause')
+      expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion')
     })
 
     it('stops the radio when the browser doesn’t let the live play even muted, with the live’s cover back in the box', async () => {

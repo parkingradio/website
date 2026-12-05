@@ -88,13 +88,11 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   }, [wanted, current, picture])
 
   // The live starts muted as the home page loads, once it can start docked, for visitors who didn't ask for less motion,
-  // unless they've left the page they loaded since (see "The live" in docs/design/client/player.md).
+  // unless they've navigated since (see "The live" in docs/design/client/player.md).
   useEffect(() => {
     if (key !== loadedKey) forgoMutedStart()
-  }, [key, loadedKey, forgoMutedStart])
-  useEffect(() => {
-    if (box && onScreen && view.readyVideo && !reducedMotion()) startMuted()
-  }, [box, onScreen, view.readyVideo, startMuted])
+    else if (box && onScreen && view.readyVideo && !reducedMotion()) startMuted()
+  }, [key, loadedKey, box, onScreen, view.readyVideo, startMuted, forgoMutedStart])
 
   // Laid over the box before the page is drawn.
   useLayoutEffect(() => {

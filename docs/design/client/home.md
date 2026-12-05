@@ -65,7 +65,7 @@ The picture turns off:
   it can't be seen. The radio goes on from SoundCloud, and coming back shows the cover. A live goes on instead (see
   [The live, in Player](player.md#the-live));
 - when YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play, or only without
-  its sound while it isn't muted, or it hasn't played within 10 seconds of being asked to. The radio goes on from
+  its sound while the radio isn't muted, or it hasn't played within 10 seconds of being asked to. The radio goes on from
   SoundCloud, or stops during a live.
 
 Paused or stopped, the radio plays again from SoundCloud, with the cover in the box, except a live, which plays again

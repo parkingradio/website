@@ -379,9 +379,11 @@ export class YouTubePicture implements PictureSource {
         // Once it has waited for the network, which put it behind.
         return this.correct(false)
       }
-      // YouTube played it without its sound, since the browser didn't let it play with it. Not when it was asked to play
-      // muted, nor once the sound was turned off meanwhile: YouTube can still say it's muted for a moment after the sound
-      // was turned on, which the volume is applied again for.
+      // YouTube played it without its sound, since the browser didn't let it play with it:
+      // - only when it was asked to play with its sound, since YouTube can still say it's muted for a moment after the
+      //   sound was turned on while it started muted, which the volume is applied again for;
+      // - only while the sound is still on, since the visitor may have muted it while it started.
+      // Sound that's turned off then on again while it starts with its sound can still be taken for a refusal.
       if (this.askedSound && !isSilent(this.volume) && player.isMuted()) return this.fail()
       this.setMode('playing')
       this.applyVolume()

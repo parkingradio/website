@@ -180,7 +180,6 @@ export class RadioPlayer {
     this.audio.pause()
     // The picture is only on while the radio plays, or is about to.
     this.stopPicture()
-    this.endMutedStart()
   }
 
   setLevel = (level: number) => this.changeVolume({ level, muted: false })
@@ -334,19 +333,19 @@ export class RadioPlayer {
   }
 
   // The visitor sets the volume, which the browser remembers, and which turns on the sound of a live that started muted.
-  // The radio's audio element is loaded then, as for a click on the picture's cover (see `showPicture`), so that its
-  // stream can be played later without a click, which iPhones require.
+  // The radio's audio element, which has no stream during a live, is loaded then, as for a click on the picture's cover
+  // (see `showPicture`), so that its stream can be played later without a click, which iPhones require.
   private changeVolume(volume: Volume) {
     if (this.unmutedVolume) {
       this.unmutedVolume = null
-      if (!this.stopStream) this.audio.load()
+      this.audio.load()
     }
     this.setVolume(volume)
     saveVolume(volume)
   }
 
-  // The live that started muted is paused or stopped before its sound was turned on: the radio is back at the volume
-  // it had before.
+  // The live that started muted is stopped, which pausing it does, before its sound was turned on: the radio is back at
+  // the volume it had before.
   private endMutedStart() {
     const volume = this.unmutedVolume
     if (!volume) return
@@ -384,7 +383,7 @@ export class RadioPlayer {
     this.answeredAt = now
     const { radio, playing, loading } = this.state
     const live = answer.ok ? answer.live : radio.kind === 'live' ? radio.live : null
-    if (this.mutedStartLive === undefined) this.mutedStartLive = live
+    if (answer.ok && this.mutedStartLive === undefined) this.mutedStartLive = live
     if (live) return this.followLive(live)
     const known = radio.kind === 'on-air' && untilEnd(radio.onAir, now) > 0 ? radio.onAir : null
     const onAir = answer.ok ? answer.onAir : known

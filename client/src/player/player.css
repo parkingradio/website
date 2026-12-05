@@ -263,9 +263,11 @@
     display: none;
   }
 
+  /* Its icon lines up with the bar's padding, as the play button's edge does, with its tap area beyond it. */
   .volume-button {
     width: 40px;
     height: 40px;
+    margin-right: -11px;
   }
 
   .player-meta {

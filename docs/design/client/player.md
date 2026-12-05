@@ -57,10 +57,10 @@ e.g. while YouTube's player loads, or if YouTube can't be loaded, play can't be 
   pressing play, or the cover (see [The radio's picture](home.md#the-radios-picture)), starts it.
 - When the home page is loaded during a live, that live starts on its own, muted, once it can start docked in the page's
   box (see [The floating picture](home.md#the-floating-picture)), unless the visitor asked for less motion, or has played
-  the radio or left the page before then. A live that starts later, or that was paused, stays stopped until it's played.
-  Muted, it plays as the live otherwise does, until the sound is turned on from the bar (see [The bar](#the-bar)), but
-  the radio stops once it ends. When the browser doesn't let it play even muted, the radio stays stopped, with the live's
-  cover in the box.
+  the radio or navigated before then. Only the live on air as the page loads starts so. Muted, it plays as the live
+  otherwise does, except that the radio stops once it ends, unless its sound was turned on from the bar (see
+  [The bar](#the-bar)). When the browser doesn't let it play even muted, the radio stays stopped, with the live's cover
+  in the box.
 - When a live starts while the radio is heard from the picture, the picture cuts to the live, with its sound, as it does
   to another set, and so it does when another live becomes the live, e.g. one that started later.
 - When a live starts while the radio is paused or stopped, it stays so, and the paused set's stream is dropped, so that
@@ -72,7 +72,8 @@ e.g. while YouTube's player loads, or if YouTube can't be loaded, play can't be 
   rather than turning the picture off as it does for a set's video, and a live that starts then is started all the same,
   as above. When the browser pauses it, or doesn't play it, the radio stops, as with any other pause.
 - When the live ends while it plays, the radio goes on with the set on air, as when another set goes on air: from its
-  video, with its sound, or from SoundCloud while the video has nothing to show. It stops when the rotation is off air.
+  video, with its sound, or from SoundCloud while the video has nothing to show, unless it started muted and still is
+  (see above). It stops when the rotation is off air.
 
 ### Asking what's on air
 
@@ -111,7 +112,8 @@ visitors who asked for less motion.
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
 remembers the volume for the next visit. A live that starts muted as the home page loads shows muted, without changing
-the volume the browser remembers: the speaker turns the sound on at it, and so does pausing or stopping the radio.
+the volume the browser remembers: turning the sound on from the bar keeps the volume it's set to, and pausing or stopping
+the radio goes back to the one the browser remembers.
 
 On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
 "● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
