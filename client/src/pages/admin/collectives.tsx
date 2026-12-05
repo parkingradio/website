@@ -43,7 +43,8 @@ function CollectiveById({ id }: { id: string }) {
   // The collective as the last change left it, which replaces the one loaded.
   const [changed, setChanged] = useState<Collective | null>(null)
   const [editing, setEditing] = useState(false)
-  // What the form would have sent of the collective as it was when it opened, which it compares with (see `savedFields`).
+  // What the form would have sent of the collective as it was when it opened, which it compares with (see `savedFields`),
+  // even one without artists.
   const [unchanged, setUnchanged] = useState<Partial<CollectiveProfile>>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
@@ -73,7 +74,7 @@ function CollectiveById({ id }: { id: string }) {
               if (!result.ok) return `Le collectif n'a pas pu être enregistré : ${result.error}`
               setChanged(result.collective)
               // Its artists added by name, as saved, are by their id.
-              setUnchanged(savedFields(unchanged, changes, checkCollectiveProfile(result.collective).profile))
+              setUnchanged(savedFields(unchanged, changes, checkCollectiveProfile(result.collective, { allowNone: true }).profile))
               setMembersVersion((version) => version + 1)
             }
             if (photo) {
@@ -126,7 +127,7 @@ function CollectiveById({ id }: { id: string }) {
         <button
           type="button"
           onClick={() => {
-            setUnchanged(checkCollectiveProfile(collective).profile)
+            setUnchanged(checkCollectiveProfile(collective, { allowNone: true }).profile)
             setEditing(true)
           }}
         >

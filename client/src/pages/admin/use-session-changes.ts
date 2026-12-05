@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../../api/client'
 import type { Session, SessionStatus } from '../../session-fields'
-import { RA_EVENT_KEPT, SET_STATUS_LABELS, raEventKept, sessionName, setTitle } from './describe'
+import { RA_EVENT_KEPT, SESSION_STATUS_LABELS, SET_STATUS_LABELS, raEventKept, sessionName, setTitle } from './describe'
 import type { Announced } from './describe'
 import { failure } from './session-errors'
 
@@ -11,8 +11,8 @@ import { failure } from './session-errors'
 export const confirmAnnouncing = (session: Session, announced: Announced) =>
   announced === 'true' || !session.announced || !session.raEvent || window.confirm(`${RA_EVENT_KEPT}\nRetirer l'annonce de la session ?`)
 
-// Whether to go ahead with giving `session` `status`, which asks first when that changes its sets, or leaves its event on
-// RA as it is.
+// Whether to go ahead with giving `session` `status`, which asks first when that changes its sets or leaves them
+// cancelled, or leaves its event on RA as it is.
 export function confirmStatus(session: Session, status: SessionStatus): boolean {
   // Cancelling it cancels its sets that aren't cancelled, played ones included, so they're named, saying which were
   // played, and leaves its event on RA as it is. A session that's already cancelled has nothing to say.
@@ -22,6 +22,13 @@ export function confirmStatus(session: Session, status: SessionStatus): boolean 
     const names = uncancelled.map((set) => `• ${setTitle(set)}${set.status === 'done' ? ` (${SET_STATUS_LABELS.done})` : ''}`).join('\n')
     const said = (uncancelled.length > 0 ? `${cancelled}\u00a0:\n${names}\n` : '') + raEventKept(session)
     return !said || window.confirm(`${said}Annuler la session ?`)
+  }
+  // Un-cancelling it leaves its sets cancelled, which are all of them, since a cancelled session only has cancelled sets:
+  // each one is un-cancelled on its own, so they're named.
+  if (session.status === 'cancelled' && status !== 'cancelled' && session.sets.length > 0) {
+    const stay = session.sets.length === 1 ? 'Ce set restera annulé' : 'Ces sets resteront annulés'
+    const names = session.sets.map((set) => `• ${setTitle(set)}`).join('\n')
+    return window.confirm(`${stay}\u00a0:\n${names}\nMarquer la session comme ${SESSION_STATUS_LABELS[status]} ?`)
   }
   // Marking it done marks its planned sets done, which could be a set that didn't happen, so they're named.
   const planned = session.sets.filter((set) => set.status === 'planned')

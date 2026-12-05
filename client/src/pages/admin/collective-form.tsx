@@ -69,7 +69,8 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
     setProfile((profile) => ({ ...profile, members: withSavedIds(profile.members, initial.members) }))
   }
 
-  const checked = checkCollectiveProfile(profile)
+  // A collective that has no artists, once they were deleted, can be saved without any, which leaves it as it is.
+  const checked = checkCollectiveProfile(profile, { allowNone: initial?.members.length === 0 })
   const errors: Partial<Record<Field, string>> = { ...checked.errors }
   // Only the names added are sent. One that's left typed would be lost, so it has to be added (or cleared) first, unless
   // it's a member's already, which can't be added again.

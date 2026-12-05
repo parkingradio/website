@@ -46,6 +46,10 @@ describe('checkCollectiveProfile, as the server answers', () => {
     expect(error({ members: [{ id: 3 }] })).toBe('No such artist')
   })
 
+  it('takes no members for a collective that already has none', () => {
+    expect(checkCollectiveProfile({ ...valid(), members: [] }, { allowNone: true }).profile?.members).toEqual([])
+  })
+
   it('needs a name', () => {
     expect(error({ name: ' ' })).toBe('Indiquez le nom du collectif.')
   })

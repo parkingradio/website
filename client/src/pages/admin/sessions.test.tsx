@@ -926,7 +926,7 @@ describe("A session's page", () => {
     await waitFor(() => expect(rows(setsTable()).map((row) => row[1])).toEqual(['Cyan', 'Aurore, Brume', '-']))
   })
 
-  it("brings its sets' dropdowns back once it's un-cancelled, and says nothing of sets it doesn't have", async () => {
+  it("asks first when un-cancelling it, naming its sets, which stay cancelled, then brings back their dropdowns, and says nothing of sets it doesn't have", async () => {
     const sets = SESSION.sets.map((set) => ({ ...set, status: 'cancelled' as const }))
     const cancelled: Session = { ...SESSION, status: 'cancelled', sets }
     // Its sets stay cancelled.
@@ -934,7 +934,12 @@ describe("A session's page", () => {
     const page = renderAt('/admin/sessions/session-1')
 
     expect(await screen.findByText(/on ne peut pas rétablir ses sets/)).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'planifiée' }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const planned = within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'planifiée' })
+    fireEvent.click(planned)
+    expect(confirm).toHaveBeenLastCalledWith('Ces sets resteront annulés\u00a0:\n• Set de Aurore et Brume\n• Set de Cyan\n• Set\nMarquer la session comme planifiée ?')
+    expect(requestsTo('PUT', '/api/admin/sessions/session-1/status')).toHaveLength(0)
+    fireEvent.click(planned)
     await waitFor(() => expect(within(setsTable()).getAllByRole('combobox')).toHaveLength(3))
     expect(screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })).toHaveValue('cancelled')
     expect(screen.queryByText(/on ne peut pas rétablir ses sets/)).not.toBeInTheDocument()
@@ -1106,8 +1111,8 @@ describe("A session's page", () => {
 
   it("says why the status couldn't be changed, linking to the session it would overlap", async () => {
     const other = SESSIONS[2]
-    // Un-cancelling it, since a cancelled session doesn't count.
-    const cancelled = { ...SESSION, status: 'cancelled' as const, sets: SESSION.sets.map((set) => ({ ...set, status: 'cancelled' as const })) }
+    // Un-cancelling it, since a cancelled session doesn't count, without sets, which would ask first.
+    const cancelled = { ...SESSION, status: 'cancelled' as const, sets: [] }
     mockFetch({
       ...PAGE,
       '/api/admin/sessions/session-1': { ok: true, session: cancelled },
