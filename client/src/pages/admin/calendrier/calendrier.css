@@ -1,7 +1,8 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color, the same in the
    legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light blue, the
    team member's own with a « ★ », unavailabilities light violet with a dashed violet border, available time green,
-   and conflicts a red frame, inside the border, so that it stays seen. */
+   and conflicts a red frame, inside the border, so that it stays seen. In the legend and the month, sessions outside
+   protected time are striped in the sessions' blue too. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -25,6 +26,12 @@
 /* Within the border, so that the day's cell, which cuts what overflows, doesn't cut it on phones. */
 .calendar-conflict {
   box-shadow: inset 0 0 0 2px #c62828;
+}
+
+/* Stripes over the sessions' light blue, which keep the text at 4.5:1 or more,
+   with a conflict's frame or a « ★ » too. */
+.calendar-unprotected {
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(29 79 163 / 40%) 5px 7px);
 }
 
 /* The page's headings other than the sections', without their lines and margins. */
@@ -318,6 +325,10 @@
 
 .calendar-swatch.calendar-conflict {
   background: #fff;
+}
+
+.calendar-swatch.calendar-unprotected {
+  background-color: #e4eefb;
 }
 
 /* The month: seven columns as wide as each other, whatever their days have. */
@@ -687,7 +698,7 @@
   /* The strokes that tell marks apart have a contrast of at least 3:1, which the pale fills don't: sessions have a blue
      border, done ones are filled grey, cancelled ones are hollow, and available time is a circle with a border. */
   .calendar-mark-session,
-  .calendar-legend .calendar-session {
+  .calendar-legend :is(.calendar-session, .calendar-unprotected) {
     border: 1px solid #1d4fa3;
   }
 
@@ -718,6 +729,18 @@
 
   .calendar-mark-session.calendar-mark-mine.calendar-mark-cancelled {
     color: #8a6d00;
+  }
+
+  /* Sessions outside protected time are striped in the sessions' blue, after the rules above, which would hide the
+     stripes; the « ★ »'s lighter, but at 3:1 at least against the page, and kept off it by a white halo. */
+  .calendar-mark.calendar-mark-unprotected,
+  .calendar-legend .calendar-unprotected {
+    background-image: repeating-linear-gradient(135deg, var(--stripes, #1d4fa3) 0 1.5px, transparent 1.5px 4px);
+  }
+
+  .calendar-mark-mine.calendar-mark-unprotected {
+    --stripes: rgb(29 79 163 / 65%);
+    text-shadow: 0 0 1px #fff, 0 0 1px #fff, 0 0 1px #fff;
   }
 
   .calendar-mark-available,

@@ -134,8 +134,9 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
 }
 
 // What's on a day, as marks, which narrow screens show in place of its words: a mark for each thing, in order, a « ★ » for
-// the team member's own sessions, hollow once cancelled, framed when the thing is in a conflict that needs settling,
-// then a circle when it has available time. Screen readers leave them out, since the words describe the day.
+// the team member's own sessions, hollow once cancelled, striped for a session outside protected time, framed when the
+// thing is in a conflict that needs settling, then a circle when it has available time. Screen readers leave them out,
+// since the words describe the day.
 function DayMarks({ entries }: { entries: CalendarDay }) {
   const you = useLoggedInUser()?.id
   const things = entries.filter((entry): entry is DayThing => !isAvailable(entry))
@@ -147,6 +148,7 @@ function DayMarks({ entries }: { entries: CalendarDay }) {
           `calendar-mark calendar-mark-${thing.kind}`,
           thing.kind === 'session' && `calendar-mark-${thing.status}`,
           mine && 'calendar-mark-mine',
+          thing.kind === 'session' && thing.unprotected && 'calendar-mark-unprotected',
           conflicts.length > 0 && 'calendar-mark-conflict',
         ]
         return (
@@ -178,14 +180,17 @@ function DayCell({ id, entries }: { id: string; entries: CalendarDay }) {
   )
 }
 
-// A thing, in a day of the month: its part of the day, and what it is, after its kind for screen readers, and "conflit"
-// when one of its conflicts that need settling is on that day. Other team members' sessions don't say whose they are.
+// A thing, in a day of the month: its part of the day, and what it is, after its kind for screen readers, striped for a
+// session outside protected time, which screen readers are told, and "conflit" when one of its conflicts that need
+// settling is on that day. Other team members' sessions don't say whose they are.
 function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThing: DayThing }) {
   const mine = isMine(thing, useLoggedInUser()?.id)
+  const unprotected = thing.kind === 'session' && thing.unprotected
   const classes = [
     `calendar-${thing.kind}`,
     mine && 'calendar-mine',
     thing.kind === 'session' && `admin-status-${thing.status}`,
+    unprotected && 'calendar-unprotected',
     conflicts.length > 0 && 'calendar-conflict',
     toDayEnd && 'calendar-to-day-end',
   ]
@@ -211,6 +216,7 @@ function MonthThing({ dayThing: { thing, part, conflicts, toDayEnd } }: { dayThi
         {thing.kind === 'session' ? <SessionTitle id={thing.id} title={thing.title} status={thing.status} inMonth /> : <UnavailabilityTitle title={thing.title} calendar={thing.calendar} />}
       </span>
       {detail && <span className="calendar-detail">{detail}</span>}
+      {unprotected && <span className="visually-hidden">, hors plage protégée</span>}
       {conflicts.length > 0 && <span className="calendar-conflict-tag">conflit</span>}
     </li>
   )
