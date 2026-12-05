@@ -2,7 +2,7 @@ import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
 import { addDays, daysBetween, formatQuebecTime, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
-import { endsByItsTime, formatDayInYear, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
+import { endsByItsTime, formatDayInYear, formatMonth, formatMonthName, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
 
 // What the Calendrier page shows of the calendar, worked out from what the server gives (see
 // docs/design/client/admin/calendrier.md), without React. Days are "YYYY-MM-DD" in Québec, and months "YYYY-MM", which
@@ -307,6 +307,9 @@ export type ListedThing = { day: string; thing: Thing; conflicts: ListedConflict
 // A month of the list, with its things, in order.
 export type ListedMonth = { month: string; things: ListedThing[] }
 
+// Months of the list in a row where nothing is listed, from `first` to `last`, which may be the same.
+export type NothingListed = { first: string; last: string }
+
 // What the list shows of `calendar`, read for the days from `from` to `to`, and of `conflicts`, if they're read: every
 // month they take some of, and each thing, once, on the first of these days it takes some of, by start, then end (see
 // "The list" in docs/design/client/admin/calendrier.md).
@@ -322,4 +325,26 @@ export function listedMonths(calendar: Calendar, conflicts: Conflicts | null, fr
       .things.push({ day, thing, conflicts: toSettle.map((each) => ({ ...each, elsewhere: !takesSomeOf(each.conflict, day) })) })
   }
   return months
+}
+
+// The list's `months`, with those in a row where nothing is listed together, a single one too (see "The list" in
+// docs/design/client/admin/calendrier.md).
+export function withNothingTogether(months: ListedMonth[]): (ListedMonth | NothingListed)[] {
+  const parts: (ListedMonth | NothingListed)[] = []
+  for (const month of months) {
+    const before = parts.at(-1)
+    if (month.things.length > 0) parts.push(month)
+    else if (before !== undefined && 'last' in before) before.last = month.month
+    else parts.push({ first: month.month, last: month.month })
+  }
+  return parts
+}
+
+// The line that stands for months in a row where nothing is listed, e.g. "Rien en janvier 2027.", "Rien d'avril à
+// novembre 2027." or "Rien de décembre 2026 à février 2027." (see "The list" in docs/design/client/admin/calendrier.md).
+export function nothingIn({ first, last }: NothingListed): string {
+  if (first === last) return `Rien en ${formatMonth(first)}.`
+  const start = first.slice(0, 4) === last.slice(0, 4) ? formatMonthName(first) : formatMonth(first)
+  // "d'" before avril, août and octobre.
+  return `Rien ${/^[aeiou]/.test(start) ? "d'" : 'de '}${start} à ${formatMonth(last)}.`
 }

@@ -615,6 +615,11 @@
   margin-top: 0.5rem;
 }
 
+/* The line of months in a row where nothing is listed, apart from the month before it, as a month's heading is. */
+.calendar-list .calendar-nothing {
+  margin-top: 2rem;
+}
+
 /* A row of the list, in columns as wide as what they have at most, in the page's monospace font: its day, without its
    year, its kind, as wide as "indisponible" with its padding and border (see .calendar-kind), so that the kinds start at
    the same place, and its times in brief, of 17 characters at most but for things of four weeks or more, which wrap,
