@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useCheckedForm } from './checked-form'
@@ -19,6 +19,7 @@ export function AcceptInvite() {
   const [loggedInAs, setLoggedInAs] = useState<string>()
   // Whether the server refused the invite, which can't be used anymore.
   const [refused, setRefused] = useState(false)
+  const unusable = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -31,6 +32,11 @@ export function AcceptInvite() {
     }
   }, [])
 
+  // The message takes the place of the form that was sent, and of the focus it had.
+  useEffect(() => {
+    if (refused) unusable.current?.focus()
+  }, [refused])
+
   // The password is checked as the server does (see POST /api/auth/accept-invite), and the second field has to match it.
   const empty = { password: password === '', confirmPassword: confirmPassword === '' }
   const errors: Partial<Record<'password' | 'confirmPassword', string>> = {}
@@ -41,7 +47,7 @@ export function AcceptInvite() {
   const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, async () => {
     const result = await api.POST('/api/auth/accept-invite', { body: { token, password } })
     if (result.ok) navigate('/admin', { state: { message: 'Mot de passe enregistré, vous pouvez maintenant vous connecter.' } })
-    // The form goes away then too, so that it stays busy, as on success.
+    // The form goes away, as on success, so nothing is returned.
     else if (result.error === INVALID_INVITE) setRefused(true)
     else return result.error
     return null
@@ -52,7 +58,7 @@ export function AcceptInvite() {
       <h1>Choisir un mot de passe</h1>
       {token === '' || refused ? (
         <>
-          <p className="admin-error" role="alert">
+          <p ref={unusable} className="admin-error" role="alert" tabIndex={-1}>
             Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin.
           </p>
           <p>

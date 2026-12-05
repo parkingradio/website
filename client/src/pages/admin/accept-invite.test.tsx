@@ -153,6 +153,7 @@ describe('AcceptInvite', () => {
 
     await waitFor(() => expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument())
     expectUnusableLink()
+    expect(screen.getByRole('alert')).toHaveFocus()
     expect(screen.queryByText(/Ce navigateur est connecté/)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Choisir un mot de passe' })).toBeInTheDocument()
   })
