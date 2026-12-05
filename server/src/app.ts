@@ -28,7 +28,7 @@ import type { Queryable } from './db/connection.js'
 import { calendarRoutes } from './events/calendar.js'
 import { eventsRoutes } from './events/routes.js'
 import type { EventsStore } from './events/store.js'
-import { raEventsRoutes } from './ra-events/routes.js'
+import { raEventsRoutes, readRaEvents } from './ra-events/routes.js'
 import { raPublicationRoutes } from './ra-publication/routes.js'
 import { featuresRoutes } from './features/routes.js'
 import type { FeaturesStore } from './features/store.js'
@@ -111,7 +111,9 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(configRoutes, { store: deps.features, environment: deps.environment })
   await app.register(authRoutes, { db: deps.db, verifyTurnstile: deps.verifyTurnstile })
   await app.register(teamRoutes, { store: deps.team, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
-  await app.register(raEventsRoutes)
+  // Shared with the publication's routes, which drop them once the bookmarklet saved an event it created on RA.
+  const raEvents = readRaEvents(app.log)
+  await app.register(raEventsRoutes, { events: raEvents })
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
@@ -126,7 +128,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
     sendEmail: deps.sendEmail,
   })
   await app.register(sessionsRoutes, { store: deps.sessions, photos: deps.photos, resolveTrack: (link) => deps.soundcloud.resolveTrack(link) })
-  await app.register(raPublicationRoutes, { store: deps.sessions, team: deps.team, photos: deps.photos, environment: deps.environment })
+  await app.register(raPublicationRoutes, { store: deps.sessions, team: deps.team, photos: deps.photos, environment: deps.environment, raEvents })
   await app.register(eventsRoutes, { store: deps.events, photos: deps.photos })
   await app.register(calendarRoutes, { store: deps.events, siteOrigin: deps.siteOrigin })
   await app.register(calendarFeedsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads })

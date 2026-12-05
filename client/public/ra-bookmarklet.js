@@ -86,9 +86,7 @@
   // A message, e.g. an error's, as the reason that follows a colon, before a period of its own.
   const reason = (message) => message.replace(/\.$/, '')
   const SOMETHING_WRONG = 'Quelque chose n’a pas fonctionné'
-  const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » sur la page de la session'
-  // What the site says when the session already has an event on RA.
-  const HAS_RA_EVENT = 'This session already has an event on RA'
+  const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » et « Ouvrir RA » sur la page de la session'
   // Outside production, that the event is created on RA all the same, naming the environment as the site's pages do.
   const warning = (environment) => {
     const stamp = environment === 'development' ? 'DEV' : String(environment).toUpperCase()
@@ -211,10 +209,10 @@
 
   async function main() {
     // RA's site in another language is on a subdomain, e.g. fr.ra.co.
-    if (location.hostname !== 'ra.co' && !location.hostname.endsWith('.ra.co')) return fail('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Publier sur RA ».')
+    if (location.hostname !== 'ra.co' && !location.hostname.endsWith('.ra.co')) return fail('Ce favori s’utilise sur ra.co, sur la page qu’ouvre « Ouvrir RA ».')
     if (!SITE) return fail('Ce favori n’a pas pu savoir de quel site il vient.')
     const publishing = token()
-    if (!publishing) return fail('Aucun événement à créer : cliquez sur « Publier sur RA » sur la page de la session, puis sur ce favori.')
+    if (!publishing) return fail('Aucun événement à créer : cliquez sur « Publier sur RA » et « Ouvrir RA » sur la page de la session, puis sur ce favori.')
     const LOG_IN = `Connectez-vous à RA, puis ${PUBLISH_AGAIN}.`
     const login = /(?:^|;\s*)next_id_token=([^;]*)/.exec(document.cookie)?.[1]
     if (!login) return fail(`Vous n’êtes pas connecté à RA. ${LOG_IN}`)
@@ -225,7 +223,7 @@
     if (response.status === 403) return fail(`Ce lien de publication a expiré, ou ne vient pas de ${SITE} : ${PUBLISH_AGAIN}, puis sur le favori de ce site.`)
     const given = await response.json().catch(() => null)
     // E.g. it was created from a session's page that was left open since.
-    if (given?.error === HAS_RA_EVENT) return fail('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')
+    if (given?.hasRaEvent) return fail('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')
     if (!given?.ok) throw new Error(given?.error ?? `${SITE} a répondu ${response.status}`)
     // Sent to RA as the site gives it, with its flyer, once RA has it.
     const input = given.event
@@ -285,10 +283,10 @@
   }
 
   // Where to save the event in the session by hand, when it couldn't be saved, before the link to its page.
-  const PASTE = 'Collez son lien dans « Événement RA », sur la '
+  const BY_HAND = 'Choisissez-le dans « Événement RA » avec « modifier », sur la '
   // Why the site refused to save the event in the session, and where to save it by hand, by its status.
   const NOT_SAVED = {
-    403: { why: 'le lien de publication n’est plus valide', where: PASTE },
+    403: { why: 'le lien de publication n’est plus valide', where: BY_HAND },
     404: { why: 'la session n’existe plus', where: null },
     409: { why: 'la session a déjà un événement RA', where: 'Vérifiez « Événement RA » sur la ' },
   }
@@ -301,13 +299,13 @@
       const signal = AbortSignal.timeout(30_000)
       const init = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raEvent: id }), signal }
       const response = await fromSite('/api/ra-publication/ra-event', publishing, init)
-      if (!response) return { why: signal.aborted ? `${SITE} n’a pas répondu à temps` : `${SITE} n’a pas pu être joint`, where: PASTE }
+      if (!response) return { why: signal.aborted ? `${SITE} n’a pas répondu à temps` : `${SITE} n’a pas pu être joint`, where: BY_HAND }
       if (response.ok) return null
       if (NOT_SAVED[response.status]) return NOT_SAVED[response.status]
-      return { why: (await response.json().catch(() => null))?.error ?? `${SITE} a répondu ${response.status}`, where: PASTE }
+      return { why: (await response.json().catch(() => null))?.error ?? `${SITE} a répondu ${response.status}`, where: BY_HAND }
     } catch {
       // E.g. a browser without AbortSignal.timeout.
-      return { why: 'quelque chose n’a pas fonctionné', where: PASTE }
+      return { why: 'quelque chose n’a pas fonctionné', where: BY_HAND }
     }
   }
 

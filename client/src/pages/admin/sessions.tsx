@@ -64,7 +64,7 @@ import { compareText, listedWith, search, useListAddress, useQueryFilter, useSea
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
-import { RaEventPanel } from './ra-event'
+import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings, MoveSet } from './session-picker'
@@ -74,6 +74,7 @@ import { Performers, SetLinks, SetsTooLong } from './set-cells'
 import { SetFormWithChoices } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
+import { useEveryRaEvent } from './use-every-ra-event'
 import { confirmAnnouncing, confirmStatus, useSessionChanges } from './use-session-changes'
 import type { SessionChanges } from './use-session-changes'
 import { arrayMove, useSortableItem } from './use-sortable'
@@ -560,9 +561,11 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
   // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
-  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee.
-  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | null>(null)
+  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee. Or « Publier sur
+  // RA », once the panel it opened is closed.
+  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | 'publish' | null>(null)
   const assigneeId = useId()
+  const publishId = useId()
   // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
   // task when the update follows a request: the focus never falls back to the page in between. After every commit, since
   // it only does something once `focusNext` is set.
@@ -571,6 +574,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     focusNext.current = null
     if (next === 'heading') document.getElementById(setsHeadingId)?.focus()
     else if (next === 'assignee') document.getElementById(assigneeId)?.focus()
+    else if (next === 'publish') document.getElementById(publishId)?.focus()
     else if (next) document.querySelector<HTMLElement>(`[data-set="${next.id}"][data-action="${next.action}"]`)?.focus()
   })
   const navigate = useNavigate()
@@ -830,16 +834,21 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dt>Événement RA</dt>
             <dd>
               {session.raEvent ? (
-                linkOrMissing(session.raEvent)
+                <SessionRaEvent event={session.raEvent} start={session.start} />
               ) : (
                 <>
                   {MISSING}{' '}
                   {open?.kind === 'raEvent' ? (
-                    <RaEventPanel session={session} onSaved={changed} onCancel={() => openForm(null)} />
+                    <RaEventPanel
+                      session={session}
+                      onCancel={() => {
+                        // Back to the button that opened it.
+                        focusNext.current = 'publish'
+                        close()
+                      }}
+                    />
                   ) : (
-                    <button type="button" onClick={() => openForm({ kind: 'raEvent' })}>
-                      créer
-                    </button>
+                    <PublishButton id={publishId} session={session} onClick={() => openForm({ kind: 'raEvent' })} />
                   )}
                 </>
               )}
@@ -925,16 +934,6 @@ function deleteText(session: Session): string {
   const takeover = session.takeover ? 'le collectif de son takeover' : null
   if (!session.sets.some((set) => set.performers.length > 0)) return takeover ? `${deleted} Le collectif de son takeover reste.` : deleted
   return `${deleted} Leurs artistes${takeover ? ` et ${takeover}` : ''} restent.`
-}
-
-function linkOrMissing(link: { url: string } | null): ReactNode {
-  return link ? (
-    <a href={link.url} target="_blank" rel="noreferrer">
-      {link.url}
-    </a>
-  ) : (
-    MISSING
-  )
 }
 
 // A session's sets, in their order, each with a handle that drags it to another place among them (see sortable.tsx), its
@@ -1136,10 +1135,6 @@ function setFromApplication(id: string, session: Session): InitialSet {
   }
 }
 
-// RA events from the year 2000 on, the earliest the server takes, which are every one of Parking Radio's events (see
-// "Time ranges" in docs/design/server/ra-events.md).
-const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
-
 // A new session's form starts from the application whose id is `id`, if it's found among the applications, and, for an
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
 type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
@@ -1167,7 +1162,7 @@ function SessionFormWithChoices({
   const applications = useApi('/api/admin/applications')
   const team = useApi('/api/admin/team-members')
   // Asked for along with them, but not waited for.
-  const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
+  const raEvents = useEveryRaEvent()
   if (collectives.kind === 'loading' || applications.kind === 'loading' || team.kind === 'loading') return null
   const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
   const artists = fromApplication?.artists
