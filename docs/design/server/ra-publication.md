@@ -17,7 +17,7 @@ that it isn't created twice. Otherwise,
 [`POST /api/admin/sessions/:id/ra-publication`](#post-apiadminsessionsidra-publication) gives no token for it, and
 [`GET /api/ra-publication`](#get-apira-publication) no longer gives its event: both fail with 409, with an error that
 says why. When the session has an event on RA, whatever else, the error says so, and, unlike the others, has
-`hasRaEvent` set to `true`, which the bookmarklet tells it apart by.
+`hasRaEvent` set to `true`.
 
 ## The token
 

@@ -128,11 +128,13 @@ expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\""
 expect_body_contains "\"updatedBy\":\"${EMAIL}\""
 save_ra_event "$publishing"
 expect_status 409
-expect_body_contains '"error":"This session already has an event on RA","hasRaEvent":true'
+expect_body_contains '"error":"This session already has an event on RA"'
+expect_body_contains '"hasRaEvent":true'
 # Nor does it give the event anymore, so that it isn't created twice on RA.
 request --header "Authorization: Bearer ${publishing}" "$URL"
 expect_status 409
-expect_body_contains '"error":"This session already has an event on RA","hasRaEvent":true'
+expect_body_contains '"error":"This session already has an event on RA"'
+expect_body_contains '"hasRaEvent":true'
 json DELETE "${BASE_URL}/api/admin/sessions/${published}"
 expect_status 200
 
