@@ -7,9 +7,9 @@ import type { RaEventLink, Session } from '../../session-fields'
 import { raEventId } from '../../session-links'
 import { Button } from './button'
 import { raEventName } from './describe'
-import { useEveryRaEvent } from './use-every-ra-event'
 import { FormActions, Labeled } from './fields'
 import { failure } from './session-errors'
+import { useEveryRaEvent } from './use-every-ra-event'
 
 // A session's event on Resident Advisor, on its page, named once it's read from RA (see "A session's page" in
 // docs/design/client/admin/sessions.md). While it has none, it's created by publishing it with the bookmarklet (see

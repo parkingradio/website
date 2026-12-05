@@ -26,14 +26,14 @@ export function quebecDayAndTime(instant: Date): { day: string; time: string } {
   return { day: `${parts.year!.padStart(4, '0')}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
 }
 
+// The day it is in Québec at `instant` (ISO 8601), as "YYYY-MM-DD".
+export const quebecDay = (instant: string) => quebecDayAndTime(new Date(instant)).day
+
 // The admin lists' search relies on the weekday, the day, the month and the year being next to each other, in that
 // order, with the weekday and the month written out (see search in pages/admin/list.ts).
 const longDayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: QUEBEC_TIME_ZONE })
 
 // E.g. "samedi 14 novembre 2026", the day of `instant` (ISO 8601) in Québec.
-// The day it is in Québec at `instant` (ISO 8601), as "YYYY-MM-DD".
-export const quebecDay = (instant: string) => quebecDayAndTime(new Date(instant)).day
-
 export function formatLongQuebecDay(instant: string): string {
   return longDayFormat.format(new Date(instant))
 }

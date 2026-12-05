@@ -128,9 +128,9 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     session form names it (see [The session form](#the-session-form)), e.g. "GUEST MIXES, ven. 4 déc. 2026", or "-"
     when it has none. Until the events are read from RA (see [RA events](../../server/ra-events.md)), when they can't
     be, or when it isn't among them, e.g. another promoter's, it shows its address instead. When the session has a date
-    and its event doesn't start on that day, it warns of it under it (see [Warnings](layout.md#warnings)):
-    « ⚠ L'événement RA n'a pas lieu le jour de la session. ». "créer" opens a panel under it that creates the event (see
-    [Creating its event on RA](#creating-its-event-on-ra)).
+    and its event doesn't start on the day the session starts on, in Québec, it warns of it under it (see
+    [Warnings](layout.md#warnings)): « ⚠ L'événement RA n'a pas lieu le jour de la session. ». "créer" opens a panel
+    under it that creates the event (see [Creating its event on RA](#creating-its-event-on-ra)).
 - "Sets": its sets, in their order (see [Sets' order](../../server/sessions.md#sets-order)). Each set is a row with:
   - A handle, by which it's dragged to another place among the session's sets (see [Reordering](layout.md#reordering)),
     even while the session is cancelled. It shows there as soon as it's dropped, while that's saved.
@@ -197,9 +197,9 @@ the event on RA, with the bookmarklet or by hand, and save it as the session's:
   un nouvel onglet. », and when the team member closed it in the meantime, nothing. It can't be used while the session
   has no date, saying « La session n'a pas de date. », is cancelled, saying « La session est annulée. », is "jouée",
   saying « La session a été jouée. », or is over, once its end has passed, saying « La session est terminée. » (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Its link can still be pasted below. Outside production, a warning in red follows
-  it: « Attention : l'événement sera vraiment créé sur RA, à partir d'une session de TEST. », with the environment's
-  stamp (see [Environment](../architecture.md#environment)).
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Its link can still be pasted below. Outside
+  production, a warning in red follows it: « Attention : l'événement sera vraiment créé sur RA, à partir d'une session
+  de TEST. », with the environment's stamp (see [Environment](../architecture.md#environment)).
 - A sentence says that « Publier sur RA » opens RA, where the bookmarklet, named as Intégrations names it (see
   [Publier sur RA, in Intégrations](integrations.md#publier-sur-ra)), shows the event, then creates it and saves it in
   the session, and to make sure to be logged in to the right RA account **before** clicking « Publier sur RA », since
@@ -283,9 +283,9 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   it (see [Links](../../server/sessions.md#links)), with or without its `https://`, finds that event, or nothing when it
   isn't offered. "Aucun événement RA" is found by what it shows, and the session's own event, when it isn't among those
   read (see below), by "Événement RA" and by its number, like the others. Once an event is picked, the form links to its
-  page on RA, showing its address. The session's own event, when it isn't among those read from
-  RA, e.g. another promoter's (see [Links](../../server/sessions.md#links)), is offered too, as
-  "Événement RA n° 6683745", so that the session keeps it unless another one is picked. The form doesn't wait for RA:
+  page on RA, showing its address. The session's own event, when it isn't among those read from RA, e.g. another
+  promoter's (see [Links](../../server/sessions.md#links)), is offered too, as "Événement RA n° 6683745", so that the
+  session keeps it unless another one is picked. The form doesn't wait for RA:
   until the events are read, or when they can't be, only the session's own event and "Aucun événement RA" can be picked,
   and the form says when they couldn't be.
 
@@ -468,6 +468,6 @@ its sets in the way is named without a link.
 - `GET /api/admin/applications`, in both forms, to pick the application they come from, each time the form opens, and
   on "nouvelle session", along with `GET /api/admin/artists`, to find the application of `?application`, and its
   artist.
-- `GET /api/ra-events`, from the year 2000 on, to get every one (see
+- `GET /api/ra-events`, from the year 2000 on, to get every event (see
   [Time ranges](../../server/ra-events.md#time-ranges)), in the session form, to pick the event on RA, each time it
   opens, and on a session's page, to name its event on RA, while it has one.
