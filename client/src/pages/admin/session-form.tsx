@@ -398,7 +398,7 @@ export function TakeoverField({
 
 // The session's assignee, picked from those of the `team` who have accepted their invite, or none, or only the one it
 // has when they couldn't be loaded (null) (see "Assignees" in docs/design/server/sessions.md).
-function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
+export function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
   const you = useLoggedInUser()?.id
   const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
   return (

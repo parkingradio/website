@@ -3419,11 +3419,12 @@ async function fillIn({ day = '2026-11-14', start = '21:00', endDay = '2026-11-1
 describe('Adding a session', () => {
   const NEW = { ...LOGGED_IN, ...COLLECTIVES, ...RA_EVENTS }
 
-  it('adds a session, from its start to its end, each a day and a time, and goes to its page', async () => {
+  it('adds a session, from its start to its end, each a day and a time, with the team member as its assignee, and goes to its page', async () => {
     mockFetch({ ...NEW, 'POST /api/admin/sessions': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/nouvelle')
 
     await fillIn()
+    expect(screen.getByRole('combobox', { name: 'Responsable' })).toHaveValue('admin-id')
     expect(lasts()).toHaveTextContent(/^Dure 4 h\.$/)
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: '  HAUTE   RIVE ' } })
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
@@ -3438,7 +3439,7 @@ describe('Adding a session', () => {
       name: 'HAUTE RIVE',
       raEvent: null,
       description: '',
-      assignee: null,
+      assignee: 'admin-id',
       sets: [],
     })
   })

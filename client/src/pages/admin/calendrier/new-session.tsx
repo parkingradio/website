@@ -3,18 +3,20 @@ import { api, formData } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { useCheckedForm } from '../checked-form'
 import { FormActions } from '../fields'
-import { CollectivesFailure } from '../profile-details'
-import { EMPTY_SESSION_FORM, checkSession, emptySessionFields, sessionTimes } from '../../../session-fields'
+import { useLoggedInUser } from '../logged-in'
+import { CollectivesFailure, TeamFailure } from '../profile-details'
+import { checkSession, emptySessionFields, newSessionForm, sessionTimes } from '../../../session-fields'
 import type { Session, SessionFormValues } from '../../../session-fields'
 import { failure } from '../session-errors'
-import { NameField, TakeoverField, TimesField, TypeField } from '../session-form'
+import { AssigneeField, NameField, TakeoverField, TimesField, TypeField } from '../session-form'
 
 // A short form for a new session, under the chosen day's things, which adds it without sets, then says so with `onAdded`
 // (see "A new session" in docs/design/client/admin/calendrier.md). Its « Quand » is the session form's, without "date à
-// déterminer", both dates being the chosen day, `day`, as it opens. It's checked as the session form checks it, with the
-// collectives loaded each time it opens. It puts the focus on its heading when it opens, and whenever `focusRequests`
-// changes, rather than on its start, so that screen readers say what opened, and a phone doesn't bring up its keyboard, or
-// its date picker, over the form, e.g. when a time slot is what gets picked.
+// déterminer", both dates being the chosen day, `day`, as it opens, and its assignee is the team member at first. It's
+// checked as the session form checks it, with the collectives and the team loaded each time it opens. It puts the focus
+// on its heading when it opens, and whenever `focusRequests` changes, rather than on its start, so that screen readers
+// say what opened, and a phone doesn't bring up its keyboard, or its date picker, over the form, e.g. when a time slot is
+// what gets picked.
 
 type NewSessionFormProps = {
   day: string
@@ -29,7 +31,9 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [focusRequests])
   const collectives = useApi('/api/admin/collectives')
-  const [form, setForm] = useState<SessionFormValues>({ ...EMPTY_SESSION_FORM, day, lastDay: day, endDay: day })
+  const team = useApi('/api/admin/team-members')
+  const you = useLoggedInUser()
+  const [form, setForm] = useState<SessionFormValues>({ ...newSessionForm(you), day, lastDay: day, endDay: day })
   const update = (changes: Partial<SessionFormValues>) => setForm((form) => ({ ...form, ...changes }))
   // Only "Autre" has a name, since the form only shows it for "Autre".
   const sent = { ...form, name: form.type === 'other' ? form.name : '' }
@@ -49,6 +53,7 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
         Nouvelle session
       </h3>
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
+      {team.kind === 'error' && <TeamFailure message={team.message} />}
       <TimesField
         form={form}
         times={times}
@@ -56,6 +61,7 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
         errors={{ day: shown('day'), start: shown('start'), endDay: shown('endDay'), end: shown('end') }}
         onLeave={leave('day', 'start', 'endDay', 'end')}
       />
+      <AssigneeField assignee={form.assignee} team={team.kind === 'loaded' ? team.value.teamMembers : null} onChange={(assignee) => update({ assignee })} />
       <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
       {form.type === 'takeover' && (
         <TakeoverField

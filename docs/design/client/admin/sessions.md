@@ -247,9 +247,9 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   form can't be sent until it's un-checked.
 - "Responsable": the session's assignee, picked from the team members who have accepted their invite (see
   [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the team member's own, or "Aucun
-  responsable", which a new session starts with. An assignee who isn't one of them anymore, e.g. revoked while the page
-  was open, is taken away, as the server has already done. When the team can't be loaded, the form says so: the
-  session's assignee stays, but another one can't be picked.
+  responsable". A new session starts with the team member as its assignee. An assignee who isn't one of them anymore,
+  e.g. revoked while the page was open, is taken away, as the server has already done. When the team can't be loaded,
+  the form says so: the session's assignee stays, but another one can't be picked.
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the

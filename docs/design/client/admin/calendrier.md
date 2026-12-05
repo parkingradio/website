@@ -247,12 +247,14 @@ anything, « Rien ce jour-là. ».
 ### A new session
 
 A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
-on its heading. It adds the session with only what's needed to add one, without sets, and with its other fields empty
-(see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions)): the rest is added on its page,
-which its link on the chosen day leads to. Its fields are:
+on its heading. It adds the session with only what's needed to add one, and its assignee, without sets, and with its
+other fields empty (see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions)): the rest is added
+on its page, which its link on the chosen day leads to. Its fields are:
 
 - "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
   both dates being the chosen day as the form opens.
+- "Responsable", as in the session form (see [The session form](sessions.md#the-session-form)), starting with the team
+  member. When the team can't be loaded, the form says so, and no one else can be picked.
 - "Type", as in the session form (see [The session form](sessions.md#the-session-form)).
 - "Collectif", only for a takeover, as in the session form. When the collectives can't be loaded, the form says so, and
   none can be picked.
@@ -338,6 +340,6 @@ reading of them that was under way no longer counts.
 - `PUT /api/admin/calendar/conflicts/:id/approval`, from a conflict's "approuver", and
   `DELETE /api/admin/calendar/conflicts/:id/approval`, from "désapprouver".
 - `POST /api/admin/calendar/feeds/refresh`, from "↻".
-- `GET /api/admin/collectives`, to pick a takeover's collective, each time the form for a new session opens, and
-  `POST /api/admin/sessions`, to add the session.
+- `GET /api/admin/collectives` and `GET /api/admin/team-members`, to pick a takeover's collective and the session's
+  assignee, each time the form for a new session opens, and `POST /api/admin/sessions`, to add the session.
 - `GET /api/admin/ics-subscription-token`, for the legend's links, when the page opens.

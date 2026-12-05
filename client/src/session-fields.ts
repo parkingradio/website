@@ -209,6 +209,9 @@ export const EMPTY_SESSION_FORM: SessionFormValues = {
   assignee: null,
 }
 
+// What a new session's form starts with: nothing, but its assignee, the logged-in team member, `you`, if any.
+export const newSessionForm = (you: TeamMemberReference | null): SessionFormValues => ({ ...EMPTY_SESSION_FORM, assignee: you && { id: you.id, email: you.email } })
+
 // A session as the form shows it, to change it.
 export function sessionFormValues(session: Session): SessionFormValues {
   const values = {
