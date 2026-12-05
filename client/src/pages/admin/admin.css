@@ -903,8 +903,8 @@ dl.admin-record {
   margin-top: 0;
 }
 
-/* The forms for artists, collectives, applications, sessions and sets, and Calendrier's for a new session, have more to
-   them than the login form, and longer text. */
+/* The forms for artists, collectives, applications, sessions and sets, Calendrier's for a new session, and the pickers of
+   sessions and sets, have more to them than the login form, and longer text. */
 .admin-form-wide {
   max-width: 600px;
 }
@@ -988,6 +988,12 @@ dl.admin-record {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.5rem;
+}
+
+/* What's wrong with the start or the end wraps within the width of its fields, rather than widening them, which would
+   push the end away from its « à ». */
+.admin-form .admin-session-times .admin-field-error {
+  contain: inline-size;
 }
 
 /* As tall as the fields, so that it's level with them, rather than with what's wrong with them. */

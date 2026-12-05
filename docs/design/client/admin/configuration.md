@@ -32,7 +32,10 @@ Under that, a form replaces the credentials: the client ID, filled in with the c
 is never sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace
 the credentials. "vérifier" asks SoundCloud whether it accepts the credentials typed, without saving them, and
 "enregistrer" saves them, which it only allows once the credentials typed have been verified. Each one shows a green
-check mark next to it once it went through, until the credentials are changed again.
+check mark next to it once it went through, until the credentials are changed again. Until both are typed, "vérifier"
+says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and once they're verified, it's
+only greyed out. Until then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## Connexion YouTube
 

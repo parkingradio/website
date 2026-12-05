@@ -96,7 +96,7 @@ describe('Login', () => {
     const onLogin = renderLogin()
 
     logIn('admin@example.com', 'correct-password')
-    expect(screen.getByRole('alert')).toHaveTextContent(NOT_VOUCHED)
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_VOUCHED)
     expect(logins()).toEqual([])
 
     act(() => turnstile.callbacks!.callback(TURNSTILE_TOKEN))
@@ -104,24 +104,48 @@ describe('Login', () => {
     await waitFor(() => expect(onLogin).toHaveBeenCalledWith({ id: 'admin-id', email: 'admin@example.com', role: 'admin' }))
   })
 
-  it("doesn't send a token that expired", () => {
+  it("doesn't send a token that expired", async () => {
     renderLogin()
     act(() => turnstile.callbacks!['expired-callback']())
 
     logIn('admin@example.com', 'correct-password')
 
-    expect(screen.getByRole('alert')).toHaveTextContent(NOT_VOUCHED)
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_VOUCHED)
     expect(logins()).toEqual([])
   })
 
-  it("can't log in when the configuration can't be fetched, since Turnstile needs it", () => {
+  it("can't log in when the configuration can't be fetched, since Turnstile needs it", async () => {
     renderLogin({ config: { kind: 'failed' } })
     expect(turnstile.render).not.toHaveBeenCalled()
 
     logIn('admin@example.com', 'correct-password')
 
-    expect(screen.getByRole('alert')).toHaveTextContent("La connexion n'est pas possible pour le moment. Rechargez la page.")
+    expect(await screen.findByRole('alert')).toHaveTextContent("La connexion n'est pas possible pour le moment. Rechargez la page.")
     expect(logins()).toEqual([])
+  })
+
+  it('says under each field that it is missing, in French, without sending anything, with the focus on the first', () => {
+    renderLogin()
+    const email = screen.getByLabelText('Courriel')
+    const password = screen.getByLabelText('Mot de passe')
+    expect(email.closest('form')).toHaveAttribute('novalidate')
+    // Left empty, they say nothing until the form is sent.
+    act(() => email.focus())
+    act(() => password.focus())
+    expect(screen.queryByText('Indiquez votre adresse e-mail.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'se connecter' }))
+
+    expect(screen.getByText('Indiquez votre adresse e-mail.')).toBeInTheDocument()
+    expect(screen.getByText('Indiquez votre mot de passe.')).toBeInTheDocument()
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveFocus()
+    expect(logins()).toEqual([])
+
+    fireEvent.change(email, { target: { value: 'admin@example.com' } })
+    expect(screen.queryByText('Indiquez votre adresse e-mail.')).not.toBeInTheDocument()
+    expect(email).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByText('Indiquez votre mot de passe.')).toBeInTheDocument()
   })
 
   it('shows its notice rather than the message the page was opened with', () => {

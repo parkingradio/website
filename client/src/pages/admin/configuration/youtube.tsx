@@ -21,6 +21,7 @@ export function YouTubeCredentials() {
       saved={loaded.value.credentials}
       savedId={loaded.value.credentials?.channelId ?? ''}
       labels={{ id: 'ID de la chaîne', secret: "Clé d'API" }}
+      nouns={{ id: "l'ID de la chaîne", secret: "la clé d'API" }}
       service="YouTube"
       check={({ id, secret }) => api.POST('/api/admin/video/credentials/check', { body: { channelId: id, apiKey: secret } })}
       save={({ id, secret }) => api.PUT('/api/admin/video/credentials', { body: { channelId: id, apiKey: secret } })}

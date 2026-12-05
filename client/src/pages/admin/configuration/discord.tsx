@@ -20,6 +20,7 @@ export function DiscordCredentials() {
       saved={loaded.value.credentials}
       savedId={loaded.value.credentials?.channelId ?? ''}
       labels={{ id: 'ID du salon Discord', secret: 'Token du bot Discord' }}
+      nouns={{ id: "l'ID du salon", secret: 'le token du bot' }}
       service="Discord"
       check={({ id, secret }) => api.POST('/api/admin/chat/discord/check', { body: { botToken: secret, channelId: id } })}
       save={({ id, secret }) => api.PUT('/api/admin/chat/discord', { body: { botToken: secret, channelId: id } })}

@@ -24,6 +24,8 @@ type Props<Saved> = {
   savedId: string
   // The fields' labels, e.g. "Client ID" and "Client secret".
   labels: { id: string; secret: string }
+  // How the fields are named in a sentence, with their article, e.g. "le Client ID" and "le Client secret".
+  nouns: { id: string; secret: string }
   // The service, e.g. "SoundCloud", which the check mark of verified credentials names.
   service: string
   // Asks the server whether the service accepts the credentials, without saving them.
@@ -36,7 +38,7 @@ type Props<Saved> = {
   children: ReactNode
 }
 
-export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service, check, save, status, children }: Props<Saved>) {
+export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, nouns, service, check, save, status, children }: Props<Saved>) {
   const [saved, setSaved] = useState(loaded)
   const [id, setId] = useState(savedId)
   const [secret, setSecret] = useState('')
@@ -48,7 +50,9 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
 
   const typed = { id, secret }
   const isVerified = verified?.id === id && verified.secret === secret
-  const complete = id.trim() !== '' && secret.trim() !== ''
+  // Why they can't be verified yet: what's left to type (see docs/design/client/admin/configuration.md).
+  const missing = [id.trim() === '' && nouns.id, secret.trim() === '' && nouns.secret].filter(Boolean)
+  const incomplete = missing.length > 0 ? `Entrez ${missing.join(' et ')} pour vérifier les identifiants.` : null
 
   const change = (update: () => void) => {
     update()
@@ -110,7 +114,9 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
           />
         </label>
         <div className="admin-row">
-          <Button onClick={verify} busy={busy} disabled={!complete || isVerified}>
+          {/* Once they're verified, its check mark says why it can't be used, so it's only greyed out, as `busy` does, which
+              keeps the focus. */}
+          <Button onClick={verify} busy={busy || isVerified} unavailable={incomplete}>
             vérifier
           </Button>
           {isVerified && (
@@ -118,7 +124,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
               ✓
             </span>
           )}
-          <Button type="submit" busy={busy} disabled={!isVerified}>
+          <Button type="submit" busy={busy} unavailable={isVerified ? null : "Vérifiez d'abord les identifiants."}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

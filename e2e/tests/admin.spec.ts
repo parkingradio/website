@@ -15,6 +15,29 @@ test.describe('logging in', () => {
     await expect(adminMenu(page)).toBeHidden()
   })
 
+  test("the login form says what's missing in French, under its fields, rather than with the browser's bubbles", async ({ page }) => {
+    await page.goto('/admin')
+    await page.getByRole('button', { name: 'se connecter' }).click()
+    await expect(page.getByText('Indiquez votre adresse e-mail.')).toBeVisible()
+    await expect(page.getByText('Indiquez votre mot de passe.')).toBeVisible()
+    await expect(page.getByLabel('Courriel')).toBeFocused()
+  })
+
+  test("a password that's too short to accept an invite is said so in French, under it, and nothing is sent", async ({ page }) => {
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/accept-invite') sent.push(request.url())
+    })
+    // The token isn't checked, since nothing is sent.
+    await page.goto('/accept-invite?token=unused')
+    await page.getByLabel('Mot de passe', { exact: true }).fill('short')
+    await page.getByLabel('Confirmer le mot de passe').fill('short')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Le mot de passe doit contenir au moins 8 caractères.')).toBeVisible()
+    await expect(page.getByLabel('Mot de passe', { exact: true })).toBeFocused()
+    expect(sent).toEqual([])
+  })
+
   test('the session lasts until logging out', async ({ page }) => {
     await logIn(page)
     // `/admin` shows its first section.

@@ -26,13 +26,16 @@ admins (see [Admin](layout.md)).
 
 ## Accepting an invite
 
-The invite links to `/accept-invite`, where the new team member chooses their password (see
-[`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite) for what it has to be), typing it
-twice. Saving it logs out whoever was logged in in that browser, and the page then leads to the login form at `/admin`,
-which says that it was saved. When someone is logged in, the page says so above the form: "Ce navigateur est connecté en
-tant que <email>. Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. The link `tools/create-admin` gives also leads
-to `/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't require being
-logged in.
+The invite links to `/accept-invite`, where the new team member chooses their password, typing it twice. The password is
+checked as the server does (see [`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)), and
+the second field has to match it, as the admin pages' forms check theirs (see [Forms](layout.md#forms)): under the
+first, « Choisissez un mot de passe. » or « Le mot de passe doit contenir au moins 8 caractères. », and under the
+second, « Confirmez le mot de passe. » or « Les mots de passe ne correspondent pas. ». Saving the password logs out
+whoever was logged in in that browser, and the page then leads to the login form at `/admin`, which says that it was
+saved. When someone is logged in, the page says so above the form: "Ce navigateur est connecté en tant que <email>.
+Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. The link `tools/create-admin` gives
+also leads to `/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't
+require being logged in.
 
 ## Endpoints
 
