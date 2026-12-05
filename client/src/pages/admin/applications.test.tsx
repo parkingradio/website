@@ -964,6 +964,17 @@ describe('An application’s page', () => {
     expect(requestsTo('PUT', '/api/admin/applications/application-1/notes')).toHaveLength(0)
   })
 
+  it('opens the notes with the cursor at their end, since they are added to', async () => {
+    const notes = 'Écouté le mix : solide.\nÀ rappeler en janvier.'
+    mockFetch({ ...PAGE, '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, notes } } })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Notes' })
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([notes.length, notes.length])
+  })
+
   it('removes the notes, and gives the focus to « ajouter une note », which replaces « modifier »', async () => {
     const noted = { ...APPLICATION, notes: 'Belle démo.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
     mockFetch({

@@ -45,9 +45,10 @@ when, if anyone did. From top to bottom, it then shows:
   about the application for each other (see [Applications](../../server/applications.md)), as they were written, line
   breaks included, and who last changed them and when, with "modifier" next to that, which screen readers name "modifier
   les notes", or only "ajouter une note" when there are none. Either opens a field in their place, which then has the
-  focus, while the statuses can still be changed: it takes up to 2000 characters, "enregistrer" saves them, or only
-  closes the field when they're as they were, and "annuler" closes it. The focus then goes back to "modifier" or
-  "ajouter une note", whichever is shown. When they can't be saved, the field stays as it is, and says why.
+  focus, with the cursor at the end of the notes, while the statuses can still be changed: it takes up to 2000
+  characters, "enregistrer" saves them, or only closes the field when they're as they were, and "annuler" closes it. The
+  focus then goes back to "modifier" or "ajouter une note", whichever is shown. When they can't be saved, the field
+  stays as it is, and says why.
 - "Artiste" or "Collectif": the artist's or the collective's photo and profile, as their page shows them (see
   [An artist's page](artistes.md#an-artists-page) and [A collective's page](artistes.md#a-collectives-page)), starting
   with their name, which links to their page. It leaves out who added them and who last changed them, and what their
