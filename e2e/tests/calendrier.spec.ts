@@ -474,7 +474,6 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await expect(marathon).toHaveCount(1)
   await expect(marathon).toContainText(/\s18\sh\s→\s\S+\.\s\d+\s/)
   await expect(rows.filter({ hasText: 'LES NUITS BASSES TAKEOVER' })).toContainText('LES NUITS BASSES TAKEOVER annulée')
-  await expect(list).toContainText(`La liste s'arrête au ${longDay(addDays(today, 364))}.`)
   expect(await scrollsSideways(page)).toBe(false)
 
   // The last row, far down the list, shows its day, chosen, in the month, with the focus on it, in view under the bar,

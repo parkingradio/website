@@ -999,15 +999,13 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
-      // The months, by their headings, a line in place of a month where nothing is listed, or of several in a row, and
-      // where the list stops.
+      // The months, by their headings, and a line in place of a month where nothing is listed, or of several in a row.
       expect(listParts()).toEqual([
         'novembre 2026',
         'décembre 2026',
         'Rien en janvier 2027.',
         'février 2027',
         'Rien de mars à novembre 2027.',
-        "La liste s'arrête au jeudi 18 novembre 2027.",
       ])
       expect(within(list()).getAllByRole('heading', { level: 3 })).toHaveLength(3)
       expect(within(list()).getAllByRole('listitem').map(visibleText)).toEqual([
@@ -1036,7 +1034,7 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?view=list')
       await loaded()
 
-      expect(listParts()).toEqual(['Rien de novembre 2026 à novembre 2027.', "La liste s'arrête au jeudi 18 novembre 2027."])
+      expect(listParts()).toEqual(['Rien de novembre 2026 à novembre 2027.'])
     })
 
     it('says which sessions are outside protected time', async () => {

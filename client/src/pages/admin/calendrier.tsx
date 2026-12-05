@@ -282,7 +282,7 @@ export function Calendrier() {
         {feeds.said}
       </p>
       {view === 'list' ? (
-        <List nameId={headingId} to={to} months={months} onShowDay={goToDay} />
+        <List nameId={headingId} months={months} onShowDay={goToDay} />
       ) : (
         <>
           <Legend token={subscription.kind === 'loaded' ? subscription.value.token : null} />

@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { formatDay, formatDayInYear, formatMonth, sessionPerformers } from '../describe'
+import { formatDayInYear, formatMonth, sessionPerformers } from '../describe'
 import { useLoggedInUser } from '../logged-in'
 import { briefTimes, isMine, nameOf, nothingIn, startDay } from './model'
 import type { ListedMonth, ListedThing, NothingListed } from './model'
@@ -11,15 +11,13 @@ import { SessionAssignee, SessionStatus, ThingKind, UnavailabilityLabel } from '
 type ListProps = {
   // The id of the toolbar's heading, which names the list.
   nameId: string
-  // The list's last day.
-  to: string
   // What's in it, once the calendar is read for its days, or else null.
   months: (ListedMonth | NothingListed)[] | null
   // Shows a day, chosen, in the month.
   onShowDay: (day: string) => void
 }
 
-export function List({ nameId, to, months, onShowDay }: ListProps) {
+export function List({ nameId, months, onShowDay }: ListProps) {
   return (
     <section className="calendar-list" aria-labelledby={nameId}>
       {months?.map((month) =>
@@ -42,7 +40,6 @@ export function List({ nameId, to, months, onShowDay }: ListProps) {
           </div>
         ),
       )}
-      {months && <p className="admin-placeholder">La liste s'arrête au {formatDay(to)}.</p>}
     </section>
   )
 }

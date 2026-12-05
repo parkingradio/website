@@ -611,10 +611,6 @@
   border-top: none;
 }
 
-.calendar-list .admin-placeholder {
-  margin-top: 0.5rem;
-}
-
 /* The line of months in a row where nothing is listed, apart from the month before it, as a month's heading is. */
 .calendar-list .calendar-nothing {
   margin-top: 2rem;
