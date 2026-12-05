@@ -401,9 +401,10 @@
   color: #fff;
 }
 
-/* The focus of the page's own controls: the days' numbers, their "+", the rows of "À régler" and of the list, and the
-   legend's links and words. */
-.admin :is(.calendar-number, .calendar-add, .calendar-line, .calendar-subscribe, .calendar-legend-tip):focus-visible {
+/* The focus of the page's own controls: the days' numbers, their "+", the groups' headings and the rows of "À régler",
+   the rows of the list, and the legend's links and words. */
+.admin :is(.calendar-number, .calendar-add, .calendar-group-toggle, .calendar-line, .calendar-subscribe,
+    .calendar-legend-tip):focus-visible {
   outline: 2px solid #1d4fa3;
 }
 

@@ -88,8 +88,8 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   })
 
   // Every conflict with the row's id is approved with it: the focus goes to the approved conflicts' heading when none is
-  // left to settle, or else to the next conflict to settle, or else the one before, unless the conflicts have been folded
-  // meanwhile, which leaves it where it is.
+  // left to settle, or else to the next conflict to settle, or else the one before, unless the conflicts are folded by
+  // then, which leaves it where it is.
   const approve = async (row: Row, reason: string) => {
     setSaid('')
     const failed = await onApprove(row.conflict.id, reason)
