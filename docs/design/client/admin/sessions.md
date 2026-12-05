@@ -201,13 +201,14 @@ is "jouée", saying « La session a été jouée. », or is over, once its end h
   logging in to RA loses the token, with "avant" in bold. Another says that when the bookmarklet doesn't work, the event
   can be created on RA by hand (linking to RA's form, `https://ra.co/pro/event/create`) from the session's page, then
   picked in its "Événement RA" with "modifier" (see [The session form](#the-session-form)).
-- « Ouvrir RA », which gets a token for the session from the server, then opens RA's form with it, for the bookmarklet
-  that creates the event. Since browsers only let pages open a tab right when they're clicked, it opens the tab first,
-  then sends it to RA's form once the token is there. Until then, the button is greyed out. When the token can't be
-  had, e.g. when the session can no longer be published, it closes the tab, and the panel says why, « La publication
-  sur RA n'a pas pu être préparée : … ». When the browser doesn't open the tab, it says « RA n'a pas pu s'ouvrir dans
-  un nouvel onglet. », and when the team member closed it in the meantime, nothing. It can't be used for the same
-  reasons as « Publier sur RA », e.g. once the session is marked "jouée" while the panel is open.
+- « Ouvrir RA », which gets the focus as the panel opens, since « Publier sur RA » is then gone. It gets a token for the
+  session from the server, then opens RA's form with it, for the bookmarklet that creates the event. Since browsers only
+  let pages open a tab right when they're clicked, it opens the tab first, then sends it to RA's form once the token is
+  there. Until then, the button is greyed out. When the token can't be had, e.g. when the session can no longer be
+  published, it closes the tab, and the panel says why, « La publication sur RA n'a pas pu être préparée : … ». When the
+  browser doesn't open the tab, it says « RA n'a pas pu s'ouvrir dans un nouvel onglet. », and when the team member
+  closed it in the meantime, nothing. It can't be used for the same reasons as « Publier sur RA », e.g. once the session
+  is marked "jouée" while the panel is open.
 - "annuler", which closes the panel, and gives the focus back to « Publier sur RA ».
 
 Outside production, a warning in red follows the buttons: « Attention : l'événement sera vraiment créé sur RA, à partir

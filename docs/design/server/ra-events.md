@@ -7,11 +7,11 @@ RA events are Parking Radio's events on Resident Advisor, managed there under it
 
 RA has no public API, so the server uses the GraphQL endpoint ra.co itself calls (`https://ra.co/graphql`), which is
 undocumented and could change. The server asks RA for every event of the promoter, upcoming and past, checks RA's answer
-against a schema and keeps the outcome, successful or not, for 2 minutes, so RA is asked at most that often, unless the
-bookmarklet saves an event it created as a session's (see
-[`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event)), and the events are at most 2
-minutes old. In case RA's private API changes, this should make it possible to quickly notice the problem and get it
-fixed.
+against a schema and keeps the outcome, successful or not, for 2 minutes, so RA is asked at most that often, and the
+events are at most 2 minutes old. The only exception is when the bookmarklet saves an event it created as a session's
+(see [`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event)): the server then drops what
+it keeps, so that the next request asks RA again. In case RA's private API changes, this should make it possible to
+quickly notice the problem and get it fixed.
 
 RA tells which events are upcoming and which are past: the server lists them as RA does. An event is never in both:
 one that RA has in both is upcoming.

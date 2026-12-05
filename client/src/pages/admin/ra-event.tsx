@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../../api/client'
 import { useEnvironmentStamp } from '../../config-context'
@@ -64,6 +64,9 @@ export function RaEventPanel({ session, onCancel }: { session: Session; onCancel
   const stamp = useEnvironmentStamp()
   const [publishing, setPublishing] = useState(false)
   const [publishError, setPublishError] = useState<ReactNode>(null)
+  // « Ouvrir RA » gets the focus as the panel opens, since « Publier sur RA », which had it, is gone.
+  const openButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => openButton.current?.focus(), [])
 
   // Opens RA's form to create an event, in a new tab, with a token for the session in its fragment, which never reaches
   // RA's server, for the bookmarklet. Browsers only let a page open a tab right when it's clicked, so the tab is opened
@@ -101,7 +104,7 @@ export function RaEventPanel({ session, onCancel }: { session: Session; onCancel
         à la main d'après la page de la session, puis choisissez-le dans «&nbsp;Événement RA&nbsp;» avec «&nbsp;modifier&nbsp;».
       </p>
       <div className="admin-actions">
-        <Button unavailable={whyNotPublished(session)} busy={publishing} onClick={publish}>
+        <Button ref={openButton} unavailable={whyNotPublished(session)} busy={publishing} onClick={publish}>
           Ouvrir RA
         </Button>
         <button type="button" onClick={onCancel}>

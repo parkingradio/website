@@ -2382,6 +2382,7 @@ describe("A session's event on RA", () => {
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
     expect(value('Événement RA')).toHaveTextContent(/^- Publier sur RA$/)
     await openPanel()
+    expect(openButton()).toHaveFocus()
 
     expect(within(value('Événement RA')).getByRole('link', { name: 'sur RA' })).toHaveAttribute('href', 'https://ra.co/pro/event/create')
     expect(value('Événement RA')).toHaveTextContent(

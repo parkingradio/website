@@ -285,10 +285,10 @@
   }
 
   // Where to save the event in the session by hand, when it couldn't be saved, before the link to its page.
-  const PASTE = 'Choisissez-le dans « Événement RA » avec « modifier », sur la '
+  const BY_HAND = 'Choisissez-le dans « Événement RA » avec « modifier », sur la '
   // Why the site refused to save the event in the session, and where to save it by hand, by its status.
   const NOT_SAVED = {
-    403: { why: 'le lien de publication n’est plus valide', where: PASTE },
+    403: { why: 'le lien de publication n’est plus valide', where: BY_HAND },
     404: { why: 'la session n’existe plus', where: null },
     409: { why: 'la session a déjà un événement RA', where: 'Vérifiez « Événement RA » sur la ' },
   }
@@ -301,13 +301,13 @@
       const signal = AbortSignal.timeout(30_000)
       const init = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raEvent: id }), signal }
       const response = await fromSite('/api/ra-publication/ra-event', publishing, init)
-      if (!response) return { why: signal.aborted ? `${SITE} n’a pas répondu à temps` : `${SITE} n’a pas pu être joint`, where: PASTE }
+      if (!response) return { why: signal.aborted ? `${SITE} n’a pas répondu à temps` : `${SITE} n’a pas pu être joint`, where: BY_HAND }
       if (response.ok) return null
       if (NOT_SAVED[response.status]) return NOT_SAVED[response.status]
-      return { why: (await response.json().catch(() => null))?.error ?? `${SITE} a répondu ${response.status}`, where: PASTE }
+      return { why: (await response.json().catch(() => null))?.error ?? `${SITE} a répondu ${response.status}`, where: BY_HAND }
     } catch {
       // E.g. a browser without AbortSignal.timeout.
-      return { why: 'quelque chose n’a pas fonctionné', where: PASTE }
+      return { why: 'quelque chose n’a pas fonctionné', where: BY_HAND }
     }
   }
 
