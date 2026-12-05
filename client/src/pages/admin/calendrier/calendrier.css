@@ -99,8 +99,8 @@
   color: #666;
 }
 
-/* The groups, opened: conflicts, then the sessions outside protected time, those without a date, and the approved
-   conflicts, each under a divider. */
+/* The groups, opened: conflicts, then the sessions outside protected time, those without an assignee, those without a
+   date, and the approved conflicts, each under a divider. */
 .calendar-issue-group {
   padding: 0.75rem 1rem;
   border-top: 1px solid #000;
@@ -111,7 +111,7 @@
   font-size: 13px;
 }
 
-/* The heading of the approved conflicts, a button that unfolds them, which looks like the other groups' headings. */
+/* A group's heading, a button that folds it and unfolds it, with its chevron at its end. */
 .admin .calendar-group-toggle,
 .admin .calendar-group-toggle:hover {
   display: flex;
