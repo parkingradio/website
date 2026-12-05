@@ -946,7 +946,10 @@ describe('Calendrier', () => {
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-21')
     })
 
-    it("picks its assignee from the team members who have accepted their invite, the team member at first, or none", async () => {
+    it.each([
+      ['louis@example.com', 'admin-2'],
+      ['Aucun responsable', null],
+    ])("picks its assignee from the team members who have accepted their invite, the team member at first, or none: %s", async (label, sent) => {
       mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
       renderAt('/admin/calendrier')
       await loaded()
@@ -957,13 +960,14 @@ describe('Calendrier', () => {
       await waitFor(() => expect(assignee).toBeEnabled())
       expect(assignee).toHaveValue('admin-id')
       expect(within(assignee).getAllByRole('option').map((option) => option.textContent)).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
-      fireEvent.change(assignee, { target: { value: '' } })
+      fireEvent.change(assignee, { target: { value: sent ?? '' } })
+      expect(within(assignee).getByRole<HTMLOptionElement>('option', { name: label }).selected).toBe(true)
       time('Début', '18:00')
       time('Fin', '22:00')
       fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
       create()
       await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(1))
-      expect(sentSession()).toMatchObject({ assignee: null })
+      expect(sentSession()).toMatchObject({ assignee: sent })
     })
 
     it('says when the collectives cannot be loaded', async () => {

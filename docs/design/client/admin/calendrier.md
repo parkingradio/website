@@ -254,7 +254,7 @@ on its page, which its link on the chosen day leads to. Its fields are:
 - "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
   both dates being the chosen day as the form opens.
 - "Responsable", as in the session form (see [The session form](sessions.md#the-session-form)), starting with the team
-  member. When the team can't be loaded, the form says so, and no one else can be picked.
+  member, who stays picked, and can't be changed, until the team is loaded, and when it can't be, which the form says.
 - "Type", as in the session form (see [The session form](sessions.md#the-session-form)).
 - "Collectif", only for a takeover, as in the session form. When the collectives can't be loaded, the form says so, and
   none can be picked.
