@@ -268,7 +268,8 @@ function conflictRows(conflicts: Conflicts | null, today: string): Row[] {
   })
 }
 
-// A conflict to settle: its row, which shows its day, then "approuver", which opens the form that approves it under it.
+// A conflict to settle: its row, which shows its day, then "approuver", which opens the form that approves it under it,
+// and, while it's open, sends it, as the form's own "approuver" does.
 function ConflictToSettle({
   row,
   today,
@@ -287,22 +288,29 @@ function ConflictToSettle({
   onApprove: (reason: string) => Promise<string | null>
 }) {
   const formId = useId()
+  // Whether the form is being sent, which greys out the row's "approuver" too, even once the form is closed.
+  const [sending, setSending] = useState(false)
+  const approve = async (reason: string) => {
+    setSending(true)
+    const failed = await onApprove(reason)
+    if (failed !== null) setSending(false)
+    return failed
+  }
   return (
     <li>
       <div className="calendar-line-with-action">
         <ConflictLine row={row} today={today} onShowDay={onShowDay} />
-        <button
-          type="button"
+        {/* Not a submit button, which would send the form it opens as it's clicked, and take Enter's place in it. */}
+        <Button
           data-approve-key={row.key}
           aria-label={`approuver le conflit ${row.text}`}
-          aria-expanded={approving}
-          aria-controls={approving ? formId : undefined}
-          onClick={approving ? onClose : onOpen}
+          busy={sending}
+          onClick={approving ? () => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit() : onOpen}
         >
           approuver
-        </button>
+        </Button>
       </div>
-      {approving && <ApprovalForm id={formId} onApprove={onApprove} onCancel={onClose} />}
+      {approving && <ApprovalForm id={formId} onApprove={approve} onCancel={onClose} />}
     </li>
   )
 }

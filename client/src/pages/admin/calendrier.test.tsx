@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, expectBusy, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, expectBusy, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -1504,9 +1504,7 @@ describe('Calendrier', () => {
       await loaded()
 
       const approve = await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./))
-      expect(approve).toHaveAttribute('aria-expanded', 'false')
       fireEvent.click(approve)
-      expect(approve).toHaveAttribute('aria-expanded', 'true')
       const reason = within(box()).getByRole('textbox', { name: 'Raison' })
       expect(document.activeElement).toBe(reason)
       expect(reason).toHaveAttribute('maxlength', '500')
@@ -1542,6 +1540,40 @@ describe('Calendrier', () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.submit(within(box()).getByRole('textbox', { name: 'Raison' }).closest('form')!)
       await waitFor(() => expect(document.activeElement).toBe(within(box()).getByRole('button', { name: 'conflits approuvés' })))
+    })
+
+    it("approves a conflict from its row's \"approuver\" too while its form is open, as the form's own does", async () => {
+      const put = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: put.body })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      const approve = await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./))
+      fireEvent.click(approve)
+      const reason = within(box()).getByRole('textbox', { name: 'Raison' })
+      // Without a reason, it says so, and brings the focus to it, without sending anything or closing the form.
+      approve.focus()
+      fireEvent.click(approve)
+      expect(within(box()).getByText('Indiquez la raison.')).toBeInTheDocument()
+      expect(document.activeElement).toBe(reason)
+      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(0)
+
+      fireEvent.change(reason, { target: { value: ' Prévu ' } })
+      fireEvent.click(approve)
+      expectBusy(approve)
+      await waitFor(() => expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1))
+      // Clicking it again meanwhile does nothing.
+      fireEvent.click(approve)
+      expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`).map(jsonBody)).toEqual([{ reason: 'Prévu' }])
+      await put.answer({ ok: false, error: 'No such conflict' })
+      expect(await within(box()).findByRole('alert')).toHaveTextContent("Le conflit n'a pas pu être approuvé : No such conflict")
+      expect(reason).toHaveValue(' Prévu ')
+      expectUsable(approve)
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.click(approve)
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
+      expect(within(box()).getByRole('status')).toHaveTextContent('Conflit approuvé.')
     })
 
     it('closes the form with "annuler" or Escape, and says why approving failed', async () => {
@@ -1581,7 +1613,6 @@ describe('Calendrier', () => {
       await act(() => document.dispatchEvent(new Event('visibilitychange')))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
       expect(within(box()).getByRole('textbox', { name: 'Raison' })).toBeInTheDocument()
-      expect(approveButton(/^approuver le conflit jeu\. 26 nov\./)).toHaveAttribute('aria-expanded', 'true')
 
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([]) })
       vi.setSystemTime(NOW.getTime() + 122 * 1000)
@@ -1602,7 +1633,7 @@ describe('Calendrier', () => {
       expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
       // Unfolded, still closed.
       fireEvent.click(fold)
-      expect(approveButton(/^approuver le conflit/)).toHaveAttribute('aria-expanded', 'false')
+      expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
     })
 
     it('leaves the focus where it is once a conflict is approved, when the conflicts were folded meanwhile and some are left', async () => {

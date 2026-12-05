@@ -317,8 +317,15 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   await approve.click()
   const reason = issues.getByRole('textbox', { name: 'Raison' })
   await expect(reason).toBeFocused()
-  await reason.fill("  L'artiste est l'invité qui séjourne au studio ")
+  // Opening it doesn't send it, and Enter, without a reason, says it's missing.
+  const missing = issues.getByText('Indiquez la raison.')
+  await expect(missing).toBeHidden()
   await reason.press('Enter')
+  await expect(missing).toBeVisible()
+  await expect(reason).toBeFocused()
+  // While the form is open, the row's "approuver" sends it.
+  await reason.fill("  L'artiste est l'invité qui séjourne au studio ")
+  await approve.click()
 
   await expect(header).toHaveAccessibleName(/^À régler 1 conflit .*1 approuvé$/)
   await expect(reason).toBeHidden()
