@@ -5,7 +5,7 @@ import App from '../../app'
 import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
-import type { Session } from '../../session-fields'
+import type { Session, StudioSet } from '../../session-fields'
 import { expectUnavailable, jsonBody, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -625,6 +625,61 @@ describe('A collective’s page', () => {
     expect(requestsTo('PATCH', '/api/admin/collectives/collective-1')).toHaveLength(0)
   })
 
+  it('changes a collective left without artists without needing one, and without sending its artists', async () => {
+    const left: Collective = { ...ONDES, members: [] }
+    mockFetch({
+      ...ONDES_PAGE,
+      '/api/admin/collectives/collective-1': { ok: true, collective: left },
+      '/api/admin/artists?collective=collective-1': { ok: true, artists: [] },
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...left, description: 'Depuis 2019.' } },
+    })
+    renderAt('/admin/artistes/collectifs/collective-1')
+
+    await edit()
+    expect(chosen()).toEqual([])
+    // Added, then taken out again, which leaves them as they were.
+    pick('Dora')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Dora' }))
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Depuis 2019.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(changes()).toEqual([{ description: 'Depuis 2019.' }])
+  })
+
+  it('sends only what changed since of a collective without artists, when only its photo was refused', async () => {
+    const left: Collective = { ...ONDES, members: [] }
+    const page = {
+      ...ONDES_PAGE,
+      '/api/admin/collectives/collective-1': { ok: true, collective: left },
+      '/api/admin/artists?collective=collective-1': { ok: true, artists: [] },
+    }
+    mockFetch({
+      ...page,
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...left, description: 'Depuis 2019.' } },
+      'PUT /api/admin/collectives/collective-1/photo': { ok: false, error: 'La photo dépasse 10 Mo.' },
+    })
+    renderAt('/admin/artistes/collectifs/collective-1')
+
+    await edit()
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Depuis 2019.' } })
+    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'ondes.png', { type: 'image/png' })] } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Le profil a été enregistré, mais pas la photo : La photo dépasse 10 Mo.'))
+    expect(changes()).toEqual([{ description: 'Depuis 2019.' }])
+
+    const saved: Collective = { ...left, name: 'Ondes 2', description: 'Depuis 2019.' }
+    mockFetch({
+      ...page,
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: saved },
+      'PUT /api/admin/collectives/collective-1/photo': { ok: true, collective: saved },
+    })
+    fireEvent.change(screen.getByLabelText('Nom du collectif'), { target: { value: 'Ondes 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(changes()).toEqual([{ name: 'Ondes 2' }])
+  })
+
   it("takes out the contact's email, which is then sent null", async () => {
     const changed: Collective = { ...ONDES, email: null, updatedBy: 'other@example.com', updatedAt: '2026-10-06T16:00:00.000Z' }
     mockFetch({ ...ONDES_PAGE, 'PATCH /api/admin/collectives/collective-1': { ok: true, collective: changed } })
@@ -855,6 +910,48 @@ describe('A collective’s page', () => {
     expect(status.closest('tr')).toHaveClass('admin-status-cancelled')
     expect(requestsTo('GET', '/api/admin/applications?collective=collective-1')).toHaveLength(1)
     expect(requestsTo('GET', '/api/admin/sessions?takeover=collective-1')).toHaveLength(0)
+  })
+
+  it('asks first when un-cancelling a session of its takeovers from its row, naming its sets, which stay cancelled', async () => {
+    const cancelledSet = (id: string, performers: StudioSet['performers']): StudioSet => ({
+      id,
+      performers,
+      durationMinutes: 60,
+      performanceTypes: [],
+      otherPerformanceType: '',
+      genres: [],
+      soundcloudTrack: null,
+      youtubeVideo: null,
+      youtubeVideoOffsetMs: 0,
+      application: null,
+      createdAt: TAKEOVER.createdAt,
+      createdBy: TAKEOVER.createdBy,
+      updatedBy: null,
+      updatedAt: null,
+      status: 'cancelled',
+      statusUpdatedBy: null,
+      statusUpdatedAt: null,
+    })
+    const sets = [cancelledSet('set-1', [{ id: 'artist-1', name: 'Aurore' }]), cancelledSet('set-2', [{ id: 'artist-3', name: 'Cyan' }])]
+    const cancelled: Session = { ...TAKEOVER, status: 'cancelled', sets }
+    mockFetch({
+      ...ONDES_PAGE,
+      '/api/admin/sessions?takeover=collective-1': { ok: true, sessions: [cancelled] },
+      'PUT /api/admin/sessions/session-1/status': { ok: true, session: { ...cancelled, status: 'done' } },
+    })
+    renderAt('/admin/artistes/collectifs/collective-1')
+    const status = await screen.findByRole('combobox', { name: named('Statut : ONDES TAKEOVER, sam. 14 nov. 2026') })
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    fireEvent.change(status, { target: { value: 'done' } })
+    expect(confirm).toHaveBeenLastCalledWith('Ces sets resteront annulés\u00a0:\n• Set de Aurore\n• Set de Cyan\nMarquer la session comme jouée ?')
+    await waitFor(() => expect(status).toBeEnabled())
+    expect(status).toHaveValue('cancelled')
+    expect(requestsTo('PUT', '/api/admin/sessions/session-1/status')).toHaveLength(0)
+
+    fireEvent.change(status, { target: { value: 'done' } })
+    await waitFor(() => expect(status.closest('tr')).toHaveClass('admin-status-done'))
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sessions/session-1/status')[0])).toEqual({ status: 'done' })
   })
 
   it("doesn't load its applications again when a takeover's status isn't changed, saying why above its takeovers when it couldn't be", async () => {

@@ -73,7 +73,7 @@ function CollectiveById({ id }: { id: string }) {
               if (!result.ok) return `Le collectif n'a pas pu être enregistré : ${result.error}`
               setChanged(result.collective)
               // Its artists added by name, as saved, are by their id.
-              setUnchanged(savedFields(unchanged, changes, checkCollectiveProfile(result.collective).profile))
+              setUnchanged(savedFields(unchanged, changes, checkCollectiveProfile(result.collective, { allowNone: true }).profile))
               setMembersVersion((version) => version + 1)
             }
             if (photo) {
@@ -126,7 +126,7 @@ function CollectiveById({ id }: { id: string }) {
         <button
           type="button"
           onClick={() => {
-            setUnchanged(checkCollectiveProfile(collective).profile)
+            setUnchanged(checkCollectiveProfile(collective, { allowNone: true }).profile)
             setEditing(true)
           }}
         >

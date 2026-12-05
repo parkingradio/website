@@ -95,9 +95,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   marking those that are "joué", and says that they'll be cancelled too (see [Status](../../server/sessions.md#status)),
   then says « L'événement sur RA ne sera pas modifié. » for an event on RA (see
   [Events on RA](../../server/sessions.md#events-on-ra)). Marking it "jouée" while it has "planifié" sets first asks to
-  confirm too, naming them and saying that they'll be marked "joué". Under it, likewise, whether the session is
-  announced, as "non annoncée" and "annoncée". Un-announcing a session that has an event on RA first asks to confirm
-  too, saying « L'événement sur RA ne sera pas modifié. ». Each says why it couldn't be changed under its own buttons.
+  confirm too, naming them and saying that they'll be marked "joué". Un-cancelling it while it has sets first asks to
+  confirm too, naming them and saying that they'll stay "annulé" (see [Status](../../server/sessions.md#status)). Under
+  it, likewise, whether the session is announced, as "non annoncée" and "annoncée". Un-announcing a session that has an
+  event on RA first asks to confirm too, saying « L'événement sur RA ne sera pas modifié. ». Each says why it couldn't
+  be changed under its own buttons.
   While the session has no date, "annoncée" can't be used, and says « La session n'a pas de date. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Session": the session's details, which "modifier" changes in a form in their place (see
