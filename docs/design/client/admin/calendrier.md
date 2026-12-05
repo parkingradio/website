@@ -258,10 +258,10 @@ day, or none, or showing the list, closes it too, and what was typed in it is lo
 
 The sessions and unavailabilities of the year ahead (see [The calendar](../../server/calendar.md#the-calendar)), the
 365 days from today, month by month: each month of these days where something is listed, by its name, e.g. "novembre
-2026", then a row for each thing, and in place of a month where nothing is listed, or of several in a row, one line that
-says so, e.g. « Rien en janvier 2027. », « Rien d'avril à novembre 2027. », or over two years, « Rien de décembre 2026 à
-février 2027. ». It ends with the day it stops at, « La liste s'arrête au jeudi 18 novembre 2027. ». Available time
-isn't listed: the month shows it.
+2026", then a row for each thing. A month where nothing is listed, or several in a row, are one line instead, e.g.
+« Rien en janvier 2027. », « Rien d'avril à novembre 2027. », or over two years, « Rien de décembre 2026 à février
+2027. ». It ends with the day it stops at, « La liste s'arrête au jeudi 18 novembre 2027. ». Available time isn't
+listed: the month shows it.
 
 Each thing is listed once, on the first of these days it takes some of: the day it starts, or today for something that
 started before. Things are in order of their start, then of their end. A thing's row is in columns, which start at the
