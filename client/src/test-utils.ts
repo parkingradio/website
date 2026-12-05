@@ -1,4 +1,4 @@
-import { act, fireEvent, within } from '@testing-library/react'
+import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
 import { expect, vi } from 'vitest'
@@ -144,14 +144,31 @@ export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
 }
 
 /** A body for `mockFetch` that holds back the answers until `answer` is called with what they are. */
-export function held(): { body: Promise<Body>; answer: (body: Body) => Promise<void> } {
+export function held(): { body: Promise<Body>; answer: (body: Body) => Promise<void>; answerOutsideAct: (body: Body) => void } {
   let resolve!: (body: Body) => void
   const body = new Promise<Body>((settle) => (resolve = settle))
   return {
     body,
     // Within act, so that what the answer changes is rendered once it returns.
     answer: (answered) => act(async () => resolve(answered)),
+    // Outside act, so that React renders what it changes as it would in a browser, e.g. for `focusedOnceSeen`.
+    answerOutsideAct: resolve,
   }
+}
+
+/**
+ * What has the focus as soon as `seen` passes, e.g. once a row is gone, to check that the focus moves in the commit that
+ * changes the page. It's read in the waitFor that sees the change, which runs right after React's DOM changes and layout
+ * effects but before its passive effects, since waiting for the focus would also pass if it only moved later, leaving it
+ * on the page in between.
+ */
+export async function focusedOnceSeen(seen: () => void): Promise<Element | null> {
+  let focused: Element | null = null
+  await waitFor(() => {
+    seen()
+    focused = document.activeElement
+  })
+  return focused
 }
 
 /** The JSON body of a request, e.g. one from `requestsTo`. */

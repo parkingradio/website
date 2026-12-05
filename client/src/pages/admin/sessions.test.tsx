@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, focusedOnceSeen, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -2776,15 +2776,8 @@ describe("A set's form", () => {
     expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement ce set (Set de Cyan) ?')
     expect(requestsTo('DELETE', '/api/admin/sets/set-2')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
-    // The focus goes to the next set's ×, in the commit that removes the row. It's read in the waitFor that sees the row
-    // gone, which runs right after React's DOM changes and layout effects but before its passive effects, since waiting
-    // for the focus would also pass if it only moved later, leaving it on the page in between.
-    let focused: Element | null = null
-    await waitFor(() => {
-      expect(rows(setsTable())).toHaveLength(2)
-      focused = document.activeElement
-    })
-    expect(focused).toBe(screen.getByRole('button', { name: 'supprimer : Set' }))
+    // The focus goes to the next set's ×, in the commit that removes the row.
+    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(2))).toBe(screen.getByRole('button', { name: 'supprimer : Set' }))
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
 
     mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-3': { ok: false, error: 'Boom' } })
@@ -2806,19 +2799,11 @@ describe("A set's form", () => {
 
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     fireEvent.click(await screen.findByRole('button', { name: 'supprimer : Set de Cyan' }))
-    // Read as soon as the set is gone, as in the test above.
-    let focused: Element | null = null
-    await waitFor(() => {
-      expect(rows(setsTable())).toHaveLength(1)
-      focused = document.activeElement
-    })
-    expect(focused).toBe(screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }))
+    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(1))).toBe(
+      screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }))
-    await waitFor(() => {
-      expect(screen.getByText('Aucun set.')).toBeInTheDocument()
-      focused = document.activeElement
-    })
-    expect(focused).toBe(screen.getByRole('heading', { level: 2, name: 'Sets' }))
+    expect(await focusedOnceSeen(() => screen.getByText('Aucun set.'))).toBe(screen.getByRole('heading', { level: 2, name: 'Sets' }))
   })
 
   it('shows the session as the server has it once a set is deleted, which can make it jouée', async () => {
@@ -3251,13 +3236,8 @@ describe('Moving a set to another session', () => {
     expect(go()).not.toHaveAttribute('aria-disabled')
     fireEvent.click(go())
 
-    // The focus goes to the next set's « déplacer », in the commit that removes the row (see the tests of deleting one).
-    let focused: Element | null = null
-    await waitFor(() => {
-      expect(rows(setsTable())).toHaveLength(2)
-      focused = document.activeElement
-    })
-    expect(focused).toBe(screen.getByRole('button', { name: 'déplacer : Set de Cyan' }))
+    // The focus goes to the next set's « déplacer », in the commit that removes the row.
+    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(2))).toBe(screen.getByRole('button', { name: 'déplacer : Set de Cyan' }))
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
     // The session it left, as the server then has it, which is now jouée.
@@ -3291,12 +3271,7 @@ describe('Moving a set to another session', () => {
       fireEvent.click(picker())
       fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
       fireEvent.click(go())
-      let focused: Element | null = null
-      await waitFor(() => {
-        expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
-        focused = document.activeElement
-      })
-      expect(focused).toBe(next())
+      expect(await focusedOnceSeen(() => expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument())).toBe(next())
       expect(notice()).toBeInTheDocument()
     }
   })

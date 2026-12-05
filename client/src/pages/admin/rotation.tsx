@@ -14,6 +14,7 @@ import { search } from './list'
 import { OrderedList } from './ordered-list'
 import { useSorting } from './use-sortable'
 import { sessionPath } from './session-errors'
+import { useFocusBack } from './use-form-opened-by'
 import { Performers } from './set-cells'
 import { Button } from './button'
 import { SectionLink } from './section-link'
@@ -98,13 +99,8 @@ export function Rotation() {
   const credentials = useApi('/api/admin/radio/credentials')
   const [editing, setEditing] = useState(false)
   const [savedNotice, setSavedNotice] = useState(false)
-  // « modifier » gets the focus back once the rotation is no longer being changed.
-  const modify = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(editing)
-  useEffect(() => {
-    if (wasEditing.current && !editing) modify.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
+  // « modifier » gets the focus back once the rotation is no longer being changed, e.g. once it's saved.
+  const { button: modify, close } = useFocusBack(editing, () => setEditing(false))
 
   const updated = rotation && byWhom('Modifiée', rotation.updatedBy, rotation.updatedAt)
   return (
@@ -138,11 +134,11 @@ export function Rotation() {
           {editing ? (
             <EditRotation
               rotation={rotation}
-              onCancel={() => setEditing(false)}
+              onCancel={close}
               onSaved={(rotation) => {
                 saved(rotation)
                 setSavedNotice(true)
-                setEditing(false)
+                close()
               }}
             />
           ) : (
@@ -471,7 +467,9 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
     ;(list.current?.querySelector<HTMLElement>('.admin-handle') ?? document.getElementById(pickerId))?.focus()
   }, [pickerId])
   const previousStep = useRef(step)
-  useEffect(() => {
+  // A layout effect, since the confirmation also closes once the server answers that the rotation can't be saved (see
+  // `useFocusBack`).
+  useLayoutEffect(() => {
     if (step === 'confirming' && previousStep.current === 'editing') {
       dialog.current?.showModal()
       confirm.current?.focus()

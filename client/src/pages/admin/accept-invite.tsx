@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useCheckedForm } from './checked-form'
@@ -29,8 +29,8 @@ export function AcceptInvite() {
     }
   }, [])
 
-  // The message takes the place of the form that was sent, and of the focus it had.
-  useEffect(() => {
+  // The message takes the place of the form that was sent, and of the focus it had, in a layout effect (see `useFocusBack`).
+  useLayoutEffect(() => {
     if (refused) unusable.current?.focus()
   }, [refused])
 

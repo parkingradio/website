@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { Schema } from '../../api/client'
-import { asRole, expectBusy, expectUsable, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
+import { asRole, expectBusy, expectUsable, focusedOnceSeen, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
 import type { Body } from '../../test-utils'
 import { Rotation } from './rotation'
 
@@ -899,12 +899,14 @@ describe('Rotation', () => {
       expect(jsonBody(requestsTo('PUT', ROTATION_URL)[0])).toEqual({ sets: ['b', 'a', 'k', 'f'] })
 
       const savedF = rotationSet('f', ['Fréquence Boréale'], 60, { startsAt: at(ON_AIR_AT + 95 * MINUTE) })
-      await answer.answer({ ...ROTATION, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T03:30:00.000Z', sets: [B, { ...A, startsAt: at(ON_AIR_AT + 65 * MINUTE) }, K, savedF] })
-      expect(screen.getByRole('status')).toHaveTextContent('La rotation a été enregistrée.')
+      answer.answerOutsideAct({ ...ROTATION, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T03:30:00.000Z', sets: [B, { ...A, startsAt: at(ON_AIR_AT + 65 * MINUTE) }, K, savedF] })
+      // « modifier » gets the focus in the commit that removes the list.
+      expect(await focusedOnceSeen(() => expect(screen.getByRole('status')).toHaveTextContent('La rotation a été enregistrée.'))).toBe(
+        screen.getByRole('button', { name: 'modifier' }),
+      )
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(spaced(screen.getByText(/^Modifiée par/).textContent)).toBe('Modifiée par admin@example.com le 1 octobre 2026 à 23 h 30.')
       expect(rows().map(performersOf)).toEqual(['23 hBrume, Cyan', 'vendredi 2 octobre', '0 h 05Aurore', 'Kwame', '0 h 35Fréquence Boréale'])
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'modifier' }))
 
       // Until the rotation is changed again.
       fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
@@ -936,12 +938,13 @@ describe('Rotation', () => {
         [`PUT ${ROTATION_URL}`]: { ok: false, error: "This set can't be added to the rotation", setIndex: 3, reasons: ['not-announced', 'cancelled'] },
       })
 
-      expect(spaced((await screen.findByRole('alert')).textContent)).toBe(
+      // The dialog closes, with the focus back on « enregistrer », in the commit that says why.
+      expect(await focusedOnceSeen(() => screen.getByRole('alert'))).toBe(screen.getByRole('button', { name: 'enregistrer' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(spaced(screen.getByRole('alert').textContent)).toBe(
         `Le set de Fréquence Boréale (${SATURDAY}) ne peut pas être ajouté à la rotation : la session n'est pas annoncée, le set est annulé.`,
       )
       expect(draft().map(performersOf)).toEqual(['1 Brume, Cyan', '2 Aurore', '3 Kwame', '4 Fréquence Boréale'])
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'enregistrer' }))
       await waitFor(() => expect(requestsTo('GET', CANDIDATES_URL)).toHaveLength(2))
     })
 
