@@ -10,7 +10,8 @@ the month and the chosen day, or the list (see [The list](#the-list)).
 
 ## What's shown
 
-Sessions, unavailabilities, available time and conflicts each have their own color, which the legend gives:
+Sessions, unavailabilities, available time, conflicts and sessions outside protected time each have their own look,
+which the legend gives:
 
 - Sessions have their title. Sessions that are done or cancelled take the [status colors](layout.md#status-colors), with
   "jouée" or "annulée" written. Past planned sessions keep their color, so that one that wasn't marked "jouée" stands
@@ -28,14 +29,17 @@ Sessions, unavailabilities, available time and conflicts each have their own col
   border, and "conflit".
   Approved conflicts don't: only "À régler" and the chosen day say them (see [À régler](#à-régler) and
   [The chosen day](#the-chosen-day)).
+- Sessions outside protected time (see [À régler](#à-régler)) are striped in the month, on each day they take, with a
+  conflict's red frame too when they have "conflit".
 
-In the legend, "session", "indisponible", "disponible" and "conflit" each have a tooltip that says what it is (see
-[Tooltips](layout.md#tooltips)):
+In the legend, "session", "indisponible", "disponible", "conflit" and "hors plage protégée" each have a tooltip that
+says what it is (see [Tooltips](layout.md#tooltips)):
 
 - "session": « Toutes les sessions qui ont une date. »
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
 - "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
+- "hors plage protégée": « Session à venir qui n'est pas entièrement dans une plage protégée. »
 
 On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)).
 
@@ -169,8 +173,10 @@ the stretches of its available time (see [Availability](#availability)), in orde
 started on an earlier day first: things by start, then end, and before a stretch that starts when they do. A session
 also has its sets' performers, cut short when they don't fit. A thing that's in a conflict that isn't approved has
 "conflit" on the days the time it overlaps the other thing takes some of. Screen readers read each thing's kind before
-it, and « , calendrier » or « , avec » between its title and its calendar or performers, e.g. « indisponible :
-RÉPARATION, calendrier Calendrier de l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume ».
+it, « , calendrier » or « , avec » between its title and its calendar or performers, and « , hors plage protégée » after
+a session outside protected time's title and performers, before "conflit", e.g. « indisponible : RÉPARATION, calendrier
+Calendrier de l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume », « ma session : LIVE PERFORMANCE, avec
+Ondine, hors plage protégée ».
 
 What lasts until the end of the day, 00:00, or later stretches down to fill the room left in the day: things, e.g.
 "toute la journée", "dès 15 h" or "21 h – 1 h", and available time, "disponible" or "dispo dès 11 h". When several do,
@@ -195,11 +201,12 @@ way, since the chosen day has them.
 
 On narrow screens like phones, each day of the month shows its number, its "+", and marks in place of the words of
 what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, as
-the legend shows (an unavailability's dashed border), or a « ★ » for each of the team member's own sessions, with a red
-frame when the thing has "conflit" on the day; a session that's done is filled grey, and one that's cancelled hollow,
-which the legend shows too, as "jouée" and "annulée", and so is the team member's own's « ★ ». Then a green circle when
-the day has available time. Screen readers still read the day's words, as its description, and the chosen day writes
-them. Tapping a day chooses it, or unchooses it, the month having no links to sessions there.
+the legend shows (an unavailability's dashed border), or a « ★ » for each of the team member's own sessions, striped
+when it's a session outside protected time, with a red frame when the thing has "conflit" on the day; a session that's
+done is filled grey, and one that's cancelled hollow, which the legend shows too, as "jouée" and "annulée", and so is
+the team member's own's « ★ ». Then a green circle when the day has available time. Screen readers still read the day's
+words, as its description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having
+no links to sessions there.
 
 
 ### Availability

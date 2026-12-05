@@ -353,7 +353,10 @@ describe('Calendrier', () => {
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
+        'hors plage protégée': "Session à venir qui n'est pas entièrement dans une plage protégée.",
       }
+      // With its look, e.g. the stripes of the sessions outside protected time.
+      expect(legend.querySelectorAll('.calendar-swatch.calendar-unprotected')).toHaveLength(1)
       expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual(Object.keys(tips))
       for (const [name, tip] of Object.entries(tips)) {
         const button = within(legend).getByRole('button', { name })
@@ -483,7 +486,7 @@ describe('Calendrier', () => {
       ])
     })
 
-    it('says when a session is outside protected time, on each day it takes, and the month does not', async () => {
+    it('says when a session is outside protected time, on each day it takes, which the month stripes', async () => {
       const unprotectedSessions = [unprotected(TAKEOVER)]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions } })
       renderAt('/admin/calendrier?day=2026-11-21')
@@ -496,7 +499,16 @@ describe('Calendrier', () => {
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
         "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsablehors plage protégéeconflit avec l'indisponibilité Séjours",
       )
-      expect(cellText('2026-11-21')).not.toContain('protégée')
+      // The month stripes it on each day it takes, and no other session, and screen readers are told, before "conflit".
+      for (const day of ['2026-11-21', '2026-11-22']) {
+        expect(cell(day).querySelector('li.calendar-session')).toHaveClass('calendar-unprotected')
+        expect(cellText(day)).toContain('session : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyan, hors plage protégéeconflit')
+      }
+      expect(cell('2026-11-07').querySelector('li.calendar-session')).not.toHaveClass('calendar-unprotected')
+      expect(cellText('2026-11-07')).not.toContain('protégée')
+      // So does its mark on narrow screens, and not the stay's.
+      const striped = [...cell('2026-11-21').querySelectorAll('.calendar-mark')].map((mark) => mark.classList.contains('calendar-mark-unprotected'))
+      expect(striped).toEqual([false, true])
     })
 
     it("says who's responsible for a session, the team member themselves, another team member, or none, which the month doesn't", async () => {
@@ -1928,7 +1940,7 @@ describe("Calendrier's links to the team member's calendars", () => {
       within(legend())
         .getAllByRole('listitem')
         .map((item) => within(item).queryByRole('link') !== null),
-    ).toEqual([true, true, true, false, false, false])
+    ).toEqual([true, true, true, false, false, false, false])
 
     // Not read again when the month or the view changes.
     fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))

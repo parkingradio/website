@@ -365,11 +365,12 @@ const LEGEND = [
     calendar: { path: 'availability', of: 'disponibilités' },
   },
   { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
+  { kind: 'unprotected', name: 'hors plage protégée', tip: "Session à venir qui n'est pas entièrement dans une plage protégée.", calendar: null },
 ] as const
 
-// What sessions, unavailabilities, available time and conflicts are, in tooltips, with their colors, and on narrow
-// screens their marks (see calendrier.css), and the links to the team member's calendars of the sessions, the
-// unavailabilities and the available time once their token is known.
+// What sessions, unavailabilities, available time, conflicts and sessions outside protected time are, in tooltips, with
+// their looks, and on narrow screens their marks (see calendrier.css), and the links to the team member's calendars of
+// the sessions, the unavailabilities and the available time once their token is known.
 function Legend({ token }: { token: string | null }) {
   return (
     <ul className="calendar-legend" aria-label="Légende">

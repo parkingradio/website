@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, adminMenu, colleague, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -382,9 +382,13 @@ test('available time shows the protected time without sessions or unavailabiliti
   const next = addDays(day, 1)
   const [loft, blocks, team] = [`Loft ${unique}`, `Blocages ${unique}`, `Équipe ${unique}`]
   // Protected from 11 h to 18 h on `day`, around a meeting and a session, and from 15 h on the next day, by two holds
-  // feeds, one whose last read failed and one not read yet, where a session from 13 h to 17 h is outside protected time.
+  // feeds, one whose last read failed and one not read yet, where a session from 13 h to 17 h, the team member's own, is
+  // outside protected time.
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const { id: you } = await (await page.request.get('/api/admin/me')).json()
   const inside = ownSession(`inside-${unique}`, `E2E ${unique}`, at(day, '15:00'), at(day, '17:00'))
-  const outside = ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00'))
+  const outside = { ...ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00')), assignee: { id: you, email: admin.email } }
   await withCalendar(page, {
     feeds: [ownFeed(`loft-${unique}`, loft, day, { kind: 'holds', error: FAILED }), ownFeed(`blocks-${unique}`, blocks, day, { kind: 'holds', read: false }), ownFeed(`team-${unique}`, team, day)],
     unavailabilities: [{ feedId: `team-${unique}`, start: at(day, '12:00'), end: at(day, '13:00'), wholeDay: false, title: `RÉUNION ${unique}` }],
@@ -398,18 +402,23 @@ test('available time shows the protected time without sessions or unavailabiliti
     conflicts: [],
     unprotectedSessions: [{ id: outside.id, title: outside.title, start: outside.start!, end: outside.end! }],
   })
-  await logIn(page, { at: `/admin/calendrier?month=${day.slice(0, 7)}` })
+  await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}`)
 
-  // The fixture's stretches, as the server would give them, cut to each day, on a day with a session too. The month says
-  // nothing of the session outside protected time.
+  // The fixture's stretches, as the server would give them, cut to each day, on a day with a session too.
   const available = (day: string) => dayCell(page, day).locator('.calendar-available')
   await expect(available(day)).toHaveText(['dispo 11 h – 12 h', 'dispo 13 h – 15 h', 'dispo 17 h – 18 h'])
   await expect(available(next)).toHaveText(['dispo dès 17 h'])
   // Which stretches down to the bottom of its day, which it lasts until the end of. Phones show marks in place of the
   // words.
   if (!isMobile) await expect.poll(() => reachesCellBottom(available(next))).toBe(true)
-  await expect(dayCell(page, next)).not.toContainText('protégée')
   if (isMobile) await expect(dayCell(page, day).locator('.calendar-mark-available')).toBeVisible()
+  // The month stripes the session outside protected time, its « ★ » on phones, which screen readers are told, but not
+  // the session within it.
+  await expect(dayCell(page, next).locator('li.calendar-session')).toContainText(`${outside.title}, hors plage protégée`)
+  await expect(dayCell(page, day)).not.toContainText('protégée')
+  const shown = (day: string) => dayCell(page, day).locator(isMobile ? '.calendar-mark-session' : 'li.calendar-session')
+  await expect(shown(next)).toHaveCSS('background-image', /^repeating-linear-gradient/)
+  await expect(shown(day)).toHaveCSS('background-image', 'none')
 
   // The holds feeds' warnings, and the session outside protected time, the only one, since the server under test has no
   // holds feed, whose row shows its day.
@@ -425,7 +434,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   await (isMobile ? row.tap() : row.click())
   await expect(page).toHaveURL(new RegExp(`[?&]day=${next}`))
   await expect(dayButton(page, next)).toBeFocused()
-  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`session13 h – 17 h${outside.title}sans responsablehors plage protégée`])
+  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`★ sessionma session13 h – 17 h${outside.title}responsable : voushors plage protégée`])
   await dayButton(page, day).click()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
@@ -435,7 +444,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   // The list says so too.
   await page.getByRole('button', { name: 'liste' }).click()
   await expect(page.getByRole('region', { name: 'À venir' }).getByRole('button').filter({ hasText: outside.title })).toHaveText(
-    `${dayInYear(next)} session 13 h – 17 h ${outside.title} · hors plage protégéesans responsable`,
+    `${dayInYear(next)} ★ sessionma session 13 h – 17 h ${outside.title} · hors plage protégéeresponsable : vous`,
   )
   expect(await scrollsSideways(page)).toBe(false)
 })
@@ -568,6 +577,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
+    'hors plage protégée': "Session à venir qui n'est pas entièrement dans une plage protégée.",
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })
@@ -596,7 +606,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
   // legend's next row.
   if (isMobile) {
     const boxes = await Promise.all((await legend.locator('button, a').all()).map(async (target) => (await target.boundingBox())!))
-    expect(boxes.map(fingerSized)).toEqual(Array(7).fill(true))
+    expect(boxes.map(fingerSized)).toEqual(Array(8).fill(true))
     for (const [i, box] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(overlap(box, other)).toBe(false)
   }
 
