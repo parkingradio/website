@@ -143,7 +143,7 @@ describe('AcceptInvite', () => {
 
   it("says in French that the link can't be used once the server refuses the invite, in place of the form", async () => {
     mockFetch({
-      '/api/auth/accept-invite': { ok: false, error: 'Invalid or expired invite link' },
+      '/api/auth/accept-invite': { ok: false, error: 'Invalid or expired invite link', invalidInvite: true },
       '/api/admin/me': { ok: true, id: 'admin-id', email: 'inviter@example.com', role: 'admin' },
     })
     renderAcceptInvite()

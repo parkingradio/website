@@ -112,7 +112,7 @@ their logged-in sessions, connections and tokens to publish on RA end, e.g. when
 also clears the session cookie, as logging out does, so that whoever accepts it in someone else's browser, e.g. that of
 the team member who sent the invite, then logs in as themselves; the team member who was logged in there stays logged in
 in other browsers. Fails with 400, which changes nothing: missing fields, a password that's too short, or an invalid or
-expired invite (`{"ok": false, "error": "Invalid or expired invite link"}`, which the client relies on).
+expired invite, whose error alone has `invalidInvite`, set to `true`.
 
 ## `GET /api/admin/me`
 

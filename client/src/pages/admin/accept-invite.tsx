@@ -5,9 +5,6 @@ import { useCheckedForm } from './checked-form'
 import { FormActions, Labeled } from './fields'
 
 const MIN_PASSWORD_LENGTH = 8
-// The server's error for an invite it refuses as invalid or expired (see POST /api/auth/accept-invite in
-// docs/design/server/team.md), which the page says in French. It shows its other errors as they are.
-const INVALID_INVITE = 'Invalid or expired invite link'
 
 export function AcceptInvite() {
   const [searchParams] = useSearchParams()
@@ -48,7 +45,7 @@ export function AcceptInvite() {
     const result = await api.POST('/api/auth/accept-invite', { body: { token, password } })
     if (result.ok) navigate('/admin', { state: { message: 'Mot de passe enregistré, vous pouvez maintenant vous connecter.' } })
     // The form goes away, as on success, so nothing is returned.
-    else if (result.error === INVALID_INVITE) setRefused(true)
+    else if ('invalidInvite' in result && result.invalidInvite) setRefused(true)
     else return result.error
     return null
   })

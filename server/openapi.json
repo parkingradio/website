@@ -7,6 +7,27 @@
   },
   "components": {
     "schemas": {
+      "AcceptInviteError": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "invalidInvite": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "AdminArtistProfile": {
         "type": "object",
         "properties": {
@@ -4896,7 +4917,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/AcceptInviteError"
                 }
               }
             }

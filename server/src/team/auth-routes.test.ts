@@ -405,7 +405,7 @@ describe('auth routes', () => {
         })
 
         expect(response.statusCode).toBe(400)
-        expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link' })
+        expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
         // Whoever was logged in stays so.
         expect(response.headers['set-cookie']).toBeUndefined()
       }
@@ -425,7 +425,7 @@ describe('auth routes', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link' })
+      expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
       expect(response.headers['set-cookie']).toBeUndefined()
       expect(dbState.updatedPasswordHashes).toHaveLength(0)
     })

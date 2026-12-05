@@ -34,7 +34,7 @@ second, « Confirmez le mot de passe. » or « Les mots de passe ne corresponden
 whoever was logged in in that browser, and the page then leads to the login form at `/admin`, which says that it was
 saved. When someone is logged in, the page says so above the form: "Ce navigateur est connecté en tant que <email>.
 Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. When the link has no token, or
-once the server refuses the invite as invalid or expired (see
+once the server refuses the invite as invalid or expired (`invalidInvite`, see
 [`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)), the page shows under its title, in
 place of the form, « Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un
 admin. », and « Si vous avez déjà choisi votre mot de passe, connectez-vous. », where « connectez-vous » leads to the
