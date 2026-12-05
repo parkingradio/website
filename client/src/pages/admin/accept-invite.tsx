@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useCheckedForm } from './checked-form'
 import { FormActions, Labeled } from './fields'
 
 const MIN_PASSWORD_LENGTH = 8
+// The server's error for an invite it refuses as invalid or expired (see POST /api/auth/accept-invite in
+// docs/design/server/team.md), which the page says in French. It shows its other errors as they are.
+const INVALID_INVITE = 'Invalid or expired invite link'
 
 export function AcceptInvite() {
   const [searchParams] = useSearchParams()
@@ -14,6 +17,8 @@ export function AcceptInvite() {
   const [confirmPassword, setConfirmPassword] = useState('')
   // Who's logged in in this browser, if anyone, whom saving the password logs out (see POST /api/auth/accept-invite).
   const [loggedInAs, setLoggedInAs] = useState<string>()
+  // Whether the server refused the invite, which can't be used anymore.
+  const [refused, setRefused] = useState(false)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -35,43 +40,58 @@ export function AcceptInvite() {
   else if (confirmPassword !== password) errors.confirmPassword = 'Les mots de passe ne correspondent pas.'
   const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, async () => {
     const result = await api.POST('/api/auth/accept-invite', { body: { token, password } })
-    if (!result.ok) return result.error
-    navigate('/admin', { state: { message: 'Mot de passe enregistré, vous pouvez maintenant vous connecter.' } })
+    if (result.ok) navigate('/admin', { state: { message: 'Mot de passe enregistré, vous pouvez maintenant vous connecter.' } })
+    // The form goes away then too, so that it stays busy, as on success.
+    else if (result.error === INVALID_INVITE) setRefused(true)
+    else return result.error
     return null
   })
 
   return (
     <div className="admin-auth">
       <h1>Choisir un mot de passe</h1>
-      {loggedInAs !== undefined && (
-        <p className="admin-notice" role="status">
-          Ce navigateur est connecté en tant que {loggedInAs}. Enregistrer ce mot de passe le déconnectera.
-        </p>
+      {token === '' || refused ? (
+        <>
+          <p className="admin-error" role="alert">
+            Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin.
+          </p>
+          <p>
+            Si vous avez déjà choisi votre mot de passe, <Link to="/admin">connectez-vous</Link>.
+          </p>
+        </>
+      ) : (
+        <>
+          {loggedInAs !== undefined && (
+            <p className="admin-notice" role="status">
+              Ce navigateur est connecté en tant que {loggedInAs}. Enregistrer ce mot de passe le déconnectera.
+            </p>
+          )}
+          <form ref={form} className="admin-form" onSubmit={submit} noValidate>
+            <Labeled label="Mot de passe" error={shown('password')}>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                aria-invalid={shown('password') ? true : undefined}
+                onChange={(event) => setPassword(event.target.value)}
+                onBlur={leave('password')}
+              />
+            </Labeled>
+            <p className="admin-hint">Au moins {MIN_PASSWORD_LENGTH} caractères.</p>
+            <Labeled label="Confirmer le mot de passe" error={shown('confirmPassword')}>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                aria-invalid={shown('confirmPassword') ? true : undefined}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                onBlur={leave('confirmPassword')}
+              />
+            </Labeled>
+            <FormActions error={error} busy={busy} submitLabel="enregistrer le mot de passe" />
+          </form>
+        </>
       )}
-      <form ref={form} className="admin-form" onSubmit={submit} noValidate>
-        <Labeled label="Mot de passe" error={shown('password')}>
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            aria-invalid={shown('password') ? true : undefined}
-            onChange={(event) => setPassword(event.target.value)}
-            onBlur={leave('password')}
-          />
-        </Labeled>
-        <p className="admin-hint">Au moins {MIN_PASSWORD_LENGTH} caractères.</p>
-        <Labeled label="Confirmer le mot de passe" error={shown('confirmPassword')}>
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            aria-invalid={shown('confirmPassword') ? true : undefined}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            onBlur={leave('confirmPassword')}
-          />
-        </Labeled>
-        <FormActions error={error} busy={busy} submitLabel="enregistrer le mot de passe" />
-      </form>
     </div>
   )
 }
