@@ -482,7 +482,7 @@ describe('The bookmarklet', () => {
   const BY_HAND = 'Choisissez-le dans « Événement RA » avec « modifier », sur la page de la session.'
   it.each<[string, () => Response, string | null]>([
     ['le lien de publication n’est plus valide', () => Response.json({ ok: false, error: "The token isn't valid, or has expired" }, { status: 403 }), BY_HAND],
-    ['la session a déjà un événement RA', () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 }), 'Vérifiez « Événement RA » sur la page de la session.'],
+    ['la session a déjà un événement RA', () => Response.json({ ok: false, error: 'This session already has an event on RA', hasRaEvent: true }, { status: 409 }), 'Vérifiez « Événement RA » sur la page de la session.'],
     ['la session n’existe plus', () => Response.json({ ok: false, error: 'No such session' }, { status: 404 }), null],
     ['Something went wrong', () => Response.json({ ok: false, error: 'Something went wrong' }, { status: 500 }), BY_HAND],
     [`${SITE} a répondu 502`, () => new Response('Bad gateway', { status: 502 }), BY_HAND],
@@ -530,9 +530,17 @@ describe('The bookmarklet', () => {
   })
 
   it('says to check the session’s page when the session already has an event on RA, creating nothing', async () => {
-    answers.publication = () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 })
+    // By its hasRaEvent, whatever its message.
+    answers.publication = () => Response.json({ ok: false, error: 'Some message', hasRaEvent: true }, { status: 409 })
     run()
     expect(await screen.findByText('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')).toBeInTheDocument()
+    expect(toRa()).toEqual([])
+  })
+
+  it('never tells that the session already has an event on RA by the site’s message', async () => {
+    answers.publication = () => Response.json({ ok: false, error: 'This session already has an event on RA' }, { status: 409 })
+    run()
+    expect(await screen.findByText('Quelque chose n’a pas fonctionné : This session already has an event on RA.')).toBeInTheDocument()
     expect(toRa()).toEqual([])
   })
 })

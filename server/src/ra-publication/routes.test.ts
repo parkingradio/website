@@ -62,6 +62,9 @@ afterEach(() => {
   delete process.env.JWT_SECRET
 })
 
+// What the endpoints refuse with when the session already has an event on RA.
+const HAS_ONE = { ok: false, error: HAS_RA_EVENT, hasRaEvent: true }
+
 // The RA events the server keeps, which it drops once the bookmarklet saved an event it created.
 const raEvents = { invalidate: vi.fn() }
 
@@ -118,9 +121,11 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
       session({ id: 'session-2', status: 'cancelled' }),
       session({ id: 'session-3', status: 'done' }),
       session({ id: 'session-4', raEventId: '2400123' }),
-      // Whether it's played or not, it says that it has one.
+      // Whatever else, it says that it has one.
       session({ id: 'session-5', raEventId: '2400123', status: 'done' }),
       session({ id: 'session-6' }),
+      session({ id: 'session-7', raEventId: '2400123', status: 'cancelled' }),
+      session({ id: 'session-8', raEventId: '2400123', startAt: null }),
     ]
     const app = await buildApp()
     const refused = async (id: string) => {
@@ -131,8 +136,10 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
     expect(await refused('session-1')).toEqual({ ok: false, error: 'The session has no start' })
     expect(await refused('session-2')).toEqual({ ok: false, error: 'This session is cancelled' })
     expect(await refused('session-3')).toEqual({ ok: false, error: 'This session has been played' })
-    expect(await refused('session-4')).toEqual({ ok: false, error: 'This session already has an event on RA' })
-    expect(await refused('session-5')).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    expect(await refused('session-4')).toEqual(HAS_ONE)
+    expect(await refused('session-5')).toEqual(HAS_ONE)
+    expect(await refused('session-7')).toEqual(HAS_ONE)
+    expect(await refused('session-8')).toEqual(HAS_ONE)
     // Until its end, though it's still planned.
     vi.setSystemTime(ENDED_AT.getTime() - 1)
     expect((await issue(app, 'session-6')).statusCode).toBe(200)
@@ -249,7 +256,7 @@ describe('GET /api/ra-publication', () => {
       return response.json()
     }
     expect(await refused('session-2')).toEqual({ ok: false, error: 'This session has been played' })
-    expect(await refused('session-3')).toEqual({ ok: false, error: 'This session already has an event on RA' })
+    expect(await refused('session-3')).toEqual(HAS_ONE)
     // Within the hour the token lasts, until its end.
     vi.setSystemTime(ENDED_AT.getTime() - 1)
     expect((await publication(app, await signedFor('session-4'))).statusCode).toBe(200)
@@ -366,7 +373,7 @@ describe('PUT /api/ra-publication/ra-event', () => {
     for (const raEvent of ['2400124', '2400123']) {
       const again = await save(app, token, { raEvent })
       expect(again.statusCode).toBe(409)
-      expect(again.json()).toEqual({ ok: false, error: 'This session already has an event on RA' })
+      expect(again.json()).toEqual(HAS_ONE)
       expect(again.headers['cache-control']).toBe('no-store')
     }
     expect(find('session-1')!.raEventId).toBe('2400123')

@@ -3236,6 +3236,27 @@
         ],
         "additionalProperties": false
       },
+      "RaPublicationConflict": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "hasRaEvent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "RaPublicationToken": {
         "type": "object",
         "properties": {
@@ -11720,7 +11741,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/RaPublicationConflict"
                 }
               }
             }
@@ -11780,7 +11801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/RaPublicationConflict"
                 }
               }
             }
@@ -11920,7 +11941,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/RaPublicationConflict"
                 }
               }
             }

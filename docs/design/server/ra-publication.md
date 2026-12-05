@@ -16,7 +16,8 @@ A session's event can only be published while the session has a start, since RA 
 that it isn't created twice. Otherwise,
 [`POST /api/admin/sessions/:id/ra-publication`](#post-apiadminsessionsidra-publication) gives no token for it, and
 [`GET /api/ra-publication`](#get-apira-publication) no longer gives its event: both fail with 409, with an error that
-says why.
+says why. When the session has an event on RA, whatever else, the error says so, and, unlike the others, has
+`hasRaEvent` set to `true`, which the bookmarklet tells it apart by.
 
 ## The token
 
@@ -129,4 +130,5 @@ same. Once it's saved, the server drops the RA events it keeps, so that the next
 | `raEvent` | string | The event, as a session's `raEvent` takes it (see [Links, in Sessions](sessions.md#links)), but never none |
 
 Responds `{"ok": true}`. Fails with 403 without a valid token, 400 when `raEvent` isn't an event on RA, 404 when the
-session no longer exists, and 409 when it already has an event on RA, even the same one.
+session no longer exists, and 409 when it already has an event on RA, even the same one, whose error has `hasRaEvent`
+set to `true`, as above.

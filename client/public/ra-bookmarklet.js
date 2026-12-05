@@ -87,8 +87,6 @@
   const reason = (message) => message.replace(/\.$/, '')
   const SOMETHING_WRONG = 'Quelque chose n’a pas fonctionné'
   const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » et « Ouvrir RA » sur la page de la session'
-  // What the site says when the session already has an event on RA.
-  const HAS_RA_EVENT = 'This session already has an event on RA'
   // Outside production, that the event is created on RA all the same, naming the environment as the site's pages do.
   const warning = (environment) => {
     const stamp = environment === 'development' ? 'DEV' : String(environment).toUpperCase()
@@ -225,7 +223,7 @@
     if (response.status === 403) return fail(`Ce lien de publication a expiré, ou ne vient pas de ${SITE} : ${PUBLISH_AGAIN}, puis sur le favori de ce site.`)
     const given = await response.json().catch(() => null)
     // E.g. it was created from a session's page that was left open since.
-    if (given?.error === HAS_RA_EVENT) return fail('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')
+    if (given?.hasRaEvent) return fail('La session a déjà un événement RA : vérifiez « Événement RA » sur la page de la session.')
     if (!given?.ok) throw new Error(given?.error ?? `${SITE} a répondu ${response.status}`)
     // Sent to RA as the site gives it, with its flyer, once RA has it.
     const input = given.event
