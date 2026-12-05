@@ -1714,6 +1714,27 @@ describe("A session's page", () => {
     expect(screen.getByText('Changée ailleurs.')).toBeInTheDocument()
   })
 
+  it("starts its form from the session as it was when it opened, even when its status changes while the form's lists load", async () => {
+    // Another team member changed its description meanwhile, which its status's answer shows.
+    const changed: Session = { ...SESSION, status: 'done', description: 'Changée ailleurs.', effectiveDescription: 'Changée ailleurs.' }
+    const collectives = held()
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/collectives': collectives.body, 'PUT /api/admin/sessions/session-1/status': { ok: true, session: changed } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    const played = within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'jouée' })
+    fireEvent.click(played)
+    await waitFor(() => expect(played).toHaveAttribute('aria-pressed', 'true'))
+    await collectives.answer({ ok: true, collectives: [ONDES] })
+    await screen.findByRole('group', { name: 'Quand' })
+    expect(screen.getByLabelText('Description')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
+  })
+
   it('goes through the years a date field gives as a year is typed, saying what is wrong', async () => {
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS })
     renderAt('/admin/sessions/session-1')

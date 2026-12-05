@@ -1176,6 +1176,18 @@ describe('An application’s page', () => {
     expect(screen.getByText('Changé ailleurs.')).toBeInTheDocument()
   })
 
+  it('opens its form with the application as the page last showed it', async () => {
+    const changed = { ...APPLICATION, status: 'accepted', details: 'Changé ailleurs.' }
+    mockFetch({ ...PAGE, 'PUT /api/admin/applications/application-1/decision': { ok: true, application: changed } })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'retenue' }))
+    await waitFor(() => expect(screen.getByText('Changé ailleurs.')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+
+    expect(screen.getByLabelText('Questions ou détails')).toHaveValue('Changé ailleurs.')
+  })
+
   it('changes when the application was received, to the start of the day picked', async () => {
     mockFetch({ ...PAGE, 'PATCH /api/admin/applications/application-1': { ok: true, application: APPLICATION } })
     renderAt('/admin/candidatures/application-1')

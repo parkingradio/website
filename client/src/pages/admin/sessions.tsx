@@ -1153,14 +1153,16 @@ type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'appli
 // its assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read
 // from RA, which it doesn't wait for. When the collectives or the team members can't be loaded, it says so. A new
 // session can start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when
-// its artist would like to play.
+// its artist would like to play. The form starts from `initial` as it was when this mounted, when the form opened, even
+// if the session changed while they loaded, e.g. its status, like its page compares it with (see `changedFields`).
 function SessionFormWithChoices({
   takeoverId,
   fromApplication,
-  initial,
+  initial: opening,
   sets,
   ...props
 }: SessionFormWithChoicesProps) {
+  const [initial] = useState(opening)
   const collectives = useApi('/api/admin/collectives')
   const applications = useApi('/api/admin/applications')
   const team = useApi('/api/admin/team-members')
