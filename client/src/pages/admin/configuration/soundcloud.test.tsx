@@ -18,7 +18,7 @@ describe('The SoundCloud app', () => {
   const verified = () => screen.queryByRole('status', { name: 'Identifiants acceptés par SoundCloud' })
   const saved = () => screen.queryByRole('status', { name: 'Identifiants enregistrés' })
   const VERIFY_FIRST = "Vérifiez d'abord les identifiants."
-  const TYPE_SECRET = 'Tapez le secret pour vérifier les identifiants.'
+  const TYPE_SECRET = 'Tapez le Client secret pour vérifier les identifiants.'
   const type = (id: string, secret: string) => {
     fireEvent.change(clientId(), { target: { value: id } })
     fireEvent.change(clientSecret(), { target: { value: secret } })
@@ -56,9 +56,9 @@ describe('The SoundCloud app', () => {
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
-    expectUnavailable(verifyButton(), "Tapez l'ID et le secret pour vérifier les identifiants.")
+    expectUnavailable(verifyButton(), 'Tapez le Client ID et le Client secret pour vérifier les identifiants.')
     fireEvent.change(clientSecret(), { target: { value: 'client-secret' } })
-    expectUnavailable(verifyButton(), "Tapez l'ID pour vérifier les identifiants.")
+    expectUnavailable(verifyButton(), 'Tapez le Client ID pour vérifier les identifiants.')
     fireEvent.change(clientSecret(), { target: { value: '' } })
     fireEvent.change(clientId(), { target: { value: 'client-id' } })
     expectUnavailable(verifyButton(), TYPE_SECRET)

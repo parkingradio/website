@@ -21,6 +21,7 @@ export function SoundCloudCredentials() {
       saved={loaded.value.credentials}
       savedId={loaded.value.credentials?.clientId ?? ''}
       labels={{ id: 'Client ID', secret: 'Client secret' }}
+      nouns={{ id: 'le Client ID', secret: 'le Client secret' }}
       service="SoundCloud"
       check={({ id, secret }) => api.POST('/api/admin/radio/credentials/check', { body: { clientId: id, clientSecret: secret } })}
       save={({ id, secret }) => api.PUT('/api/admin/radio/credentials', { body: { clientId: id, clientSecret: secret } })}
