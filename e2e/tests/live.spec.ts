@@ -45,7 +45,34 @@ test('during a live, the bar says « ● live », with its title and since when,
   await expect(youtube(page)).toHaveAttribute('data-loads', '1')
 })
 
+test('during a live, the home page starts it on its own, muted, in its box, and the bar’s speaker turns its sound on', async ({ page, hasDrawer }) => {
+  await withLive(page, LIVE)
+  await page.goto('/')
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, load ${LIVE.id}`)
+  await expect(youtube(page)).toHaveAttribute('data-muted', 'true')
+  await expect(youtube(page)).toBeVisible()
+  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  await expect(floatingPicture(page)).toHaveCount(0)
+  await videoPlays(page)
+  await expect(bar(page).getByRole('button', { name: 'pause' })).toBeVisible()
+
+  // On phones, the bar shows the speaker, which is as easy to tap as the play button, without the slider.
+  const speaker = bar(page).getByRole('button', { name: 'remettre le son' })
+  const slider = bar(page).getByRole('slider', { name: 'volume' })
+  if (hasDrawer) {
+    await expect(slider).toBeHidden()
+    expect((await speaker.boundingBox())!.width).toBeGreaterThanOrEqual(40)
+  } else await expect(slider).toBeVisible()
+  await speaker.click()
+  await expect(youtube(page)).toHaveAttribute('data-muted', 'false')
+  await expect(youtube(page)).toHaveAttribute('data-volume', '100')
+  await expect(bar(page).getByRole('button', { name: 'couper le son' })).toBeVisible()
+  await expect(bar(page).getByRole('button', { name: 'pause' })).toBeVisible()
+})
+
 test('during a live, the home page’s box shows its cover, which plays it there', async ({ page }) => {
+  // Visitors who asked for less motion don't get the live started on its own.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await withLive(page, LIVE)
   await page.goto('/')
   await expect(page.locator('.youtube-cover img')).toHaveAttribute('src', `https://i.ytimg.com/vi/${LIVE.id}/hqdefault_live.jpg`)

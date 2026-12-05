@@ -48,7 +48,7 @@ export type PlayerState = {
   loading: boolean
   volume: Volume
   // Whether the radio's picture is on, which it only is while the radio plays, or is about to, and whether the radio is
-  // heard from it, in which case its stream doesn't play (see "Sound and picture" in docs/design/client/player.md).
+  // heard from it, in which case its stream doesn't play (see "Invariants" in docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
 }
@@ -98,6 +98,12 @@ export class RadioPlayer {
   private mediaSessionName: string | null = null
   // The radio's picture, once it's attached (see `attachPicture`).
   private pictureSource: PictureSource | null = null
+  // The live that the home page can start muted as it loads (see `startMuted`): the one on air in the server's first
+  // answer, or null when there was none, or once it can no longer start so. Undefined until that answer.
+  private mutedStartLive: Live | null | undefined = undefined
+  // While the live that started muted plays without the sound having been turned on since, the volume it had before,
+  // which the browser still remembers.
+  private unmutedVolume: Volume | null = null
 
   constructor(audio: HTMLAudioElement = new Audio()) {
     this.audio = audio
@@ -176,14 +182,38 @@ export class RadioPlayer {
     this.stopPicture()
   }
 
-  setLevel = (level: number) => this.setVolume({ level, muted: false })
+  setLevel = (level: number) => this.changeVolume({ level, muted: false })
 
-  toggleMute = () => this.setVolume(toggledMute(this.state.volume))
+  toggleMute = () => this.changeVolume(toggledMute(this.state.volume))
+
+  /**
+   * Starts the live on its own, muted, as the home page loads during it, from the picture, which shows first, as when a
+   * live takes over without a click (see "The live" in docs/design/client/player.md). It does nothing unless the live is
+   * the one on air in the server's first answer, and still is, nothing plays, and the live is ready in YouTube's player
+   * (see `PictureSource.ready`). Once it has started, it never starts so again, nor once the visitor has played the radio,
+   * or left the page (see `forgoMutedStart`).
+   */
+  startMuted = () => {
+    const source = this.pictureSource
+    const live = this.mutedStartLive
+    const { radio, playing, loading, volume } = this.state
+    if (!source || !live || playing || loading || radio.kind !== 'live' || !sameLive(radio.live, live) || !source.ready(radio.live)) return
+    this.mutedStartLive = null
+    this.unmutedVolume = volume
+    this.setVolume({ ...volume, muted: true })
+    this.run += 1
+    this.startLive(source, radio.live)
+  }
+
+  /** The live can no longer start muted as the home page loads, e.g. once the visitor has gone to another page. */
+  forgoMutedStart = () => {
+    this.mutedStartLive = null
+  }
 
   /**
    * Shows the radio's picture through `source`, the YouTube player that every page shares, until the returned handle's
    * `detach` is called, e.g. when the site goes away, which turns it off. The source tells the player what happens to the
-   * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
+   * picture through the handle (see "Transitions" in docs/design/client/player.md).
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source
@@ -223,6 +253,7 @@ export class RadioPlayer {
    * on from its video.
    */
   showPicture = () => {
+    this.mutedStartLive = null
     const source = this.pictureSource
     const onAir = shown(this.state)
     if (!source || this.state.picture || !onAir || !source.ready(onAir)) return
@@ -301,11 +332,31 @@ export class RadioPlayer {
     session.playbackState = playing ? 'playing' : this.paused ? 'paused' : 'none'
   }
 
+  // The visitor sets the volume, which the browser remembers, and which turns on the sound of a live that started muted.
+  // The radio's audio element, which has no stream during a live, is loaded then, as for a click on the picture's cover
+  // (see `showPicture`), so that its stream can be played later without a click, which iPhones require.
+  private changeVolume(volume: Volume) {
+    if (this.unmutedVolume) {
+      this.unmutedVolume = null
+      this.audio.load()
+    }
+    this.setVolume(volume)
+    saveVolume(volume)
+  }
+
+  // The live that started muted is stopped, which pausing it does, before its sound was turned on: the radio is back at
+  // the volume it had before.
+  private endMutedStart() {
+    const volume = this.unmutedVolume
+    if (!volume) return
+    this.unmutedVolume = null
+    this.setVolume(volume)
+  }
+
   private setVolume(volume: Volume) {
     this.update({ volume })
     this.applyVolume()
     this.pictureSource?.setVolume(volume)
-    saveVolume(volume)
   }
 
   private applyVolume() {
@@ -332,6 +383,7 @@ export class RadioPlayer {
     this.answeredAt = now
     const { radio, playing, loading } = this.state
     const live = answer.ok ? answer.live : radio.kind === 'live' ? radio.live : null
+    if (answer.ok && this.mutedStartLive === undefined) this.mutedStartLive = live
     if (live) return this.followLive(live)
     const known = radio.kind === 'on-air' && untilEnd(radio.onAir, now) > 0 ? radio.onAir : null
     const onAir = answer.ok ? answer.onAir : known
@@ -357,6 +409,8 @@ export class RadioPlayer {
       if (isLive(playing)) this.stop()
       return
     }
+    // A live that started muted stops once it ends, rather than going on with the set on air, muted.
+    if (isLive(playing) && this.unmutedVolume) return this.stop()
     this.restart(onAir)
   }
 
@@ -382,6 +436,11 @@ export class RadioPlayer {
     if (!source) return this.stop()
     // The picture cuts to it (see `update`), from its stream too, while the set's video has nothing to show.
     if (this.state.picture) return this.update({ playing: live, loading: true })
+    this.startLive(source, live)
+  }
+
+  // Turns the picture on to start `live` without a click: YouTube's player shows first, then plays it.
+  private startLive(source: PictureSource, live: Live) {
     source.start(live, this.state.volume)
     this.update({ picture: true, pictureHeard: true, playing: live, loading: true })
   }
@@ -478,6 +537,7 @@ export class RadioPlayer {
     this.stopPlaying()
     this.update({ playing: null, loading: false })
     this.stopPicture()
+    this.endMutedStart()
   }
 
   private stopPlaying() {

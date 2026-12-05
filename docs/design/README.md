@@ -55,7 +55,7 @@ design: when they disagree, these documents still win.
 | Document | What it covers |
 |---|---|
 | [Architecture](client/architecture.md) | The single-page application, the navigation bar, and what every page shares |
-| [Player](client/player.md) | The audio player shared by every page |
+| [Player](client/player.md) | The audio player shared by every page, and the radio's picture it plays from: their states, and what changes them |
 | [Home](client/home.md) | The main page |
 | [Archives](client/archives.md) | Past sessions, from SoundCloud |
 | [Programmation](client/programmation.md) | Parking Radio's events |
