@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -2288,7 +2288,20 @@ describe("A session's event on RA", () => {
   const PUBLICATION_URL = '/api/admin/sessions/session-1/ra-publication'
   const UNPUBLISHED = { ...SESSION, raEvent: null }
   const UNPUBLISHED_PAGE = { ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: UNPUBLISHED } }
-  const SAVED = { ...SESSION, raEvent: { id: '2400123', url: 'https://ra.co/events/2400123' } }
+  const SAVED = { ...SESSION, raEvent: { id: '2400000', url: 'https://ra.co/events/2400000' } }
+  // RA's events, with SESSION's on its day.
+  const ON_ITS_DAY = { ...RA_EVENTS[RA_EVENTS_URL], past: [raEvent('6683745', 'ONDES TAKEOVER', '2026-11-14T21:00:00-05:00')] }
+  const warning = () => screen.queryByText(/n'a pas lieu le jour de la session/)
+
+  // Before SESSION, which can then be published.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-01T12:00:00.000Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   async function openPanel() {
     fireEvent.click(within(await screen.findByLabelText('Session')).getByRole('button', { name: 'créer' }))
@@ -2306,12 +2319,48 @@ describe("A session's event on RA", () => {
     return { tab, open }
   }
 
-  it('is only a link once the session has one', async () => {
-    mockFetch(PAGE)
+  it('names its event by its title and day, linking to it, once the session has one', async () => {
+    const events = held()
+    mockFetch({ ...PAGE, [RA_EVENTS_URL]: events.body })
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    // Its address until RA's events are read.
     expect(value('Événement RA')).toHaveTextContent(/^https:\/\/ra\.co\/events\/6683745$/)
+    await events.answer(ON_ITS_DAY)
+    const link = within(value('Événement RA')).getByRole('link', { name: named('ONDES TAKEOVER, sam. 14 nov. 2026') })
+    expect(link).toHaveAttribute('href', 'https://ra.co/events/6683745')
+    expect(warning()).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'créer' })).not.toBeInTheDocument()
+  })
+
+  it("shows its event's address when RA's events can't be read, or it isn't among them", async () => {
+    const expectAddress = async (session: Session, events: Body) => {
+      mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session }, [RA_EVENTS_URL]: events })
+      const page = renderAt('/admin/sessions/session-1')
+      await waitFor(() => expect(requestsTo('GET', RA_EVENTS_URL)).toHaveLength(1))
+      // Once the answer is rendered.
+      await act(async () => {})
+      expect(value('Événement RA')).toHaveTextContent(new RegExp(`^https://ra\\.co/events/${session.raEvent!.id}$`))
+      expect(within(value('Événement RA')).getByRole('link')).toHaveAttribute('href', session.raEvent!.url)
+      page.unmount()
+    }
+    await expectAddress(SESSION, { ok: false, error: 'Events are unavailable right now' })
+    // Another promoter's.
+    await expectAddress({ ...SESSION, raEvent: { id: '1000000', url: 'https://ra.co/events/1000000' } }, RA_EVENTS[RA_EVENTS_URL])
+  })
+
+  it("doesn't warn of an event that starts on the session's day in Québec, or of one of a session without a date", async () => {
+    const expectNoWarning = async (session: Session) => {
+      mockFetch({ ...PAGE, ...RA_EVENTS, [`/api/admin/sessions/${session.id}`]: { ok: true, session } })
+      const page = renderAt(`/admin/sessions/${session.id}`)
+      // 6683745 starts at 23:30 on October 31 in Québec, already November 1 in UTC.
+      await screen.findByRole('link', { name: named('HAUTE RIVE TAKEOVER, sam. 31 oct. 2026') })
+      expect(warning()).not.toBeInTheDocument()
+      page.unmount()
+    }
+    // On October 31 at 19:00 in Québec, still October 31 in UTC.
+    await expectNoWarning({ ...SESSION, start: '2026-10-31T23:00:00.000Z', end: '2026-11-01T03:00:00.000Z' })
+    await expectNoWarning({ ...UNDATED, raEvent: SESSION.raEvent })
   })
 
   it('opens a panel under "Événement RA", which says to log in to RA first, and where to create the event by hand', async () => {
@@ -2341,7 +2390,7 @@ describe("A session's event on RA", () => {
   it("saves only the event's link, then shows the session as the server returns it", async () => {
     // With a description someone else gave it since the page loaded it.
     const saved = { ...SAVED, description: 'Changée entre-temps.', effectiveDescription: 'Changée entre-temps.' }
-    mockFetch({ ...UNPUBLISHED_PAGE, 'PATCH /api/admin/sessions/session-1': { ok: true, session: saved } })
+    mockFetch({ ...UNPUBLISHED_PAGE, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: saved } })
     renderAt('/admin/sessions/session-1')
     await openPanel()
 
@@ -2353,11 +2402,13 @@ describe("A session's event on RA", () => {
     expect(await screen.findByText("Ce n'est pas le lien d'un événement RA, p. ex. https://ra.co/events/6683745.")).toBeInTheDocument()
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
 
-    // With or without its https://.
-    fireEvent.change(field, { target: { value: 'ra.co/events/2400123' } })
+    // With or without its https://. The page then names it, and warns that it isn't on the session's day.
+    fireEvent.change(field, { target: { value: 'ra.co/events/2400000' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(value('Événement RA')).toHaveTextContent(/^https:\/\/ra\.co\/events\/2400123$/))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '2400123' })
+    const link = await within(value('Événement RA')).findByRole('link', { name: named('PLUS TARD, dim. 10 janv. 2027') })
+    expect(link).toHaveAttribute('href', 'https://ra.co/events/2400000')
+    expect(warning()).toHaveTextContent("⚠\ufe0e L'événement RA n'a pas lieu le jour de la session.")
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '2400000' })
     expect(value('Description')).toHaveTextContent(/^Changée entre-temps\.$/)
   })
 
@@ -2416,20 +2467,36 @@ describe("A session's event on RA", () => {
     expect(requestsTo('POST', PUBLICATION_URL)).toHaveLength(1)
   })
 
-  it("can't publish a session that has no date, or is cancelled", async () => {
-    const expectUnavailable = async (session: Session, why: string) => {
-      mockFetch({ ...PAGE, [`/api/admin/sessions/${session.id}`]: { ok: true, session } })
+  it("can't publish a session that has no date, is cancelled, played or over, whose link can still be pasted", async () => {
+    const expectUnpublished = async (session: Session, why: string) => {
+      const path = `/api/admin/sessions/${session.id}`
+      mockFetch({ ...PAGE, [path]: { ok: true, session }, [`PATCH ${path}`]: { ok: true, session: { ...session, raEvent: SAVED.raEvent } } })
       const page = renderAt(`/admin/sessions/${session.id}`)
       await openPanel()
       const button = screen.getByRole('button', { name: 'Publier sur RA' })
-      expect(button).toHaveAccessibleDescription(why)
-      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expectUnavailable(button, why)
       fireEvent.click(button)
-      expect(requestsTo('POST', `/api/admin/sessions/${session.id}/ra-publication`)).toHaveLength(0)
+      expect(requestsTo('POST', `${path}/ra-publication`)).toHaveLength(0)
+      fireEvent.change(screen.getByRole('textbox', { name: "Lien de l'événement RA" }), { target: { value: '2400000' } })
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', path)).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', path)[0])).toEqual({ raEvent: '2400000' })
       page.unmount()
     }
-    await expectUnavailable(UNDATED, "La session n'a pas de date.")
-    await expectUnavailable({ ...UNPUBLISHED, status: 'cancelled' }, 'La session est annulée.')
+    await expectUnpublished(UNDATED, "La session n'a pas de date.")
+    await expectUnpublished({ ...UNPUBLISHED, status: 'cancelled' }, 'La session est annulée.')
+    await expectUnpublished({ ...UNPUBLISHED, status: 'done' }, 'La session a été jouée.')
+    // Once its end has passed, though it's still planned.
+    vi.setSystemTime(new Date(SESSION.end!))
+    await expectUnpublished(UNPUBLISHED, 'La session est terminée.')
+  })
+
+  it('can publish a planned session until its end has passed', async () => {
+    vi.setSystemTime(new Date(Date.parse(SESSION.end!) - 1))
+    mockFetch(UNPUBLISHED_PAGE)
+    renderAt('/admin/sessions/session-1')
+    await openPanel()
+    expectUsable(screen.getByRole('button', { name: 'Publier sur RA' }))
   })
 
   it('warns, outside production, that the event will be created on RA all the same', async () => {

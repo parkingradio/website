@@ -31,6 +31,9 @@ export function quebecDayAndTime(instant: Date): { day: string; time: string } {
 const longDayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: QUEBEC_TIME_ZONE })
 
 // E.g. "samedi 14 novembre 2026", the day of `instant` (ISO 8601) in Québec.
+// The day it is in Québec at `instant` (ISO 8601), as "YYYY-MM-DD".
+export const quebecDay = (instant: string) => quebecDayAndTime(new Date(instant)).day
+
 export function formatLongQuebecDay(instant: string): string {
   return longDayFormat.format(new Date(instant))
 }

@@ -64,7 +64,7 @@ import { compareText, listedWith, search, useListAddress, useQueryFilter, useSea
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
-import { RaEventPanel } from './ra-event'
+import { RaEventPanel, SessionRaEvent } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings, MoveSet } from './session-picker'
@@ -74,6 +74,7 @@ import { Performers, SetLinks, SetsTooLong } from './set-cells'
 import { SetFormWithChoices } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
+import { useEveryRaEvent } from './use-every-ra-event'
 import { confirmAnnouncing, confirmStatus, useSessionChanges } from './use-session-changes'
 import type { SessionChanges } from './use-session-changes'
 import { arrayMove, useSortableItem } from './use-sortable'
@@ -830,7 +831,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dt>Événement RA</dt>
             <dd>
               {session.raEvent ? (
-                linkOrMissing(session.raEvent)
+                <SessionRaEvent event={session.raEvent} start={session.start} />
               ) : (
                 <>
                   {MISSING}{' '}
@@ -925,16 +926,6 @@ function deleteText(session: Session): string {
   const takeover = session.takeover ? 'le collectif de son takeover' : null
   if (!session.sets.some((set) => set.performers.length > 0)) return takeover ? `${deleted} Le collectif de son takeover reste.` : deleted
   return `${deleted} Leurs artistes${takeover ? ` et ${takeover}` : ''} restent.`
-}
-
-function linkOrMissing(link: { url: string } | null): ReactNode {
-  return link ? (
-    <a href={link.url} target="_blank" rel="noreferrer">
-      {link.url}
-    </a>
-  ) : (
-    MISSING
-  )
 }
 
 // A session's sets, in their order, each with a handle that drags it to another place among them (see sortable.tsx), its
@@ -1136,10 +1127,6 @@ function setFromApplication(id: string, session: Session): InitialSet {
   }
 }
 
-// RA events from the year 2000 on, the earliest the server takes, which are every one of Parking Radio's events (see
-// "Time ranges" in docs/design/server/ra-events.md).
-const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
-
 // A new session's form starts from the application whose id is `id`, if it's found among the applications, and, for an
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
 type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
@@ -1167,7 +1154,7 @@ function SessionFormWithChoices({
   const applications = useApi('/api/admin/applications')
   const team = useApi('/api/admin/team-members')
   // Asked for along with them, but not waited for.
-  const raEvents = useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
+  const raEvents = useEveryRaEvent()
   if (collectives.kind === 'loading' || applications.kind === 'loading' || team.kind === 'loading') return null
   const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
   const artists = fromApplication?.artists

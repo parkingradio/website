@@ -363,6 +363,12 @@ export function formatQuebecDay(instant: string): string {
   return quebecDayFormat(new Date(instant))
 }
 
+// An event read from RA, by its title and the day it starts on in Québec, e.g. "GUEST MIXES, sam. 14 nov. 2026", as the
+// session form's picker names it.
+export function raEventName({ title, start }: Pick<Schema<'RaEvent'>, 'title' | 'start'>): string {
+  return `${title}, ${formatQuebecDay(start)}`
+}
+
 // E.g. "1 h", "1 h 30" or "45 min".
 export function formatDuration(minutes: number): string {
   return minutes < 60 ? `${minutes}${NBSP}min` : hoursAndMinutes(minutes)

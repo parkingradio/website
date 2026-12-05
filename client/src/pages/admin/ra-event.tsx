@@ -2,22 +2,49 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../../api/client'
 import { useEnvironmentStamp } from '../../config-context'
-import type { Session } from '../../session-fields'
+import { quebecDay } from '../../quebec-time'
+import type { RaEventLink, Session } from '../../session-fields'
 import { raEventId } from '../../session-links'
 import { Button } from './button'
+import { raEventName } from './describe'
+import { useEveryRaEvent } from './use-every-ra-event'
 import { FormActions, Labeled } from './fields'
 import { failure } from './session-errors'
 
-// Creating a session's event on Resident Advisor from its page: publishing it with the bookmarklet (see
-// docs/design/client/admin/publier-sur-ra.md), or by hand, then the field its link is pasted in (see "Creating its event
-// on RA" in docs/design/client/admin/sessions.md).
+// A session's event on Resident Advisor, on its page, named once it's read from RA (see "A session's page" in
+// docs/design/client/admin/sessions.md). While it has none, it's created by publishing it with the bookmarklet (see
+// docs/design/client/admin/publier-sur-ra.md), or by hand, then its link is pasted in a field (see "Creating its event on
+// RA" in docs/design/client/admin/sessions.md).
 
 const RA_CREATE_EVENT = 'https://ra.co/pro/event/create'
+
+// The session's event on RA, linking to it, named once it's found among Parking Radio's events, or else by its address,
+// e.g. while they're read, or when it's another promoter's. When the session has a date and the event doesn't start on
+// that day, it warns of it.
+export function SessionRaEvent({ event, start }: { event: RaEventLink; start: string | null }) {
+  const events = useEveryRaEvent()
+  const found = events.kind === 'loaded' ? [...events.value.upcoming, ...events.value.past].find(({ id }) => id === event.id) : undefined
+  return (
+    <>
+      <a href={event.url} target="_blank" rel="noreferrer">
+        {found ? raEventName(found) : event.url}
+      </a>
+      {found && start !== null && quebecDay(found.start) !== quebecDay(start) && (
+        <p className="admin-notice admin-warning" role="status">
+          {/* With U+FE0E, so that phones don't draw it as a colored emoji. */}
+          {'\u26a0\ufe0e'} L'événement RA n'a pas lieu le jour de la session.
+        </p>
+      )}
+    </>
+  )
+}
 
 // Why the session's event can't be published on RA, if it can't. The panel only opens while it has none.
 function whyNotPublished(session: Session): string | null {
   if (session.start === null) return "La session n'a pas de date."
   if (session.status === 'cancelled') return 'La session est annulée.'
+  if (session.status === 'done') return 'La session a été jouée.'
+  if (session.end !== null && Date.parse(session.end) <= Date.now()) return 'La session est terminée.'
   return null
 }
 

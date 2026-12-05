@@ -562,6 +562,9 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   await expect(value(page, 'Quand')).toHaveText(`${longDay(day)}, de 23 h à 1 h 30 le lendemain`)
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/1234567')
+  // Named as the form named it, with a warning, since it isn't on the session's day.
+  await expect(value(page, 'Événement RA').getByRole('link')).toHaveText(/^GUEST MIXES, sam\.\s10\soct\.\s2026$/)
+  await expect(value(page, 'Événement RA')).toContainText("L'événement RA n'a pas lieu le jour de la session.")
   const sessionPage = new URL(page.url()).pathname
   const sets = page.getByRole('table', { name: 'Sets' })
   await expect(sets.getByRole('row')).toHaveCount(2)
