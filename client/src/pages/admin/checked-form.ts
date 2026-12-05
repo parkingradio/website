@@ -36,15 +36,22 @@ export function leaving(onLeave: () => void) {
   }
 }
 
-// The fields of `fields`, what a form that changes an item sends, that differ from `unchanged`, what it would send of the
-// item as the page has it, or null when none do (see "Forms" in docs/design/client/admin/layout.md). Undefined ones are
-// never sent, and every other one is when `unchanged` isn't known. Compared as JSON: at worst, e.g. with keys in another
-// order, a field that didn't change is sent.
+// The fields of `fields`, what a form that changes an item sends, that differ from `unchanged`, what it would have sent of
+// the item as it was when it opened, or null when none do (see "Forms" in docs/design/client/admin/layout.md). Undefined
+// ones are never sent, and every other one is when `unchanged` isn't known. Compared as JSON: at worst, e.g. with keys in
+// another order, a field that didn't change is sent.
 export function changedFields<T extends object>(fields: T, unchanged: Partial<T> | undefined): Partial<T> | null {
   const changes = Object.entries(fields).filter(
     ([field, value]) => value !== undefined && (!unchanged || JSON.stringify(value) !== JSON.stringify(unchanged[field as keyof T])),
   )
   return changes.length > 0 ? (Object.fromEntries(changes) as Partial<T>) : null
+}
+
+// What a form that stays open once `changes` are saved, e.g. when only its photo then can't be, compares with from then on:
+// `unchanged`, with the fields that were sent as `saved` has them, what the form would send of the item the server answered
+// with. The others stay as they were, whatever the answer says another team member changed of them meanwhile.
+export function savedFields<T extends object>(unchanged: Partial<T> | undefined, changes: object, saved: Partial<T> | undefined): Partial<T> {
+  return { ...unchanged, ...Object.fromEntries(Object.keys(changes).map((field) => [field, saved?.[field as keyof T]])) }
 }
 
 // A form whose fields say what's wrong with them (`errors`) once they've been left with something in them, or once the

@@ -797,7 +797,8 @@ describe('An artist’s page', () => {
   })
 
   it('keeps the form open when only the photo is refused, showing the profile as it was saved, and sends the photo again', async () => {
-    const changed: Artist = { ...AURORE, bio: 'Une bio corrigée.', updatedBy: 'other@example.com', updatedAt: '2026-10-06T16:00:00.000Z' }
+    // With another team member's change since the form opened, of a field it doesn't change, which it then doesn't undo.
+    const changed: Artist = { ...AURORE, bio: 'Une bio corrigée.', city: 'Lévis', updatedBy: 'other@example.com', updatedAt: '2026-10-06T16:00:00.000Z' }
     const unreadable = 'La photo ne peut pas être lue : elle est endommagée, ou dépasse 100 millions de pixels.'
     mockFetch({
       ...AURORE_PAGE,
@@ -823,7 +824,7 @@ describe('An artist’s page', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
-    // The profile, saved already, isn't sent again.
+    // The profile, saved already, isn't sent again, nor the city the form still has.
     expect(requestsTo('PATCH', '/api/admin/artists/artist-1')).toHaveLength(0)
     expect(sentPhoto(requestsTo('PUT', '/api/admin/artists/artist-1/photo')[0]).name).toBe('aurore.png')
     expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument()

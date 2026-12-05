@@ -25,7 +25,7 @@ import type { ListedSet, Session, SessionFields, SessionStatus, StudioSet } from
 import type { Artist } from '../../artist-profile'
 import { ApplicationWishes } from './application-wishes'
 import { Button } from './button'
-import { changedFields } from './checked-form'
+import { changedFields, savedFields } from './checked-form'
 import {
   ANNOUNCED_LABELS,
   ANNOUNCED_PLURALS,
@@ -537,6 +537,9 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   // The application a new set is filled in from, unless the session is cancelled, from the page's address, until a form
   // opens or closes.
   const [searchParams, setSearchParams] = useSearchParams()
+  // What the session's form would have sent of the session as it was when it opened, which it compares with (see
+  // `savedFields`).
+  const [unchanged, setUnchanged] = useState<Partial<SessionFields>>()
   const [open, setOpen] = useState<OpenForm>(() => {
     const application = searchParams.get('application')
     return application && session.status !== 'cancelled' ? { kind: 'set', id: null, application } : null
@@ -747,11 +750,12 @@ function LoadedSession({ loaded }: { loaded: Session }) {
           onCancel={close}
           onSubmit={async (fields, flyer) => {
             // What changed of the fields, if anything, first, so that a flyer is only saved with fields that are accepted.
-            const changes = sessionChanges(fields, session)
+            const changes = sessionChanges(fields, unchanged)
             if (changes) {
               const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: changes })
               if (!result.ok) return failure("La session n'a pas pu être enregistrée", result, session.id)
               setSession(result.session)
+              setUnchanged(savedFields(unchanged, changes, sentFields(result.session)))
             }
             if (flyer) {
               const saved =
@@ -769,7 +773,13 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       ) : (
         <>
           <div className="admin-toolbar">
-            <button type="button" onClick={() => openForm({ kind: 'session' })}>
+            <button
+              type="button"
+              onClick={() => {
+                setUnchanged(sentFields(session))
+                openForm({ kind: 'session' })
+              }}
+            >
               modifier
             </button>
           </div>
@@ -1056,17 +1066,20 @@ function OpenSet({
   onClose: () => void
   onChanged: (session: Session) => void
 }) {
+  // The set as it was when its form opened, when this mounted, which the form starts from, and compares with (see
+  // `changedFields`).
+  const [opened] = useState(() => set && setFormValues(set))
   const form = (takeover: Loaded<TakeoverCollective> | null) => (
     <SetFormWithChoices
       title={set ? setTitle(set) : 'Nouveau set'}
-      initial={set ? setFormValues(set) : application ? setFromApplication(application, session) : newSetFormValues(session)}
+      initial={opened ?? (application ? setFromApplication(application, session) : newSetFormValues(session))}
       takeover={takeover}
       status={set?.status}
       reveal={application !== undefined}
       submitLabel={set ? 'enregistrer' : 'ajouter le set'}
       onCancel={onClose}
       onSubmit={async (fields) => {
-        const changes = set ? changedFields(fields, checkSet(setFormValues(set)).fields) : fields
+        const changes = opened ? changedFields(fields, checkSet(opened).fields) : fields
         // A set saved without changes, which closes its form as saving it does.
         if (!changes) {
           onChanged(session)
@@ -1099,11 +1112,14 @@ function WithTakeover({ id, children }: { id: string; children: (takeover: Loade
   return children(loaded.kind === 'loaded' ? { kind: 'loaded', value: loaded.value.collective } : loaded)
 }
 
-// What changed in `fields`, what the session form sends, from `session`, or null when nothing did (see `changedFields`).
+// What the session's form sends of `session`, as the server saves it.
+const sentFields = (session: Session) => checkSession(sessionFormValues(session)).fields
+
+// What changed in `fields`, what the session form sends, from `unchanged`, or null when nothing did (see `changedFields`).
 // Its « Quand », its start and its duration, counts as one field, sent whole when either changed, so that the session then
 // starts and ends as its form says, even when another team member moved its start since the form opened.
-function sessionChanges(fields: SessionFields, session: Session): Partial<SessionFields> | null {
-  const changes = changedFields(fields, checkSession(sessionFormValues(session)).fields)
+function sessionChanges(fields: SessionFields, unchanged: Partial<SessionFields> | undefined): Partial<SessionFields> | null {
+  const changes = changedFields(fields, unchanged)
   if (changes && ('start' in changes || 'durationMinutes' in changes)) return { ...changes, start: fields.start, durationMinutes: fields.durationMinutes }
   return changes
 }

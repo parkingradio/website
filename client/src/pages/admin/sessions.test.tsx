@@ -1469,7 +1469,8 @@ describe("A session's page", () => {
   })
 
   it('keeps the form open when only the flyer is refused, showing the session as it was saved, and sends the flyer again', async () => {
-    const changed = { ...SESSION, name: 'NUIT SPÉCIALE', title: 'NUIT SPÉCIALE' }
+    // With another team member's change since the form opened, of a field it doesn't change, which it then doesn't undo.
+    const changed = { ...SESSION, name: 'NUIT SPÉCIALE', title: 'NUIT SPÉCIALE', description: 'Changée ailleurs.' }
     mockFetch({
       ...PAGE,
       ...COLLECTIVES,
@@ -1498,7 +1499,7 @@ describe("A session's page", () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
-    // Its fields, saved already, aren't sent again.
+    // Its fields, saved already, aren't sent again, nor the description the form still has.
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
     expect(requestsTo('PUT', '/api/admin/sessions/session-1/flyer')).toHaveLength(1)
     expect(screen.getByRole('img', { name: 'Flyer de NUIT SPÉCIALE' })).toBeInTheDocument()
@@ -1682,6 +1683,35 @@ describe("A session's page", () => {
 
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ start: '2026-11-14T21:00-05:00', durationMinutes: 300 })
+  })
+
+  it.each([
+    ['as it opened', () => {}, []],
+    ['with another field changed', () => fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'NUIT SPÉCIALE' } }), [{ name: 'NUIT SPÉCIALE' }]],
+  ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
+    // Another team member changed its description and its end meanwhile, which its status's answer shows.
+    const changed: Session = { ...SESSION, status: 'done', description: 'Changée ailleurs.', effectiveDescription: 'Changée ailleurs.', end: '2026-11-15T07:00:00.000Z', durationMinutes: 300 }
+    mockFetch({
+      ...PAGE,
+      ...COLLECTIVES,
+      ...RA_EVENTS,
+      'PUT /api/admin/sessions/session-1/status': { ok: true, session: changed },
+      'PATCH /api/admin/sessions/session-1': { ok: true, session: changed },
+    })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('group', { name: 'Quand' })
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    const played = within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'jouée' })
+    fireEvent.click(played)
+    await waitFor(() => expect(played).toHaveAttribute('aria-pressed', 'true'))
+    change()
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1').map(jsonBody)).toEqual(sent)
+    expect(screen.getByText('Changée ailleurs.')).toBeInTheDocument()
   })
 
   it('goes through the years a date field gives as a year is typed, saying what is wrong', async () => {
@@ -2557,6 +2587,28 @@ describe("A set's form", () => {
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Cyan' })).not.toBeInTheDocument())
     expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(0)
+  })
+
+  it.each([
+    ['as it opened', () => {}, []],
+    ['with another field changed', () => fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '12' } }), [{ youtubeVideoOffsetMs: 12000 }]],
+  ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
+    // Another team member changed its duration and its other performance type meanwhile, which its status's answer shows.
+    const changed: Session = { ...SESSION, sets: [SET, { ...CYAN_SET, status: 'planned', durationMinutes: 120, otherPerformanceType: 'Modulaire' }, SESSION.sets[2]] }
+    mockFetch({ ...SET_PAGE, 'PUT /api/admin/sets/set-2/status': { ok: true, session: changed }, 'PATCH /api/admin/sets/set-2': { ok: true, session: changed } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
+    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    const status = screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })
+    fireEvent.change(status, { target: { value: 'planned' } })
+    await waitFor(() => expect(status).toBeEnabled())
+    expect(status).toHaveValue('planned')
+    change()
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Cyan' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sets/set-2').map(jsonBody)).toEqual(sent)
   })
 
   it('adds a set without a duration, or with one of more than a day, in a session without a date too', async () => {

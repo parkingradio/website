@@ -688,7 +688,8 @@ describe('A collective’s page', () => {
     const changed: Collective = { ...ONDES, members: [...ONDES.members, { id: 'artist-5', name: 'Élise' }] }
     mockFetch({
       ...ONDES_PAGE,
-      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: changed },
+      // With another team member's change since the form opened, of a field it doesn't change, which it then doesn't undo.
+      'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...changed, city: 'Lévis' } },
       'PUT /api/admin/collectives/collective-1/photo': { ok: false, error: 'La photo dépasse 10 Mo.' },
     })
     renderAt('/admin/artistes/collectifs/collective-1')
@@ -707,7 +708,8 @@ describe('A collective’s page', () => {
       'PATCH /api/admin/collectives/collective-1': { ok: true, collective: { ...changed, name: 'Ondes 2' } },
       'PUT /api/admin/collectives/collective-1/photo': { ok: true, collective: { ...changed, name: 'Ondes 2' } },
     })
-    // Its artists are as it was saved, so only what changed since is sent, rather than creating Élise again.
+    // Its artists are as it was saved, so only what changed since is sent, rather than creating Élise again, or the city
+    // the form still has.
     fireEvent.change(screen.getByLabelText('Nom du collectif'), { target: { value: 'Ondes 2' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())

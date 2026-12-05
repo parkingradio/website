@@ -1152,6 +1152,30 @@ describe('An application’s page', () => {
     expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['as it opened', () => {}, []],
+    ['with another field changed', () => fireEvent.change(screen.getByLabelText('Autre'), { target: { value: 'Cassettes' } }), [{ otherPerformanceType: 'Cassettes' }]],
+  ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
+    // Another team member changed its details and when it was received meanwhile, which its status's answer shows.
+    const changed = { ...APPLICATION, status: 'accepted', details: 'Changé ailleurs.', receivedAt: '2026-10-01T16:00:00.000Z' }
+    mockFetch({
+      ...PAGE,
+      'PUT /api/admin/applications/application-1/decision': { ok: true, application: changed },
+      'PATCH /api/admin/applications/application-1': { ok: true, application: changed },
+    })
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'retenue' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'retenue' })).toHaveAttribute('aria-pressed', 'true'))
+    change()
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/applications/application-1').map(jsonBody)).toEqual(sent)
+    expect(screen.getByText('Changé ailleurs.')).toBeInTheDocument()
+  })
+
   it('changes when the application was received, to the start of the day picked', async () => {
     mockFetch({ ...PAGE, 'PATCH /api/admin/applications/application-1': { ok: true, application: APPLICATION } })
     renderAt('/admin/candidatures/application-1')

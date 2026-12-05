@@ -508,6 +508,8 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   // e.g. a status while the notes are saved: so a response that arrives last doesn't put back what the other one changed.
   const [application, setApplication] = useState(loaded)
   const [noted, setNoted] = useState(loaded)
+  // The application as it was when its form opened, which the form starts from, and compares with (see `changedFields`).
+  const [opened, setOpened] = useState(loaded)
   // The one form open on the page, if any, the notes' or the application's: opening one closes the other, losing what
   // wasn't saved, and what goes wrong if it was being saved.
   const [open, setOpen] = useState<'notes' | 'application' | null>(null)
@@ -586,11 +588,11 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       <h2>Candidature</h2>
       {open === 'application' ? (
         <ApplicationForm
-          application={application}
+          application={opened}
           submitLabel="enregistrer"
           onCancel={() => close('application')}
           onSubmit={async (fields) => {
-            const changes = changedFields(fields, checkApplication(application).application)
+            const changes = changedFields(fields, checkApplication(opened).application)
             if (changes) {
               const result = await api.PATCH('/api/admin/applications/{id}', { params, body: changes })
               if (!result.ok) return `La candidature n'a pas pu être enregistrée : ${result.error}`
@@ -603,7 +605,13 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       ) : (
         <>
           <div className="admin-toolbar">
-            <button type="button" onClick={() => setOpen('application')}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpened(application)
+                setOpen('application')
+              }}
+            >
               modifier
             </button>
           </div>
