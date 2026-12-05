@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../../api/client'
@@ -26,6 +26,7 @@ import {
 import { search } from './list'
 import { SessionsFailure } from './profile-details'
 import { failure, newSessionPath, sessionPath } from './session-errors'
+import { useFocusBack } from './use-form-opened-by'
 
 // Picking a session or a set:
 // - On an artist's application's page, "créer un set", the session to add a set to, picked among the planned ones, or a
@@ -106,35 +107,26 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
   // What couldn't be shown once a set or a session was linked to `application`, which only shows until the application
   // is replaced, e.g. by another one being linked, or its status being changed.
   const [unreloaded, setUnreloaded] = useState<{ application: Application; message: ReactNode } | null>(null)
-  // The button whose field was closed, which then gets the focus back.
-  const closed = useRef<Open>(null)
-  const createButton = useRef<HTMLButtonElement>(null)
-  const linkButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (open === null && closed.current) (closed.current === 'create' ? createButton : linkButton).current?.focus()
-    closed.current = null
-  }, [open])
-  const close = () => {
-    closed.current = open
-    setOpen(null)
-  }
+  // Each field gives the focus back to its button once it's closed, e.g. once a set is linked (see `useFocusBack`).
+  const { button: createButton, close: closeCreate } = useFocusBack(open === 'create', () => setOpen(null))
+  const { button: linkButton, close: closeLink } = useFocusBack(open === 'link', () => setOpen(null))
   const kind = applicationOwner(application).kind === 'collective' ? 'session' : 'set'
   const words = LINK_WORDS[kind]
   const create = kind === 'session' ? 'créer une session' : 'créer un set'
 
   let content
   if (open === 'create') {
-    content = <SessionPicker application={application} onClose={close} />
+    content = <SessionPicker application={application} onClose={closeCreate} />
   } else if (open === 'link') {
     content = (
       <LinkPicker
         application={application}
         kind={kind}
-        onClose={close}
+        onClose={closeLink}
         onLinked={(linked, failed) => {
           if (linked) onLinked(linked)
           else setUnreloaded({ application, message: failed })
-          close()
+          closeLink()
         }}
       />
     )
