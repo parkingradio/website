@@ -42,7 +42,7 @@ describe('The YouTube channel', () => {
     await waitFor(() => expect(screen.getByText("Aucun identifiant : aucun direct n'est détecté.")).toBeInTheDocument())
     expect(channelId()).toHaveValue('')
     expect(apiKey()).not.toHaveAttribute('placeholder')
-    expectUnavailable(screen.getByRole('button', { name: 'vérifier' }), "Tapez l'ID de la chaîne et la clé d'API pour vérifier les identifiants.")
+    expectUnavailable(screen.getByRole('button', { name: 'vérifier' }), "Entrez l'ID de la chaîne et la clé d'API pour vérifier les identifiants.")
   })
 
   it('says why the last read of YouTube failed', async () => {

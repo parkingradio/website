@@ -18,7 +18,7 @@ describe('The SoundCloud app', () => {
   const verified = () => screen.queryByRole('status', { name: 'Identifiants acceptés par SoundCloud' })
   const saved = () => screen.queryByRole('status', { name: 'Identifiants enregistrés' })
   const VERIFY_FIRST = "Vérifiez d'abord les identifiants."
-  const TYPE_SECRET = 'Tapez le Client secret pour vérifier les identifiants.'
+  const ENTER_SECRET = 'Entrez le Client secret pour vérifier les identifiants.'
   const type = (id: string, secret: string) => {
     fireEvent.change(clientId(), { target: { value: id } })
     fireEvent.change(clientSecret(), { target: { value: secret } })
@@ -37,7 +37,7 @@ describe('The SoundCloud app', () => {
     expect(clientSecret()).toHaveAttribute('type', 'password')
     expect(clientSecret()).toHaveAttribute('placeholder', '•'.repeat(32))
     // They were verified when they were saved, so there's nothing to do until another secret is typed.
-    expectUnavailable(verifyButton(), TYPE_SECRET)
+    expectUnavailable(verifyButton(), ENTER_SECRET)
     expectUnavailable(saveButton(), VERIFY_FIRST)
   })
 
@@ -56,12 +56,12 @@ describe('The SoundCloud app', () => {
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
-    expectUnavailable(verifyButton(), 'Tapez le Client ID et le Client secret pour vérifier les identifiants.')
+    expectUnavailable(verifyButton(), 'Entrez le Client ID et le Client secret pour vérifier les identifiants.')
     fireEvent.change(clientSecret(), { target: { value: 'client-secret' } })
-    expectUnavailable(verifyButton(), 'Tapez le Client ID pour vérifier les identifiants.')
+    expectUnavailable(verifyButton(), 'Entrez le Client ID pour vérifier les identifiants.')
     fireEvent.change(clientSecret(), { target: { value: '' } })
     fireEvent.change(clientId(), { target: { value: 'client-id' } })
-    expectUnavailable(verifyButton(), TYPE_SECRET)
+    expectUnavailable(verifyButton(), ENTER_SECRET)
     fireEvent.change(clientSecret(), { target: { value: 'client-secret' } })
     expectUsable(verifyButton())
     expectUnavailable(saveButton(), VERIFY_FIRST)

@@ -52,7 +52,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, nouns, 
   const isVerified = verified?.id === id && verified.secret === secret
   // Why they can't be verified yet: what's left to type (see docs/design/client/admin/configuration.md).
   const missing = [id.trim() === '' && nouns.id, secret.trim() === '' && nouns.secret].filter(Boolean)
-  const incomplete = missing.length > 0 ? `Tapez ${missing.join(' et ')} pour vérifier les identifiants.` : null
+  const incomplete = missing.length > 0 ? `Entrez ${missing.join(' et ')} pour vérifier les identifiants.` : null
 
   const change = (update: () => void) => {
     update()

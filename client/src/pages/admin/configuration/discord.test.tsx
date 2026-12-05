@@ -39,7 +39,7 @@ describe('The Discord bot', () => {
     await waitFor(() => expect(screen.getByText('Aucun identifiant pour le moment.')).toBeInTheDocument())
     expect(channelId()).toHaveValue('')
     expect(botToken()).not.toHaveAttribute('placeholder')
-    expectUnavailable(screen.getByRole('button', { name: 'vérifier' }), "Tapez l'ID du salon et le token du bot pour vérifier les identifiants.")
+    expectUnavailable(screen.getByRole('button', { name: 'vérifier' }), "Entrez l'ID du salon et le token du bot pour vérifier les identifiants.")
   })
 
   it('verifies the credentials with Discord, then saves them, and shows the bot and the channel', async () => {
