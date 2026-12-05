@@ -10,6 +10,7 @@ import { YouTubePicture } from './youtube-picture'
 
 const NOW = Date.parse('2026-11-29T20:00:00Z')
 const VOLUME = { level: 0.5, muted: false }
+const MUTED = { level: 0.5, muted: true }
 const HOUR_MS = 60 * 60 * 1000
 
 // A set of an hour, which went on air `secondsAgo` seconds ago, with its video, in which its track starts `offsetMs` in.
@@ -378,13 +379,26 @@ describe('the radio’s picture, while it’s on', () => {
     expect(sincePlay()).toEqual(['seek 757.5'])
   })
 
-  it('keeps the volume of the radio, as YouTube takes it, without muting it', async () => {
+  it('keeps the volume of the radio, as YouTube takes it, and mutes it as the radio is', async () => {
     await playing(aurore(750))
     act(() => picture.setVolume({ level: 0.2, muted: false }))
     expect(player().volume).toBe(20)
-    act(() => picture.setVolume({ level: 0.2, muted: true }))
-    expect(player().volume).toBe(0)
     expect(player().muted).toBe(false)
+    act(() => picture.setVolume({ level: 0.2, muted: true }))
+    expect(player().muted).toBe(true)
+    act(() => picture.setVolume({ level: 0, muted: false }))
+    expect(player().muted).toBe(true)
+    act(() => picture.setVolume({ level: 0.2, muted: false }))
+    expect(player().volume).toBe(20)
+    expect(player().muted).toBe(false)
+  })
+
+  it('doesn’t take the video playing muted as a refusal once the sound was turned off while it started', async () => {
+    await started(aurore(750))
+    act(() => picture.setVolume(MUTED))
+    player().plays()
+    expect(handle.off).not.toHaveBeenCalled()
+    expect(picture.getView().player).toBe(true)
   })
 
   it('cuts to the next set’s video in the same player, without a click, and only puts the video where the radio is when its offset changes', async () => {
@@ -604,6 +618,33 @@ describe('the radio’s picture, during a live', () => {
     player().plays()
     expect(handle.loading).toHaveBeenLastCalledWith(false)
     expect(handle.off).not.toHaveBeenCalled()
+  })
+
+  it('starts the live muted, which isn’t a refusal, and turns its sound on once it’s asked to', async () => {
+    await cued(live())
+    act(() => picture.start(live(), MUTED))
+    await later(0)
+    expect(player().calls.at(-1)).toBe('load liveVideo01')
+    expect(player().muted).toBe(true)
+    player().plays()
+    expect(handle.off).not.toHaveBeenCalled()
+    expect(handle.loading).toHaveBeenLastCalledWith(false)
+    act(() => picture.setVolume(VOLUME))
+    expect(player().muted).toBe(false)
+    expect(player().volume).toBe(50)
+  })
+
+  it('turns the sound on when it’s asked to while the muted live starts, though YouTube still says it’s muted once it plays', async () => {
+    await cued(live())
+    act(() => picture.start(live(), MUTED))
+    await later(0)
+    act(() => picture.setVolume(VOLUME))
+    expect(player().muted).toBe(false)
+    // What YouTube says lags behind what it was asked.
+    player().muted = true
+    player().plays()
+    expect(handle.off).not.toHaveBeenCalled()
+    expect(player().muted).toBe(false)
   })
 
   it('makes YouTube’s player to start the live, when there’s none, and starts it once it’s ready', async () => {

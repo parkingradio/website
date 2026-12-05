@@ -128,9 +128,10 @@ async function stubTurnstile(context: BrowserContext) {
 // client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an iframe
 // of class `youtube-stand-in`, as YouTube's is, whose attributes say how it was made, `data-host` and `data-player-vars`,
 // and what it was asked: `data-calls`, what it was asked to do, in order, e.g. "cue e2eVideo001 at 64.5, seek 64.5,
-// play", and `data-volume`. `data-loads` says how many times it loaded, which it does again whenever it's taken out of
-// the page and put back. It reports nothing on its own but that it's ready, and that a video it was asked to cue is
-// cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays, with its sound.
+// play", `data-volume`, and `data-muted`. `data-loads` says how many times it loaded, which it does again whenever it's
+// taken out of the page and put back. It reports nothing on its own but that it's ready, and that a video it was asked to
+// cue is cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays, muted if
+// it was muted, and with its sound otherwise.
 // The client's tests have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
   await context.route('https://www.youtube.com/iframe_api', (route) =>
@@ -141,7 +142,7 @@ async function stubYouTube(context: BrowserContext) {
         const at = (startSeconds) => (startSeconds === undefined ? '' : ' at ' + startSeconds)
         class Player {
           constructor(element, options) {
-            Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100, loads: 0, calls: [] })
+            Object.assign(this, { options, video: '', time: 0, state: -1, volume: 100, muted: false, loads: 0, calls: [] })
             this.element = document.createElement('iframe')
             this.element.className = 'youtube-stand-in'
             this.element.srcdoc = '<body style="margin: 0; background: #333"></body>'
@@ -157,7 +158,7 @@ async function stubYouTube(context: BrowserContext) {
             setTimeout(() => options.events.onReady())
           }
           show() {
-            Object.assign(this.element.dataset, { volume: String(this.volume), calls: this.calls.join(', ') })
+            Object.assign(this.element.dataset, { volume: String(this.volume), muted: String(this.muted), calls: this.calls.join(', ') })
           }
           call(what) {
             this.calls.push(what)
@@ -179,7 +180,9 @@ async function stubYouTube(context: BrowserContext) {
           stopVideo() { Object.assign(this, { time: 0, state: 5 }); this.call('stop') }
           seekTo(seconds) { this.time = seconds; this.call('seek ' + seconds) }
           setVolume(volume) { this.volume = volume; this.show() }
-          isMuted() { return false }
+          mute() { this.muted = true; this.show() }
+          unMute() { this.muted = false; this.show() }
+          isMuted() { return this.muted }
           getCurrentTime() { return this.time }
           getPlayerState() { return this.state }
           getVideoData() { return { video_id: this.video } }

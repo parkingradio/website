@@ -64,8 +64,9 @@ The picture turns off:
 - when the page is hidden, e.g. for another tab or app, or once the phone locks: YouTube doesn't let a video play where
   it can't be seen. The radio goes on from SoundCloud, and coming back shows the cover. A live goes on instead (see
   [The live, in Player](player.md#the-live));
-- when YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play with its sound,
-  or it hasn't played within 10 seconds of being asked to. The radio goes on from SoundCloud, or stops during a live.
+- when YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play, or only without
+  its sound while the radio isn't muted, or it hasn't played within 10 seconds of being asked to. The radio goes on from
+  SoundCloud, or stops during a live.
 
 Paused or stopped, the radio plays again from SoundCloud, with the cover in the box, except a live, which plays again
 from the picture (see [The live, in Player](player.md#the-live)).
