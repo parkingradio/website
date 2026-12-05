@@ -926,7 +926,7 @@ describe("A session's page", () => {
     await waitFor(() => expect(rows(setsTable()).map((row) => row[1])).toEqual(['Cyan', 'Aurore, Brume', '-']))
   })
 
-  it("asks first when un-cancelling it, naming its sets, which stay cancelled, then brings back their dropdowns", async () => {
+  it("asks first when un-cancelling it, naming its sets, which stay cancelled, then brings back their dropdowns, and says nothing of sets it doesn't have", async () => {
     const sets = SESSION.sets.map((set) => ({ ...set, status: 'cancelled' as const }))
     const cancelled: Session = { ...SESSION, status: 'cancelled', sets }
     // Its sets stay cancelled.
