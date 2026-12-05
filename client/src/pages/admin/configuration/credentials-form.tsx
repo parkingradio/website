@@ -48,7 +48,9 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
 
   const typed = { id, secret }
   const isVerified = verified?.id === id && verified.secret === secret
-  const complete = id.trim() !== '' && secret.trim() !== ''
+  // Why they can't be verified yet: what's left to type (see docs/design/client/admin/configuration.md).
+  const missing = [id.trim() === '' && "l'ID", secret.trim() === '' && 'le secret'].filter(Boolean)
+  const incomplete = missing.length > 0 ? `Tapez ${missing.join(' et ')} pour vérifier les identifiants.` : null
 
   const change = (update: () => void) => {
     update()
@@ -110,7 +112,9 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
           />
         </label>
         <div className="admin-row">
-          <Button onClick={verify} busy={busy} disabled={!complete || isVerified}>
+          {/* Once they're verified, its check mark says why it can't be used, so it's only greyed out, as `busy` does, which
+              keeps the focus. */}
+          <Button onClick={verify} busy={busy || isVerified} unavailable={incomplete}>
             vérifier
           </Button>
           {isVerified && (
@@ -118,7 +122,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, service
               ✓
             </span>
           )}
-          <Button type="submit" busy={busy} disabled={!isVerified}>
+          <Button type="submit" busy={busy} unavailable={isVerified ? null : "Vérifiez d'abord les identifiants."}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

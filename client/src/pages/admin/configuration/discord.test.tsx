@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectUnavailable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { DiscordCredentials } from './discord'
 
 // The form is shared with the SoundCloud app's (see credentials-form.tsx), whose tests cover how it verifies and saves
@@ -73,7 +73,7 @@ describe('The Discord bot', () => {
         "Les identifiants n'ont pas pu être vérifiés : The bot doesn't have these permissions in the channel: Manage Webhooks",
       ),
     )
-    expect(screen.getByRole('button', { name: 'enregistrer' })).toBeDisabled()
+    expectUnavailable(screen.getByRole('button', { name: 'enregistrer' }), "Vérifiez d'abord les identifiants.")
   })
 
   it('says when the credentials could not be loaded', async () => {

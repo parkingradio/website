@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { expectBusy, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectBusy, expectUnavailable, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { SoundCloudCredentials } from './soundcloud'
 
 describe('The SoundCloud app', () => {
@@ -17,6 +17,8 @@ describe('The SoundCloud app', () => {
   const saveButton = () => screen.getByRole('button', { name: 'enregistrer' })
   const verified = () => screen.queryByRole('status', { name: 'Identifiants acceptés par SoundCloud' })
   const saved = () => screen.queryByRole('status', { name: 'Identifiants enregistrés' })
+  const VERIFY_FIRST = "Vérifiez d'abord les identifiants."
+  const TYPE_SECRET = 'Tapez le secret pour vérifier les identifiants.'
   const type = (id: string, secret: string) => {
     fireEvent.change(clientId(), { target: { value: id } })
     fireEvent.change(clientSecret(), { target: { value: secret } })
@@ -35,8 +37,8 @@ describe('The SoundCloud app', () => {
     expect(clientSecret()).toHaveAttribute('type', 'password')
     expect(clientSecret()).toHaveAttribute('placeholder', '•'.repeat(32))
     // They were verified when they were saved, so there's nothing to do until another secret is typed.
-    expect(verifyButton()).toBeDisabled()
-    expect(saveButton()).toBeDisabled()
+    expectUnavailable(verifyButton(), TYPE_SECRET)
+    expectUnavailable(saveButton(), VERIFY_FIRST)
   })
 
   it('says that the radio is off air until the credentials are entered', async () => {
@@ -54,18 +56,23 @@ describe('The SoundCloud app', () => {
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
-    fireEvent.change(clientId(), { target: { value: 'client-id' } })
-    expect(verifyButton()).toBeDisabled()
+    expectUnavailable(verifyButton(), "Tapez l'ID et le secret pour vérifier les identifiants.")
     fireEvent.change(clientSecret(), { target: { value: 'client-secret' } })
-    expect(verifyButton()).toBeEnabled()
-    expect(saveButton()).toBeDisabled()
+    expectUnavailable(verifyButton(), "Tapez l'ID pour vérifier les identifiants.")
+    fireEvent.change(clientSecret(), { target: { value: '' } })
+    fireEvent.change(clientId(), { target: { value: 'client-id' } })
+    expectUnavailable(verifyButton(), TYPE_SECRET)
+    fireEvent.change(clientSecret(), { target: { value: 'client-secret' } })
+    expectUsable(verifyButton())
+    expectUnavailable(saveButton(), VERIFY_FIRST)
 
     fireEvent.click(verifyButton())
 
     await waitFor(() => expect(verified()).toHaveTextContent('✓'))
     expect(requestsTo('POST', CHECK_URL).map(jsonBody)).toEqual([{ clientId: 'client-id', clientSecret: 'client-secret' }])
     expect(requestsTo('PUT', URL)).toEqual([])
-    expect(verifyButton()).toBeDisabled()
+    // Its check mark says why it can't be used, so it's only greyed out, and keeps the focus.
+    expectBusy(verifyButton())
     expectUsable(saveButton())
   })
 
@@ -81,8 +88,8 @@ describe('The SoundCloud app', () => {
     fireEvent.change(clientSecret(), { target: { value: 'other-secret' } })
 
     expect(verified()).not.toBeInTheDocument()
-    expect(saveButton()).toBeDisabled()
-    expect(verifyButton()).toBeEnabled()
+    expectUnavailable(saveButton(), VERIFY_FIRST)
+    expectUsable(verifyButton())
   })
 
   it('saves verified credentials, and says so until they are changed again', async () => {
@@ -104,7 +111,7 @@ describe('The SoundCloud app', () => {
     expect(clientId()).toHaveValue('client-id')
     expect(clientSecret()).toHaveValue('')
     expect(clientSecret()).toHaveAttribute('placeholder', '•'.repeat(32))
-    expect(saveButton()).toBeDisabled()
+    expectUnavailable(saveButton(), VERIFY_FIRST)
 
     fireEvent.change(clientSecret(), { target: { value: 'other-secret' } })
     expect(saved()).not.toBeInTheDocument()
@@ -124,7 +131,7 @@ describe('The SoundCloud app', () => {
     expect(clientId()).toHaveValue('wrong-id')
     expect(clientSecret()).toHaveValue('wrong-secret')
     expect(verified()).not.toBeInTheDocument()
-    expect(saveButton()).toBeDisabled()
+    expectUnavailable(saveButton(), VERIFY_FIRST)
     // The ones that were saved stay.
     expect(screen.getByText(/^Changés par admin@example.com le 7 octobre 2026/)).toBeInTheDocument()
   })

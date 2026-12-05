@@ -893,3 +893,25 @@ test("a set's duration that can't be read is wrong, rather than unknown, once it
   await expect(hours).toBeFocused()
   await expect(page.getByText('Aucun set.')).toBeVisible()
 })
+
+// The session isn't added, since its form isn't sent.
+test("an error under the start of « Quand » doesn't push the end away from its « à »", async ({ page, isMobile }) => {
+  test.skip(isMobile, 'On phones, the end goes under the start anyway.')
+  await logIn(page, { at: '/admin/sessions/nouvelle' })
+  // A time that doesn't exist that night, as the clocks go forward, whose error is wider than the start's fields.
+  await dayInput(page, 'Début').fill('2027-03-14')
+  await fillTime(timeField(page, 'Début'), '02:30')
+  await fillTime(timeField(page, 'Fin'), '04:00')
+  await page.getByRole('heading', { level: 1 }).click()
+  const error = page.getByText("Cette heure n'existe pas cette nuit-là, au passage à l'heure d'été.")
+  await expect(error).toBeVisible()
+
+  const [start, to, end, errorBox] = await Promise.all(
+    [dayInput(page, 'Début'), page.locator('.admin-times-to'), dayInput(page, 'Fin'), error].map((locator) => locator.boundingBox()),
+  )
+  // On the same line, in that order, with the error under the start only.
+  expect(Math.abs(end!.y - start!.y)).toBeLessThan(1)
+  expect(start!.x).toBeLessThan(to!.x)
+  expect(to!.x).toBeLessThan(end!.x)
+  expect(errorBox!.x + errorBox!.width).toBeLessThan(to!.x)
+})

@@ -190,7 +190,7 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
 
   return (
-    <>
+    <div className="admin-form admin-form-wide">
       <div className="admin-field">
         <label htmlFor={id}>Session</label>
         <Combobox
@@ -203,7 +203,7 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
         />
       </div>
       {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
-      <div className="admin-toolbar">
+      <div className="admin-actions">
         <Button
           unavailable={picked === null ? "Choisissez d'abord une session." : null}
           onClick={() => navigate(fromApplicationPath(sessions.find((session) => session.id === picked) ?? null, application))}
@@ -214,7 +214,7 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
           annuler
         </button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -348,7 +348,7 @@ function LinkPicker({
   if (loaded.kind === 'loading') placeholder = words.loading
   else if (loaded.kind === 'loaded' && options.length === 0) placeholder = words.none
   return (
-    <>
+    <div className="admin-form admin-form-wide">
       <div className="admin-field">
         <label htmlFor={id}>{words.label}</label>
         <Combobox id={id} options={options} selected={picked} onSelect={setPicked} filter={filter} placeholder={placeholder} />
@@ -359,7 +359,7 @@ function LinkPicker({
           {error}
         </p>
       )}
-      <div className="admin-toolbar">
+      <div className="admin-actions">
         <Button unavailable={target ? null : words.pickFirst} busy={busy} onClick={link}>
           {words.button}
         </Button>
@@ -367,7 +367,7 @@ function LinkPicker({
           annuler
         </button>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -426,30 +426,32 @@ export function MoveSet({
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId}>Déplacer {setInSentence(set)}</h3>
-      <div className="admin-field">
-        <label htmlFor={id}>Session</label>
-        <Combobox
-          id={id}
-          options={options}
-          selected={picked}
-          onSelect={setPicked}
-          filter={filter}
-          placeholder={loaded.kind === 'loading' ? 'chargement des sessions…' : 'choisir une session…'}
-        />
-      </div>
-      {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
-      {error && (
-        <p className="admin-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="admin-toolbar">
-        <Button unavailable={unavailable} busy={busy} onClick={move}>
-          déplacer
-        </Button>
-        <button type="button" onClick={onCancel}>
-          annuler
-        </button>
+      <div className="admin-form admin-form-wide">
+        <div className="admin-field">
+          <label htmlFor={id}>Session</label>
+          <Combobox
+            id={id}
+            options={options}
+            selected={picked}
+            onSelect={setPicked}
+            filter={filter}
+            placeholder={loaded.kind === 'loading' ? 'chargement des sessions…' : 'choisir une session…'}
+          />
+        </div>
+        {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
+        {error && (
+          <p className="admin-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="admin-actions">
+          <Button unavailable={unavailable} busy={busy} onClick={move}>
+            déplacer
+          </Button>
+          <button type="button" onClick={onCancel}>
+            annuler
+          </button>
+        </div>
       </div>
     </section>
   )

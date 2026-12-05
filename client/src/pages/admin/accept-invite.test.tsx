@@ -22,6 +22,8 @@ function renderAcceptInvite() {
   )
 }
 
+const TOO_SHORT = 'Le mot de passe doit contenir au moins 8 caractères.'
+
 // Waits until the answer of /api/admin/me has been handled, so that a note it would show is there.
 async function settle() {
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -83,21 +85,51 @@ describe('AcceptInvite', () => {
     expect(requestsTo('POST', '/api/auth/accept-invite').map(jsonBody)).toEqual([{ token: 'abc', password: 'new-password-123' }])
   })
 
-  it('rejects a password shorter than 8 characters without calling the server', async () => {
+  it('says under the first field that the password is too short, once it is left, and sends nothing', async () => {
     renderAcceptInvite()
+    const password = screen.getByLabelText('Mot de passe')
+    expect(password.closest('form')).toHaveAttribute('novalidate')
+
+    fireEvent.change(password, { target: { value: 'short' } })
+    expect(screen.queryByText(TOO_SHORT)).not.toBeInTheDocument()
+    fireEvent.blur(password)
+    expect(screen.getByText(TOO_SHORT).closest('.admin-field')).toContainElement(password)
+    expect(password).toHaveAttribute('aria-invalid', 'true')
 
     submit('short')
 
-    await waitFor(() => expect(screen.getByText(/Le mot de passe doit contenir au moins 8 caractères/)).toBeInTheDocument())
+    expect(screen.getByText(TOO_SHORT).closest('.admin-field')).toContainElement(password)
+    expect(screen.getByLabelText('Confirmer le mot de passe')).not.toHaveAttribute('aria-invalid')
+    expect(password).toHaveFocus()
+    await settle()
     expect(requestsTo('POST', '/api/auth/accept-invite')).toEqual([])
   })
 
-  it('rejects mismatched passwords without calling the server', async () => {
+  it('says under the second field that the passwords differ, and sends nothing', async () => {
     renderAcceptInvite()
 
     submit('new-password-123', 'different-password')
 
-    await waitFor(() => expect(screen.getByText('Les mots de passe ne correspondent pas')).toBeInTheDocument())
+    const confirm = screen.getByLabelText('Confirmer le mot de passe')
+    expect(screen.getByText('Les mots de passe ne correspondent pas.').closest('.admin-field')).toContainElement(confirm)
+    expect(confirm).toHaveFocus()
+    expect(screen.getByLabelText('Mot de passe')).not.toHaveAttribute('aria-invalid')
+    await settle()
+    expect(requestsTo('POST', '/api/auth/accept-invite')).toEqual([])
+
+    fireEvent.change(confirm, { target: { value: 'new-password-123' } })
+    expect(screen.queryByText('Les mots de passe ne correspondent pas.')).not.toBeInTheDocument()
+  })
+
+  it('says that both fields are missing once the form is sent empty', async () => {
+    renderAcceptInvite()
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer le mot de passe' }))
+
+    expect(screen.getByText('Choisissez un mot de passe.')).toBeInTheDocument()
+    expect(screen.getByText('Confirmez le mot de passe.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Mot de passe')).toHaveFocus()
+    await settle()
     expect(requestsTo('POST', '/api/auth/accept-invite')).toEqual([])
   })
 

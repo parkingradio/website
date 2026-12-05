@@ -990,6 +990,12 @@ dl.admin-record {
   gap: 0.5rem;
 }
 
+/* What's wrong with the start or the end wraps within the width of its fields, rather than widening them, which would
+   push the end away from its « à ». */
+.admin-form .admin-session-times .admin-field-error {
+  contain: inline-size;
+}
+
 /* As tall as the fields, so that it's level with them, rather than with what's wrong with them. */
 .admin-form .admin-times-to {
   line-height: 2.25rem;

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectUnavailable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { YouTubeCredentials } from './youtube'
 
 // The form is shared with the SoundCloud app's (see credentials-form.tsx), whose tests cover how it verifies and saves
@@ -79,7 +79,7 @@ describe('The YouTube channel', () => {
     fireEvent.click(verifyButton())
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les identifiants n'ont pas pu être vérifiés : YouTube finds no such channel"))
-    expect(saveButton()).toBeDisabled()
+    expectUnavailable(saveButton(), "Vérifiez d'abord les identifiants.")
   })
 
   it('says when the credentials could not be loaded', async () => {
