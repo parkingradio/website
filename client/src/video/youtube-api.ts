@@ -14,6 +14,8 @@ export type YouTubePlayer = {
   stopVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   setVolume(volume: number): void
+  mute(): void
+  unMute(): void
   isMuted(): boolean
   getCurrentTime(): number
   getPlayerState(): number

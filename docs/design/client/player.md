@@ -55,6 +55,12 @@ e.g. while YouTube's player loads, or if YouTube can't be loaded, play can't be 
   box while more than half of it is on screen, or else floating, and only then is the live played, with its sound. When
   YouTube doesn't play it, e.g. because the browser only lets it play with its sound after a click, the radio stops, and
   pressing play, or the cover (see [The radio's picture](home.md#the-radios-picture)), starts it.
+- When the home page is loaded during a live, that live starts on its own, muted, once it can start docked in the page's
+  box (see [The floating picture](home.md#the-floating-picture)), unless the visitor asked for less motion, or has played
+  the radio or left the page before then. A live that starts later, or that was paused, stays stopped until it's played.
+  Muted, it plays as the live otherwise does, until the sound is turned on from the bar (see [The bar](#the-bar)), but
+  the radio stops once it ends. When the browser doesn't let it play even muted, the radio stays stopped, with the live's
+  cover in the box.
 - When a live starts while the radio is heard from the picture, the picture cuts to the live, with its sound, as it does
   to another set, and so it does when another live becomes the live, e.g. one that started later.
 - When a live starts while the radio is paused or stopped, it stays so, and the paused set's stream is dropped, so that
@@ -104,11 +110,13 @@ visitors who asked for less motion.
 
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
-remembers the volume for the next visit.
+remembers the volume for the next visit. A live that starts muted as the home page loads shows muted, without changing
+the volume the browser remembers: the speaker turns the sound on at it, and so does pausing or stopping the radio.
 
 On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
 "● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
-and without the volume: the device's own buttons set it (and iOS ignores the volume a page sets).
+and of the volume, only the speaker button: the device's own buttons set the volume (and iOS ignores the volume a page
+sets), but not whether the radio is muted.
 
 ## Endpoints
 

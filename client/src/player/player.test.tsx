@@ -8,7 +8,7 @@ import App from '../app'
 import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
-import { loadVolume, toggledMute } from './volume'
+import { loadVolume, saveVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { PlayerState } from '../video/youtube-api'
 
@@ -119,6 +119,8 @@ function fire(type: string) {
 }
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+// Lets what's under way happen, e.g. YouTube's player being made, so that a test can check that nothing more did.
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 // Has the tab be shown or hidden, e.g. as the phone locks.
 function tabShown(state: DocumentVisibilityState) {
@@ -127,6 +129,24 @@ function tabShown(state: DocumentVisibilityState) {
   act(() => {
     document.dispatchEvent(new Event('visibilitychange'))
   })
+}
+
+// Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
+// `observedWith` is what the observer was last made with.
+function stubIntersectionObserver() {
+  const observer: { visible: (ratio: number) => void; observedWith?: IntersectionObserverInit } = { visible: () => {} }
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: (entries: { intersectionRatio: number }[]) => void, options?: IntersectionObserverInit) {
+        observer.visible = (intersectionRatio) => act(() => callback([{ intersectionRatio }]))
+        observer.observedWith = options
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  return observer
 }
 
 // Checks that `seconds` is where AURORE is at: it started a minute ago, as `mockSets` has it by default.
@@ -1041,7 +1061,7 @@ describe("the radio's picture", () => {
     mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
     renderSite('/contribuer')
     await startRadio()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await settle()
     expect(loadYouTubeApi).not.toHaveBeenCalled()
     expect(shownPicture()).not.toBeVisible()
     goHome()
@@ -1105,7 +1125,7 @@ describe("the radio's picture", () => {
     await home()
     await startRadio()
     leaveHome()
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    await settle()
     expect(floating()).not.toBeInTheDocument()
     expect(shownPicture()).not.toBeVisible()
 
@@ -1121,22 +1141,10 @@ describe("the radio's picture", () => {
   })
 
   describe('on the home page', () => {
-    // Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
-    // `observedWith` is what the observer was made with.
-    let visible: (ratio: number) => void
-    let observedWith: IntersectionObserverInit | undefined
+    let observer: ReturnType<typeof stubIntersectionObserver>
+    const visible = (ratio: number) => observer.visible(ratio)
     beforeEach(() => {
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          constructor(callback: (entries: { intersectionRatio: number }[]) => void, options?: IntersectionObserverInit) {
-            visible = (intersectionRatio) => act(() => callback([{ intersectionRatio }]))
-            observedWith = options
-          }
-          observe() {}
-          disconnect() {}
-        },
-      )
+      observer = stubIntersectionObserver()
     })
 
     it('floats while less than half of the box is on screen, and goes back in it once more than half of it is', async () => {
@@ -1167,14 +1175,14 @@ describe("the radio's picture", () => {
       document.documentElement.style.setProperty('--player-height', '78px')
       try {
         await home()
-        expect(observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
+        expect(observer.observedWith?.rootMargin).toBe('-55px 0px -78px 0px')
 
         // E.g. once the screen is short enough that the navigation bar scrolls away.
         document.documentElement.style.setProperty('--navbar-cover', '0px')
         act(() => {
           window.dispatchEvent(new Event('resize'))
         })
-        expect(observedWith?.rootMargin).toBe('-0px 0px -78px 0px')
+        expect(observer.observedWith?.rootMargin).toBe('-0px 0px -78px 0px')
       } finally {
         document.documentElement.style.removeProperty('--navbar-cover')
         document.documentElement.style.removeProperty('--player-height')
@@ -1333,6 +1341,8 @@ describe('during a live', () => {
   // What's on air: `live`, if any, over the rotation, which has `set` on air, which started a minute ago.
   const onAir = (live: Schema<'LiveVideo'> | null, set = AURORE) => ({ ...airing(set, 60), live })
   const answer = (live: Schema<'LiveVideo'> | null, set = AURORE) => mockFetch({ [SETS_URL]: onAir(live, set), ...setStream(AURORE), ...setStream(FILMED) })
+  // Has the visitor ask for less motion.
+  const reduceMotion = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
 
   beforeEach(() => {
     FakePlayer.players = []
@@ -1382,6 +1392,7 @@ describe('during a live', () => {
   })
 
   it('shows the live’s cover on the home page, which plays it', async () => {
+    reduceMotion()
     answer(LIVE, FILMED)
     const site = renderSite('/')
     const cover = await screen.findByRole('button', { name: "voir l'image" })
@@ -1469,6 +1480,7 @@ describe('during a live', () => {
 
   it('goes on from the set’s stream once the live ends while the page is hidden', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+    reduceMotion()
     answer(LIVE, FILMED)
     renderSite('/')
     await waitFor(() => expect(playButton()).toBeEnabled())
@@ -1553,6 +1565,209 @@ describe('during a live', () => {
     await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
     expect(playButton()).toHaveAccessibleName('pause')
     expect(bar()).toHaveTextContent('NUIT EN DIRECT')
+  })
+
+  describe('as the home page loads', () => {
+    const slider = () => within(bar()).getByRole('slider', { name: 'volume' })
+    const loads = () => player().calls.filter((call) => call.startsWith('load'))
+    const leaveHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
+    const goHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+
+    // Loads the home page during LIVE, until the live has started, muted.
+    async function startsMuted(set = AURORE) {
+      answer(LIVE, set)
+      renderSite('/')
+      await waitFor(() => expect(player()?.calls).toEqual(['cue liveVideo01', 'load liveVideo01']))
+    }
+
+    it('starts the live on its own, muted, docked in the box, without changing the volume the browser remembers', async () => {
+      saveVolume({ level: 0.4, muted: false })
+      await startsMuted()
+      expect(player().muted).toBe(true)
+      expect(shownPicture()).toHaveClass('docked')
+      expect(shownPicture()).not.toHaveClass('idle')
+      expect(floating()).not.toBeInTheDocument()
+      expect(playButton()).toHaveAccessibleName('pause')
+      expect(bar()).toHaveClass('loading')
+      expect(within(bar()).getByRole('button', { name: 'remettre le son' })).toBeInTheDocument()
+      expect(slider()).toHaveValue('0')
+
+      player().plays()
+      expect(bar()).not.toHaveClass('loading')
+      expect(loadVolume()).toEqual({ level: 0.4, muted: false })
+      expect(play).not.toHaveBeenCalled()
+    })
+
+    it('starts the live muted once under React’s strict mode', async () => {
+      answer(LIVE)
+      render(
+        <StrictMode>
+          <MemoryRouter initialEntries={['/']}>
+            <App />
+          </MemoryRouter>
+        </StrictMode>,
+      )
+      await waitFor(() => expect(player()?.calls).toEqual(['cue liveVideo01', 'load liveVideo01']))
+      expect(FakePlayer.players).toHaveLength(1)
+      expect(player().muted).toBe(true)
+    })
+
+    it.each([
+      ['speaker', () => fireEvent.click(within(bar()).getByRole('button', { name: 'remettre le son' })), 0.4],
+      ['slider', () => fireEvent.change(slider(), { target: { value: '0.7' } }), 0.7],
+    ])('turns the sound on from the bar’s %s, which the browser remembers', async (_, turnOn, level) => {
+      saveVolume({ level: 0.4, muted: false })
+      await startsMuted()
+      player().plays()
+      turnOn()
+      expect(player().muted).toBe(false)
+      expect(player().volume).toBe(level * 100)
+      expect(slider()).toHaveValue(String(level))
+      expect(loadVolume()).toEqual({ level, muted: false })
+      // In answer to the tap, so that the set's stream can play once the live ends, without one, which iPhones require.
+      expect(HTMLMediaElement.prototype.load).toHaveBeenCalled()
+      expect(playButton()).toHaveAccessibleName('pause')
+    })
+
+    it.each([
+      ['', () => saveVolume({ level: 0.4, muted: false }), 0.4],
+      [', when the browser can’t remember it', () => vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') }), 1],
+    ])('has the radio back at its volume once it’s paused, and plays it again with its sound%s', async (_, store, level) => {
+      store()
+      await startsMuted()
+      player().plays()
+      fireEvent.click(playButton())
+      expect(playButton()).toHaveAccessibleName('écouter la radio')
+      expect(slider()).toHaveValue(String(level))
+      expect(within(bar()).getByRole('button', { name: 'couper le son' })).toBeInTheDocument()
+
+      await waitFor(() => expect(playButton()).toBeEnabled())
+      fireEvent.click(playButton())
+      expect(player().calls.at(-1)).toBe('play')
+      expect(player().muted).toBe(false)
+      expect(player().volume).toBe(level * 100)
+    })
+
+    it('stays muted as it cuts to another live, and stops once the live ends, rather than going on with the set, muted', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      saveVolume({ level: 0.4, muted: false })
+      await startsMuted(FILMED)
+      player().plays()
+
+      answer({ ...LIVE, id: 'liveVideo02', title: 'AUTRE DIRECT' }, FILMED)
+      await later(30 * 1000)
+      await waitFor(() => expect(loads().at(-1)).toBe('load liveVideo02'))
+      expect(player().muted).toBe(true)
+      player().plays()
+
+      answer(null, FILMED)
+      await later(30 * 1000)
+      await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion'))
+      expect(playButton()).toHaveAccessibleName('écouter la radio')
+      expect(slider()).toHaveValue('0.4')
+      expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+      expect(loads()).toEqual(['load liveVideo01', 'load liveVideo02'])
+      expect(play).not.toHaveBeenCalled()
+    })
+
+    it('stops the radio when the browser doesn’t let the live play even muted, with the live’s cover back in the box', async () => {
+      await startsMuted()
+      player().refuses()
+      expect(playButton()).toHaveAccessibleName('écouter la radio')
+      expect(player().calls.at(-1)).toBe('cue liveVideo01')
+      expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+      expect(within(bar()).getByRole('button', { name: 'couper le son' })).toBeInTheDocument()
+      // Nor does it start muted again.
+      await settle()
+      expect(loads()).toEqual(['load liveVideo01'])
+    })
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'another page was loaded',
+        async () => {
+          answer(LIVE)
+          renderSite('/contribuer')
+          await waitFor(() => expect(playButton()).toBeEnabled())
+          goHome()
+        },
+      ],
+      [
+        'the visitor left the page before the server said what’s on air',
+        async () => {
+          const { body, answer: respond } = held()
+          mockFetch({ [SETS_URL]: body, ...setStream(AURORE) })
+          renderSite('/')
+          leaveHome()
+          goHome()
+          await respond(onAir(LIVE))
+        },
+      ],
+      [
+        'the live started after the page loaded',
+        async () => {
+          vi.useFakeTimers({ shouldAdvanceTime: true })
+          answer(null)
+          renderSite('/')
+          await waitFor(() => expect(bar()).toHaveTextContent('Aurore / Brume'))
+          answer(LIVE)
+          await later(30 * 1000)
+        },
+      ],
+      [
+        'the visitor asked for less motion',
+        async () => {
+          reduceMotion()
+          answer(LIVE)
+          renderSite('/')
+        },
+      ],
+    ])('doesn’t start the live when %s', async (_, load) => {
+      await load()
+      // Once the live's cover can start it.
+      await screen.findByRole('button', { name: "voir l'image" })
+      await settle()
+      expect(player().calls).toEqual(['cue liveVideo01'])
+      expect(playButton()).toHaveAccessibleName('écouter la radio')
+    })
+
+    describe('while less than half of the box is on screen', () => {
+      let observer: ReturnType<typeof stubIntersectionObserver>
+      const visible = (ratio: number) => observer.visible(ratio)
+      beforeEach(() => {
+        observer = stubIntersectionObserver()
+      })
+
+      // Loads the home page during LIVE, with less than half of the box on screen, until the live is ready.
+      async function scrolledAway() {
+        answer(LIVE)
+        renderSite('/')
+        visible(0.4)
+        await waitFor(() => expect(playButton()).toBeEnabled())
+        await settle()
+        expect(player().calls).toEqual(['cue liveVideo01'])
+      }
+
+      it('doesn’t start the live until more than half of it is, then starts it docked', async () => {
+        await scrolledAway()
+        visible(0.6)
+        await waitFor(() => expect(player().calls).toEqual(['cue liveVideo01', 'load liveVideo01']))
+        expect(player().muted).toBe(true)
+        expect(shownPicture()).toHaveClass('docked')
+        expect(floating()).not.toBeInTheDocument()
+      })
+
+      it('doesn’t start the live once the visitor has played the radio meanwhile', async () => {
+        await scrolledAway()
+        fireEvent.click(playButton())
+        fireEvent.click(playButton())
+        await waitFor(() => expect(playButton()).toBeEnabled())
+        visible(0.6)
+        await settle()
+        expect(player().calls).toEqual(['cue liveVideo01', 'play', 'cue liveVideo01'])
+        expect(playButton()).toHaveAccessibleName('écouter la radio')
+      })
+    })
   })
 })
 

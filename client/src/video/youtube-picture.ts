@@ -29,8 +29,8 @@ export type PictureView = { player: boolean; readyVideo: string | null }
 
 // What the picture does:
 // - idle: it's off, with the video of the set the page shows cued, ready to be started by a click on the cover;
-// - starting: it was asked to play, with its sound;
-// - playing: it plays, with its sound, and the radio is heard from it;
+// - starting: it was asked to play, at the radio's volume;
+// - playing: it plays, at the radio's volume, and the radio is heard from it;
 // - away: it's on, but its video has nothing to show at this point of the set, e.g. once it has ended: the set's cover
 //   shows, and the radio is heard from its stream, until it can show again.
 type Mode = 'idle' | 'starting' | 'playing' | 'away'
@@ -66,9 +66,11 @@ export class YouTubePicture implements PictureSource {
   private handle: PictureHandle | null = null
   private frame: HTMLElement | null = null
 
-  // The set or the live the picture shows, or is cued with while it's off, at which volume.
+  // The set or the live the picture shows, or is cued with while it's off, at which volume, and whether its video was
+  // asked to play with its sound, when it was last asked to play (see `starting`).
   private onAir: Programme | null = null
   private volume: Volume = { level: 1, muted: false }
+  private askedSound = false
 
   private player: YouTubePlayer | null = null
   // Whether the player is ready, whether it's being made, whether it has played since, and whether YouTube's API
@@ -315,8 +317,9 @@ export class YouTubePicture implements PictureSource {
     this.setView({ ...this.view, readyVideo: null })
   }
 
-  // Has START_WITHIN_MS for the video it was asked to play to play.
+  // Has START_WITHIN_MS for the video it was asked to play to play, at the volume it has then.
   private starting() {
+    this.askedSound = !isSilent(this.volume)
     this.setMode('starting')
     this.handle?.loading(true)
     this.timer = setTimeout(() => this.fail(), START_WITHIN_MS)
@@ -376,8 +379,10 @@ export class YouTubePicture implements PictureSource {
         // Once it has waited for the network, which put it behind.
         return this.correct(false)
       }
-      // YouTube played it without its sound, since the browser didn't let it play with it.
-      if (player.isMuted()) return this.fail()
+      // YouTube played it without its sound, since the browser didn't let it play with it. Not when it was asked to play
+      // muted, nor once the sound was turned off meanwhile: YouTube can still say it's muted for a moment after the sound
+      // was turned on, which the volume is applied again for.
+      if (this.askedSound && !isSilent(this.volume) && player.isMuted()) return this.fail()
       this.setMode('playing')
       this.applyVolume()
       this.handle?.loading(false)
@@ -469,10 +474,13 @@ export class YouTubePicture implements PictureSource {
     if (this.player?.getPlayerState() === PlayerState.PLAYING) this.correct(false)
   }
 
-  // The volume, as YouTube takes it, from 0 to 100. Muting is left to the browser, so that a muted player always means
-  // that the browser didn't let it play with its sound.
+  // The volume, as YouTube takes it, from 0 to 100, and whether it's muted: iOS ignores the volume a page sets, but not
+  // muting, and browsers let a muted video play without a click.
   private applyVolume() {
-    if (this.player && this.playerReady) this.player.setVolume(isSilent(this.volume) ? 0 : Math.round(this.volume.level * 100))
+    if (!this.player || !this.playerReady) return
+    this.player.setVolume(Math.round(this.volume.level * 100))
+    if (isSilent(this.volume)) this.player.mute()
+    else this.player.unMute()
   }
 
   // What the picture does from now on, which drops what it waited for before.
