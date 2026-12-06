@@ -312,6 +312,8 @@ test('a takeover and its set are given the applications they come from in their 
   // Picked again, as the set's only one, once its performer is taken out and added back, though not as its form opens.
   await sets.getByRole('button', { name: /^modifier : / }).click()
   await expect(picker).toHaveValue('Aucune candidature')
+  // Once the form has loaded what it picks from, until which its performers can't be taken out.
+  await expect(page.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled()
   await page.getByRole('button', { name: `retirer ${mine.artist.name}` }).click()
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()

@@ -6,6 +6,14 @@ import type { paths } from './schema'
 
 export type Loaded<T> = { kind: 'loading' } | { kind: 'loaded'; value: T } | { kind: 'error'; message: string }
 
+// `loaded`, with what `f` makes of its value once it's loaded, e.g. the list in what an endpoint answers.
+export function mapLoaded<T, U>(loaded: Loaded<T>, f: (value: T) => U): Loaded<U> {
+  return loaded.kind === 'loaded' ? { kind: 'loaded', value: f(loaded.value) } : loaded
+}
+
+// The value of `loaded` once it's loaded, or else null, while it loads or when it can't be.
+export const loadedValue = <T>(loaded: Loaded<T>): T | null => (loaded.kind === 'loaded' ? loaded.value : null)
+
 type Options<Path extends PathsWith<'get'>> = ParamsOption<paths[Path]['get']> & {
   // GETs it again whenever this changes, e.g. a counter, or an object that's replaced when it changes.
   version?: unknown

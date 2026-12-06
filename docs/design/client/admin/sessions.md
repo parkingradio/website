@@ -226,7 +226,8 @@ Once the session has its event on RA, its "Événement RA" only names it and lin
 `/admin/sessions/nouvelle`, then goes to its page. A new session starts without a type, which has to be picked. A
 collective's page leads to it as its takeover, with "Takeover" and the collective picked (`?takeover=<id>`), and its
 application, as when the collective is picked (see [Applications](#applications)), unless it isn't one of the collectives
-loaded, e.g. when they can't be loaded, in which case nothing is picked. From top to bottom, the form has:
+loaded, e.g. when they can't be loaded, in which case nothing is picked. Since it then starts from the collectives and
+the applications, it waits for them (see [Forms](layout.md#forms)). From top to bottom, the form has:
 
 - "Quand": the start and the end, each a "date" and an "heure", in Québec time (see [Times](#times)), side by side
   where there's room, with « à » between them and no visible label (screen readers name them "Début" and "Fin"), then
@@ -348,7 +349,8 @@ top to bottom, the form has:
 
 When the artists can't be loaded, the form says so: the set's performers stay, but others can't be picked, and changing
 them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, its collective is
-loaded along with them: when it can't be, the form says so, and lists the artists as in other sets.
+loaded along with them, and "Artistes" can't be used until it's loaded too, since it lists the collective's artists first
+(see [Forms](layout.md#forms)): when it can't be, the form says so, and lists the artists as in other sets.
 
 ## Moving a set to another session
 
@@ -412,10 +414,12 @@ since it can be meant to have no application. So the form's application is alway
 as the server needs (see [Applications, in Sessions](../../server/sessions.md#applications)). A session saved as
 another type than a takeover has none, since it has no collective (see [The session form](#the-session-form)).
 
-The applications are loaded each time a form opens, along with the artists or the collectives. When they can't be
-loaded, the form says so above it, and only "Aucune candidature" and the set's or the session's own application, named
-by when it was received, can be picked. The form then can't tell whose an application is: changing the performers or
-the collective leaves it as it is, and the server's check is the one that counts (see [Forms](layout.md#forms)).
+The applications are loaded each time a form opens, along with the artists or the collectives. Since the performers and
+the collective pick the application, "Artistes" and "Collectif" can't be used until the applications are loaded either
+(see [Forms](layout.md#forms)). When they can't be loaded, the form says so above it, and only "Aucune candidature"
+and the set's or the session's own application, named by when it was received, can be picked. The form then can't tell
+whose an application is: changing the performers or the collective leaves it as it is, and the server's check is the
+one that counts (see [Forms](layout.md#forms)).
 
 ## From an application
 
@@ -432,8 +436,8 @@ An application's page leads to a session's page, or to "nouvelle session", with 
 
 An application that doesn't exist, or a collective's on a session's page, is ignored, like a `?takeover` that isn't a
 known collective. The application and its artist are looked for among those loaded for the form (see
-[Endpoints](#endpoints)): when they can't be loaded, the page says so, and opens a new set's form, or "nouvelle session",
-as it would without the application.
+[Endpoints](#endpoints)), which it waits for, since it starts from them (see [Forms](layout.md#forms)): when they can't be
+loaded, the page says so, and opens a new set's form, or "nouvelle session", as it would without the application.
 
 ## Errors
 

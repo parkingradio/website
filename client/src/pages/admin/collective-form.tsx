@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import type { Body } from '../../api/client'
+import { loadedValue } from '../../api/use-api'
+import type { Loaded } from '../../api/use-api'
 import { BIO_MAX_LENGTH, CITY_MAX_LENGTH, EMAIL_MAX_LENGTH, NAME_MAX_LENGTH, PHONE_MAX_LENGTH, pickedPhotoError } from '../../artist-profile'
 import type { Artist } from '../../artist-profile'
 import { checkLine } from '../../checks'
@@ -44,8 +46,9 @@ function withSavedIds(members: Member[], saved: Member[]): Member[] {
 export type CollectiveFormProps = {
   // The collective to change, or nothing for a new one.
   collective?: Collective
-  // Every artist, of whom members are picked, or null when they couldn't be loaded, which leaves only adding new ones.
-  artists: Artist[] | null
+  // Every artist, of whom members are picked, as they load, which the form doesn't wait for (see "Forms" in
+  // docs/design/client/admin/layout.md): when they can't be loaded, only new ones can be added.
+  artists: Loaded<Artist[]>
   submitLabel: string
   // Sends the profile, as `POST /api/admin/collectives` takes it, and what changes of the photo, which is never 'remove'
   // for a new collective, and returns the error, if it failed.
@@ -167,12 +170,12 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
 }
 
 // The collective's artists, in order, each of whom can be moved up or down or removed, then the two ways of adding one:
-// picking one of the other known artists, or typing the name of a new one (`entry`), then adding it with + or Enter. Only the
-// names added are sent, so a name left typed is an error, which the form says, unless what's typed in the picker isn't
-// picked, which is then the error. A name that's a member's already can't be added again.
+// picking one of the other known artists, once they're loaded, or typing the name of a new one (`entry`), then adding it
+// with + or Enter. Only the names added are sent, so a name left typed is an error, which the form says, unless what's
+// typed in the picker isn't picked, which is then the error. A name that's a member's already can't be added again.
 function MembersField({
   members,
-  artists,
+  artists: loadedArtists,
   onChange,
   entry,
   onEntryChange,
@@ -180,7 +183,8 @@ function MembersField({
   onLeave,
   onUnpicked,
 }: GroupProps<Member[]> &
-  UnpickedProps & { members: Member[]; artists: Artist[] | null; entry: string; onEntryChange: (entry: string) => void }) {
+  UnpickedProps & { members: Member[]; artists: Loaded<Artist[]>; entry: string; onEntryChange: (entry: string) => void }) {
+  const artists = loadedValue(loadedArtists)
   const pickerId = useId()
   const entryId = useId()
   // Whether `error` is the picker's, for what's typed in it but not picked, rather than the name typed's.
@@ -227,7 +231,7 @@ function MembersField({
           options={options}
           selected={null}
           onSelect={pick}
-          placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
+          placeholder={loadedArtists.kind === 'error' ? "les artistes n'ont pas pu être chargés" : 'choisir un artiste…'}
           disabled={!artists}
           unpickedError="Choisissez un artiste dans la liste."
           onUnpicked={(error) => {

@@ -2,7 +2,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, formData } from '../../api/client'
-import { useApi } from '../../api/use-api'
+import { loadedValue, mapLoaded, useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import type { Application } from '../../application-fields'
 import {
@@ -1126,7 +1126,7 @@ function OpenSet({
 // shows.
 function WithTakeover({ id, children }: { id: string; children: (takeover: Loaded<TakeoverCollective>) => ReactNode }) {
   const loaded = useApi('/api/admin/collectives/{id}', { params: { path: { id } } })
-  return children(loaded.kind === 'loaded' ? { kind: 'loaded', value: loaded.value.collective } : loaded)
+  return children(mapLoaded(loaded, (value) => value.collective))
 }
 
 // What the session's form sends of `session`, as the server saves it.
@@ -1155,7 +1155,7 @@ function setFromApplication(id: string, session: Session): InitialSet {
 
 // A new session's form starts from the application whose id is `id`, if it's found among the applications, and, for an
 // artist's, its artist among `artists` (see "From an application" in docs/design/client/admin/sessions.md).
-type FromApplication = { id: string; artists: Loaded<{ artists: Artist[] }> }
+type FromApplication = { id: string; artists: Loaded<Artist[]> }
 
 type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'applications' | 'team' | 'raEvents'> & {
   takeoverId?: string | null
@@ -1163,11 +1163,12 @@ type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'appli
 }
 
 // The session form, with every collective to pick a takeover's from, every application, and every team member to pick
-// its assignee from, loaded each time it opens, so that they're current, and nothing until then, and every event read
-// from RA, which it doesn't wait for. When the collectives or the team members can't be loaded, it says so. A new
-// session can start as a collective's takeover (`takeoverId`), if it's one of them, or from an application, under when
-// its artist would like to play. The form starts from `initial` as it was when this mounted, when the form opened, even
-// if the session changed while they loaded, e.g. its status, like its page compares it with (see `changedFields`).
+// its assignee from, loaded each time it opens, so that they're current, and every event read from RA, which it doesn't
+// wait for (see "Forms" in docs/design/client/admin/layout.md). When the collectives or the team members can't be
+// loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one of them, or from an
+// application, under when its artist would like to play: it then waits for what it starts from. The form starts from
+// `initial` as it was when this mounted, when the form opened, even if the session changed while they loaded, e.g. its
+// status, like its page compares it with (see `changedFields`).
 function SessionFormWithChoices({
   takeoverId,
   fromApplication,
@@ -1176,28 +1177,22 @@ function SessionFormWithChoices({
   ...props
 }: SessionFormWithChoicesProps) {
   const [initial] = useState(opening)
-  const collectives = useApi('/api/admin/collectives')
-  const applications = useApi('/api/admin/applications')
-  const team = useApi('/api/admin/team-members')
-  // Asked for along with them, but not waited for.
+  const collectives = mapLoaded(useApi('/api/admin/collectives'), (value) => value.collectives)
+  const applications = mapLoaded(useApi('/api/admin/applications'), (value) => value.applications)
+  const team = mapLoaded(useApi('/api/admin/team-members'), (value) => value.teamMembers)
   const raEvents = useEveryRaEvent()
-  if (collectives.kind === 'loading' || applications.kind === 'loading' || team.kind === 'loading') return null
-  const applicationList = applications.kind === 'loaded' ? applications.value.applications : null
+  const startsFromLists = !!takeoverId || fromApplication !== undefined
+  if (startsFromLists && (collectives.kind === 'loading' || applications.kind === 'loading')) return null
+  const applicationList = loadedValue(applications)
   const artists = fromApplication?.artists
-  const artistList = artists?.kind === 'loaded' ? artists.value.artists : null
+  const artistList = artists ? loadedValue(artists) : null
   const found = fromApplication && findApplication(fromApplication.id, applicationList, artistList)
   // The artists are only waited for when the application is an artist's.
   if (found === undefined && artists?.kind === 'loading') return null
 
-  const collectiveList = collectives.kind === 'loaded' ? collectives.value.collectives : null
-  const teamList = team.kind === 'loaded' ? team.value.teamMembers : null
-  // Without its assignee once they're no longer a team member who has accepted their invite, e.g. revoked while the
-  // page was open, which the server has taken from the session already.
-  const assigned = initial.assignee
-  const opened = teamList && assigned && !teamList.some(({ id, status }) => id === assigned.id && status === 'active') ? { ...initial, assignee: null } : initial
   // A collective's application makes the session its takeover.
   const fromCollective = found?.artist === null ? found.application : null
-  const takeover = collectiveList?.find((collective) => collective.id === (fromCollective?.collectiveId ?? takeoverId))
+  const takeover = loadedValue(collectives)?.find((collective) => collective.id === (fromCollective?.collectiveId ?? takeoverId))
   return (
     <>
       {found && <ApplicationReminder application={found.application} />}
@@ -1211,7 +1206,7 @@ function SessionFormWithChoices({
         initial={
           takeover
             ? {
-                ...opened,
+                ...initial,
                 type: 'takeover',
                 takeover: { id: takeover.id, name: takeover.name },
                 // From the collective's page, its application is picked as when the collective is picked in the form.
@@ -1219,13 +1214,13 @@ function SessionFormWithChoices({
                   ? applicationLink(fromCollective)
                   : pickedApplication(initial.application, applicationList && collectivesApplications(applicationList, takeover), true),
               }
-            : opened
+            : initial
         }
         // Its artist is among the artists, which were loaded, since it was found.
         sets={found?.artist ? [listedSetFromApplication(found.application, found.artist, performersGenres([found.artist], artistList!))] : sets}
-        collectives={collectiveList}
-        applications={applicationList}
-        team={teamList}
+        collectives={collectives}
+        applications={applications}
+        team={team}
         raEvents={raEvents}
       />
     </>
@@ -1276,7 +1271,7 @@ export function NewSessionPage() {
 // A new session from the application whose id is `id`, with the artists loaded along with what the form loads, to name
 // an artist's.
 function NewSessionFromApplication({ id, ...props }: SessionFormWithChoicesProps & { id: string }) {
-  const artists = useApi('/api/admin/artists')
+  const artists = mapLoaded(useApi('/api/admin/artists'), (value) => value.artists)
   return <SessionFormWithChoices {...props} fromApplication={{ id, artists }} />
 }
 

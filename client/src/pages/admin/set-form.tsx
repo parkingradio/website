@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useApi } from '../../api/use-api'
+import { loadedValue, mapLoaded, useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
@@ -29,13 +29,16 @@ export type TakeoverCollective = Pick<Collective, 'name' | 'members'>
 type SetFormProps = {
   // What the form starts with: a set's, to change it, or what a new one starts with.
   initial: SetFormValues
-  // The artists the performers are picked from, and whose genres the set takes, or null when they couldn't be loaded,
-  // which leaves the set's performers as they are, and its genres as they are when the performers change.
-  artists: Artist[] | null
-  // The applications the set's is picked from, or null when they couldn't be loaded, which leaves the set's as it is.
-  applications: Application[] | null
-  // The collective of the set's session, for a takeover, or null when it isn't one, or its collective couldn't be loaded.
-  takeover: TakeoverCollective | null
+  // The lists its fields pick from, as they load, which the form doesn't wait for (see "Forms" in
+  // docs/design/client/admin/layout.md): "Artistes" waits for all of them. The artists the performers are picked from,
+  // and whose genres the set takes: when they can't be loaded, the set's performers stay as they are, and its genres as
+  // they are when the performers change.
+  artists: Loaded<Artist[]>
+  // The applications the set's is picked from: when they can't be loaded, the set's stays as it is.
+  applications: Loaded<Application[]>
+  // The collective of the set's session, for a takeover, or null when it isn't one: when it can't be loaded, the artists
+  // are offered as in other sets.
+  takeover: Loaded<TakeoverCollective> | null
   // The set's status, which a new one has as planned.
   status?: SessionStatus
   submitLabel: string
@@ -44,7 +47,20 @@ type SetFormProps = {
   onCancel: () => void
 }
 
-export function SetForm({ initial, artists, applications, takeover, status = 'planned', submitLabel, onSubmit, onCancel }: SetFormProps) {
+export function SetForm({
+  initial,
+  artists: loadedArtists,
+  applications: loadedApplications,
+  takeover: loadedTakeover,
+  status = 'planned',
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: SetFormProps) {
+  const artists = loadedValue(loadedArtists)
+  const applications = loadedValue(loadedApplications)
+  const takeover = loadedTakeover && loadedValue(loadedTakeover)
+  const loading = loadedArtists.kind === 'loading' || loadedApplications.kind === 'loading' || loadedTakeover?.kind === 'loading'
   const [form, setForm] = useState(initial)
   const update = (changes: Partial<SetFormValues>) => setForm((form) => ({ ...form, ...changes }))
   const checked = checkSet(form)
@@ -76,6 +92,7 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
         performers={form.performers}
         artists={artists}
         takeover={takeover}
+        loading={loading}
         onChange={(performers) => {
           // Its genres become its performers' as they change in any way, unless their genres aren't known, and its
           // application as an artist is added or taken out, but not as they're reordered.
@@ -92,7 +109,7 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
 
       <ApplicationField
         candidates={candidates}
-        applications={applications}
+        applications={loadedApplications}
         own={initial.application}
         selected={form.application}
         cancelled={status === 'cancelled'}
@@ -144,14 +161,15 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
 // Whether `a` and `b` are the same artists, whatever their order.
 const sameArtists = (a: Reference[], b: Reference[]) => a.length === b.length && a.every(({ id }) => b.some((artist) => artist.id === id))
 
-// What a set's form starts with, given the artists and the applications it loaded, or null when they couldn't be: null
-// shows nothing.
+// What a set's form starts with, or what it starts with given the artists and the applications, which it then waits
+// for, or null to show nothing.
 export type InitialSet = SetFormValues | ((loaded: { artists: Artist[] | null; applications: Application[] | null }) => SetFormValues | null)
 
 // A set's form, under the heading `title`, and what `children` say of the set, with every artist and application to pick
-// from, loaded each time it opens, so that they're current, and nothing until then, nor until its session's `takeover`
-// collective is loaded, if it's a takeover. When they can't be loaded, it says so. With `reveal`, it's brought into view
-// once it shows, its heading focused.
+// from, loaded each time it opens, so that they're current, and its session's `takeover` collective, if it's a takeover,
+// which it doesn't wait for (see "Forms" in docs/design/client/admin/layout.md), unless it starts from the artists and
+// the applications. When they can't be loaded, it says so. With `reveal`, it's brought into view once it shows, its
+// heading focused.
 export function SetFormWithChoices({
   title,
   children,
@@ -159,20 +177,21 @@ export function SetFormWithChoices({
   takeover,
   reveal = false,
   ...props
-}: Omit<SetFormProps, 'artists' | 'applications' | 'initial' | 'takeover'> & {
+}: Omit<SetFormProps, 'artists' | 'applications' | 'initial'> & {
   title: string
   children?: ReactNode
   initial: InitialSet
-  // Its session's collective, for a takeover, or null when it isn't one.
-  takeover: Loaded<TakeoverCollective> | null
   reveal?: boolean
 }) {
-  const artists = useApi('/api/admin/artists')
-  const applications = useApi('/api/admin/applications')
+  const artists = mapLoaded(useApi('/api/admin/artists'), (value) => value.artists)
+  const applications = mapLoaded(useApi('/api/admin/applications'), (value) => value.applications)
   const headingId = useId()
-  const loaded = artists.kind !== 'loading' && applications.kind !== 'loading' && takeover?.kind !== 'loading'
-  const choices = { artists: artists.kind === 'loaded' ? artists.value.artists : null, applications: applications.kind === 'loaded' ? applications.value.applications : null }
-  const values = !loaded ? null : typeof initial === 'function' ? initial(choices) : initial
+  const values =
+    typeof initial !== 'function'
+      ? initial
+      : artists.kind === 'loading' || applications.kind === 'loading'
+        ? null
+        : initial({ artists: loadedValue(artists), applications: loadedValue(applications) })
   const shown = reveal && values !== null
   // Before the form is painted, so that it's never seen elsewhere.
   useLayoutEffect(() => {
@@ -192,23 +211,25 @@ export function SetFormWithChoices({
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
       {takeover?.kind === 'error' && <TakeoverFailure message={takeover.message} />}
-      <SetForm {...props} initial={values} {...choices} takeover={takeover?.kind === 'loaded' ? takeover.value : null} />
+      <SetForm {...props} initial={values} artists={artists} applications={applications} takeover={takeover} />
     </section>
   )
 }
 
 // The set's artists, in order, each of whom can be moved up or down or removed, then the field that picks another one
 // among the other known artists: for a takeover, its collective's first, in its order, marked with its name, which stay
-// first among those that what's typed finds.
+// first among those that what's typed finds. None of it can be used while what it needs is `loading`.
 function PerformersField({
   performers,
   artists,
   takeover,
+  loading,
   onChange,
   error,
   onLeave,
   onUnpicked,
-}: GroupProps<Reference[]> & UnpickedProps & { performers: Reference[]; artists: Artist[] | null; takeover: TakeoverCollective | null }) {
+}: GroupProps<Reference[]> &
+  UnpickedProps & { performers: Reference[]; artists: Artist[] | null; takeover: TakeoverCollective | null; loading: boolean }) {
   const pickerId = useId()
   const byId = new Map((artists ?? []).map((artist) => [artist.id, artist]))
   // Those of its artists who are among the known artists, e.g. not those deleted since the collective was loaded.
@@ -233,7 +254,14 @@ function PerformersField({
   return (
     <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
       <legend>Artistes</legend>
-      <OrderedList items={performers} keyOf={(performer) => performer.id} label={(performer) => performer.name} onChange={onChange} nextFocus={pickerId} />
+      <OrderedList
+        items={performers}
+        keyOf={(performer) => performer.id}
+        label={(performer) => performer.name}
+        onChange={onChange}
+        nextFocus={pickerId}
+        busy={loading}
+      />
       <div className="admin-field">
         <label htmlFor={pickerId}>Ajouter un artiste</label>
         <Combobox
@@ -242,8 +270,8 @@ function PerformersField({
           selected={null}
           onSelect={pick}
           filter={filter}
-          placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
-          disabled={!artists}
+          placeholder={artists || loading ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
+          disabled={!artists || loading}
           unpickedError="Choisissez un artiste dans la liste."
           onUnpicked={onUnpicked}
           invalid={!!error}

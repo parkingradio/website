@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { expectUnavailable, jsonBody, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
+import { expectUnavailable, held, jsonBody, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -158,7 +158,7 @@ function sent(request: RequestInit) {
 // What was sent to change the collective.
 const changes = () => requestsTo('PATCH', '/api/admin/collectives/collective-1').map((request) => jsonBody(request) as CollectiveProfile)
 
-// Opens the collective's form, once its page is shown, and waits for it, once it has loaded the artists.
+// Opens the collective's form, once its page is shown, and waits for it.
 async function edit() {
   fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
   await screen.findByLabelText('Nom du collectif')
@@ -1068,7 +1068,6 @@ describe('Adding a collective', () => {
     })
     renderAt('/admin/artistes/collectifs/nouveau')
 
-    // Once the artists are loaded.
     await screen.findByLabelText('Nom du collectif')
     expect(screen.getByRole('heading', { level: 1, name: 'Nouveau collectif' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'artistes' })).toHaveAttribute('aria-current', 'page')
@@ -1161,6 +1160,26 @@ describe('Adding a collective', () => {
     }
     await waitFor(() => expect(screen.getByLabelText('Nom du collectif')).toHaveFocus())
     expect(requestsTo('POST', '/api/admin/collectives')).toHaveLength(0)
+  })
+
+  it("opens without waiting for the artists, which can't be picked until they're loaded, while the rest can be filled in", async () => {
+    const artists = held()
+    mockFetch({ ...LOGGED_IN, '/api/admin/artists': artists.body })
+    renderAt('/admin/artistes/collectifs/nouveau')
+
+    fireEvent.change(await screen.findByLabelText('Nom du collectif'), { target: { value: 'Brise' } })
+    expect(picker()).toBeDisabled()
+    // Rather than saying that the artists couldn't be loaded.
+    expect(picker()).toHaveAttribute('placeholder', 'choisir un artiste…')
+    addNew('Élise')
+    expect(chosen()).toEqual(['1Élise (nouveau)×'])
+
+    await artists.answer({ ok: true, artists: ARTISTS })
+    expect(picker()).toBeEnabled()
+    pick('Aurore')
+    expect(chosen()).toEqual(['1Élise (nouveau)×', '2Aurore×'])
+    expect(screen.getByLabelText('Nom du collectif')).toHaveValue('Brise')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says when the artists could not be loaded, and only adds new ones', async () => {
