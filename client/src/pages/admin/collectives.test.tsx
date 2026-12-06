@@ -453,13 +453,28 @@ describe('A collective’s page', () => {
     expect(picker()).not.toHaveAttribute('aria-activedescendant')
     fireEvent.keyDown(picker(), { key: 'ArrowDown' })
     fireEvent.keyDown(picker(), { key: 'Enter' })
+    expect(picker()).toHaveValue('aurore')
+    fireEvent.keyDown(picker(), { key: 'Escape' })
     expect(chosen()).toEqual(['1Aurore×', '2Cyan×'])
 
-    // Nor by leaving the field with their whole name typed.
+    // Nor by leaving the field with their whole name typed, which stays, and is wrong, rather than the name typed in the
+    // other field.
     fireEvent.change(picker(), { target: { value: 'Aurore' } })
     fireEvent.blur(picker())
     expect(chosen()).toEqual(['1Aurore×', '2Cyan×'])
-    expect(picker()).toHaveValue('')
+    expect(picker()).toHaveValue('Aurore')
+    expect(picker()).toHaveAttribute('aria-invalid', 'true')
+    // Once the artists are left, with a click elsewhere.
+    fireEvent.click(document.body)
+    expect(await screen.findByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
+    // It's what's wrong with the artists rather than a name typed in the other field, until it's dropped.
+    fireEvent.change(screen.getByLabelText('Ajouter un nouvel artiste'), { target: { value: 'Élise' } })
+    expect(screen.getByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ajouter un nouvel artiste')).not.toHaveAttribute('aria-invalid')
+    fireEvent.keyDown(picker(), { key: 'Escape' })
+    expect(screen.getByText("« Élise » n'est pas ajouté : appuyer sur + pour l'ajouter.")).toBeInTheDocument()
+    expect(screen.getByLabelText('Ajouter un nouvel artiste')).toHaveAttribute('aria-invalid', 'true')
+    expect(picker()).not.toHaveAttribute('aria-invalid')
   })
 
   it('picks the artists left with the keyboard, from the first one each time, until there are none', async () => {

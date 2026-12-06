@@ -17,6 +17,7 @@ import { sessionPath } from './session-errors'
 import { useFocusBack } from './use-form-opened-by'
 import { Performers } from './set-cells'
 import { Button } from './button'
+import { FieldError } from './fields'
 import { SectionLink } from './section-link'
 
 // The radio's rotation of sets, from its play head, and changing it (see docs/design/client/admin/rotation.md).
@@ -443,6 +444,8 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
   const [sets, setSets] = useState<Listed[]>(shown)
   const [step, setStep] = useState<Step>('editing')
   const [error, setError] = useState<string | null>(null)
+  // What « Ajouter un set » says once it's left with what's typed but not picked, which « enregistrer » would leave out.
+  const [unpicked, setUnpicked] = useState<string | null>(null)
   // What reading their tracks last answered for the sets added that weren't in the rotation, by id, which their rows show
   // in their place, wherever they're moved, even once they're taken out and added again.
   const [answers, setAnswers] = useState<ReadonlyMap<string, WithTrack>>(new Map())
@@ -596,7 +599,10 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
               candidates.kind === 'error' ? "les sets n'ont pas pu être chargés" : candidates.kind === 'loading' ? 'chargement des sets…' : 'choisir un set…'
             }
             disabled={locked || candidates.kind === 'error'}
+            unpickedError="Choisissez un set dans la liste."
+            onUnpicked={setUnpicked}
           />
+          <FieldError message={unpicked} />
         </div>
         <p className="admin-hint">Seuls les sets annoncés et joués, avec un lien SoundCloud et YouTube, sont disponibles.</p>
       </div>
@@ -612,10 +618,10 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
         </p>
       )}
       <div className="admin-toolbar">
-        <button
+        <Button
           ref={save}
-          type="button"
           className="admin-primary"
+          unavailable={unpicked}
           onClick={() => {
             setError(null)
             if (changed) setStep('confirming')
@@ -623,7 +629,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
           }}
         >
           enregistrer
-        </button>
+        </Button>
         <button type="button" onClick={onCancel}>
           annuler
         </button>

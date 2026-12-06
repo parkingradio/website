@@ -5,6 +5,8 @@ import type { ComboboxOption } from '../../combobox'
 import { applicationLink } from '../../session-fields'
 import type { ApplicationLink } from '../../session-fields'
 import { STATUS_LABELS, capitalized, listedDates, receivedOn } from './describe'
+import { FieldError } from './fields'
+import type { UnpickedProps } from './profile-fields'
 
 // The application a set or a session comes from, in their forms (see "Applications" in
 // docs/design/client/admin/sessions.md).
@@ -31,11 +33,25 @@ type ApplicationFieldProps = {
   // loaded.
   empty: string
   onChange: (application: ApplicationLink | null) => void
-}
+  error: string | undefined
+  onLeave: () => void
+} & UnpickedProps
 
 // The application picked among `candidates`, or none, or among the set's or the session's own and none when the
 // applications couldn't be loaded.
-export function ApplicationField({ candidates, applications, own, selected, cancelled, ownerName, empty, onChange }: ApplicationFieldProps) {
+export function ApplicationField({
+  candidates,
+  applications,
+  own,
+  selected,
+  cancelled,
+  ownerName,
+  empty,
+  onChange,
+  error,
+  onLeave,
+  onUnpicked,
+}: ApplicationFieldProps) {
   const id = useId()
   const optionOf = (application: Application): ComboboxOption => {
     const name = ownerName?.(application)
@@ -64,7 +80,12 @@ export function ApplicationField({ candidates, applications, own, selected, canc
           onChange(link ? applicationLink(link) : null)
         }}
         placeholder={empty}
+        onBlur={onLeave}
+        unpickedError="Choisissez une candidature dans la liste."
+        onUnpicked={onUnpicked}
+        invalid={!!error}
       />
+      <FieldError message={error} />
     </div>
   )
 }

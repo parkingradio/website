@@ -125,7 +125,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
     details: !details.trim(),
   }
   // What's saved of the application, and an owner for a new one, since there are no errors by then.
-  const { form, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit({ ...checked.application!, receivedAt }, owner!))
+  const { form, submit, busy, error, shown, leave, unpicked } = useCheckedForm(errors, empty, () => onSubmit({ ...checked.application!, receivedAt }, owner!))
 
   const changeSlot = (id: number, changes: Partial<TimeSlot>) =>
     setTimeSlots((timeSlots) => timeSlots.map((slot) => (slot.id === id ? { ...slot, ...changes } : slot)))
@@ -155,6 +155,8 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
             selected={ownerPicked}
             onSelect={setOwnerPicked}
             onBlur={leave('owner')}
+            unpickedError="Choisissez un artiste ou un collectif dans la liste."
+            onUnpicked={unpicked('owner')}
             invalid={!!shown('owner')}
             placeholder="choisir un artiste ou un collectif…"
           />

@@ -16,12 +16,14 @@ The fields of an artist applying alone are (* means mandatory):
   its date is confirmed a collective makes its own flyer (to diversify Parking Radio's content and let the
   collective's spirit take over the usual schedule).
 - "Nom d'artiste" (*): free-form text.
-- "Pays" (*): a search field over every country, by its French name. Canada, the US, France, Belgium and
-  Switzerland come first. Only a country from the list counts.
+- "Pays" (*): a search field over every country, by its French name, which works like the admin's (see
+  [Search fields](admin/layout.md#search-fields)). Canada, the US, France, Belgium and Switzerland come first. Only a
+  country from the list counts.
 - "Ville" (*): free-form text, which can only be typed once a country is picked, and is emptied when the country
   changes. As the artist types, it suggests the chosen country's cities of at least 5000 inhabitants, with their
   province or state, from GeoNames' free web service (called directly by the browser, with the `parkingradio`
-  account). Only the city's name is sent. GeoNames is only a convenience: when it's unavailable, the field works as
+  account). Enter or Tab picks the suggestion highlighted with the arrow keys or the mouse. Only the city's name is
+  sent. GeoNames is only a convenience: when it's unavailable, the field works as
   plain text. As GeoNames' terms ask, the bottom of the page credits it.
 - "Genres musicaux" (*): 1 to 3 genres from a list grouped by family, in order: the first one is the artist's
   main genre.
@@ -74,7 +76,8 @@ server's), as tabs above the profile of the one selected:
 
 A link's error shows as soon as it's pasted or its field is left, and a photo's as soon as it's picked. What's wrong
 with the email address or the phone number also shows once its field is left with something in it, e.g. « Indiquez une
-adresse e-mail valide. », but not that it's missing, so that going through the form with the keyboard doesn't turn it
+adresse e-mail valide. », and so does a "Pays" typed but not picked from its list, « Choisissez un pays dans la
+liste. », but not that a field is missing, so that going through the form with the keyboard doesn't turn it
 red. Other errors only show once the artist tries to send the form, which brings them to the first field to fix. For a
 collective, the profile of the first of its artists with errors is then selected, and the first field to fix may be in
 it. Until the form is sent, the errors that show update as their fields change, but aren't counted. After that, all

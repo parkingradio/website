@@ -65,7 +65,7 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
     email: !profile.email?.trim(),
     phone: !profile.phone.trim(),
   }
-  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, empty, () => {
+  const { form, submit, busy, error, submitted, shown, leave, unpicked } = useCheckedForm(errors, empty, () => {
     // What's saved of the profile, which there is, since there are no errors by then.
     return onSubmit(checked.profile!, photo ?? (removePhoto ? 'remove' : null))
   })
@@ -90,6 +90,7 @@ export function ArtistForm({ artist: initial, submitLabel, onSubmit, onCancel }:
         onChange={(country) => update({ country: country as Profile['country'] })}
         error={shown('country')}
         onLeave={leave('country')}
+        onUnpicked={unpicked('country')}
       />
 
       <Labeled label="Ville" error={shown('city')}>

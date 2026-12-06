@@ -1260,15 +1260,30 @@ describe('Adding an artist', () => {
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
-  it('keeps the country picked when the field is left without picking another one, unless its name was typed', async () => {
+  it('picks the country found with Tab, and keeps what was typed otherwise, which the form says, and sends nothing', async () => {
     mockFetch(NEW)
     renderAt('/admin/artistes/nouveau')
 
     const country = await screen.findByRole('combobox', { name: 'Pays' })
+    fireEvent.change(screen.getByLabelText("Nom d'artiste"), { target: { value: 'Brume' } })
+    fireEvent.change(country, { target: { value: 'etats' } })
+    fireEvent.keyDown(country, { key: 'Tab' })
+    fireEvent.blur(country)
+    expect(country).toHaveValue('États-Unis')
+
     fireEvent.change(country, { target: { value: 'Fran' } })
     fireEvent.blur(country)
-    expect(country).toHaveValue('Canada')
+    expect(country).toHaveValue('Fran')
+    expect(errorOf(country)).toBe('Choisissez un pays dans la liste.')
+    fireEvent.click(submitButton("ajouter l'artiste"))
+    expect(requestsTo('POST', '/api/admin/artists')).toEqual([])
+    expect(country).toHaveFocus()
 
+    fireEvent.keyDown(country, { key: 'Escape' })
+    expect(country).toHaveValue('États-Unis')
+    expect(errorOf(country)).toBeNull()
+
+    // Leaving it with a country's name typed picks it.
     fireEvent.change(country, { target: { value: 'belgique' } })
     fireEvent.blur(country)
     expect(country).toHaveValue('Belgique')

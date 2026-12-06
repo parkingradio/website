@@ -30,11 +30,14 @@ type Props = {
   // What's wrong with each member's profile, whether their tab is selected or not, which says whether it's complete (see
   // `Member` for when it shows).
   memberErrors: MemberErrors[]
+  // The keys of the members whose "Pays" was left with what's typed but not picked, which says so right away.
+  unpickedCountries: ReadonlyMap<number | null, string>
+  onCountryUnpicked: (key: number) => (error: string | null) => void
 }
 
 // Every member's profile is there, and only the selected one is shown, so that the others keep what they show, e.g. a
 // link field that was added.
-export function MembersField({ members, onChange, selected, onSelect, memberErrors }: Props) {
+export function MembersField({ members, onChange, selected, onSelect, memberErrors, unpickedCountries, onCountryUnpicked }: Props) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   // The element to focus once the members have changed: a new member's name, or the tab selected once one is taken out,
   // since the button that was clicked is gone.
@@ -120,6 +123,8 @@ export function MembersField({ members, onChange, selected, onSelect, memberErro
           label={memberLabel(member, index)}
           hidden={index !== selected}
           errors={memberErrors[index] ?? {}}
+          countryUnpicked={unpickedCountries.has(member.key)}
+          onCountryUnpicked={onCountryUnpicked(member.key)}
           onChange={(changed) => onChange(members.map((other) => (other.key === member.key ? changed : other)))}
         />
       ))}
@@ -142,18 +147,22 @@ type ProfileProps = {
   hidden: boolean
   // What's wrong with the member's profile, whether it shows or not (see `shownErrors`).
   errors: MemberErrors
+  // Whether "Pays" was left with what's typed but not picked, whose error then shows.
+  countryUnpicked: boolean
+  onCountryUnpicked: (error: string | null) => void
   onChange: (member: Member) => void
 }
 
 // A member's profile: the same fields as an artist who applies alone, in the same order, without the email and phone.
-function MemberProfile({ member, label, hidden, errors, onChange }: ProfileProps) {
+function MemberProfile({ member, label, hidden, errors, countryUnpicked, onCountryUnpicked, onChange }: ProfileProps) {
   const update = (changes: Partial<Member>) => onChange({ ...member, ...changes })
   const shown = shownErrors(errors, member.tried)
+  if (countryUnpicked) shown.country = errors.country
   return (
     <fieldset className="member-panel" id={profileId(member)} hidden={hidden}>
       <legend className="visually-hidden">{label}</legend>
       <div className="fields">
-        <IdentityFields idPrefix={idPrefix(member)} profile={member} onChange={update} errors={shown} />
+        <IdentityFields idPrefix={idPrefix(member)} profile={member} onChange={update} errors={shown} onCountryUnpicked={onCountryUnpicked} />
         <PresentationFields idPrefix={idPrefix(member)} profile={member} onChange={update} errors={shown} showErrors={member.tried} />
       </div>
     </fieldset>

@@ -2087,6 +2087,22 @@ describe('Creating an application', () => {
     }
   })
 
+  it('keeps a name typed but not picked, which is wrong as soon as the field is left, even with nobody picked, and sends nothing', async () => {
+    mockFetch({ ...LOGGED_IN, ...ARTISTS })
+    renderAt('/admin/candidatures/nouvelle?artist=gone')
+
+    const owner = await screen.findByRole('combobox', { name: 'Artiste ou collectif' })
+    fireEvent.change(screen.getByLabelText('Date 1'), { target: { value: '2026-12-10' } })
+    act(() => owner.focus())
+    fireEvent.change(owner, { target: { value: 'zz' } })
+    act(() => screen.getByLabelText('Date 1').focus())
+    expect(owner).toHaveValue('zz')
+    expect(screen.getByText('Choisissez un artiste ou un collectif dans la liste.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'créer la candidature' }))
+    expect(requestsTo('POST', '/api/admin/applications')).toHaveLength(0)
+    await waitFor(() => expect(owner).toHaveFocus())
+  })
+
   it('asks to add the artist or the collective first when there is none', async () => {
     mockFetch({ ...LOGGED_IN, '/api/admin/artists': { ok: true, artists: [] }, '/api/admin/collectives': { ok: true, collectives: [] } })
     renderAt('/admin/candidatures/nouvelle')
@@ -2193,6 +2209,26 @@ describe('Adding or linking a set or a session from an application’s page', ()
     expect(go()).not.toHaveAttribute('aria-disabled')
     fireEvent.click(go())
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\/session-9\?application=application-1$/)
+  })
+
+  it("can't lead anywhere while what's typed isn't picked, even once a session was", async () => {
+    mockFetch(WITH_SESSIONS)
+    renderAt('/admin/candidatures/application-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'créer un set' }))
+    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
+    fireEvent.change(picker(), { target: { value: 'mercredi' } })
+    fireEvent.keyDown(picker(), { key: 'Enter' })
+    fireEvent.change(picker(), { target: { value: 'zz' } })
+    fireEvent.blur(picker())
+    expect(screen.getByText('Choisissez une session dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
+    expectUnavailable(go(), 'Choisissez une session dans la liste.')
+    fireEvent.click(go())
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/candidatures\/application-1$/)
+
+    fireEvent.keyDown(picker(), { key: 'Escape' })
+    expect(spaced((picker() as HTMLInputElement).value)).toBe('LE 9, mer. 9 déc. 2026')
+    expectUsable(go())
   })
 
   it('leads to a new session, or closes', async () => {

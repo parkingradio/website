@@ -625,6 +625,54 @@ describe('Appliquer', () => {
     }
   })
 
+  it('picks the country found with Tab, and otherwise says right away that one must be picked, sending nothing until it is', async () => {
+    renderForm()
+    await fillIn()
+    const country = part("L'artiste").getByRole('combobox', { name: /^Pays/ })
+    fireEvent.change(country, { target: { value: 'fran' } })
+    fireEvent.keyDown(country, { key: 'Tab' })
+    fireEvent.blur(country)
+    expect(country).toHaveValue('France')
+
+    fireEvent.change(country, { target: { value: 'zz' } })
+    fireEvent.blur(country)
+    expect(country).toHaveValue('zz')
+    expect(country).toHaveAttribute('aria-invalid', 'true')
+    expect(part("L'artiste").getByText('Choisissez un pays dans la liste.')).toBeInTheDocument()
+    await send()
+    // With the city, which another country emptied.
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 champs sont à remplir ou à corriger.')
+    expect(country).toHaveFocus()
+    expect(applications()).toEqual([])
+
+    fireEvent.keyDown(country, { key: 'Escape' })
+    expect(country).toHaveValue('France')
+    expect(screen.queryByText('Choisissez un pays dans la liste.')).not.toBeInTheDocument()
+  })
+
+  it("says right away that the country of one of a collective's artists must be picked, and sends nothing until it is", async () => {
+    renderForm()
+    await fillInCollective()
+    await fillInMember(1, 'Une')
+    const country = within(memberProfile(1)).getByRole('combobox', { name: /^Pays/ })
+    fireEvent.change(country, { target: { value: 'zz' } })
+    fireEvent.blur(country)
+    expect(within(memberProfile(1)).getByText('Choisissez un pays dans la liste.')).toBeInTheDocument()
+    expect(memberTab(1, 'à compléter')).toBeInTheDocument()
+    await send()
+    expect(country).toHaveFocus()
+    expect(applications()).toEqual([])
+
+    // Taken out, the artist takes their country with them.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    onTestFinished(() => confirm.mockRestore())
+    addMember()
+    await fillInMember(2, 'Deux')
+    fireEvent.click(memberTabs().getByRole('button', { name: /^Enlever Artiste 1/ }))
+    await send()
+    expect(await screen.findByText('Candidature envoyée')).toBeInTheDocument()
+  })
+
   it("suggests the country's cities from GeoNames", async () => {
     renderForm()
     await pick(/^Pays/, 'canada', /^Canada/)

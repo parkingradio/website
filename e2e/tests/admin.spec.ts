@@ -145,6 +145,36 @@ test('an artist is added, shown, has their photo removed, and is deleted', async
   await expect(page.getByRole('link', { name, exact: true })).toBeHidden()
 })
 
+test("Tab in « Pays » picks the country found, while a click elsewhere keeps what's typed, which the form says, and doesn't send", async ({
+  page,
+}) => {
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/artists') sent.push(request.url())
+  })
+  await logIn(page, { at: '/admin/artistes/nouveau' })
+  const country = page.getByRole('combobox', { name: 'Pays' })
+  await expect(country).toHaveValue('Canada')
+  await page.getByLabel("Nom d'artiste").fill('Pas envoyé')
+  await country.fill('etats')
+  await expect(page.getByRole('option', { name: 'États-Unis', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Tab')
+  await expect(country).toHaveValue('États-Unis')
+  await expect(page.getByLabel('Ville', { exact: true })).toBeFocused()
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeHidden()
+
+  await country.fill('zz')
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(country).toHaveValue('zz')
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeVisible()
+  await page.getByRole('button', { name: "ajouter l'artiste" }).click()
+  await expect(country).toBeFocused()
+  expect(sent).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(country).toHaveValue('États-Unis')
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeHidden()
+})
+
 // With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them, with a city that's never saved,
 // fails without reaching the server.
 test("a button that can't be used for a moment, e.g. an artist's « enregistrer » while it's saved, keeps the focus, and sends nothing more", async ({
@@ -459,11 +489,16 @@ test('a collective is added with an artist picked and one added by name, shown, 
   await page.getByLabel('Nom du collectif').fill(name)
   await page.getByRole('combobox', { name: 'Ajouter un artiste connu' }).fill(known)
   await page.getByRole('option', { name: known, exact: true }).click()
-  // Once added, they're no longer offered, and leaving the field with their name typed, as the next step does, doesn't
-  // add them again (see its artists below).
-  await page.getByRole('combobox', { name: 'Ajouter un artiste connu' }).fill(known)
+  // Once added, they're no longer offered, and leaving the field with their name typed doesn't add them again (see its
+  // artists below): it keeps what's typed, which is wrong, until Escape drops it.
+  const picker = page.getByRole('combobox', { name: 'Ajouter un artiste connu' })
+  await picker.fill(known)
   await expect(page.getByRole('listbox')).toHaveText('aucun résultat')
   await page.getByLabel('Ajouter un nouvel artiste').fill(added)
+  await expect(picker).toHaveAttribute('aria-invalid', 'true')
+  await picker.press('Escape')
+  await expect(picker).toHaveValue('')
+  await expect(picker).not.toHaveAttribute('aria-invalid')
   await page.getByRole('button', { name: 'ajouter ce nouvel artiste au collectif' }).click()
   // Dragged first by its handle, with a finger on touch screens, where swiping from an artist's name scrolls the page
   // instead, which only Chromium can check, since Playwright can't move a finger in other browsers (see drag.ts).

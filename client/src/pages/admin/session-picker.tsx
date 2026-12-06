@@ -9,6 +9,7 @@ import type { ComboboxFilter, ComboboxOption } from '../../combobox'
 import { quebecDayAndTime } from '../../quebec-time'
 import type { ApplicationLink, Session, SessionStatus, StudioSet } from '../../session-fields'
 import { Button } from './button'
+import { FieldError } from './fields'
 import {
   SESSION_STATUS_LABELS,
   SET_STATUS_LABELS,
@@ -173,6 +174,8 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
   const navigate = useNavigate()
   const loaded = useApi('/api/admin/sessions')
   const [picked, setPicked] = useState<string | null>(null)
+  // What the field says once it's left with what's typed but not picked, which the button then says too.
+  const [unpicked, setUnpicked] = useState<string | null>(null)
   // The field gets the focus as it opens.
   useEffect(() => document.getElementById(id)?.focus(), [id])
 
@@ -192,12 +195,15 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
           onSelect={setPicked}
           filter={filter}
           placeholder={loaded.kind === 'loading' ? 'chargement des sessions…' : 'choisir une session…'}
+          unpickedError={UNPICKED_SESSION}
+          onUnpicked={setUnpicked}
         />
+        <FieldError message={unpicked} />
       </div>
       {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
       <div className="admin-actions">
         <Button
-          unavailable={picked === null ? "Choisissez d'abord une session." : null}
+          unavailable={unpicked ?? (picked === null ? "Choisissez d'abord une session." : null)}
           onClick={() => navigate(fromApplicationPath(sessions.find((session) => session.id === picked) ?? null, application))}
         >
           créer le set
@@ -255,6 +261,8 @@ function linkableSessions(sessions: Session[], application: Pick<Application, 'i
   }))
 }
 
+const UNPICKED_SESSION = 'Choisissez une session dans la liste.'
+
 // What the field that links a set, or a session, says.
 const LINK_WORDS = {
   set: {
@@ -264,6 +272,7 @@ const LINK_WORDS = {
     choose: 'choisir un set…',
     none: 'Aucun set de cet artiste à lier.',
     pickFirst: "Choisissez d'abord un set.",
+    unpicked: 'Choisissez un set dans la liste.',
     button: 'lier le set',
     already: 'est déjà lié',
     again: 'Le lier plutôt à celle-ci ?',
@@ -277,6 +286,7 @@ const LINK_WORDS = {
     choose: 'choisir une session…',
     none: 'Aucune session de ce collectif à lier.',
     pickFirst: "Choisissez d'abord une session.",
+    unpicked: UNPICKED_SESSION,
     button: 'lier la session',
     already: 'est déjà liée',
     again: 'La lier plutôt à celle-ci ?',
@@ -305,6 +315,8 @@ function LinkPicker({
   const words = LINK_WORDS[kind]
   const loaded = useApi('/api/admin/sessions', { params: { query: kind === 'session' ? { takeover: owner.id } : { artist: owner.id } } })
   const [picked, setPicked] = useState<string | null>(null)
+  // What the field says once it's left with what's typed but not picked, which the button then says too.
+  const [unpicked, setUnpicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   useEffect(() => document.getElementById(id)?.focus(), [id])
@@ -343,7 +355,17 @@ function LinkPicker({
     <div className="admin-form admin-form-wide">
       <div className="admin-field">
         <label htmlFor={id}>{words.label}</label>
-        <Combobox id={id} options={options} selected={picked} onSelect={setPicked} filter={filter} placeholder={placeholder} />
+        <Combobox
+          id={id}
+          options={options}
+          selected={picked}
+          onSelect={setPicked}
+          filter={filter}
+          placeholder={placeholder}
+          unpickedError={words.unpicked}
+          onUnpicked={setUnpicked}
+        />
+        <FieldError message={unpicked} />
       </div>
       {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
       {error && (
@@ -352,7 +374,7 @@ function LinkPicker({
         </p>
       )}
       <div className="admin-actions">
-        <Button unavailable={target ? null : words.pickFirst} busy={busy} onClick={link}>
+        <Button unavailable={unpicked ?? (target ? null : words.pickFirst)} busy={busy} onClick={link}>
           {words.button}
         </Button>
         <button type="button" onClick={onClose}>
@@ -402,8 +424,11 @@ export function MoveSet({
   const options = useMemo(() => moveOptions(sessions, session), [sessions, session])
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
   const target = sessions.find((other) => other.id === picked) ?? null
+  // What the field says once it's left with what's typed but not picked, which the button then says too.
+  const [unpicked, setUnpicked] = useState<string | null>(null)
   let unavailable: string | null = null
-  if (!target) unavailable = "Choisissez d'abord une session."
+  if (unpicked) unavailable = unpicked
+  else if (!target) unavailable = "Choisissez d'abord une session."
   else if (target.status === 'cancelled' && set.status !== 'cancelled') unavailable = 'La session est annulée\u00a0: on ne peut pas y déplacer le set.'
 
   const move = async () => {
@@ -428,7 +453,10 @@ export function MoveSet({
             onSelect={setPicked}
             filter={filter}
             placeholder={loaded.kind === 'loading' ? 'chargement des sessions…' : 'choisir une session…'}
+            unpickedError={UNPICKED_SESSION}
+            onUnpicked={setUnpicked}
           />
+          <FieldError message={unpicked} />
         </div>
         {loaded.kind === 'error' && <SessionsFailure message={loaded.message} />}
         {error && (

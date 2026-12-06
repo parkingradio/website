@@ -16,14 +16,27 @@ export type GroupProps<T> = {
   onLeave: () => void
 }
 
+// The props of a field with a search field, whose error, once it's left with what's typed but not picked, is
+// `onUnpicked`'s, until that's over (see `unpicked` in `useCheckedForm`).
+export type UnpickedProps = { onUnpicked: (error: string | null) => void }
+
 // The country, typed, with the matching countries suggested, of which one has to be picked, "Pays inconnu" leaving it
 // out.
-export function CountryField({ country, onChange, error, onLeave }: GroupProps<string> & { country: string }) {
+export function CountryField({ country, onChange, error, onLeave, onUnpicked }: GroupProps<string> & UnpickedProps & { country: string }) {
   const id = useId()
   return (
     <div className="admin-field">
       <label htmlFor={id}>Pays</label>
-      <Combobox id={id} options={COUNTRY_OPTIONS} selected={country} onSelect={onChange} onBlur={onLeave} invalid={!!error} />
+      <Combobox
+        id={id}
+        options={COUNTRY_OPTIONS}
+        selected={country}
+        onSelect={onChange}
+        onBlur={onLeave}
+        unpickedError="Choisissez un pays dans la liste."
+        onUnpicked={onUnpicked}
+        invalid={!!error}
+      />
       <FieldError message={error} />
     </div>
   )

@@ -17,7 +17,7 @@ import { DurationField, FieldError, FormActions, Labeled, PerformanceTypesField 
 import { OrderedList } from './ordered-list'
 import { ApplicationsFailure, ArtistsFailure, TakeoverFailure } from './profile-details'
 import { GenresField } from './profile-fields'
-import type { GroupProps } from './profile-fields'
+import type { GroupProps, UnpickedProps } from './profile-fields'
 
 // A form for a set of a session, to add a set or change one. Like the artist form (see artist-form.tsx), each field is
 // checked as the server checks it (see `checkSet`), and says what's wrong as the admin forms do (see
@@ -58,7 +58,7 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
     youtubeVideo: !form.youtubeVideo.trim(),
     videoOffset: !form.videoOffset.trim(),
   }
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, empty, () => onSubmit(checked.fields!, form))
+  const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm(errors, empty, () => onSubmit(checked.fields!, form))
 
   const candidates = performersApplications(applications, form.performers)
   const artistName = (application: Application) => (artists ?? form.performers).find((artist) => artist.id === application.artistId)?.name
@@ -87,6 +87,7 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
         }}
         error={shown('performers')}
         onLeave={leave('performers')}
+        onUnpicked={unpicked('performers')}
       />
 
       <ApplicationField
@@ -102,6 +103,9 @@ export function SetForm({ initial, artists, applications, takeover, status = 'pl
             : `Aucune candidature ${form.performers.length === 1 ? 'de cet artiste' : 'de ces artistes'}.`
         }
         onChange={(application) => update({ application })}
+        error={shown('application')}
+        onLeave={leave('application')}
+        onUnpicked={unpicked('application')}
       />
 
       <div onBlur={leaving(leave('duration'))}>
@@ -203,7 +207,8 @@ function PerformersField({
   onChange,
   error,
   onLeave,
-}: GroupProps<Reference[]> & { performers: Reference[]; artists: Artist[] | null; takeover: TakeoverCollective | null }) {
+  onUnpicked,
+}: GroupProps<Reference[]> & UnpickedProps & { performers: Reference[]; artists: Artist[] | null; takeover: TakeoverCollective | null }) {
   const pickerId = useId()
   const byId = new Map((artists ?? []).map((artist) => [artist.id, artist]))
   // Those of its artists who are among the known artists, e.g. not those deleted since the collective was loaded.
@@ -239,6 +244,8 @@ function PerformersField({
           filter={filter}
           placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
           disabled={!artists}
+          unpickedError="Choisissez un artiste dans la liste."
+          onUnpicked={onUnpicked}
           invalid={!!error}
         />
       </div>

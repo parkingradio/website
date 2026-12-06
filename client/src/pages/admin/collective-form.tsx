@@ -13,7 +13,7 @@ import { FieldError, FormActions, Labeled } from './fields'
 import { useNotForResidents } from './logged-in'
 import { OrderedList } from './ordered-list'
 import { CountryField, LinksField, PhotoField } from './profile-fields'
-import type { GroupProps, ImageChange } from './profile-fields'
+import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 
 // A form for a collective's profile, members and photo, to add a collective or change one. Like the artist form (see
 // artist-form.tsx), each field is checked as the server checks it for team members (see `checkCollectiveProfile`), and
@@ -91,7 +91,7 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
     email: !profile.email?.trim(),
     phone: !profile.phone.trim(),
   }
-  const { form, submit, busy, error, submitted, shown, leave } = useCheckedForm(errors, empty, () =>
+  const { form, submit, busy, error, submitted, shown, leave, unpicked } = useCheckedForm(errors, empty, () =>
     // There's a profile, since there are no errors by then.
     onSubmit(checked.profile!, photo ?? (removePhoto ? 'remove' : null)),
   )
@@ -119,6 +119,7 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
         onEntryChange={setMemberEntry}
         error={shown('members')}
         onLeave={leave('members')}
+        onUnpicked={unpicked('members')}
       />
 
       <CountryField
@@ -126,6 +127,7 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
         onChange={(country) => update({ country: country as FormProfile['country'] })}
         error={shown('country')}
         onLeave={leave('country')}
+        onUnpicked={unpicked('country')}
       />
 
       <Labeled label="Ville" error={shown('city')}>
@@ -166,8 +168,8 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
 
 // The collective's artists, in order, each of whom can be moved up or down or removed, then the two ways of adding one:
 // picking one of the other known artists, or typing the name of a new one (`entry`), then adding it with + or Enter. Only the
-// names added are sent, so a name left typed is an error, which the form says. A name that's a member's already can't be
-// added again.
+// names added are sent, so a name left typed is an error, which the form says, unless what's typed in the picker isn't
+// picked, which is then the error. A name that's a member's already can't be added again.
 function MembersField({
   members,
   artists,
@@ -176,9 +178,13 @@ function MembersField({
   onEntryChange,
   error,
   onLeave,
-}: GroupProps<Member[]> & { members: Member[]; artists: Artist[] | null; entry: string; onEntryChange: (entry: string) => void }) {
+  onUnpicked,
+}: GroupProps<Member[]> &
+  UnpickedProps & { members: Member[]; artists: Artist[] | null; entry: string; onEntryChange: (entry: string) => void }) {
   const pickerId = useId()
   const entryId = useId()
+  // Whether `error` is the picker's, for what's typed in it but not picked, rather than the name typed's.
+  const [unpicked, setUnpicked] = useState(false)
 
   const memberIds = new Set(members.flatMap((member) => ('id' in member ? [member.id] : [])))
   const options = (artists ?? []).filter((artist) => !memberIds.has(artist.id)).map(artistOption)
@@ -223,7 +229,12 @@ function MembersField({
           onSelect={pick}
           placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
           disabled={!artists}
-          invalid={!!error && !pending}
+          unpickedError="Choisissez un artiste dans la liste."
+          onUnpicked={(error) => {
+            setUnpicked(error !== null)
+            onUnpicked(error)
+          }}
+          invalid={!!error && !pending && !unpicked}
         />
       </div>
       <div className="admin-field">
@@ -231,7 +242,7 @@ function MembersField({
         <div className="admin-row">
           <input
             id={entryId}
-            aria-invalid={error && pending ? true : undefined}
+            aria-invalid={error && pending && !unpicked ? true : undefined}
             value={entry}
             maxLength={NAME_MAX_LENGTH}
             onChange={(event) => onEntryChange(event.target.value)}
@@ -248,7 +259,7 @@ function MembersField({
           </button>
         </div>
         {/* Until the field is left, after which the error says so. */}
-        {member && !error && <p className="admin-hint">«&nbsp;{member.name}&nbsp;» est déjà parmi les artistes du collectif.</p>}
+        {member && (!error || unpicked) && <p className="admin-hint">«&nbsp;{member.name}&nbsp;» est déjà parmi les artistes du collectif.</p>}
         {namesake && (
           <p className="admin-hint">
             Un artiste s'appelle déjà «&nbsp;{namesake.name}&nbsp;»&nbsp;: le choisir parmi les artistes connus évite de créer un doublon.
