@@ -2761,9 +2761,12 @@ describe("A session's event on RA", () => {
 describe("A set's form", () => {
   const SET_PAGE = { ...PAGE, ...ARTISTS }
 
-  async function openNew() {
+  // Opens a new set's form, and waits until its artists can be picked, once what it picks from is loaded, unless `usable`
+  // is false, e.g. when the artists can't be loaded.
+  async function openNew({ usable = true } = {}) {
     fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
     await screen.findByRole('heading', { name: 'Nouveau set' })
+    if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
   }
 
   function pick(name: string) {
@@ -3461,13 +3464,15 @@ describe("A set's form", () => {
     mockFetch({ ...PAGE, ...APPLICATIONS, '/api/admin/artists': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
-    await openNew()
-    expect(screen.getByRole('alert')).toHaveTextContent("Les artistes n'ont pas pu être chargés : Boom")
+    await openNew({ usable: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent("Les artistes n'ont pas pu être chargés : Boom")
     expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeDisabled()
 
     // Its performers' genres aren't known: taking one out leaves the set's as they are.
     fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
     await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    // Once the artists couldn't be loaded.
+    await waitFor(() => expectUsable(screen.getByRole('button', { name: 'retirer Brume' })))
     fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
     expect(foldedGenres()).toBe('techno')
   })
@@ -3522,7 +3527,7 @@ describe("A set's form", () => {
       mockFetch({ ...TAKEOVER_PAGE, '/api/admin/collectives/collective-1': collective.body })
       renderAt('/admin/sessions/session-1')
 
-      await openNew()
+      await openNew({ usable: false })
       // Once the artists and the applications are loaded.
       await waitFor(() => expect(applicationPicker()).toBeEnabled())
       expect(picker()).toBeDisabled()
@@ -4553,6 +4558,20 @@ describe('From an application', () => {
       })
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
       expect(path()).toHaveTextContent(/^\/admin\/sessions\/session-1$/)
+    })
+
+    it("doesn't wait for the takeover's collective, until which its artists can't be picked", async () => {
+      const collective = held()
+      mockFetch({ ...SET_PAGE, '/api/admin/collectives/collective-1': collective.body })
+      renderAt('/admin/sessions/session-1?application=application-3')
+
+      expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toHaveFocus()
+      expect(newSet().getByRole('button', { name: 'retirer Aurore' })).toBeInTheDocument()
+      expect(newSet().getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aurore, reçue le 15 août 2026')
+      const picker = newSet().getByRole('combobox', { name: 'Ajouter un artiste' })
+      expect(picker).toBeDisabled()
+      await collective.answer({ ok: true, collective: ONDES })
+      expect(picker).toBeEnabled()
     })
 
     it('removes it from the address once the form is cancelled, or another one opens, which starts empty', async () => {

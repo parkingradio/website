@@ -161,9 +161,9 @@ function CollectiveById({ id }: { id: string }) {
   )
 }
 
-// The collective form, to change a collective or add one, with every artist to pick its artists from, loaded each time
-// it opens, so that they're current, which it doesn't wait for, and again whenever `artistsVersion` changes. When they
-// can't be loaded, it says so, and the form only adds new artists.
+// The collective form, to change a collective or add one, with every artist to pick its artists from, which it doesn't
+// wait for. They're loaded each time it opens, so that they're current, and again whenever `artistsVersion` changes.
+// When they can't be loaded, it says so, and the form only adds new artists.
 function CollectiveFormWithArtists({ artistsVersion, ...props }: Omit<CollectiveFormProps, 'artists'> & { artistsVersion?: number }) {
   const artists = mapLoaded(useApi('/api/admin/artists', { version: artistsVersion }), (value) => value.artists)
   return (

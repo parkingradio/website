@@ -414,9 +414,8 @@ since it can be meant to have no application. So the form's application is alway
 as the server needs (see [Applications, in Sessions](../../server/sessions.md#applications)). A session saved as
 another type than a takeover has none, since it has no collective (see [The session form](#the-session-form)).
 
-The applications are loaded each time a form opens, along with the artists or the collectives. Since the performers and
-the collective pick the application, "Artistes" and "Collectif" can't be used until the applications are loaded either
-(see [Forms](layout.md#forms)). When they can't be loaded, the form says so above it, and only "Aucune candidature"
+The applications are loaded each time a form opens, along with the artists or the collectives. "Collectif" can't be
+used until the applications are loaded too, since it picks the application (see [Forms](layout.md#forms)). When they can't be loaded, the form says so above it, and only "Aucune candidature"
 and the set's or the session's own application, named by when it was received, can be picked. The form then can't tell
 whose an application is: changing the performers or the collective leaves it as it is, and the server's check is the
 one that counts (see [Forms](layout.md#forms)).

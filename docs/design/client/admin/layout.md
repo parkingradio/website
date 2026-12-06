@@ -230,12 +230,14 @@ what's typed in a search field but not picked from its list, e.g. « Choisissez 
 every one of them, and brings the focus to the first field to fix. The server's check is the one that counts: if it
 refuses what the form accepted, the form shows the server's message.
 
-A form opens without waiting for the lists its fields pick from, e.g. the artists, which it loads each time it opens. A
-field that picks from them, or whose pick changes another field that does, e.g. a takeover's collective, which picks its
-application, can't be used for a moment until they're loaded, or can't be (see
-[Controls that can't be used](#controls-that-cant-be-used)), while the other fields can be filled in, and the form sent.
-Its page says what the field does when they can't be loaded, and when it can be used before, e.g. a session's event on
-RA. A form whose start depends on those lists, e.g. on an artist picked from its page's address, waits for them instead.
+These forms open without waiting for the lists their fields pick from, e.g. the artists, which they load each time they
+open. A field that picks from them, or whose changes fill in another field from them, e.g. a set's artists, which give
+it its genres and its application, can't be used for a moment, showing what the form has rather than what it says when
+there's nothing to pick, until they're loaded, or can't be (see [Controls that can't be
+used](#controls-that-cant-be-used)), while the other fields can be filled in, and the form sent. Its page says what the
+field does when they can't be loaded, and when it can be used before, e.g. a session's event on RA, which can take long
+to read. A form whose start depends on those lists, e.g. on an artist picked from its page's address, waits for them
+instead.
 
 Saving a form that changes an item, rather than adding one, sends only the fields that were changed in it, and when none
 was, sends nothing and only closes the form: the server records who changed an item, and when, even when nothing changes

@@ -26,13 +26,13 @@ import type { GroupProps, UnpickedProps } from './profile-fields'
 // The collective of a takeover, whose artists its sets' forms offer first.
 export type TakeoverCollective = Pick<Collective, 'name' | 'members'>
 
+// The lists its fields pick from are given as they load, since the form doesn't wait for them (see "Forms" in
+// docs/design/client/admin/layout.md): "Artistes" waits for all of them.
 type SetFormProps = {
   // What the form starts with: a set's, to change it, or what a new one starts with.
   initial: SetFormValues
-  // The lists its fields pick from, as they load, which the form doesn't wait for (see "Forms" in
-  // docs/design/client/admin/layout.md): "Artistes" waits for all of them. The artists the performers are picked from,
-  // and whose genres the set takes: when they can't be loaded, the set's performers stay as they are, and its genres as
-  // they are when the performers change.
+  // The artists the performers are picked from, and whose genres the set takes: when they can't be loaded, the set's
+  // performers stay as they are, and its genres as they are when the performers change.
   artists: Loaded<Artist[]>
   // The applications the set's is picked from: when they can't be loaded, the set's stays as it is.
   applications: Loaded<Application[]>

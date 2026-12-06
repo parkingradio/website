@@ -9,6 +9,7 @@ import { checkCollectiveProfile } from '../../collective-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import { normalize } from '../../normalize'
+import { Button } from './button'
 import { artistOption, photoUrl, shownUrl } from './describe'
 import { leaving, useCheckedForm } from './checked-form'
 import { FieldError, FormActions, Labeled } from './fields'
@@ -170,8 +171,8 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
 }
 
 // The collective's artists, in order, each of whom can be moved up or down or removed, then the two ways of adding one:
-// picking one of the other known artists, once they're loaded, or typing the name of a new one (`entry`), then adding it
-// with + or Enter. Only the names added are sent, so a name left typed is an error, which the form says, unless what's
+// picking one of the other known artists, or typing the name of a new one (`entry`), then adding it with + or Enter, both
+// once the artists are loaded. Only the names added are sent, so a name left typed is an error, which the form says, unless what's
 // typed in the picker isn't picked, which is then the error. A name that's a member's already can't be added again.
 function MembersField({
   members,
@@ -203,7 +204,10 @@ function MembersField({
     const artist = artists?.find((artist) => artist.id === id)
     if (artist) onChange([...members, { id, name: artist.name }])
   }
+  // Until the artists are loaded, since whether the name is one of theirs can't be told yet.
+  const cantAdd = loadedArtists.kind === 'loading'
   const add = () => {
+    if (cantAdd) return
     // The input's maxLength keeps the name short enough; a name with the NUL character, which the server refuses, is
     // dropped. One that's a member's already stays typed, and the field says why.
     const { value } = checkLine(entry, "Le nom d'un artiste du collectif", NAME_MAX_LENGTH, null)
@@ -258,9 +262,9 @@ function MembersField({
               }
             }}
           />
-          <button type="button" aria-label="ajouter ce nouvel artiste au collectif" onClick={add}>
+          <Button aria-label="ajouter ce nouvel artiste au collectif" busy={cantAdd} onClick={add}>
             +
-          </button>
+          </Button>
         </div>
         {/* Until the field is left, after which the error says so. */}
         {member && (!error || unpicked) && <p className="admin-hint">«&nbsp;{member.name}&nbsp;» est déjà parmi les artistes du collectif.</p>}

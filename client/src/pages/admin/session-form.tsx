@@ -45,6 +45,8 @@ import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 // `checkSession`), and says what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is
 // shown if it refuses the session anyway.
 
+// The lists its fields pick from are given as they load, since the form doesn't wait for them (see "Forms" in
+// docs/design/client/admin/layout.md): until they're loaded, or when they can't be, the session's own value stays.
 export type SessionFormProps = {
   // What the form starts with: a session's, to change it, or what a new one starts with.
   initial: SessionFormValues
@@ -54,9 +56,7 @@ export type SessionFormProps = {
   status?: SessionStatus
   // The address of the session's flyer, if it has one.
   flyer?: string | null
-  // The lists its fields pick from, as they load, which the form doesn't wait for (see "Forms" in
-  // docs/design/client/admin/layout.md): until they're loaded, or when they can't be, the session's own stays. The
-  // collectives a takeover's is picked from.
+  // The collectives a takeover's is picked from.
   collectives: Loaded<Collective[]>
   // The applications a takeover's is picked from.
   applications: Loaded<Application[]>
@@ -150,9 +150,8 @@ export function SessionForm({
           <>
             <TakeoverField
               takeover={form.takeover}
-              collectives={collectiveList}
               // Until the applications are loaded too, since it picks the application.
-              disabled={applications.kind === 'loading'}
+              collectives={applications.kind === 'loading' ? null : collectiveList}
               onChange={(takeover) => {
                 const candidates = applicationList && collectivesApplications(applicationList, takeover)
                 update({ takeover, application: pickedApplication(form.application, candidates, status === 'planned') })
@@ -387,17 +386,16 @@ export function TypeField({ type, onChange, error, onLeave }: GroupProps<Session
   )
 }
 
-// The collective whose takeover the session is, which a takeover has to have. While the collectives load (null), or when
-// they couldn't be, or while it's `disabled`, e.g. while what picking one changes loads, the session's stays.
+// The collective whose takeover the session is, which a takeover has to have. Until the collectives are loaded, or when
+// they couldn't be (null), the session's stays.
 export function TakeoverField({
   takeover,
   collectives,
-  disabled = false,
   onChange,
   error,
   onLeave,
   onUnpicked,
-}: GroupProps<Reference> & UnpickedProps & { takeover: Reference | null; collectives: Collective[] | null; disabled?: boolean }) {
+}: GroupProps<Reference> & UnpickedProps & { takeover: Reference | null; collectives: Collective[] | null }) {
   const id = useId()
   const listed = collectives ? collectives.map(collectiveOption).sort((a, b) => compareText(a.label, b.label)) : takeover ? [{ key: takeover.id, label: takeover.name }] : []
   return (
@@ -416,7 +414,7 @@ export function TakeoverField({
           if (collective) onChange({ id: collective.id, name: collective.name })
         }}
         placeholder="choisir un collectif…"
-        disabled={!collectives || disabled}
+        disabled={!collectives}
       />
       <FieldError message={error} />
     </div>
