@@ -48,7 +48,7 @@ export type PlayerState = {
   loading: boolean
   volume: Volume
   // Whether the radio's picture is on, which it only is while the radio plays, or is about to, and whether the radio is
-  // heard from it, in which case its stream doesn't play (see "Sound and picture" in docs/design/client/player.md).
+  // heard from it, in which case its stream doesn't play (see "Invariants" in docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
 }
@@ -188,10 +188,10 @@ export class RadioPlayer {
 
   /**
    * Starts the live on its own, muted, as the home page loads during it, from the picture, which shows first, as when a
-   * live takes over without a click (see "The live" in docs/design/client/player.md). It does nothing unless the live is
-   * the one on air in the server's first answer, and still is, nothing plays, and the live is ready in YouTube's player
-   * (see `PictureSource.ready`). Once it has started, it never starts so again, nor once the visitor has played the radio,
-   * or left the page (see `forgoMutedStart`).
+   * live takes over without a click (see "Stopped or paused" in docs/design/client/player.md). It does nothing unless the
+   * live is the one on air in the server's first answer, and still is, nothing plays, and the live is ready in YouTube's
+   * player (see `PictureSource.ready`). Once it has started, it never starts so again, nor once the visitor has played
+   * the radio, or left the page (see `forgoMutedStart`).
    */
   startMuted = () => {
     const source = this.pictureSource
@@ -213,7 +213,7 @@ export class RadioPlayer {
   /**
    * Shows the radio's picture through `source`, the YouTube player that every page shares, until the returned handle's
    * `detach` is called, e.g. when the site goes away, which turns it off. The source tells the player what happens to the
-   * picture through the handle (see "Sound and picture" in docs/design/client/player.md).
+   * picture through the handle (see "Transitions" in docs/design/client/player.md).
    */
   attachPicture = (source: PictureSource): PictureHandle => {
     this.pictureSource = source
@@ -415,7 +415,7 @@ export class RadioPlayer {
   }
 
   // The live takes over the radio: if it plays, or is about to, from its stream or its picture, it cuts to the live,
-  // without a click (see "The live" in docs/design/client/player.md).
+  // without a click (see "Transitions" in docs/design/client/player.md).
   private followLive(live: Live) {
     this.update({ radio: { kind: 'live', live } })
     this.askLater()

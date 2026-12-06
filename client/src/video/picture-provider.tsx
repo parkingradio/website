@@ -46,7 +46,7 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
 }
 
 /**
- * The radio's picture, which every page shares (see "The radio's picture" in docs/design/client/home.md): YouTube's
+ * The radio's picture, which every page shares (see "States" in docs/design/client/player.md): YouTube's
  * player, made once for the whole site, since an iframe that's moved elsewhere in the page loads again. It's laid over
  * the home page's box, which the page gives through `dock` (see RadioPicture): unseen while it isn't shown, so that it's
  * ready to play there, and while it's shown, as long as more than half of the box is on screen. Otherwise it floats while
@@ -88,7 +88,7 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   }, [wanted, current, picture])
 
   // The live starts muted as the home page loads, once it can start docked, for visitors who didn't ask for less motion,
-  // unless they've navigated since (see "The live" in docs/design/client/player.md).
+  // unless they've navigated since (see "Stopped or paused" in docs/design/client/player.md).
   useEffect(() => {
     if (key !== loadedKey) forgoMutedStart()
     else if (box && onScreen && view.readyVideo && !reducedMotion()) startMuted()
