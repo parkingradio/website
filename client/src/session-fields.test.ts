@@ -80,6 +80,9 @@ function session(start: string | null, durationMinutes: number, sets: StudioSet[
     announced: false,
     announcedUpdatedBy: null,
     announcedUpdatedAt: null,
+    notes: '',
+    notesUpdatedBy: null,
+    notesUpdatedAt: null,
   }
 }
 

@@ -1,10 +1,10 @@
 import { Fragment, useId, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
-import { APPLICATION_STATUSES, NOTES_MAX_LENGTH, checkApplication, isDecision, pickableDecisions, statusSession } from '../../application-fields'
+import { APPLICATION_STATUSES, checkApplication, isDecision, pickableDecisions, statusSession } from '../../application-fields'
 import type { Application, ApplicationDecision, ApplicationStatus } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
@@ -35,11 +35,10 @@ import {
   sessionName,
 } from './describe'
 import type { Entry, EntryKind, Owner } from './describe'
-import { FormActions } from './fields'
+import { Notes } from './notes'
 import { ApplicationsFailure, ArtistDetails, ArtistsFailure, CollectiveDetails, CollectivesFailure } from './profile-details'
 import { sessionPath } from './session-errors'
 import { ApplicationSessions, ApplicationSets } from './sessions'
-import { useFocusBack } from './use-form-opened-by'
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -503,11 +502,8 @@ function ListNavigation({ id, application }: { id: string; application: Applicat
 // An application, with `owner`, the section about who it's for, whose `name` is null until it's known, and who `stays` once
 // it's deleted.
 function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application; name: string | null; owner: ReactNode; stays: string }) {
-  // The application as the last change left it, which replaces the one loaded, and as the last change of its notes left
-  // it, which is where they're shown from. The notes and the rest are saved on their own, and can be at the same time,
-  // e.g. a status while the notes are saved: so a response that arrives last doesn't put back what the other one changed.
+  // The application as the last change left it, which replaces the one loaded, but for its notes (see `Notes`).
   const [application, setApplication] = useState(loaded)
-  const [noted, setNoted] = useState(loaded)
   // The application as it was when its form opened, which the form starts from, and compares with (see `changedFields`).
   const [opened, setOpened] = useState(loaded)
   // The one form open on the page, if any, the notes' or the application's: opening one closes the other, losing what
@@ -570,12 +566,15 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       {application.decisionUpdatedBy && isDecision(application.status) && (
         <p className="admin-meta">{byWhom('Changé', application.decisionUpdatedBy, application.decisionUpdatedAt)}</p>
       )}
-      <ApplicationNotes
-        application={noted}
+      <Notes
+        loaded={loaded}
         open={open === 'notes'}
         onOpen={() => setOpen('notes')}
-        onSaved={setNoted}
         onClose={() => close('notes')}
+        save={async (notes) => {
+          const result = await api.PUT('/api/admin/applications/{id}/notes', { params, body: { notes } })
+          return result.ok ? result.application : result.error
+        }}
       />
       {error && (
         <p className="admin-error" role="alert">
@@ -642,87 +641,6 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       </Button>
     </>
   )
-}
-
-// What team members note about `application`, for each other, under its status, in a light frame, and who last changed
-// them, with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a
-// field in the frame, while it's `open`, and `onSaved` gets the application as they're saved.
-function ApplicationNotes({
-  application,
-  open,
-  onOpen,
-  onSaved,
-  onClose,
-}: {
-  application: Application
-  open: boolean
-  onOpen: () => void
-  onSaved: (saved: Application) => void
-  onClose: () => void
-}) {
-  // The focus goes back to whichever button is shown once the field is saved or cancelled, « ajouter une note » becoming
-  // « modifier » once there are notes, or the other way around, but not when the application's form closes it.
-  const { button, close } = useFocusBack(open, onClose)
-  // What's typed in the field, while it's open.
-  const [draft, setDraft] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const edit = () => {
-    setDraft(application.notes)
-    setError(null)
-    onOpen()
-  }
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    if (draft === application.notes) return close()
-    setBusy(true)
-    setError(null)
-    const result = await api.PUT('/api/admin/applications/{id}/notes', { params: { path: { id: application.id } }, body: { notes: draft } })
-    setBusy(false)
-    if (!result.ok) return setError(`Les notes n'ont pas pu être enregistrées : ${result.error}`)
-    onSaved(result.application)
-    close()
-  }
-
-  if (open) {
-    return (
-      <div className="admin-notes">
-        <form className="admin-form admin-form-wide" onSubmit={save}>
-          <textarea value={draft} rows={5} maxLength={NOTES_MAX_LENGTH} aria-label="Notes" ref={focusAtEnd} onChange={(event) => setDraft(event.target.value)} />
-          <FormActions error={error} busy={busy} submitLabel="enregistrer" onCancel={close} />
-        </form>
-      </div>
-    )
-  }
-  if (!application.notes) {
-    return (
-      <p className="admin-meta admin-notes-add">
-        <button type="button" ref={button} onClick={edit}>
-          ajouter une note
-        </button>
-      </p>
-    )
-  }
-  return (
-    <div className="admin-notes">
-      <p className="admin-text">{application.notes}</p>
-      <p className="admin-meta">
-        {byWhom('Notes modifiées', application.notesUpdatedBy, application.notesUpdatedAt)}{' '}
-        <button type="button" ref={button} aria-label="modifier les notes" onClick={edit}>
-          modifier
-        </button>
-      </p>
-    </div>
-  )
-}
-
-// Gives `field` the focus, with the cursor at the end of its text, placed first so that browsers scroll the field to
-// it. It's module-level so that, as a ref, it isn't called again on each render, moving the cursor back to the end.
-function focusAtEnd(field: HTMLTextAreaElement | null) {
-  if (!field) return
-  field.setSelectionRange(field.value.length, field.value.length)
-  field.focus()
 }
 
 // Creating an application, for the artist in the `artist` query parameter, or the collective in `collective`, at first,

@@ -71,6 +71,7 @@ function changeSet(id: string, changes: Partial<StoredSet>) {
 
 const NEW = { updatedBy: null, updatedAt: null, status: 'planned' as const, statusUpdatedBy: null, statusUpdatedAt: null }
 const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdatedAt: null }
+const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
 function newSet(sessionId: string, { performers: sent, ...set }: NewSet, position: number): StoredSet {
@@ -104,6 +105,7 @@ const store: SessionsStore = {
       createdAt: CREATED_AT,
       ...NEW,
       ...UNANNOUNCED,
+      ...NO_NOTES,
       ...session,
       ...flyerColumns(flyer),
       ...takeover(session.takeoverId),
@@ -126,6 +128,7 @@ const store: SessionsStore = {
   }),
   setStatus: vi.fn<SessionsStore['setStatus']>(async (id, change) => changeSession(id, change)),
   setAnnounced: vi.fn<SessionsStore['setAnnounced']>(async (id, change) => changeSession(id, change)),
+  writeNotes: vi.fn<SessionsStore['writeNotes']>(async (id, change) => changeSession(id, change)),
   // Only the bookmarklet sets it this way (see ra-publication/routes.ts).
   setRaEvent: async (id, change) => changeSession(id, change),
   delete: async (id) => {
@@ -282,6 +285,7 @@ describe('sessions routes', () => {
       app.inject({ method: 'DELETE', url: '/api/admin/sessions/session-1/flyer' }),
       app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/status', payload: { status: 'maybe' } }),
       app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/announced', payload: { announced: true } }),
+      app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/notes', payload: { notes: 'x' } }),
       app.inject({ method: 'DELETE', url: '/api/admin/sessions/session-1' }),
       app.inject({ method: 'POST', url: '/api/admin/sessions/session-1/sets', payload: set() }),
       app.inject({ method: 'PATCH', url: '/api/admin/sets/set-1', payload: set() }),
@@ -307,6 +311,7 @@ describe('sessions routes', () => {
       app.inject({ method: 'DELETE', url: '/api/admin/sessions/session-1/flyer', ...options }),
       app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/status', payload: { status: 'done' }, ...options }),
       app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/announced', payload: { announced: true }, ...options }),
+      app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/notes', payload: { notes: 'x' }, ...options }),
       app.inject({ method: 'DELETE', url: '/api/admin/sessions/session-1', ...options }),
       app.inject({ method: 'POST', url: '/api/admin/sessions/session-1/sets', payload: set(), ...options }),
       app.inject({ method: 'PATCH', url: '/api/admin/sets/set-2', payload: { genres: [] }, ...options }),
@@ -317,7 +322,7 @@ describe('sessions routes', () => {
       expect(response.statusCode).toBe(403)
     }
     expect(rows).toEqual([
-      expect.objectContaining({ status: 'planned', announced: false, updatedBy: null, sets: [expect.objectContaining({ status: 'planned', updatedBy: null })] }),
+      expect.objectContaining({ status: 'planned', announced: false, notes: '', updatedBy: null, sets: [expect.objectContaining({ status: 'planned', updatedBy: null })] }),
     ])
   })
 
@@ -424,6 +429,9 @@ describe('sessions routes', () => {
           announcedUpdatedBy: null,
           announcedUpdatedAt: null,
           assignee: null,
+          notes: '',
+          notesUpdatedBy: null,
+          notesUpdatedAt: null,
         },
       })
     })
@@ -1373,6 +1381,70 @@ describe('sessions routes', () => {
       response = await send(app, 'PUT', '/api/admin/sessions/session-1/announced', { announced: true })
       expect(response.statusCode).toBe(400)
       expect(response.json()).toEqual({ ok: false, error: 'An announced session has a start' })
+    })
+  })
+
+  describe('PUT /api/admin/sessions/:id/notes', () => {
+    const URL = '/api/admin/sessions/session-1/notes'
+
+    it('replaces the notes, as plain text, or removes them, and says who changed them, but not that the session changed', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      const response = await send(app, 'PUT', URL, { notes: '  Prévoir :\r\n  le modulaire.\r\rDeux micros. \n' })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().session).toMatchObject({
+        notes: 'Prévoir :\n  le modulaire.\n\nDeux micros.',
+        notesUpdatedBy: 'admin@example.com',
+        notesUpdatedAt: expect.any(String),
+        updatedBy: null,
+        updatedAt: null,
+        statusUpdatedBy: null,
+        announcedUpdatedBy: null,
+        sets: [expect.objectContaining({ id: 'set-2' })],
+      })
+      expect((await send(app, 'GET', '/api/admin/sessions/session-1')).json().session.notes).toBe('Prévoir :\n  le modulaire.\n\nDeux micros.')
+
+      // Blank notes are none.
+      expect((await send(app, 'PUT', URL, { notes: ' \n ' })).json().session).toMatchObject({ notes: '', notesUpdatedBy: 'admin@example.com' })
+    })
+
+    it('takes up to 2000 characters, once trimmed', async () => {
+      const app = await buildApp()
+      await createSession(app)
+      expect((await send(app, 'PUT', URL, { notes: ` ${'x'.repeat(2000)} ` })).json().session.notes).toHaveLength(2000)
+      const response = await send(app, 'PUT', URL, { notes: 'x'.repeat(2001) })
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toEqual({ ok: false, error: 'The notes must be text, up to 2000 characters' })
+    })
+
+    it('refuses anything but notes', async () => {
+      const app = await buildApp()
+      await createSession(app)
+      const cookies = await sessionCookies()
+      const refused = [
+        ...[{}, { notes: null }, { notes: 3 }, { notes: ['x'] }].map((payload) => send(app, 'PUT', URL, payload)),
+        app.inject({ method: 'PUT', url: URL, payload: 'null', headers: { 'content-type': 'application/json' }, cookies }),
+      ]
+      for (const response of await Promise.all(refused)) {
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error: 'The notes must be text, up to 2000 characters' })
+      }
+      expect((await send(app, 'PUT', URL, { notes: 'x', name: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `name`' })
+      expect(store.writeNotes).not.toHaveBeenCalled()
+      expect(rows[0]).toMatchObject({ notes: '', notesUpdatedBy: null })
+    })
+
+    it('responds 404 for a session that does not exist', async () => {
+      const app = await buildApp()
+      expect((await send(app, 'PUT', '/api/admin/sessions/session-9/notes', { notes: 'x' })).statusCode).toBe(404)
+    })
+
+    it('is the only way to change the notes: adding or changing a session refuses them', async () => {
+      const app = await buildApp()
+      expect((await createSession(app, { notes: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `notes`' })
+      await createSession(app)
+      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { notes: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `notes`' })
+      expect(rows[0].notes).toBe('')
     })
   })
 

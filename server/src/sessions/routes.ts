@@ -3,7 +3,7 @@ import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
-import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, notesBody, notesChange, notesFields, notesOf, objectError, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
@@ -100,6 +100,9 @@ export const SessionBody = z
     announcedUpdatedBy: z.string().nullable(),
     announcedUpdatedAt: Timestamp.nullable(),
     assignee: TeamMemberReference.nullable().meta({ description: "The team member who's responsible for running the session" }),
+    ...notesFields(
+      "What the team notes about the session, for each other, e.g. the equipment it needs, as plain text, or \"\" for none. Never public. They aren't sent when adding or changing a session: only PUT /api/admin/sessions/:id/notes changes them",
+    ),
   })
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>
@@ -252,6 +255,7 @@ export function sessionBody(row: StoredSession): SessionBody {
     announcedUpdatedBy: row.announcedUpdatedBy,
     announcedUpdatedAt: row.announcedUpdatedAt?.toISOString() ?? null,
     assignee: row.assignee,
+    ...notesOf(row),
   }
 }
 
@@ -519,7 +523,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       config: { access: 'team', tool: { title: 'Modifier une session' } },
       schema: {
         operationId: 'update_session',
-        summary: "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, or its sets, which keep their order",
+        summary: "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, its notes, or its sets, which keep their order",
         tags: ['Sessions'],
         params: ById,
         body: SessionChangesBody,
@@ -599,6 +603,27 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     async (request, reply) => {
       const change = { announced: request.body.announced, announcedUpdatedBy: request.user!.email, announcedUpdatedAt: new Date() }
       return saving(reply, NO_SUCH_SESSION_ERROR, () => store.setAnnounced(request.params.id, change))
+    },
+  )
+
+  // Unlike changing the session, this doesn't set `updatedBy` and `updatedAt`: noting something about it isn't changing it.
+  api.put(
+    '/api/admin/sessions/:id/notes',
+    {
+      config: { access: 'team', tool: { title: "Modifier les notes d'une session" } },
+      schema: {
+        operationId: 'update_session_notes',
+        summary:
+          "Replaces what the team notes about a session, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the session (`updatedBy`)",
+        tags: ['Sessions'],
+        params: ById,
+        body: notesBody('session'),
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const change = notesChange(request.body.notes, request.user!.email)
+      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.writeNotes(request.params.id, change))
     },
   )
 

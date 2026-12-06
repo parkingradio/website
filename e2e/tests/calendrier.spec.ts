@@ -379,6 +379,9 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
     announced: false,
     announcedUpdatedBy: null,
     announcedUpdatedAt: null,
+    notes: '',
+    notesUpdatedBy: null,
+    notesUpdatedAt: null,
   }
 }
 

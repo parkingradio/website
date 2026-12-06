@@ -523,6 +523,9 @@ describe('collectives routes', () => {
         announcedUpdatedAt: null,
         assigneeId: null,
         assignee: null,
+        notes: '',
+        notesUpdatedBy: null,
+        notesUpdatedAt: null,
         sets: [],
       }
       vi.mocked(store.delete).mockRejectedValueOnce(new Conflict(HAS_TAKEOVERS, takeover))

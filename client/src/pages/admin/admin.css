@@ -890,8 +890,8 @@ dl.admin-record {
   cursor: grab;
 }
 
-/* Creating a session's event on RA, under its "Événement RA", and an application's notes, under its status: light
-   frames. */
+/* Creating a session's event on RA, under its "Événement RA", and the notes of an application or a session, under its
+   status: light frames. */
 .admin-ra-panel,
 .admin-notes {
   margin-top: 0.5rem;
@@ -910,9 +910,9 @@ dl.admin-record {
   max-width: 600px;
 }
 
-/* An application's notes, in a compact frame (see `.admin-ra-panel`): their text, then who last changed them, with a
-   small button, like the line of who decided, or the form that changes them, as wide as the frame. Without notes, only
-   that small button, without a frame. */
+/* The notes of an application or a session, in a compact frame (see `.admin-ra-panel`): their text, then who last
+   changed them, with a small button, like the line of who changed the status, or the form that changes them, as wide as
+   the frame. Without notes, only that small button, without a frame. */
 .admin-notes {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;

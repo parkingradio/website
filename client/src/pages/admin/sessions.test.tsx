@@ -204,6 +204,9 @@ const SESSION: Session = {
   announced: false,
   announcedUpdatedBy: null,
   announcedUpdatedAt: null,
+  notes: '',
+  notesUpdatedBy: null,
+  notesUpdatedAt: null,
 }
 const [SET, CYAN_SET] = SESSION.sets
 
@@ -405,6 +408,14 @@ describe('The list of sessions', () => {
     await expectSearch('determiner', ['date à déterminer'])
     await expectSearch('personne', [])
     expect(screen.getByText('Aucune session ne correspond à la recherche.')).toBeInTheDocument()
+  })
+
+  it('does not find sessions by their notes, which are only for running them', async () => {
+    const noted = SESSIONS.map((session) => (session.id === 'session-4' ? { ...session, notes: 'Prévoir le modulaire.' } : session))
+    mockFetch({ ...LIST, '/api/admin/sessions': { ok: true, sessions: noted } })
+    renderAt('/admin/sessions?status=all')
+
+    await expectSearch('modulaire', [])
   })
 
   it('sorts the sessions by their columns, those without a date being the latest', async () => {
@@ -1961,6 +1972,157 @@ describe("A session's page", () => {
     expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
+  })
+
+  it('shows the notes under the status and the announcement, as they were written, and who last changed them, or only « ajouter une note »', async () => {
+    const noted = { ...SESSION, notes: 'Prévoir le modulaire.\nDeux micros.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: noted } })
+    const { unmount } = renderAt('/admin/sessions/session-1')
+
+    const notes = await screen.findByText(/^Prévoir le modulaire\./)
+    expect(notes.textContent).toBe('Prévoir le modulaire.\nDeux micros.')
+    expect(notes).toHaveClass('admin-text')
+    expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026 .* modifier$/)
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveTextContent(/^modifier$/)
+    expect(screen.queryByRole('button', { name: 'ajouter une note' })).not.toBeInTheDocument()
+    // After the announcement, before the session's details.
+    expect(screen.getByRole('group', { name: 'Annonce' }).compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('heading', { level: 2, name: 'Session' }).compareDocumentPosition(notes)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+    unmount()
+
+    mockFetch(PAGE)
+    renderAt('/admin/sessions/session-1')
+    expect(await screen.findByRole('button', { name: 'ajouter une note' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'modifier les notes' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/modifiées par/)).not.toBeInTheDocument()
+  })
+
+  it('adds notes in their place, then gives the focus to « modifier », which replaces « ajouter une note », without saying the session changed', async () => {
+    const noted = { ...SESSION, notes: 'Deux micros.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({ ...PAGE, 'PUT /api/admin/sessions/session-1/notes': { ok: true, session: noted } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
+    const field = screen.getByRole('textbox', { name: 'Notes' })
+    expect(field).toHaveValue('')
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'Deux micros.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByText('Deux micros.')).toBeInTheDocument())
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sessions/session-1/notes')[0])).toEqual({ notes: 'Deux micros.' })
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus())
+    expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026/)
+    expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
+  })
+
+  it('opens the notes with the cursor at their end, since they are added to', async () => {
+    const notes = 'Prévoir le modulaire.\nDeux micros.'
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, notes } } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Notes' })
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([notes.length, notes.length])
+  })
+
+  it('removes the notes, and gives the focus to « ajouter une note », which replaces « modifier »', async () => {
+    const noted = { ...SESSION, notes: 'Deux micros.', notesUpdatedBy: 'other@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({
+      ...PAGE,
+      '/api/admin/sessions/session-1': { ok: true, session: noted },
+      'PUT /api/admin/sessions/session-1/notes': { ok: true, session: { ...noted, notes: '' } },
+    })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier les notes' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ajouter une note' })).toHaveFocus())
+    expect(screen.queryByText('Deux micros.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/modifiées par/)).not.toBeInTheDocument()
+  })
+
+  it('says why the notes could not be saved, and keeps the field as it is', async () => {
+    mockFetch({ ...PAGE, 'PUT /api/admin/sessions/session-1/notes': { ok: false, error: 'No such session' } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Deux micros.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les notes n'ont pas pu être enregistrées : No such session"))
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Deux micros.')
+  })
+
+  it('saves the notes while the announcement is saved, and keeps both once both are', async () => {
+    const announcing = held()
+    const noted = { ...SESSION, notes: 'Deux micros.', notesUpdatedBy: 'admin@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({
+      ...PAGE,
+      'PUT /api/admin/sessions/session-1/announced': announcing.body,
+      'PUT /api/admin/sessions/session-1/notes': { ok: true, session: noted },
+    })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Annonce' })).getByRole('button', { name: 'annoncée' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Deux micros.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(screen.getByText('Deux micros.')).toBeInTheDocument())
+
+    // The announcement's response, which the server made before the notes were saved, doesn't put back the notes it had.
+    await announcing.answer({ ok: true, session: { ...SESSION, announced: true } })
+    expect(within(screen.getByRole('group', { name: 'Annonce' })).getByRole('button', { name: 'annoncée' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Deux micros.')).toBeInTheDocument()
+  })
+
+  it("closes the notes when the session or a set is changed, and the other way around, losing what wasn't saved, since only one form is open at a time", async () => {
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, ...ARTISTS })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Deux micros.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    expect(await screen.findByLabelText('Nom')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
+    expect(screen.queryByLabelText('Nom')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
+    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
+    expect(screen.queryByRole('heading', { level: 3, name: 'Set de Cyan' })).not.toBeInTheDocument()
+  })
+
+  it("keeps the session's form open when the notes' save answers after it opened, and gives the focus back to the notes only when they're closed", async () => {
+    const saved = held()
+    const noted = { ...SESSION, notes: 'Deux micros.', notesUpdatedBy: 'admin@example.com', notesUpdatedAt: '2026-10-06T16:00:00.000Z' }
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PUT /api/admin/sessions/session-1/notes': saved.body })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter une note' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Deux micros.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    const modify = screen.getByRole('button', { name: 'modifier' })
+    modify.focus()
+    fireEvent.click(modify)
+    expect(await screen.findByLabelText('Nom')).toBeInTheDocument()
+    await saved.answer({ ok: true, session: noted })
+    expect(screen.getByText('Deux micros.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nom')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).not.toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier les notes' }))
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
+    expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus()
   })
 
   it("closes a new set's form once the session is cancelled, since it can't be added to anymore", async () => {

@@ -4051,6 +4051,27 @@
               }
             ],
             "description": "The team member who's responsible for running the session"
+          },
+          "notes": {
+            "type": "string",
+            "description": "What the team notes about the session, for each other, e.g. the equipment it needs, as plain text, or \"\" for none. Never public. They aren't sent when adding or changing a session: only PUT /api/admin/sessions/:id/notes changes them"
+          },
+          "notesUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notesUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4078,7 +4099,10 @@
           "announced",
           "announcedUpdatedBy",
           "announcedUpdatedAt",
-          "assignee"
+          "assignee",
+          "notes",
+          "notesUpdatedBy",
+          "notesUpdatedAt"
         ],
         "additionalProperties": false
       },
@@ -10051,7 +10075,7 @@
       },
       "patch": {
         "operationId": "update_session",
-        "summary": "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, or its sets, which keep their order",
+        "summary": "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, its notes, or its sets, which keep their order",
         "tags": [
           "Sessions"
         ],
@@ -10766,6 +10790,124 @@
                 },
                 "required": [
                   "announced"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/Session"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "session"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sessions/{id}/notes": {
+      "put": {
+        "operationId": "update_session_notes",
+        "summary": "Replaces what the team notes about a session, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the session (`updatedBy`)",
+        "tags": [
+          "Sessions"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The session's notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 2000 characters. Empty for none"
+                  }
+                },
+                "required": [
+                  "notes"
                 ],
                 "additionalProperties": false
               }

@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
+import type { NotesChange } from '../api/schemas.js'
 import type { Queryable } from '../db/connection.js'
 import { applications } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
@@ -53,7 +54,7 @@ export type ApplicationsStore = {
   // RejectedWhileBooked when it's rejected while it has a set or a session that's planned or done.
   decide(id: string, change: { decision: ApplicationDecision; decisionUpdatedBy: string; decisionUpdatedAt: Date }): Promise<StoredApplication | null>
   // Replaces what the team notes about the application, and returns the updated application.
-  writeNotes(id: string, change: { notes: string; notesUpdatedBy: string; notesUpdatedAt: Date }): Promise<StoredApplication | null>
+  writeNotes(id: string, change: NotesChange): Promise<StoredApplication | null>
   // Returns false if the application didn't exist. Its sets and sessions stay, without it.
   delete(id: string): Promise<boolean>
 }

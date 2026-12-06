@@ -2139,6 +2139,9 @@ describe('Adding or linking a set or a session from an application’s page', ()
       announced: false,
       announcedUpdatedBy: null,
       announcedUpdatedAt: null,
+      notes: '',
+      notesUpdatedBy: null,
+      notesUpdatedAt: null,
     }
   }
 

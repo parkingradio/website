@@ -45,7 +45,7 @@ describe('the tools of the API', () => {
         ...['list_applications', 'get_application', 'create_application', 'update_application', 'update_application_decision', 'update_application_notes'],
         ...['delete_application', 'get_application_recipients'],
         'list_team_members',
-        ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced'],
+        ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced', 'update_session_notes'],
         ...['delete_session_flyer', 'delete_session'],
         ...['create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
         ...['list_events', 'get_public_artist', 'get_public_collective'],
