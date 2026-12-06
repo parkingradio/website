@@ -159,6 +159,8 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(start).toHaveText('\u206618 h 00\u2069')
   await expect(end).toHaveText('\u206622 h 00\u2069')
   await expect(slots.getByRole('button', { name: '18 h – 22 h' })).toHaveAttribute('aria-pressed', 'true')
+  // The team member is its assignee at first.
+  await expect(form.getByRole('combobox', { name: 'Responsable' })).toHaveValue(`${admin.email} (vous)`)
   await form.getByRole('radio', { name: 'Autre' }).check()
   await form.getByLabel('Nom').fill(`E2E NEW ${unique}`)
   // The server refuses it while it overlaps the other session, which it names.
@@ -174,7 +176,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(chosen.getByRole('form')).toHaveCount(0)
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   await expect(dayButton(page, day)).toBeFocused()
-  await expect(chosen.getByRole('listitem')).toHaveText([`session18 h – 21 hE2E NEW ${unique}sans responsable`, `session21 h – 1 hE2E ${unique}sans responsable`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`★ sessionma session18 h – 21 hE2E NEW ${unique}responsable : vous`, `session21 h – 1 hE2E ${unique}sans responsable`])
   await expect(dayCell(page, day)).toContainText('18 h – 21 h')
   // Its link leads to its page.
   const link = chosen.getByRole('link', { name: `E2E NEW ${unique}` })

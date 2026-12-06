@@ -65,7 +65,8 @@
 
 .admin button:disabled,
 .admin button[aria-disabled='true'],
-.admin-status-select:disabled {
+.admin-status-select:disabled,
+.admin .combobox:has(input:disabled) {
   opacity: 0.5;
   cursor: default;
 }

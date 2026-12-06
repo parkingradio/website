@@ -497,7 +497,6 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await page.getByLabel('Nom').fill(name)
   // Its event on RA, found by its number, exactly.
   await page.getByRole('combobox', { name: 'Événement RA' }).fill('1234567')
-  // Among the events offered, rather than the form's other options, e.g. its « Responsable »'s.
   await expect(page.getByRole('option', { name: /n°/ })).toHaveCount(1)
   await page.getByRole('option', { name: /^GUEST MIXES, sam\.\s10\soct\.\s2026/ }).click()
   await expect(page.getByRole('link', { name: 'https://ra.co/events/1234567' })).toBeVisible()
@@ -561,6 +560,8 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
 
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   await expect(value(page, 'Quand')).toHaveText(`${longDay(day)}, de 23 h à 1 h 30 le lendemain`)
+  // Its assignee is the team member who added it.
+  await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/1234567')
   // Named as the form named it, with a warning, since it isn't on the session's day.
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveText(/^GUEST MIXES, sam\.\s10\soct\.\s2026$/)
@@ -869,7 +870,8 @@ test("a session is taken with « m'attribuer », then given to another team memb
 
   // Given to another team member, in its form.
   await page.getByRole('button', { name: 'modifier' }).click()
-  await page.getByRole('combobox', { name: 'Responsable' }).selectOption({ label: colleague })
+  await page.getByRole('combobox', { name: 'Responsable' }).fill(colleague)
+  await page.getByRole('option', { name: colleague, exact: true }).click()
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await expect(value(page, 'Responsable')).toHaveText(colleague)
   await expect(value(page, 'Responsable').getByRole('button')).toHaveCount(0)

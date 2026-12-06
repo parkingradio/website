@@ -396,26 +396,26 @@ export function TakeoverField({
   )
 }
 
+const NO_ASSIGNEE: ComboboxOption = { key: '', label: 'Aucun responsable' }
+
 // The session's assignee, picked from those of the `team` who have accepted their invite, or none, or only the one it
-// has when they couldn't be loaded (null) (see "Assignees" in docs/design/server/sessions.md).
-function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
+// has while they're not loaded yet, or when they couldn't be (null) (see "Assignees" in docs/design/server/sessions.md).
+export function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
+  const inputId = useId()
   const you = useLoggedInUser()?.id
   const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
+  const options = [NO_ASSIGNEE, ...listed.map((teamMember) => ({ key: teamMember.id, label: teamMemberName(teamMember, you) }))]
   return (
-    <Labeled label="Responsable" error={null}>
-      <select
-        value={assignee?.id ?? ''}
+    <div className="admin-field">
+      <label htmlFor={inputId}>Responsable</label>
+      <Combobox
+        id={inputId}
+        options={options}
+        selected={assignee?.id ?? ''}
+        onSelect={(key) => onChange(listed.find((teamMember) => teamMember.id === key) ?? null)}
         disabled={!team}
-        onChange={(event) => onChange(listed.find(({ id }) => id === event.target.value) ?? null)}
-      >
-        <option value="">Aucun responsable</option>
-        {listed.map((teamMember) => (
-          <option key={teamMember.id} value={teamMember.id}>
-            {teamMemberName(teamMember, you)}
-          </option>
-        ))}
-      </select>
-    </Labeled>
+      />
+    </div>
   )
 }
 

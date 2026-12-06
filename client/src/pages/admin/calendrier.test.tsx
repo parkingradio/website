@@ -12,10 +12,17 @@ beforeAll(() => import('./admin-pages'))
 
 // Today is Thursday, November 19, 2026, in Québec.
 const NOW = new Date('2026-11-19T12:00:00-05:00')
-// The team member, and the token of the legend's links to their calendars, which the page reads once it opens.
+// A team member, who has accepted their invite unless they're `status` otherwise.
+function teamMember(id: string, email: string, status: 'active' | 'invited' = 'active') {
+  return { id, email, role: 'admin', status, inviteExpiresAt: null, invitedBy: null, createdAt: '2026-10-01T16:00:00.000Z', you: id === 'admin-id' }
+}
+const TEAM_URL = '/api/admin/team-members'
+const TEAM_MEMBERS = [teamMember('admin-id', 'admin@example.com'), teamMember('admin-2', 'louis@example.com'), teamMember('admin-3', 'nouveau@example.com', 'invited')]
+// The team member, and the token of the legend's links to their calendars, which the page reads once it opens, and the
+// team, which the form for a new session picks its assignee from.
 const TOKEN = 'a'.repeat(64)
 const TOKEN_URL = '/api/admin/ics-subscription-token'
-const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), [TOKEN_URL]: { ok: true, token: TOKEN } }
+const LOGGED_IN = { '/api/admin/me': loggedInAs('admin'), [TOKEN_URL]: { ok: true, token: TOKEN }, [TEAM_URL]: { ok: true, total: TEAM_MEMBERS.length, teamMembers: TEAM_MEMBERS } }
 const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
@@ -647,6 +654,7 @@ describe('Calendrier', () => {
       expect(chosenDay()!.lastElementChild).toBe(form)
       await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole('heading', { name: 'Nouvelle session' })))
       expect(requestsTo('GET', '/api/admin/collectives')).toHaveLength(1)
+      expect(requestsTo('GET', TEAM_URL)).toHaveLength(1)
 
       // Its "+" again keeps the day chosen, and what's typed.
       time('Début', '21:00')
@@ -806,7 +814,7 @@ describe('Calendrier', () => {
       expect(sentSession()).toMatchObject({ start: '2026-11-25T18:00-05:00', durationMinutes: 240 })
     })
 
-    it('adds the session, without sets, and with its other fields empty, then shows it on its day, which stays chosen', async () => {
+    it('adds the session, without sets, with the team member as its assignee and its other fields empty, then shows it on its day, which stays chosen', async () => {
       const added = session('session-9', 'HAUTE RIVE TAKEOVER', '2026-11-25T21:00:00-05:00', '2026-11-26T01:00:00-05:00')
       mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: added } })
       renderAt('/admin/calendrier')
@@ -851,7 +859,7 @@ describe('Calendrier', () => {
         name: '',
         raEvent: null,
         description: '',
-        assignee: null,
+        assignee: 'admin-id',
       })
       expect((requestsTo('POST', '/api/admin/sessions')[0].body as FormData).has('flyer')).toBe(false)
     })
@@ -938,6 +946,35 @@ describe('Calendrier', () => {
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-21')
     })
 
+    it.each([
+      ['louis@example.com', 'admin-2'],
+      ['Aucun responsable', null],
+    ])("picks its assignee from the team members who have accepted their invite, the team member at first, or none: %s", async (label, sent) => {
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
+      renderAt('/admin/calendrier')
+      await loaded()
+      fireEvent.click(addButton('2026-11-25'))
+      const form = newSession()!
+
+      const assignee = within(form).getByRole('combobox', { name: 'Responsable' })
+      await waitFor(() => expect(assignee).toBeEnabled())
+      expect(assignee).toHaveValue('admin@example.com (vous)')
+      const options = () => screen.queryAllByRole('option').map((option) => option.textContent)
+      fireEvent.click(assignee)
+      expect(options()).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
+      // Found by typing part of what it shows.
+      fireEvent.change(assignee, { target: { value: label.slice(0, 5) } })
+      expect(options()).toEqual([label])
+      fireEvent.mouseDown(screen.getByRole('option', { name: label }))
+      expect(assignee).toHaveValue(label)
+      time('Début', '18:00')
+      time('Fin', '22:00')
+      fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
+      create()
+      await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(1))
+      expect(sentSession()).toMatchObject({ assignee: sent })
+    })
+
     it('says when the collectives cannot be loaded', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, '/api/admin/collectives': { ok: false, error: 'Boom' } })
       renderAt('/admin/calendrier')
@@ -948,6 +985,31 @@ describe('Calendrier', () => {
       expect(await within(form).findByRole('alert')).toHaveTextContent("Les collectifs n'ont pas pu être chargés : Boom")
       fireEvent.click(within(form).getByRole('radio', { name: 'Takeover' }))
       expect(within(form).getByRole('combobox', { name: 'Collectif' })).toBeDisabled()
+    })
+
+    it('says when the team cannot be loaded, and keeps the team member as its assignee, until then too', async () => {
+      const team = held()
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, [TEAM_URL]: team.body, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
+      renderAt('/admin/calendrier')
+      await loaded()
+      fireEvent.click(addButton('2026-11-25'))
+      const form = newSession()!
+
+      // While it loads.
+      const assignee = within(form).getByRole('combobox', { name: 'Responsable' })
+      expect(assignee).toBeDisabled()
+      expect(assignee).toHaveValue('admin@example.com (vous)')
+      await team.answer({ ok: false, error: 'Boom' })
+      expect(await within(form).findByRole('alert')).toHaveTextContent("L'équipe n'a pas pu être chargée : Boom")
+      expect(assignee).toBeDisabled()
+      expect(assignee).toHaveValue('admin@example.com (vous)')
+      // The form can still be sent.
+      time('Début', '18:00')
+      time('Fin', '22:00')
+      fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
+      create()
+      await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(1))
+      expect(sentSession()).toMatchObject({ assignee: 'admin-id' })
     })
   })
 

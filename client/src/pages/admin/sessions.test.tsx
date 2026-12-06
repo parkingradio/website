@@ -1235,7 +1235,7 @@ describe("A session's page", () => {
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    expect(await screen.findByRole('combobox', { name: 'Responsable' })).toHaveValue('')
+    expect(await screen.findByRole('combobox', { name: 'Responsable' })).toHaveValue('Aucun responsable')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0]).assignee).toBeNull()
@@ -1250,7 +1250,7 @@ describe("A session's page", () => {
     expect(await screen.findByText(/^L'équipe n'a pas pu être chargée/)).toHaveTextContent('Boom')
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
     expect(assignee).toBeDisabled()
-    expect(assignee).toHaveValue('admin-2')
+    expect(assignee).toHaveValue('louis@example.com')
   })
 
   it('changes the session in a form in its place, sending only what changed', async () => {
@@ -1285,9 +1285,11 @@ describe("A session's page", () => {
 
     // Picked from the team members who have accepted their invite.
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
-    expect(assignee).toHaveValue('')
-    expect(within(assignee).getAllByRole('option').map((option) => option.textContent)).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
-    fireEvent.change(assignee, { target: { value: 'admin-2' } })
+    expect(assignee).toHaveValue('Aucun responsable')
+    fireEvent.click(assignee)
+    expect(options()).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'louis@example.com' }))
+    expect(assignee).toHaveValue('louis@example.com')
 
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
@@ -3419,11 +3421,12 @@ async function fillIn({ day = '2026-11-14', start = '21:00', endDay = '2026-11-1
 describe('Adding a session', () => {
   const NEW = { ...LOGGED_IN, ...COLLECTIVES, ...RA_EVENTS }
 
-  it('adds a session, from its start to its end, each a day and a time, and goes to its page', async () => {
+  it('adds a session, from its start to its end, each a day and a time, with the team member as its assignee, and goes to its page', async () => {
     mockFetch({ ...NEW, 'POST /api/admin/sessions': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/nouvelle')
 
     await fillIn()
+    expect(screen.getByRole('combobox', { name: 'Responsable' })).toHaveValue('admin@example.com (vous)')
     expect(lasts()).toHaveTextContent(/^Dure 4 h\.$/)
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: '  HAUTE   RIVE ' } })
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
@@ -3438,7 +3441,7 @@ describe('Adding a session', () => {
       name: 'HAUTE RIVE',
       raEvent: null,
       description: '',
-      assignee: null,
+      assignee: 'admin-id',
       sets: [],
     })
   })

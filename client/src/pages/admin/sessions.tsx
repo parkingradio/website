@@ -6,7 +6,6 @@ import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import type { Application } from '../../application-fields'
 import {
-  EMPTY_SESSION_FORM,
   STATUSES,
   applicationLink,
   checkSession,
@@ -15,6 +14,7 @@ import {
   findApplication,
   listedSetFields,
   listedSetFromApplication,
+  newSessionForm,
   newSetFormValues,
   pickedApplication,
   sessionFormValues,
@@ -1232,9 +1232,10 @@ export function NewSessionPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const applicationId = searchParams.get('application')
+  const you = useLoggedInUser()
   const props: SessionFormWithChoicesProps = {
     takeoverId: searchParams.get('takeover'),
-    initial: EMPTY_SESSION_FORM,
+    initial: newSessionForm(you),
     sets: [],
     submitLabel: 'ajouter la session',
     onSubmit: async (fields, flyer, sets) => {
