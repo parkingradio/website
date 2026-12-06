@@ -8,8 +8,8 @@ import { Labeled } from './fields'
 import type { LoggedInUser } from './logged-in'
 
 // What the page the login form shows on can be opened with, in the navigation's state, e.g. from accepting an invite: a
-// message, and the address to fill « Courriel » with, which isn't in the URL (see "Accepting an invite" in
-// docs/design/client/admin/equipe.md). Anything can be there, e.g. after a reload, so it's checked.
+// message, and the address to fill « Courriel » with, which isn't in the URL (see docs/design/client/admin/layout.md).
+// Anything can be there, e.g. after a reload, so it's checked.
 export type LoginState = { message?: string; email?: string }
 
 // Shown by the admin pages in their place while logged out. `onLogin` gets the logged-in team member. `notice`
