@@ -22,12 +22,12 @@ function Strict({
   options?: ComboboxOption[]
   initial?: string | null
   filter?: ComboboxFilter
-  onUnpicked?: (unpicked: boolean) => void
+  onUnpicked?: (error: string | null) => void
 }) {
   const [selected, setSelected] = useState<string | null>(initial)
   return (
     <>
-      <Combobox id="strict" options={options} selected={selected} onSelect={setSelected} filter={filter} onUnpicked={onUnpicked} />
+      <Combobox id="strict" options={options} selected={selected} onSelect={setSelected} filter={filter} unpickedError="Pas choisi." onUnpicked={onUnpicked} />
       <output>{selected}</output>
     </>
   )
@@ -271,7 +271,7 @@ describe('Combobox', () => {
       expect(input()).toHaveValue('zz')
       expect(input()).toHaveAttribute('aria-expanded', 'false')
       expect(input()).toHaveAttribute('aria-invalid', 'true')
-      expect(onUnpicked).toHaveBeenLastCalledWith(true)
+      expect(onUnpicked).toHaveBeenLastCalledWith('Pas choisi.')
 
       // Coming back lists what it finds again.
       fireEvent.click(input())
@@ -281,14 +281,14 @@ describe('Combobox', () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
       expect(picked()).toBe('c')
       expect(input()).not.toHaveAttribute('aria-invalid')
-      expect(onUnpicked).toHaveBeenLastCalledWith(false)
+      expect(onUnpicked).toHaveBeenLastCalledWith(null)
 
       fireEvent.change(input(), { target: { value: 'zz' } })
       fireEvent.blur(input())
-      expect(onUnpicked).toHaveBeenLastCalledWith(true)
+      expect(onUnpicked).toHaveBeenLastCalledWith('Pas choisi.')
       fireEvent.keyDown(input(), { key: 'Escape' })
       expect(input()).toHaveValue('Cyan')
-      expect(onUnpicked).toHaveBeenLastCalledWith(false)
+      expect(onUnpicked).toHaveBeenLastCalledWith(null)
       expect(onUnpicked).toHaveBeenCalledTimes(4)
     })
 
@@ -311,7 +311,7 @@ describe('Combobox', () => {
       fireEvent.change(input(), { target: { value: 'zz' } })
       fireEvent.blur(input())
       unmount()
-      expect(onUnpicked.mock.calls).toEqual([[true], [false]])
+      expect(onUnpicked.mock.calls).toEqual([['Pas choisi.'], [null]])
     })
   })
 

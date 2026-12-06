@@ -81,7 +81,8 @@ export function ApplicationField({
         }}
         placeholder={empty}
         onBlur={onLeave}
-        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez une candidature dans la liste.' : null)}
+        unpickedError="Choisissez une candidature dans la liste."
+        onUnpicked={onUnpicked}
         invalid={!!error}
       />
       <FieldError message={error} />

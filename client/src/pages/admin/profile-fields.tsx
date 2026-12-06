@@ -33,7 +33,8 @@ export function CountryField({ country, onChange, error, onLeave, onUnpicked }: 
         selected={country}
         onSelect={onChange}
         onBlur={onLeave}
-        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un pays dans la liste.' : null)}
+        unpickedError="Choisissez un pays dans la liste."
+        onUnpicked={onUnpicked}
         invalid={!!error}
       />
       <FieldError message={error} />

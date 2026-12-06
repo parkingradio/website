@@ -229,9 +229,10 @@ function MembersField({
           onSelect={pick}
           placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
           disabled={!artists}
-          onUnpicked={(isUnpicked) => {
-            setUnpicked(isUnpicked)
-            onUnpicked(isUnpicked ? 'Choisissez un artiste dans la liste.' : null)
+          unpickedError="Choisissez un artiste dans la liste."
+          onUnpicked={(error) => {
+            setUnpicked(error !== null)
+            onUnpicked(error)
           }}
           invalid={!!error && !pending && !unpicked}
         />

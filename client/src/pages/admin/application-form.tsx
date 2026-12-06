@@ -155,7 +155,8 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
             selected={ownerPicked}
             onSelect={setOwnerPicked}
             onBlur={leave('owner')}
-            onUnpicked={(isUnpicked) => unpicked('owner')(isUnpicked ? 'Choisissez un artiste ou un collectif dans la liste.' : null)}
+            unpickedError="Choisissez un artiste ou un collectif dans la liste."
+            onUnpicked={unpicked('owner')}
             invalid={!!shown('owner')}
             placeholder="choisir un artiste ou un collectif…"
           />

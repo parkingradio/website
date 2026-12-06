@@ -42,7 +42,8 @@ describe('useCheckedForm', () => {
           selected={pick}
           onSelect={setPick}
           onBlur={leave('pick')}
-          onUnpicked={(isUnpicked) => unpicked('pick')(isUnpicked ? 'Choisissez dans la liste.' : null)}
+          unpickedError="Choisissez dans la liste."
+          onUnpicked={unpicked('pick')}
         />
         <p role="alert">{shown('pick')}</p>
         <button>envoyer</button>

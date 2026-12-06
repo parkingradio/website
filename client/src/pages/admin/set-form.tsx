@@ -244,7 +244,8 @@ function PerformersField({
           filter={filter}
           placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
           disabled={!artists}
-          onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un artiste dans la liste.' : null)}
+          unpickedError="Choisissez un artiste dans la liste."
+          onUnpicked={onUnpicked}
           invalid={!!error}
         />
       </div>

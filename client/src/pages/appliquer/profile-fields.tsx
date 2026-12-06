@@ -21,7 +21,7 @@ type IdentityProps = {
   errors: ProfileErrors
   // What the browser can fill the name with, e.g. "nickname" for the visitor's own, rather than nothing.
   nameAutoComplete?: string
-  onCountryUnpicked: (unpicked: boolean) => void
+  onCountryUnpicked: (error: string | null) => void
 }
 
 // "Nom d'artiste", "Pays", "Ville" and "Genres musicaux".
@@ -134,8 +134,9 @@ type PlaceProps = {
   errors: { country?: string; city?: string }
   // What the city's field says once a country is picked.
   cityPlaceholder: string
-  // Called once "Pays" is left with what's typed but not picked, and once that's over (see `Combobox`).
-  onCountryUnpicked: (unpicked: boolean) => void
+  // Called with the error once "Pays" is left with what's typed but not picked, and with null once that's over (see
+  // `Combobox`).
+  onCountryUnpicked: (error: string | null) => void
 }
 
 // "Pays" and "Ville": the city can only be typed once a country is picked, and suggests that country's cities.
@@ -154,6 +155,7 @@ export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPla
           selected={country}
           placeholder="tapez pour chercher…"
           invalid={!!errors.country}
+          unpickedError="Choisissez un pays dans la liste."
           onUnpicked={onCountryUnpicked}
           // The cities suggested are those of the country, so another country starts the city over.
           onSelect={(picked) => picked !== country && onChange({ country: picked, city: '' })}

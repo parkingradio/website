@@ -599,7 +599,8 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
               candidates.kind === 'error' ? "les sets n'ont pas pu être chargés" : candidates.kind === 'loading' ? 'chargement des sets…' : 'choisir un set…'
             }
             disabled={locked || candidates.kind === 'error'}
-            onUnpicked={(isUnpicked) => setUnpicked(isUnpicked ? 'Choisissez un set dans la liste.' : null)}
+            unpickedError="Choisissez un set dans la liste."
+            onUnpicked={setUnpicked}
           />
           <FieldError message={unpicked} />
         </div>

@@ -402,7 +402,8 @@ export function TakeoverField({
         id={id}
         options={listed}
         onBlur={onLeave}
-        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un collectif dans la liste.' : null)}
+        unpickedError="Choisissez un collectif dans la liste."
+        onUnpicked={onUnpicked}
         invalid={!!error}
         selected={takeover?.id ?? null}
         onSelect={(key) => {
@@ -442,7 +443,8 @@ export function AssigneeField({
         selected={assignee?.id ?? ''}
         onSelect={(key) => onChange(listed.find((teamMember) => teamMember.id === key) ?? null)}
         onBlur={onLeave}
-        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un responsable dans la liste.' : null)}
+        unpickedError="Choisissez un responsable dans la liste."
+        onUnpicked={onUnpicked}
         invalid={!!error}
         disabled={!team}
       />
@@ -561,7 +563,8 @@ function RaEventField({
         filter={filter}
         placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement…'}
         onBlur={onLeave}
-        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un événement RA dans la liste.' : null)}
+        unpickedError="Choisissez un événement RA dans la liste."
+        onUnpicked={onUnpicked}
         invalid={!!error}
       />
       <FieldError message={error} />

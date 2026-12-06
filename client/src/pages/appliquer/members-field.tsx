@@ -31,8 +31,8 @@ type Props = {
   // `Member` for when it shows).
   memberErrors: MemberErrors[]
   // The keys of the members whose "Pays" was left with what's typed but not picked, which says so right away.
-  unpickedCountries: ReadonlySet<number | null>
-  onCountryUnpicked: (key: number) => (unpicked: boolean) => void
+  unpickedCountries: ReadonlyMap<number | null, string>
+  onCountryUnpicked: (key: number) => (error: string | null) => void
 }
 
 // Every member's profile is there, and only the selected one is shown, so that the others keep what they show, e.g. a
@@ -149,7 +149,7 @@ type ProfileProps = {
   errors: MemberErrors
   // Whether "Pays" was left with what's typed but not picked, whose error then shows.
   countryUnpicked: boolean
-  onCountryUnpicked: (unpicked: boolean) => void
+  onCountryUnpicked: (error: string | null) => void
   onChange: (member: Member) => void
 }
 

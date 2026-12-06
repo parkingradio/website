@@ -159,7 +159,7 @@ test("Tab in « Pays » picks the country found, while a click elsewhere keeps w
   await expect(country).toHaveValue('Canada')
   await page.getByLabel("Nom d'artiste").fill('Pas envoyé')
   await country.fill('etats')
-  await expect(page.getByRole('option', { name: 'États-Unis' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('option', { name: 'États-Unis', exact: true })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Tab')
   await expect(country).toHaveValue('États-Unis')
   await expect(page.getByLabel('Ville', { exact: true })).toBeFocused()
@@ -489,11 +489,16 @@ test('a collective is added with an artist picked and one added by name, shown, 
   await page.getByLabel('Nom du collectif').fill(name)
   await page.getByRole('combobox', { name: 'Ajouter un artiste connu' }).fill(known)
   await page.getByRole('option', { name: known, exact: true }).click()
-  // Once added, they're no longer offered, and leaving the field with their name typed, as the next step does, doesn't
-  // add them again (see its artists below).
-  await page.getByRole('combobox', { name: 'Ajouter un artiste connu' }).fill(known)
+  // Once added, they're no longer offered, and leaving the field with their name typed doesn't add them again (see its
+  // artists below): it keeps what's typed, which is wrong, until Escape drops it.
+  const picker = page.getByRole('combobox', { name: 'Ajouter un artiste connu' })
+  await picker.fill(known)
   await expect(page.getByRole('listbox')).toHaveText('aucun résultat')
   await page.getByLabel('Ajouter un nouvel artiste').fill(added)
+  await expect(picker).toHaveAttribute('aria-invalid', 'true')
+  await picker.press('Escape')
+  await expect(picker).toHaveValue('')
+  await expect(picker).not.toHaveAttribute('aria-invalid')
   await page.getByRole('button', { name: 'ajouter ce nouvel artiste au collectif' }).click()
   // Dragged first by its handle, with a finger on touch screens, where swiping from an artist's name scrolls the page
   // instead, which only Chromium can check, since Playwright can't move a finger in other browsers (see drag.ts).

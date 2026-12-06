@@ -96,14 +96,12 @@ function linksError(error: string, typed: Partial<Record<LinkSiteId, string>>): 
   return LINK_SITES.some((site) => parseLink(site, typed[site.id] ?? '').error) ? 'Corrigez les liens en rouge.' : error
 }
 
-const UNPICKED_COUNTRY = 'Choisissez un pays dans la liste.'
-
 // Who applies and the application to send, as the server would save them, or what's missing or wrong, by field, and by
 // field of each of a collective's artists: what the server would say, and what the form asks for on top of that, e.g. a
-// "Pays" left with what's typed but not picked, of the applicant (null) or of an artist of the collective (their key) in
-// `unpickedCountries`. The server checks it all again. A collective's artists are checked even before the form is sent,
+// "Pays" left with what's typed but not picked, of the applicant (null) or of an artist of the collective (their key),
+// whose error `unpickedCountries` has. The server checks it all again. A collective's artists are checked even before the form is sent,
 // for their tabs to say whether their profiles are complete.
-function checked(form: Form, unpickedCountries: ReadonlySet<number | null>) {
+function checked(form: Form, unpickedCountries: ReadonlyMap<number | null, string>) {
   const { artist, application } = sent(form)
   const applicant = checkApplicant(artist)
   const fields = checkApplication(application)
@@ -114,7 +112,8 @@ function checked(form: Form, unpickedCountries: ReadonlySet<number | null>) {
     delete errors.description
   }
   if (errors.links) errors.links = linksError(errors.links, form.links)
-  if (unpickedCountries.has(null)) errors.country = UNPICKED_COUNTRY
+  const unpickedCountry = unpickedCountries.get(null)
+  if (unpickedCountry) errors.country = unpickedCountry
   const photo = pickedPhotoError(form.photo)
   if (photo) errors.photo = photo
   const performanceType = performanceTypesError(form.performanceTypes, form.otherChecked ? form.otherPerformanceType : null)
@@ -124,7 +123,8 @@ function checked(form: Form, unpickedCountries: ReadonlySet<number | null>) {
       ? form.members.map((member, index) => {
           const memberErrors: MemberErrors = { ...applicant.memberErrors?.[index] }
           if (memberErrors.links) memberErrors.links = linksError(memberErrors.links, member.links)
-          if (unpickedCountries.has(member.key)) memberErrors.country = UNPICKED_COUNTRY
+          const unpickedCountry = unpickedCountries.get(member.key)
+          if (unpickedCountry) memberErrors.country = unpickedCountry
           const photo = pickedPhotoError(member.photo)
           if (photo) memberErrors.photo = photo
           return memberErrors
@@ -178,15 +178,15 @@ export function Appliquer() {
   const leave = (field: 'email' | 'phone') => (event: FocusEvent<HTMLInputElement>) => {
     if (event.target.value.trim()) setLeft((current) => new Set(current).add(field))
   }
-  // The profiles whose "Pays" was left with what's typed but not picked, which says so right away: the applicant's (null)
-  // or those of the collective's artists, by key. Changed from what it is when it changes, since a field that goes away,
-  // e.g. with its artist, says so as it does.
-  const [unpickedCountries, setUnpickedCountries] = useState<ReadonlySet<number | null>>(new Set())
-  const countryUnpicked = (key: number | null) => (unpicked: boolean) =>
+  // The errors of the profiles whose "Pays" was left with what's typed but not picked, which say so right away: the
+  // applicant's (null) or those of the collective's artists, by key. Changed from what it is when it changes, since a
+  // field that goes away, e.g. with its artist, says so as it does.
+  const [unpickedCountries, setUnpickedCountries] = useState<ReadonlyMap<number | null, string>>(new Map())
+  const countryUnpicked = (key: number | null) => (error: string | null) =>
     setUnpickedCountries((current) => {
-      const next = new Set(current)
-      if (unpicked) next.add(key)
-      else next.delete(key)
+      const next = new Map(current)
+      if (error === null) next.delete(key)
+      else next.set(key, error)
       return next
     })
   // Computed once: the range shouldn't move under the artist's feet if the page stays open past midnight.
