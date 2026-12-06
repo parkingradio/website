@@ -22,7 +22,9 @@ anti-robot n'est pas terminée. Attendez quelques secondes, ou rechargez la page
 sent when the configuration, which has Turnstile's site key, can't be fetched (see
 [Configuration](../architecture.md#configuration)): it then says « La connexion n'est pas possible pour le moment.
 Rechargez la page. » After any failed attempt, it shows why, and gets a new token, since Cloudflare only accepts each
-one once (see [`POST /api/auth/login`](../../server/team.md#post-apiauthlogin)).
+one once (see [`POST /api/auth/login`](../../server/team.md#post-apiauthlogin)). When it's reached from `/accept-invite`
+once a password is saved, its « Courriel » has the invited address, which the page passes along without putting it in
+the URL (see [Accepting an invite](equipe.md#accepting-an-invite)).
 
 The public pages don't load the admin pages, nor the pages at `/accept-invite` and `/autoriser`, which load together the
 first time one of them opens. When they can't be loaded, they say so in their place: « La page n'a pas pu être chargée.

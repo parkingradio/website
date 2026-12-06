@@ -148,6 +148,27 @@ describe('Login', () => {
     expect(screen.getByText('Indiquez votre mot de passe.')).toBeInTheDocument()
   })
 
+  it('has the address it was opened with in « Courriel », from the navigation, e.g. once an invite is accepted', () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/admin', state: { message: 'Mot de passe enregistré.', email: 'invited@example.com' } }]}>
+        <Login onLogin={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByLabelText('Courriel')).toHaveValue('invited@example.com')
+  })
+
+  it('leaves « Courriel » empty when what it was opened with has no address, or something else', () => {
+    for (const state of [{ message: 'Mot de passe enregistré.' }, { email: 42 }, null]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[{ pathname: '/admin', state }]}>
+          <Login onLogin={vi.fn()} />
+        </MemoryRouter>,
+      )
+      expect(screen.getByLabelText('Courriel')).toHaveValue('')
+      unmount()
+    }
+  })
+
   it('shows its notice rather than the message the page was opened with', () => {
     render(
       <MemoryRouter initialEntries={[{ pathname: '/admin', state: { message: 'Mot de passe enregistré.' } }]}>

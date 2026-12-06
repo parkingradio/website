@@ -14,40 +14,39 @@ const { selectResult, dbState } = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../db/connection.js', () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        where: () => {
-          dbState.selects++
-          return selectResult.failure ? Promise.reject(selectResult.failure) : Promise.resolve(selectResult.rows)
-        },
-      }),
-    }),
-    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
-      const tx = {
-        delete: () => ({
-          where: (arg: unknown) => {
-            dbState.deleteWhereArgs.push(arg)
-            const rows = selectResult.rows
-            selectResult.rows = [] // a real DELETE ... RETURNING can only return a row once
-            return { returning: () => Promise.resolve(rows) }
-          },
-        }),
-        update: () => ({
-          set: (values: { passwordHash: string; sessionVersion: unknown }) => ({
-            where: () => {
-              dbState.updatedPasswordHashes.push(values.passwordHash)
-              dbState.updatedSessionVersions.push(values.sessionVersion)
-              return Promise.resolve()
+vi.mock('../db/connection.js', () => {
+  const where = () => {
+    dbState.selects++
+    return selectResult.failure ? Promise.reject(selectResult.failure) : Promise.resolve(selectResult.rows)
+  }
+  return {
+    db: {
+      select: () => ({ from: () => ({ where, innerJoin: () => ({ where }) }) }),
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+        const tx = {
+          delete: () => ({
+            where: (arg: unknown) => {
+              dbState.deleteWhereArgs.push(arg)
+              const rows = selectResult.rows
+              selectResult.rows = [] // a real DELETE ... RETURNING can only return a row once
+              return { returning: () => Promise.resolve(rows) }
             },
           }),
-        }),
-      }
-      return fn(tx)
+          update: () => ({
+            set: (values: { passwordHash: string; sessionVersion: unknown }) => ({
+              where: () => {
+                dbState.updatedPasswordHashes.push(values.passwordHash)
+                dbState.updatedSessionVersions.push(values.sessionVersion)
+                return Promise.resolve()
+              },
+            }),
+          }),
+        }
+        return fn(tx)
+      },
     },
-  },
-}))
+  }
+})
 
 // Spied on, to check that logging in checks a password whoever the email is.
 vi.mock('./auth.js', async (importOriginal) => {
@@ -61,10 +60,10 @@ import { db } from '../db/connection.js'
 import { authRoutes, LOGIN_ATTEMPTS_PER_WINDOW } from './auth-routes.js'
 import { hashPassword, nowSeconds, signSessionToken, verifyPassword, verifySessionToken, SESSION_IDLE_SECONDS } from './auth.js'
 import type { TurnstileVerifier } from '../api/turnstile.js'
-import { generateToken, hashToken } from '../core/tokens.js'
+import { generateToken } from '../core/tokens.js'
 import { config } from '../core/config.js'
 import { acceptSessions, sessionCookies } from './test-sessions.js'
-import { invites, oauthCodes, oauthConnections } from '../db/schema.js'
+import { oauthCodes, oauthConnections } from '../db/schema.js'
 
 const DAY = 24 * 60 * 60
 
@@ -284,13 +283,19 @@ describe('auth routes', () => {
         expect((await attemptLogin(app, '203.0.113.2')).statusCode).toBe(401)
       })
 
-      it('does not limit other auth routes', async () => {
+      it("does not limit other auth routes, those that take an invite's token included", async () => {
         const app = await buildApp()
 
         await exhaustLoginAttempts(app)
 
         const response = await app.inject({ method: 'POST', url: '/api/auth/logout' })
         expect(response.statusCode).toBe(200)
+        // Well past the login's limit, so that a limit of their own, even a higher one, would show.
+        for (let i = 0; i < 3 * LOGIN_ATTEMPTS_PER_WINDOW; ++i) {
+          expect((await app.inject({ method: 'GET', url: '/api/auth/invite?token=unknown' })).statusCode).toBe(400)
+          const payload = { token: 'unknown', password: 'new-password-123' }
+          expect((await app.inject({ method: 'POST', url: '/api/auth/accept-invite', payload })).statusCode).toBe(400)
+        }
       })
     })
   })
@@ -308,10 +313,45 @@ describe('auth routes', () => {
     })
   })
 
+  // Which invites can be used is up to the database, which these tests' doesn't check: see invites.db.test.ts.
+  describe('GET /api/auth/invite', () => {
+    it('gives the address the invite is for, without deleting it', async () => {
+      selectResult.rows = [{ email: 'Invited@example.com' }]
+      const app = await buildApp()
+
+      const response = await app.inject({ method: 'GET', url: '/api/auth/invite?token=the-token' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ ok: true, email: 'Invited@example.com' })
+      expect(dbState.deleteWhereArgs).toEqual([])
+    })
+
+    it("returns 400, saying that the invite can't be used, without saying why, when there's no such invite", async () => {
+      const app = await buildApp()
+
+      for (const url of ['/api/auth/invite?token=unknown', '/api/auth/invite?token=']) {
+        const response = await app.inject({ method: 'GET', url })
+
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
+      }
+    })
+
+    it('returns 400, without `invalidInvite`, when the token is missing', async () => {
+      const app = await buildApp()
+
+      const response = await app.inject({ method: 'GET', url: '/api/auth/invite' })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toEqual({ ok: false, error: '`token`: Invalid input: expected string, received undefined' })
+      expect(dbState.selects).toBe(0)
+    })
+  })
+
   describe('POST /api/auth/accept-invite', () => {
     it('activates the account, deletes the invite, and ends the connections of apps when the token is valid', async () => {
       const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
+      selectResult.rows = [{ userId: 'user-1' }]
       const app = await buildApp()
 
       const response = await app.inject({
@@ -333,7 +373,7 @@ describe('auth routes', () => {
 
     it("clears the session cookie, logging out whoever was logged in in this browser, e.g. the team member who sent the invite", async () => {
       const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
+      selectResult.rows = [{ userId: 'user-1' }]
       const app = await buildApp()
 
       const response = await app.inject({
@@ -348,49 +388,6 @@ describe('auth routes', () => {
       expect(cookie?.value).toBe('')
       expect(cookie?.path).toBe('/')
       expect(cookie?.expires!.getTime()).toBeLessThan(Date.now())
-    })
-
-    it('deletes only the redeemed invite, keyed by its token hash, not every invite for the user', async () => {
-      // A sibling invite for the same user (e.g. created by a concurrent re-invite)
-      // must survive redeeming this one.
-      const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
-      const app = await buildApp()
-
-      await app.inject({
-        method: 'POST',
-        url: '/api/auth/accept-invite',
-        payload: { token, password: 'new-password-123' },
-      })
-
-      expect(dbState.deleteWhereArgs[0]).toEqual(eq(invites.tokenHash, hashToken(token)))
-      expect(dbState.deleteWhereArgs).not.toContainEqual(eq(invites.userId, 'user-1'))
-    })
-
-    it('only lets one of two concurrent requests for the same token succeed', async () => {
-      // Regression test for a TOCTOU race: the invite must be deleted atomically
-      // as part of looking it up, not looked up and deleted in two separate steps,
-      // or two concurrent requests could both pass the lookup before either delete runs.
-      const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
-      const app = await buildApp()
-
-      const [first, second] = await Promise.all([
-        app.inject({
-          method: 'POST',
-          url: '/api/auth/accept-invite',
-          payload: { token, password: 'new-password-123' },
-        }),
-        app.inject({
-          method: 'POST',
-          url: '/api/auth/accept-invite',
-          payload: { token, password: 'other-password-456' },
-        }),
-      ])
-
-      const statusCodes = [first.statusCode, second.statusCode].sort()
-      expect(statusCodes).toEqual([200, 400])
-      expect(dbState.updatedPasswordHashes).toHaveLength(1)
     })
 
     it('returns 400 for an unknown token, or an empty one', async () => {
@@ -412,27 +409,9 @@ describe('auth routes', () => {
       expect(dbState.updatedPasswordHashes).toHaveLength(0)
     })
 
-    it('returns 400 for an expired token', async () => {
-      const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() - 60_000) }]
-      const app = await buildApp()
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/api/auth/accept-invite',
-        payload: { token, password: 'new-password-123' },
-        cookies: await sessionCookies(),
-      })
-
-      expect(response.statusCode).toBe(400)
-      expect(response.json()).toEqual({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
-      expect(response.headers['set-cookie']).toBeUndefined()
-      expect(dbState.updatedPasswordHashes).toHaveLength(0)
-    })
-
     it('returns 400 when the password is shorter than 8 characters', async () => {
       const { token } = generateToken()
-      selectResult.rows = [{ userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
+      selectResult.rows = [{ userId: 'user-1' }]
       const app = await buildApp()
 
       const response = await app.inject({
@@ -478,7 +457,7 @@ describe('auth routes', () => {
 
     it('returns 400 instead of crashing when password is not a string', async () => {
       const { token } = generateToken()
-      selectResult.rows = [{ id: 'invite-1', userId: 'user-1', expiresAt: new Date(Date.now() + 60_000) }]
+      selectResult.rows = [{ userId: 'user-1' }]
       const app = await buildApp()
 
       const response = await app.inject({

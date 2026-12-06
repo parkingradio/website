@@ -43,11 +43,18 @@ to choose a new one, without changing their role.
 ## Invites
 
 Admins invite others by email, with their role. The invite links to the client's `/accept-invite?token=<token>` page
-(see [Accepting an invite](../client/admin/equipe.md#accepting-an-invite)), which sets the invited team member's
-password with `POST /api/auth/accept-invite`. An invite lasts 24 hours and can only be used once. Inviting an address
-again, whatever its case, replaces its earlier invite, and the role it gives, but keeps the address as it was first
-invited, and when and by whom. Invites can't be sent when `MAIL_DOMAIN` isn't set (see
+(see [Accepting an invite](../client/admin/equipe.md#accepting-an-invite)), which looks the invite up with
+[`GET /api/auth/invite`](#get-apiauthinvite), to name the address it's for, and sets the invited team member's password
+with [`POST /api/auth/accept-invite`](#post-apiauthaccept-invite). An invite lasts 24 hours and can only be used once.
+Inviting an address again, whatever its case, replaces its earlier invite, and the role it gives, but keeps the address
+as it was first invited, and when and by whom. Invites can't be sent when `MAIL_DOMAIN` isn't set (see
 [Conventions](README.md#conventions)).
+
+An invite can be used until it expires, unless it was used, replaced by a newer invite, or cancelled by revoking its team
+member. Both endpoints go by that, so that at any moment, an invite that one of them takes, the other one takes too.
+Neither tells why an invite can't be used. Its token is a secret: they take it in the query string or in the body,
+rather than in their path, since the server logs paths but not the values of query strings (see Logs, in
+[Conventions](README.md#conventions)), and they have no rate limit, since it can't be guessed.
 
 ## Sessions
 
@@ -100,6 +107,22 @@ accepted yet), 429 (too many attempts) or 503 (Turnstile couldn't be reached, or
 Takes no body. Clears the session cookie, and responds `{"ok": true}`. There's nothing to revoke on the server: the
 session is only in the cookie. The team member's connections stay (see [Sessions](#sessions)).
 
+## `GET /api/auth/invite`
+
+| Query parameter | |
+|---|---|
+| `token` | From the link the invite emailed |
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `email` | string | The email the invite is for, as it was first invited (see [Invites](#invites)) |
+
+Gives the address the invite `token` is for, while it can be used (see [Invites](#invites)), and changes nothing: the
+invite can still be accepted. Fails with 400: a missing `token`, or an invite that can't be used, whose error, unlike
+the other's, has `invalidInvite` set to `true`, as that of
+[`POST /api/auth/accept-invite`](#post-apiauthaccept-invite) does.
+
 ## `POST /api/auth/accept-invite`
 
 | Request field | Type | |
@@ -111,8 +134,8 @@ Sets the password of the team member `token` invites, and responds `{"ok": true}
 their logged-in sessions, connections and tokens to publish on RA end, e.g. when the invite resets their password. It
 also clears the session cookie, as logging out does, so that whoever accepts it in someone else's browser, e.g. that of
 the team member who sent the invite, then logs in as themselves; the team member who was logged in there stays logged in
-in other browsers. Fails with 400, which changes nothing: missing fields, a password that's too short, or an invalid or
-expired invite, whose error, unlike the others, has `invalidInvite` set to `true`.
+in other browsers. Fails with 400, which changes nothing: missing fields, a password that's too short, or an invite that can't
+be used (see [Invites](#invites)), whose error, unlike the others, has `invalidInvite` set to `true`.
 
 ## `GET /api/admin/me`
 

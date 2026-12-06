@@ -7,6 +7,18 @@ import type { Schemas } from './fixtures.ts'
 // photo, the database, the private bucket and back, then removing the photo, searching the seeded artists and
 // collectives, and the applications of collectives.
 
+const INVITED = 'invited@example.com'
+const UNUSABLE_INVITE = "Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin."
+
+// Has the page's lookup of any invite say that it can be used, for INVITED, since the tests can't make real invites: the
+// server only emails them, or gives them to whoever runs create-admin where it runs.
+function usableInvite(page: Page) {
+  return page.route(
+    (url) => url.pathname === '/api/auth/invite',
+    (route) => route.fulfill({ json: { ok: true, email: INVITED } }),
+  )
+}
+
 test.describe('logging in', () => {
   test('a wrong password is refused, and the login form stays', async ({ page }) => {
     await logIn(page, { password: 'not-the-password' })
@@ -28,8 +40,10 @@ test.describe('logging in', () => {
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/auth/accept-invite') sent.push(request.url())
     })
-    // The token isn't checked, since nothing is sent.
+    // The made-up invite can be used, as far as the page knows, so that it shows its form.
+    await usableInvite(page)
     await page.goto('/accept-invite?token=unused')
+    await expect(page.getByText(`Ce mot de passe vous connectera en tant que ${INVITED}.`)).toBeVisible()
     await page.getByLabel('Mot de passe', { exact: true }).fill('short')
     await page.getByLabel('Confirmer le mot de passe').fill('short')
     await page.keyboard.press('Enter')
@@ -38,18 +52,30 @@ test.describe('logging in', () => {
     expect(sent).toEqual([])
   })
 
-  test("an invite link the server refuses is said so in French, in place of the form, with what to do", async ({ page }) => {
+  test("an invite link the server can't find is said so in French as the page opens, with what to do, and no form", async ({ page }) => {
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/accept-invite') sent.push(request.url())
+    })
+    await page.goto('/accept-invite?token=not-a-real-invite')
+    await expect(page.getByRole('alert')).toHaveText(UNUSABLE_INVITE)
+    await expect(page.getByLabel('Mot de passe', { exact: true })).toBeHidden()
+    expect(sent).toEqual([])
+
+    await page.getByRole('link', { name: 'connectez-vous' }).click()
+    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  })
+
+  test("an invite the server refuses once its form is sent, e.g. used meanwhile, is said so in place of the form", async ({ page }) => {
+    // The page's lookup says that the made-up invite can be used, and the server then refuses it.
+    await usableInvite(page)
     await page.goto('/accept-invite?token=not-a-real-invite')
     await page.getByLabel('Mot de passe', { exact: true }).fill('new-password-123')
     await page.getByLabel('Confirmer le mot de passe').fill('new-password-123')
     await page.getByRole('button', { name: 'enregistrer le mot de passe' }).click()
-    await expect(page.getByRole('alert')).toHaveText(
-      "Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin.",
-    )
+    await expect(page.getByRole('alert')).toHaveText(UNUSABLE_INVITE)
+    await expect(page.getByRole('alert')).toBeFocused()
     await expect(page.getByLabel('Mot de passe', { exact: true })).toBeHidden()
-
-    await page.getByRole('link', { name: 'connectez-vous' }).click()
-    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
   })
 
   test('the session lasts until logging out', async ({ page }) => {
