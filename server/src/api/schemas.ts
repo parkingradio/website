@@ -125,11 +125,12 @@ export function notesChange(notes: string, by: string): NotesChange {
   return { notes, notesUpdatedBy: by, notesUpdatedAt: new Date() }
 }
 
-// The notes of an application or a session, as its endpoints return them, from the item as it's stored, `row`, where
-// `description` says what they are.
+// The fields of the notes of an application or a session that its endpoints return, where `description` says what the
+// notes are.
 export function notesFields(description: string) {
   return { notes: z.string().meta({ description }), notesUpdatedBy: z.string().nullable(), notesUpdatedAt: Timestamp.nullable() }
 }
+// Those fields' values, from the application or the session as it's stored, `row`.
 export function notesOf(row: { notes: string; notesUpdatedBy: string | null; notesUpdatedAt: Date | null }) {
   return { notes: row.notes, notesUpdatedBy: row.notesUpdatedBy, notesUpdatedAt: row.notesUpdatedAt?.toISOString() ?? null }
 }

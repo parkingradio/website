@@ -365,7 +365,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
         tags: ['Applications'],
         params: ById,
         body: notesBody('application'),
-        response: { 200: ApplicationResponse, 404: ApiError },
+        response: { 200: ApplicationResponse, 400: ApiError, 404: ApiError },
       },
     },
     async (request, reply) => {
