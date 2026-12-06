@@ -26,22 +26,30 @@ admins (see [Admin](layout.md)).
 
 ## Accepting an invite
 
-The invite links to `/accept-invite`, where the new team member chooses their password, typing it twice. The password is
-checked as the server does (see [`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)), and
-the second field has to match it, as the admin pages' forms check theirs (see [Forms](layout.md#forms)): under the
+The invite links to `/accept-invite`, where the new team member chooses their password, typing it twice. As it opens,
+the page looks the invite up (see [`GET /api/auth/invite`](../../server/team.md#get-apiauthinvite)), and only shows its
+title until it knows. While the invite can be used, the page names the address above the form: « Ce mot de passe vous
+connectera en tant que <email>. », and gives it to password managers as the account the password is for. The password
+is checked as the server does (see [`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)),
+and the second field has to match it, as the admin pages' forms check theirs (see [Forms](layout.md#forms)): under the
 first, « Choisissez un mot de passe. » or « Le mot de passe doit contenir au moins 8 caractères. », and under the
 second, « Confirmez le mot de passe. » or « Les mots de passe ne correspondent pas. ». Saving the password logs out
 whoever was logged in in that browser, and the page then leads to the login form at `/admin`, which says that it was
-saved. When someone is logged in, the page says so above the form: "Ce navigateur est connecté en tant que <email>.
-Enregistrer ce mot de passe le déconnectera."; while it can't tell, it says nothing. When the link has no token, or
-once the server refuses the invite as invalid or expired (`invalidInvite`, see
-[`POST /api/auth/accept-invite`](../../server/team.md#post-apiauthaccept-invite)), the page shows under its title, in
-place of the form, « Ce lien d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un
-admin. », and « Si vous avez déjà choisi votre mot de passe, connectez-vous. », where « connectez-vous » leads to the
-login form at `/admin`; when it replaces the form that was sent, the message gets the focus. The server's other errors
-show under the form as it gives them, in English, like on the admin pages. The link `tools/create-admin` gives also
-leads to `/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't require
-being logged in.
+saved, with the address in its « Courriel » (see [Admin](layout.md)). When someone is logged in, the page says so above
+the form: "Ce navigateur est connecté en tant que <email>. Enregistrer ce mot de passe le déconnectera."; while it can't
+tell, it says nothing.
+
+When the link has no token, which the page tells without asking the server, or when the server says that the invite
+can't be used (`invalidInvite`, see [Invites](../../server/team.md#invites)), as the page opens or once the form is
+sent, e.g. when the invite was used or expired meanwhile, the page shows under its title, in place of the form, « Ce lien
+d'invitation n'est pas valide, ou ne l'est plus. Demandez une nouvelle invitation à un admin. », and « Si vous avez déjà
+choisi votre mot de passe, connectez-vous. », where « connectez-vous » leads to the login form at `/admin`; when it
+replaces the form that was sent, the message gets the focus. When the invite can't be looked up for another reason,
+e.g. the network fails, the page shows no form either, and says so in its place: « L'invitation n'a pas pu être
+vérifiée : <error>. Rechargez la page pour réessayer. » The server's other errors, once the form is sent, show under the
+form as it gives them, in English, like on the admin pages. The link `tools/create-admin` gives also leads to
+`/accept-invite` (see [Roles](../../server/team.md#roles)). The page is outside `/admin`, and doesn't require being
+logged in.
 
 ## Endpoints
 
@@ -50,4 +58,5 @@ being logged in.
 - `PUT /api/admin/team-members/:id/role`, to change a team member's role.
 - `DELETE /api/admin/team-members/:id`, for "révoquer".
 - `GET /api/admin/me`, on `/accept-invite`, to say who's logged in.
+- `GET /api/auth/invite`, on `/accept-invite`, for the address the invite is for, and whether it can be used.
 - `POST /api/auth/accept-invite`, from `/accept-invite`.

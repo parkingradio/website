@@ -88,7 +88,8 @@ moving along the radio's rotation, is done once.
   their requests from their own servers, which share a few addresses. Neither do the team's calendars (see
   [The team's calendars](team-calendars.md)), for the same reasons: calendar apps like Google's read them from their own
   servers too. Nor do the endpoints that take a token for publishing on RA (see [Publishing on RA](ra-publication.md)),
-  whose tokens can't be guessed either.
+  nor those that take an invite's token (see [Invites, in The team](team.md#invites)), whose tokens can't be guessed
+  either.
 - **Turnstile.** [`POST /api/applications`](applications.md#post-apiapplications) and
   [`POST /api/auth/login`](team.md#post-apiauthlogin), which bots could flood, or guess passwords with, take a token
   from Cloudflare Turnstile: pages show its widget, with the site key from [`GET /api/config`](#get-apiconfig), which
@@ -180,6 +181,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/config`](#get-apiconfig) | public | Environment-specific values the client needs |
 | [`POST /api/auth/login`](team.md#post-apiauthlogin) | public | Logging in as a team member |
 | [`POST /api/auth/logout`](team.md#post-apiauthlogout) | public | Logging out |
+| [`GET /api/auth/invite`](team.md#get-apiauthinvite) | public | The address an invite is for, while it can be used |
 | [`POST /api/auth/accept-invite`](team.md#post-apiauthaccept-invite) | public | Setting an invited team member's password |
 | [`GET /api/admin/me`](team.md#get-apiadminme) | team | The logged-in team member |
 | [`POST /api/admin/invite`](team.md#post-apiadmininvite) | admin | Inviting someone to the team by email |

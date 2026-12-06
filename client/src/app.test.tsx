@@ -58,13 +58,14 @@ describe('App', () => {
   })
 
   it('renders /accept-invite', async () => {
-    mockFetch({ '/api/admin/me': UNAUTHORIZED })
+    mockFetch({ '/api/admin/me': UNAUTHORIZED, '/api/auth/invite?token=abc': { ok: true, email: 'invited@example.com' } })
     render(
       <MemoryRouter initialEntries={['/accept-invite?token=abc']}>
         <App />
       </MemoryRouter>,
     )
     expect(await screen.findByRole('heading', { name: 'Choisir un mot de passe' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Mot de passe')).toBeInTheDocument()
   })
 
   it.each(['/foo', '/autoriser/termine/x'])('renders a not found page, with the navbar, at %s', (path) => {

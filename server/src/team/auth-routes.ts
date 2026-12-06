@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, gt, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
 import type { RateLimitOptions } from '@fastify/rate-limit'
@@ -35,8 +36,16 @@ const dummyHash = hashPassword(randomBytes(32).toString('hex'))
 
 // The logged-in team member, with their role as it is now.
 const LoggedIn = z.object({ ok: z.literal(true), id: z.string(), email: z.string(), role: Role }).meta({ id: 'LoggedIn' })
-// When accepting an invite fails: with whether it's because the invite is invalid or expired.
-const AcceptInviteError = ApiError.extend({ invalidInvite: z.literal(true).optional() }).meta({ id: 'AcceptInviteError' })
+// When looking an invite up or accepting it fails: with whether it's because the invite can't be used.
+const InviteError = ApiError.extend({ invalidInvite: z.literal(true).optional() }).meta({ id: 'InviteError' })
+const INVALID_INVITE = { ok: false as const, error: 'Invalid or expired invite link', invalidInvite: true as const }
+
+// Which invite `token` is, as long as it can be used: none once it's accepted, replaced by a newer invite, or cancelled
+// by revoking its team member, which all delete it, or once it has expired. Looking an invite up and accepting it both go
+// by this, so that they agree (see "Invites" in docs/design/server/team.md).
+function usableInvite(token: string): SQL {
+  return and(eq(invites.tokenHash, hashToken(token)), gt(invites.expiresAt, new Date()))!
+}
 
 export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: { db: Queryable; verifyTurnstile: TurnstileVerifier }) {
   const api = zodRoutes(app)
@@ -98,6 +107,29 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
     },
   )
 
+  api.get(
+    '/api/auth/invite',
+    {
+      schema: {
+        summary: 'The address an invite is for, while it can be used',
+        tags: ['The team'],
+        // In the query string, which the server doesn't log, rather than in the path. An empty token is an invalid one
+        // rather than a missing parameter, as for accepting the invite.
+        querystring: z.object({ token: z.string() }),
+        response: { 200: z.object({ ok: z.literal(true), email: z.string() }), 400: InviteError },
+      },
+    },
+    async (request, reply) => {
+      const [invite] = await db
+        .select({ email: users.email })
+        .from(invites)
+        .innerJoin(users, eq(users.id, invites.userId))
+        .where(usableInvite(request.query.token))
+      if (!invite) return reply.status(400).send(INVALID_INVITE)
+      return { ok: true as const, email: invite.email }
+    },
+  )
+
   api.post(
     '/api/auth/accept-invite',
     {
@@ -106,22 +138,16 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
         tags: ['The team'],
         // An empty token is an invalid one rather than a missing field, e.g. from a link without one.
         body: z.object({ token: z.string(), password: z.string().min(MIN_PASSWORD_LENGTH) }),
-        response: { 200: Ok, 400: AcceptInviteError },
+        response: { 200: Ok, 400: InviteError },
       },
     },
     async (request, reply) => {
       const { token, password } = request.body
-      const tokenHash = hashToken(token)
 
       const accepted = await db.transaction(async (tx) => {
-        const [invite] = await tx
-          .delete(invites)
-          .where(eq(invites.tokenHash, tokenHash))
-          .returning({ userId: invites.userId, expiresAt: invites.expiresAt })
-
-        if (!invite || invite.expiresAt.getTime() < Date.now()) {
-          return false
-        }
+        // Taken as it's deleted, so that of two requests at once with the same token, only one gets it.
+        const [invite] = await tx.delete(invites).where(usableInvite(token)).returning({ userId: invites.userId })
+        if (!invite) return false
 
         // A new password ends the sessions that started with the old one, e.g. when a team member's password is reset
         // with the create-admin command, and the apps they connected.
@@ -135,7 +161,7 @@ export async function authRoutes(app: FastifyInstance, { db, verifyTurnstile }: 
       })
 
       if (!accepted) {
-        return reply.status(400).send({ ok: false, error: 'Invalid or expired invite link', invalidInvite: true })
+        return reply.status(400).send(INVALID_INVITE)
       }
 
       // As logging out does, so that whoever was logged in in this browser, e.g. the team member who sent the invite,

@@ -7,27 +7,6 @@
   },
   "components": {
     "schemas": {
-      "AcceptInviteError": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "const": false
-          },
-          "error": {
-            "type": "string"
-          },
-          "invalidInvite": {
-            "type": "boolean",
-            "const": true
-          }
-        },
-        "required": [
-          "ok",
-          "error"
-        ],
-        "additionalProperties": false
-      },
       "AdminArtistProfile": {
         "type": "object",
         "properties": {
@@ -2324,6 +2303,27 @@
         "required": [
           "ok",
           "token"
+        ],
+        "additionalProperties": false
+      },
+      "InviteError": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "invalidInvite": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok",
+          "error"
         ],
         "additionalProperties": false
       },
@@ -4893,6 +4893,72 @@
         }
       }
     },
+    "/api/auth/invite": {
+      "get": {
+        "summary": "The address an invite is for, while it can be used",
+        "tags": [
+          "The team"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "email"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/accept-invite": {
       "post": {
         "summary": "Sets an invited team member's password",
@@ -4938,7 +5004,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AcceptInviteError"
+                  "$ref": "#/components/schemas/InviteError"
                 }
               }
             }
