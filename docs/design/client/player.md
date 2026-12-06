@@ -54,8 +54,10 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
      home page loads
 ```
 
-Not drawn: pausing, which stops the radio, or pauses a set heard from SoundCloud; failures, which stop it; and what's on
-air, which takes over right away, since it's a radio. An event that a state's list doesn't name changes nothing in it.
+The lists below decide where the diagram simplifies, e.g. as the live ends. It leaves out pausing, which stops the
+radio, or pauses a set heard from SoundCloud; failures, which stop it; and another set going on air, or off air, which
+takes over right away (see below). An event that a state's list doesn't name changes nothing in it.
+
 When the server says another set is on air, or the same set from another start, e.g. once the set the radio plays ends,
 a radio that plays a set cuts to it, where it's at: from its video while the picture is on, unless it has nothing to
 show, and from SoundCloud otherwise. When it's the same set, only what the player shows of it is updated, e.g. a
@@ -69,11 +71,12 @@ performer's new name. When the server says the radio is off air, it is, and the 
   heard was on air, unless that has ended by the browser's clock, in which case it asks the server first.
 - The cover (see [The radio's picture](home.md#the-radios-picture)): the picture turns on, and the radio plays from it.
 - A live starts: the radio stays stopped, dropping a paused set's stream, so that the system's controls can't play it.
-- The home page is loaded during a live: it starts that live with the radio muted, once it can start docked in its box,
-  unless the visitor asked for less motion, or has played the radio or navigated before then. Only the live on air as
-  the page loads starts so. When the browser doesn't let it play even muted, the radio stays stopped, with the live's
-  cover in the box. That mute isn't saved as the visitor's volume: stopping the radio brings their volume back, unless
-  they've turned the sound on from the bar since. While the radio is still muted that way, it stops when the live ends.
+- The home page is loaded during a live: it starts that live with the radio muted, once it can start docked in its box.
+  - Only the live on air as the page loads starts so, and not if the visitor asked for less motion, or has played the
+    radio or navigated before it can.
+  - When the browser doesn't let it play even muted, the radio stays stopped, with the live's cover in the box.
+  - That mute isn't saved as the visitor's volume, and holds, even once another live becomes the live, until they turn
+    the sound on from the bar. Until then, the radio stops when the live ends, and stopping it brings their volume back.
 
 ### A set, with the picture off
 
@@ -89,7 +92,7 @@ performer's new name. When the server says the radio is off air, it is, and the 
   by a click, or by playing another video in it, e.g. one it suggests once the video ends: the radio stops.
 - Its video has nothing to show at this point of the set: the radio is heard from SoundCloud, with the cover in the box,
   until the video can show again, e.g. at its start, or with the next set's video, which the radio goes back to by
-  itself. Meanwhile, pausing pauses the radio (to confirm), and a stream that keeps failing stops it.
+  itself. Meanwhile, pausing pauses the radio, as with the picture off, and a stream that keeps failing stops it.
 - A live starts: the picture cuts to the live, with its sound, as it does to another set.
 - The page is hidden: the picture turns off, and the radio goes on from SoundCloud. Coming back shows the cover.
 - YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play, or only without its
@@ -104,9 +107,9 @@ performer's new name. When the server says the radio is off air, it is, and the 
   pressing play, or the cover, starts it.
 - Another live becomes the live, e.g. one that started later: the picture cuts to it, as it does to another set.
 - The live ends: the radio goes on with the set on air, as when another set goes on air: from its video, with its sound,
-  or from SoundCloud while the video has nothing to show, or the page is hidden. It stops instead when the rotation is
-  off air, while the radio is still muted from the home page's start (see [Stopped or paused](#stopped-or-paused)), or
-  when the set on air has already ended by the browser's clock (to confirm).
+  or from SoundCloud while the video has nothing to show, or the page is hidden.
+  - It stops instead when the rotation is off air, or when the set on air has already ended by the browser's clock.
+  - It stops too while it's still muted from the home page's start (see [Stopped or paused](#stopped-or-paused)).
 
 ## Asking what's on air
 
