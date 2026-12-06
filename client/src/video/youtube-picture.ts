@@ -7,7 +7,7 @@ import { PlayerState, loadYouTubeApi } from './youtube-api'
 import type { YouTubeApi, YouTubePlayer } from './youtube-api'
 
 // How far from where the radio is the video can be, in seconds, before it's put back there, and how often it is at most,
-// so that its sound doesn't keep jumping (see "Invariants" in docs/design/client/player.md).
+// so that its sound doesn't keep jumping (see "The radio's picture" in docs/design/client/home.md).
 const MAX_DRIFT_S = 2
 const MIN_CORRECTION_INTERVAL_MS = 10 * 1000
 const CHECK_EVERY_MS = 1000
@@ -52,7 +52,7 @@ function showsAt(shown: Programme, now: number): boolean {
 }
 
 /**
- * The radio's picture, through YouTube's player (see "States" in docs/design/client/player.md): it plays the
+ * The radio's picture, through YouTube's player (see "The radio's picture" in docs/design/client/home.md): it plays the
  * video of the set the radio plays, where the radio is, or the live, with its sound, from which the radio is heard while
  * it's on (see PictureSource in player/picture.ts). The player is made once the home page shows, or a live is on the
  * radio, with the video cued, so that a click on the cover starts it at once, as iPhones require, and is only made again

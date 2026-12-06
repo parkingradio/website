@@ -2,7 +2,7 @@ import type { Programme } from './radio'
 import type { Volume } from './volume'
 
 // The radio's picture: a YouTube player that every page shares, from whose video the radio is heard, with its own sound,
-// while it's on, rather than from its stream (see "Invariants" in docs/design/client/player.md). The player
+// while it's on, rather than from its stream (see "Sound and picture" in docs/design/client/player.md). The player
 // decides when it's on, and what it shows; the source plays it, and says what happens to it through the handle it's
 // given (see `attachPicture` in radio-player.ts).
 // It shows a set's video, where the radio is, or the live's, at its live point.
