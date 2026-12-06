@@ -164,6 +164,8 @@ describe('GET /api/events', () => {
       { type: 'takeover', takeover: ondes, raEvent: '6683745', description: 'Une soirée', flyer: JPEG },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
+    // Which only the team sees.
+    await admin('PUT', `/api/admin/sessions/${takeover.id}/notes`, { notes: 'Prévoir le modulaire.' })
     await createSession(FUTURE(11), [set([cyan])], { announced: false })
     const cancelled = await createSession(FUTURE(12), [], { type: 'synth-meetup' })
     await admin('PUT', `/api/admin/sessions/${cancelled.id}/status`, { status: 'cancelled' })

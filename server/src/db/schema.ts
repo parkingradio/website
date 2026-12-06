@@ -280,6 +280,11 @@ export const sessions = pgTable(
     // under the sessions' lock (see sessions/store.ts). Revoking them, which takes that lock too, leaves the session
     // without one.
     assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    // What the team notes about the session, for each other, "" for none, and the email of the team member who last
+    // changed it, and when (null until then).
+    notes: text('notes').notNull().default(''),
+    notesUpdatedBy: text('notes_updated_by'),
+    notesUpdatedAt: timestamp('notes_updated_at', { withTimezone: true }),
   },
   (table) => [
     index('sessions_takeover_id_idx').on(table.takeoverId),

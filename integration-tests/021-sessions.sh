@@ -13,7 +13,7 @@
 # collective's takeover, or changing a set, while that collective, or one of its performers, is deleted, the applications
 # sets and sessions come from, which applications list, their rules, and deleting them, even while a set is given one,
 # what a rejected application keeps its sets and sessions from, even while they change,
-# and announcing a session.
+# announcing a session, and its notes, which don't count as changing it.
 #
 # These tests can't reach SoundCloud, so they only check what happens to a track's link before it's resolved.
 
@@ -217,6 +217,14 @@ expect_body_contains "\"updatedBy\":null,\"updatedAt\":null,\"status\":\"planned
 json PUT "${SESSIONS}/${first}/announced" '{"announced":false}'
 expect_status 200
 expect_body_contains '"announced":false'
+
+echo "  a session's notes are saved, with their line breaks, without counting as changing it"
+json PUT "${SESSIONS}/${first}/notes" '{"notes":" Prévoir le modulaire.\r\nDeux micros. "}'
+expect_status 200
+expect_body_contains '"notes":"Prévoir le modulaire.\nDeux micros."'
+expect_body_contains "\"notesUpdatedBy\":\"${ADMIN_EMAIL}\""
+[ "$(sql "select notes = E'Prévoir le modulaire.\\nDeux micros.' and notes_updated_by = '${ADMIN_EMAIL}' and notes_updated_at is not null and updated_by is null from sessions where id = '${first}'")" = t ] \
+    || fail "expected the notes to be saved, without changing who last changed the session"
 
 echo "  a session is called by its own name, or else the one its type gives it, from its collective's name as it is then"
 session_form POST "$SESSIONS" "$(session_json null 60 "\"type\":\"takeover\",\"takeover\":\"${ondes}\",\"name\":\"\"")"

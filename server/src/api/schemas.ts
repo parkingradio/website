@@ -6,6 +6,7 @@ import { checksOrigin, requireAuth } from '../team/auth.js'
 import { FORBIDDEN } from '../team/roles.js'
 import type { Access } from '../team/roles.js'
 import { logApiErrors, useApiErrors } from './errors.js'
+import { Timestamp } from './formats.js'
 
 // What the routes' zod schemas share. The schemas validate requests and responses, and openapi.json is generated from
 // them (see generate-openapi.ts).
@@ -103,6 +104,34 @@ export function multilineText(maxLength: number, error: string) {
     .overwrite((value) => value.replace(/\r\n?/g, '\n'))
     .trim()
     .max(maxLength, error)
+}
+
+// What the team notes about an application or a session, for each other, which only the team writes, so its error is in
+// English. The client has its own copy of the length, for its field (see client/src/pages/admin/notes.tsx).
+const NOTES_MAX_LENGTH = 2000
+const BAD_NOTES = `The notes must be text, up to ${NOTES_MAX_LENGTH} characters`
+
+// What the endpoint that replaces the notes of an `item`, e.g. "application", as a whole, takes.
+export function notesBody(item: string) {
+  const notes = multilineText(NOTES_MAX_LENGTH, BAD_NOTES).meta({
+    description: `The ${item}'s notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${NOTES_MAX_LENGTH} characters. Empty for none`,
+  })
+  return z.strictObject({ notes }, { error: objectError(BAD_NOTES) })
+}
+
+// The notes, as their endpoint saves them, with who changed them, `by`, and when.
+export type NotesChange = { notes: string; notesUpdatedBy: string; notesUpdatedAt: Date }
+export function notesChange(notes: string, by: string): NotesChange {
+  return { notes, notesUpdatedBy: by, notesUpdatedAt: new Date() }
+}
+
+// The notes of an application or a session, as its endpoints return them, from the item as it's stored, `row`, where
+// `description` says what they are.
+export function notesFields(description: string) {
+  return { notes: z.string().meta({ description }), notesUpdatedBy: z.string().nullable(), notesUpdatedAt: Timestamp.nullable() }
+}
+export function notesOf(row: { notes: string; notesUpdatedBy: string | null; notesUpdatedAt: Date | null }) {
+  return { notes: row.notes, notesUpdatedBy: row.notesUpdatedBy, notesUpdatedAt: row.notesUpdatedAt?.toISOString() ?? null }
 }
 
 // A credential of a service the server reads, e.g. the SoundCloud app's client ID, or a YouTube API key. The client has its

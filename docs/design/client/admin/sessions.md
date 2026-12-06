@@ -102,6 +102,10 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   be changed under its own buttons.
   While the session has no date, "annoncée" can't be used, and says « La session n'a pas de date. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  Then the notes the team left about the session for each other (see [Sessions](../../server/sessions.md#sessions)),
+  e.g. the equipment it needs, shown and changed exactly as an application's are under its status (see
+  [Candidatures](candidatures.md)), "modifier" or "ajouter une note" opening the field with the cursor at the end of
+  the notes, while the status and the announcement can still be changed.
 - "Session": the session's details, which "modifier" changes in a form in their place (see
   [The session form](#the-session-form)):
   - "Quand": when it is, in full (see [Times](#times)), e.g. "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or
@@ -170,10 +174,10 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   the session has an event on RA, the confirmation first says « L'événement sur RA ne sera pas modifié. » (see
   [Events on RA](../../server/sessions.md#events-on-ra)).
 
-Only one form is open at a time on a session's page, the session's, the panel of its event on RA (see
-[Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another session (see
-[Moving a set to another session](#moving-a-set-to-another-session)): opening one closes the other, losing what wasn't
-saved. Deleting a set closes its form, or its panel, if it's open.
+Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
+RA (see [Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another
+session (see [Moving a set to another session](#moving-a-set-to-another-session)): opening one closes the other, losing
+what wasn't saved. Deleting a set closes its form, or its panel, if it's open.
 
 The page's address's `?application` (see [From an application](#from-an-application)) stays in it until the team member
 opens a form or closes one, the one it opened included, whether it's saved or cancelled. It's then removed from the
@@ -449,8 +453,8 @@ its sets in the way is named without a link.
   `PUT /api/admin/sessions/:id/status` and `PUT /api/admin/sessions/:id/announced`, to change a session's status, and to
   announce it or un-announce it, from the list.
 - `GET /api/admin/sessions/:id`, `PATCH /api/admin/sessions/:id`, `PUT /api/admin/sessions/:id/flyer`,
-  `DELETE /api/admin/sessions/:id/flyer`, `PUT /api/admin/sessions/:id/status`, `PUT /api/admin/sessions/:id/announced`
-  and `DELETE /api/admin/sessions/:id`, for a session's page.
+  `DELETE /api/admin/sessions/:id/flyer`, `PUT /api/admin/sessions/:id/status`, `PUT /api/admin/sessions/:id/announced`,
+  `PUT /api/admin/sessions/:id/notes` and `DELETE /api/admin/sessions/:id`, for a session's page.
 - `GET /api/admin/sessions/:id/flyer?width=1280`, for its flyer, on its page and in its form, which links to
   `GET /api/admin/sessions/:id/flyer`, the flyer as it was sent (see [Flyers](../../server/sessions.md#flyers)).
 - `POST /api/admin/sessions/:id/ra-publication`, for « Ouvrir RA », in the panel that publishes its event on RA.

@@ -124,6 +124,9 @@ function stubSession(sets: StudioSet[]): Session {
     announced: false,
     announcedUpdatedBy: null,
     announcedUpdatedAt: null,
+    notes: '',
+    notesUpdatedBy: null,
+    notesUpdatedAt: null,
   }
 }
 

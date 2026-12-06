@@ -43,11 +43,13 @@ A session, as the endpoints below return it, also has:
 | `sets` | list of sets | Its sets, in their order, cancelled ones included: see [Sets' order](#sets-order) |
 | `createdAt` | string | When the session was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the session (a team member's email), and when, its flyer included. Changes to its status or to whether it's announced don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the session (a team member's email), and when, its flyer included. Changes to its status, to whether it's announced or to its notes don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `announced` | boolean | Whether the session is announced: see [Announced](#announced) |
 | `announcedUpdatedBy`, `announcedUpdatedAt` | string or null | Who last announced or un-announced it (a team member's email), and when |
+| `notes` | string | What team members note about the session, for each other, e.g. the equipment it needs, or anything else about running it, as plain text. They're never public, even once the session is announced, and they aren't sent when adding or changing the session: only `PUT /api/admin/sessions/:id/notes` changes them, which replaces them as a whole, so adding to them is sending them back with the addition. Their line breaks become `\n`, and they're trimmed, then up to 2000 characters, or `""` for none |
+| `notesUpdatedBy`, `notesUpdatedAt` | string or null | Who last changed its `notes` (a team member's email), and when |
 
 ## Sets
 
@@ -518,7 +520,7 @@ Only an error about one of the sets has `setIndex`: that set's place in `sets`, 
 
 Changes the fields of a session it's sent, and leaves the others as they are, its flyer included (see
 [Changes, in Conventions](README.md#conventions), and [Flyers](#flyers)). It doesn't change its status, whether it's
-announced, or its sets, which stay as they are, even when they add up to more than the session (see
+announced, its notes, or its sets, which stay as they are, even when they add up to more than the session (see
 [Sets' order](#sets-order)). It takes JSON, with any of the fields that `POST /api/admin/sessions` takes but `sets`. Its
 `start` and `durationMinutes` are checked together, and so are its `type`, `takeover`, `application` and `name`, and
 it's checked against the other sessions, as the session would then be. Responds like `POST /api/admin/sessions`, with
@@ -548,6 +550,17 @@ when it wouldn't be cancelled anymore while its application is rejected, with `s
 
 Announces a session, or un-announces it (see [Announced](#announced)), and responds like `POST /api/admin/sessions`.
 Fails with 400 if `announced` isn't a boolean, or when it's announced without a start, and 404 when there's no such
+session.
+
+## `PUT /api/admin/sessions/:id/notes`
+
+| Request field | Type | |
+|---|---|---|
+| `notes` | string | What the team notes about the session, as its `notes` are (see [Sessions](#sessions)) |
+
+Replaces a session's `notes` as a whole, whatever they were, e.g. if another team member changed them in the meantime,
+and says who changed them and when, but not that the session changed (`updatedBy` and `updatedAt`). Responds like
+`POST /api/admin/sessions`. Fails with 400 if `notes` isn't a string, or is too long, and 404 when there's no such
 session.
 
 ## `DELETE /api/admin/sessions/:id`

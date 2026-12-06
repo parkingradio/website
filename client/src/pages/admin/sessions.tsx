@@ -63,6 +63,7 @@ import { useLoggedInUser } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
+import { Notes } from './notes'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { failure, newSessionPath, sessionPath } from './session-errors'
@@ -527,13 +528,19 @@ function SessionListNavigation({ id, session }: { id: string; session: Session |
   )
 }
 
-// The one form open on a session's page, if any: the session's, its event on RA's, a set's, by its id, or a new one's
-// (null), which can be filled in from an application, by its id (see "From an application" in
+// The one form open on a session's page, if any: its notes' field, the session's, its event on RA's, a set's, by its id,
+// or a new one's (null), which can be filled in from an application, by its id (see "From an application" in
 // docs/design/client/admin/sessions.md), or the panel that moves a set to another session, by the set's id.
-type OpenForm = { kind: 'session' } | { kind: 'raEvent' } | { kind: 'set'; id: string | null; application?: string } | { kind: 'move'; id: string } | null
+type OpenForm =
+  | { kind: 'notes' }
+  | { kind: 'session' }
+  | { kind: 'raEvent' }
+  | { kind: 'set'; id: string | null; application?: string }
+  | { kind: 'move'; id: string }
+  | null
 
 function LoadedSession({ loaded }: { loaded: Session }) {
-  // The session as the last change left it, which replaces the one loaded.
+  // The session as the last change left it, which replaces the one loaded, but for its notes (see `Notes`).
   const [session, setSession] = useState(loaded)
   // The application a new set is filled in from, unless the session is cancelled, from the page's address, until a form
   // opens or closes.
@@ -742,6 +749,17 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       />
       {session.announcedUpdatedBy && <p className="admin-meta">{byWhom('Annonce changée', session.announcedUpdatedBy, session.announcedUpdatedAt)}</p>}
       <ErrorMessage error={announcedError} />
+      <Notes
+        loaded={loaded}
+        open={open?.kind === 'notes'}
+        onOpen={() => openForm({ kind: 'notes' })}
+        // Once they're saved or cancelled, unless another form opened meanwhile, which stays open.
+        onClose={() => setOpen((open) => (open?.kind === 'notes' ? null : open))}
+        save={async (notes) => {
+          const result = await api.PUT('/api/admin/sessions/{id}/notes', { params, body: { notes } })
+          return result.ok ? result.session : result.error
+        }}
+      />
 
       <h2>Session</h2>
       {open?.kind === 'session' ? (

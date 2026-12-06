@@ -803,6 +803,40 @@ test.describe('in another time zone', () => {
   })
 })
 
+test("a session's notes are saved, and shown as they were written, with who wrote them, and what's typed goes after them, kept after a reload", async ({
+  page,
+}, testInfo) => {
+  // A session of the test's own, without a date, so that it doesn't change the seeded ones, which every project shares.
+  const { unique } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const fields = { start: null, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+  expect(created.ok()).toBe(true)
+  const id: string = (await created.json()).session.id
+
+  await page.goto(`/admin/sessions/${id}`)
+  await expect(page.getByRole('heading', { level: 1, name: `E2E ${unique}` })).toBeVisible()
+  await page.getByRole('button', { name: 'ajouter une note' }).click()
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Prévoir le modulaire.\nDeux micros.')
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByRole('button', { name: 'modifier les notes' })).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByText(/^Prévoir le modulaire\./)).toHaveText('Prévoir le modulaire.\nDeux micros.', { useInnerText: true })
+  await expect(page.getByText(/^Notes modifiées par/)).toContainText(`Notes modifiées par ${admin.email}`)
+  // Not as a change to the session.
+  await expect(page.getByText(/^Modifiée par/)).toHaveCount(0)
+  // What's typed once « modifier » opens them goes after them.
+  await page.getByRole('button', { name: 'modifier les notes' }).click()
+  const notes = page.getByRole('textbox', { name: 'Notes' })
+  await notes.pressSequentially(' Et un câble.')
+  await expect(notes).toHaveValue('Prévoir le modulaire.\nDeux micros. Et un câble.')
+  await page.getByRole('button', { name: 'annuler' }).click()
+
+  expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+})
+
 test("a session's event on RA is published from the panel « Publier sur RA » opens, then saved by the bookmarklet with its token", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)

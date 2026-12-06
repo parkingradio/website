@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull,
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
-import type { Reference, TeamMemberReference } from '../api/schemas.js'
+import type { NotesChange, Reference, TeamMemberReference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
@@ -186,6 +186,8 @@ export type SessionsStore = {
   setStatus(id: string, change: StatusChange): Promise<StoredSession | null>
   // Announces the session, or un-announces it. Throws a BrokenFields when it's announced without a start.
   setAnnounced(id: string, change: AnnouncedChange): Promise<StoredSession | null>
+  // Replaces what the team notes about the session, which changes nothing else.
+  writeNotes(id: string, change: NotesChange): Promise<StoredSession | null>
   // Sets the session's event on RA, only while it has none, as a change to the session, by `updatedBy`, at `updatedAt`.
   // Throws a Conflict, without a session in the way, when it already has one, even the same. Returns the session as the
   // database keeps it, without its sets.
@@ -722,6 +724,16 @@ export function sessionsStore(db: Queryable): SessionsStore {
         checkAnnounced({ ...before, ...change })
         await tx.update(sessions).set(change).where(eq(sessions.id, id))
         return sessionWithId(tx, id)
+      })
+    },
+
+    async writeNotes(id, change) {
+      if (!isUuid(id)) return null
+      return db.transaction(async (tx) => {
+        // Like every write to sessions, even though no rule is about the notes (see `lockSessions`).
+        await lockSessions(tx)
+        const updated = await tx.update(sessions).set(change).where(eq(sessions.id, id)).returning({ id: sessions.id })
+        return updated.length > 0 ? sessionWithId(tx, id) : null
       })
     },
 

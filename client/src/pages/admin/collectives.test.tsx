@@ -103,6 +103,9 @@ const TAKEOVER: Session = {
   announced: false,
   announcedUpdatedBy: null,
   announcedUpdatedAt: null,
+  notes: '',
+  notesUpdatedBy: null,
+  notesUpdatedAt: null,
 }
 const TAKEOVERS = { '/api/admin/sessions?takeover=collective-1': { ok: true, sessions: [TAKEOVER] } }
 

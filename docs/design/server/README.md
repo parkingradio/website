@@ -118,7 +118,8 @@ moving along the radio's rotation, is done once.
   A `PATCH` without any field fails with 400. It sets `updatedBy` and `updatedAt`, even when nothing actually changes.
   Likewise, the endpoints of an item's photo or flyer that give, replace or remove it, `PUT` and `DELETE` on `…/photo`
   and `…/flyer`, set them, even when there's no photo or flyer to remove, and the endpoints that change a status,
-  whether a session is announced, or an application's notes, say who changed them and when even when nothing changes.
+  whether a session is announced, or the notes of an application or a session, say who changed them and when even when
+  nothing changes.
 
 Requests and responses are described field by field. A field whose type says "or null" is always there, but can be
 `null`.
@@ -247,6 +248,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`PATCH /api/admin/sessions/:id`](sessions.md#patch-apiadminsessionsid) | team | Changing a session, only the fields it's sent |
 | [`PUT /api/admin/sessions/:id/status`](sessions.md#put-apiadminsessionsidstatus) | team | Marking a session as planned, done or cancelled, which can mark its sets too |
 | [`PUT /api/admin/sessions/:id/announced`](sessions.md#put-apiadminsessionsidannounced) | team | Announcing a session, or un-announcing it |
+| [`PUT /api/admin/sessions/:id/notes`](sessions.md#put-apiadminsessionsidnotes) | team | Changing what the team notes about a session, for each other |
 | [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | team | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
 | [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | team | Adding a set to a session, which can make it planned again |
 | [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | team | Changing a set, only the fields it's sent |

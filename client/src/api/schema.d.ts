@@ -2026,7 +2026,7 @@ export interface paths {
         delete: operations["delete_session"];
         options?: never;
         head?: never;
-        /** Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, or its sets, which keep their order */
+        /** Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, its notes, or its sets, which keep their order */
         patch: operations["update_session"];
         trace?: never;
     };
@@ -2234,6 +2234,23 @@ export interface paths {
         get?: never;
         /** Announces a session, which makes it public, as an event, with its sets, and makes public the profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members, or un-announces it */
         put: operations["update_session_announced"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sessions/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces what the team notes about a session, for each other, as a whole: to add to its notes, send them back with the addition. Doesn't count as changing the session (`updatedBy`) */
+        put: operations["update_session_notes"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4732,6 +4749,10 @@ export interface components {
             announcedUpdatedAt: string | null;
             /** @description The team member who's responsible for running the session */
             assignee: components["schemas"]["TeamMemberReference"] | null;
+            /** @description What the team notes about the session, for each other, e.g. the equipment it needs, as plain text, or "" for none. Never public. They aren't sent when adding or changing a session: only PUT /api/admin/sessions/:id/notes changes them */
+            notes: string;
+            notesUpdatedBy: string | null;
+            notesUpdatedAt: string | null;
         };
         SessionLink: {
             id: string;
@@ -7557,6 +7578,84 @@ export interface operations {
             content: {
                 "application/json": {
                     announced: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        session: components["schemas"]["Session"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_session_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The session's notes, as plain text, which replace its notes as a whole: to add to them, send them back with the addition. Each \r\n or \r becomes \n, and it is trimmed, then up to 2000 characters. Empty for none */
+                    notes: string;
                 };
             };
         };
