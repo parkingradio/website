@@ -198,6 +198,20 @@ it's put back, with its place, e.g. « Aurore est maintenant en position 2 sur 3
 While a list can't be changed for a moment, e.g. while it's sent, or while a move is saved, its handles are greyed out
 (see [Controls that can't be used](#controls-that-cant-be-used)).
 
+## Search fields
+
+A search field, e.g. an artist's « Pays » or a session's « Responsable », picks one of the options listed under it:
+what's typed only finds one. The highlighted option is the first one found, or the one picked while nothing is typed,
+and the arrow keys and the mouse move it. Enter, Tab, or a click on an option picks it. Tab then moves on, without
+picking anything while nothing is typed and the arrow keys haven't moved the highlight since the last keystroke, e.g.
+once the list is only opened, so that going through a form with the keyboard doesn't pick an option by accident.
+Leaving the field any other way, e.g. by clicking elsewhere, picks the option whose name is exactly what's typed,
+whatever its case and accents. Otherwise what's typed stays, and is an error (see [Forms](#forms)), until an option is
+picked, or Escape drops it and shows the option picked again. Leaving the field with nothing typed keeps the option
+picked. A button that acts on what a search field picked, e.g. one that creates a set from the application picked,
+can't be used while that field has what's typed but not picked, and its tooltip says so (see
+[Controls that can't be used](#controls-that-cant-be-used)).
+
 ## Forms
 
 The forms for artists, collectives, applications, sessions and sets check what's in them as the server does, for
@@ -207,7 +221,9 @@ the focus, or a click, goes outside it: using what's in it, e.g. its « ajouter 
 own blank space, isn't leaving it. That a field is missing, e.g. « Indiquez l'heure de début. », only shows once the
 form is sent, even once it's been left, or emptied, so that filling a form in doesn't turn it red. A field has something
 in it as soon as anything is typed in it: what's typed but can't be read, e.g. a date or a time that's only partly
-typed, is wrong rather than missing, even where the field can be left empty, e.g. « La durée est invalide. ». The errors
+typed, is wrong rather than missing, even where the field can be left empty, e.g. « La durée est invalide. », and so is
+what's typed in a search field but not picked from its list, e.g. « Choisissez un pays dans la liste. » (see
+[Search fields](#search-fields)). The errors
 that show update as their fields change. Sending a form with errors shows every one of them, and brings the focus to the
 first field to fix. The server's check is the one that counts: if it refuses what the form accepted, the form shows the
 server's message.

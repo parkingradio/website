@@ -17,15 +17,17 @@ function Strict({
   options = OPTIONS,
   initial = null,
   filter,
+  onUnpicked,
 }: {
   options?: ComboboxOption[]
   initial?: string | null
   filter?: ComboboxFilter
+  onUnpicked?: (unpicked: boolean) => void
 }) {
   const [selected, setSelected] = useState<string | null>(initial)
   return (
     <>
-      <Combobox id="strict" options={options} selected={selected} onSelect={setSelected} filter={filter} />
+      <Combobox id="strict" options={options} selected={selected} onSelect={setSelected} filter={filter} onUnpicked={onUnpicked} />
       <output>{selected}</output>
     </>
   )
@@ -146,7 +148,7 @@ describe('Combobox', () => {
     expect(active()).toBe('Aurore')
   })
 
-  it('highlights the first option found, or none when nothing is found, when Enter picks nothing', () => {
+  it('highlights the first option found, or none when nothing is found, when Enter picks nothing and keeps the list', () => {
     render(<Strict />)
     fireEvent.change(input(), { target: { value: 'b' } })
     // "Brise" first, since it starts with what's typed.
@@ -161,7 +163,8 @@ describe('Combobox', () => {
     expect(active()).toBeNull()
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(picked()).toBe('')
-    expect(input()).toHaveAttribute('aria-expanded', 'false')
+    expect(input()).toHaveAttribute('aria-expanded', 'true')
+    expect(input()).toHaveValue('x')
   })
 
   it('matches what is typed whatever its ligatures, and picks the option whose label it is when the field is left', () => {
@@ -186,8 +189,11 @@ describe('Combobox', () => {
     fireEvent.change(input(), { target: { value: 'bri' } })
     fireEvent.keyDown(input(), { key: 'Enter' })
     fireEvent.change(input(), { target: { value: 'Brise' } })
+    fireEvent.keyDown(input(), { key: 'Tab' })
     fireEvent.blur(input())
     expect(picked()).toBe('a')
+    expect(input()).toHaveValue('Brise')
+    expect(input()).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('starts from the first option when the one picked is no longer among them', () => {
@@ -206,5 +212,116 @@ describe('Combobox', () => {
     expect(active()).toBe('Ubel')
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(picked()).toBe('e')
+  })
+
+  describe('leaving it', () => {
+    // Tab, as the browser sends it: the key, then the focus moving on.
+    const tab = () => {
+      fireEvent.keyDown(input(), { key: 'Tab' })
+      fireEvent.blur(input())
+    }
+
+    it('with Tab picks the option highlighted once something is typed', () => {
+      const onUnpicked = vi.fn()
+      render(<Strict initial="a" onUnpicked={onUnpicked} />)
+      fireEvent.change(input(), { target: { value: 'b' } })
+      tab()
+      expect(picked()).toBe('b')
+      expect(input()).toHaveValue('Brise')
+      expect(onUnpicked).not.toHaveBeenCalled()
+    })
+
+    it('with Tab picks nothing when the list was only opened, or what was typed erased, unless the arrow keys moved', () => {
+      render(<Strict />)
+      fireEvent.click(input())
+      expect(active()).toBe('Aurore')
+      tab()
+      expect(picked()).toBe('')
+
+      fireEvent.click(input())
+      fireEvent.keyDown(input(), { key: 'ArrowDown' })
+      fireEvent.change(input(), { target: { value: 'x' } })
+      fireEvent.change(input(), { target: { value: '' } })
+      tab()
+      expect(picked()).toBe('')
+      expect(input()).not.toHaveAttribute('aria-invalid')
+
+      fireEvent.click(input())
+      fireEvent.keyDown(input(), { key: 'ArrowDown' })
+      tab()
+      expect(picked()).toBe('b')
+    })
+
+    it('with Tab picks the suggestion highlighted, if one is', () => {
+      render(<Text />)
+      fireEvent.change(input(), { target: { value: 'r' } })
+      fireEvent.keyDown(input(), { key: 'Tab' })
+      expect(picked()).toBe('r')
+      fireEvent.keyDown(input(), { key: 'ArrowDown' })
+      fireEvent.keyDown(input(), { key: 'Tab' })
+      expect(picked()).toBe('Aurore')
+    })
+
+    it("otherwise keeps what's typed but not picked, and says so until an option is picked or Escape drops it", () => {
+      const onUnpicked = vi.fn()
+      render(<Strict initial="a" onUnpicked={onUnpicked} />)
+      fireEvent.change(input(), { target: { value: 'zz' } })
+      fireEvent.blur(input())
+      expect(picked()).toBe('a')
+      expect(input()).toHaveValue('zz')
+      expect(input()).toHaveAttribute('aria-expanded', 'false')
+      expect(input()).toHaveAttribute('aria-invalid', 'true')
+      expect(onUnpicked).toHaveBeenLastCalledWith(true)
+
+      // Coming back lists what it finds again.
+      fireEvent.click(input())
+      expect(input()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('listbox')).toHaveTextContent(/^aucun résultat$/)
+      fireEvent.change(input(), { target: { value: 'cy' } })
+      fireEvent.keyDown(input(), { key: 'Enter' })
+      expect(picked()).toBe('c')
+      expect(input()).not.toHaveAttribute('aria-invalid')
+      expect(onUnpicked).toHaveBeenLastCalledWith(false)
+
+      fireEvent.change(input(), { target: { value: 'zz' } })
+      fireEvent.blur(input())
+      expect(onUnpicked).toHaveBeenLastCalledWith(true)
+      fireEvent.keyDown(input(), { key: 'Escape' })
+      expect(input()).toHaveValue('Cyan')
+      expect(onUnpicked).toHaveBeenLastCalledWith(false)
+      expect(onUnpicked).toHaveBeenCalledTimes(4)
+    })
+
+    it("picks the option whose label is what's typed, and keeps the one picked when nothing is", () => {
+      const onUnpicked = vi.fn()
+      render(<Strict initial="a" onUnpicked={onUnpicked} />)
+      fireEvent.change(input(), { target: { value: 'dora' } })
+      fireEvent.blur(input())
+      expect(picked()).toBe('d')
+      fireEvent.change(input(), { target: { value: '' } })
+      fireEvent.blur(input())
+      expect(picked()).toBe('d')
+      expect(input()).toHaveValue('Dora')
+      expect(onUnpicked).not.toHaveBeenCalled()
+    })
+
+    it("says it's over when it goes away with what's typed but not picked", () => {
+      const onUnpicked = vi.fn()
+      const { unmount } = render(<Strict onUnpicked={onUnpicked} />)
+      fireEvent.change(input(), { target: { value: 'zz' } })
+      fireEvent.blur(input())
+      unmount()
+      expect(onUnpicked.mock.calls).toEqual([[true], [false]])
+    })
+  })
+
+  it('adds what is typed to the label of the option Enter picked', () => {
+    render(<Strict />)
+    fireEvent.change(input(), { target: { value: 'au' } })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(input()).toHaveValue('Aurore')
+    fireEvent.change(input(), { target: { value: 'Aurorex' } })
+    expect(input()).toHaveValue('Aurorex')
+    expect(screen.getByRole('listbox')).toHaveTextContent(/^aucun résultat$/)
   })
 })

@@ -59,7 +59,8 @@ export function savedFields<T extends object>(unchanged: Partial<T> | undefined,
 // which only has errors once it's chosen. An empty field's error says that it's missing, which only shows once the form
 // is sent, even once it's been left. Sending it with errors brings the first field to fix (the first marked
 // aria-invalid) into focus, rather than calling `send`, which returns the error to show if sending failed. On success,
-// whoever shows the form moves on from it.
+// whoever shows the form moves on from it. A search field left with what's typed but not picked has that error (see
+// `unpicked`) in place of its own, and has something in it.
 export function useCheckedForm<Field extends string>(
   errors: Partial<Record<Field, string>>,
   empty: Partial<Record<NoInfer<Field>, boolean>>,
@@ -74,6 +75,11 @@ export function useCheckedForm<Field extends string>(
   const [attempts, setAttempts] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode | null>(null)
+  // The errors of the search fields left with what's typed but not picked. Also kept in a ref, for `leave` when the field
+  // is left in the same event, before a render.
+  const [unpickedErrors, setUnpickedErrors] = useState<Partial<Record<Field, string>>>({})
+  const unpickedNow = useRef(unpickedErrors)
+  const allErrors = { ...errors, ...unpickedErrors }
 
   useEffect(() => {
     if (attempts > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -82,7 +88,7 @@ export function useCheckedForm<Field extends string>(
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setSubmitted(true)
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(allErrors).length > 0) {
       setAttempts((attempts) => attempts + 1)
       return
     }
@@ -103,9 +109,19 @@ export function useCheckedForm<Field extends string>(
     // Whether every error is shown, rather than only those of the fields that have been left.
     submitted,
     // What's wrong with `field`, once it's to be shown.
-    shown: (field: Field) => (submitted || (left.has(field) && !empty[field]) ? errors[field] : undefined),
+    shown: (field: Field) => (submitted || (left.has(field) && (!empty[field] || field in unpickedErrors)) ? allErrors[field] : undefined),
     // A handler that notes that `fields` have been left, e.g. those of a group that's left as a whole, but not those of
     // them that are empty.
-    leave: (...fields: Field[]) => () => setLeft((left) => new Set([...left, ...fields.filter((field) => !empty[field])])),
+    leave: (...fields: Field[]) => () =>
+      setLeft((left) => new Set([...left, ...fields.filter((field) => !empty[field] || field in unpickedNow.current)])),
+    // A handler for a search field of `field` that says it has `error` while it's left with what's typed but not picked
+    // (see "Search fields" in docs/design/client/admin/layout.md), or null once that's over.
+    unpicked: (field: Field) => (error: string | null) => {
+      const next = { ...unpickedNow.current }
+      if (error === null) delete next[field]
+      else next[field] = error
+      unpickedNow.current = next
+      setUnpickedErrors(next)
+    },
   }
 }
