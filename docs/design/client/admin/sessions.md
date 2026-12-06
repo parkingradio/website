@@ -245,11 +245,12 @@ loaded, e.g. when they can't be loaded, in which case nothing is picked. From to
   While the session is announced, checking "date à déterminer" shows an error
   right away, which screen readers announce, « Une session annoncée a une date : retirez d'abord son annonce. », and the
   form can't be sent until it's un-checked.
-- "Responsable": the session's assignee, picked from the team members who have accepted their invite (see
-  [Assignees](../../server/sessions.md#assignees)), by email, with "(vous)" next to the team member's own, or "Aucun
-  responsable". A new session starts with the team member as its assignee. An assignee who isn't one of them anymore,
-  e.g. revoked while the page was open, is taken away, as the server has already done. When the team can't be loaded,
-  the form says so: the session's assignee stays, but another one can't be picked.
+- "Responsable": the session's assignee, a search field over the team members who have accepted their invite (see
+  [Assignees](../../server/sessions.md#assignees)), each shown by their email, with "(vous)" next to the team member's
+  own, and "Aucun responsable", each found by typing part of what it shows. A new session starts with the team member
+  as its assignee. An assignee who isn't one of them anymore, e.g. revoked while the page was open, is taken away, as
+  the server has already done. When the team can't be loaded, the form says so: the session's assignee stays, but
+  another one can't be picked (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the

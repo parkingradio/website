@@ -160,7 +160,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(end).toHaveText('\u206622 h 00\u2069')
   await expect(slots.getByRole('button', { name: '18 h – 22 h' })).toHaveAttribute('aria-pressed', 'true')
   // The team member is its assignee at first.
-  await expect(form.getByRole('combobox', { name: 'Responsable' }).locator('option:checked')).toHaveText(`${admin.email} (vous)`)
+  await expect(form.getByRole('combobox', { name: 'Responsable' })).toHaveValue(`${admin.email} (vous)`)
   await form.getByRole('radio', { name: 'Autre' }).check()
   await form.getByLabel('Nom').fill(`E2E NEW ${unique}`)
   // The server refuses it while it overlaps the other session, which it names.

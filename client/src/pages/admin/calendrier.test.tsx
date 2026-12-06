@@ -958,10 +958,15 @@ describe('Calendrier', () => {
 
       const assignee = within(form).getByRole('combobox', { name: 'Responsable' })
       await waitFor(() => expect(assignee).toBeEnabled())
-      expect(assignee).toHaveValue('admin-id')
-      expect(within(assignee).getAllByRole('option').map((option) => option.textContent)).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
-      fireEvent.change(assignee, { target: { value: sent ?? '' } })
-      expect(within(assignee).getByRole<HTMLOptionElement>('option', { name: label }).selected).toBe(true)
+      expect(assignee).toHaveValue('admin@example.com (vous)')
+      const options = () => screen.queryAllByRole('option').map((option) => option.textContent)
+      fireEvent.click(assignee)
+      expect(options()).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
+      // Found by typing part of what it shows.
+      fireEvent.change(assignee, { target: { value: label.slice(0, 5) } })
+      expect(options()).toEqual([label])
+      fireEvent.mouseDown(screen.getByRole('option', { name: label }))
+      expect(assignee).toHaveValue(label)
       time('Début', '18:00')
       time('Fin', '22:00')
       fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
@@ -993,11 +998,11 @@ describe('Calendrier', () => {
       // While it loads.
       const assignee = within(form).getByRole('combobox', { name: 'Responsable' })
       expect(assignee).toBeDisabled()
-      expect(assignee).toHaveValue('admin-id')
+      expect(assignee).toHaveValue('admin@example.com (vous)')
       await team.answer({ ok: false, error: 'Boom' })
       expect(await within(form).findByRole('alert')).toHaveTextContent("L'équipe n'a pas pu être chargée : Boom")
       expect(assignee).toBeDisabled()
-      expect(assignee).toHaveValue('admin-id')
+      expect(assignee).toHaveValue('admin@example.com (vous)')
       // The form can still be sent.
       time('Début', '18:00')
       time('Fin', '22:00')
