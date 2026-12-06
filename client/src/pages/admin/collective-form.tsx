@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import type { Body } from '../../api/client'
+import { loadedValue } from '../../api/use-api'
+import type { Loaded } from '../../api/use-api'
 import { BIO_MAX_LENGTH, CITY_MAX_LENGTH, EMAIL_MAX_LENGTH, NAME_MAX_LENGTH, PHONE_MAX_LENGTH, pickedPhotoError } from '../../artist-profile'
 import type { Artist } from '../../artist-profile'
 import { checkLine } from '../../checks'
@@ -7,6 +9,7 @@ import { checkCollectiveProfile } from '../../collective-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import { normalize } from '../../normalize'
+import { Button } from './button'
 import { artistOption, photoUrl, shownUrl } from './describe'
 import { leaving, useCheckedForm } from './checked-form'
 import { FieldError, FormActions, Labeled } from './fields'
@@ -44,8 +47,9 @@ function withSavedIds(members: Member[], saved: Member[]): Member[] {
 export type CollectiveFormProps = {
   // The collective to change, or nothing for a new one.
   collective?: Collective
-  // Every artist, of whom members are picked, or null when they couldn't be loaded, which leaves only adding new ones.
-  artists: Artist[] | null
+  // Every artist, of whom members are picked, as they load, which the form doesn't wait for (see "Forms" in
+  // docs/design/client/admin/layout.md): when they can't be loaded, only new ones can be added.
+  artists: Loaded<Artist[]>
   submitLabel: string
   // Sends the profile, as `POST /api/admin/collectives` takes it, and what changes of the photo, which is never 'remove'
   // for a new collective, and returns the error, if it failed.
@@ -167,12 +171,12 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
 }
 
 // The collective's artists, in order, each of whom can be moved up or down or removed, then the two ways of adding one:
-// picking one of the other known artists, or typing the name of a new one (`entry`), then adding it with + or Enter. Only the
-// names added are sent, so a name left typed is an error, which the form says, unless what's typed in the picker isn't
-// picked, which is then the error. A name that's a member's already can't be added again.
+// picking one of the other known artists, or typing the name of a new one (`entry`), then adding it with + or Enter, both
+// once the artists are loaded. Only the names added are sent, so a name left typed is an error, which the form says, unless what's
+// typed in the picker isn't picked, which is then the error. A name that's a member's already can't be added again.
 function MembersField({
   members,
-  artists,
+  artists: loadedArtists,
   onChange,
   entry,
   onEntryChange,
@@ -180,7 +184,8 @@ function MembersField({
   onLeave,
   onUnpicked,
 }: GroupProps<Member[]> &
-  UnpickedProps & { members: Member[]; artists: Artist[] | null; entry: string; onEntryChange: (entry: string) => void }) {
+  UnpickedProps & { members: Member[]; artists: Loaded<Artist[]>; entry: string; onEntryChange: (entry: string) => void }) {
+  const artists = loadedValue(loadedArtists)
   const pickerId = useId()
   const entryId = useId()
   // Whether `error` is the picker's, for what's typed in it but not picked, rather than the name typed's.
@@ -199,7 +204,10 @@ function MembersField({
     const artist = artists?.find((artist) => artist.id === id)
     if (artist) onChange([...members, { id, name: artist.name }])
   }
+  // Until the artists are loaded, since whether the name is one of theirs can't be told yet.
+  const cantAdd = loadedArtists.kind === 'loading'
   const add = () => {
+    if (cantAdd) return
     // The input's maxLength keeps the name short enough; a name with the NUL character, which the server refuses, is
     // dropped. One that's a member's already stays typed, and the field says why.
     const { value } = checkLine(entry, "Le nom d'un artiste du collectif", NAME_MAX_LENGTH, null)
@@ -227,7 +235,7 @@ function MembersField({
           options={options}
           selected={null}
           onSelect={pick}
-          placeholder={artists ? 'choisir un artiste…' : "les artistes n'ont pas pu être chargés"}
+          placeholder={loadedArtists.kind === 'error' ? "les artistes n'ont pas pu être chargés" : 'choisir un artiste…'}
           disabled={!artists}
           unpickedError="Choisissez un artiste dans la liste."
           onUnpicked={(error) => {
@@ -254,9 +262,9 @@ function MembersField({
               }
             }}
           />
-          <button type="button" aria-label="ajouter ce nouvel artiste au collectif" onClick={add}>
+          <Button aria-label="ajouter ce nouvel artiste au collectif" busy={cantAdd} onClick={add}>
             +
-          </button>
+          </Button>
         </div>
         {/* Until the field is left, after which the error says so. */}
         {member && (!error || unpicked) && <p className="admin-hint">«&nbsp;{member.name}&nbsp;» est déjà parmi les artistes du collectif.</p>}

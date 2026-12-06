@@ -1239,17 +1239,22 @@ describe("A session's page", () => {
     expect(value('Responsable')).toHaveTextContent(/^- m'attribuer/)
   })
 
-  it('takes away an assignee who is no longer a team member who has accepted their invite, as the server has', async () => {
-    const changed = { ...SESSION, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
+  it('takes away an assignee who is no longer a team member who has accepted their invite once the team is loaded, as the server has, without sending it', async () => {
     const session = { ...SESSION, assignee: { id: 'admin-9', email: 'revoque@example.com' } }
-    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: changed } })
+    const team = held()
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': team.body })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    expect(await screen.findByRole('combobox', { name: 'Responsable' })).toHaveValue('Aucun responsable')
+    const assignee = await screen.findByRole('combobox', { name: 'Responsable' })
+    expect(assignee).toBeDisabled()
+    expect(assignee).toHaveValue('revoque@example.com')
+    await team.answer({ ok: true, total: ADMINS.length, teamMembers: ADMINS })
+    expect(assignee).toBeEnabled()
+    expect(assignee).toHaveValue('Aucun responsable')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0]).assignee).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
   })
 
   it("keeps the session's assignee when the team members couldn't be loaded, which it says", async () => {
@@ -1262,6 +1267,52 @@ describe("A session's page", () => {
     const assignee = screen.getByRole('combobox', { name: 'Responsable' })
     expect(assignee).toBeDisabled()
     expect(assignee).toHaveValue('louis@example.com')
+  })
+
+  it("opens its form without waiting for its lists, whose fields are greyed out until they're loaded, keeping what's typed meanwhile", async () => {
+    const changed = { ...SESSION, name: 'AUTRE', title: 'AUTRE', updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
+    const team = held()
+    const collectives = held()
+    const applications = held()
+    mockFetch({
+      ...PAGE,
+      ...RA_EVENTS,
+      '/api/admin/team-members': team.body,
+      '/api/admin/collectives': collectives.body,
+      '/api/admin/applications': applications.body,
+      'PATCH /api/admin/sessions/session-1': { ok: true, session: changed },
+    })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('group', { name: 'Quand' })
+    const field = (name: string) => screen.getByRole('combobox', { name })
+    // With what the session has, its application named by when it was received, rather than what the field says when
+    // there's nothing to pick.
+    expect(field('Responsable')).toBeDisabled()
+    expect(field('Responsable')).toHaveValue('Aucun responsable')
+    expect(field('Collectif')).toBeDisabled()
+    expect(field('Collectif')).toHaveValue('Ondes')
+    expect(field('Candidature')).toBeDisabled()
+    expect(field('Candidature')).toHaveValue('Reçue le 1 septembre 2026')
+    expect(field('Événement RA')).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
+
+    await team.answer({ ok: true, total: ADMINS.length, teamMembers: ADMINS })
+    expect(field('Responsable')).toBeEnabled()
+    await collectives.answer({ ok: true, collectives: [ONDES] })
+    // Until the applications are loaded too, since picking a collective picks its application.
+    expect(field('Collectif')).toBeDisabled()
+    await applications.answer(APPLICATIONS['/api/admin/applications'])
+    expect(field('Collectif')).toBeEnabled()
+    expect(field('Candidature')).toBeEnabled()
+    expect(field('Candidature')).toHaveValue('Reçue le 1 septembre 2026')
+    expect(screen.getByLabelText('Nom')).toHaveValue('AUTRE')
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'AUTRE' })).toBeInTheDocument()
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE' })
   })
 
   it('changes the session in a form in its place, sending only what changed', async () => {
@@ -2710,9 +2761,12 @@ describe("A session's event on RA", () => {
 describe("A set's form", () => {
   const SET_PAGE = { ...PAGE, ...ARTISTS }
 
-  async function openNew() {
+  // Opens a new set's form, and waits until its artists can be picked, once what it picks from is loaded, unless `usable`
+  // is false, e.g. when the artists can't be loaded.
+  async function openNew({ usable = true } = {}) {
     fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
     await screen.findByRole('heading', { name: 'Nouveau set' })
+    if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
   }
 
   function pick(name: string) {
@@ -2865,6 +2919,46 @@ describe("A set's form", () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     // Only what changed.
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ durationMinutes: 330, youtubeVideoOffsetMs: -4500 })
+  })
+
+  it("opens without waiting for its lists, its artists and its application greyed out until they're loaded, while the rest can be filled in", async () => {
+    const artists = held()
+    const applications = held()
+    mockFetch({ ...PAGE, '/api/admin/artists': artists.body, '/api/admin/applications': applications.body, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
+    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    const picker = screen.getByRole('combobox', { name: 'Ajouter un artiste' })
+    expect(picker).toBeDisabled()
+    // Rather than saying that the artists couldn't be loaded.
+    expect(picker).toHaveAttribute('placeholder', 'choisir un artiste…')
+    expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(screen.getByRole('button', { name: 'réordonner Cyan' })).toHaveAttribute('aria-disabled', 'true')
+    // Its own, named by when it was received, rather than what it says when there's nothing to pick.
+    expect(applicationPicker()).toBeDisabled()
+    expect(applicationPicker()).toHaveValue('Reçue le 2 septembre 2026')
+    fireEvent.change(duration().getByLabelText('heures'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('SoundCloud'), { target: { value: 'https://soundcloud.com/parkingdotradio/cyan' } })
+
+    await applications.answer(APPLICATIONS['/api/admin/applications'])
+    expect(applicationPicker()).toBeEnabled()
+    expect(applicationPicker()).toHaveValue('Cyan, reçue le 2 septembre 2026')
+    // Until the artists are loaded too, since the performers give the set its genres.
+    expect(picker).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
+    await artists.answer(ARTISTS['/api/admin/artists'])
+    expect(picker).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(screen.getByRole('button', { name: 'réordonner Cyan' })).not.toHaveAttribute('aria-disabled')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({
+      durationMinutes: 150,
+      soundcloudTrack: 'https://soundcloud.com/parkingdotradio/cyan',
+    })
   })
 
   it('sends nothing, and only closes the form, when a set is saved without changes', async () => {
@@ -3370,13 +3464,15 @@ describe("A set's form", () => {
     mockFetch({ ...PAGE, ...APPLICATIONS, '/api/admin/artists': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
-    await openNew()
-    expect(screen.getByRole('alert')).toHaveTextContent("Les artistes n'ont pas pu être chargés : Boom")
+    await openNew({ usable: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent("Les artistes n'ont pas pu être chargés : Boom")
     expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeDisabled()
 
     // Its performers' genres aren't known: taking one out leaves the set's as they are.
     fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
     await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    // Once the artists couldn't be loaded.
+    await waitFor(() => expectUsable(screen.getByRole('button', { name: 'retirer Brume' })))
     fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
     expect(foldedGenres()).toBe('techno')
   })
@@ -3426,29 +3522,19 @@ describe("A set's form", () => {
       expect(screen.getByRole('button', { name: 'retirer Le Brume' })).toBeInTheDocument()
     })
 
-    it('waits for its collective before it shows', async () => {
-      let answer: (value: Response) => void = () => {}
-      const answered: string[] = []
-      mockFetch(TAKEOVER_PAGE)
-      const answering = vi.mocked(fetch).getMockImplementation()!
-      // The collective is held back until it's answered.
-      vi.mocked(fetch).mockImplementation(async (input, options) => {
-        const url = input instanceof Request ? input.url : String(input)
-        if (url.endsWith('/api/admin/collectives/collective-1')) return new Promise((resolve) => (answer = resolve))
-        const response = await answering(input, options)
-        answered.push(new URL(url, 'http://localhost').pathname)
-        return response
-      })
+    it("shows right away, but its artists can't be picked until its collective is loaded, since they come first", async () => {
+      const collective = held()
+      mockFetch({ ...TAKEOVER_PAGE, '/api/admin/collectives/collective-1': collective.body })
       renderAt('/admin/sessions/session-1')
 
-      fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
-      await waitFor(() => expect(answered).toEqual(expect.arrayContaining(['/api/admin/artists', '/api/admin/applications'])))
-      // Time enough for the form to show, if it didn't wait.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-      expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument()
+      await openNew({ usable: false })
+      // Once the artists and the applications are loaded.
+      await waitFor(() => expect(applicationPicker()).toBeEnabled())
+      expect(picker()).toBeDisabled()
+      expect(picker()).toHaveAttribute('placeholder', 'choisir un artiste…')
 
-      answer(Response.json({ ok: true, collective: { ...ONDES, members } }))
-      await screen.findByRole('heading', { name: 'Nouveau set' })
+      await collective.answer({ ok: true, collective: { ...ONDES, members } })
+      expect(picker()).toBeEnabled()
       fireEvent.click(picker())
       expect(options()).toEqual(['CyanOndes', 'AuroreOndes', 'Le BrumeOndes', 'Brumebrume@example.com'])
     })
@@ -4043,6 +4129,24 @@ describe('Adding a session', () => {
     expect(screen.queryByRole('combobox', { name: 'Collectif' })).not.toBeInTheDocument()
   })
 
+  it('waits for the collectives and the applications it starts from as a takeover, but not for the team', async () => {
+    const applications = held()
+    const team = held()
+    mockFetch({ ...NEW, '/api/admin/applications': applications.body, '/api/admin/team-members': team.body })
+    renderAt('/admin/sessions/nouvelle?takeover=collective-1')
+
+    await waitFor(() => expect(requestsTo('GET', '/api/admin/collectives')).toHaveLength(1))
+    // Time enough for the form to show, if it didn't wait.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.queryByRole('group', { name: 'Quand' })).not.toBeInTheDocument()
+
+    await applications.answer(APPLICATIONS['/api/admin/applications'])
+    expect(await screen.findByRole('combobox', { name: 'Collectif' })).toHaveValue('Ondes')
+    expect(screen.getByRole('combobox', { name: 'Candidature' })).toHaveValue('Reçue le 1 septembre 2026')
+    expect(screen.getByRole('combobox', { name: 'Responsable' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Responsable' })).toHaveValue('admin@example.com (vous)')
+  })
+
   it("picks the application of the collective of the link as when the collective is picked in the form", async () => {
     const VAGUES: Collective = { ...ONDES, id: 'collective-2', name: 'Vagues', email: 'vagues@example.com' }
     mockFetch({ ...NEW, '/api/admin/collectives': { ok: true, collectives: [ONDES, VAGUES] } })
@@ -4454,6 +4558,20 @@ describe('From an application', () => {
       })
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
       expect(path()).toHaveTextContent(/^\/admin\/sessions\/session-1$/)
+    })
+
+    it("doesn't wait for the takeover's collective, until which its artists can't be picked", async () => {
+      const collective = held()
+      mockFetch({ ...SET_PAGE, '/api/admin/collectives/collective-1': collective.body })
+      renderAt('/admin/sessions/session-1?application=application-3')
+
+      expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toHaveFocus()
+      expect(newSet().getByRole('button', { name: 'retirer Aurore' })).toBeInTheDocument()
+      expect(newSet().getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aurore, reçue le 15 août 2026')
+      const picker = newSet().getByRole('combobox', { name: 'Ajouter un artiste' })
+      expect(picker).toBeDisabled()
+      await collective.answer({ ok: true, collective: ONDES })
+      expect(picker).toBeEnabled()
     })
 
     it('removes it from the address once the form is cancelled, or another one opens, which starts empty', async () => {

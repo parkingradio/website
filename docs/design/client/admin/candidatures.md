@@ -76,8 +76,9 @@ through the original Google Form: a form with the artist or the collective, pick
 "Artistes" section, where collectives say so, the day the application was received (today if it's left empty), sent as
 its midnight in Québec time, then the application itself. An artist's page leads to it with that artist picked already
 (`?artist=<id>`), and a collective's page with that collective (`?collective=<id>`). Either is ignored when it isn't a
-known artist or collective. The application form checks the application as the server does (see
-[Applications](../../server/applications.md)), and says what's wrong as the admin forms do (see
+known artist or collective. The page waits for the artists and the collectives, since its form can start from them, and
+has nothing to pick without them (see [Forms](layout.md#forms)). The application form checks the application as the
+server does (see [Applications](../../server/applications.md)), and says what's wrong as the admin forms do (see
 [Forms](layout.md#forms)). In the form, "ajouter une date" and "ajouter une plage horaire" add an empty one at the end
 of "Dates souhaitées" or "Plages horaires", which gets the focus. They can't be used while the last one has nothing in
 it (see [Forms](layout.md#forms)), saying « Remplissez d'abord la dernière date. » or « Remplissez d'abord la dernière

@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { loadedValue } from '../../api/use-api'
+import type { Loaded } from '../../api/use-api'
 import type { Application } from '../../application-fields'
 import { Combobox } from '../../combobox'
 import type { ComboboxOption } from '../../combobox'
@@ -16,10 +18,10 @@ const NO_APPLICATION: ComboboxOption = { key: '', label: 'Aucune candidature' }
 type ApplicationFieldProps = {
   // The applications that can be picked, in order: those of the set's performers, or of the takeover's collective.
   candidates: Application[]
-  // Every application, or null when they couldn't be loaded.
-  applications: Application[] | null
-  // The set's or the session's application when the form opened, which is offered when the applications couldn't be
-  // loaded.
+  // Every application, as they load: until then the field can't be used for a moment.
+  applications: Loaded<Application[]>
+  // The set's or the session's application when the form opened, which is offered while the applications load, or
+  // when they couldn't be loaded.
   own: ApplicationLink | null
   // The application picked, or null for none.
   selected: ApplicationLink | null
@@ -37,11 +39,11 @@ type ApplicationFieldProps = {
   onLeave: () => void
 } & UnpickedProps
 
-// The application picked among `candidates`, or none, or among the set's or the session's own and none when the
-// applications couldn't be loaded.
+// The application picked among `candidates`, or none, or among the set's or the session's own and none while the
+// applications load, or when they couldn't be loaded.
 export function ApplicationField({
   candidates,
-  applications,
+  applications: loaded,
   own,
   selected,
   cancelled,
@@ -53,6 +55,7 @@ export function ApplicationField({
   onUnpicked,
 }: ApplicationFieldProps) {
   const id = useId()
+  const applications = loadedValue(loaded)
   const optionOf = (application: Application): ComboboxOption => {
     const name = ownerName?.(application)
     return {
@@ -62,11 +65,11 @@ export function ApplicationField({
       unavailable: application.decision === 'rejected' && !cancelled,
     }
   }
-  // When the applications couldn't be loaded, only its own can be picked, named by when it was received.
+  // Without the applications, only its own can be picked, named by when it was received.
   const choices: ApplicationLink[] = applications ? candidates : own ? [own] : []
   const options = applications ? candidates.map(optionOf) : choices.map((link) => ({ key: link.id, label: capitalized(receivedOn(link)) }))
-  // Without anything to pick, the field shows what it says instead, unless the applications couldn't be loaded, since
-  // there might be some.
+  // Without anything to pick, the field shows what it says instead, unless the applications aren't there, since there
+  // might be some.
   if (options.length > 0 || applications === null) options.unshift(NO_APPLICATION)
   return (
     <div className="admin-field">
@@ -84,6 +87,7 @@ export function ApplicationField({
         unpickedError="Choisissez une candidature dans la liste."
         onUnpicked={onUnpicked}
         invalid={!!error}
+        disabled={loaded.kind === 'loading'}
       />
       <FieldError message={error} />
     </div>

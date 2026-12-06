@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, formData } from '../../api/client'
-import { useApi } from '../../api/use-api'
+import { mapLoaded, useApi } from '../../api/use-api'
 import { checkCollectiveProfile } from '../../collective-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import { OwnApplications } from './applications'
@@ -161,16 +161,15 @@ function CollectiveById({ id }: { id: string }) {
   )
 }
 
-// The collective form, to change a collective or add one, with every artist to pick its artists from, loaded each time
-// it opens, so that they're current, and nothing until then, and again whenever `artistsVersion` changes. When they
-// can't be loaded, it says so, and the form only adds new artists.
+// The collective form, to change a collective or add one, with every artist to pick its artists from, which it doesn't
+// wait for. They're loaded each time it opens, so that they're current, and again whenever `artistsVersion` changes.
+// When they can't be loaded, it says so, and the form only adds new artists.
 function CollectiveFormWithArtists({ artistsVersion, ...props }: Omit<CollectiveFormProps, 'artists'> & { artistsVersion?: number }) {
-  const artists = useApi('/api/admin/artists', { version: artistsVersion })
-  if (artists.kind === 'loading') return null
+  const artists = mapLoaded(useApi('/api/admin/artists', { version: artistsVersion }), (value) => value.artists)
   return (
     <>
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
-      <CollectiveForm {...props} artists={artists.kind === 'loaded' ? artists.value.artists : null} />
+      <CollectiveForm {...props} artists={artists} />
     </>
   )
 }

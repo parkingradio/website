@@ -104,7 +104,8 @@ removed. Each one is either:
   without being added. Names are the same here whatever their case and accents, with hyphens, apostrophes and dots the
   same as spaces, and "œ" and "æ" the same as "oe" and "ae". While the name typed is that of one of the collective's
   artists, the form says so, and the name can't be added. Otherwise, while it's that of an artist in this section, the
-  form says so too, since picking them would avoid a duplicate.
+  form says so too, since picking them would avoid a duplicate. Until the artists in this section are loaded, a name
+  can't be added for a moment, since that can't be told yet (see [Forms](layout.md#forms)).
 
 ## Endpoints
 

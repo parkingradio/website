@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { loadedValue } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import type { Schema } from '../../api/client'
 import type { Application } from '../../application-fields'
@@ -44,6 +45,8 @@ import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 // `checkSession`), and says what's wrong as the admin forms do (see `useCheckedForm`), and the server's error is
 // shown if it refuses the session anyway.
 
+// The lists its fields pick from are given as they load, since the form doesn't wait for them (see "Forms" in
+// docs/design/client/admin/layout.md): until they're loaded, or when they can't be, the session's own value stays.
 export type SessionFormProps = {
   // What the form starts with: a session's, to change it, or what a new one starts with.
   initial: SessionFormValues
@@ -53,15 +56,12 @@ export type SessionFormProps = {
   status?: SessionStatus
   // The address of the session's flyer, if it has one.
   flyer?: string | null
-  // The collectives a takeover's is picked from, or null when they couldn't be loaded, which leaves the session's as it
-  // is.
-  collectives: Collective[] | null
-  // The applications a takeover's is picked from, or null when they couldn't be loaded, which leaves the session's as it
-  // is.
-  applications: Application[] | null
-  // The team members its assignee is picked from, or null when they couldn't be loaded, which leaves the session's as
-  // it is.
-  team: Schema<'TeamMember'>[] | null
+  // The collectives a takeover's is picked from.
+  collectives: Loaded<Collective[]>
+  // The applications a takeover's is picked from.
+  applications: Loaded<Application[]>
+  // The team members its assignee is picked from.
+  team: Loaded<Schema<'TeamMember'>[]>
   // Every one of Parking Radio's events, read from RA, which the form doesn't wait for.
   raEvents: Loaded<Schema<'RaEvents'>>
   // For a new session: the sets listed to be added with it at first, which can be changed in the form, and are sent
@@ -103,8 +103,10 @@ export function SessionForm({
   if (flyerProblem) errors.flyer = flyerProblem
   // The listed set whose form is open, if any.
   const [openSet, setOpenSet] = useState<OpenListedSet | null>(null)
+  const collectiveList = loadedValue(collectives)
+  const applicationList = loadedValue(applications)
   // The collective whose artists the listed sets' forms offer first, for a takeover.
-  const takeover = (form.type === 'takeover' && collectives?.find((collective) => collective.id === form.takeover?.id)) || null
+  const takeover = (form.type === 'takeover' && collectiveList?.find((collective) => collective.id === form.takeover?.id)) || null
   const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm(errors, emptySessionFields(form), () => {
     // There are fields, since there are no errors by then.
     return onSubmit(checked.fields!, flyer ?? (removeFlyer ? 'remove' : null), sets ?? [])
@@ -135,7 +137,7 @@ export function SessionForm({
 
         <AssigneeField
           assignee={form.assignee}
-          team={team}
+          team={loadedValue(team)}
           onChange={(assignee) => update({ assignee })}
           error={shown('assignee')}
           onLeave={leave('assignee')}
@@ -148,9 +150,10 @@ export function SessionForm({
           <>
             <TakeoverField
               takeover={form.takeover}
-              collectives={collectives}
+              // Until the applications are loaded too, since it picks the application.
+              collectives={applications.kind === 'loading' ? null : collectiveList}
               onChange={(takeover) => {
-                const candidates = applications && collectivesApplications(applications, takeover)
+                const candidates = applicationList && collectivesApplications(applicationList, takeover)
                 update({ takeover, application: pickedApplication(form.application, candidates, status === 'planned') })
               }}
               error={shown('takeover')}
@@ -158,7 +161,7 @@ export function SessionForm({
               onUnpicked={unpicked('takeover')}
             />
             <ApplicationField
-              candidates={collectivesApplications(applications, form.takeover)}
+              candidates={collectivesApplications(applicationList, form.takeover)}
               applications={applications}
               own={initial.application}
               selected={form.application}
@@ -383,8 +386,8 @@ export function TypeField({ type, onChange, error, onLeave }: GroupProps<Session
   )
 }
 
-// The collective whose takeover the session is, which a takeover has to have. When the collectives couldn't be loaded,
-// the session's stays.
+// The collective whose takeover the session is, which a takeover has to have. Until the collectives are loaded, or when
+// they couldn't be (null), the session's stays.
 export function TakeoverField({
   takeover,
   collectives,
@@ -422,6 +425,8 @@ const NO_ASSIGNEE: ComboboxOption = { key: '', label: 'Aucun responsable' }
 
 // The session's assignee, picked from those of the `team` who have accepted their invite, or none, or only the one it
 // has while they're not loaded yet, or when they couldn't be (null) (see "Assignees" in docs/design/server/sessions.md).
+// Once they're loaded, an assignee who isn't one of them anymore, e.g. revoked while the page was open, shows as none,
+// as the server has already taken them from the session, while the form keeps them, so that it isn't a change.
 export function AssigneeField({
   assignee,
   team,
@@ -440,7 +445,7 @@ export function AssigneeField({
       <Combobox
         id={inputId}
         options={options}
-        selected={assignee?.id ?? ''}
+        selected={listed.find((teamMember) => teamMember.id === assignee?.id)?.id ?? ''}
         onSelect={(key) => onChange(listed.find((teamMember) => teamMember.id === key) ?? null)}
         onBlur={onLeave}
         unpickedError="Choisissez un responsable dans la liste."
