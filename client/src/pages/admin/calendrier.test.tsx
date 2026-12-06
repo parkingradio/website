@@ -975,6 +975,31 @@ describe('Calendrier', () => {
       expect(sentSession()).toMatchObject({ assignee: sent })
     })
 
+    it("keeps an assignee typed but not picked, which it says, and creates nothing until it's dropped", async () => {
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: CALENDAR, 'POST /api/admin/sessions': { ok: true, session: session('session-9', 'GUEST MIXES', '2026-11-25T18:00:00-05:00', '2026-11-25T22:00:00-05:00') } })
+      renderAt('/admin/calendrier')
+      await loaded()
+      fireEvent.click(addButton('2026-11-25'))
+      const form = newSession()!
+
+      const assignee = within(form).getByRole('combobox', { name: 'Responsable' })
+      await waitFor(() => expect(assignee).toBeEnabled())
+      fireEvent.change(assignee, { target: { value: 'zz' } })
+      fireEvent.blur(assignee)
+      expect(within(form).getByText('Choisissez un responsable dans la liste.')).toBeInTheDocument()
+      time('Début', '18:00')
+      time('Fin', '22:00')
+      fireEvent.click(within(form).getByRole('radio', { name: 'Guest mixes' }))
+      create()
+      await waitFor(() => expect(assignee).toHaveFocus())
+      expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(0)
+
+      fireEvent.keyDown(assignee, { key: 'Escape' })
+      expect(assignee).toHaveValue('admin@example.com (vous)')
+      create()
+      await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions')).toHaveLength(1))
+    })
+
     it('says when the collectives cannot be loaded', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, '/api/admin/collectives': { ok: false, error: 'Boom' } })
       renderAt('/admin/calendrier')

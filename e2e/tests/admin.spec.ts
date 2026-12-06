@@ -147,6 +147,36 @@ test('an artist is added, shown, has their photo removed, and is deleted', async
 
 // With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them, with a city that's never saved,
 // fails without reaching the server.
+test("Tab in « Pays » picks the country found, while a click elsewhere keeps what's typed, which the form says, and doesn't send", async ({
+  page,
+}) => {
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/artists') sent.push(request.url())
+  })
+  await logIn(page, { at: '/admin/artistes/nouveau' })
+  const country = page.getByRole('combobox', { name: 'Pays' })
+  await expect(country).toHaveValue('Canada')
+  await page.getByLabel("Nom d'artiste").fill('Pas envoyé')
+  await country.fill('etats')
+  await expect(page.getByRole('option', { name: 'États-Unis' })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Tab')
+  await expect(country).toHaveValue('États-Unis')
+  await expect(page.getByLabel('Ville', { exact: true })).toBeFocused()
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeHidden()
+
+  await country.fill('zz')
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(country).toHaveValue('zz')
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeVisible()
+  await page.getByRole('button', { name: "ajouter l'artiste" }).click()
+  await expect(country).toBeFocused()
+  expect(sent).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(country).toHaveValue('États-Unis')
+  await expect(page.getByText('Choisissez un pays dans la liste.')).toBeHidden()
+})
+
 test("a button that can't be used for a moment, e.g. an artist's « enregistrer » while it's saved, keeps the focus, and sends nothing more", async ({
   page,
 }) => {

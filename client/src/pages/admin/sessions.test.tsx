@@ -1297,6 +1297,49 @@ describe("A session's page", () => {
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE', assignee: 'admin-2' })
   })
 
+  // Another collective, with an application of its own.
+  const VAGUES: Collective = { ...ONDES, id: 'collective-2', name: 'Vagues', email: 'vagues@example.com' }
+  const vagues = application('application-5', { collectiveId: 'collective-2' }, '2026-09-10T16:00:00.000Z', 'new', ['2026-12-12'])
+
+  it("keeps what's typed but not picked in its search fields, which say so once left, and sends nothing until it's dropped", async () => {
+    mockFetch({
+      ...PAGE,
+      ...RA_EVENTS,
+      '/api/admin/collectives': { ok: true, collectives: [ONDES, VAGUES] },
+      '/api/admin/applications': { ok: true, total: 5, applications: [vagues, ...APPLICATIONS_LIST] },
+      'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION },
+    })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('combobox', { name: 'Candidature' })
+    const fields = ['Responsable', 'Candidature', 'Événement RA'].map((name) => screen.getByRole('combobox', { name }))
+    for (const field of fields) {
+      fireEvent.change(field, { target: { value: 'zz' } })
+      fireEvent.blur(field)
+      expect(field).toHaveValue('zz')
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+    }
+    expect(screen.getByText('Choisissez un responsable dans la liste.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez une candidature dans la liste.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez un événement RA dans la liste.')).toBeInTheDocument()
+
+    // Another collective, which would pick its application, leaves what's typed as it is.
+    fireEvent.click(screen.getByRole('combobox', { name: 'Collectif' }))
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^Vagues/ }))
+    expect(fields[1]).toHaveValue('zz')
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(fields[0]).toHaveFocus())
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
+
+    for (const field of fields) fireEvent.keyDown(field, { key: 'Escape' })
+    expect(fields[1]).toHaveValue('Reçue le 10 septembre 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ takeover: 'collective-2', application: 'application-5' })
+  })
+
   it.each(['planned', 'cancelled'] as const)("greys out its collective's rejected applications unless the takeover is cancelled: %s", async (status) => {
     const rejected = application('application-6', { collectiveId: 'collective-1' }, '2026-09-10T16:00:00.000Z', 'rejected', ['2026-12-12'])
     const session = { ...SESSION, status, sets: SESSION.sets.map((set) => ({ ...set, status: status === 'cancelled' ? status : set.status })) }
@@ -1317,10 +1360,6 @@ describe("A session's page", () => {
     if (status === 'planned') expect(option).toHaveAttribute('aria-disabled', 'true')
     else expect(screen.getByRole('combobox', { name: 'Candidature' })).toHaveValue('Reçue le 10 septembre 2026')
   })
-
-  // Another collective, with an application of its own.
-  const VAGUES: Collective = { ...ONDES, id: 'collective-2', name: 'Vagues', email: 'vagues@example.com' }
-  const vagues = application('application-5', { collectiveId: 'collective-2' }, '2026-09-10T16:00:00.000Z', 'new', ['2026-12-12'])
 
   it("picks a takeover's application among its collective's only, which it keeps while another type is picked, but only a takeover sends", async () => {
     const MAREES: Collective = { ...ONDES, id: 'collective-3', name: 'Marées', email: 'marees@example.com' }
@@ -2794,6 +2833,26 @@ describe("A set's form", () => {
     expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
   })
 
+  it("says that an artist or an application typed but not picked is wrong once it is left, even without artists, and sends nothing", async () => {
+    mockFetch(SET_PAGE)
+    renderAt('/admin/sessions/session-1')
+
+    await openNew()
+    const artist = screen.getByRole('combobox', { name: 'Ajouter un artiste' })
+    const application = screen.getByRole('combobox', { name: 'Candidature' })
+    act(() => artist.focus())
+    fireEvent.change(artist, { target: { value: 'zz' } })
+    act(() => application.focus())
+    expect(screen.getByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
+    fireEvent.change(application, { target: { value: 'zz' } })
+    act(() => screen.getByLabelText('SoundCloud').focus())
+    expect(screen.getByText('Choisissez une candidature dans la liste.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    await waitFor(() => expect(artist).toHaveFocus())
+    expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
+  })
+
   it('counts a duration that can not be read as wrong once it is left, rather than as left empty', async () => {
     mockFetch(SET_PAGE)
     renderAt('/admin/sessions/session-1')
@@ -3314,6 +3373,22 @@ describe('Moving a set to another session', () => {
     // Until another form opens.
     fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
     expect(notice()).not.toBeInTheDocument()
+  })
+
+  it("can't move the set while what's typed isn't picked, which the field says", async () => {
+    mockFetch(MOVE_PAGE)
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
+    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
+    fireEvent.change(picker(), { target: { value: 'samedi' } })
+    fireEvent.keyDown(picker(), { key: 'Enter' })
+    fireEvent.change(picker(), { target: { value: 'zz' } })
+    fireEvent.blur(picker())
+    expect(screen.getByText('Choisissez une session dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
+    expectUnavailable(go(), 'Choisissez une session dans la liste.')
+    fireEvent.click(go())
+    expect(requestsTo('PUT', '/api/admin/sets/set-1/session')).toEqual([])
   })
 
   it("moves the focus to the previous set's « déplacer » once the last one is moved, or to the heading once there are none", async () => {

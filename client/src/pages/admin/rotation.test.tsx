@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { Schema } from '../../api/client'
-import { asRole, expectBusy, expectUsable, focusedOnceSeen, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
+import { asRole, expectBusy, expectUnavailable, expectUsable, focusedOnceSeen, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
 import type { Body } from '../../test-utils'
 import { Rotation } from './rotation'
 
@@ -757,6 +757,20 @@ describe('Rotation', () => {
       expect(spaced((await screen.findByRole('alert')).textContent)).toBe("Les sets qu'on peut ajouter n'ont pas pu être chargés : Internal server error")
       expect(picker()).toBeDisabled()
       expect(picker()).toHaveAttribute('placeholder', "les sets n'ont pas pu être chargés")
+    })
+
+    it("can't be saved while what's typed in « Ajouter un set » isn't picked, which it says", async () => {
+      await modify()
+      fireEvent.change(picker(), { target: { value: 'zz' } })
+      fireEvent.blur(picker())
+      expect(screen.getByText('Choisissez un set dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
+      expectUnavailable(screen.getByRole('button', { name: 'enregistrer' }), 'Choisissez un set dans la liste.')
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      fireEvent.keyDown(picker(), { key: 'Escape' })
+      expect(picker()).toHaveValue('')
+      expectUsable(screen.getByRole('button', { name: 'enregistrer' }))
     })
 
     it('leaves the rotation as it is with « annuler », and with « enregistrer » when nothing changed, giving the focus back to « modifier »', async () => {

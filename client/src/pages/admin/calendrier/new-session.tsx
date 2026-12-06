@@ -39,7 +39,7 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
   const sent = { ...form, name: form.type === 'other' ? form.name : '' }
   const times = sessionTimes(sent)
   const checked = checkSession(sent, times)
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(checked.errors ?? {}, emptySessionFields(sent), async () => {
+  const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm(checked.errors ?? {}, emptySessionFields(sent), async () => {
     // There are fields, since there are no errors by then.
     const result = await api.POST('/api/admin/sessions', { body: { session: checked.fields! }, bodySerializer: formData })
     if (!result.ok) return failure("La session n'a pas pu être ajoutée", result)
@@ -61,7 +61,14 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
         errors={{ day: shown('day'), start: shown('start'), endDay: shown('endDay'), end: shown('end') }}
         onLeave={leave('day', 'start', 'endDay', 'end')}
       />
-      <AssigneeField assignee={form.assignee} team={team.kind === 'loaded' ? team.value.teamMembers : null} onChange={(assignee) => update({ assignee })} />
+      <AssigneeField
+        assignee={form.assignee}
+        team={team.kind === 'loaded' ? team.value.teamMembers : null}
+        onChange={(assignee) => update({ assignee })}
+        error={shown('assignee')}
+        onLeave={leave('assignee')}
+        onUnpicked={unpicked('assignee')}
+      />
       <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
       {form.type === 'takeover' && (
         <TakeoverField
@@ -70,6 +77,7 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
           onChange={(takeover) => update({ takeover })}
           error={shown('takeover')}
           onLeave={leave('takeover')}
+          onUnpicked={unpicked('takeover')}
         />
       )}
       {form.type === 'other' && <NameField name={form.name} type={form.type} takeover={form.takeover} onChange={(name) => update({ name })} error={shown('name')} onLeave={leave('name')} />}

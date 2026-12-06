@@ -96,11 +96,14 @@ function linksError(error: string, typed: Partial<Record<LinkSiteId, string>>): 
   return LINK_SITES.some((site) => parseLink(site, typed[site.id] ?? '').error) ? 'Corrigez les liens en rouge.' : error
 }
 
+const UNPICKED_COUNTRY = 'Choisissez un pays dans la liste.'
+
 // Who applies and the application to send, as the server would save them, or what's missing or wrong, by field, and by
-// field of each of a collective's artists: what the server would say, and what the form asks for on top of that. The
-// server checks it all again. A collective's artists are checked even before the form is sent, for their tabs to say
-// whether their profiles are complete.
-function checked(form: Form) {
+// field of each of a collective's artists: what the server would say, and what the form asks for on top of that, e.g. a
+// "Pays" left with what's typed but not picked, of the applicant (null) or of an artist of the collective (their key) in
+// `unpickedCountries`. The server checks it all again. A collective's artists are checked even before the form is sent,
+// for their tabs to say whether their profiles are complete.
+function checked(form: Form, unpickedCountries: ReadonlySet<number | null>) {
   const { artist, application } = sent(form)
   const applicant = checkApplicant(artist)
   const fields = checkApplication(application)
@@ -111,6 +114,7 @@ function checked(form: Form) {
     delete errors.description
   }
   if (errors.links) errors.links = linksError(errors.links, form.links)
+  if (unpickedCountries.has(null)) errors.country = UNPICKED_COUNTRY
   const photo = pickedPhotoError(form.photo)
   if (photo) errors.photo = photo
   const performanceType = performanceTypesError(form.performanceTypes, form.otherChecked ? form.otherPerformanceType : null)
@@ -120,6 +124,7 @@ function checked(form: Form) {
       ? form.members.map((member, index) => {
           const memberErrors: MemberErrors = { ...applicant.memberErrors?.[index] }
           if (memberErrors.links) memberErrors.links = linksError(memberErrors.links, member.links)
+          if (unpickedCountries.has(member.key)) memberErrors.country = UNPICKED_COUNTRY
           const photo = pickedPhotoError(member.photo)
           if (photo) memberErrors.photo = photo
           return memberErrors
@@ -173,6 +178,17 @@ export function Appliquer() {
   const leave = (field: 'email' | 'phone') => (event: FocusEvent<HTMLInputElement>) => {
     if (event.target.value.trim()) setLeft((current) => new Set(current).add(field))
   }
+  // The profiles whose "Pays" was left with what's typed but not picked, which says so right away: the applicant's (null)
+  // or those of the collective's artists, by key. Changed from what it is when it changes, since a field that goes away,
+  // e.g. with its artist, says so as it does.
+  const [unpickedCountries, setUnpickedCountries] = useState<ReadonlySet<number | null>>(new Set())
+  const countryUnpicked = (key: number | null) => (unpicked: boolean) =>
+    setUnpickedCountries((current) => {
+      const next = new Set(current)
+      if (unpicked) next.add(key)
+      else next.delete(key)
+      return next
+    })
   // Computed once: the range shouldn't move under the artist's feet if the page stays open past midnight.
   const [{ first, last }] = useState(() => selectableDates(new Date()))
   const formRef = useRef<HTMLFormElement>(null)
@@ -188,9 +204,10 @@ export function Appliquer() {
   }
   const update = <K extends keyof Form>(key: K, value: Form[K]) => edit((current) => ({ ...current, [key]: value }))
   const change = (changes: Partial<Form>) => edit((current) => ({ ...current, ...changes }))
-  const result = checked(form)
+  const result = checked(form, unpickedCountries)
   const errors = { ...shownErrors(result.errors, attempts > 0) }
   for (const field of left) if (form[field].trim() && result.errors[field]) errors[field] = result.errors[field]
+  if (unpickedCountries.has(null)) errors.country = result.errors.country
   // How many errors are left to fix once the form was sent, where those of a collective's artist only count once it was
   // tried with them (see `Member`).
   const memberErrorCount = result.memberErrors.reduce(
@@ -314,6 +331,7 @@ export function Appliquer() {
                   onChange={change}
                   errors={errors}
                   cityPlaceholder="où le collectif est basé"
+                  onCountryUnpicked={countryUnpicked(null)}
                 />
                 <fieldset className={errors.members ? 'field wide invalid' : 'field wide'}>
                   <legend>
@@ -326,6 +344,8 @@ export function Appliquer() {
                     selected={memberTab}
                     onSelect={setMemberTab}
                     memberErrors={result.memberErrors}
+                    unpickedCountries={unpickedCountries}
+                    onCountryUnpicked={countryUnpicked}
                   />
                   <FieldError message={errors.members} />
                   <p className="flyer-note">
@@ -334,7 +354,14 @@ export function Appliquer() {
                 </fieldset>
               </>
             ) : (
-              <IdentityFields idPrefix={PROFILE_ID_PREFIX} profile={form} onChange={change} errors={errors} nameAutoComplete="nickname" />
+              <IdentityFields
+                idPrefix={PROFILE_ID_PREFIX}
+                profile={form}
+                onChange={change}
+                errors={errors}
+                nameAutoComplete="nickname"
+                onCountryUnpicked={countryUnpicked(null)}
+              />
             )}
           </Part>
 

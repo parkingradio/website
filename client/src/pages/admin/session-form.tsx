@@ -37,7 +37,7 @@ import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
 import { useLoggedInUser } from './logged-in'
 import { PhotoField } from './profile-fields'
-import type { GroupProps, ImageChange } from './profile-fields'
+import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 
 // A form for a session and its flyer, to add a session, with the sets listed to be added with it, or change one, but not
 // its sets. Like the artist form (see artist-form.tsx), each field is checked as the server checks it (see
@@ -105,7 +105,7 @@ export function SessionForm({
   const [openSet, setOpenSet] = useState<OpenListedSet | null>(null)
   // The collective whose artists the listed sets' forms offer first, for a takeover.
   const takeover = (form.type === 'takeover' && collectives?.find((collective) => collective.id === form.takeover?.id)) || null
-  const { form: formRef, submit, busy, error, shown, leave } = useCheckedForm(errors, emptySessionFields(form), () => {
+  const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm(errors, emptySessionFields(form), () => {
     // There are fields, since there are no errors by then.
     return onSubmit(checked.fields!, flyer ?? (removeFlyer ? 'remove' : null), sets ?? [])
   })
@@ -133,7 +133,14 @@ export function SessionForm({
           onLeave={leave('day', 'start', 'endDay', 'end', 'duration')}
         />
 
-        <AssigneeField assignee={form.assignee} team={team} onChange={(assignee) => update({ assignee })} />
+        <AssigneeField
+          assignee={form.assignee}
+          team={team}
+          onChange={(assignee) => update({ assignee })}
+          error={shown('assignee')}
+          onLeave={leave('assignee')}
+          onUnpicked={unpicked('assignee')}
+        />
 
         <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
 
@@ -148,6 +155,7 @@ export function SessionForm({
               }}
               error={shown('takeover')}
               onLeave={leave('takeover')}
+              onUnpicked={unpicked('takeover')}
             />
             <ApplicationField
               candidates={collectivesApplications(applications, form.takeover)}
@@ -157,6 +165,9 @@ export function SessionForm({
               cancelled={status === 'cancelled'}
               empty={form.takeover ? 'Aucune candidature de ce collectif.' : "Choisissez d'abord le collectif."}
               onChange={(application) => update({ application })}
+              error={shown('application')}
+              onLeave={leave('application')}
+              onUnpicked={unpicked('application')}
             />
           </>
         )}
@@ -178,7 +189,15 @@ export function SessionForm({
           error={shown('flyer')}
         />
 
-        <RaEventField event={form.raEvent} own={initial.raEvent} raEvents={raEvents} onChange={(raEvent) => update({ raEvent })} />
+        <RaEventField
+          event={form.raEvent}
+          own={initial.raEvent}
+          raEvents={raEvents}
+          onChange={(raEvent) => update({ raEvent })}
+          error={shown('raEvent')}
+          onLeave={leave('raEvent')}
+          onUnpicked={unpicked('raEvent')}
+        />
 
         {!sets && <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />}
       </form>
@@ -372,7 +391,8 @@ export function TakeoverField({
   onChange,
   error,
   onLeave,
-}: GroupProps<Reference> & { takeover: Reference | null; collectives: Collective[] | null }) {
+  onUnpicked,
+}: GroupProps<Reference> & UnpickedProps & { takeover: Reference | null; collectives: Collective[] | null }) {
   const id = useId()
   const listed = collectives ? collectives.map(collectiveOption).sort((a, b) => compareText(a.label, b.label)) : takeover ? [{ key: takeover.id, label: takeover.name }] : []
   return (
@@ -382,6 +402,7 @@ export function TakeoverField({
         id={id}
         options={listed}
         onBlur={onLeave}
+        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un collectif dans la liste.' : null)}
         invalid={!!error}
         selected={takeover?.id ?? null}
         onSelect={(key) => {
@@ -400,7 +421,14 @@ const NO_ASSIGNEE: ComboboxOption = { key: '', label: 'Aucun responsable' }
 
 // The session's assignee, picked from those of the `team` who have accepted their invite, or none, or only the one it
 // has while they're not loaded yet, or when they couldn't be (null) (see "Assignees" in docs/design/server/sessions.md).
-export function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null; onChange: (assignee: TeamMemberReference | null) => void }) {
+export function AssigneeField({
+  assignee,
+  team,
+  onChange,
+  error,
+  onLeave,
+  onUnpicked,
+}: GroupProps<TeamMemberReference | null> & UnpickedProps & { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null }) {
   const inputId = useId()
   const you = useLoggedInUser()?.id
   const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
@@ -413,8 +441,12 @@ export function AssigneeField({ assignee, team, onChange }: { assignee: TeamMemb
         options={options}
         selected={assignee?.id ?? ''}
         onSelect={(key) => onChange(listed.find((teamMember) => teamMember.id === key) ?? null)}
+        onBlur={onLeave}
+        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un responsable dans la liste.' : null)}
+        invalid={!!error}
         disabled={!team}
       />
+      <FieldError message={error} />
     </div>
   )
 }
@@ -512,12 +544,10 @@ function RaEventField({
   own,
   raEvents: loaded,
   onChange,
-}: {
-  event: RaEventLink | null
-  own: RaEventLink | null
-  raEvents: Loaded<Schema<'RaEvents'>>
-  onChange: (event: RaEventLink | null) => void
-}) {
+  error,
+  onLeave,
+  onUnpicked,
+}: GroupProps<RaEventLink | null> & UnpickedProps & { event: RaEventLink | null; own: RaEventLink | null; raEvents: Loaded<Schema<'RaEvents'>> }) {
   const id = useId()
   const { options, choices, filter } = useMemo(() => raEventChoices(loaded, own), [loaded, own])
   return (
@@ -530,7 +560,11 @@ function RaEventField({
         onSelect={(key) => onChange(choices.get(key)?.event ?? null)}
         filter={filter}
         placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement…'}
+        onBlur={onLeave}
+        onUnpicked={(unpicked) => onUnpicked(unpicked ? 'Choisissez un événement RA dans la liste.' : null)}
+        invalid={!!error}
       />
+      <FieldError message={error} />
       {event && (
         <p className="admin-hint">
           <a href={event.url} target="_blank" rel="noreferrer">

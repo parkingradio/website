@@ -21,10 +21,11 @@ type IdentityProps = {
   errors: ProfileErrors
   // What the browser can fill the name with, e.g. "nickname" for the visitor's own, rather than nothing.
   nameAutoComplete?: string
+  onCountryUnpicked: (unpicked: boolean) => void
 }
 
 // "Nom d'artiste", "Pays", "Ville" and "Genres musicaux".
-export function IdentityFields({ idPrefix, profile, onChange, errors, nameAutoComplete = 'off' }: IdentityProps) {
+export function IdentityFields({ idPrefix, profile, onChange, errors, nameAutoComplete = 'off', onCountryUnpicked }: IdentityProps) {
   return (
     <>
       <div className="field wide">
@@ -49,6 +50,7 @@ export function IdentityFields({ idPrefix, profile, onChange, errors, nameAutoCo
         onChange={onChange}
         errors={errors}
         cityPlaceholder="nom de la ville"
+        onCountryUnpicked={onCountryUnpicked}
       />
       <GenresField value={profile.genres} onChange={(genres) => onChange({ genres })} error={errors.genres} />
     </>
@@ -132,10 +134,12 @@ type PlaceProps = {
   errors: { country?: string; city?: string }
   // What the city's field says once a country is picked.
   cityPlaceholder: string
+  // Called once "Pays" is left with what's typed but not picked, and once that's over (see `Combobox`).
+  onCountryUnpicked: (unpicked: boolean) => void
 }
 
 // "Pays" and "Ville": the city can only be typed once a country is picked, and suggests that country's cities.
-export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPlaceholder }: PlaceProps) {
+export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPlaceholder, onCountryUnpicked }: PlaceProps) {
   const citySuggestions = useCitySuggestions(country, city)
   const ids = { country: fieldId(idPrefix, 'pays'), city: fieldId(idPrefix, 'ville') }
   return (
@@ -150,6 +154,7 @@ export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPla
           selected={country}
           placeholder="tapez pour chercher…"
           invalid={!!errors.country}
+          onUnpicked={onCountryUnpicked}
           // The cities suggested are those of the country, so another country starts the city over.
           onSelect={(picked) => picked !== country && onChange({ country: picked, city: '' })}
         />
