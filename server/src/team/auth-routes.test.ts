@@ -290,7 +290,8 @@ describe('auth routes', () => {
 
         const response = await app.inject({ method: 'POST', url: '/api/auth/logout' })
         expect(response.statusCode).toBe(200)
-        for (let i = 0; i <= LOGIN_ATTEMPTS_PER_WINDOW; ++i) {
+        // Well past the login's limit, so that a limit of their own, even a higher one, would show.
+        for (let i = 0; i < 3 * LOGIN_ATTEMPTS_PER_WINDOW; ++i) {
           expect((await app.inject({ method: 'GET', url: '/api/auth/invite?token=unknown' })).statusCode).toBe(400)
           const payload = { token: 'unknown', password: 'new-password-123' }
           expect((await app.inject({ method: 'POST', url: '/api/auth/accept-invite', payload })).statusCode).toBe(400)
