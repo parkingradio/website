@@ -119,13 +119,14 @@ whenever the page opens, except the approved conflicts, and stay as they're left
   shown. After it, "approuver" (« approuver le conflit », followed by the row's text, for screen readers) opens a short
   form under the row, with the focus on its field, « Raison », of at most 500 characters, then "approuver", which
   approves the conflict with that reason (see [Approving conflicts](../../server/calendar.md#approving-conflicts)), and
-  "annuler", which closes it, as Escape does, and puts the focus back on the row's "approuver". It says what's wrong as
-  the admin forms do (see [Forms](layout.md#forms)), e.g. « Indiquez la raison. » when it's sent empty, and its buttons
-  are greyed out while it's sent. Only one conflict's form is open at a time: opening another one's closes it, and so
-  does folding the conflicts, or its conflict leaving the group, e.g. when the conflicts are read again, and what was
-  typed in it is lost. Once the conflict is approved, it moves to the approved conflicts, screen readers announce
-  « Conflit approuvé. », and the focus goes to the approved conflicts' heading when no conflict is left to settle, or
-  else, unless the conflicts are folded by then, to the next conflict's row, or else the one before.
+  "annuler", which closes it, as Escape does, and puts the focus back on the row's "approuver". While it's open, the
+  row's "approuver" sends it too, as its own "approuver" does. It says what's wrong as the admin forms do (see
+  [Forms](layout.md#forms)), e.g. « Indiquez la raison. » when it's sent empty, and its buttons, and the row's
+  "approuver", are greyed out while it's sent. Only one conflict's form is open at a time: opening another one's closes
+  it, and so does folding the conflicts, or its conflict leaving the group, e.g. when the conflicts are read again, and
+  what was typed in it is lost. Once the conflict is approved, it moves to the approved conflicts, screen readers
+  announce « Conflit approuvé. », and the focus goes to the approved conflicts' heading when no conflict is left to
+  settle, or else, unless the conflicts are folded by then, to the next conflict's row, or else the one before.
 - The sessions outside protected time (see [Protected time](../../server/calendar.md#protected-time)): "hors plage
   protégée", "sessions à protéger ou à déplacer", then each one, in the server's order. Its row has the day the session
   starts, without its year unless it's another year than today's, then its times in brief on that day, "·" and its
