@@ -23,6 +23,14 @@ export const isAtLeast = (role: Role, needed: Role) => ROLES.indexOf(role) >= RO
 export const notForResidents = (role: Role, act: string): string | null =>
   role === 'resident' ? `Les résidents ne peuvent pas ${act}.` : null
 
+// Why a resident can't change a session, or its sets, that isn't assigned to them, as its controls tell them (see
+// "Assignees" in docs/design/server/sessions.md).
+export const NOT_THEIRS = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
+
+// Why `user` can't change `session`, when they're a resident whom it isn't assigned to, or null when they can.
+export const notTheirs = (user: { id: string; role: Role }, session: { assignee: { id: string } | null }): string | null =>
+  user.role === 'resident' && session.assignee?.id !== user.id ? NOT_THEIRS : null
+
 // The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
 // page, as AdminPage knows it, which gives way to « Page introuvable » for a team member whose role it isn't for,
 // without being shown, so that it doesn't send requests the server would refuse, and the menu doesn't list them for
@@ -43,3 +51,11 @@ export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.p
 
 // Whether `role` sees `section`, e.g. to list it in the menu, or to link to it.
 export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
+
+// The pages of a section for every role that are only for a role, and those above it, which give way to « Page
+// introuvable » like the sections that are: residents don't add sessions (see "Assignees" in
+// docs/design/server/sessions.md).
+const PAGES: Partial<Record<PageName, Restricted>> = { NewSessionPage: 'staff' }
+
+// Whether `role` sees `page`, as AdminPage knows it: whether it sees its section, if it's one, and the page itself.
+export const seesPage = (role: Role, page: PageName) => sees(role, sectionOf(page)) && (!PAGES[page] || isAtLeast(role, PAGES[page]))

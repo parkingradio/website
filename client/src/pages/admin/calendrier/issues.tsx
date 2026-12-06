@@ -6,7 +6,7 @@ import { conflictCount, formatMinutes, sessionPerformers } from '../describe'
 import { useCheckedForm } from '../checked-form'
 import { Button } from '../button'
 import { FormActions, Labeled } from '../fields'
-import { useSees } from '../logged-in'
+import { useNotForResidents, useSees } from '../logged-in'
 import { SectionLink } from '../section-link'
 import { sessionPath } from '../session-errors'
 import { briefTimes, nameOf, namedThing, needsSettling, startDay } from './model'
@@ -288,6 +288,7 @@ function ConflictToSettle({
   onApprove: (reason: string) => Promise<string | null>
 }) {
   const formId = useId()
+  const cantApprove = useNotForResidents('approuver un conflit')
   // Whether the form is being sent, which greys out the row's "approuver" too, even once the form is closed.
   const [sending, setSending] = useState(false)
   const approve = async (reason: string) => {
@@ -307,6 +308,7 @@ function ConflictToSettle({
           data-approve-key={row.key}
           aria-label={`approuver le conflit ${row.text}`}
           busy={sending}
+          unavailable={cantApprove}
           onClick={approving ? () => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit() : onOpen}
         >
           approuver
@@ -349,6 +351,7 @@ function ApprovalForm({ id, onApprove, onCancel }: { id: string; onApprove: (rea
 
 // An approved conflict: its row, which shows its day, then who approved it, when, and why, and "désapprouver".
 function ApprovedConflict({ row, today, onShowDay, onUnapprove }: { row: Row; today: string; onShowDay: (day: string) => void; onUnapprove: () => Promise<string | null> }) {
+  const cantUnapprove = useNotForResidents('désapprouver un conflit')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { approvedBy, approvedAt, reason } = row.conflict.approval!
@@ -366,7 +369,7 @@ function ApprovedConflict({ row, today, onShowDay, onUnapprove }: { row: Row; to
     <li>
       <div className="calendar-line-with-action">
         <ConflictLine row={row} today={today} onShowDay={onShowDay} />
-        <Button aria-label={`désapprouver le conflit ${row.text}`} busy={busy} onClick={unapprove}>
+        <Button aria-label={`désapprouver le conflit ${row.text}`} busy={busy} unavailable={cantUnapprove} onClick={unapprove}>
           désapprouver
         </Button>
       </div>

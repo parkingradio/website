@@ -2,7 +2,8 @@ import { useId, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
 import { addDays } from '../../../quebec-time'
 import { THING_KIND_LABELS, formatDay, sessionPerformers } from '../describe'
-import { useLoggedInUser } from '../logged-in'
+import { Button } from '../button'
+import { useCantAddSession, useLoggedInUser } from '../logged-in'
 import { LAST_DAY, MINE, isAvailable, isMine, monthOf } from './model'
 import type { CalendarDay, DayThing } from './model'
 import { SessionTitle, UnavailabilityCalendar, UnavailabilityTitle } from './things'
@@ -35,6 +36,8 @@ type MonthProps = {
 // or else the month's first day. Tab from it goes to its "+", if it has one, which the arrows move from as from its day.
 export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAdd }: MonthProps) {
   const id = useId()
+  // Residents don't add sessions: their days' "+" say so.
+  const cantAdd = useCantAddSession()
   const [focused, setFocused] = useState<string | null>(null)
   const stop = focused ?? chosen ?? (grid.includes(today) ? today : `${month}-01`)
   const table = useRef<HTMLTableElement>(null)
@@ -99,21 +102,20 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
                         {Number(day.slice(8))}
                       </button>
                       {day >= today && day <= LAST_DAY && (
-                        <button
-                          type="button"
-                          className="calendar-add"
-                          data-add={day}
-                          aria-label={`nouvelle session le ${formatDay(day)}`}
-                          title="nouvelle session"
-                          {...stopProps}
-                          onClick={(event) => {
-                            // Rather than choosing the day, or unchoosing it, as its cell does.
-                            event.stopPropagation()
-                            onAdd(day)
-                          }}
-                        >
-                          +
-                        </button>
+                        // Clicking it doesn't choose the day, or unchoose it, as its cell does, even when it can't be used.
+                        <span onClick={(event) => event.stopPropagation()}>
+                          <Button
+                            className="calendar-add"
+                            data-add={day}
+                            aria-label={`nouvelle session le ${formatDay(day)}`}
+                            title={cantAdd ? undefined : 'nouvelle session'}
+                            unavailable={cantAdd}
+                            {...stopProps}
+                            onClick={() => onAdd(day)}
+                          >
+                            +
+                          </Button>
+                        </span>
                       )}
                     </div>
                     {entriesId && (

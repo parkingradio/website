@@ -134,7 +134,7 @@ whenever the page opens, except the approved conflicts, and stay as they're left
 - The sessions without an assignee (see
   [Sessions without an assignee](../../server/calendar.md#sessions-without-an-assignee)): "sans responsable", "sessions
   à attribuer", then each one, in the server's order. Its row is like that of a session outside protected time, but it
-  opens the session's page, where it's given an assignee.
+  opens the session's page, where staff and admins give it an assignee.
 - The sessions without a date: "sans date", "sessions à placer", then each one, the most recently added first. Its row
   has "à déterminer" as when it is, then its title, "·", its sets' performers, set by set, the sets separated by "·",
   and its duration, e.g. « à déterminer LES SŒURS ONDES TAKEOVER · Ondine · Écume, 3 h 00 min ». It opens the session's
@@ -148,6 +148,11 @@ whenever the page opens, except the approved conflicts, and stay as they're left
   « Conflit désapprouvé. », and the focus goes to its "approuver", or to the conflicts' heading while they're folded.
   While the un-approval is sent, "désapprouver" is greyed out (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)). When that fails, the row says why.
+
+Residents can't approve or un-approve conflicts (see
+[Approving conflicts](../../server/calendar.md#approving-conflicts)): "approuver" and "désapprouver" are greyed out for
+them, saying « Les résidents ne peuvent pas approuver un conflit. » and « Les résidents ne peuvent pas désapprouver un
+conflit. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## The toolbar
 
@@ -189,7 +194,8 @@ day.
 
 From today on, each day of the grid has a "+" next to its number, always shown ("nouvelle session le jeudi 19 novembre
 2026" for screen readers), which chooses the day, without unchoosing it, and opens the form for a new session on it (see
-[A new session](#a-new-session)).
+[A new session](#a-new-session)). Residents, who can't add sessions, can't use it: it's greyed out, and says « Les
+résidents ne peuvent pas créer de session. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 With the keyboard, the month is one stop: Tab goes to the chosen day, or else to today, when it's in the month's grid,
 or else to the month's first day. The arrows move between days, within the grid, and Enter or Space chooses the day, or

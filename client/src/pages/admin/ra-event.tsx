@@ -48,10 +48,11 @@ function whyNotPublished(session: Session): string | null {
 }
 
 // « Publier sur RA », after the session's "Événement RA" while it has none, which opens the panel below with `onClick`,
-// and has the id `id`, which gives it the focus back once the panel is closed.
-export function PublishButton({ session, id, onClick }: { session: Session; id: string; onClick: () => void }) {
+// and has the id `id`, which gives it the focus back once the panel is closed. It can't be used either for why the team
+// member can't change the session, `notTheirs`, if they can't.
+export function PublishButton({ session, id, notTheirs, onClick }: { session: Session; id: string; notTheirs: string | null; onClick: () => void }) {
   return (
-    <Button id={id} unavailable={whyNotPublished(session)} onClick={onClick}>
+    <Button id={id} unavailable={notTheirs ?? whyNotPublished(session)} onClick={onClick}>
       Publier sur RA
     </Button>
   )

@@ -39,9 +39,11 @@ const store = {
 // revoked (null).
 const versions = new Map<string, number | null>()
 const sessionVersion = async (id: string) => (versions.has(id) ? versions.get(id)! : 0)
-// Every team member is TEST_ADMIN, by their email, and an admin.
+// Every team member is TEST_ADMIN, by their email, and an admin, except RESIDENT.
+const RESIDENT = { id: 'resident-id', email: 'resident@example.com', sessionVersion: 0 }
 const findMember = vi.fn<TeamStore['findMember']>(async (id) => {
   const version = await sessionVersion(id)
+  if (id === RESIDENT.id) return { email: RESIDENT.email, sessionVersion: 0, role: 'resident' }
   return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version, role: 'admin' }
 })
 // Where the flyers are kept: FLYER_KEY is a PNG of 3000 × 1500 pixels.
@@ -118,6 +120,24 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ ok: true, token: expect.any(String) })
     expect((await issue(app, 'session-9')).statusCode).toBe(404)
+  })
+
+  it("only gives a resident a token for a session they're assigned to, before saying why it can't be published", async () => {
+    rows = [session({ assigneeId: RESIDENT.id }), session({ id: 'session-2' }), session({ id: 'session-3', assigneeId: TEST_ADMIN.id, status: 'done' })]
+    const app = await buildApp()
+    const issueAsResident = async (id: string) =>
+      app.inject({ method: 'POST', url: `/api/admin/sessions/${id}/ra-publication`, cookies: await sessionCookies(RESIDENT) })
+    expect((await issueAsResident('session-1')).statusCode).toBe(200)
+    for (const id of ['session-2', 'session-3']) {
+      const response = await issueAsResident(id)
+      expect({ status: response.statusCode, body: response.json() }).toEqual({
+        status: 403,
+        body: { ok: false, error: "Only staff, admins and the session's assignee can do this" },
+      })
+    }
+    expect((await issueAsResident('session-9')).statusCode).toBe(404)
+    // Staff and admins publish any session.
+    expect((await issue(app, 'session-2')).statusCode).toBe(200)
   })
 
   it("responds 409 when the session's event can't be published, saying why", async () => {

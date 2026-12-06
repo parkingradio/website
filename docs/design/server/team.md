@@ -17,19 +17,21 @@ Every team member is an admin, staff or a resident:
   the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though the calendar and
   the YouTube channel's lives still show some of it, e.g. the feeds and when each was last read, or whether the YouTube
   credentials are entered.
-- **Residents** schedule and run sessions, and go through applications. They have the calendar, approving and
-  un-approving its conflicts included, applications, their decisions and notes included, artists and collectives, and
-  sessions and sets, which they add, change and delete, whose status they change, and which they announce, un-announce
-  and publish on RA, sessions' notes included. They can give or replace a photo or a flyer, and remove a session's
-  flyer, but can't delete artists, collectives or applications, nor remove an artist's or a collective's photo, nor use
-  the radio's rotation or the YouTube channel's lives. What they change about sets and sessions can still change what's
-  on air, e.g. un-announcing a session, cancelling a set, changing its track or its video, or deleting it or its
-  session, which takes it out of the rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
+- **Residents** run the sessions they're assigned to, and go through applications. They see the calendar, its
+  conflicts included, and every session, and have applications, their decisions and notes included, artists and
+  collectives, whose photos they can give or replace. They only change the sessions they're assigned to (see
+  [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignee, their flyer, status and notes,
+  whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, and move
+  between two of their sessions. They can't add sessions, delete sessions or sets, change any session's assignee, or
+  approve or un-approve conflicts, nor delete artists, collectives or applications, remove an artist's or a
+  collective's photo, or use the radio's rotation or the YouTube channel's lives. What they change about their sessions
+  and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing its track or its
+  video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
-Whatever their role, every team member can list the team, e.g. to assign sessions, has their own logged-in sessions and
-calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for is in the index of the
-endpoints (see [Endpoints](README.md#endpoints)), and what apps can do depends on the role too (see
-[Scopes, in OAuth](oauth.md#scopes)).
+Whatever their role, every team member can list the team, e.g. to see who sessions are assigned to, has their own
+logged-in sessions and calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for
+is in the index of the endpoints (see [Endpoints](README.md#endpoints)), and what apps can do depends on the role too
+(see [Scopes, in OAuth](oauth.md#scopes)).
 
 A team member's role is read at each request, so changing it takes effect right away, for their logged-in sessions and
 their connections too, which don't end, except for the connections that hold a scope the new role can't grant. Once

@@ -9,6 +9,7 @@ import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profi
 import { forgetPhoto, storePhoto } from '../artists/store.js'
 import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../artists/store.js'
 import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
+import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { effectiveDescription } from './descriptions.js'
 import {
   BAD_STATUS,
@@ -28,7 +29,7 @@ import {
 } from './fields.js'
 import type { SessionFields } from './fields.js'
 import { raEventUrl, youtubeVideoUrl } from './links.js'
-import { BrokenFields, Conflict, NoSuchReference, SESSION_CANCELLED } from './store.js'
+import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredSession, StoredSet } from './store.js'
 
 // The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
@@ -183,7 +184,7 @@ const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
 // Why a request failed, and what's in the way, when it's about a session or a set, and which of the sets added with a
 // session it's about, if it's about one of them, and the one in the way, if that's another one of them.
 type Failure = {
-  status: 400 | 409 | 413 | 503
+  status: 400 | 403 | 409 | 413 | 503
   error: string
   session?: StoredSession | null
   set?: StoredSet | null
@@ -354,6 +355,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       saved = await save()
     } catch (error) {
       await forgetPhoto(photos, reply.log, newFlyer)
+      if (error instanceof Forbidden) return fail(reply, { status: 403, error: error.message })
       if (error instanceof NoSuchReference || error instanceof BrokenFields) return fail(reply, { status: 400, error: error.message, setIndex: error.setIndex })
       if (error instanceof Conflict) {
         const { message, session, set, setIndex, otherSetIndex } = error
@@ -366,6 +368,13 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       return reply.status(404).send(notFound)
     }
     return respond(saved)
+  }
+
+  // The 403 to respond with when `session` isn't one that whoever `onlyAssignedTo` says can change (see `mayChange` in
+  // store.ts), or null. The routes that do something before the store saves the change, e.g. resolving a track, check
+  // it first, and the store checks it again, along with the change.
+  function notAssigned(session: { assigneeId: string | null }, onlyAssignedTo: string | null): Failure | null {
+    return mayChange(session, onlyAssignedTo) ? null : { status: 403, error: NOT_THE_ASSIGNEE }
   }
 
   // The id of the track `link` leads to: the track of the set as it was, `before`, when that's its link, or else the one
@@ -471,7 +480,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.post(
     '/api/admin/sessions',
     {
-      config: { access: 'team', tool: { title: 'Ajouter une session' } },
+      config: { access: 'staff', tool: { title: 'Ajouter une session' } },
       schema: {
         operationId: 'create_session',
         summary: "Adds a session, as planned, with or without a flyer, and the sets it's given, if any, all of them or nothing",
@@ -499,8 +508,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
   )
 
-  // Saves `fields` to the session with the id of `request`, some of them, or its flyer, `flyer`, a new one or none, and
-  // responds with the session as it is then.
+  // Saves `fields` to the session with the id of `request`, some of them, or its flyer, `flyer`, a new one or none, as
+  // the team member of `request`, and responds with the session as it is then.
   async function updateSession(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
@@ -509,7 +518,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   ) {
     const changes = { ...sessionChanges(fields), flyer, updatedBy: request.user!.email, updatedAt: new Date() }
     const update = async () => {
-      const changed = await store.update(request.params.id, changes)
+      const changed = await store.update(request.params.id, changes, sessionsLimitedTo(request.user!))
       // The flyer the session had, which was replaced or removed, once the session is saved.
       if (changed && flyer !== undefined) await forgetPhoto(photos, request.log, changed.before.flyerKey)
       return changed?.after ?? null
@@ -520,7 +529,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.patch(
     '/api/admin/sessions/:id',
     {
-      config: { access: 'team', tool: { title: 'Modifier une session' } },
+      config: { access: 'assignee', tool: { title: 'Modifier une session' } },
       schema: {
         operationId: 'update_session',
         summary: "Changes a session, only the fields it's given, but not its flyer, its status, whether it's announced, its notes, or its sets, which keep their order",
@@ -537,7 +546,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/flyer',
     {
-      config: { access: 'team', tool: null },
+      config: { access: 'assignee', tool: null },
       schema: {
         summary: 'Gives a session a flyer, or replaces its flyer, which is deleted, and changes nothing else',
         tags: ['Sessions'],
@@ -549,6 +558,14 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     async (request, reply) => {
       const sent = await readImageForm(request, 'flyer', FLYER_ERRORS)
       if ('error' in sent) return fail(reply, sent)
+      // A resident's, before the flyer is stored.
+      const onlyAssignedTo = sessionsLimitedTo(request.user!)
+      if (onlyAssignedTo !== null) {
+        const session = await store.get(request.params.id)
+        if (!session) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
+        const refused = notAssigned(session, onlyAssignedTo)
+        if (refused) return fail(reply, refused)
+      }
       return updateSession(request, reply, {}, await photos.store(sent.image, 'sessions'))
     },
   )
@@ -556,7 +573,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sessions/:id/flyer',
     {
-      config: { access: 'team', tool: { title: "Retirer le flyer d'une session" } },
+      config: { access: 'assignee', tool: { title: "Retirer le flyer d'une session" } },
       schema: {
         operationId: 'delete_session_flyer',
         summary: "Removes a session's flyer, which is deleted, and changes nothing else",
@@ -571,7 +588,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/status',
     {
-      config: { access: 'team', tool: { title: "Changer le statut d'une session" } },
+      config: { access: 'assignee', tool: { title: "Changer le statut d'une session" } },
       schema: {
         operationId: 'update_session_status',
         summary: "Marks a session as planned, done or cancelled: cancelling it cancels its sets, and marking it done marks its planned sets done",
@@ -583,14 +600,14 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
     async (request, reply) => {
       const change = statusChange(request.body.status, request.user!.email)
-      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.setStatus(request.params.id, change))
+      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.setStatus(request.params.id, change, sessionsLimitedTo(request.user!)))
     },
   )
 
   api.put(
     '/api/admin/sessions/:id/announced',
     {
-      config: { access: 'team', tool: { title: 'Annoncer une session, ou retirer son annonce' } },
+      config: { access: 'assignee', tool: { title: 'Annoncer une session, ou retirer son annonce' } },
       schema: {
         operationId: 'update_session_announced',
         summary: `Announces a session, ${WHAT_ANNOUNCING_DOES}, or un-announces it`,
@@ -602,7 +619,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
     async (request, reply) => {
       const change = { announced: request.body.announced, announcedUpdatedBy: request.user!.email, announcedUpdatedAt: new Date() }
-      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.setAnnounced(request.params.id, change))
+      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.setAnnounced(request.params.id, change, sessionsLimitedTo(request.user!)))
     },
   )
 
@@ -610,7 +627,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.put(
     '/api/admin/sessions/:id/notes',
     {
-      config: { access: 'team', tool: { title: "Modifier les notes d'une session" } },
+      config: { access: 'assignee', tool: { title: "Modifier les notes d'une session" } },
       schema: {
         operationId: 'update_session_notes',
         summary:
@@ -623,14 +640,14 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
     async (request, reply) => {
       const change = notesChange(request.body.notes, request.user!.email)
-      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.writeNotes(request.params.id, change))
+      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.writeNotes(request.params.id, change, sessionsLimitedTo(request.user!)))
     },
   )
 
   api.delete(
     '/api/admin/sessions/:id',
     {
-      config: { access: 'team', tool: { title: 'Supprimer une session' } },
+      config: { access: 'staff', tool: { title: 'Supprimer une session' } },
       schema: {
         operationId: 'delete_session',
         summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
@@ -651,7 +668,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.post(
     '/api/admin/sessions/:id/sets',
     {
-      config: { access: 'team', tool: { title: 'Ajouter un set' } },
+      config: { access: 'assignee', tool: { title: 'Ajouter un set' } },
       schema: {
         operationId: 'create_set',
         summary: 'Adds a set to a session, as planned, after its other sets, and returns the session, which this can make planned again',
@@ -665,18 +682,21 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       // Before the track is resolved, and again once the set is saved, in case the session changes in the meantime.
       const session = await store.get(request.params.id)
       if (!session) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
+      const onlyAssignedTo = sessionsLimitedTo(request.user!)
+      const refused = notAssigned(session, onlyAssignedTo)
+      if (refused) return fail(reply, refused)
       if (session.status === 'cancelled') return fail(reply, { status: 409, error: SESSION_CANCELLED, session })
       const saved = await setChanges(request.body, null)
       if ('error' in saved) return fail(reply, saved)
       const set = { ...saved, createdBy: request.user!.email }
-      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.addSet(session.id, set))
+      return saving(reply, NO_SUCH_SESSION_ERROR, () => store.addSet(session.id, set, onlyAssignedTo))
     },
   )
 
   api.patch(
     '/api/admin/sets/:id',
     {
-      config: { access: 'team', tool: { title: 'Modifier un set' } },
+      config: { access: 'assignee', tool: { title: 'Modifier un set' } },
       schema: {
         operationId: 'update_set',
         summary: "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session",
@@ -687,20 +707,24 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       },
     },
     async (request, reply) => {
-      // Before the track is resolved, which it isn't when it's the set's already.
+      // Before the track is resolved, which it isn't when it's the set's already, and its session is checked again once
+      // it's saved, in case it changes in the meantime.
       const before = await store.getSet(request.params.id)
       if (!before) return reply.status(404).send(NO_SUCH_SET)
+      const onlyAssignedTo = sessionsLimitedTo(request.user!)
+      const refused = notAssigned(before, onlyAssignedTo)
+      if (refused) return fail(reply, refused)
       const saved = await setChanges(request.body, before)
       if ('error' in saved) return fail(reply, saved)
       const changes = { ...saved, updatedBy: request.user!.email, updatedAt: new Date() }
-      return saving(reply, NO_SUCH_SET, () => store.updateSet(before.id, changes))
+      return saving(reply, NO_SUCH_SET, () => store.updateSet(before.id, changes, onlyAssignedTo))
     },
   )
 
   api.put(
     '/api/admin/sets/:id/status',
     {
-      config: { access: 'team', tool: { title: "Changer le statut d'un set" } },
+      config: { access: 'assignee', tool: { title: "Changer le statut d'un set" } },
       schema: {
         operationId: 'update_set_status',
         summary: 'Marks a set as planned, done or cancelled, and returns its session, which this can make done, or planned again',
@@ -712,14 +736,14 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
     async (request, reply) => {
       const change = statusChange(request.body.status, request.user!.email)
-      return saving(reply, NO_SUCH_SET, () => store.setSetStatus(request.params.id, change))
+      return saving(reply, NO_SUCH_SET, () => store.setSetStatus(request.params.id, change, sessionsLimitedTo(request.user!)))
     },
   )
 
   api.put(
     '/api/admin/sets/:id/position',
     {
-      config: { access: 'team', tool: { title: "Changer la place d'un set dans sa session" } },
+      config: { access: 'assignee', tool: { title: "Changer la place d'un set dans sa session" } },
       schema: {
         operationId: 'update_set_position',
         summary: "Moves a set to another place among its session's sets, the others keeping their order, and returns its session",
@@ -729,13 +753,13 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         response: { 200: SessionResponse, 400: ApiError, 404: ApiError },
       },
     },
-    async (request, reply) => saving(reply, NO_SUCH_SET, () => store.moveSet(request.params.id, request.body.position)),
+    async (request, reply) => saving(reply, NO_SUCH_SET, () => store.moveSet(request.params.id, request.body.position, sessionsLimitedTo(request.user!))),
   )
 
   api.put(
     '/api/admin/sets/:id/session',
     {
-      config: { access: 'team', tool: { title: 'Déplacer un set dans une autre session' } },
+      config: { access: 'assignee', tool: { title: 'Déplacer un set dans une autre session' } },
       schema: {
         operationId: 'update_set_session',
         summary:
@@ -751,7 +775,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       return savingAs(
         reply,
         NO_SUCH_SET,
-        () => store.moveSetToSession(request.params.id, request.body.session, by),
+        () => store.moveSetToSession(request.params.id, request.body.session, by, sessionsLimitedTo(request.user!)),
         ({ session, previousSession }) => ({ ok: true as const, session: sessionBody(session), previousSession: sessionBody(previousSession) }),
       )
     },
@@ -760,7 +784,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sets/:id',
     {
-      config: { access: 'team', tool: { title: 'Supprimer un set' } },
+      config: { access: 'staff', tool: { title: 'Supprimer un set' } },
       schema: {
         operationId: 'delete_set',
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",

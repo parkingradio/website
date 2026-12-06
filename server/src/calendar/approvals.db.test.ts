@@ -140,7 +140,7 @@ describe('conflictApprovalsStore', () => {
 describe("changing a session's times", () => {
   const sessionStore = () => sessionsStore(database.db)
   const update = (changes: { startAt?: Date | null; durationMinutes?: number }) =>
-    sessionStore().update(sessionId, { ...changes, updatedBy: 'admin@example.com', updatedAt: new Date() })
+    sessionStore().update(sessionId, { ...changes, updatedBy: 'admin@example.com', updatedAt: new Date() }, null)
   const at = (hours: number) => new Date(SESSION_START.getTime() + hours * 3_600_000)
 
   beforeEach(async () => {
@@ -170,7 +170,7 @@ describe("changing a session's times", () => {
   })
 
   it("doesn't forget them when other fields change, nor the other sessions' approvals", async () => {
-    await sessionStore().update(sessionId, { name: 'Autre', updatedBy: 'admin@example.com', updatedAt: new Date() })
+    await sessionStore().update(sessionId, { name: 'Autre', updatedBy: 'admin@example.com', updatedAt: new Date() }, null)
     const other = await sessionStore().create({ startAt: at(30), durationMinutes: 60, type: 'other', name: 'Autre', takeoverId: null, applicationId: null, raEventId: null, description: '', assigneeId: null, flyer: null, createdBy: 'admin@example.com' }, [])
     await store.approve({ ...approval({ title: 'other' }), sessionId: other.id }, YEAR_BACK)
     await update({ startAt: at(-48) })

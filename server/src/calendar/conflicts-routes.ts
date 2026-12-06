@@ -153,7 +153,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   api.put(
     '/api/admin/calendar/conflicts/:id/approval',
     {
-      config: { access: 'team', tool: { title: 'Approuver un conflit' } },
+      config: { access: 'staff', tool: { title: 'Approuver un conflit' } },
       schema: {
         operationId: 'update_calendar_conflict_approval',
         summary:
@@ -181,7 +181,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
   api.delete(
     '/api/admin/calendar/conflicts/:id/approval',
     {
-      config: { access: 'team', tool: { title: 'Désapprouver un conflit' } },
+      config: { access: 'staff', tool: { title: 'Désapprouver un conflit' } },
       schema: {
         operationId: 'delete_calendar_conflict_approval',
         summary: "Un-approves a conflict, which then needs settling again, even when it wasn't approved",

@@ -335,8 +335,17 @@ Responses give `application` as an object with the application's `id` and `recei
 
 A session can have an assignee: the team member who's responsible for running it. It has at most one, and doesn't need
 one, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be assigned
-(see [The team](team.md)), and any team member can assign anyone, or remove the assignee. Team members' ids, and which
+(see [The team](team.md)), and staff and admins can assign anyone, or remove the assignee. Team members' ids, and which
 one is asking (`you`), are in the team's list (see [`GET /api/admin/team-members`](team.md#get-apiadminteam-members)).
+
+Residents only change the sessions they're assigned to, and their sets (see [Roles, in The team](team.md#roles)), and
+can't change any session's assignee: a change that sends the assignee the session already has isn't a change of
+assignee, so a resident can send a session back whole. They can't add a session either, nor delete one or a set.
+Otherwise, they change their sessions as staff and admins do, e.g. moving a set from one of their sessions to another,
+but not to or from someone else's. Their requests about another session, one without an assignee included, fail with
+403 (see [Team endpoints, in Conventions](README.md#conventions)), and so does one that changes the assignee
+(`"Only staff and admins can change a session's assignee"`). The assignee is checked along with the change, so that a
+request about a session that's assigned to someone else in the meantime is refused.
 
 Requests send `assignee` as the team member's id, or null, or a blank string, when there's none. One that isn't a string
 or null fails with 400 (`"The assignee must be a team member's id, or null"`), and so does a string that isn't the id of
@@ -525,10 +534,12 @@ announced, its notes, or its sets, which stay as they are, even when they add up
 `start` and `durationMinutes` are checked together, and so are its `type`, `takeover`, `application` and `name`, and
 it's checked against the other sessions, as the session would then be. Responds like `POST /api/admin/sessions`, with
 the session as it is then, and fails like it, but without the errors about its sets or its flyer, with 400 when there's
-no field, or when it would remove an announced session's start (see [Announced](#announced)), and with 404 when there's
-no such session. Changing its `start` or its `durationMinutes` forgets the approvals of the conflicts it no longer has,
-those of the unavailabilities it no longer overlaps (see
-[Approving conflicts, in Calendar](calendar.md#approving-conflicts)).
+no field, or when it would remove an announced session's start (see [Announced](#announced)), with 404 when there's
+no such session, and with 403 for a resident who isn't its assignee, or who changes its assignee (see
+[Assignees](#assignees)), which comes before the other checks of its fields.
+
+Changing its `start` or its `durationMinutes` forgets the approvals of the conflicts it no longer has, those of the
+unavailabilities it no longer overlaps (see [Approving conflicts, in Calendar](calendar.md#approving-conflicts)).
 
 ## `PUT /api/admin/sessions/:id/status`
 
@@ -644,7 +655,9 @@ it's in stays where it is, and no status changes, but it still counts as changed
 
 Fails with 400 if `session` isn't a string, or when there's no such session (`"No such session"`), 404 when there's no
 such set, which is checked before the session, or 409 when the set isn't cancelled and the session is, with that
-session in `session` (see [Rules](#rules)).
+session in `session` (see [Rules](#rules)). A resident has to be the assignee of both sessions (see
+[Assignees](#assignees)): it fails with 403 otherwise, for the set's session once the set is found, and for the other
+once it's found, after its 400.
 
 ## `DELETE /api/admin/sets/:id`
 

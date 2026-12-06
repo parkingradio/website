@@ -99,16 +99,26 @@ does. "créer le set" then leads to the session's page, or to "nouvelle session"
 and only offers "nouvelle session". A collective's application's "Sessions" has "créer une session", which leads to
 "nouvelle session" with the application.
 
+Residents, who only change the sessions they're assigned to, and can't add sessions (see
+[Assignees](../../server/sessions.md#assignees)), can't use "créer une session", which says « Les résidents ne peuvent
+pas créer de session. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)), and the field of
+"créer un set" only offers them their own planned sessions, without "nouvelle session". When they have none, it says
+« Aucune session planifiée ne vous est attribuée. », and when the sessions can't be loaded, it says so, and offers
+nothing.
+
 "lier un set existant", in "Sets", and "lier une session existante", in "Sessions", open a field like "créer un set"'s
-that picks a set the artist plays in, or a takeover of the collective, other than those already from the application:
-they're offered as [Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set
-by its own status, named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le
-set" or "lier la session" makes the application theirs (see
-[Applications, in Sessions](../../server/sessions.md#applications)). One that's already linked to another application is
-taken from it, whose status can change too (see [Status, in Applications](../../server/applications.md#status)), after
-confirming, e.g. « Le set de Aurore et Brume, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié à une autre
-candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ? ». Linking one closes the field, and the page then
-shows the application as the server has it.
+that picks a set the artist plays in, or a takeover of the collective, other than those already from the application,
+and for a resident, only among their own sessions: they're offered as
+[Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set by its own status,
+named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le set" or "lier la
+session" makes the application theirs (see [Applications, in Sessions](../../server/sessions.md#applications)). One
+that's already linked to another application is taken from it, whose status can change too (see
+[Status, in Applications](../../server/applications.md#status)), after confirming, e.g. « Le set de Aurore et Brume,
+HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié à une autre candidature, reçue le 1 septembre 2026. Le lier plutôt
+à celle-ci ? ». Linking one closes the field, and the page then shows the application as the server has it. When there's
+nothing to link, the field says so, « Aucun set de cet artiste à lier. » or « Aucune session de ce collectif à lier. »,
+and for a resident « Aucun set de cet artiste à lier parmi vos sessions. » or « Aucune session de ce collectif à lier
+parmi vos sessions. ».
 
 The fields of "créer un set", "lier un set existant" and "lier une session existante" get the focus as they open, and
 give it back to the button that opened them as they close, with "annuler" or once a set or a session is linked.

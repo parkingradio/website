@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, expectBusy, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -623,6 +623,22 @@ describe('Calendrier', () => {
       // The days of the month after too, which can be chosen.
       expect(addButton('2026-12-05')).toHaveAccessibleName('nouvelle session le samedi 5 décembre 2026')
       expect(within(cell('2026-11-18')).queryByRole('button', { name: /^nouvelle session/ })).not.toBeInTheDocument()
+    })
+
+    it('can\'t be added by residents, whose "+" says so, still reached with Tab, without choosing its day', async () => {
+      mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs('resident'), [NOVEMBER]: CALENDAR })
+      renderAt('/admin/calendrier')
+      await loaded()
+
+      const add = addButton('2026-11-19')
+      expectUnavailable(add, 'Les résidents ne peuvent pas créer de session.')
+      expect([...document.querySelectorAll('.calendar-month [tabindex="0"]')]).toEqual([dayButton('2026-11-19'), add])
+      fireEvent.click(add)
+      expect(newSession()).not.toBeInTheDocument()
+      expect(path()).toBe('/admin/calendrier')
+      act(() => add.focus())
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+      expect(document.activeElement).toBe(dayButton('2026-11-20'))
     })
 
     it('is reached with Tab from the day that is the grid\'s stop, whose arrows move from its "+" as from the day', async () => {
@@ -1547,6 +1563,22 @@ describe('Calendrier', () => {
     const approveButton = (name: RegExp) => within(box()).getByRole('button', { name: named(name) })
     // The conflicts' heading, which folds them.
     const conflictsHeading = () => within(box()).getByRole('button', { name: 'conflits chevauchements à résoudre' })
+
+    it("doesn't let residents approve or un-approve a conflict", async () => {
+      mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs('resident'), [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]) })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+
+      const approve = await waitFor(() => approveButton(/^approuver le conflit jeu\. 26 nov\./))
+      expectUnavailable(approve, 'Les résidents ne peuvent pas approuver un conflit.')
+      fireEvent.click(approve)
+      expect(within(box()).queryByRole('textbox', { name: 'Raison' })).not.toBeInTheDocument()
+      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false }))
+      const unapprove = approveButton(/^désapprouver le conflit/)
+      expectUnavailable(unapprove, 'Les résidents ne peuvent pas désapprouver un conflit.')
+      fireEvent.click(unapprove)
+      expect(requestsTo('DELETE', UNAPPROVE.slice('DELETE '.length))).toEqual([])
+    })
 
     it('marks approved conflicts nowhere but on the chosen day, which says why, and counts them apart', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]) })

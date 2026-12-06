@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Application } from '../../application-fields'
@@ -25,7 +25,9 @@ import {
   setSearchFields,
 } from './describe'
 import { search } from './list'
+import { useCantAddSession, useNotTheirs, useRole } from './logged-in'
 import { SessionsFailure } from './profile-details'
+import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { useFocusBack } from './use-form-opened-by'
 
@@ -37,6 +39,7 @@ import { useFocusBack } from './use-form-opened-by'
 //   the application (see "Adding or linking sets and sessions" in docs/design/client/admin/candidatures.md).
 // - On a session's page, the session to move one of its sets to (see "Moving a set to another session" in
 //   docs/design/client/admin/sessions.md).
+// Each one only offers the sessions the team member can change, e.g. a resident's own, or their sets.
 
 // A session, as the fields offer it: by its title and its day, with its times in short.
 function sessionOption(session: Session): ComboboxOption {
@@ -78,9 +81,17 @@ function fromApplicationPath(session: Session | null, application: Pick<Applicat
   return session ? `${sessionPath(session)}?${new URLSearchParams({ application: application.id })}` : newSessionPath({ application: application.id })
 }
 
-// "nouvelle session", then the planned sessions, those on one of the days the artist would like to play first, by date,
-// marked as such, then the others, in the order of the default view of the list of sessions.
-function sessionOptions(sessions: Session[], dates: string[]): ComboboxOption[] {
+// The sessions of `sessions` the logged-in team member can change, e.g. a resident's own (see "Assignees" in
+// docs/design/server/sessions.md), kept from one render to the next while they're the same.
+function useChangeable(sessions: Session[]): Session[] {
+  const notTheirs = useNotTheirs()
+  return useMemo(() => sessions.filter((session) => !notTheirs(session)), [sessions, notTheirs])
+}
+
+// "nouvelle session", unless the team member can't add sessions (`canAdd`), then the planned sessions, those on one of the
+// days the artist would like to play first, by date, marked as such, then the others, in the order of the default view
+// of the list of sessions.
+function sessionOptions(sessions: Session[], dates: string[], canAdd: boolean): ComboboxOption[] {
   const wished: ComboboxOption[] = []
   const others: ComboboxOption[] = []
   for (const session of plannedSessions(sessions)) {
@@ -88,7 +99,7 @@ function sessionOptions(sessions: Session[], dates: string[]): ComboboxOption[] 
     if (session.start !== null && dates.includes(quebecDayAndTime(new Date(session.start)).day)) wished.push({ ...option, detail: `${option.detail} · date souhaitée` })
     else others.push(option)
   }
-  return [NEW_SESSION, ...wished, ...others]
+  return [...(canAdd ? [NEW_SESSION] : []), ...wished, ...others]
 }
 
 // Why a rejected application can't be given a set or a session from its page (see "Applications" in
@@ -142,9 +153,7 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
     content = (
       <div className="admin-toolbar">
         {kind === 'session' ? (
-          <Link to={newSessionPath({ application: application.id })} className="admin-button">
-            {create}
-          </Link>
+          <NewSessionLink to={newSessionPath({ application: application.id })} label={create} />
         ) : (
           <button ref={createButton} type="button" onClick={() => setOpen('create')}>
             {create}
@@ -179,10 +188,14 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
   // The field gets the focus as it opens.
   useEffect(() => document.getElementById(id)?.focus(), [id])
 
-  const sessions = loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS
   // Kept from one render to the next, so that the field doesn't search them again on every render (see combobox.tsx).
-  const options = useMemo(() => sessionOptions(sessions, application.dates), [sessions, application.dates])
+  const sessions = useChangeable(loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS)
+  const canAdd = !useCantAddSession()
+  const options = useMemo(() => sessionOptions(sessions, application.dates, canAdd), [sessions, application.dates, canAdd])
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
+  let placeholder = 'choisir une session…'
+  if (loaded.kind === 'loading') placeholder = 'chargement des sessions…'
+  else if (loaded.kind === 'loaded' && options.length === 0) placeholder = 'Aucune session planifiée ne vous est attribuée.'
 
   return (
     <div className="admin-form admin-form-wide">
@@ -194,7 +207,7 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
           selected={picked}
           onSelect={setPicked}
           filter={filter}
-          placeholder={loaded.kind === 'loading' ? 'chargement des sessions…' : 'choisir une session…'}
+          placeholder={placeholder}
           unpickedError={UNPICKED_SESSION}
           onUnpicked={setUnpicked}
         />
@@ -271,6 +284,7 @@ const LINK_WORDS = {
     loading: 'chargement des sets…',
     choose: 'choisir un set…',
     none: 'Aucun set de cet artiste à lier.',
+    noneOfYours: 'Aucun set de cet artiste à lier parmi vos sessions.',
     pickFirst: "Choisissez d'abord un set.",
     unpicked: 'Choisissez un set dans la liste.',
     button: 'lier le set',
@@ -285,6 +299,7 @@ const LINK_WORDS = {
     loading: 'chargement des sessions…',
     choose: 'choisir une session…',
     none: 'Aucune session de ce collectif à lier.',
+    noneOfYours: 'Aucune session de ce collectif à lier parmi vos sessions.',
     pickFirst: "Choisissez d'abord une session.",
     unpicked: UNPICKED_SESSION,
     button: 'lier la session',
@@ -321,8 +336,9 @@ function LinkPicker({
   const [error, setError] = useState<ReactNode>(null)
   useEffect(() => document.getElementById(id)?.focus(), [id])
 
-  const sessions = loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS
   // Kept from one render to the next, so that the field doesn't search them again on every render (see combobox.tsx).
+  const sessions = useChangeable(loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS)
+  const resident = useRole() === 'resident'
   const linkable = useMemo(
     () => (kind === 'session' ? linkableSessions(sessions, application) : linkableSets(sessions, owner.id, application)),
     [kind, sessions, owner.id, application],
@@ -350,7 +366,7 @@ function LinkPicker({
 
   let placeholder = words.choose
   if (loaded.kind === 'loading') placeholder = words.loading
-  else if (loaded.kind === 'loaded' && options.length === 0) placeholder = words.none
+  else if (loaded.kind === 'loaded' && options.length === 0) placeholder = resident ? words.noneOfYours : words.none
   return (
     <div className="admin-form admin-form-wide">
       <div className="admin-field">
@@ -397,9 +413,9 @@ function moveOptions(sessions: Session[], session: Session): ComboboxOption[] {
 
 export type MovedSet = { session: Session; previousSession: Session }
 
-// The panel that moves `set`, of `session`, to another session, picked among every other one, loaded each time it opens,
-// whose field gets the focus as it opens. What the server answers once it's moved goes to `onMoved`. When it can't be
-// moved, the panel says why.
+// The panel that moves `set`, of `session`, to another session, picked among every other one the team member can
+// change, e.g. a resident's own, loaded each time it opens, whose field gets the focus as it opens. What the server
+// answers once it's moved goes to `onMoved`. When it can't be moved, the panel says why.
 export function MoveSet({
   set,
   session,
@@ -419,8 +435,8 @@ export function MoveSet({
   const [error, setError] = useState<ReactNode>(null)
   useEffect(() => document.getElementById(id)?.focus(), [id])
 
-  const sessions = loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS
   // Kept from one render to the next, so that the field doesn't search them again on every render (see combobox.tsx).
+  const sessions = useChangeable(loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS)
   const options = useMemo(() => moveOptions(sessions, session), [sessions, session])
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
   const target = sessions.find((other) => other.id === picked) ?? null

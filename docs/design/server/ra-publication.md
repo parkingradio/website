@@ -30,7 +30,9 @@ It's signed by the server, with a key it derives from its secret for this purpos
 another of its tokens, e.g. a team member's logged-in session. It holds the session, the team member who asked for it,
 and when it expires, 1 hour after it was given. The server keeps nothing of it: on each use, it checks its signature,
 that it hasn't expired, and that the team member hasn't been revoked or chosen a new password since it was given, which
-end it as they end the team member's logged-in sessions (see [Sessions, in The team](team.md#sessions)).
+end it as they end the team member's logged-in sessions (see [Sessions, in The team](team.md#sessions)). A resident
+only gets one for a session they're assigned to (see [Assignees, in Sessions](sessions.md#assignees)), and it lasts its
+hour even if the session is assigned to someone else, or their role changes, in the meantime.
 
 Requests send it in their `Authorization` header, as `Bearer <token>`, rather than in their address, which the
 servers in front of this one log, e.g. nginx and Cloudflare. Requests without a valid one fail with 403, and an error
