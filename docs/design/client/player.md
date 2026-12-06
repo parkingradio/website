@@ -4,92 +4,127 @@ All pages share a single audio player, a black bar fixed at the bottom of the sc
 [Radio](../server/radio.md)). Since the app is a single-page application, it keeps playing while visitors move from
 page to page.
 
-## Playing the radio
+## States
 
-The player plays what's on air on the rotation of sets (see
-[The rotation of sets](../server/radio.md#the-rotation-of-sets)), at the same position as every other listener: the sets
-of the rotation can't be played on their own, from their start. During a live, it plays the live instead (see
-[The live](#the-live)). The radio can be paused and played again from the player or from the system's own controls (e.g.
-its media keys, or AirPods taken out and put back in), which show the artist, or the live's title, except while the
-radio is heard from the radio's picture (see [Sound and picture](#sound-and-picture)): playing it again joins the radio
-where it's at by then, rather than where it was paused. When the set it plays ends, it goes on with the one on air by
-then. Pressing play doesn't wait for the server to say what's on air, since Safari only starts sound in answer to a
-click: it plays what the page last heard was on air, unless that has ended by the browser's clock, in which case it asks
-the server first.
+What's on air is what the server says (see [Asking what's on air](#asking-whats-on-air)): a set of the rotation (see
+[The rotation of sets](../server/radio.md#the-rotation-of-sets)), or the live, while the YouTube channel is live, even
+while the rotation is off air (see [The live, in Radio](../server/radio.md#the-live)), or neither: the radio is then off
+air. During a live, the player doesn't play the rotation, which goes on underneath.
+
+The radio is **stopped**, or it **plays**, waiting for its sound included, from the server, the network or YouTube.
+Pausing a set that plays from SoundCloud leaves it **paused** rather than stopped: its stream is kept, so that the
+system's controls can play it again, e.g. once AirPods are put back in. The radio's **picture** is the video on YouTube
+of the set the radio plays, or else of the set on air, or the live's. It's **on** or **off**, and while it's on, it
+**shows**, docked in the home page's box or floating (see [The floating picture](home.md#the-floating-picture)), unless
+a set's video has nothing to show at this point of the set: before the point at which it starts, or once it has ended.
+
+The **sound** isn't part of the state: whatever the state, it's muted or not from the bar (see [The bar](#the-bar)), and
+the home page can start the live muted (see [Stopped or paused](#stopped-or-paused)).
+
+## Invariants
+
+- The radio is where every other listener is: a set at its position by the clock, its video there, plus where the set's
+  track starts in it (see [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)), and the live at its live
+  point. The sets can't be played on their own, from their start. A set's video more than 2 seconds away, e.g. once it
+  has waited for the network, is put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
+- The radio is heard from the picture's video, with its sound, while the picture shows, and from SoundCloud otherwise,
+  never both, and a live only from the picture, since YouTube doesn't let a video's sound be played without its picture.
+  Whichever takes over starts where the radio is, once the other has stopped, so there can be a short silence.
+- The picture is only on while the radio plays, and while the page is hidden, e.g. for another tab or app, or once the
+  phone locks, only during a live, which goes on then: YouTube doesn't let a set's video play where it can't be seen.
+- YouTube's player is made, unseen, once the home page shows, or on any page during a live, with the video ready to
+  start at once on a click, which iPhones require: the live's, or a set's from the point at which it starts until the
+  set ends by the clock, unless YouTube can't play it. Until it's ready, e.g. while YouTube's player loads, or if
+  YouTube can't be loaded, the cover isn't a button, and during a live, play can't be pressed.
+
+## Transitions
+
+```
+     +-------------------------- the cover -------------------------+
+     |                                                              v
++---------+    play    +--------------------+  the cover  +-------------------+
+| stopped | ---------> | a set, picture off | ----------> | a set, picture on |
++---------+            +--------------------+ <---------- +-------------------+
+   |   ^           a live starts |            page hidden,    |           ^
+   |   | YouTube stops           v            YouTube refuses |           |
+   |   |                    +----------+                      |           |
+   |   +------------------- | the live | <-- a live starts ---+           |
+   +----------------------> |          | ------- the live ends -----------+
+     play, cover,           +----------+
+     home page loads
+```
+
+Not drawn: pausing, which stops the radio, or pauses a set heard from SoundCloud; failures, which stop it; and what's on
+air, which takes over right away, since it's a radio. An event that a state's list doesn't name changes nothing in it.
+When the server says another set is on air, or the same set from another start, e.g. once the set the radio plays ends,
+a radio that plays a set cuts to it, where it's at: from its video while the picture is on, unless it has nothing to
+show, and from SoundCloud otherwise. When it's the same set, only what the player shows of it is updated, e.g. a
+performer's new name. When the server says the radio is off air, it is, and the radio stops.
+
+### Stopped or paused
+
+- Play, from the bar or the system's controls: the radio plays the set on air from SoundCloud, where the radio is by
+  then, rather than where it was paused, or during a live, the live, as the cover does. Pressing play doesn't wait for
+  the server to say what's on air, since Safari only starts sound in answer to a click: it plays what the page last
+  heard was on air, unless that has ended by the browser's clock, in which case it asks the server first.
+- The cover (see [The radio's picture](home.md#the-radios-picture)): the picture turns on, and the radio plays from it.
+- A live starts: the radio stays stopped, dropping a paused set's stream, so that the system's controls can't play it.
+- The home page is loaded during a live: it starts that live with the radio muted, once it can start docked in its box,
+  unless the visitor asked for less motion, or has played the radio or navigated before then. Only the live on air as
+  the page loads starts so. When the browser doesn't let it play even muted, the radio stays stopped, with the live's
+  cover in the box. That mute isn't saved as the visitor's volume: stopping the radio brings their volume back, unless
+  they've turned the sound on from the bar since. While the radio is still muted that way, it stops when the live ends.
+
+### A set, with the picture off
+
+- Pause, from the bar or the system's controls, or by the browser: the radio is paused.
+- The cover: the picture turns on, and the radio plays from it.
+- A live starts, even while the page is hidden: SoundCloud stops, and the page starts the live without a click:
+  YouTube's player shows first, docked or floating, and only then is the live played, with its sound.
+- Its stream keeps failing, or the browser refuses to play it (see [Streams](#streams)): the radio stops.
+
+### A set, with the picture on
+
+- While the video shows, pause, from the bar, the system's controls, the floating picture's « × », or YouTube's player,
+  by a click, or by playing another video in it, e.g. one it suggests once the video ends: the radio stops.
+- Its video has nothing to show at this point of the set: the radio is heard from SoundCloud, with the cover in the box,
+  until the video can show again, e.g. at its start, or with the next set's video, which the radio goes back to by
+  itself. Meanwhile, pausing pauses the radio (to confirm), and a stream that keeps failing stops it.
+- A live starts: the picture cuts to the live, with its sound, as it does to another set.
+- The page is hidden: the picture turns off, and the radio goes on from SoundCloud. Coming back shows the cover.
+- YouTube doesn't play the video: it was deleted or made private, the browser doesn't let it play, or only without its
+  sound while the radio isn't muted, or it hasn't played within 10 seconds of being asked to. The picture turns off, and
+  the radio goes on from SoundCloud.
+
+### The live
+
+- Pause, from anywhere, as for a set's video, the browser included, e.g. while the page is hidden: the radio stops.
+- YouTube's player stops on its own, e.g. once the live has ended: the radio stops, and the player asks what's on air.
+- YouTube doesn't play it, e.g. because the browser only lets it play with its sound after a click: the radio stops, and
+  pressing play, or the cover, starts it.
+- Another live becomes the live, e.g. one that started later: the picture cuts to it, as it does to another set.
+- The live ends: the radio goes on with the set on air, as when another set goes on air: from its video, with its sound,
+  or from SoundCloud while the video has nothing to show, or the page is hidden. It stops instead when the rotation is
+  off air, while the radio is still muted from the home page's start (see [Stopped or paused](#stopped-or-paused)), or
+  when the set on air has already ended by the browser's clock (to confirm).
+
+## Asking what's on air
+
+The player asks what's on air when the page loads, then every 30 seconds, and shortly after the set on air ends, though
+never sooner than 10 seconds after its last answer, so that a browser whose clock is ahead doesn't ask again and again.
+A set that ends while it plays only makes it ask, within the same limit. While the tab is hidden and the radio doesn't
+play, it doesn't ask: it asks once the tab is shown again, or the radio is played, if it was due to ask meanwhile.
+When the server can't be asked, the player goes on with what it last heard until that set ends by the browser's clock,
+and the radio is off air only from then on, while a live it last heard of goes on.
+
+## Streams
 
 The sets are streamed from SoundCloud, in HLS. Browsers that can't play HLS themselves (e.g. Firefox) play it through a
 library, which only they load. The player gets the stream of the set on air ahead of time, so that pressing play can
 start it right away. When a stream stops working, e.g. because its address expired, the player asks for it again and
-picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the player stops.
+picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the radio stops.
 
-When the radio is off air, i.e. there's no live and the rotation is off air (see below for when it is), unless a set is
-still playing, the bar only says "● hors ondes", with a grey dot, and its play button greyed out, as it can't be
-pressed.
-
-### Sound and picture
-
-The radio is heard from SoundCloud, or, while the radio's picture is on and its player shows (see
-[The radio's picture](home.md#the-radios-picture)), from the picture's own video, never both at once, and a live only
-from the picture (see [The live](#the-live)). Whichever takes over starts where the radio is by the clock, once the
-other has stopped, so there can be a short silence. The bar plays, pauses and shows the radio whichever it's heard from,
-and shows it waiting for the network when the video does; the volume is the video's too. The picture goes on from page
-to page (see [The floating picture](home.md#the-floating-picture)). Pausing or stopping the radio from anywhere turns
-the picture off, the floating picture's « × » included.
-
-While the video is heard, the browser can give the system's controls to YouTube's player, which then shows the video's
-own title: pausing the video from them pauses the radio, as pausing it from YouTube's player does. Once the picture is
-off, they show the radio again.
-
-### The live
-
-While the server says that the YouTube channel is live (see [The live, in Radio](../server/radio.md#the-live)), the live
-is on the radio, rather than the rotation, which the player then doesn't play. YouTube doesn't let a video's sound be
-played without its picture, so a live is only ever heard from the radio's picture, at its live point, never from
-SoundCloud: playing the live turns the picture on, and the live shows in the home page's box, or floats (see
-[The floating picture](home.md#the-floating-picture)). YouTube's player is made on any page as soon as there's a live,
-unseen, with the live ready to start, so that pressing play starts it at once, which iPhones require: until it's ready,
-e.g. while YouTube's player loads, or if YouTube can't be loaded, play can't be pressed.
-
-- When a live starts while the radio plays from SoundCloud, or is about to, e.g. just after play was pressed, SoundCloud
-  stops, and the page tries to start the live without a click: YouTube's player shows first, docked in the home page's
-  box while more than half of it is on screen, or else floating, and only then is the live played, with its sound. When
-  YouTube doesn't play it, e.g. because the browser only lets it play with its sound after a click, the radio stops, and
-  pressing play, or the cover (see [The radio's picture](home.md#the-radios-picture)), starts it.
-- When the home page is loaded during a live, that live starts on its own, muted, once it can start docked in the page's
-  box (see [The floating picture](home.md#the-floating-picture)), unless the visitor asked for less motion, or has played
-  the radio or navigated before then. Only the live on air as the page loads starts so. Muted, it plays as the live
-  otherwise does, except that the radio stops once it ends, unless its sound was turned on from the bar (see
-  [The bar](#the-bar)). When the browser doesn't let it play even muted, the radio stays stopped, with the live's cover
-  in the box.
-- When a live starts while the radio is heard from the picture, the picture cuts to the live, with its sound, as it does
-  to another set, and so it does when another live becomes the live, e.g. one that started later.
-- When a live starts while the radio is paused or stopped, it stays so, and the paused set's stream is dropped, so that
-  the system's controls can't play the rotation again.
-- Pausing the live, from anywhere, stops it: playing it again joins it at its live point. YouTube's player stopping on
-  its own, e.g. once the live has ended, stops the radio too, and the player asks the server what's on air, as it does
-  once a set ends.
-- While the page is hidden, e.g. for another tab or app, or once the phone locks, the page goes on playing the live,
-  rather than turning the picture off as it does for a set's video, and a live that starts then is started all the same,
-  as above. When the browser pauses it, or doesn't play it, the radio stops, as with any other pause.
-- When the live ends while it plays, the radio goes on with the set on air, as when another set goes on air: from its
-  video, with its sound, or from SoundCloud while the video has nothing to show, unless it started muted and still is
-  (see above). It stops when the rotation is off air.
-
-### Asking what's on air
-
-The player asks what's on air when the page loads, then every 30 seconds, and shortly after the set on air ends, though
-never sooner than 10 seconds after its last answer, so that a browser whose clock is ahead doesn't ask again and again.
-A set that ends while it plays only makes it ask, within the same limit. While the tab is hidden and the radio isn't
-playing, it doesn't ask: it asks once the tab is shown again, or the radio is played, if it was due to ask meanwhile.
-
-It's a radio, so what's on air takes over right away. When the server says another set is on air, or the same set from
-another start, the radio, if it plays or is about to, cuts to it, where it's at, rather than finishing what it plays.
-When it's the same set, what the player shows of it is updated, e.g. a performer's new name, without stopping the sound.
-When the server says the radio is off air, it is, and the player stops. When the server can't be asked, it goes on with
-what it last heard until that set ends by the browser's clock, and the radio is off air only from then on, while a live
-it last heard of goes on.
-
-### The set on air
+## The set on air
 
 The artist is the names of the set's performers, in order, separated by " / ", or its session's title when it has no
 performers anymore. The event is its session's title, for a takeover only. The date is its session's day, in Québec
@@ -106,19 +141,24 @@ session (e.g. "19 avril 2026"), and the volume. During a live, it's "● live", 
 the artist, without an event, and when the live started, in Québec time, in place of the date (e.g. "depuis 21 h 04").
 Its text is in the site's monospace font, except for the artist, or the live's title, in bold Helvetica. There's no
 cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own for each set and each live,
-which scrolls to the left while the radio plays, and stands still, in grey, while it doesn't. It doesn't scroll for
-visitors who asked for less motion.
+which scrolls to the left while the radio plays and isn't waiting for its sound (see [States](#states)), and stands
+still, in grey, otherwise. It doesn't scroll for visitors who asked for less motion.
+
+When the radio is off air, unless a set still plays, the bar only says "● hors ondes", with a grey dot, and its play
+button greyed out, as it can't be pressed.
 
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
-remembers the volume for the next visit. A live that starts muted as the home page loads shows muted, without changing
-the volume the browser remembers: turning the sound on from the bar keeps the volume it's set to, and pausing or stopping
-the radio goes back to the one the browser remembers.
+remembers the volume for the next visit. It's the picture's volume too.
 
 On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
 "● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
 and of the volume, only the speaker button: the device's own buttons set the volume (and iOS ignores the volume a page
 sets), but not whether the radio is muted.
+
+The system's controls, e.g. media keys or AirPods, play and pause the radio as the bar does, and show the artist, or the
+live's title. While the radio is heard from the picture, the browser can give them to YouTube's player, which then shows
+the video's own title, and pausing from them stops the radio. Once the picture is off, they show the radio again.
 
 ## Endpoints
 
