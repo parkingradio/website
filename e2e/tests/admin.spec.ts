@@ -145,8 +145,6 @@ test('an artist is added, shown, has their photo removed, and is deleted', async
   await expect(page.getByRole('link', { name, exact: true })).toBeHidden()
 })
 
-// With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them, with a city that's never saved,
-// fails without reaching the server.
 test("Tab in « Pays » picks the country found, while a click elsewhere keeps what's typed, which the form says, and doesn't send", async ({
   page,
 }) => {
@@ -177,6 +175,8 @@ test("Tab in « Pays » picks the country found, while a click elsewhere keeps w
   await expect(page.getByText('Choisissez un pays dans la liste.')).toBeHidden()
 })
 
+// With Kwame Asante, a seeded artist (see seed-data.ts), who isn't changed: saving them, with a city that's never saved,
+// fails without reaching the server.
 test("a button that can't be used for a moment, e.g. an artist's « enregistrer » while it's saved, keeps the focus, and sends nothing more", async ({
   page,
 }) => {

@@ -99,8 +99,8 @@ function linksError(error: string, typed: Partial<Record<LinkSiteId, string>>): 
 // Who applies and the application to send, as the server would save them, or what's missing or wrong, by field, and by
 // field of each of a collective's artists: what the server would say, and what the form asks for on top of that, e.g. a
 // "Pays" left with what's typed but not picked, of the applicant (null) or of an artist of the collective (their key),
-// whose error `unpickedCountries` has. The server checks it all again. A collective's artists are checked even before the form is sent,
-// for their tabs to say whether their profiles are complete.
+// whose error `unpickedCountries` has. The server checks it all again. A collective's artists are checked even before
+// the form is sent, for their tabs to say whether their profiles are complete.
 function checked(form: Form, unpickedCountries: ReadonlyMap<number | null, string>) {
   const { artist, application } = sent(form)
   const applicant = checkApplicant(artist)

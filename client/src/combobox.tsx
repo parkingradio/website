@@ -48,8 +48,9 @@ type ComboboxProps = {
 // finding it. Enter, a click, or Tab picks the option highlighted, except that Tab picks nothing while nothing is typed
 // and the arrow keys haven't moved the highlight since the last keystroke. Leaving the field otherwise picks the option
 // whose label is exactly what's typed, if it can be picked. Failing that, what's typed stays, the field is invalid, and
-// says `unpickedError` through `onUnpicked`, until an option is picked, or Escape drops what's typed. Leaving it with nothing typed keeps the
-// option picked. Once Enter has picked an option, its label is in the field, and typing adds to it.
+// says `unpickedError` through `onUnpicked`, until an option is picked, or Escape drops what's typed. Leaving it with
+// nothing typed keeps the option picked. Once Enter has picked an option, its label is in the field, and typing adds to
+// it.
 //
 // With `text`, what's typed is the answer, and the options are only suggestions for it, e.g. from a web service, shown
 // while typing once there are some. Enter or Tab picks the one highlighted, if there's one. Leaving the field without

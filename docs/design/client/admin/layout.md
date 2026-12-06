@@ -208,9 +208,9 @@ once the list is only opened, so that going through a form with the keyboard doe
 Leaving the field any other way, e.g. by clicking elsewhere, picks the option whose name is exactly what's typed,
 whatever its case and accents. Otherwise what's typed stays, and is an error (see [Forms](#forms)), until an option is
 picked, or Escape drops it and shows the option picked again. Leaving the field with nothing typed keeps the option
-picked. A button that acts on what a search field picked, e.g. one that creates a set from the application picked,
-can't be used while that field has what's typed but not picked, and its tooltip says so (see
-[Controls that can't be used](#controls-that-cant-be-used)).
+picked. A button that would act without what's typed in a search field, e.g. one that creates a set from the
+application picked, or the rotation's « enregistrer », can't be used while that field has what's typed but not picked,
+and its tooltip says so (see [Controls that can't be used](#controls-that-cant-be-used)).
 
 ## Forms
 
@@ -223,10 +223,9 @@ form is sent, even once it's been left, or emptied, so that filling a form in do
 in it as soon as anything is typed in it: what's typed but can't be read, e.g. a date or a time that's only partly
 typed, is wrong rather than missing, even where the field can be left empty, e.g. « La durée est invalide. », and so is
 what's typed in a search field but not picked from its list, e.g. « Choisissez un pays dans la liste. » (see
-[Search fields](#search-fields)). The errors
-that show update as their fields change. Sending a form with errors shows every one of them, and brings the focus to the
-first field to fix. The server's check is the one that counts: if it refuses what the form accepted, the form shows the
-server's message.
+[Search fields](#search-fields)). The errors that show update as their fields change. Sending a form with errors shows
+every one of them, and brings the focus to the first field to fix. The server's check is the one that counts: if it
+refuses what the form accepted, the form shows the server's message.
 
 Saving a form that changes an item, rather than adding one, sends only the fields that were changed in it, and when none
 was, sends nothing and only closes the form: the server records who changed an item, and when, even when nothing changes
