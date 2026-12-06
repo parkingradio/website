@@ -202,15 +202,16 @@ While a list can't be changed for a moment, e.g. while it's sent, or while a mov
 
 A search field, e.g. an artist's « Pays » or a session's « Responsable », picks one of the options listed under it:
 what's typed only finds one. The highlighted option is the first one found, or the one picked while nothing is typed,
-and the arrow keys and the mouse move it. Enter, Tab, or a click on an option picks it. Tab then moves on, without
-picking anything while nothing is typed and the arrow keys haven't moved the highlight since the last keystroke, e.g.
-once the list is only opened, so that going through a form with the keyboard doesn't pick an option by accident.
-Leaving the field any other way, e.g. by clicking elsewhere, picks the option whose name is exactly what's typed,
-whatever its case and accents. Otherwise what's typed stays, and is an error (see [Forms](#forms)), until an option is
-picked, or Escape drops it and shows the option picked again. Leaving the field with nothing typed keeps the option
-picked. A button that would act without what's typed in a search field, e.g. one that creates a set from the
-application picked, or the rotation's « enregistrer », can't be used while that field has what's typed but not picked,
-and its tooltip says so (see [Controls that can't be used](#controls-that-cant-be-used)).
+and the arrow keys and the mouse move it. Enter, Tab, or a click on an option picks it. Enter and a click then select
+its name in the field, so that typing looks for another one, while Tab moves on, without picking anything while nothing
+is typed and the arrow keys haven't moved the highlight since the last keystroke, e.g. once the list is only opened, so
+that going through a form with the keyboard doesn't pick an option by accident. Leaving the field any other way, e.g. by
+clicking elsewhere, picks the option whose name is exactly what's typed, whatever its case and accents. Otherwise what's
+typed stays, and is an error (see [Forms](#forms)), until an option is picked, or Escape drops it and shows the option
+picked again. Leaving the field with nothing typed keeps the option picked. A button that would act without what's typed
+in a search field, e.g. one that creates a set from the application picked, or the rotation's « enregistrer », can't be
+used while that field has what's typed but not picked, and its tooltip says so (see
+[Controls that can't be used](#controls-that-cant-be-used)).
 
 ## Forms
 

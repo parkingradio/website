@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { matching } from './combobox-matching'
 import { normalize } from './normalize'
@@ -49,8 +49,8 @@ type ComboboxProps = {
 // and the arrow keys haven't moved the highlight since the last keystroke. Leaving the field otherwise picks the option
 // whose label is exactly what's typed, if it can be picked. Failing that, what's typed stays, the field is invalid, and
 // says `unpickedError` through `onUnpicked`, until an option is picked, or Escape drops what's typed. Leaving it with
-// nothing typed keeps the option picked. Once Enter has picked an option, its label is in the field, and typing adds to
-// it.
+// nothing typed keeps the option picked. Once an option is picked while the field keeps the focus, i.e. with Enter or a
+// click, its label is selected, so that typing looks for another one.
 //
 // With `text`, what's typed is the answer, and the options are only suggestions for it, e.g. from a web service, shown
 // while typing once there are some. Enter or Tab picks the one highlighted, if there's one. Leaving the field without
@@ -92,6 +92,15 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   const selectedLabel = options.find((option) => option.key === mode.selected)?.label ?? ''
   // The option highlighted, if there's one there: there isn't when nothing is found, or once the options change under it.
   const current = found[active] ? active : -1
+
+  // With `selected`: whether the label of the option just picked is to be selected once it's shown.
+  const selectPicked = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (!selectPicked.current) return
+    selectPicked.current = false
+    if (document.activeElement === inputRef.current) inputRef.current?.select()
+  })
 
   // After every render rather than when the option changes, since typing can leave it at the same place while the options
   // under it change.
@@ -155,7 +164,10 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   const pick = (option: ComboboxOption | undefined) => {
     if (!option || option.unavailable) return
     if (mode.text) mode.text.onChange(option.label)
-    else mode.onSelect(option.key)
+    else {
+      mode.onSelect(option.key)
+      selectPicked.current = true
+    }
     close()
   }
 
@@ -194,6 +206,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   return (
     <div className="combobox">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         role="combobox"

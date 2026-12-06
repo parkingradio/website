@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Combobox } from './combobox'
@@ -315,13 +315,17 @@ describe('Combobox', () => {
     })
   })
 
-  it('adds what is typed to the label of the option Enter picked', () => {
+  it('selects the label of the option Enter or a click picked, so that typing looks for another one', () => {
     render(<Strict />)
+    act(() => input().focus())
     fireEvent.change(input(), { target: { value: 'au' } })
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(input()).toHaveValue('Aurore')
-    fireEvent.change(input(), { target: { value: 'Aurorex' } })
-    expect(input()).toHaveValue('Aurorex')
-    expect(screen.getByRole('listbox')).toHaveTextContent(/^aucun résultat$/)
+    expect([(input() as HTMLInputElement).selectionStart, (input() as HTMLInputElement).selectionEnd]).toEqual([0, 6])
+
+    fireEvent.change(input(), { target: { value: 'cy' } })
+    fireEvent.mouseDown(option('Cyan'))
+    expect(input()).toHaveValue('Cyan')
+    expect([(input() as HTMLInputElement).selectionStart, (input() as HTMLInputElement).selectionEnd]).toEqual([0, 4])
   })
 })
