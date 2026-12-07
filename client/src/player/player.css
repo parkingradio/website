@@ -237,8 +237,8 @@
 }
 
 /* Phones: the label and the artist, or the live's title, with the date, or since when, under them. The event, the
-   waveform and the volume are left out, so that the artist has room (the device's own buttons set the volume, and iOS
-   ignores the one a page sets). */
+   waveform and the volume's slider are left out, so that the artist has room (the device's own buttons set the volume,
+   and iOS ignores the one a page sets), but not the speaker, which mutes, and is as easy to tap as the play button. */
 @media (max-width: 760px) {
   .player {
     gap: 0.75rem;
@@ -259,8 +259,15 @@
 
   .player-event,
   .player-wave,
-  .volume {
+  .volume-slider {
     display: none;
+  }
+
+  /* Its icon lines up with the bar's padding, as the play button's edge does, with its tap area beyond it. */
+  .volume-button {
+    width: 40px;
+    height: 40px;
+    margin-right: -11px;
   }
 
   .player-meta {

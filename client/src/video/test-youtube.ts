@@ -74,6 +74,14 @@ export class FakePlayer implements YouTubePlayer {
     this.volume = volume
   }
 
+  mute() {
+    this.muted = true
+  }
+
+  unMute() {
+    this.muted = false
+  }
+
   isMuted = () => this.muted
   getCurrentTime = () => this.time
   getPlayerState = () => this.state
