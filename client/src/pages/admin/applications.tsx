@@ -42,8 +42,8 @@ import { ApplicationSessions, ApplicationSets } from './sessions'
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
-import { Button } from './button'
-import { useNotForResidents } from './logged-in'
+import { Button, ButtonLink } from './button'
+import { useCantChangeApplication, useNotForResidents } from './logged-in'
 
 // The applications section: every application, each one's page, where its status is changed and it's changed or
 // deleted, and creating one by hand, e.g. to bring in one that came through the original Google Form.
@@ -241,6 +241,11 @@ function OwnerName({ application, owner }: { application: Application; owner: En
   )
 }
 
+// A link to "nouvelle candidature", `to`, greyed out for residents, who can't create applications.
+function NewApplicationLink({ to }: { to: string }) {
+  return <ButtonLink to={to} label="nouvelle candidature" unavailable={useNotForResidents('créer de candidature')} />
+}
+
 // The applications of an artist or a collective, on their page, with a link to `newPath`, which creates another one.
 export function OwnApplications({ applications, newPath }: { applications: Loaded<{ applications: Application[] }>; newPath: string }) {
   const headingId = useId()
@@ -248,9 +253,7 @@ export function OwnApplications({ applications, newPath }: { applications: Loade
     <>
       <h2 id={headingId}>Candidatures</h2>
       <div className="admin-toolbar">
-        <Link to={newPath} className="admin-button">
-          nouvelle candidature
-        </Link>
+        <NewApplicationLink to={newPath} />
       </div>
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
       {applications.kind === 'loaded' &&
@@ -270,9 +273,7 @@ export function ApplicationsPage() {
     <>
       <h1>Candidatures</h1>
       <div className="admin-toolbar">
-        <Link to="/admin/candidatures/nouvelle" className="admin-button">
-          nouvelle candidature
-        </Link>
+        <NewApplicationLink to="/admin/candidatures/nouvelle" />
         <SearchField query={query} onChange={setQuery} />
       </div>
       <ApplicationsList />
@@ -514,6 +515,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const cantChange = useCantChangeApplication()
   const cantDelete = useNotForResidents('supprimer une candidature')
   const address = useApplicationsAddress()
   const params = { path: { id: application.id } }
@@ -604,15 +606,15 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       ) : (
         <>
           <div className="admin-toolbar">
-            <button
-              type="button"
+            <Button
+              unavailable={cantChange}
               onClick={() => {
                 setOpened(application)
                 setOpen('application')
               }}
             >
               modifier
-            </button>
+            </Button>
           </div>
           <dl className="admin-record">
             <ApplicationWishes application={application} />

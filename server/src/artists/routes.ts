@@ -155,7 +155,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.post(
     '/api/admin/artists',
     {
-      config: { access: 'team', tool: { title: 'Ajouter un artiste' } },
+      config: { access: 'staff', tool: { title: 'Ajouter un artiste' } },
       schema: {
         operationId: 'create_artist',
         summary: 'Adds an artist, with or without a photo',
@@ -210,7 +210,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.patch(
     '/api/admin/artists/:id',
     {
-      config: { access: 'team', tool: { title: 'Modifier un artiste' } },
+      config: { access: 'staff', tool: { title: 'Modifier un artiste' } },
       schema: {
         operationId: 'update_artist',
         summary: "Changes an artist's profile, only the fields it's given, but not their photo",
@@ -229,7 +229,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
   api.put(
     '/api/admin/artists/:id/photo',
     {
-      config: { access: 'team', tool: null },
+      config: { access: 'staff', tool: null },
       schema: {
         summary: "Gives an artist a photo, or replaces their photo, which is deleted, and changes nothing else",
         tags: ['Artists'],

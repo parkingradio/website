@@ -141,6 +141,38 @@ json GET "${AUTHORIZATION}?response_type=code&client_id=${CLAUDE}&redirect_uri=$
 expect_status 400
 expect_body_contains 'error=invalid_scope'
 
+echo "  residents don't add artists, nor give them photos, which nothing then keeps, nor change applications, but decide on them and note them"
+readonly PHOTOS="$(mktemp -d)"
+trap 'rm -rf "$PHOTOS"' EXIT
+make_image jpeg 64 48 > "${PHOTOS}/photo.jpg"
+make_image png 48 64 > "${PHOTOS}/other.png"
+cookie="$ADMIN_COOKIE"
+request --header "Cookie: ${cookie}" --form-string 'artist={"name":"ROLES ARTIST"}' --form "photo=@${PHOTOS}/photo.jpg" "${BASE_URL}/api/admin/artists"
+expect_status 200
+artist="$(body_id)"
+photo_key="$(sql "select photo_key from artists where id = '${artist}'")"
+json POST "${BASE_URL}/api/admin/applications" "{\"artistId\":\"${artist}\",\"dates\":[\"2027-01-15\"],\"timeSlots\":[],\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"details\":\"\"}"
+expect_status 200
+application="$(first_id)"
+photos="$(photos_on_disk)"
+cookie="$resident_cookie"
+request --header "Cookie: ${cookie}" --form-string 'artist={"name":"ROLES RESIDENT"}' --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/artists"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select count(*) from artists where name = 'ROLES RESIDENT'")" = 0 ] || fail "expected no artist to be added"
+request --header "Cookie: ${cookie}" --request PUT --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/artists/${artist}/photo"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select photo_key from artists where id = '${artist}'")" = "$photo_key" ] || fail "expected the artist's photo to stay"
+[ "$(photos_on_disk)" = "$photos" ] || fail "expected no photo to be stored"
+json PATCH "${BASE_URL}/api/admin/applications/${application}" '{"details":"Changé"}'
+expect_refused 'Only staff and admins can do this'
+json PUT "${BASE_URL}/api/admin/applications/${application}/decision" '{"decision":"accepted"}'
+expect_status 200
+expect_body_contains '"decision":"accepted"'
+json PUT "${BASE_URL}/api/admin/applications/${application}/notes" '{"notes":"Vu."}'
+expect_status 200
+expect_body_contains '"notes":"Vu."'
+[ "$(sql "select details from applications where id = '${application}'")" = "" ] || fail "expected the application to stay as it was"
+
 echo "  a role given back takes effect right away too"
 cookie="$ADMIN_COOKIE"
 change_role "$resident_id" admin

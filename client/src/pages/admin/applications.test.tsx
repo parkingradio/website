@@ -165,6 +165,17 @@ describe('The list of applications', () => {
     expect(screen.getByRole('link', { name: 'nouvelle candidature' })).toHaveAttribute('href', '/admin/candidatures/nouvelle')
   })
 
+  it("doesn't let residents create an application", async () => {
+    mockFetch({ ...LOGGED_IN, ...ARTISTS, '/api/admin/me': loggedInAs('resident'), '/api/admin/applications': { ok: true, applications: APPLICATIONS } })
+    renderAt('/admin/candidatures?status=all')
+
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    const create = screen.getByRole('button', { name: 'nouvelle candidature' })
+    expectUnavailable(create, 'Les résidents ne peuvent pas créer de candidature.')
+    fireEvent.click(create)
+    expect(screen.getByTestId('path').textContent).toBe('/admin/candidatures?status=all')
+  })
+
   it('lists only the applications with a status, once it is picked', async () => {
     mockFetch({ ...LOGGED_IN, ...ARTISTS, '/api/admin/applications': { ok: true, applications: APPLICATIONS } })
     renderAt('/admin/candidatures?status=all')
@@ -1508,6 +1519,18 @@ describe('An application’s page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'supprimer la candidature' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/candidatures$/))
+  })
+
+  it("doesn't let residents change the application, but lets them decide on it and note it", async () => {
+    mockFetch({ ...PAGE, ...ARTISTS, '/api/admin/me': loggedInAs('resident') })
+    renderAt('/admin/candidatures/application-1')
+
+    const change = await screen.findByRole('button', { name: 'modifier' })
+    expectUnavailable(change, "Les résidents ne peuvent modifier que le statut et les notes d'une candidature.")
+    fireEvent.click(change)
+    expect(screen.queryByRole('button', { name: 'enregistrer' })).not.toBeInTheDocument()
+    expectUsable(screen.getByRole('button', { name: 'retenue' }))
+    expectUsable(screen.getByRole('button', { name: 'ajouter une note' }))
   })
 
   it("doesn't let residents delete the application, but still says what deleting it does", async () => {

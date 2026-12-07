@@ -3,7 +3,7 @@ import { test, expect, adminMenu, logIn, own, resident } from './fixtures.ts'
 // What a role sees of the admin pages, as the server gives it to the client: the role the team member logs in with. The
 // unit tests check what each role sees. They don't change the resident, whom every test and project shares.
 
-test("a resident sees the sections that are for them, doesn't find the others, and can't delete an artist", async ({ page }) => {
+test("a resident sees the sections that are for them, doesn't find the others, and doesn't add or change artists or applications", async ({ page }) => {
   await logIn(page, resident)
   await expect(adminMenu(page).getByRole('link')).toHaveText([/^calendrier/, 'candidatures', 'sessions', 'artistes', 'intégrations'])
 
@@ -11,12 +11,22 @@ test("a resident sees the sections that are for them, doesn't find the others, a
   await expect(page.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeVisible()
   await expect(adminMenu(page)).toBeVisible()
 
-  // A seeded artist, whom they can't delete, which the button says.
+  // They don't add artists, which the button says, nor find the page that adds them.
   await adminMenu(page).getByRole('link', { name: 'artistes' }).click()
-  await page.getByRole('link', { name: 'DJ Poutine', exact: true }).click()
-  const remove = page.getByRole('button', { name: "supprimer l'artiste" })
-  await expect(remove).toHaveAttribute('aria-disabled', 'true')
-  await expect(remove).toHaveAccessibleDescription('Les résidents ne peuvent pas supprimer un artiste.')
+  const add = page.getByRole('button', { name: 'ajouter un artiste' })
+  await expect(add).toHaveAttribute('aria-disabled', 'true')
+  await expect(add).toHaveAccessibleDescription("Les résidents ne peuvent pas ajouter d'artiste.")
+  await page.goto('/admin/artistes/nouveau')
+  await expect(page.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeVisible()
+
+  // A seeded new application, which they don't change, but decide on.
+  await adminMenu(page).getByRole('link', { name: 'candidatures' }).click()
+  await page.getByRole('table').getByRole('row').nth(1).getByRole('link').first().click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Candidature de / })).toBeVisible()
+  const edit = page.getByRole('button', { name: 'modifier', exact: true })
+  await expect(edit).toHaveAttribute('aria-disabled', 'true')
+  await expect(edit).toHaveAccessibleDescription("Les résidents ne peuvent modifier que le statut et les notes d'une candidature.")
+  await expect(page.getByRole('group', { name: 'Statut' }).getByRole('button', { name: 'retenue' })).not.toHaveAttribute('aria-disabled')
 })
 
 test("a resident changes the sessions assigned to them, but not the others, nor any session's assignee", async ({ page }, testInfo) => {

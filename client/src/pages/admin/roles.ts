@@ -23,6 +23,10 @@ export const isAtLeast = (role: Role, needed: Role) => ROLES.indexOf(role) >= RO
 export const notForResidents = (role: Role, act: string): string | null =>
   role === 'resident' ? `Les résidents ne peuvent pas ${act}.` : null
 
+// Why a resident can't change an application, but for its decision and its notes, which they change (see "Roles" in
+// docs/design/server/team.md).
+export const ONLY_DECISION_AND_NOTES = "Les résidents ne peuvent modifier que le statut et les notes d'une candidature."
+
 // Why a resident can't change a session, or its sets, that isn't assigned to them, as its controls tell them (see
 // "Assignees" in docs/design/server/sessions.md).
 export const NOT_THEIRS = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
@@ -53,9 +57,14 @@ export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.p
 export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
 
 // The pages of a section for every role that are only for a role, and those above it, which give way to « Page
-// introuvable » like the sections that are: residents don't add sessions (see "Assignees" in
-// docs/design/server/sessions.md).
-const PAGES: Partial<Record<PageName, Restricted>> = { NewSessionPage: 'staff' }
+// introuvable » like the sections that are: residents don't add sessions, artists, collectives or applications (see
+// "Roles" in docs/design/server/team.md).
+const PAGES: Partial<Record<PageName, Restricted>> = {
+  NewSessionPage: 'staff',
+  NewArtistPage: 'staff',
+  NewCollectivePage: 'staff',
+  NewApplicationPage: 'staff',
+}
 
 // Whether `role` sees `page`, as AdminPage knows it: whether it sees its section, if it's one, and the page itself.
 export const seesPage = (role: Role, page: PageName) => sees(role, sectionOf(page)) && (!PAGES[page] || isAtLeast(role, PAGES[page]))

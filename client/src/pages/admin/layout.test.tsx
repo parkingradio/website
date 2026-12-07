@@ -226,6 +226,10 @@ describe('What each role sees', () => {
     ['/admin/configuration', 'staff'],
     ['/admin/equipe', 'resident'],
     ['/admin/equipe/', 'staff'],
+    // The pages that add an artist, a collective or an application, in sections that residents see.
+    ['/admin/artistes/nouveau', 'resident'],
+    ['/admin/artistes/collectifs/nouveau', 'resident'],
+    ['/admin/candidatures/nouvelle', 'resident'],
     // The router finds pages whatever the case of their address.
     ['/admin/Equipe', 'resident'],
     ['/admin/CONFIGURATION', 'staff'],

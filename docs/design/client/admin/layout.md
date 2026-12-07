@@ -44,9 +44,10 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Configuration](configuration.md), for admins
 
 An address under `/admin` that isn't one of its pages, and a page the team member's role isn't for, e.g. a section's,
-or for a resident the page that adds a session (see [Sessions](sessions.md#the-session-form)), when its address is typed
-in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once logged in: logged out, they
-show the login form first, like the admin pages. The role is read again each time an admin page opens, when the
+or for a resident the pages that add a session, an artist, a collective or an application (see
+[Sessions](sessions.md#the-session-form), [Artistes](artistes.md#adding-an-artist) and [Candidatures](candidatures.md)),
+when its address is typed in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once
+logged in: logged out, they show the login form first, like the admin pages. The role is read again each time an admin page opens, when the
 browser's tab is shown again, at most once a minute, and as soon as the server refuses a request with 403, e.g.
 because of the role, or because a session isn't the resident's (see [Conventions](../../server/README.md#conventions)),
 so that what's shown follows a change of role, a page that's no longer for it included, which gives way to Page

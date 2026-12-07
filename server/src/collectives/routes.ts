@@ -151,7 +151,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.post(
     '/api/admin/collectives',
     {
-      config: { access: 'team', tool: { title: 'Ajouter un collectif' } },
+      config: { access: 'staff', tool: { title: 'Ajouter un collectif' } },
       schema: {
         operationId: 'create_collective',
         summary: 'Adds a collective, with or without a photo, and the members it names',
@@ -207,7 +207,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.patch(
     '/api/admin/collectives/:id',
     {
-      config: { access: 'team', tool: { title: 'Modifier un collectif' } },
+      config: { access: 'staff', tool: { title: 'Modifier un collectif' } },
       schema: {
         operationId: 'update_collective',
         summary: "Changes a collective's profile and members, only the fields it's given, but not its photo",
@@ -226,7 +226,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
   api.put(
     '/api/admin/collectives/:id/photo',
     {
-      config: { access: 'team', tool: null },
+      config: { access: 'staff', tool: null },
       schema: {
         summary: 'Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else',
         tags: ['Collectives'],

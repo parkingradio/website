@@ -218,27 +218,27 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid) | team | Every artist, or a collective's |
 | [`GET /api/admin/artists/:id`](artists.md#get-apiadminartistsid) | team | An artist |
 | [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto) | team | An artist's photo, as it was sent, or one of its sizes |
-| [`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto) | team | Giving an artist a photo, or replacing their photo |
+| [`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto) | staff | Giving an artist a photo, or replacing their photo |
 | [`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto) | staff | Removing an artist's photo |
-| [`POST /api/admin/artists`](artists.md#post-apiadminartists) | team | Adding an artist, with or without a photo |
-| [`PATCH /api/admin/artists/:id`](artists.md#patch-apiadminartistsid) | team | Changing an artist's profile, only the fields it's sent |
+| [`POST /api/admin/artists`](artists.md#post-apiadminartists) | staff | Adding an artist, with or without a photo |
+| [`PATCH /api/admin/artists/:id`](artists.md#patch-apiadminartistsid) | staff | Changing an artist's profile, only the fields it's sent |
 | [`DELETE /api/admin/artists/:id`](artists.md#delete-apiadminartistsid) | staff | Deleting an artist, their photo if no other artist has it, and their applications, which their sets lose, and taking them out of their collectives and their sets |
 | [`GET /api/artists/:id`](artists.md#get-apiartistsid) | public | A public artist's profile |
 | [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | public | One of the sizes of a photo that a public artist has |
 | [`GET /api/admin/collectives`](collectives.md#get-apiadmincollectives) | team | Every collective |
 | [`GET /api/admin/collectives/:id`](collectives.md#get-apiadmincollectivesid) | team | A collective |
 | [`GET /api/admin/collectives/:id/photo`](collectives.md#get-apiadmincollectivesidphoto) | team | A collective's photo, as it was sent, or one of its sizes |
-| [`PUT /api/admin/collectives/:id/photo`](collectives.md#put-apiadmincollectivesidphoto) | team | Giving a collective a photo, or replacing its photo |
+| [`PUT /api/admin/collectives/:id/photo`](collectives.md#put-apiadmincollectivesidphoto) | staff | Giving a collective a photo, or replacing its photo |
 | [`DELETE /api/admin/collectives/:id/photo`](collectives.md#delete-apiadmincollectivesidphoto) | staff | Removing a collective's photo |
-| [`POST /api/admin/collectives`](collectives.md#post-apiadmincollectives) | team | Adding a collective, with or without a photo, and the members it names |
-| [`PATCH /api/admin/collectives/:id`](collectives.md#patch-apiadmincollectivesid) | team | Changing a collective's profile or members, only the fields it's sent |
+| [`POST /api/admin/collectives`](collectives.md#post-apiadmincollectives) | staff | Adding a collective, with or without a photo, and the members it names |
+| [`PATCH /api/admin/collectives/:id`](collectives.md#patch-apiadmincollectivesid) | staff | Changing a collective's profile or members, only the fields it's sent |
 | [`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid) | staff | Deleting a collective without takeovers, its photo if no other collective has it, and its applications, but not its members |
 | [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | public | A public collective's profile, with its members |
 | [`GET /api/collectives/photos/:image/:size`](collectives.md#get-apicollectivesphotosimagesize) | public | One of the sizes of a photo that a public collective has |
 | [`GET /api/admin/applications`](applications.md#get-apiadminapplications) | team | Every application, or an artist's or a collective's: when they're given, only those with one of the statuses and with at least one of their dates in the range of days |
 | [`GET /api/admin/applications/:id`](applications.md#get-apiadminapplicationsid) | team | An application |
-| [`POST /api/admin/applications`](applications.md#post-apiadminapplications) | team | Creating an application for an artist or a collective |
-| [`PATCH /api/admin/applications/:id`](applications.md#patch-apiadminapplicationsid) | team | Changing an application, only the fields it's sent |
+| [`POST /api/admin/applications`](applications.md#post-apiadminapplications) | staff | Creating an application for an artist or a collective |
+| [`PATCH /api/admin/applications/:id`](applications.md#patch-apiadminapplicationsid) | staff | Changing an application, only the fields it's sent |
 | [`PUT /api/admin/applications/:id/decision`](applications.md#put-apiadminapplicationsiddecision) | team | Accepting or rejecting an application |
 | [`PUT /api/admin/applications/:id/notes`](applications.md#put-apiadminapplicationsidnotes) | team | Changing what the team notes about an application, for each other |
 | [`DELETE /api/admin/applications/:id`](applications.md#delete-apiadminapplicationsid) | staff | Deleting an application, but not its sets and sessions, which stay without it |
