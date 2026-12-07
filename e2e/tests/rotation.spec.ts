@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways, withLive } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -463,4 +463,28 @@ test('a page that is open gets what goes on air within 30 seconds', async ({ pag
     const restored = await page.request.put(ROTATION, { data: { sets: seeded.sets.map((set) => set.id) } })
     expect(restored.ok()).toBe(true)
   }
+})
+
+test('during a live, Rotation radio says that the live replaces the rotation, and that the radio comes back to it once it ends', async ({ page }) => {
+  const live: Schemas['LiveVideo'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT', startedAt: '2026-11-30T21:04:00-05:00' }
+  const heard = await withLive(page, live)
+  await logIn(page, { at: '/admin/rotation' })
+  const line = page.getByRole('status').filter({ hasText: 'sur YouTube' })
+  await expect(line).toHaveText("En direct sur YouTube\u00a0: «\u00a0NUIT EN DIRECT\u00a0» remplace la rotation jusqu'à la fin du direct.")
+  await expect(line.getByRole('link', { name: 'En direct' })).toHaveAttribute('href', '/admin/direct')
+
+  // Taking out the first set, without saving: what saving would do depends on the set on air, which moves along with time.
+  await page.getByRole('button', { name: 'modifier' }).click()
+  await page.getByRole('button', { name: /^retirer / }).first().click()
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByRole('dialog', { name: 'Enregistrer la rotation' })).toHaveAccessibleDescription(/ La radio reviendra à la rotation à la fin du direct\.$/)
+  await page.getByRole('button', { name: 'revenir' }).click()
+  await page.getByRole('button', { name: 'annuler' }).click()
+
+  heard(null)
+  await page.reload()
+  // Once the player knows that there's no live, which the line would otherwise still be waiting for.
+  await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
+  await expect(page.getByRole('button', { name: 'modifier' })).toBeVisible()
+  await expect(line).toHaveCount(0)
 })

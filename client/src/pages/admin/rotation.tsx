@@ -8,6 +8,8 @@ import { useTabShownCount } from '../../api/use-tab-shown'
 import type { GenreId } from '../../artist-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter, ComboboxOption } from '../../combobox'
+import { usePlayer } from '../../player/player-context'
+import type { Live } from '../../player/radio'
 import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../../quebec-time'
 import { byWhom, capitalized, formatMinutes, genreName, sessionLongDay, sessionName, setInSentence, setName } from './describe'
 import { search } from './list'
@@ -102,6 +104,10 @@ export function Rotation() {
   const [savedNotice, setSavedNotice] = useState(false)
   // « modifier » gets the focus back once the rotation is no longer being changed, e.g. once it's saved.
   const { button: modify, close } = useFocusBack(editing, () => setEditing(false))
+  // The live, as the player last heard of it, which is on the radio while the rotation goes on underneath (see "The live"
+  // in docs/design/server/radio.md).
+  const { radio } = usePlayer()
+  const live = radio.kind === 'live' ? radio.live : null
 
   const updated = rotation && byWhom('Modifiée', rotation.updatedBy, rotation.updatedAt)
   return (
@@ -114,6 +120,12 @@ export function Rotation() {
         </p>
       )}
       {updated && <p className="admin-meta">{updated}</p>}
+      {live && (
+        <p className="admin-notice" role="status">
+          <SectionLink page="Direct">En direct</SectionLink> sur YouTube&nbsp;: «&nbsp;{live.title}&nbsp;» remplace la rotation
+          jusqu'à la fin du direct.
+        </p>
+      )}
       {rotation === null ? (
         error && (
           <p className="admin-error" role="alert">
@@ -135,6 +147,7 @@ export function Rotation() {
           {editing ? (
             <EditRotation
               rotation={rotation}
+              live={live}
               onCancel={close}
               onSaved={(rotation) => {
                 saved(rotation)
@@ -156,7 +169,7 @@ export function Rotation() {
                   modifier
                 </button>
               </div>
-              <RotationSets rotation={rotation} />
+              <RotationSets rotation={rotation} live={live} />
             </>
           )}
         </>
@@ -165,10 +178,13 @@ export function Rotation() {
   )
 }
 
+// That the radio `verb` off air, e.g. « la radio est hors ondes. », or, during a live, that it will be once the live ends.
+const offAir = (live: Live | null, verb: 'est' | 'sera') => (live ? 'la radio sera hors ondes à la fin du direct.' : `la radio ${verb} hors ondes.`)
+
 // The rotation's sets, from its play head, as the server gives them, each one that isn't skipped with when it goes on
 // air, and the day before it whenever it changes.
-function RotationSets({ rotation }: { rotation: RadioRotation }) {
-  if (rotation.sets.length === 0) return <p className="admin-placeholder">La rotation est vide&nbsp;: la radio est hors ondes.</p>
+function RotationSets({ rotation, live }: { rotation: RadioRotation; live: Live | null }) {
+  if (rotation.sets.length === 0) return <p className="admin-placeholder">La rotation est vide&nbsp;: {offAir(live, 'est')}</p>
   const times = rotation.sets.map((set) => (set.startsAt === null ? null : Date.parse(set.startsAt)))
   const days = daysChanging(times)
   const { current } = rotation
@@ -176,7 +192,7 @@ function RotationSets({ rotation }: { rotation: RadioRotation }) {
   return (
     <>
       {rotation.sets.every((set) => set.skipped.length > 0) && (
-        <p className="admin-placeholder">Aucun set de la rotation ne peut être diffusé&nbsp;: la radio est hors ondes.</p>
+        <p className="admin-placeholder">Aucun set de la rotation ne peut être diffusé&nbsp;: {offAir(live, 'est')}</p>
       )}
       <PlayHead rows="[data-set]" index={onAir === -1 ? null : onAir}>
         <ol className="rotation-sets">
@@ -439,7 +455,17 @@ type Step = 'editing' | 'confirming' | 'sending'
 
 // The rotation's sets as they were shown when « modifier » was clicked, to reorder them, take them out, or add others,
 // then save them once that's confirmed.
-function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation; onCancel: () => void; onSaved: (rotation: RadioRotation) => void }) {
+function EditRotation({
+  rotation,
+  live,
+  onCancel,
+  onSaved,
+}: {
+  rotation: RadioRotation
+  live: Live | null
+  onCancel: () => void
+  onSaved: (rotation: RadioRotation) => void
+}) {
   const [shown] = useState(rotation.sets)
   const [sets, setSets] = useState<Listed[]>(shown)
   const [step, setStep] = useState<Step>('editing')
@@ -523,13 +549,21 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
   const times = startTimes(listed, headStartedAt ?? now)
   const days = daysChanging(times)
   const changed = sets.length !== shown.length || sets.some((set, i) => set.id !== shown[i].id)
-  // What saving does to what's on air.
+  // What saving does to what's on air, or, during a live, to the rotation, which the radio comes back to once it ends.
   let consequence: string
-  if (sets.length === 0) consequence = 'La rotation sera vide\u00a0: la radio sera hors ondes.'
-  else if (!head) consequence = 'Aucun set de la rotation ne pourra être diffusé\u00a0: la radio sera hors ondes.'
-  else if (!onAir) consequence = `La radio reviendra tout de suite en ondes, avec ${setInSentence(head)}.`
-  else if (head.id === onAir.id) consequence = "Le set en cours continue\u00a0: les changements s'appliquent dès le set suivant."
-  else consequence = `${capitalized(setInSentence(head))} passera tout de suite en ondes, à la place ${setInSentence(onAir, 'du')}.`
+  if (sets.length === 0) consequence = `La rotation sera vide\u00a0: ${offAir(live, 'sera')}`
+  else if (!head) consequence = `Aucun set de la rotation ne pourra être diffusé\u00a0: ${offAir(live, 'sera')}`
+  else if (!onAir) {
+    consequence = live
+      ? `La rotation reprendra tout de suite avec ${setInSentence(head)}.`
+      : `La radio reviendra tout de suite en ondes, avec ${setInSentence(head)}.`
+  } else if (head.id === onAir.id) consequence = "Le set en cours continue\u00a0: les changements s'appliquent dès le set suivant."
+  else {
+    consequence = live
+      ? `${capitalized(setInSentence(head))} remplacera tout de suite ${setInSentence(onAir)} dans la rotation.`
+      : `${capitalized(setInSentence(head))} passera tout de suite en ondes, à la place ${setInSentence(onAir, 'du')}.`
+  }
+  if (live && head) consequence += ' La radio reviendra à la rotation à la fin du direct.'
 
   const send = async () => {
     setStep('sending')

@@ -24,13 +24,20 @@ The play head is drawn across the list, over the set on air, which screen reader
 under it shows how far into it the radio is, by the browser's clock: a bar, with the time played and the set's length,
 e.g. « 23:14 / 55:02 », which moves on every second. Off air, there's no play head.
 
+During a live (see [The live, in Radio](../../server/radio.md#the-live)), as the player last heard of it (see
+[Asking what's on air, in Player](../player.md#asking-whats-on-air)), a line at the top of the page, under who last
+changed the rotation, says so, with the live's title on YouTube, « En direct sur YouTube : « <titre> » remplace la
+rotation jusqu'à la fin du direct. », its « En direct » linking to [En direct](direct.md). The rotation goes on
+underneath, so the page shows it as it otherwise would, its play head included.
+
 Skipped sets stay in their place, faded out, without a time, and say why (see
 [Which sets](../../server/radio.md#which-sets)). When the last read of a set's track failed, the set has a warning (see
 [Warnings](layout.md#warnings)) that says why, and, unless it was never read, that the radio goes on with what was read
 before.
 
-When the rotation is empty, or every set in it is skipped, the page says so, and that the radio is off air. When the
-rotation can't be loaded, the page says why in place of the list, without « modifier ».
+When the rotation is empty, or every set in it is skipped, the page says so, and that the radio is off air, or, during a
+live, that it will be once the live ends. When the rotation can't be loaded, the page says why in place of the list,
+without « modifier ».
 
 The page loads the rotation again shortly after the set on air ends, though never sooner than several seconds after it
 last loaded it, so that a browser whose clock is ahead doesn't load it again and again, and when the browser's tab is
@@ -85,6 +92,9 @@ clicked. Otherwise, « enregistrer » asks to confirm, in a dialog on the page r
 - The set on air goes on, and the changes apply from the next set: it's the set under the play head.
 - The set under the play head will go on air right away, in place of the set on air.
 
+During a live, it says what saving does to the rotation rather than to what's on air, and that the radio will be back on
+the rotation, or off air, once the live ends.
+
 The dialog opens with the focus on « confirmer », and gives it back to « enregistrer » when it closes without saving:
 with « revenir », Escape, or once the list can't be saved.
 
@@ -106,3 +116,6 @@ changed, and the page says why: that a set can't be added, and why, or that a se
 - `GET /api/admin/radio/rotation/candidates/:id`, for what a set's track says of it, each time a set that wasn't in the
   rotation is added.
 - `PUT /api/admin/radio/rotation`, to save it.
+
+The page shows the live the player knows of (see [Player](../player.md#asking-whats-on-air)), and asks nothing of its
+own.

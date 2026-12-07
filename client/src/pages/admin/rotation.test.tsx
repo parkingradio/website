@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router'
 import type { Schema } from '../../api/client'
 import { asRole, expectBusy, expectUnavailable, expectUsable, focusedOnceSeen, held, jsonBody, mockFetch, mockListLayout, moveWithKeyboard, named, pickUp, requestsTo, spaced } from '../../test-utils'
 import type { Body } from '../../test-utils'
+import { PlayerContext } from '../../player/player-context'
+import type { Player } from '../../player/player-context'
+import type { RadioState } from '../../player/radio'
 import { Rotation } from './rotation'
 
 type RotationSet = Schema<'RotationSet'>
@@ -53,6 +56,13 @@ const ROTATION: RadioRotation = {
   sets: [B, C, A, K],
 }
 
+// The same sets, all cancelled, so that the radio is off air.
+const ALL_SKIPPED: RadioRotation = {
+  ...ROTATION,
+  current: null,
+  sets: [A, K, B, C].map((set) => ({ ...set, skipped: ['cancelled'], startsAt: null })),
+}
+
 // Two sets that can be added: the most recent session first.
 const candidate = (id: string, name: string, session: RotationSet['session'], genres: RotationSet['genres']): Schema<'RotationCandidate'> => {
   const { performers, soundcloudTrack, youtubeVideo } = rotationSet(id, [name], 60)
@@ -71,7 +81,20 @@ const withTrack = (set: Schema<'RotationCandidate'>, minutes: number | null, cha
 
 const CREDENTIALS = { ok: true, credentials: { clientId: 'id', updatedBy: 'someone@example.com', updatedAt: '2026-09-01T12:00:00.000Z', error: null } }
 
-function renderPage(bodies: Record<string, Body | Promise<Body>> = {}, role: Schema<'TeamRole'> = 'admin') {
+// What the player knows of what's on air, of which the page only reads the live: by default, nothing yet.
+const LIVE: RadioState = { kind: 'live', live: { kind: 'live', id: 'live-1', title: 'Soirée au Parking', startedAt: at(ON_AIR_AT + 10 * MINUTE) } }
+const ON_AIR: RadioState = {
+  kind: 'on-air',
+  onAir: { track: { id: 'b', artist: 'Brume / Cyan', event: null, date: '2026-09-13', durationMs: 65 * MINUTE, video: null }, startedAt: at(ON_AIR_AT) },
+}
+const knowing = (role: Schema<'TeamRole'>, radio: RadioState) => (
+  <PlayerContext value={{ radio } as Player}>
+    <MemoryRouter>{asRole(role, <Rotation />)}</MemoryRouter>
+  </PlayerContext>
+)
+
+// Renders the page, and returns what tells it that the player knows something else of what's on air.
+function renderPage(bodies: Record<string, Body | Promise<Body>> = {}, role: Schema<'TeamRole'> = 'admin', radio: RadioState = { kind: 'loading' }) {
   mockFetch({
     [ROTATION_URL]: ROTATION,
     [CREDENTIALS_URL]: CREDENTIALS,
@@ -80,7 +103,8 @@ function renderPage(bodies: Record<string, Body | Promise<Body>> = {}, role: Sch
     [candidateUrl(G)]: NO_ANSWER,
     ...bodies,
   })
-  render(<MemoryRouter>{asRole(role, <Rotation />)}</MemoryRouter>)
+  const { rerender } = render(knowing(role, radio))
+  return (radio: RadioState) => rerender(knowing(role, radio))
 }
 
 const list = () => document.querySelector<HTMLElement>('.rotation-sets')!
@@ -160,8 +184,8 @@ const draftTimes = () =>
     ),
   )
 
-async function modify(bodies?: Record<string, Body | Promise<Body>>) {
-  renderPage(bodies)
+async function modify(bodies?: Record<string, Body | Promise<Body>>, radio?: RadioState) {
+  renderPage(bodies, 'admin', radio)
   fireEvent.click(await loaded())
   await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir un set…'))
 }
@@ -173,6 +197,9 @@ function search(query: string) {
   fireEvent.click(picker())
   fireEvent.change(picker(), { target: { value: query } })
 }
+
+// Takes the sets of these performers out of the list being changed.
+const remove = (...names: string[]) => names.forEach((name) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^retirer Set de ${name}`) })))
 
 function pick(name: string) {
   picker().focus()
@@ -319,8 +346,7 @@ describe('Rotation', () => {
     })
 
     it('says when every set is skipped, so that the radio is off air, and lists them as the server gives them, without times', async () => {
-      const skipped = (set: RotationSet): RotationSet => ({ ...set, skipped: ['cancelled'], startsAt: null })
-      renderPage({ [ROTATION_URL]: { ...ROTATION, current: null, sets: [A, K, B, C].map(skipped) } })
+      renderPage({ [ROTATION_URL]: ALL_SKIPPED })
       await loaded()
 
       expect(spaced(screen.getByText(/^Aucun set/).textContent)).toBe('Aucun set de la rotation ne peut être diffusé : la radio est hors ondes.')
@@ -617,8 +643,7 @@ describe('Rotation', () => {
     it('starts a set that was not in the rotation now when the radio is off air', async () => {
       vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
       vi.setSystemTime(ON_AIR_AT + 10 * MINUTE)
-      const skipped = (set: RotationSet): RotationSet => ({ ...set, skipped: ['cancelled'], startsAt: null })
-      await modify({ [ROTATION_URL]: { ...ROTATION, current: null, sets: [A, K, B, C].map(skipped) } })
+      await modify({ [ROTATION_URL]: ALL_SKIPPED })
       expect(draftTimes()).toEqual(['', '', '', ''])
       pick('Set de Fréquence')
       expect(draftTimes()).toEqual(['', '', '', '', '23 h 10'])
@@ -855,7 +880,6 @@ describe('Rotation', () => {
 
     it('says when the set on air is taken out, when only skipped sets would be left, and when the rotation would be empty', async () => {
       await modify()
-      const remove = (...names: string[]) => names.forEach((name) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^retirer Set de ${name}`) })))
       remove('Brume')
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
       expect(confirmation()).toEqual(['Le set de Écume passera tout de suite en ondes, à la place du set de Brume et Cyan.'])
@@ -874,8 +898,7 @@ describe('Rotation', () => {
     })
 
     it('says when the radio, off air, comes back on air, with a set added, which counts as one that can be played', async () => {
-      const skipped = (set: RotationSet): RotationSet => ({ ...set, skipped: ['cancelled'], startsAt: null })
-      await modify({ [ROTATION_URL]: { ...ROTATION, current: null, sets: [A, K, B, C].map(skipped) } })
+      await modify({ [ROTATION_URL]: ALL_SKIPPED })
       pick('Set de Fréquence')
       fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
       expect(confirmation()).toEqual(['La radio reviendra tout de suite en ondes, avec le set de Fréquence Boréale.'])
@@ -975,6 +998,97 @@ describe('Rotation', () => {
       expect(spaced((await screen.findByRole('alert')).textContent)).toBe("La rotation n'a pas pu être enregistrée : Internal server error")
       expect(draft()).toHaveLength(4)
       expect(requestsTo('GET', CANDIDATES_URL)).toHaveLength(1)
+    })
+  })
+
+  describe('during a live', () => {
+    // What the page says of the live, if anything.
+    const liveLine = () => screen.queryByText(/sur YouTube/)?.closest('p') ?? null
+    const LIVE_SAID = "En direct sur YouTube : « Soirée au Parking » remplace la rotation jusqu'à la fin du direct."
+    const confirmation = () => Array.from(document.querySelectorAll('.rotation-confirm[open] p')).map((p) => spaced(p.textContent))
+
+    it('says that the live replaces the rotation until it ends, linking to « En direct », and shows the rotation going on underneath', async () => {
+      renderPage({}, 'admin', LIVE)
+      await loaded()
+
+      const line = liveLine()!
+      expect(line).toHaveRole('status')
+      expect(spaced(line.textContent)).toBe(LIVE_SAID)
+      expect(within(line).getByRole('link', { name: 'En direct' })).toHaveAttribute('href', '/admin/direct')
+      // Under who last changed the rotation.
+      expect(screen.getByText(/^Modifiée par/).nextElementSibling).toBe(line)
+      expect(underHead()).toBe(`23 hBrume, Cyan${SATURDAY}1 h 05 min`)
+      expect(onAirSaid()).toEqual([underHead()])
+      expect(progress()).not.toBeNull()
+    })
+
+    it('links to « En direct » for staff too', async () => {
+      renderPage({}, 'staff', LIVE)
+      await loaded()
+
+      expect(within(liveLine()!).getByRole('link', { name: 'En direct' })).toHaveAttribute('href', '/admin/direct')
+    })
+
+    it('says nothing of a live until the player has heard of one, nor while it has heard of none, and follows what it hears', async () => {
+      const heard = renderPage()
+      await loaded()
+      expect(liveLine()).toBeNull()
+
+      for (const radio of [{ kind: 'off-air' } as const, ON_AIR]) {
+        heard(radio)
+        expect(liveLine()).toBeNull()
+      }
+      heard(LIVE)
+      expect(spaced(liveLine()!.textContent)).toBe(LIVE_SAID)
+      heard(ON_AIR)
+      expect(liveLine()).toBeNull()
+    })
+
+    it("says so even when the rotation can't be loaded", async () => {
+      renderPage({ [ROTATION_URL]: { ok: false, error: 'Internal server error' } }, 'admin', LIVE)
+
+      await screen.findByRole('alert')
+      expect(spaced(liveLine()!.textContent)).toBe(LIVE_SAID)
+    })
+
+    it('says that the radio will be off air once the live ends, when the rotation is empty', async () => {
+      const heard = renderPage({ [ROTATION_URL]: { ...ROTATION, current: null, sets: [] } }, 'admin', LIVE)
+      await loaded()
+      expect(spaced(screen.getByText(/^La rotation est vide/).textContent)).toBe('La rotation est vide : la radio sera hors ondes à la fin du direct.')
+      heard({ kind: 'off-air' })
+      expect(spaced(screen.getByText(/^La rotation est vide/).textContent)).toBe('La rotation est vide : la radio est hors ondes.')
+    })
+
+    it('says that the radio will be off air once the live ends, when every set in the rotation is skipped', async () => {
+      renderPage({ [ROTATION_URL]: ALL_SKIPPED }, 'admin', LIVE)
+      await loaded()
+      expect(spaced(screen.getByText(/^Aucun set/).textContent)).toBe('Aucun set de la rotation ne peut être diffusé : la radio sera hors ondes à la fin du direct.')
+    })
+
+    it('confirms what saving does to the rotation, and that the radio comes back to it once the live ends', async () => {
+      await modify(undefined, LIVE)
+      const confirmed = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+        const said = confirmation()
+        fireEvent.click(screen.getByRole('button', { name: 'revenir' }))
+        return said
+      }
+
+      await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Aurore/ }), -1)
+      expect(confirmed()).toEqual(["Le set en cours continue : les changements s'appliquent dès le set suivant. La radio reviendra à la rotation à la fin du direct."])
+      remove('Brume')
+      expect(confirmed()).toEqual(['Le set de Aurore remplacera tout de suite le set de Brume et Cyan dans la rotation. La radio reviendra à la rotation à la fin du direct.'])
+      remove('Écume', 'Aurore')
+      expect(confirmed()).toEqual(['Aucun set de la rotation ne pourra être diffusé : la radio sera hors ondes à la fin du direct.'])
+      remove('Kwame')
+      expect(confirmed()).toEqual(['La rotation sera vide : la radio sera hors ondes à la fin du direct.'])
+    })
+
+    it('confirms that the rotation, off air, comes back right away, and that the radio comes back to it once the live ends', async () => {
+      await modify({ [ROTATION_URL]: ALL_SKIPPED }, LIVE)
+      pick('Set de Fréquence')
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      expect(confirmation()).toEqual(['La rotation reprendra tout de suite avec le set de Fréquence Boréale. La radio reviendra à la rotation à la fin du direct.'])
     })
   })
 })
