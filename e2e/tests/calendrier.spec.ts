@@ -291,10 +291,14 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page }, testInfo) => {
+test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
+  if (isMobile) await page.setViewportSize(NARROW)
   const day = soon()
   const { extra, stays, title } = ownCalendar(unique, day)
+  // Its session is outside protected time too, so that "À régler" has a tag of each kind.
+  const [session] = extra.sessions!
+  extra.unprotectedSessions = [{ id: session.id, title: session.title, start: session.start!, end: session.end! }]
   await withCalendar(page, extra)
   // Approving a conflict, or un-approving it, changes the test's own, which `withCalendar` gives, as the server would.
   await page.route(
@@ -331,6 +335,21 @@ test('a conflict is approved with a reason, which takes it out of what needs set
 
   await expect(header).toHaveAccessibleName(/^À régler 1 conflit .*1 approuvé$/)
   await expect(reason).toBeHidden()
+  // A tag of each kind, the seeded sessions without an assignee and without a date's included, on a line of their own
+  // under the title, which they all fit on, on desktop, and which wraps between them, on phones, while the chevron is at
+  // the end of the title's line.
+  const tags = header.locator('.calendar-tag')
+  await expect(tags).toHaveText(['1 conflit', /hors plage protégée$/, /sans responsable$/, /sans date$/, '1 approuvé'])
+  const boxOf = async (locator: Locator) => (await locator.boundingBox())!
+  const [heading, chevron, line, ...boxes] = await Promise.all([header.locator('.calendar-issues-title'), header.locator('.calendar-issues-chevron'), header, ...(await tags.all())].map(boxOf))
+  expect(chevron.x).toBeGreaterThan(heading.x + heading.width)
+  expect(chevron.y).toBeLessThan(boxes[0].y)
+  for (const box of boxes) {
+    expect(box.y).toBeGreaterThanOrEqual(heading.y + heading.height)
+    expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1)
+    expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width)
+    if (!isMobile) expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1)
+  }
   // Only the repair's conflict is marked, in the month and in the menu, while the chosen day says why the stay's is approved.
   const stayInMonth = dayCell(page, day).locator('.calendar-unavailability').filter({ hasText: stays })
   await expect(stayInMonth).not.toHaveClass(/calendar-conflict/)

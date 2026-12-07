@@ -86,9 +86,10 @@ closed (see [A new session](#a-new-session)), and going back from a day shown fr
 One box under the title, about what needs settling (see [The calendar](../../server/calendar.md#the-calendar)): the
 conflicts that aren't approved (see [Approving conflicts](../../server/calendar.md#approving-conflicts)), the sessions
 outside protected time, the sessions without an assignee and the sessions without a date. Its first row has "À régler",
-then, for each kind there are some of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage protégée", "1 sans
-responsable" and "1 sans date", then, when some conflicts are approved, how many, in a grey tag, e.g. "1 approuvé", and
-a chevron: the row is a button that opens the box and closes it. It's closed by default.
+with a chevron at the end of its line, then, under it, on a line of their own, which wraps between them when they don't
+fit, e.g. on phones, for each kind there are some of, how many in a tag, e.g. "2 conflits", in red, "1 hors plage
+protégée", "1 sans responsable" and "1 sans date", then, when some conflicts are approved, how many, in a grey tag, e.g.
+"1 approuvé". The row is a button that opens the box and closes it. It's closed by default.
 
 While there's nothing to settle, the row says "rien" in place of the tags of what needs settling, but only once both the
 calendar and the conflicts have been read (see [Loading and errors](#loading-and-errors)), and keeps the grey tag of the

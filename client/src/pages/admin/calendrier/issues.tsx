@@ -123,6 +123,19 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
       À régler
     </span>
   )
+  // "rien", or how many there are of each kind of thing to settle, then of approved conflicts, in tags.
+  const counts = [
+    nothing && <span key="nothing" className="admin-meta">rien</span>,
+    toSettle.length > 0 && <Tag key="conflicts" conflict>{conflictCount(toSettle.length)}</Tag>,
+    unprotected.length > 0 && <Tag key="unprotected">{unprotected.length} hors plage protégée</Tag>,
+    unassigned.length > 0 && <Tag key="unassigned">{unassigned.length} sans responsable</Tag>,
+    undated.length > 0 && <Tag key="undated">{undated.length} sans date</Tag>,
+    approved.length > 0 && (
+      <Tag key="approved" approved>
+        {approved.length} {approved.length === 1 ? 'approuvé' : 'approuvés'}
+      </Tag>
+    ),
+  ].filter(Boolean)
 
   return (
     <section ref={box} className="calendar-issues" aria-labelledby={titleId}>
@@ -137,48 +150,17 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
           onClick={empty ? undefined : onToggle}
         >
           {title}
-          {nothing && (
-            <>
-              {' '}
-              <span className="admin-meta">rien</span>
-            </>
-          )}
-          {toSettle.length > 0 && (
-            <>
-              {' '}
-              <Tag conflict>{conflictCount(toSettle.length)}</Tag>
-            </>
-          )}
-          {unprotected.length > 0 && (
-            <>
-              {' '}
-              <Tag>{unprotected.length} hors plage protégée</Tag>
-            </>
-          )}
-          {unassigned.length > 0 && (
-            <>
-              {' '}
-              <Tag>{unassigned.length} sans responsable</Tag>
-            </>
-          )}
-          {undated.length > 0 && (
-            <>
-              {' '}
-              <Tag>{undated.length} sans date</Tag>
-            </>
-          )}
-          {approved.length > 0 && (
-            <>
-              {' '}
-              <Tag approved>
-                {approved.length} {approved.length === 1 ? 'approuvé' : 'approuvés'}
-              </Tag>
-            </>
-          )}
           {!empty && (
             <span aria-hidden="true" className="calendar-issues-chevron">
               {open ? '⌄' : '›'}
             </span>
+          )}
+          {/* Spaces between them, which aren't shown, keep them apart in the button's name. */}
+          {counts.length > 0 && (
+            <>
+              {' '}
+              <span className="calendar-issues-counts">{counts.flatMap((count, i) => (i === 0 ? [count] : [' ', count]))}</span>
+            </>
           )}
         </button>
       </h2>

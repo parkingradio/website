@@ -41,7 +41,8 @@
   border: none;
 }
 
-/* "À régler": one box under the title, whose first row, the toggle, has its title, its counts and a chevron. */
+/* "À régler": one box under the title, whose first row, the toggle, has its title and a chevron, then its counts under
+   them. */
 .calendar-issues {
   margin-top: 1.5rem;
   border: 1px solid #000;
@@ -54,7 +55,8 @@
   letter-spacing: normal;
 }
 
-/* Its first row, a button that looks like the text around it, however it's hovered. */
+/* Its first row, a button that looks like the text around it, however it's hovered: its title, with the chevron at the
+   end of its line, then its counts, on a line of their own. */
 .admin .calendar-issues-header,
 .admin .calendar-issues-header:hover {
   display: flex;
@@ -81,6 +83,19 @@
   font-size: 1.1rem;
 }
 
+/* Its counts, or "rien", which wrap between them when they don't fit on their line, e.g. on phones. */
+.calendar-issues-counts {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.calendar-issues-counts .admin-meta {
+  margin: 0;
+}
+
 .admin .calendar-issues-header:not([aria-disabled]):hover .calendar-issues-title {
   text-decoration: underline;
 }
@@ -94,6 +109,7 @@
   padding: 0 6px;
   border: 1px solid currentColor;
   font-weight: 300;
+  white-space: nowrap;
 }
 
 .calendar-tag.calendar-conflict-tag {
@@ -147,10 +163,6 @@
 
 .calendar-line-with-action > :not(.calendar-line) {
   flex-shrink: 0;
-}
-
-.calendar-group-toggle .calendar-tag {
-  white-space: nowrap;
 }
 
 /* Who approved a conflict, when and why, under its row, in grey, and the form that approves one. */
