@@ -56,7 +56,7 @@ export function dayInQuebec(date: Date): string {
 }
 
 // The same day of the month, `months` months later. When that month is shorter, the last day of that month instead
-// (e.g. December 31st + 2 months is the end of February).
+// (e.g. February 29 + 12 months is February 28).
 export function addMonths(day: string, months: number): string {
   const [year, month, date] = day.split('-').map(Number)
   const target = new Date(Date.UTC(year, month - 1 + months, 1))
