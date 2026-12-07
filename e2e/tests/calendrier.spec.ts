@@ -341,13 +341,16 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   const tags = header.locator('.calendar-tag')
   await expect(tags).toHaveText(['1 conflit', /hors plage protégée$/, /sans responsable$/, /sans date$/, '1 approuvé'])
   const boxOf = async (locator: Locator) => (await locator.boundingBox())!
-  const [heading, chevron, line, ...boxes] = await Promise.all([header.locator('.calendar-issues-title'), header.locator('.calendar-issues-chevron'), header, ...(await tags.all())].map(boxOf))
+  const [heading, chevron, line, ...boxes] = await Promise.all(
+    [header.locator('.calendar-issues-title'), header.locator('.calendar-issues-chevron'), header.locator('.calendar-issues-counts'), ...(await tags.all())].map(boxOf),
+  )
   expect(chevron.x).toBeGreaterThan(heading.x + heading.width)
   expect(chevron.y).toBeLessThan(boxes[0].y)
+  expect(Math.abs(chevron.x + chevron.width - (line.x + line.width))).toBeLessThanOrEqual(1)
   for (const box of boxes) {
     expect(box.y).toBeGreaterThanOrEqual(heading.y + heading.height)
     expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1)
-    expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width)
+    expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width + 1)
     if (!isMobile) expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1)
   }
   // Only the repair's conflict is marked, in the month and in the menu, while the chosen day says why the stay's is approved.

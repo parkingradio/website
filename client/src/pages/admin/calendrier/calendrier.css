@@ -41,8 +41,7 @@
   border: none;
 }
 
-/* "À régler": one box under the title, whose first row, the toggle, has its title and a chevron, then its counts under
-   them. */
+/* "À régler": one box under the title, whose first row, the toggle, has its title, its counts and a chevron. */
 .calendar-issues {
   margin-top: 1.5rem;
   border: 1px solid #000;
@@ -104,7 +103,7 @@
   margin: 0 1rem 0.75rem;
 }
 
-/* A count, or a group's kind, in a tag: conflicts in their red, sessions without a date in a border. */
+/* A count, or a group's kind, in a tag, which stays on one line, in red for conflicts. */
 .calendar-tag {
   padding: 0 6px;
   border: 1px solid currentColor;

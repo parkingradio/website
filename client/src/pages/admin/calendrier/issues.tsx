@@ -155,7 +155,7 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
               {open ? '⌄' : '›'}
             </span>
           )}
-          {/* Spaces between them, which aren't shown, keep them apart in the button's name. */}
+          {/* Spaces, which the layout doesn't show, keep the title and each count apart in the button's name. */}
           {counts.length > 0 && (
             <>
               {' '}
