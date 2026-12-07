@@ -54,8 +54,8 @@ when, if anyone did. From top to bottom, it then shows:
   with their name, which links to their page. It leaves out who added them and who last changed them, and what their
   page shows under their profile, e.g. their applications.
 - "Candidature": everything in the application, and a button that changes it in a form in its place, including the day
-  it was received. Residents can't use it, which says « Les résidents ne peuvent modifier que le statut et les notes
-  d'une candidature. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  it was received. Residents can't use it: it says « Les résidents ne peuvent modifier que le statut et les notes d'une
+  candidature. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Sets", for an artist's application, or "Sessions", for a collective's: the sets or sessions that come from it (see
   [Applications, in Sessions](../../server/sessions.md#applications)), in the server's order. Each row shows the day
   ("Date") and the status ("Statut"). A set also shows its session's title ("Session"), which links to the session's

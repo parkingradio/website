@@ -19,10 +19,11 @@ test("a resident sees the sections that are for them, doesn't find the others, a
   await page.goto('/admin/artistes/nouveau')
   await expect(page.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeVisible()
 
-  // A seeded new application, which they don't change, but decide on.
-  await adminMenu(page).getByRole('link', { name: 'candidatures' }).click()
-  await page.getByRole('table').getByRole('row').nth(1).getByRole('link').first().click()
-  await expect(page.getByRole('heading', { level: 1, name: /^Candidature de / })).toBeVisible()
+  // Mélisande's seeded application, which is new, and which they don't change, but decide on.
+  await page.goto('/admin/candidatures?status=all')
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('mélisande')
+  await page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Mélisande', exact: true }) }).getByRole('link').first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Candidature de Mélisande', exact: true })).toBeVisible()
   const edit = page.getByRole('button', { name: 'modifier', exact: true })
   await expect(edit).toHaveAttribute('aria-disabled', 'true')
   await expect(edit).toHaveAccessibleDescription("Les résidents ne peuvent modifier que le statut et les notes d'une candidature.")

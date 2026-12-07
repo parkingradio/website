@@ -17,8 +17,8 @@ Applications are created in two ways:
 
 - A new artist or collective applies with `POST /api/applications`, which creates them and their application together
   (see [Applying](#applying)).
-- A team member creates an application, for an artist or a collective who already exists, e.g. to bring in one that came
-  by email, or through the original Google Form.
+- Staff and admins create an application, for an artist or a collective who already exists, e.g. to bring in one that
+  came by email, or through the original Google Form.
 
 An application has these fields:
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAtLeast, notForResidents } from './roles'
+import { isAtLeast, notForResidents, seesPage } from './roles'
 
 describe('Roles', () => {
   it('lets each role do what the ones before it can', () => {
@@ -14,5 +14,15 @@ describe('Roles', () => {
     expect(notForResidents('resident', 'supprimer un artiste')).toBe('Les résidents ne peuvent pas supprimer un artiste.')
     expect(notForResidents('staff', 'supprimer un artiste')).toBeNull()
     expect(notForResidents('admin', 'supprimer un artiste')).toBeNull()
+  })
+
+  it('shows the pages that add sessions, artists, collectives and applications to staff and admins, but not to residents', () => {
+    for (const page of ['NewSessionPage', 'NewArtistPage', 'NewCollectivePage', 'NewApplicationPage'] as const) {
+      expect(seesPage('admin', page), page).toBe(true)
+      expect(seesPage('staff', page), page).toBe(true)
+      expect(seesPage('resident', page), page).toBe(false)
+    }
+    // Their sections are for every role.
+    expect(seesPage('resident', 'ArtistsPage')).toBe(true)
   })
 })
