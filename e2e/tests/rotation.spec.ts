@@ -468,7 +468,10 @@ test('a page that is open gets what goes on air within 30 seconds', async ({ pag
 test('during a live, Rotation radio says that the live replaces the rotation, and that the radio comes back to it once it ends', async ({ page }) => {
   const live: Schemas['LiveVideo'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT', startedAt: '2026-11-30T21:04:00-05:00' }
   const heard = await withLive(page, live)
-  await logIn(page, { at: '/admin/rotation' })
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  await page.clock.install()
+  await page.goto('/admin/rotation')
   const line = page.getByRole('status').filter({ hasText: 'sur YouTube' })
   await expect(line).toHaveText("En direct sur YouTube\u00a0: «\u00a0NUIT EN DIRECT\u00a0» remplace la rotation jusqu'à la fin du direct.")
   await expect(line.getByRole('link', { name: 'En direct' })).toHaveAttribute('href', '/admin/direct')
@@ -481,10 +484,9 @@ test('during a live, Rotation radio says that the live replaces the rotation, an
   await page.getByRole('button', { name: 'revenir' }).click()
   await page.getByRole('button', { name: 'annuler' }).click()
 
+  // Once the live ends, the player of the page that is open hears of it within 30 seconds, and the line goes with it.
   heard(null)
-  await page.reload()
-  // Once the player knows that there's no live, which the line would otherwise still be waiting for.
+  await page.clock.fastForward(30 * 1000)
   await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
-  await expect(page.getByRole('button', { name: 'modifier' })).toBeVisible()
   await expect(line).toHaveCount(0)
 })

@@ -201,6 +201,9 @@ function search(query: string) {
 // Takes the sets of these performers out of the list being changed.
 const remove = (...names: string[]) => names.forEach((name) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^retirer Set de ${name}`) })))
 
+// What the dialog that asks to confirm saving says, while it's open.
+const confirmation = () => Array.from(document.querySelectorAll('.rotation-confirm[open] p')).map((p) => spaced(p.textContent))
+
 function pick(name: string) {
   picker().focus()
   fireEvent.click(picker())
@@ -283,8 +286,7 @@ describe('Rotation', () => {
     })
 
     it('draws no play head off air', async () => {
-      const skipped = (set: RotationSet): RotationSet => ({ ...set, skipped: ['cancelled'], startsAt: null })
-      renderPage({ [ROTATION_URL]: { ...ROTATION, current: null, sets: ROTATION.sets.map(skipped) } })
+      renderPage({ [ROTATION_URL]: ALL_SKIPPED })
       await loaded()
 
       expect(underHead()).toBeNull()
@@ -817,9 +819,6 @@ describe('Rotation', () => {
   })
 
   describe('confirming', () => {
-    // What the dialog says, while it's open.
-    const confirmation = () => Array.from(document.querySelectorAll('.rotation-confirm[open] p')).map((p) => spaced(p.textContent))
-
     it('asks to confirm what the change does on the radio in a dialog, here that the set on air goes on, and goes back to the changes with « revenir »', async () => {
       await modify()
       await moveWithKeyboard(screen.getByRole('button', { name: /^réordonner Set de Aurore/ }), -1)
@@ -1005,7 +1004,6 @@ describe('Rotation', () => {
     // What the page says of the live, if anything.
     const liveLine = () => screen.queryByText(/sur YouTube/)?.closest('p') ?? null
     const LIVE_SAID = "En direct sur YouTube : « Soirée au Parking » remplace la rotation jusqu'à la fin du direct."
-    const confirmation = () => Array.from(document.querySelectorAll('.rotation-confirm[open] p')).map((p) => spaced(p.textContent))
 
     it('says that the live replaces the rotation until it ends, linking to « En direct », and shows the rotation going on underneath', async () => {
       renderPage({}, 'admin', LIVE)
@@ -1067,8 +1065,11 @@ describe('Rotation', () => {
 
     it('confirms what saving does to the rotation, and that the radio comes back to it once the live ends', async () => {
       await modify(undefined, LIVE)
+      // The line stays while the rotation is changed, and while saving it is confirmed.
+      expect(liveLine()).not.toBeNull()
       const confirmed = () => {
         fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+        expect(liveLine()).not.toBeNull()
         const said = confirmation()
         fireEvent.click(screen.getByRole('button', { name: 'revenir' }))
         return said
