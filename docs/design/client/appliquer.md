@@ -40,8 +40,9 @@ The fields of an artist applying alone are (* means mandatory):
 - "Type de prestation" (*, at least one): any of "DJ", "Vinyl", "Performance Live", "Rap" and "Full Band", and
   "Autre", which asks for a few words.
 - "Adresse e-mail" (*) and "Numéro de téléphone" (*).
-- "Dates souhaitées" (*): a calendar where the artist picks 1 to 14 days, from tomorrow up to 12 months from today,
-  in Québec. The form says these availabilities may not be respected.
+- "Dates souhaitées" (*): a calendar where the artist picks 1 to 14 days, from 14 days after today (e.g. from
+  December 21 on December 7) up to 12 months after today, in Québec. The form says these availabilities may not be
+  respected.
 - "Plages horaires préférées": any of the programmation's time slots (11 h – 15 h, 13 h – 17 h and
   18 h – 22 h), for all the chosen dates. None means any of them. They're sent as the times they start and end.
 - "Questions ou détails": free-form text.

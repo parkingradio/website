@@ -45,8 +45,9 @@ export const PRIORITY_COUNTRIES = ['CA', 'US', 'FR', 'BE', 'CH']
 // Every country, with their codes, e.g. to find the United States by typing "US".
 export const COUNTRY_OPTIONS = countryOptions(PRIORITY_COUNTRIES).map((option) => ({ ...option, detail: option.key }))
 
-// Artists can pick dates from tomorrow, in Québec, up to MAX_MONTHS_AHEAD months from today, and at most MAX_DATES of
-// them.
+// Artists can pick dates from MIN_DAYS_AHEAD days after today, in Québec, up to MAX_MONTHS_AHEAD months after today,
+// and at most MAX_DATES of them.
+export const MIN_DAYS_AHEAD = 14
 export const MAX_MONTHS_AHEAD = 12
 export const MAX_DATES = 14
 
@@ -69,5 +70,5 @@ export function addMonths(day: string, months: number): string {
 // The first and last days an artist can pick, as "YYYY-MM-DD".
 export function selectableDates(now: Date): { first: string; last: string } {
   const today = dayInQuebec(now)
-  return { first: addDays(today, 1), last: addMonths(today, MAX_MONTHS_AHEAD) }
+  return { first: addDays(today, MIN_DAYS_AHEAD), last: addMonths(today, MAX_MONTHS_AHEAD) }
 }
