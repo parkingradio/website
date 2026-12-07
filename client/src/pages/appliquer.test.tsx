@@ -1072,25 +1072,30 @@ describe('Appliquer', () => {
     expect(screen.getByText('soundcloud.com/')).toBeInTheDocument()
   })
 
-  it('only lets the artist pick dates from 2 months ahead, up to 14 of them', () => {
-    // Not the 1st of a month, so that the month the calendar opens on starts with days that are too soon.
+  it("only lets the artist pick dates from today in Québec, whatever the browser's time zone, up to 14 of them", () => {
+    // 23:30 on October 4 in Québec, which is already October 5 in Tokyo. Not the 1st of a month, so that the month the
+    // calendar opens on starts with days that are past.
+    vi.stubEnv('TZ', 'Asia/Tokyo')
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-10-04T12:00:00-04:00'))
-    onTestFinished(() => {
+    vi.setSystemTime(new Date('2026-10-04T23:30:00-04:00'))
+    try {
+      expect(new Date().getDate()).toBe(5)
+      renderForm()
+      const days = () => screen.getAllByRole('button', { name: CALENDAR_DAY })
+      // The calendar opens on the current month.
+      expect(screen.getByRole('button', { name: 'sam 3 octobre 2026' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'dim 4 octobre 2026' })).toBeEnabled()
+      expect(screen.getByText('à partir du 4 octobre 2026')).toBeInTheDocument()
+      expect(screen.getByText("jusqu'au 4 octobre 2027")).toBeInTheDocument()
+      const available = days().filter((day) => !day.hasAttribute('disabled'))
+      for (const day of available.slice(0, 14)) fireEvent.click(day)
+
+      expect(screen.getByText('14 / 14')).toBeInTheDocument()
+      expect(screen.getByText(/maximum atteint/)).toBeInTheDocument()
+      expect(days().filter((day) => !day.hasAttribute('disabled'))).toHaveLength(14)
+    } finally {
       vi.useRealTimers()
-    })
-
-    renderForm()
-    const days = () => screen.getAllByRole('button', { name: CALENDAR_DAY })
-    // The calendar opens on the first month that has dates to pick.
-    expect(screen.getByRole('button', { name: 'jeu 3 décembre 2026' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'ven 4 décembre 2026' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Mois suivant' }))
-    const available = days().filter((day) => !day.hasAttribute('disabled'))
-    for (const day of available.slice(0, 14)) fireEvent.click(day)
-
-    expect(screen.getByText('14 / 14')).toBeInTheDocument()
-    expect(screen.getByText(/maximum atteint/)).toBeInTheDocument()
-    expect(days().filter((day) => !day.hasAttribute('disabled'))).toHaveLength(14)
+      vi.unstubAllEnvs()
+    }
   })
 })
