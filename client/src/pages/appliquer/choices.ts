@@ -2,7 +2,7 @@ import type { PerformanceTypeId } from '../../application-fields'
 import type { ApplicantKind } from '../../applicant'
 import { countryOptions } from '../../artist-profile'
 import type { GenreId, LinkSiteId } from '../../artist-profile'
-import { quebecDayAndTime } from '../../quebec-time'
+import { addDays, quebecDayAndTime } from '../../quebec-time'
 
 // What the "Appliquer" form offers, and the limits it sets, on top of the rules that every profile and application has to
 // follow (see artist-profile.ts and application-fields.ts). The server doesn't know about these: team members can
@@ -45,7 +45,8 @@ export const PRIORITY_COUNTRIES = ['CA', 'US', 'FR', 'BE', 'CH']
 // Every country, with their codes, e.g. to find the United States by typing "US".
 export const COUNTRY_OPTIONS = countryOptions(PRIORITY_COUNTRIES).map((option) => ({ ...option, detail: option.key }))
 
-// Artists can pick dates from today, in Québec, up to MAX_MONTHS_AHEAD months from now, and at most MAX_DATES of them.
+// Artists can pick dates from tomorrow, in Québec, up to MAX_MONTHS_AHEAD months from today, and at most MAX_DATES of
+// them.
 export const MAX_MONTHS_AHEAD = 12
 export const MAX_DATES = 14
 
@@ -68,5 +69,5 @@ export function addMonths(day: string, months: number): string {
 // The first and last days an artist can pick, as "YYYY-MM-DD".
 export function selectableDates(now: Date): { first: string; last: string } {
   const today = dayInQuebec(now)
-  return { first: today, last: addMonths(today, MAX_MONTHS_AHEAD) }
+  return { first: addDays(today, 1), last: addMonths(today, MAX_MONTHS_AHEAD) }
 }
