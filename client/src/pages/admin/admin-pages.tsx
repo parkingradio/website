@@ -41,8 +41,9 @@ const pages = {
 
 export type PageName = keyof typeof pages
 
-// The page, as the router found it for the address, or « Page introuvable » in its place when it's for a section that
-// the team member's role isn't for (see SECTIONS in roles.ts), as for an unknown address under /admin (see app.tsx).
+// The page, as the router found it for the address, or « Page introuvable » in its place when it's one that the team
+// member's role isn't for, e.g. a section's (see SECTIONS in roles.ts), as for an unknown address under /admin (see
+// app.tsx).
 export default function AdminPage({ page }: { page: PageName }) {
   if (!useSees(page)) return <NotFound />
   const Page = pages[page]

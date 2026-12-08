@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Button } from './button'
 import { byWhom } from './describe'
 import { FormActions } from './fields'
 import { useFocusBack } from './use-form-opened-by'
@@ -12,20 +13,23 @@ export const NOTES_MAX_LENGTH = 2000
 type Noted = { notes: string; notesUpdatedBy: string | null; notesUpdatedAt: string | null }
 
 // What team members note about an item, for each other, under its status, in a light frame, and who last changed them,
-// with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a field in the
-// frame, while it's `open`, which `save` saves, returning the item as it's then saved, or why it couldn't be.
+// with « modifier » next to that, or only « ajouter une note » when there are none: either changes them in a field in
+// the frame, while it's `open`, which `save` saves, returning the item as it's then saved, or why it couldn't be.
+// Neither can be used for a reason that's `unavailable`, e.g. a resident's on a session that isn't theirs.
 //
 // They're shown as `loaded`, then as the last save left them, rather than from the page's item: the notes and the rest
 // of it are saved on their own, and can be at the same time, e.g. a status while the notes are saved, so a response that
 // arrives last doesn't put back the notes the other one changed.
 export function Notes({
   loaded,
+  unavailable = null,
   open,
   onOpen,
   onClose,
   save,
 }: {
   loaded: Noted
+  unavailable?: string | null
   open: boolean
   onOpen: () => void
   onClose: () => void
@@ -70,9 +74,9 @@ export function Notes({
   if (!item.notes) {
     return (
       <p className="admin-meta admin-notes-add">
-        <button type="button" ref={button} onClick={edit}>
+        <Button ref={button} unavailable={unavailable} onClick={edit}>
           ajouter une note
-        </button>
+        </Button>
       </p>
     )
   }
@@ -81,9 +85,9 @@ export function Notes({
       <p className="admin-text">{item.notes}</p>
       <p className="admin-meta">
         {byWhom('Notes modifiées', item.notesUpdatedBy, item.notesUpdatedAt)}{' '}
-        <button type="button" ref={button} aria-label="modifier les notes" onClick={edit}>
+        <Button ref={button} aria-label="modifier les notes" unavailable={unavailable} onClick={edit}>
           modifier
-        </button>
+        </Button>
       </p>
     </div>
   )

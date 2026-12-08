@@ -161,7 +161,7 @@ const kinds: [PhotoFolder, Kind][] = [
         const row = await session(newPhoto)
         return { id: row.id, key: row.flyerKey }
       },
-      removePhoto: (id) => sessionsStore(database.db).update(id, { flyer: null, updatedBy: createdBy, updatedAt: new Date() }),
+      removePhoto: (id) => sessionsStore(database.db).update(id, { flyer: null, updatedBy: createdBy, updatedAt: new Date() }, null),
       delete: (id) => sessionsStore(database.db).delete(id),
     },
   ],

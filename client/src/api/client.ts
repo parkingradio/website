@@ -85,8 +85,9 @@ export function onSessionEnded(listener: () => void): () => void {
 const forbiddenListeners = new Set<(path: string) => void>()
 
 // Calls `listener` with the endpoint's path, e.g. `/api/admin/team-members`, whenever a request to a team endpoint
-// fails with 403, until the function it returns is called: the team member's role isn't one the endpoint is for (see
-// docs/design/server/README.md), e.g. since it changed. Listeners are called like `onSessionEnded`'s.
+// fails with 403, until the function it returns is called: the team member's role isn't one the endpoint is for, or,
+// for a resident, the session isn't assigned to them (see docs/design/server/README.md), e.g. since their role changed.
+// Listeners are called like `onSessionEnded`'s.
 export function onForbidden(listener: (path: string) => void): () => void {
   forbiddenListeners.add(listener)
   return () => forbiddenListeners.delete(listener)

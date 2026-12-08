@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import type { Announcements } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { Button } from './button'
 import { closestVertically, nextPlaceCoordinates, withinList } from './sortable-places'
 import type { SortableHandle } from './use-sortable'
 import { GripIcon } from '../../grip-icon'
@@ -106,8 +107,16 @@ export function SortableList({
 
 // The handle that drags its item, at its start, named by `label`, e.g. "réordonner Aurore". While its list can't be
 // reordered, it's only aria-disabled, so that it keeps the focus, e.g. once its item is dropped and the move is saved
-// (see "Controls that can't be used" in docs/design/client/admin/layout.md): dnd-kit then drops its listeners.
-export function DragHandle({ handle: { ref, props, disabled }, label }: { handle: SortableHandle; label: string }) {
+// (see "Controls that can't be used" in docs/design/client/admin/layout.md): dnd-kit then drops its listeners. One that
+// can't be used for a reason, `unavailable`, which its list's `disabled` has to follow, says why (see button.tsx).
+export function DragHandle({ handle: { ref, props, disabled }, label, unavailable }: { handle: SortableHandle; label: string; unavailable?: string | null }) {
+  if (unavailable) {
+    return (
+      <Button className="admin-handle" aria-label={label} unavailable={unavailable}>
+        <GripIcon />
+      </Button>
+    )
+  }
   return (
     <button type="button" ref={ref} className="admin-handle" aria-label={label} aria-disabled={disabled || undefined} {...props}>
       <GripIcon />

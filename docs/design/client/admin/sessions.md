@@ -75,7 +75,8 @@ without a date come first, the most recently added first, then the others, the l
 A session whose status, or whether it's announced, no longer matches what the buttons show leaves the list as soon as
 that's saved. With "toutes", it stays. Only the dropdown that changed is locked while it's saved. When a session's
 status, or whether it's announced, can't be changed, the list says why above it, naming the session (see
-[Names](#names)), and its row keeps its value.
+[Names](#names)), and its row keeps its value. A resident can't use the dropdowns of the sessions that aren't theirs
+(see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 A field above the list searches the sessions (see [Searching lists](layout.md#searching-lists)) by their title, their
 type, their takeover's collective, their sets' performers, and their day, written out (e.g. "samedi 14 novembre 2026",
@@ -174,6 +175,14 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   the session has an event on RA, the confirmation first says « L'événement sur RA ne sera pas modifié. » (see
   [Events on RA](../../server/sessions.md#events-on-ra)).
 
+A resident only changes the sessions they're assigned to (see [Assignees](../../server/sessions.md#assignees)). On
+another session's page, they can't use what changes it, its status's and its announcement's buttons, "modifier" or
+"ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles, statuses, "déplacer",
+"modifier" and "×", and "ajouter un set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
+attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they
+can't use "m'attribuer", which says « Les résidents ne peuvent pas changer le responsable d'une session. », nor
+« supprimer la session », « Les résidents ne peuvent pas supprimer une session. ».
+
 Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
 RA (see [Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another
 session (see [Moving a set to another session](#moving-a-set-to-another-session)): opening one closes the other, losing
@@ -223,7 +232,9 @@ Once the session has its event on RA, its "Événement RA" only names it and lin
 ## The session form
 
 "nouvelle session" adds a session, as planned, with its sets (see [A new session's sets](#a-new-sessions-sets)), at
-`/admin/sessions/nouvelle`, then goes to its page. A new session starts without a type, which has to be picked. A
+`/admin/sessions/nouvelle`, then goes to its page. Residents can't use it, which says « Les résidents ne peuvent pas
+créer de session. », wherever it is, and the page shows [Page introuvable](../not-found.md) for them (see
+[Admin](layout.md)). A new session starts without a type, which has to be picked. A
 collective's page leads to it as its takeover, with "Takeover" and the collective picked (`?takeover=<id>`), and its
 application, as when the collective is picked (see [Applications](#applications)), unless it isn't one of the collectives
 loaded, e.g. when they can't be loaded, in which case nothing is picked. Since it then starts from the collectives and
@@ -255,7 +266,8 @@ the applications, it waits for them (see [Forms](layout.md#forms)). From top to 
   the team member's own. A new session starts with the team member as its assignee. An assignee who isn't one of them
   anymore, e.g. revoked while the page was open, is taken away, as the server has already done. When the team can't be
   loaded, the form says so: the session's assignee stays, but another one can't be picked (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Residents can't use it: it shows the session's
+  assignee, greyed out, and says « Les résidents ne peuvent pas changer le responsable d'une session. ».
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the
@@ -356,10 +368,11 @@ loaded along with them, and "Artistes" can't be used until it's loaded too, sinc
 
 A set's "déplacer" opens a panel under the sets, titled after the set, that moves it to another session (see
 [Sets' order](../../server/sessions.md#sets-order)). Its field, "Session", which gets the focus, offers every other
-session, loaded when the panel opens: first the planned ones, in the order of the list's default view, then the others,
-done or cancelled, in the order of its "toutes" view (see [The list](#the-list)). Each one is named as sessions are among
-others (see [Names](#names)), with its times in short, and its status unless it's planned. The field searches them as the
-list does, and the panel says when they can't be loaded.
+session, or for a resident every other session of theirs, loaded when the panel opens: first the planned ones, in the
+order of the list's default view, then the others, done or cancelled, in the order of its "toutes" view (see
+[The list](#the-list)). Each one is named as sessions are among others (see [Names](#names)), with its times in short,
+and its status unless it's planned. The field searches them as the list does, and the panel says when they can't be
+loaded.
 
 "déplacer" moves the set there, after its sets. It can't be used until a session is picked, nor while the session picked
 is cancelled and the set isn't, saying why (see [Controls that can't be used](layout.md#controls-that-cant-be-used)):
@@ -425,9 +438,10 @@ one that counts (see [Forms](layout.md#forms)).
 An application's page leads to a session's page, or to "nouvelle session", with the application, `?application=<id>`
 (see [Candidatures](candidatures.md)), whose forms then start from it:
 
-- On a session's page, unless the session is cancelled, a new set's form opens, filled in from the application: its
-  artist as the only performer, and the genres a set takes from them (see [A set's form](#a-sets-form)), its performance
-  types and "autre", and the application itself. The page scrolls to the form, whose heading gets the focus.
+- On a session's page, unless the session is cancelled, or, for a resident, isn't theirs, a new set's form opens, filled
+  in from the application: its artist as the only performer, and the genres a set takes from them (see
+  [A set's form](#a-sets-form)), its performance types and "autre", and the application itself. The page scrolls to the
+  form, whose heading gets the focus.
 - On "nouvelle session", an artist's application lists a set, filled in the same way, whose duration isn't known yet. A
   collective's application makes the session its collective's takeover, in place of `?takeover`, with the application
   picked. Above the form, the application's days and time slots are shown as its page shows them, with a link to it,

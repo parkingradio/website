@@ -21,6 +21,8 @@ type Endpoint = { method: string; url: string; access: Access }
 // refused.
 const EXPECTED: Record<Access, Record<Role, string | null>> = {
   team: { admin: null, staff: null, resident: null },
+  // Which sessions residents can change is up to each endpoint (see sessions/residents.db.test.ts).
+  assignee: { admin: null, staff: null, resident: null },
   staff: { admin: null, staff: null, resident: 'Only staff and admins can do this' },
   admin: { admin: null, staff: 'Only admins can do this', resident: 'Only admins can do this' },
 }

@@ -74,7 +74,11 @@ moving along the radio's rotation, is done once.
   the index of the endpoints says (see [Endpoints](#endpoints)): "team" for every role, "staff" for staff and admins,
   and "admin" for admins only. With the session of a team member whose role it isn't for, it fails with 403, whatever
   the request sends: `{"ok": false, "error": "Only staff and admins can do this"}`, or
-  `"Only admins can do this"`. Their requests other than `GET` that a browser says come from another origin, in
+  `"Only admins can do this"`. "assignee" is for staff and admins, and for residents only about the sessions they're
+  assigned to, and their sets (see [Assignees, in Sessions](sessions.md#assignees)): about another session, a resident's
+  request fails with 403, `{"ok": false, "error": "Only staff, admins and the session's assignee can do this"}`. That's
+  checked once the session is found, before anything else is checked against what's saved, or done, e.g. resolving a
+  track, or storing a flyer. Their requests other than `GET` that a browser says come from another origin, in
   `Sec-Fetch-Site` or else `Origin`, fail with 403 too. The tokens of apps (see [OAuth](oauth.md)) don't work there:
   they only work at `/mcp`. Besides the admin role, "admin" names the `/api/admin/` and `/admin` paths and what's named
   after them, e.g. the admin pages, which the whole team uses, whatever their role.
@@ -244,20 +248,20 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) | team | Every session, or those with a set an artist played, or a collective's takeovers, only those that start in a time range when one is given, with their sets |
 | [`GET /api/admin/sessions/:id`](sessions.md#get-apiadminsessionsid) | team | A session, with its sets |
 | [`GET /api/admin/sessions/:id/flyer`](sessions.md#get-apiadminsessionsidflyer) | team | A session's flyer, as it was sent, or one of its sizes |
-| [`PUT /api/admin/sessions/:id/flyer`](sessions.md#put-apiadminsessionsidflyer) | team | Giving a session a flyer, or replacing its flyer |
-| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | team | Removing a session's flyer |
-| [`POST /api/admin/sessions`](sessions.md#post-apiadminsessions) | team | Adding a session, with or without a flyer, and its sets |
-| [`PATCH /api/admin/sessions/:id`](sessions.md#patch-apiadminsessionsid) | team | Changing a session, only the fields it's sent |
-| [`PUT /api/admin/sessions/:id/status`](sessions.md#put-apiadminsessionsidstatus) | team | Marking a session as planned, done or cancelled, which can mark its sets too |
-| [`PUT /api/admin/sessions/:id/announced`](sessions.md#put-apiadminsessionsidannounced) | team | Announcing a session, or un-announcing it |
-| [`PUT /api/admin/sessions/:id/notes`](sessions.md#put-apiadminsessionsidnotes) | team | Changing what the team notes about a session, for each other |
-| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | team | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
-| [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | team | Adding a set to a session, which can make it planned again |
-| [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | team | Changing a set, only the fields it's sent |
-| [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | team | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
-| [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | team | Moving a set to another place among its session's sets |
-| [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | team | Moving a set to another session, which can change both sessions' statuses |
-| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | team | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
+| [`PUT /api/admin/sessions/:id/flyer`](sessions.md#put-apiadminsessionsidflyer) | assignee | Giving a session a flyer, or replacing its flyer |
+| [`DELETE /api/admin/sessions/:id/flyer`](sessions.md#delete-apiadminsessionsidflyer) | assignee | Removing a session's flyer |
+| [`POST /api/admin/sessions`](sessions.md#post-apiadminsessions) | staff | Adding a session, with or without a flyer, and its sets |
+| [`PATCH /api/admin/sessions/:id`](sessions.md#patch-apiadminsessionsid) | assignee | Changing a session, only the fields it's sent |
+| [`PUT /api/admin/sessions/:id/status`](sessions.md#put-apiadminsessionsidstatus) | assignee | Marking a session as planned, done or cancelled, which can mark its sets too |
+| [`PUT /api/admin/sessions/:id/announced`](sessions.md#put-apiadminsessionsidannounced) | assignee | Announcing a session, or un-announcing it |
+| [`PUT /api/admin/sessions/:id/notes`](sessions.md#put-apiadminsessionsidnotes) | assignee | Changing what the team notes about a session, for each other |
+| [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | staff | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
+| [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | assignee | Adding a set to a session, which can make it planned again |
+| [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | assignee | Changing a set, only the fields it's sent |
+| [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | assignee | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
+| [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | assignee | Moving a set to another place among its session's sets |
+| [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | assignee | Moving a set to another session, which can change both sessions' statuses |
+| [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | assignee | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
 | [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
@@ -268,14 +272,14 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`POST /api/admin/ics-subscription-token`](team-calendars.md#post-apiadminics-subscription-token) | team | Replacing that token, which makes the previous links stop working |
 | [`GET /api/admin/calendar`](calendar.md#get-apiadmincalendar) | team | The studio's sessions and unavailabilities over a range of days, its available time, and the feeds that unavailabilities and holds are read from, with their status, and, whatever the range, the sessions outside protected time and those without an assignee of the next 365 days, and the sessions without a date |
 | [`GET /api/admin/calendar/conflicts`](calendar.md#get-apiadmincalendarconflicts) | team | The conflicts over a range of days, the next 365 days by default, approved or not, or only those that are, or aren't, with their approvals, and the feeds |
-| [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | team | Approving a conflict that's expected, with the reason, or changing the reason |
-| [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | team | Un-approving a conflict, which then needs settling again |
+| [`PUT /api/admin/calendar/conflicts/:id/approval`](calendar.md#put-apiadmincalendarconflictsidapproval) | staff | Approving a conflict that's expected, with the reason, or changing the reason |
+| [`DELETE /api/admin/calendar/conflicts/:id/approval`](calendar.md#delete-apiadmincalendarconflictsidapproval) | staff | Un-approving a conflict, which then needs settling again |
 | [`GET /api/admin/calendar/feeds`](calendar.md#get-apiadmincalendarfeeds) | admin | The calendar feeds that the studio's unavailabilities and holds are read from, with their kinds, and when each was last read, or why that failed |
 | [`POST /api/admin/calendar/feeds/refresh`](calendar.md#post-apiadmincalendarfeedsrefresh) | team | Reading every calendar feed now, and the feeds once each read has ended |
 | [`POST /api/admin/calendar/feeds`](calendar.md#post-apiadmincalendarfeeds) | admin | Adding a calendar feed of unavailabilities or holds, once its link gives a calendar |
 | [`PATCH /api/admin/calendar/feeds/:id`](calendar.md#patch-apiadmincalendarfeedsid) | admin | Changing a calendar feed's name, kind or link, once a new link gives a calendar |
 | [`DELETE /api/admin/calendar/feeds/:id`](calendar.md#delete-apiadmincalendarfeedsid) | admin | Removing a calendar feed, and forgetting what was read from it |
-| [`POST /api/admin/sessions/:id/ra-publication`](ra-publication.md#post-apiadminsessionsidra-publication) | team | A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour |
+| [`POST /api/admin/sessions/:id/ra-publication`](ra-publication.md#post-apiadminsessionsidra-publication) | assignee | A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour |
 | [`GET /api/ra-publication`](ra-publication.md#get-apira-publication) | token | The event that the bookmarklet creates on Resident Advisor for a token's session |
 | [`GET /api/ra-publication/flyer`](ra-publication.md#get-apira-publicationflyer) | token | The flyer of a token's session, as the bookmarklet uploads it to Resident Advisor |
 | [`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event) | token | Setting a token's session's event on Resident Advisor, once the bookmarklet created it, only while it has none |

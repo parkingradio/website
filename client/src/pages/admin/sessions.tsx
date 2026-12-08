@@ -59,13 +59,14 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
-import { useLoggedInUser } from './logged-in'
+import { useCantAssign, useLoggedInUser, useNotForResidents, useNotTheirs } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { Notes } from './notes'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
+import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings, MoveSet } from './session-picker'
@@ -157,6 +158,7 @@ function SessionsTable({
   labelledBy?: string
   withType?: boolean
 }) {
+  const notTheirs = useNotTheirs()
   const header = (column: SessionColumn, label: string) =>
     sorting ? (
       <SortHeader column={column} sorting={sorting}>
@@ -200,6 +202,7 @@ function SessionsTable({
                 statuses={STATUSES}
                 labels={SESSION_STATUS_LABELS}
                 status={session.status}
+                unavailable={notTheirs(session)}
                 onChange={(status) => changeStatus(session, status)}
               />
             </td>
@@ -209,7 +212,7 @@ function SessionsTable({
                 statuses={ANNOUNCED_CHOICES}
                 labels={ANNOUNCED_LABELS}
                 status={announcedOf(session)}
-                unavailable={cantAnnounce(session)}
+                unavailable={notTheirs(session) ?? cantAnnounce(session)}
                 onChange={(announced) => announce(session, announced)}
               />
             </td>
@@ -236,9 +239,7 @@ export function OwnSessions({
     <>
       <h2 id={headingId}>Sessions</h2>
       <div className="admin-toolbar">
-        <Link to={newPath} className="admin-button">
-          nouvelle session
-        </Link>
+        <NewSessionLink to={newPath} />
       </div>
       {sessions.kind === 'error' && <SessionsFailure message={sessions.message} />}
       <ErrorMessage error={changes.error} />
@@ -395,9 +396,7 @@ export function SessionsPage() {
     <>
       <h1>Sessions</h1>
       <div className="admin-toolbar">
-        <Link to={newSessionPath()} className="admin-button">
-          nouvelle session
-        </Link>
+        <NewSessionLink to={newSessionPath()} />
         <SearchField query={query} onChange={setQuery} />
       </div>
       <SessionsList />
@@ -542,15 +541,19 @@ type OpenForm =
 function LoadedSession({ loaded }: { loaded: Session }) {
   // The session as the last change left it, which replaces the one loaded, but for its notes (see `Notes`).
   const [session, setSession] = useState(loaded)
-  // The application a new set is filled in from, unless the session is cancelled, from the page's address, until a form
-  // opens or closes.
+  // Why the team member can't change it, a resident whom it isn't assigned to, or null when they can.
+  const notTheirs = useNotTheirs()(session)
+  const cantAssign = useCantAssign()
+  const cantDelete = useNotForResidents('supprimer une session')
+  // The application a new set is filled in from, unless the session is cancelled, or the team member can't change it,
+  // from the page's address, until a form opens or closes.
   const [searchParams, setSearchParams] = useSearchParams()
   // What the session's form would have sent of the session as it was when it opened, which it compares with (see
   // `savedFields`).
   const [unchanged, setUnchanged] = useState<Partial<SessionFields>>()
   const [open, setOpen] = useState<OpenForm>(() => {
     const application = searchParams.get('application')
-    return application && session.status !== 'cancelled' ? { kind: 'set', id: null, application } : null
+    return application && session.status !== 'cancelled' && !notTheirs ? { kind: 'set', id: null, application } : null
   })
   const [busy, setBusy] = useState(false)
   // Why the session's status couldn't be changed, or why it couldn't be deleted.
@@ -734,7 +737,14 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       {session.updatedBy && <p className="admin-meta">{byWhom('Modifiée', session.updatedBy, session.updatedAt)}</p>}
 
       <h2>Statut</h2>
-      <StatusButtons statuses={STATUSES} labels={SESSION_STATUS_LABELS} status={session.status} busy={busy} onChange={changeStatus} />
+      <StatusButtons
+        statuses={STATUSES}
+        labels={SESSION_STATUS_LABELS}
+        status={session.status}
+        busy={busy}
+        unavailable={() => notTheirs}
+        onChange={changeStatus}
+      />
       {session.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', session.statusUpdatedBy, session.statusUpdatedAt)}</p>}
       <ErrorMessage error={error} />
       {/* Whether it's announced, under its status. */}
@@ -744,13 +754,14 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         labels={ANNOUNCED_LABELS}
         status={announcedOf(session)}
         busy={busy}
-        unavailable={(announced) => (announced === 'true' ? cantAnnounce(session) : null)}
+        unavailable={(announced) => notTheirs ?? (announced === 'true' ? cantAnnounce(session) : null)}
         onChange={changeAnnounced}
       />
       {session.announcedUpdatedBy && <p className="admin-meta">{byWhom('Annonce changée', session.announcedUpdatedBy, session.announcedUpdatedAt)}</p>}
       <ErrorMessage error={announcedError} />
       <Notes
         loaded={loaded}
+        unavailable={notTheirs}
         open={open?.kind === 'notes'}
         onOpen={() => openForm({ kind: 'notes' })}
         // Once they're saved or cancelled, unless another form opened meanwhile, which stays open.
@@ -795,15 +806,15 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       ) : (
         <>
           <div className="admin-toolbar">
-            <button
-              type="button"
+            <Button
+              unavailable={notTheirs}
               onClick={() => {
                 setUnchanged(sentFields(session))
                 openForm({ kind: 'session' })
               }}
             >
               modifier
-            </button>
+            </Button>
           </div>
           <dl className="admin-record" aria-label="Session">
             <dt>Quand</dt>
@@ -820,7 +831,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
                   {you && (
                     <>
                       {' '}
-                      <Button busy={assigning} onClick={() => assignYourself(you)}>
+                      <Button busy={assigning} unavailable={cantAssign} onClick={() => assignYourself(you)}>
                         m'attribuer
                       </Button>
                     </>
@@ -866,7 +877,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
                       }}
                     />
                   ) : (
-                    <PublishButton id={publishId} session={session} onClick={() => openForm({ kind: 'raEvent' })} />
+                    <PublishButton id={publishId} session={session} notTheirs={notTheirs} onClick={() => openForm({ kind: 'raEvent' })} />
                   )}
                 </>
               )}
@@ -879,7 +890,10 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         Sets
       </h2>
       <div className="admin-toolbar">
-        <Button unavailable={cancelled ? 'La session est annulée\u00a0: on ne peut pas lui ajouter de set.' : null} onClick={() => openForm({ kind: 'set', id: null })}>
+        <Button
+          unavailable={notTheirs ?? (cancelled ? 'La session est annulée\u00a0: on ne peut pas lui ajouter de set.' : null)}
+          onClick={() => openForm({ kind: 'set', id: null })}
+        >
           ajouter un set
         </Button>
       </div>
@@ -892,6 +906,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         <SetsTable
           session={session}
           busy={busy}
+          notTheirs={notTheirs}
           onStatus={changeSetStatus}
           onMove={moveSet}
           onMoveTo={(set) => openForm({ kind: 'move', id: set.id })}
@@ -926,7 +941,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
-      <Button onClick={remove} busy={busy}>
+      <Button unavailable={cantDelete} onClick={remove} busy={busy}>
         supprimer la session
       </Button>
     </>
@@ -961,6 +976,7 @@ function deleteText(session: Session): string {
 function SetsTable({
   session,
   busy,
+  notTheirs,
   onStatus,
   onMove,
   onMoveTo,
@@ -969,6 +985,8 @@ function SetsTable({
 }: {
   session: Session
   busy: boolean
+  // Why the team member can't change the session, if they can't.
+  notTheirs: string | null
   onStatus: (set: StudioSet, status: SessionStatus) => Promise<void>
   onMove: (from: number, to: number) => void
   onMoveTo: (set: StudioSet) => void
@@ -980,7 +998,7 @@ function SetsTable({
     <>
       {cancelled && <p className="admin-notice">La session est annulée&nbsp;: on ne peut pas rétablir ses sets.</p>}
       {/* Even while the session is cancelled. */}
-      <SortableList ids={session.sets.map((set) => set.id)} nameOf={(index) => `«\u00a0${setName(session.sets[index])}\u00a0»`} disabled={busy} onMove={onMove}>
+      <SortableList ids={session.sets.map((set) => set.id)} nameOf={(index) => `«\u00a0${setName(session.sets[index])}\u00a0»`} disabled={busy || !!notTheirs} onMove={onMove}>
         <table className="admin-table admin-table-controls" aria-label="Sets">
           <thead>
             <tr>
@@ -1001,6 +1019,7 @@ function SetsTable({
                 set={set}
                 cancelled={cancelled}
                 busy={busy}
+                notTheirs={notTheirs}
                 onStatus={(status) => onStatus(set, status)}
                 onMoveTo={() => onMoveTo(set)}
                 onEdit={() => onEdit(set)}
@@ -1019,6 +1038,7 @@ function SetRow({
   set,
   cancelled,
   busy,
+  notTheirs,
   onStatus,
   onMoveTo,
   onEdit,
@@ -1028,6 +1048,7 @@ function SetRow({
   // Whether its session is cancelled, which writes its status out.
   cancelled: boolean
   busy: boolean
+  notTheirs: string | null
   onStatus: (status: SessionStatus) => Promise<void>
   onMoveTo: () => void
   onEdit: () => void
@@ -1037,7 +1058,7 @@ function SetRow({
   return (
     <tr ref={ref} style={style} className={`admin-status-${set.status}`} data-dragging={dragging || undefined}>
       <td>
-        <DragHandle handle={handle} label={`réordonner : ${setName(set)}`} />
+        <DragHandle handle={handle} label={`réordonner : ${setName(set)}`} unavailable={notTheirs} />
       </td>
       <td className="admin-day">{setDuration(set)}</td>
       <td>{set.performers.length > 0 ? <Performers performers={set.performers} /> : MISSING}</td>
@@ -1050,17 +1071,25 @@ function SetRow({
         {cancelled ? (
           SET_STATUS_LABELS[set.status]
         ) : (
-          <StatusSelect label={`Statut : ${setName(set)}`} statuses={STATUSES} labels={SET_STATUS_LABELS} status={set.status} disabled={busy} onChange={onStatus} />
+          <StatusSelect
+            label={`Statut : ${setName(set)}`}
+            statuses={STATUSES}
+            labels={SET_STATUS_LABELS}
+            status={set.status}
+            disabled={busy}
+            unavailable={notTheirs}
+            onChange={onStatus}
+          />
         )}
       </td>
       <td>
-        <button type="button" data-set={set.id} data-action="move" aria-label={`déplacer : ${setName(set)}`} onClick={onMoveTo}>
+        <Button data-set={set.id} data-action="move" aria-label={`déplacer : ${setName(set)}`} unavailable={notTheirs} onClick={onMoveTo}>
           déplacer
-        </button>{' '}
-        <button type="button" aria-label={`modifier : ${setName(set)}`} onClick={onEdit}>
+        </Button>{' '}
+        <Button aria-label={`modifier : ${setName(set)}`} unavailable={notTheirs} onClick={onEdit}>
           modifier
-        </button>{' '}
-        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} busy={busy} onClick={onDelete}>
+        </Button>{' '}
+        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} unavailable={notTheirs} busy={busy} onClick={onDelete}>
           ×
         </Button>
       </td>

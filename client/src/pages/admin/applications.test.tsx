@@ -2493,6 +2493,90 @@ describe('Adding or linking a set or a session from an application’s page', ()
     expect(screen.getByRole('button', { name: 'lier une session existante' })).toHaveFocus()
   })
 
+  describe('for a resident', () => {
+    const RESIDENT = { '/api/admin/me': loggedInAs('resident') }
+    const yours = (session: Session): Session => ({ ...session, assignee: { id: 'resident-id', email: 'resident@example.com' } })
+
+    it('offers to add a set only to their own planned sessions, not a new one, and says when they have none, or when they could not be loaded', async () => {
+      const sessions = SESSIONS.map((session) => (['session-10', 'session-undated', 'session-done'].includes(session.id) ? yours(session) : session))
+      for (const [answer, placeholder, offered] of [
+        [{ ok: true, total: sessions.length, sessions }, 'choisir une session…', ['LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30 · date souhaitée', 'SANS DATE, date à déterminer1 h 00 min']],
+        [{ ok: true, total: SESSIONS.length, sessions: SESSIONS }, 'Aucune session planifiée ne vous est attribuée.', []],
+        [{ ok: false, error: 'Boom' }, 'choisir une session…', []],
+      ] as const) {
+        mockFetch({ ...PAGE, ...RESIDENT, '/api/admin/sessions': answer })
+        const { unmount } = renderAt('/admin/candidatures/application-1')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'créer un set' }))
+        await waitFor(() => expect(picker()).toHaveAttribute('placeholder', placeholder))
+        if (!answer.ok) expect(await screen.findByRole('alert')).toHaveTextContent("Les sessions n'ont pas pu être chargées : Boom")
+        fireEvent.click(picker())
+        expect(options()).toEqual(offered)
+        unmount()
+      }
+    })
+
+    it('greys out « créer une session », and links only their own takeovers', async () => {
+      const takeovers = [yours({ ...session('session-mine', 'ONDES TAKEOVER', '2026-11-15T02:00:00.000Z'), type: 'takeover' }), session('session-theirs', 'AUTRE', '2026-11-22T02:00:00.000Z')]
+      for (const [listed, placeholder, offered] of [
+        [takeovers, 'choisir une session…', ['ONDES TAKEOVER, sam. 14 nov. 202621 h – 22 h']],
+        [takeovers.slice(1), 'Aucune session de ce collectif à lier parmi vos sessions.', []],
+      ] as const) {
+        mockFetch({
+          ...LOGGED_IN,
+          ...RESIDENT,
+          '/api/admin/applications/application-1': { ok: true, application: { ...APPLICATION, artistId: null, collectiveId: 'collective-1' } },
+          '/api/admin/collectives/collective-1': { ok: true, collective: ONDES },
+          '/api/admin/artists?collective=collective-1': { ok: true, artists: [AURORE] },
+          '/api/admin/sessions?takeover=collective-1': { ok: true, total: listed.length, sessions: listed },
+        })
+        const { unmount } = renderAt('/admin/candidatures/application-1')
+
+        const create = await screen.findByRole('button', { name: 'créer une session' })
+        expectUnavailable(create, 'Les résidents ne peuvent pas créer de session.')
+        fireEvent.click(create)
+        expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/candidatures\/application-1$/)
+        fireEvent.click(screen.getByRole('button', { name: 'lier une session existante' }))
+        await waitFor(() => expect(picker()).toHaveAttribute('placeholder', placeholder))
+        fireEvent.click(picker())
+        expect(options()).toEqual(offered)
+        unmount()
+      }
+    })
+
+    it("says that residents can't add a session before saying that the application is rejected", async () => {
+      const rejected = { ...APPLICATION, artistId: null, collectiveId: 'collective-1', status: 'rejected', decision: 'rejected' }
+      mockFetch({
+        ...LOGGED_IN,
+        ...RESIDENT,
+        '/api/admin/applications/application-1': { ok: true, application: rejected },
+        '/api/admin/collectives/collective-1': { ok: true, collective: ONDES },
+      })
+      renderAt('/admin/candidatures/application-1')
+      expectUnavailable(await screen.findByRole('button', { name: 'créer une session' }), 'Les résidents ne peuvent pas créer de session.')
+      expectUnavailable(
+        screen.getByRole('button', { name: 'lier une session existante' }),
+        'Une candidature refusée ne peut pas avoir de set ou de session planifié ou joué.',
+      )
+    })
+
+    it('links only the sets of their own sessions', async () => {
+      for (const [sessions, placeholder, offered] of [
+        [ARTIST_SESSIONS.map((session) => (session.id === 'session-10' ? yours(session) : session)), 'choisir un set…', ['Set de Aurore, LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30']],
+        [ARTIST_SESSIONS, 'Aucun set de cet artiste à lier parmi vos sessions.', []],
+      ] as const) {
+        mockFetch({ ...LINKING, ...RESIDENT, '/api/admin/sessions?artist=artist-1': { ok: true, total: sessions.length, sessions } })
+        const { unmount } = renderAt('/admin/candidatures/application-1')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
+        await waitFor(() => expect(setPicker()).toHaveAttribute('placeholder', placeholder))
+        fireEvent.click(setPicker())
+        expect(options()).toEqual(offered)
+        unmount()
+      }
+    })
+  })
+
   it('says when there is nothing to link, or when the sessions could not be loaded', async () => {
     const owners = [
       { owner: {}, sessions: '/api/admin/sessions?artist=artist-1', open: 'lier un set existant', field: 'Set', none: 'Aucun set de cet artiste à lier.' },

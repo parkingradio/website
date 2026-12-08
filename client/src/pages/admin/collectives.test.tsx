@@ -864,6 +864,18 @@ describe('A collective’s page', () => {
     expectUnavailable(screen.getByRole('button', { name: 'supprimer le collectif' }), 'Les résidents ne peuvent pas supprimer un collectif.')
   })
 
+  it("doesn't let residents add a takeover, nor change those that aren't theirs", async () => {
+    const mine = { ...TAKEOVER, id: 'session-2', start: '2026-11-22T02:00:00.000Z', end: '2026-11-22T05:00:00.000Z', assignee: { id: 'resident-id', email: 'resident@example.com' } }
+    mockFetch({ ...ONDES_PAGE, '/api/admin/sessions?takeover=collective-1': { ok: true, sessions: [mine, TAKEOVER] }, '/api/admin/me': loggedInAs('resident') })
+    renderAt('/admin/artistes/collectifs/collective-1')
+    const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
+    for (const name of ['Statut', 'Annonce']) {
+      expect(await screen.findByRole('combobox', { name: named(`${name} : ONDES TAKEOVER, sam. 21 nov. 2026`) })).not.toHaveAttribute('aria-disabled')
+      expectUnavailable(screen.getByRole('combobox', { name: named(`${name} : ONDES TAKEOVER, sam. 14 nov. 2026`) }), why)
+    }
+    expectUnavailable(screen.getByRole('button', { name: 'nouvelle session' }), 'Les résidents ne peuvent pas créer de session.')
+  })
+
   it('announces a session of its takeovers from its row, which keeps it with its new value', async () => {
     mockFetch({ ...ONDES_PAGE, ...TAKEOVERS, 'PUT /api/admin/sessions/session-1/announced': { ok: true, session: { ...TAKEOVER, announced: true } } })
     renderAt('/admin/artistes/collectifs/collective-1')

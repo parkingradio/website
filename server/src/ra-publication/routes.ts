@@ -3,10 +3,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { bearerToken } from '../api/bearer.js'
 import { ApiError, ById, Ok, zodRoutes } from '../api/schemas.js'
+import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import type { TeamStore } from '../team/store.js'
 import { SentRaEvent, after } from '../sessions/fields.js'
 import { NO_SUCH_SESSION_ERROR, sessionBody } from '../sessions/routes.js'
-import { Conflict, HAS_RA_EVENT, SESSION_CANCELLED } from '../sessions/store.js'
+import { Conflict, HAS_RA_EVENT, SESSION_CANCELLED, mayChange } from '../sessions/store.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
 import type { Photos } from '../artists/store.js'
 import type { RaEventsReader } from '../ra-events/routes.js'
@@ -102,17 +103,20 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
   zodRoutes(app).post(
     '/api/admin/sessions/:id/ra-publication',
     {
-      config: { access: 'team', tool: null },
+      config: { access: 'assignee', tool: null },
       schema: {
         summary: "A token for publishing a session's event on Resident Advisor with the bookmarklet, which lasts an hour",
         tags: ['Publishing on RA'],
         params: ById,
-        response: { 200: z.object({ ok: z.literal(true), token: z.string() }).meta({ id: 'RaPublicationToken' }), 404: ApiError, 409: RaPublicationConflict },
+        response: { 200: z.object({ ok: z.literal(true), token: z.string() }).meta({ id: 'RaPublicationToken' }), 403: ApiError, 404: ApiError, 409: RaPublicationConflict },
       },
     },
     async (request, reply) => {
       const row = await options.store.get(request.params.id)
       if (!row) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
+      // The token isn't checked against the session's assignee again once it's given (see "The token" in
+      // docs/design/server/ra-publication.md), so this is the only check, which needs no transaction.
+      if (!mayChange(row, sessionsLimitedTo(request.user!))) return reply.status(403).send({ ok: false, error: NOT_THE_ASSIGNEE })
       const refused = whyNotPublishable(row)
       if (refused) return reply.status(409).send(refused)
       const { id: userId, sessionVersion } = request.user!

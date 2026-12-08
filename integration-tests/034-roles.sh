@@ -74,14 +74,31 @@ expect_status 400
 change_role 00000000-0000-0000-0000-000000000000 staff
 expect_status 404
 
-echo "  which takes effect right away, for the logged-in sessions they already had: a resident deletes a session, but not an artist"
+echo "  which takes effect right away, for the logged-in sessions they already had: a resident changes the session assigned to them, but not another"
+cookie="$ADMIN_COOKIE"
+mine="$(new_session)"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"assignee\":\"${resident_id}\"}"
+expect_status 200
+theirs="$(new_session)"
 cookie="$resident_cookie"
 json GET "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains '"role":"resident"'
-session="$(new_session)"
-json DELETE "${BASE_URL}/api/admin/sessions/${session}"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"name\":\"MINE\",\"assignee\":\"${resident_id}\"}"
 expect_status 200
+expect_body_contains '"name":"MINE"'
+json PATCH "${BASE_URL}/api/admin/sessions/${theirs}" '{"name":"THEIRS"}'
+expect_refused "Only staff, admins and the session's assignee can do this"
+
+echo "  nor its assignee, and they don't add sessions, delete them, or approve conflicts, nor delete an artist"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" '{"assignee":null}'
+expect_refused "Only staff and admins can change a session's assignee"
+request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignee":null}' "${BASE_URL}/api/admin/sessions"
+expect_refused 'Only staff and admins can do this'
+json DELETE "${BASE_URL}/api/admin/sessions/${mine}"
+expect_refused 'Only staff and admins can do this'
+json PUT "${BASE_URL}/api/admin/calendar/conflicts/0123456789abcdef0123456789abcdef/approval" '{"reason":"Attendu"}'
+expect_refused 'Only staff and admins can do this'
 json DELETE "${BASE_URL}/api/admin/artists/00000000-0000-0000-0000-000000000000"
 expect_refused 'Only staff and admins can do this'
 json GET "${BASE_URL}/api/admin/radio/credentials"

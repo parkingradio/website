@@ -36,7 +36,7 @@ import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput 
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
-import { useLoggedInUser } from './logged-in'
+import { useCantAssign, useLoggedInUser } from './logged-in'
 import { PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 
@@ -427,6 +427,8 @@ const NO_ASSIGNEE: ComboboxOption = { key: '', label: 'Aucun responsable' }
 // has while they're not loaded yet, or when they couldn't be (null) (see "Assignees" in docs/design/server/sessions.md).
 // Once they're loaded, an assignee who isn't one of them anymore, e.g. revoked while the page was open, shows as none,
 // as the server has already taken them from the session, while the form keeps them, so that it isn't a change.
+// Residents, who can't change it, only see it, greyed out, as a button that looks like the field, like a status that
+// can't be changed (see StatusSelect in list-controls.tsx).
 export function AssigneeField({
   assignee,
   team,
@@ -437,6 +439,17 @@ export function AssigneeField({
 }: GroupProps<TeamMemberReference | null> & UnpickedProps & { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null }) {
   const inputId = useId()
   const you = useLoggedInUser()?.id
+  const cant = useCantAssign()
+  if (cant) {
+    return (
+      <div className="admin-field">
+        <label htmlFor={inputId}>Responsable</label>
+        <Button id={inputId} className="admin-status-select" role="combobox" aria-expanded={false} unavailable={cant}>
+          {assignee ? teamMemberName(assignee, you) : NO_ASSIGNEE.label}
+        </Button>
+      </div>
+    )
+  }
   const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
   const options = [NO_ASSIGNEE, ...listed.map((teamMember) => ({ key: teamMember.id, label: teamMemberName(teamMember, you) }))]
   return (

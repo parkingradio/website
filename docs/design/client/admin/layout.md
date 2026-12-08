@@ -43,12 +43,14 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Équipe](equipe.md), for admins
 - [Configuration](configuration.md), for admins
 
-An address under `/admin` that isn't one of its pages, and a page of a section the team member's role isn't for, e.g.
-when its address is typed in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once
-logged in: logged out, they show the login form first, like the admin pages. The role is read again each time an admin
-page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
-because of the role (see [Conventions](../../server/README.md#conventions)), so that what's shown follows a change of
-role, a page that's no longer for it included, which gives way to Page introuvable, losing what wasn't saved.
+An address under `/admin` that isn't one of its pages, and a page the team member's role isn't for, e.g. a section's,
+or for a resident the page that adds a session (see [Sessions](sessions.md#the-session-form)), when its address is typed
+in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once logged in: logged out, they
+show the login form first, like the admin pages. The role is read again each time an admin page opens, when the
+browser's tab is shown again, at most once a minute, and as soon as the server refuses a request with 403, e.g.
+because of the role, or because a session isn't the resident's (see [Conventions](../../server/README.md#conventions)),
+so that what's shown follows a change of role, a page that's no longer for it included, which gives way to Page
+introuvable, losing what wasn't saved.
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
@@ -174,10 +176,17 @@ rejected application in a planned set's form, is listed greyed out, and screen r
 A control that residents can't use (see [Roles](../../server/team.md#roles)), e.g. « supprimer l'artiste », is greyed
 out for them like one that a rule keeps from being used, and its tooltip says that residents can't do it, without
 naming who can, e.g. « Les résidents ne peuvent pas supprimer un artiste. ». What's around it stays, e.g. what deleting
-the artist would do.
+the artist would do. Likewise, residents only change the sessions they're assigned to (see
+[Assignees](../../server/sessions.md#assignees)): every control that changes another session, or its sets, is greyed
+out for them, saying « Les résidents ne peuvent modifier que les sessions qui leur sont attribuées. », without the page
+saying it otherwise, and the fields that pick a session to change, e.g. the one that moves a set to another session,
+only offer theirs. Why residents can't use a control takes precedence over why a rule keeps it from being used, e.g. a
+cancelled session's.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
-replaced by its value, written out, and the list says why once, above it, rather than in a tooltip.
+replaced by its value, written out, and the list says why once, above it, rather than in a tooltip, whatever the role.
+Dropdowns that residents can't use, e.g. the statuses of the sets of a session that isn't theirs, stay dropdowns,
+greyed out, each saying why.
 
 ## Reordering
 

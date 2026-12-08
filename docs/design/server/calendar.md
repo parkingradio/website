@@ -19,8 +19,8 @@ secrets.
 The server gives the studio's calendar: its sessions and unavailabilities over a range of days, its
 [available time](#availability), and what needs settling: the sessions outside protected time, the sessions without an
 assignee, and the sessions without a date (see [The calendar](#the-calendar)). It gives the calendar's
-[conflicts](#conflicts) on their own: they need settling too, unless a team member approved them because they're
-expected (see [Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
+[conflicts](#conflicts) on their own: they need settling too, unless they're approved because they're expected (see
+[Approving conflicts](#approving-conflicts)). It doesn't give holds themselves.
 
 ## Feeds
 
@@ -167,8 +167,8 @@ has:
 ### Approving conflicts
 
 Some conflicts are expected, and nothing can be done about them, e.g. a session whose DJ is the guest staying at the
-studio during it. A team member approves such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne au
-studio »: it then no longer needs settling. Approving it again replaces its reason, and who approved it and when.
+studio during it. Staff and admins approve such a conflict, with the reason, e.g. « L'artiste est l'invité qui séjourne
+au studio »: it then no longer needs settling. Approving it again replaces its reason, and who approved it and when.
 Un-approving it makes it need settling again.
 
 An approval is about what its conflict's id is made from, so it applies to every conflict with that id, and to no other.

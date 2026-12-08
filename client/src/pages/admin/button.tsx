@@ -14,6 +14,8 @@ export function Button({
   type = 'button',
   disabled,
   onClick,
+  onFocus,
+  onBlur,
   ref,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -100,10 +102,14 @@ export function Button({
         onPointerDown={(event) => (tapping.current = event.pointerType !== 'mouse')}
         onClick={click}
         // Only the keyboard's focus shows it, since browsers also focus a button when it's clicked or tapped.
-        onFocus={(event) => setFocused(event.currentTarget.matches(':focus-visible'))}
-        onBlur={() => {
+        onFocus={(event) => {
+          setFocused(event.currentTarget.matches(':focus-visible'))
+          onFocus?.(event)
+        }}
+        onBlur={(event) => {
           setFocused(false)
           setPinned(false)
+          onBlur?.(event)
         }}
       />
       {lines.length > 0 && (

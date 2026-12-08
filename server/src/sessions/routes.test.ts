@@ -9,7 +9,7 @@ import { JPEG, PNG, UNREADABLE_JPEG, memoryPhotos } from '../artists/test-photos
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
 import { MAX_MINUTES } from './fields.js'
-import { BrokenFields, Conflict, NoSuchReference, flyerColumns } from './store.js'
+import { BrokenFields, Conflict, Forbidden, NoSuchReference, flyerColumns } from './store.js'
 import type { NewSet, SessionsStore, StoredSession, StoredSet } from './store.js'
 import { sessionsRoutes } from './routes.js'
 
@@ -136,7 +136,11 @@ const store: SessionsStore = {
     rows = rows.filter((session) => session.id !== id)
     return row ?? null
   },
-  getSet: async (id) => sessionOf(id)?.sets.find((set) => set.id === id) ?? null,
+  getSet: async (id) => {
+    const session = sessionOf(id)
+    const set = session?.sets.find((set) => set.id === id)
+    return set ? { ...set, assigneeId: session!.assigneeId } : null
+  },
   addSet: vi.fn<SessionsStore['addSet']>(async (sessionId, set) => {
     const session = rows.find((row) => row.id === sessionId)
     if (!session) return null
@@ -217,12 +221,15 @@ function set(changes: object = {}) {
   }
 }
 
+// A resident, whom the sessions the tests assign them are assigned to.
+const RESIDENT = { id: 'resident-id', email: 'resident@example.com', sessionVersion: 0 }
+
 // If `logs` is given, every line the app logs is added to it.
 async function buildApp(logs?: string[]) {
   const app = Fastify(logs ? { logger: { stream: { write: (line: string) => logs.push(line) } } } : {})
   useZodSchemas(app)
   await app.register(fastifyCookie)
-  acceptSessions(app)
+  acceptSessions(app, { [RESIDENT.id]: 'resident' })
   await app.register(sessionsRoutes, { store, photos, resolveTrack })
   return app
 }
@@ -636,7 +643,7 @@ describe('sessions routes', () => {
       expect(store.create).toHaveBeenLastCalledWith(expect.objectContaining({ applicationId: 'application-1' }), [])
       const set = await addSet(app, 'session-1', { application: 'application-2' })
       expect(set.json().session.sets[0].application).toEqual({ id: 'application-2', receivedAt: '2026-10-01T12:00:00-04:00' })
-      expect(store.addSet).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: 'application-2' }))
+      expect(store.addSet).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: 'application-2' }), null)
     })
 
     it('takes it from a session or a set with null, or a blank string, and leaves it as it is when a change does not send it', async () => {
@@ -646,9 +653,9 @@ describe('sessions routes', () => {
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.application).toMatchObject({ id: 'application-1' })
       expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { genres: [] })).json().session.sets[0].application).toMatchObject({ id: 'application-2' })
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { application: ' ' })).json().session.application).toBeNull()
-      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: null }))
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: null }), null)
       expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { application: null })).json().session.sets[0].application).toBeNull()
-      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.objectContaining({ applicationId: null }))
+      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.objectContaining({ applicationId: null }), null)
     })
 
     it('needs it, or null, to add a session or a set, and refuses anything else in a change', async () => {
@@ -704,9 +711,9 @@ describe('sessions routes', () => {
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.assignee).toMatchObject({ id: 'admin-1' })
       const changed = await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'admin-2' })
       expect(changed.json().session).toMatchObject({ assignee: { id: 'admin-2', email: 'admin-2@example.com' }, updatedBy: 'admin@example.com' })
-      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: 'admin-2', updatedBy: 'admin@example.com' }))
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: 'admin-2', updatedBy: 'admin@example.com' }), null)
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: ' ' })).json().session.assignee).toBeNull()
-      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: null }))
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: null }), null)
     })
 
     it("needs it, or null, to add a session, and refuses anything else, or a team member who doesn't exist or hasn't accepted their invite", async () => {
@@ -911,7 +918,7 @@ describe('sessions routes', () => {
         expect(response.statusCode).toBe(200)
         // Its flyer is part of the session, so who changed it, and when, are the session's.
         expect(response.json()).toEqual({ ok: true, session: { ...before, hasFlyer: true, updatedBy: 'admin@example.com', updatedAt: expect.any(String) } })
-        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', flyerChange('sessions/flyer-1.jpg', 'image/jpeg'))
+        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', flyerChange('sessions/flyer-1.jpg', 'image/jpeg'), null)
         expect(photos.store).toHaveBeenCalledExactlyOnceWith({ body: JPEG, type: 'image/jpeg', sizes: expect.any(Map) }, 'sessions')
         expect(photos.deleteUnused).not.toHaveBeenCalled()
         const served = await get(app, '/api/admin/sessions/session-1/flyer')
@@ -920,7 +927,7 @@ describe('sessions routes', () => {
 
         response = await putFlyer(app, 'session-1', { flyer: PNG })
         expect(response.statusCode).toBe(200)
-        expect(store.update).toHaveBeenLastCalledWith('session-1', flyerChange('sessions/flyer-2.png', 'image/png'))
+        expect(store.update).toHaveBeenLastCalledWith('session-1', flyerChange('sessions/flyer-2.png', 'image/png'), null)
         expect(photos.deleteUnused).toHaveBeenCalledExactlyOnceWith('sessions/flyer-1.jpg')
         expect(photos.photos()).toEqual(['sessions/flyer-2.png'])
         // The new flyer has another ETag, so a browser that has the one it replaced gets it.
@@ -966,7 +973,7 @@ describe('sessions routes', () => {
         })
         expect(response.statusCode).toBe(200)
         expect(response.json().session).toMatchObject({ description: '', hasFlyer: true })
-        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', flyerChange('sessions/flyer-1.png', 'image/png'))
+        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', flyerChange('sessions/flyer-1.png', 'image/png'), null)
       })
 
       it("deletes the new flyer, keeping the session's, when there's no such session, or the session isn't saved", async () => {
@@ -1006,7 +1013,7 @@ describe('sessions routes', () => {
         let response = await send(app, 'DELETE', '/api/admin/sessions/session-1/flyer')
         expect(response.statusCode).toBe(200)
         expect(response.json()).toEqual({ ok: true, session: { ...before, hasFlyer: false, updatedBy: 'admin@example.com', updatedAt: expect.any(String) } })
-        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', { flyer: null, updatedBy: 'admin@example.com', updatedAt: expect.any(Date) })
+        expect(store.update).toHaveBeenCalledExactlyOnceWith('session-1', { flyer: null, updatedBy: 'admin@example.com', updatedAt: expect.any(Date) }, null)
         expect(photos.deleteUnused).toHaveBeenCalledExactlyOnceWith('sessions/flyer-1.jpg')
         expect(stored.size).toBe(0)
         // A browser that has the flyer doesn't get it anymore.
@@ -1138,11 +1145,11 @@ describe('sessions routes', () => {
       let response = await send(app, 'PUT', '/api/admin/sets/set-4/position', { position: 0 })
       expect(response.statusCode).toBe(200)
       expect(await ids(response)).toEqual(['set-4', 'set-2', 'set-3'])
-      expect(store.moveSet).toHaveBeenLastCalledWith('set-4', 0)
+      expect(store.moveSet).toHaveBeenLastCalledWith('set-4', 0, null)
       // Past the last, which the store takes care of.
       response = await send(app, 'PUT', '/api/admin/sets/set-4/position', { position: Number.MAX_SAFE_INTEGER })
       expect(response.statusCode).toBe(200)
-      expect(store.moveSet).toHaveBeenLastCalledWith('set-4', Number.MAX_SAFE_INTEGER)
+      expect(store.moveSet).toHaveBeenLastCalledWith('set-4', Number.MAX_SAFE_INTEGER, null)
       expect(await ids(response)).toEqual(['set-2', 'set-3', 'set-4'])
     })
 
@@ -1183,14 +1190,14 @@ describe('sessions routes', () => {
       expect(session.sets[1]).toMatchObject({ updatedBy: 'admin@example.com', status: 'planned' })
       expect(previousSession.id).toBe('session-1')
       expect(previousSession.sets.map(({ id }: { id: string }) => id)).toEqual(['set-3'])
-      expect(store.moveSetToSession).toHaveBeenLastCalledWith('set-2', 'session-4', { updatedBy: 'admin@example.com', updatedAt: expect.any(Date) })
+      expect(store.moveSetToSession).toHaveBeenLastCalledWith('set-2', 'session-4', { updatedBy: 'admin@example.com', updatedAt: expect.any(Date) }, null)
     })
 
     it("takes the session's id in any case", async () => {
       const app = await buildApp()
       await sessionWithSet(app)
       await send(app, 'PUT', '/api/admin/sets/set-2/session', { session: 'SESSION-1' })
-      expect(store.moveSetToSession).toHaveBeenLastCalledWith('set-2', 'session-1', expect.anything())
+      expect(store.moveSetToSession).toHaveBeenLastCalledWith('set-2', 'session-1', expect.anything(), null)
     })
 
     it('refuses a session that is not a string, or other fields', async () => {
@@ -1256,7 +1263,7 @@ describe('sessions routes', () => {
         raEventId: null,
         updatedBy: 'admin@example.com',
         updatedAt: expect.any(Date),
-      })
+      }, null)
     })
 
     it("changes every field, as the admin pages' form sends them, but not its status or its sets, which can then add up to more than it", async () => {
@@ -1635,7 +1642,7 @@ describe('sessions routes', () => {
         youtubeVideo: { id: 'dQw4w9WgXcQ' },
         updatedBy: 'admin@example.com',
       })
-      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', { genres: ['techno'], durationMinutes: 30, updatedBy: 'admin@example.com', updatedAt: expect.any(Date) })
+      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', { genres: ['techno'], durationMinutes: 30, updatedBy: 'admin@example.com', updatedAt: expect.any(Date) }, null)
       expect(resolveTrack).not.toHaveBeenCalled()
     })
 
@@ -1761,11 +1768,113 @@ describe('sessions routes', () => {
       const deleted = await send(app, 'DELETE', '/api/admin/sets/set-2')
       expect(deleted.statusCode).toBe(200)
       expect(deleted.json()).toMatchObject({ ok: true, session: { id: 'session-1', sets: [] } })
-      expect(store.deleteSet).toHaveBeenLastCalledWith('set-2', { statusUpdatedBy: 'admin@example.com', statusUpdatedAt: expect.any(Date) })
+      expect(store.deleteSet).toHaveBeenLastCalledWith('set-2', { statusUpdatedBy: 'admin@example.com', statusUpdatedAt: expect.any(Date) }, null)
       expect(rows[0].sets).toEqual([])
       const response = await send(app, 'DELETE', '/api/admin/sets/set-2')
       expect(response.statusCode).toBe(404)
       expect(response.json()).toEqual({ ok: false, error: 'No such set' })
+    })
+  })
+
+  // Which sessions residents change is checked by the store, along with the change (see residents.db.test.ts), and
+  // before then by the routes that do something before the store saves the change.
+  describe("a resident's requests", () => {
+    const NOT_THE_ASSIGNEE = { ok: false, error: "Only staff, admins and the session's assignee can do this" }
+
+    // Session-1, with set-2, which is the resident's, and session-3, with set-4, which isn't.
+    async function residentsAndOther(app: App) {
+      await sessionWithSet(app)
+      await createSession(app, { start: '2026-11-21T21:00-05:00' })
+      await addSet(app, 'session-3')
+      changeSession('session-1', { assigneeId: RESIDENT.id, assignee: { id: RESIDENT.id, email: RESIDENT.email } })
+      vi.clearAllMocks()
+    }
+
+    async function asResident(app: App, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) {
+      return app.inject({ method, url, payload, cookies: await sessionCookies(RESIDENT) })
+    }
+
+    async function flyerAsResident(app: App, id: string) {
+      return app.inject({ method: 'PUT', url: `/api/admin/sessions/${id}/flyer`, ...multipartBody({ flyer: JPEG }), cookies: await sessionCookies(RESIDENT) })
+    }
+
+    it('are refused about a session that is not theirs before SoundCloud is asked, or a flyer is stored, but after a 404', async () => {
+      const app = await buildApp()
+      await residentsAndOther(app)
+      for (const response of [
+        await asResident(app, 'POST', '/api/admin/sessions/session-3/sets', set()),
+        await asResident(app, 'PATCH', '/api/admin/sets/set-4', { soundcloudTrack: 'https://soundcloud.com/parkingdotradio/other' }),
+        await flyerAsResident(app, 'session-3'),
+      ]) {
+        expect({ status: response.statusCode, body: response.json() }).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
+      }
+      expect(resolveTrack).not.toHaveBeenCalled()
+      expect(photos.store).not.toHaveBeenCalled()
+      expect(store.addSet).not.toHaveBeenCalled()
+      expect(store.updateSet).not.toHaveBeenCalled()
+      expect(store.update).not.toHaveBeenCalled()
+
+      expect((await asResident(app, 'POST', '/api/admin/sessions/session-9/sets', set())).statusCode).toBe(404)
+      expect((await asResident(app, 'PATCH', '/api/admin/sets/set-9', { genres: [] })).statusCode).toBe(404)
+      expect((await flyerAsResident(app, 'session-9')).json()).toEqual({ ok: false, error: 'No such session' })
+      // A flyer that can't be read comes first, since it's read before the session is looked for.
+      const unreadable = await app.inject({
+        method: 'PUT',
+        url: '/api/admin/sessions/session-3/flyer',
+        ...multipartBody({ flyer: Buffer.from('%PDF-1.7') }),
+        cookies: await sessionCookies(RESIDENT),
+      })
+      expect(unreadable.statusCode).toBe(400)
+    })
+
+    it("are refused about a cancelled session that isn't theirs, rather than told that it's cancelled", async () => {
+      const app = await buildApp()
+      await residentsAndOther(app)
+      changeSession('session-3', { status: 'cancelled' })
+      const response = await asResident(app, 'POST', '/api/admin/sessions/session-3/sets', set())
+      expect({ status: response.statusCode, body: response.json() }).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
+    })
+
+    it('go through to the store, which is told whose sessions they can change, about their own sessions', async () => {
+      const app = await buildApp()
+      await residentsAndOther(app)
+      expect((await asResident(app, 'POST', '/api/admin/sessions/session-1/sets', set({ soundcloudTrack: null }))).statusCode).toBe(200)
+      expect(store.addSet).toHaveBeenLastCalledWith('session-1', expect.anything(), RESIDENT.id)
+      expect((await asResident(app, 'PATCH', '/api/admin/sets/set-2', { genres: [] })).statusCode).toBe(200)
+      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.anything(), RESIDENT.id)
+      expect((await flyerAsResident(app, 'session-1')).statusCode).toBe(200)
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ flyer: expect.anything() }), RESIDENT.id)
+      for (const [method, url, payload, called] of [
+        ['PATCH', '/api/admin/sessions/session-1', { name: 'X' }, store.update],
+        ['PUT', '/api/admin/sessions/session-1/status', { status: 'done' }, store.setStatus],
+        ['PUT', '/api/admin/sessions/session-1/announced', { announced: true }, store.setAnnounced],
+        ['PUT', '/api/admin/sessions/session-1/notes', { notes: 'x' }, store.writeNotes],
+        ['PUT', '/api/admin/sets/set-2/status', { status: 'done' }, store.setSetStatus],
+        ['PUT', '/api/admin/sets/set-2/position', { position: 0 }, store.moveSet],
+        ['PUT', '/api/admin/sets/set-2/session', { session: 'session-1' }, store.moveSetToSession],
+        // Last, since it's then gone.
+        ['DELETE', '/api/admin/sets/set-2', undefined, store.deleteSet],
+      ] as const) {
+        expect((await asResident(app, method, url, payload)).statusCode, url).toBe(200)
+        expect(vi.mocked(called).mock.lastCall!.at(-1), url).toBe(RESIDENT.id)
+      }
+      // Staff and admins change every session.
+      expect((await send(app, 'PUT', '/api/admin/sessions/session-3/status', { status: 'done' })).statusCode).toBe(200)
+      expect(vi.mocked(store.setStatus).mock.lastCall!.at(-1)).toBeNull()
+    })
+
+    it("respond 403 with the store's refusal", async () => {
+      const app = await buildApp()
+      await residentsAndOther(app)
+      vi.mocked(store.update).mockRejectedValueOnce(new Forbidden("Only staff and admins can change a session's assignee"))
+      const response = await asResident(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: null })
+      expect({ status: response.statusCode, body: response.json() }).toEqual({
+        status: 403,
+        body: { ok: false, error: "Only staff and admins can change a session's assignee" },
+      })
+      vi.mocked(store.moveSetToSession).mockRejectedValueOnce(new Forbidden(NOT_THE_ASSIGNEE.error))
+      const moved = await asResident(app, 'PUT', '/api/admin/sets/set-2/session', { session: 'session-3' })
+      expect({ status: moved.statusCode, body: moved.json() }).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
     })
   })
 })
