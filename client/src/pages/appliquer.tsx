@@ -523,7 +523,12 @@ export function Appliquer() {
               </button>
               <p className="send-note">
                 Les champs marqués d'un <span className="required">*</span> sont obligatoires. Votre candidature est envoyée à l'équipe de
-                parking.radio.
+                parking.radio. Notre{' '}
+                {/* In a new tab, so that the form, which isn't kept, isn't lost. */}
+                <a href="/confidentialite" target="_blank" rel="noreferrer">
+                  politique de confidentialité
+                </a>{' '}
+                explique ce que nous en faisons.
               </p>
             </div>
           </div>

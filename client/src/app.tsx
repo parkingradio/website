@@ -7,6 +7,7 @@ import { Programmation } from './pages/programmation'
 import { SynthMeetups } from './pages/synth-meetups'
 import { Appliquer } from './pages/appliquer'
 import { Contribuer } from './pages/contribuer'
+import { Confidentialite } from './pages/confidentialite'
 import { NotFound } from './pages/not-found'
 import { AutoriserTermine } from './pages/autoriser-termine'
 import { AdminPage, AdminShell } from './pages/admin/shell'
@@ -22,6 +23,7 @@ function App() {
           <Route path="synth-meetups" element={<SynthMeetups />} />
           <Route path="appliquer" element={<Appliquer />} />
           <Route path="contribuer" element={<Contribuer />} />
+          <Route path="confidentialite" element={<Confidentialite />} />
           {/* Where apps send team members once they're done connecting. It loads with the public pages, needing nothing of the admin ones. */}
           <Route path="autoriser/termine" element={<AutoriserTermine />} />
           <Route element={<AdminShell />}>

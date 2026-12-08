@@ -138,3 +138,15 @@ describe('Layout environment', () => {
     expect(document.title).toBe('parking.radio')
   })
 })
+
+describe('Layout footer', () => {
+  it('links every page to the privacy policy, which it marks as current there', () => {
+    renderAt('/archives')
+
+    const link = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'confidentialité' })
+    expect(link).not.toHaveAttribute('aria-current')
+    fireEvent.click(link)
+    expect(screen.getByRole('heading', { level: 1, name: 'Politique de confidentialité' })).toBeInTheDocument()
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+})

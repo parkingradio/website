@@ -62,6 +62,7 @@ design: when they disagree, these documents still win.
 | [Synth Meetups](client/synth-meetups.md) | The Synth Meetups |
 | [Appliquer](client/appliquer.md) | The form artists apply through |
 | [Contribuer](client/contribuer.md) | Donations |
+| [Confidentialité](client/confidentialite.md) | The site's privacy policy |
 | [Page introuvable](client/not-found.md) | Any URL that isn't one of the site's pages |
 | [Admin](client/admin/layout.md) | What every admin page shares: logging in, the menu, what each role sees |
 | [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which the team approves when they're expected, the sessions outside protected time, the sessions without an assignee, and the sessions without a date |

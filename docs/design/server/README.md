@@ -66,7 +66,11 @@ moving along the radio's rotation, is done once.
   unexpectedly (see Errors above), why it failed is logged too: its error's message, and for a tool that fails, whose
   request still gets a 200, the tool's status too. So the server's messages never include personal data, or values the
   request sent, though they can name things, e.g. a field. Bodies, tokens, and tools' arguments other than the ids in
-  their paths are never logged.
+  their paths are never logged. In production, nginx, in front of the server, logs every request too, as it does by
+  default: its line, its status and size, the page it came from (`Referer`), the browser (`User-Agent`), and where it
+  comes from, which is Cloudflare's address, followed by the visitor's in `X-Forwarded-For`, which Cloudflare sets.
+  Visitors' addresses are kept there to protect the site against abuse, and to look into it. Both logs stay on the
+  instance until a deploy replaces it (see [How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)).
 - **Team endpoints.** The endpoints for the team, which are exactly those under `/api/admin/`, require the session of a
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so

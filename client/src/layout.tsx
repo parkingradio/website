@@ -104,6 +104,10 @@ export function Layout() {
           <main className="page">
             <Outlet />
           </main>
+          {/* Under every page, the privacy policy, which isn't one of the places the navigation bar takes visitors to. */}
+          <footer className="footer">
+            <NavLink to="/confidentialite">confidentialité</NavLink>
+          </footer>
         </PictureProvider>
       </div>
     </PlayerProvider>
