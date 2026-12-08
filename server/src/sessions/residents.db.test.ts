@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
 import { NO_PHOTOS } from '../artists/test-photos.js'
-import { artists, sessions, sets, users } from '../db/schema.js'
+import { artists, sessionAssignees, sessions, sets, users } from '../db/schema.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
@@ -14,7 +14,8 @@ import { sessionsRoutes } from './routes.js'
 import { SESSIONS_LOCK, lockSessions, sessionsStore } from './store.js'
 
 // What residents change of sessions, against a real database (see "Assignees" in docs/design/server/sessions.md): only
-// the sessions they're assigned to, and their sets, but never their assignee, which is checked along with the change.
+// the sessions they're among the assignees of, and their sets, but never their assignees, which are checked along with
+// the change.
 // Which endpoints are for residents at all is checked by team/access.test.ts.
 
 let database: TestDatabase
@@ -24,8 +25,8 @@ let resident: string
 let other: string
 let artist: string
 
-const NOT_THE_ASSIGNEE = { ok: false, error: "Only staff, admins and the session's assignee can do this" }
-const ASSIGNEE_FOR_STAFF = { ok: false, error: "Only staff and admins can change a session's assignee" }
+const NOT_THE_ASSIGNEE = { ok: false, error: "Only staff, admins and the session's assignees can do this" }
+const ASSIGNEES_FOR_STAFF = { ok: false, error: "Only staff and admins can change a session's assignees" }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -42,11 +43,11 @@ function newSet(performer: string) {
   return { performers: [{ id: performer }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
 }
 
-// Adds a session with a set, as an admin, assigned to `assignee`, and returns their ids.
+// Adds a session with a set, as an admin, assigned to `assignees`, and returns their ids.
 let day = 1
-async function sessionWithSet(assignee: string | null, fields: object = {}): Promise<{ session: string; set: string; start: string }> {
+async function sessionWithSet(assignees: string[], fields: object = {}): Promise<{ session: string; set: string; start: string }> {
   const start = `2026-11-${String(day++).padStart(2, '0')}T21:00-05:00`
-  const session = { start, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee, ...fields }
+  const session = { start, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees, ...fields }
   const added = await app.inject({
     method: 'POST',
     url: '/api/admin/sessions',
@@ -58,9 +59,13 @@ async function sessionWithSet(assignee: string | null, fields: object = {}): Pro
   return { session: id, set: sets[0].id, start }
 }
 
-// Every session and set, as the database has them, to tell that a request changed nothing.
+// Every session, with its assignees, and set, as the database has them, to tell that a request changed nothing.
 async function everything() {
-  return { sessions: await database.db.select().from(sessions).orderBy(sessions.id), sets: await database.db.select().from(sets).orderBy(sets.id) }
+  return {
+    sessions: await database.db.select().from(sessions).orderBy(sessions.id),
+    assignees: await database.db.select().from(sessionAssignees).orderBy(sessionAssignees.sessionId, sessionAssignees.userId),
+    sets: await database.db.select().from(sets).orderBy(sets.id),
+  }
 }
 
 // Every request a resident can send about the session `session` and its set `set`, whose sets can be moved to `to`,
@@ -130,9 +135,10 @@ beforeEach(async () => {
 })
 
 describe("a resident's requests", () => {
-  it('change the sessions assigned to them, and their sets, moved between two of them, and deleted, included', async () => {
-    const mine = await sessionWithSet(resident)
-    const alsoMine = await sessionWithSet(resident)
+  it('change the sessions they are among the assignees of, and their sets, moved between two of them, and deleted, included', async () => {
+    const mine = await sessionWithSet([resident])
+    // Along with another team member.
+    const alsoMine = await sessionWithSet([other, resident])
     for (const [method, url, payload] of requests(mine, alsoMine.session)) {
       const response = await asResident(method, url, payload)
       // The performer of the set that's added doesn't exist, which is only checked once the session is.
@@ -159,10 +165,10 @@ describe("a resident's requests", () => {
     expect(done).toMatchObject({ status: 'done', statusUpdatedBy: 'resident@example.com' })
   })
 
-  it("are refused about another team member's session, or one without an assignee, changing nothing", async () => {
-    const mine = await sessionWithSet(resident)
-    for (const assignee of [other, null]) {
-      const theirs = await sessionWithSet(assignee)
+  it("are refused about another team member's session, or one without assignees, changing nothing", async () => {
+    const mine = await sessionWithSet([resident])
+    for (const assignees of [[other], []]) {
+      const theirs = await sessionWithSet(assignees)
       const before = await everything()
       for (const [method, url, payload] of [...requests(theirs, theirs.session), ['DELETE', `/api/admin/sets/${theirs.set}`] as const]) {
         const response = await asResident(method, url, payload)
@@ -180,24 +186,25 @@ describe("a resident's requests", () => {
     }
   })
 
-  it("can't change the assignee of a session, even their own, but can send it as it is", async () => {
-    const mine = await sessionWithSet(resident)
+  it("can't change the assignees of a session, even their own, but can send them as they are, in any order", async () => {
+    const mine = await sessionWithSet([other, resident])
     const before = await everything()
-    for (const assignee of [other, null, '', 'not-an-id']) {
-      const response = await asResident('PATCH', `/api/admin/sessions/${mine.session}`, { name: 'SOIRÉE', assignee })
-      expect({ status: response.statusCode, body: response.json() }, String(assignee)).toEqual({ status: 403, body: ASSIGNEE_FOR_STAFF })
+    for (const assignees of [[resident], [other], [], [other, resident, 'not-an-id'], [other, resident, '00000000-0000-4000-8000-000000000000']]) {
+      const response = await asResident('PATCH', `/api/admin/sessions/${mine.session}`, { name: 'SOIRÉE', assignees })
+      expect({ status: response.statusCode, body: response.json() }, String(assignees)).toEqual({ status: 403, body: ASSIGNEES_FOR_STAFF })
     }
     expect(await everything()).toEqual(before)
-    const kept = await asResident('PATCH', `/api/admin/sessions/${mine.session}`, { name: 'SOIRÉE', assignee: resident.toUpperCase() })
+    const kept = await asResident('PATCH', `/api/admin/sessions/${mine.session}`, { name: 'SOIRÉE', assignees: [resident.toUpperCase(), other, resident] })
     expect(kept.statusCode, kept.body).toBe(200)
-    expect(kept.json().session).toMatchObject({ name: 'SOIRÉE', assignee: { id: resident } })
-    // Staff and admins change it.
-    expect((await asAdmin('PATCH', `/api/admin/sessions/${mine.session}`, { assignee: other })).json().session.assignee).toMatchObject({ id: other })
+    expect(kept.json().session.name).toBe('SOIRÉE')
+    expect(kept.json().session.assignees.map(({ id }: { id: string }) => id).toSorted()).toEqual([other, resident].toSorted())
+    // Staff and admins change them.
+    expect((await asAdmin('PATCH', `/api/admin/sessions/${mine.session}`, { assignees: [other] })).json().session.assignees).toMatchObject([{ id: other }])
   })
 
   it('are refused once the session, or the set, is found, before anything else is checked against what is saved', async () => {
-    const mine = await sessionWithSet(resident)
-    const theirs = await sessionWithSet(other)
+    const mine = await sessionWithSet([resident])
+    const theirs = await sessionWithSet([other])
     // A 404 comes first.
     const missing = '00000000-0000-4000-8000-000000000000'
     expect((await asResident('PATCH', `/api/admin/sessions/${missing}`, { name: 'X' })).statusCode).toBe(404)
@@ -207,10 +214,11 @@ describe("a resident's requests", () => {
     expect((await asResident('PUT', `/api/admin/sets/${theirs.set}/session`, { session: missing })).json()).toEqual(NOT_THE_ASSIGNEE)
     expect((await asResident('PUT', `/api/admin/sets/${mine.set}/session`, { session: missing })).json()).toEqual({ ok: false, error: 'No such session' })
     // Before the rules: their session overlapping another, and a session of type other without a name, with an assignee
-    // that's no team member's.
+    // that's no team member's. Whether the session is theirs comes before whether its assignees change.
     for (const [url, payload, error] of [
       [`/api/admin/sessions/${theirs.session}`, { start: mine.start }, NOT_THE_ASSIGNEE],
-      [`/api/admin/sessions/${mine.session}`, { assignee: missing, type: 'other' }, ASSIGNEE_FOR_STAFF],
+      [`/api/admin/sessions/${mine.session}`, { assignees: [resident, missing], type: 'other' }, ASSIGNEES_FOR_STAFF],
+      [`/api/admin/sessions/${theirs.session}`, { assignees: [resident] }, NOT_THE_ASSIGNEE],
     ] as const) {
       const response = await asResident('PATCH', url, payload)
       expect({ status: response.statusCode, body: response.json() }, url).toEqual({ status: 403, body: error })
@@ -221,7 +229,7 @@ describe("a resident's requests", () => {
     expect({ status: uncancelled.statusCode, body: uncancelled.json() }).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
   })
 
-  it('are refused about a session that is assigned to someone else while they wait to be saved', async () => {
+  it('are refused about a session they are taken from the assignees of while they wait to be saved', async () => {
     // Each request, about the resident's session and its set, which can be moved to their session `to`, and which of the
     // two is reassigned.
     type Request = (mine: { session: string; set: string }, to: string) => [Method, string, object?]
@@ -235,22 +243,25 @@ describe("a resident's requests", () => {
       // The session the set is moved to.
       [({ set }, to) => ['PUT', `/api/admin/sets/${set}/session`, { session: to }], 'to'],
     ] satisfies [Request, 'session' | 'to'][]) {
-      const mine = await sessionWithSet(resident)
-      const to = (await sessionWithSet(resident)).session
+      const mine = await sessionWithSet([resident])
+      const to = (await sessionWithSet([other, resident])).session
       const [method, path, payload] = request(mine, to)
       const before = await everything()
       const reassigned = assigned === 'session' ? mine.session : to
       let pending: ReturnType<typeof asResident> | undefined
       await database.db.transaction(async (tx) => {
         await lockSessions(tx)
-        await tx.update(sessions).set({ assigneeId: other }).where(eq(sessions.id, reassigned))
+        await tx.delete(sessionAssignees).where(and(eq(sessionAssignees.sessionId, reassigned), eq(sessionAssignees.userId, resident)))
+        await tx.insert(sessionAssignees).values({ sessionId: reassigned, userId: other }).onConflictDoNothing()
         pending = asResident(method, path, payload)
         await untilWaitingForTheLock(pending)
       })
       const response = await pending!
       expect({ status: response.statusCode, body: response.json() }, path).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
+      const assignees = before.assignees.filter((row) => row.sessionId !== reassigned)
       const after = await everything()
-      expect(after).toEqual({ ...before, sessions: before.sessions.map((row) => (row.id === reassigned ? { ...row, assigneeId: other } : row)) })
+      expect(after).toEqual({ ...before, assignees: expect.arrayContaining([...assignees, { sessionId: reassigned, userId: other }]) })
+      expect(after.assignees).toHaveLength(assignees.length + 1)
     }
   })
 })

@@ -20,10 +20,10 @@ Every team member is an admin, staff or a resident:
 - **Residents** run the sessions they're assigned to, and go through applications. They see the calendar, its
   conflicts included, every session, and every application, artist and collective, and decide on applications and
   leave notes about them. Of the sessions, they only change those they're assigned to (see
-  [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignee, their flyer, status and notes,
+  [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignees, their flyer, status and notes,
   whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, move between
   two of their sessions, delete, and link to applications. They can't add or delete sessions, change any session's
-  assignee, approve or un-approve conflicts, add, change or delete artists, collectives or applications (other than an
+  assignees, approve or un-approve conflicts, add, change or delete artists, collectives or applications (other than an
   application's decision and notes), or use the radio's rotation or the YouTube channel's lives. What they change about
   their sessions and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or deleting
   it, which takes it out of the rotation, or changing its track or its video (see
@@ -187,7 +187,7 @@ A team member has:
 
 Revokes the team member, and responds `{"ok": true}`: they can't log in anymore, their logged-in sessions, connections
 and tokens to publish on RA end (see [Publishing on RA](ra-publication.md)), the links of their calendars stop working
-(see [The team's calendars](team-calendars.md)), and the sessions they're assigned to are left without an assignee (see
+(see [The team's calendars](team-calendars.md)), and they're taken from the assignees of their sessions (see
 [Assignees, in Sessions](sessions.md#assignees)). For a team member who hasn't accepted their invite, this cancels it.
 Fails with 404 (no such team member) or 409 (the team member who asks).
 

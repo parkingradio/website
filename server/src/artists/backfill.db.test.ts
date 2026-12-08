@@ -50,7 +50,7 @@ it("lists every photo and flyer the server keeps, sessions' flyers first, the la
         applicationId: null,
         name: '',
         raEventId: null,
-        assigneeId: null,
+        assigneeIds: [],
         description: '',
         flyer: flyer ? photo('sessions', flyer) : null,
         createdBy,

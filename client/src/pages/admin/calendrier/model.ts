@@ -2,6 +2,7 @@ import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
 import { addDays, daysBetween, formatQuebecTime, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
+import { isAssigned } from '../roles'
 import { endsByItsTime, formatDayInYear, formatMonth, formatMonthName, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
 
 // What the Calendrier page shows of the calendar, worked out from what the server gives (see
@@ -158,9 +159,10 @@ export function startDay({ start }: Pick<Times, 'start'>, near: string): string 
   return dayOf(Date.parse(start)).slice(0, 4) === near.slice(0, 4) ? formatQuebecDayInYear(start) : formatQuebecDay(start)
 }
 
-// Whether a thing is one of the team member's own sessions, those whose assignee is the team member whose id is `you`.
+// Whether a thing is one of the team member's own sessions, those the team member whose id is `you` is among the
+// assignees of.
 export const isMine = (thing: Thing, you: string | undefined): thing is Extract<Thing, { kind: 'session' }> =>
-  thing.kind === 'session' && thing.assignee !== null && thing.assignee.id === you
+  thing.kind === 'session' && isAssigned(thing, you)
 
 // What the team member's own sessions are called, in place of their kind.
 export const MINE = 'ma session'

@@ -24,7 +24,7 @@ async function request(method: 'GET' | 'PUT' | 'PATCH', url: string, payload?: o
 }
 
 async function createSession(): Promise<string> {
-  const fields = { start: '2026-11-14T21:00-05:00', durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null }
+  const fields = { start: '2026-11-14T21:00-05:00', durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [] }
   const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session: JSON.stringify(fields) }), cookies: await sessionCookies() })
   expect(response.statusCode).toBe(200)
   expect(response.json().session).toMatchObject({ notes: '', notesUpdatedBy: null, notesUpdatedAt: null })

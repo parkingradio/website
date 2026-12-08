@@ -242,8 +242,9 @@ A thing's row has:
 - its times, in full on that day (see [What's shown](#whats-shown));
 - for a session, its title, linking to its page, its sets' performers, and its status; for an unavailability, its name;
 - for a session, on a line of its own, who's responsible for it (see [Assignees](../../server/sessions.md#assignees)):
-  "responsable :" and its assignee's email, which never breaks across lines, e.g. « responsable : louis@example.com », or
-  « responsable : vous » for the team member's own, or else "sans responsable";
+  "responsable :", or "responsables :" for several, and its assignees as Sessions shows them (see
+  [Sessions](sessions.md)), with "vous" in place of the team member's own, e.g.
+  « responsables : vous, louis@example.com », or else "sans responsable";
 - for a session outside protected time (see [À régler](#à-régler)), on each day it takes, "hors plage protégée";
 - for each other thing it's in conflict with, during some of the day, "conflit avec" that thing, e.g. « conflit avec la
   session HAUTE RIVE TAKEOVER », « conflit avec l'indisponibilité RÉPARATION (Calendrier de l'équipe) », or, in grey
@@ -256,14 +257,14 @@ anything, « Rien ce jour-là. ».
 ### A new session
 
 A day's "+" opens a short form for a new session, "Nouvelle session", under the chosen day's things, and puts the focus
-on its heading. It adds the session with only what's needed to add one, and its assignee, without sets, and with its
+on its heading. It adds the session with only what's needed to add one, and its assignees, without sets, and with its
 other fields empty (see [`POST /api/admin/sessions`](../../server/sessions.md#post-apiadminsessions)): the rest is added
 on its page, which its link on the chosen day leads to. Its fields are:
 
 - "Quand", as in the session form (see [The session form](sessions.md#the-session-form)), without "date à déterminer",
   both dates being the chosen day as the form opens.
-- "Responsable", as in the session form (see [The session form](sessions.md#the-session-form)), starting with the team
-  member, who stays picked, and can't be changed, until the team is loaded, and when it can't be, which the form says.
+- "Responsables", as in the session form (see [The session form](sessions.md#the-session-form)), starting with the team
+  member.
 - "Type", as in the session form (see [The session form](sessions.md#the-session-form)).
 - "Collectif", only for a takeover, as in the session form. When the collectives can't be loaded, the form says so, and
   none can be picked.
@@ -351,5 +352,5 @@ conflicts again: a reading of them that was under way no longer counts.
   `DELETE /api/admin/calendar/conflicts/:id/approval`, from "désapprouver".
 - `POST /api/admin/calendar/feeds/refresh`, from "↻".
 - `GET /api/admin/collectives` and `GET /api/admin/team-members`, to pick a takeover's collective and the session's
-  assignee, each time the form for a new session opens, and `POST /api/admin/sessions`, to add the session.
+  assignees, each time the form for a new session opens, and `POST /api/admin/sessions`, to add the session.
 - `GET /api/admin/ics-subscription-token`, for the legend's links, when the page opens.

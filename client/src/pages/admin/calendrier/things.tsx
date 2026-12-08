@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
@@ -69,13 +70,19 @@ export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine:
   )
 }
 
-// Who's responsible for a session, on a line of its own: "vous" for the team member's own, whose id is `you`, or else
-// its assignee's email, which never breaks across lines, or none.
-export function SessionAssignee({ assignee, you }: { assignee: TeamMemberReference | null; you: string | undefined }) {
-  if (assignee === null) return <span className="calendar-note-line">sans responsable</span>
+// Who's responsible for a session, on a line of its own: its assignees, in the server's order, "vous" for the team
+// member's own, whose id is `you`, or else their emails, which never break across lines, or none.
+export function SessionAssignees({ assignees, you }: { assignees: TeamMemberReference[]; you: string | undefined }) {
+  if (assignees.length === 0) return <span className="calendar-note-line">sans responsable</span>
   return (
     <span className="calendar-note-line">
-      responsable&nbsp;: {assignee.id === you ? 'vous' : <span className="calendar-email">{assignee.email}</span>}
+      {assignees.length === 1 ? 'responsable' : 'responsables'}&nbsp;:{' '}
+      {assignees.map((assignee, i) => (
+        <Fragment key={assignee.id}>
+          {i > 0 && ', '}
+          {assignee.id === you ? 'vous' : <span className="admin-email">{assignee.email}</span>}
+        </Fragment>
+      ))}
     </span>
   )
 }

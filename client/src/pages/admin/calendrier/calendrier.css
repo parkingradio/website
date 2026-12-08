@@ -600,16 +600,11 @@
   color: #b3261e;
 }
 
-/* What the chosen day notes of a thing on lines of their own, e.g. "hors plage protégée", or its assignee. */
+/* What the chosen day notes of a thing on lines of their own, e.g. "hors plage protégée", or its assignees. */
 .calendar-conflict-line,
 .calendar-approved-line,
 .calendar-note-line {
   display: block;
-}
-
-/* An email, which never breaks across lines, e.g. at its hyphens. */
-.calendar-email {
-  white-space: nowrap;
 }
 
 /* An approved conflict, which doesn't need settling, in grey. */

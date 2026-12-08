@@ -103,7 +103,7 @@ async function createSession(count: number, { announced = true, fields = {} as R
     name: '',
     raEvent: null,
     description: '',
-    assignee: null,
+    assignees: [],
     sets,
   })
   const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session }), cookies: await sessionCookies() })

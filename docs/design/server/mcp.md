@@ -153,8 +153,8 @@ and shapes:
 | `GET /api/admin/artists` | `id`, `name`, `country`, `city`, `genres` and `collectives` |
 | `GET /api/admin/collectives` | `id`, `name`, `country`, `city` and `members` |
 | `GET /api/admin/applications` | `id`, `artistId`, `collectiveId`, `receivedAt`, `status`, `dates`, `sets` and `sessions`, and `name`, the name of its artist or collective, which the tool looks up |
-| `GET /api/admin/sessions` | `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignee`, `status`, `announced` and `sets`, each with its `id`, `durationMinutes`, `status`, `performers` and `application` |
-| `GET /api/admin/calendar` | `sessions` and `undatedSessions`, each with `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignee`, `status` and `announced`: the summary of `GET /api/admin/sessions` without `sets` |
+| `GET /api/admin/sessions` | `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignees`, `status`, `announced` and `sets`, each with its `id`, `durationMinutes`, `status`, `performers` and `application` |
+| `GET /api/admin/calendar` | `sessions` and `undatedSessions`, each with `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignees`, `status` and `announced`: the summary of `GET /api/admin/sessions` without `sets` |
 | `GET /api/events` | `upcoming` and `past`, each with `id`, `title`, `type`, `start`, `end`, `cancelled`, `raEvent`, `takeover` and `lineup`. An event has its session's id, and `get_session` gives all of that session |
 
 **Contact details.** The email and the phone of artists and collectives are never in what tools give, whether they

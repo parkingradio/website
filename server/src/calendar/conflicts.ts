@@ -4,9 +4,9 @@ import type { Status } from '../sessions/fields.js'
 // The calendar's conflicts: the sessions that overlap unavailabilities (see "Conflicts" in
 // docs/design/server/calendar.md).
 
-// A session, as the calendar counts it: one without a start, or that's cancelled, doesn't count. `assigneeId` is the id of
-// its assignee, or null when it has none.
-export type CalendarSession = { id: string; title: string; start: Date | null; end: Date | null; status: Status; assigneeId: string | null }
+// A session, as the calendar counts it: one without a start, or that's cancelled, doesn't count. `assigneeIds` are the
+// ids of its assignees, in any order, or none.
+export type CalendarSession = { id: string; title: string; start: Date | null; end: Date | null; status: Status; assigneeIds: string[] }
 
 // The things on the studio's calendar, as conflicts give them. An unavailability's title is "" when it has none.
 export type SessionThing = { kind: 'session'; id: string; title: string; start: Date; end: Date; status: Status }

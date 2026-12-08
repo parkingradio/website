@@ -15,8 +15,8 @@ import { availableTime } from './protected-time.js'
 
 // A session, as the calendar counts it.
 function calendarSession(row: SessionWithoutSets): CalendarSession {
-  const { id, startAt: start, durationMinutes, status, assigneeId } = row
-  return { id, title: sessionTitle(row), start, end: start && after(start, durationMinutes), status, assigneeId }
+  const { id, startAt: start, durationMinutes, status } = row
+  return { id, title: sessionTitle(row), start, end: start && after(start, durationMinutes), status, assigneeIds: row.assignees.map(({ id }) => id) }
 }
 
 type Sources = { feeds: CalendarFeedsStore; reads: CalendarReads; sessions: Pick<SessionsStore, 'forCalendar'> }

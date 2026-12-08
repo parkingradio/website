@@ -6,9 +6,10 @@ At `/admin/sessions`: the sessions at the studio and their sets: who played, whe
 [Status colors](layout.md#status-colors)). Whether a session is announced (see
 [Announced](../../server/sessions.md#announced)) is shown as "annoncée" or "non annoncée". A session's type is shown
 as "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre" (see
-[Types and names](../../server/sessions.md#types-and-names)). A session's assignee (see
-[Assignees](../../server/sessions.md#assignees)) is its "Responsable", shown by their email, with "(vous)" next to the
-team member's own, as [Équipe](equipe.md) lists them.
+[Types and names](../../server/sessions.md#types-and-names)). A session's assignees (see
+[Assignees](../../server/sessions.md#assignees)) are its "Responsables": their emails, in the order of the team's list,
+separated by commas, each of which never breaks across lines, with "(vous)" next to the team member's own, as
+[Équipe](equipe.md) shows it.
 
 ## Names
 
@@ -112,12 +113,13 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "Quand": when it is, in full (see [Times](#times)), e.g. "samedi 14 novembre 2026, de 21 h à 1 h le lendemain", or
     "date à déterminer".
   - "Durée": how long it lasts.
-  - "Responsable": its assignee, or, while it has none, "-" and "m'attribuer", which makes the team member its assignee
-    right away, without confirming. That only changes the session's assignee, and leaves its other fields as they are,
-    even if they changed since the page loaded (see [Changes, in Conventions](../../server/README.md#conventions)).
-    While it's saved, "m'attribuer" is greyed out (see
-    [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it can't be, it says why under it.
-    Once it's saved, the assignee shows in its place, and gets the focus. Another assignee is picked in the form.
+  - "Responsable", or "Responsables" for several: its assignees, or "-" while it has none, then, while the team member
+    isn't one of them, "m'attribuer", which adds them to the assignees the session has when it's pressed, right away,
+    without confirming. That only changes the session's assignees, and leaves its other fields as they are, even if they
+    changed since the page loaded (see [Changes, in Conventions](../../server/README.md#conventions)). While it's saved,
+    "m'attribuer" is greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it
+    can't be, it says why under it. Once it's saved, the assignees show, and get the focus. Others are picked, or
+    removed, in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was
@@ -180,7 +182,7 @@ another session's page, they can't use what changes it, its status's and its ann
 "ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles, statuses, "déplacer",
 "modifier" and "×", and "ajouter un set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
 attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they
-can't use "m'attribuer", which says « Les résidents ne peuvent pas changer le responsable d'une session. », nor
+can't use "m'attribuer", which says « Les résidents ne peuvent pas changer les responsables d'une session. », nor
 « supprimer la session », « Les résidents ne peuvent pas supprimer une session. ».
 
 Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
@@ -261,13 +263,14 @@ the applications, it waits for them (see [Forms](layout.md#forms)). From top to 
   While the session is announced, checking "date à déterminer" shows an error
   right away, which screen readers announce, « Une session annoncée a une date : retirez d'abord son annonce. », and the
   form can't be sent until it's un-checked.
-- "Responsable": the session's assignee, a search field over "Aucun responsable", then the team members who have
-  accepted their invite (see [Assignees](../../server/sessions.md#assignees)), by their email, with "(vous)" next to
-  the team member's own. A new session starts with the team member as its assignee. An assignee who isn't one of them
-  anymore, e.g. revoked while the page was open, is taken away, as the server has already done. When the team can't be
-  loaded, the form says so: the session's assignee stays, but another one can't be picked (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Residents can't use it: it shows the session's
-  assignee, greyed out, and says « Les résidents ne peuvent pas changer le responsable d'une session. ».
+- "Responsables": the session's assignees (see [Assignees](../../server/sessions.md#assignees)), one per line, each
+  with an × that removes them, or "Aucun responsable", then "Ajouter un responsable", a search field over the team
+  members who have accepted their invite and aren't among them. A new session starts with the team member as its only
+  assignee. An assignee who isn't one of them anymore, e.g. revoked while the page was open, is taken away, as the
+  server has already done, which isn't a change. When the team isn't loaded yet, or can't be, which the form says, the
+  search field can't be used (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Residents can't
+  use the field: its ×s and its search field are greyed out, and say « Les résidents ne peuvent pas changer les
+  responsables d'une session. ».
 - "Type": "Guest mixes", "Live performance", "Takeover", "Synth meetup" or "Autre", one of which is picked, as radio
   buttons, in this order.
 - "Collectif", only for a takeover, which has to have one: the collective whose takeover the session is, picked from the
@@ -479,9 +482,9 @@ its sets in the way is named without a link.
 - `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
   `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
   and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
-- `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the team member's id, which the admin pages have (see
-  [Admin](layout.md)).
-- `GET /api/admin/team-members`, in the session form, to pick its assignee, each time it opens.
+- `GET /api/admin/sessions/:id`, then `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the session's assignees
+  and the team member's id, which the admin pages have (see [Admin](layout.md)).
+- `GET /api/admin/team-members`, in the session form, to pick its assignees, each time it opens.
 - `GET /api/admin/collectives`, in the session form, to pick a takeover's collective and list its artists first in a new
   session's sets, and `GET /api/admin/artists`, in a set's form, to pick the performers and take their genres, each
   time the form opens.

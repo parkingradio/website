@@ -242,7 +242,7 @@ function feed(id: string, name: string, kind: Feed['kind'] = 'unavailabilities')
 
 // A session of the calendar, with what the page shows of it.
 function session(id: string, start: string, end: string, status: Session['status'] = 'planned'): Session {
-  return { id, title: id.toUpperCase(), start, end, status, sets: [], assignee: null } as unknown as Session
+  return { id, title: id.toUpperCase(), start, end, status, sets: [], assignees: [] } as unknown as Session
 }
 
 // Available time over the 365 days from the calendars' today, as the server gives it when they're all protected and

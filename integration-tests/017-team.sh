@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Team members are listed, revoked, and have their logged-in sessions end, and leave the sessions they're assigned to
-# without an assignee, end to end against a real database: the unit tests check logged-in sessions against a stand-in
+# Team members are listed, revoked, and have their logged-in sessions end, and leave the assignees of the sessions
+# they're assigned to, end to end against a real database: the unit tests check logged-in sessions against a stand-in
 # for it.
 
 source "$(dirname "$0")/lib.sh"
@@ -62,18 +62,19 @@ for id in 00000000-0000-0000-0000-000000000000 not-a-uuid; do
 done
 
 echo "  only team members who accepted their invite can be assigned sessions"
-session_with_assignee() {
-    request --header "Cookie: ${cookie}" --form-string "session={\"start\":null,\"durationMinutes\":60,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"ASSIGNED\",\"raEvent\":null,\"description\":\"\",\"assignee\":\"$1\"}" "${BASE_URL}/api/admin/sessions"
+session_with_assignees() {
+    request --header "Cookie: ${cookie}" --form-string "session={\"start\":null,\"durationMinutes\":60,\"type\":\"other\",\"takeover\":null,\"application\":null,\"name\":\"ASSIGNED\",\"raEvent\":null,\"description\":\"\",\"assignees\":$1}" "${BASE_URL}/api/admin/sessions"
 }
-session_with_assignee "$pending_id"
+session_with_assignees "[\"${admin_id}\",\"${pending_id}\"]"
 expect_status 400
-expect_body_contains '"error":"The assignee must be a team member who has accepted their invite"'
-session_with_assignee "$revoked_id"
+expect_body_contains '"error":"The assignees must be team members who have accepted their invite"'
+session_with_assignees "[\"${admin_id}\",\"${revoked_id}\"]"
 expect_status 200
-expect_body_contains "\"assignee\":{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
+expect_body_contains "{\"id\":\"${revoked_id}\",\"email\":\"${REVOKED_EMAIL}\"}"
+expect_body_contains "{\"id\":\"${admin_id}\",\"email\":\"${ADMIN_EMAIL}\"}"
 assigned="$(printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p')"
 
-echo "  a revoked team member's logged-in session ends, they can't log in anymore, and their sessions are left without an assignee, unchanged"
+echo "  a revoked team member's logged-in session ends, they can't log in anymore, and they're taken from their sessions' assignees, unchanged"
 request --header "Cookie: ${revoked_cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains "\"id\":\"${revoked_id}\""
@@ -85,9 +86,10 @@ login "$IP" "$REVOKED_EMAIL" revoked-password
 expect_status 401
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
 expect_status 200
-for field in updatedBy updatedAt assignee; do
+for field in updatedBy updatedAt; do
     expect_body_contains "\"${field}\":null"
 done
+expect_body_contains "\"assignees\":[{\"id\":\"${admin_id}\",\"email\":\"${ADMIN_EMAIL}\"}]"
 request --request DELETE --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/sessions/${assigned}"
 expect_status 200
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cantChangeApplication, isAtLeast, notForResidents, seesPage } from './roles'
+import { NOT_THEIRS, cantChangeApplication, isAtLeast, notForResidents, notTheirs, seesPage } from './roles'
 
 describe('Roles', () => {
   it('lets each role do what the ones before it can', () => {
@@ -20,6 +20,16 @@ describe('Roles', () => {
     expect(cantChangeApplication('resident')).toBe("Les résidents ne peuvent modifier que le statut et les notes d'une candidature.")
     expect(cantChangeApplication('staff')).toBeNull()
     expect(cantChangeApplication('admin')).toBeNull()
+  })
+
+  it("tells residents that they only change the sessions they're among the assignees of, and no one else", () => {
+    const resident = { id: 'resident-id', role: 'resident' as const }
+    const assignees = (...ids: string[]) => ({ assignees: ids.map((id) => ({ id })) })
+    expect(notTheirs(resident, assignees('resident-id'))).toBeNull()
+    expect(notTheirs(resident, assignees('staff-id', 'resident-id'))).toBeNull()
+    expect(notTheirs(resident, assignees('staff-id'))).toBe(NOT_THEIRS)
+    expect(notTheirs(resident, assignees())).toBe(NOT_THEIRS)
+    expect(notTheirs({ id: 'staff-id', role: 'staff' }, assignees())).toBeNull()
   })
 
   it('shows the pages that add sessions, artists, collectives and applications to staff and admins, but not to residents', () => {

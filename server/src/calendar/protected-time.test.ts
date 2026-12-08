@@ -14,7 +14,7 @@ const span = (from: Date, to: Date) => ({ start: from, end: to })
 // A whole-day hold, from 00:00 on its first day to 00:00 on the day after its last, which can last 23 or 25 hours.
 const days = (first: string, next: string) => span(dayStart(first), dayStart(next))
 
-const session = (id: string, start: Date | null, end: Date | null, status: Status = 'planned'): CalendarSession => ({ id, title: id, start, end, status, assigneeId: null })
+const session = (id: string, start: Date | null, end: Date | null, status: Status = 'planned'): CalendarSession => ({ id, title: id, start, end, status, assigneeIds: [] })
 
 // Monday, November 23, 2026, at noon in Québec, and the 365 days from today.
 const NOW = at('2026-11-23', '12:00')

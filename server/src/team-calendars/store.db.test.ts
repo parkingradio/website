@@ -129,7 +129,7 @@ describe('the token', () => {
 
 // Adds a session, which starts at `start`, unless it's null, and lasts `durationMinutes`.
 async function createSession(start: string | null, durationMinutes = 120, fields: object = {}): Promise<string> {
-  const session = JSON.stringify({ start, durationMinutes, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null, ...fields, sets: [] })
+  const session = JSON.stringify({ start, durationMinutes, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], ...fields, sets: [] })
   const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session }), cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)
   return response.json().session.id

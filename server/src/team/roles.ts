@@ -27,10 +27,11 @@ export const FORBIDDEN: Partial<Record<Access, string>> = {
   admin: 'Only admins can do this',
 }
 
-// What a request to an "assignee" endpoint fails with when it's about a session that isn't assigned to the resident who
-// sends it, and when a resident changes a session's assignee (see "Assignees" in docs/design/server/sessions.md).
-export const NOT_THE_ASSIGNEE = "Only staff, admins and the session's assignee can do this"
-export const ASSIGNEE_FOR_STAFF = "Only staff and admins can change a session's assignee"
+// What a request to an "assignee" endpoint fails with when it's about a session that the resident who sends it isn't
+// among the assignees of, and when a resident changes a session's assignees (see "Assignees" in
+// docs/design/server/sessions.md).
+export const NOT_THE_ASSIGNEE = "Only staff, admins and the session's assignees can do this"
+export const ASSIGNEES_FOR_STAFF = "Only staff and admins can change a session's assignees"
 
 // The team member to whose sessions what `user` changes is limited: themselves, for a resident, or null for staff and
 // admins, who change every session.

@@ -8,6 +8,7 @@ import type { Application } from '../../application-fields'
 import {
   STATUSES,
   applicationLink,
+  assigneeIds,
   checkSession,
   checkSet,
   collectivesApplications,
@@ -66,6 +67,7 @@ import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, Statu
 import { Notes } from './notes'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
+import { isAssigned } from './roles'
 import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -541,7 +543,7 @@ type OpenForm =
 function LoadedSession({ loaded }: { loaded: Session }) {
   // The session as the last change left it, which replaces the one loaded, but for its notes (see `Notes`).
   const [session, setSession] = useState(loaded)
-  // Why the team member can't change it, a resident whom it isn't assigned to, or null when they can.
+  // Why the team member can't change it, a resident who isn't among its assignees, or null when they can.
   const notTheirs = useNotTheirs()(session)
   const cantAssign = useCantAssign()
   const cantDelete = useNotForResidents('supprimer une session')
@@ -560,7 +562,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [error, setError] = useState<ReactNode>(null)
   // Why whether it's announced couldn't be changed.
   const [announcedError, setAnnouncedError] = useState<ReactNode>(null)
-  // Whether the team member is being made its assignee, and why that failed.
+  // Whether the team member is being added to its assignees, and why that failed.
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<ReactNode>(null)
   const you = useLoggedInUser()
@@ -571,7 +573,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const setsHeadingId = useId()
   // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
   // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
-  // the session's assignee, once « m'attribuer », which is gone then, made the team member its assignee. Or « Publier sur
+  // the session's assignees, once « m'attribuer », which is gone then, added the team member to them. Or « Publier sur
   // RA », once the panel it opened is closed.
   const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | 'publish' | null>(null)
   const assigneeId = useId()
@@ -640,12 +642,16 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     else setAnnouncedError(failure("L'annonce n'a pas pu être changée", result, session.id))
   }
 
-  // Makes the team member the session's assignee, which only changes that (see "Changes" in
-  // docs/design/server/README.md).
+  // Adds the team member to the session's assignees, as it has them then, which only changes them (see "Changes" in
+  // docs/design/server/README.md), or only shows them once they're already among them.
   const assignYourself = async (you: { id: string }) => {
     setAssigning(true)
     setAssignError(null)
-    const result = await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignee: you.id } })
+    const read = await api.GET('/api/admin/sessions/{id}', { params })
+    const result =
+      !read.ok || isAssigned(read.session, you.id)
+        ? read
+        : await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignees: [...assigneeIds(read.session.assignees), you.id] } })
     setAssigning(false)
     if (result.ok) {
       focusNext.current = 'assignee'
@@ -821,21 +827,22 @@ function LoadedSession({ loaded }: { loaded: Session }) {
             <dd>{sessionWhen(session)}</dd>
             <dt>Durée</dt>
             <dd>{formatDuration(session.durationMinutes)}</dd>
-            <dt>Responsable</dt>
+            <dt>{session.assignees.length > 1 ? 'Responsables' : 'Responsable'}</dt>
             <dd id={assigneeId} tabIndex={-1}>
-              {session.assignee ? (
-                teamMemberName(session.assignee, you?.id)
-              ) : (
+              {session.assignees.length === 0
+                ? MISSING
+                : session.assignees.map((assignee, i) => (
+                    <Fragment key={assignee.id}>
+                      {i > 0 && ', '}
+                      <span className="admin-email">{teamMemberName(assignee, you?.id)}</span>
+                    </Fragment>
+                  ))}
+              {you && !isAssigned(session, you.id) && (
                 <>
-                  {MISSING}
-                  {you && (
-                    <>
-                      {' '}
-                      <Button busy={assigning} unavailable={cantAssign} onClick={() => assignYourself(you)}>
-                        m'attribuer
-                      </Button>
-                    </>
-                  )}
+                  {' '}
+                  <Button busy={assigning} unavailable={cantAssign} onClick={() => assignYourself(you)}>
+                    m'attribuer
+                  </Button>
                   <ErrorMessage error={assignError} />
                 </>
               )}
@@ -1192,7 +1199,7 @@ type SessionFormWithChoicesProps = Omit<SessionFormProps, 'collectives' | 'appli
 }
 
 // The session form, with every collective to pick a takeover's from, every application, and every team member to pick
-// its assignee from, loaded each time it opens, so that they're current, and every event read from RA, which it doesn't
+// its assignees from, loaded each time it opens, so that they're current, and every event read from RA, which it doesn't
 // wait for (see "Forms" in docs/design/client/admin/layout.md). When the collectives or the team members can't be
 // loaded, it says so. A new session can start as a collective's takeover (`takeoverId`), if it's one of them, or from an
 // application, under when its artist would like to play: it then waits for what it starts from. The form starts from

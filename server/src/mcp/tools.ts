@@ -230,7 +230,7 @@ type Payload = { body: string | Buffer; contentType: string }
 type Send = (method: string, url: string, payload?: Payload) => Promise<Answer>
 
 // The fields of a session's summary, but its sets.
-const SESSION_SUMMARY = ['id', 'start', 'end', 'durationMinutes', 'type', 'title', 'takeover', 'application', 'assignee', 'status', 'announced']
+const SESSION_SUMMARY = ['id', 'start', 'end', 'durationMinutes', 'type', 'title', 'takeover', 'application', 'assignees', 'status', 'announced']
 
 // The fields of an event's summary.
 const EVENT_SUMMARY = ['id', 'title', 'type', 'start', 'end', 'cancelled', 'raEvent', 'takeover', 'lineup']

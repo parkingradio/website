@@ -19,7 +19,7 @@ export function sessionsToCome<Session extends CalendarSession>(
     .sort((a, b) => a.start.getTime() - b.start.getTime())
 }
 
-// The sessions without an assignee, among `sessions`: the sessions to come that have none, by start.
+// The sessions without an assignee, among `sessions`: the sessions to come that have no assignees, by start.
 export function unassignedSessions<Session extends CalendarSession>(sessions: Session[], options: { window: Period; now: Date }) {
-  return sessionsToCome(sessions, options).filter(({ assigneeId }) => assigneeId === null)
+  return sessionsToCome(sessions, options).filter(({ assigneeIds }) => assigneeIds.length === 0)
 }

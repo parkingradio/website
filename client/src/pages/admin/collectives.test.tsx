@@ -91,7 +91,7 @@ const TAKEOVER: Session = {
   description: '',
   effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
   hasFlyer: false,
-  assignee: null,
+  assignees: [],
   sets: [],
   createdAt: '2026-10-01T16:00:00.000Z',
   createdBy: 'admin@example.com',
@@ -868,7 +868,7 @@ describe('A collective’s page', () => {
   })
 
   it("doesn't let residents add a takeover, nor change those that aren't theirs", async () => {
-    const mine = { ...TAKEOVER, id: 'session-2', start: '2026-11-22T02:00:00.000Z', end: '2026-11-22T05:00:00.000Z', assignee: { id: 'resident-id', email: 'resident@example.com' } }
+    const mine = { ...TAKEOVER, id: 'session-2', start: '2026-11-22T02:00:00.000Z', end: '2026-11-22T05:00:00.000Z', assignees: [{ id: 'resident-id', email: 'resident@example.com' }] }
     mockFetch({ ...ONDES_PAGE, '/api/admin/sessions?takeover=collective-1': { ok: true, sessions: [mine, TAKEOVER] }, '/api/admin/me': loggedInAs('resident') })
     renderAt('/admin/artistes/collectifs/collective-1')
     const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'

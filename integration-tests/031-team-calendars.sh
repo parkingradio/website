@@ -57,11 +57,11 @@ echo "  the calendar of sessions has every session, announced or not, marked, an
 # Years from now, so that the sessions of other tests are in neither.
 readonly ANNOUNCED='5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d01'
 readonly CANCELLED='5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d02'
-sql "insert into sessions (id, created_by, start_at, duration_minutes, type, name, status, announced, assignee_id)
-     values ('${ANNOUNCED}', '${ADMIN_EMAIL}', '2032-05-01 21:00-04', 60, 'other', 'Annoncée', 'planned', true,
-             (select id from users where email = '${ADMIN_EMAIL}')),
-            ('${CANCELLED}', '${ADMIN_EMAIL}', '2032-05-02 21:00-04', 60, 'other', 'Annulée', 'cancelled', false, null),
-            ('5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d03', '${ADMIN_EMAIL}', null, 60, 'other', 'Sans date', 'planned', false, null)"
+sql "insert into sessions (id, created_by, start_at, duration_minutes, type, name, status, announced)
+     values ('${ANNOUNCED}', '${ADMIN_EMAIL}', '2032-05-01 21:00-04', 60, 'other', 'Annoncée', 'planned', true),
+            ('${CANCELLED}', '${ADMIN_EMAIL}', '2032-05-02 21:00-04', 60, 'other', 'Annulée', 'cancelled', false),
+            ('5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d03', '${ADMIN_EMAIL}', null, 60, 'other', 'Sans date', 'planned', false);
+     insert into session_assignees (session_id, user_id) select '${ANNOUNCED}', id from users where email = '${ADMIN_EMAIL}'"
 request "${BASE_URL}/sessions.ics?token=${token}"
 expect_status 200
 expect_header content-type 'text/calendar; charset=utf-8'

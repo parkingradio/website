@@ -34,7 +34,7 @@ expect_refused() {
 
 # new_session -- add a session, as the team member of `cookie`, and print its id.
 new_session() {
-    request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignee":null}' "${BASE_URL}/api/admin/sessions"
+    request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignees":[]}' "${BASE_URL}/api/admin/sessions"
     expect_status 200
     printf '%s' "$BODY" | sed -n 's/.*"session":{"id":"\([^"]*\)".*/\1/p'
 }
@@ -80,26 +80,26 @@ expect_status 400
 change_role 00000000-0000-0000-0000-000000000000 staff
 expect_status 404
 
-echo "  which takes effect right away, for the logged-in sessions they already had: a resident changes the session assigned to them, but not another"
+echo "  which takes effect right away, for the logged-in sessions they already had: a resident changes the session they're among the assignees of, but not another"
 cookie="$ADMIN_COOKIE"
 mine="$(new_session)"
-json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"assignee\":\"${resident_id}\"}"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"assignees\":[\"${admin_id}\",\"${resident_id}\"]}"
 expect_status 200
 theirs="$(new_session)"
 cookie="$resident_cookie"
 json GET "${BASE_URL}/api/admin/me"
 expect_status 200
 expect_body_contains '"role":"resident"'
-json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"name\":\"MINE\",\"assignee\":\"${resident_id}\"}"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"name\":\"MINE\",\"assignees\":[\"${resident_id}\",\"${admin_id}\"]}"
 expect_status 200
 expect_body_contains '"name":"MINE"'
 json PATCH "${BASE_URL}/api/admin/sessions/${theirs}" '{"name":"THEIRS"}'
-expect_refused "Only staff, admins and the session's assignee can do this"
+expect_refused "Only staff, admins and the session's assignees can do this"
 
-echo "  nor its assignee, and they don't add sessions, delete them, or approve conflicts, nor delete an artist"
-json PATCH "${BASE_URL}/api/admin/sessions/${mine}" '{"assignee":null}'
-expect_refused "Only staff and admins can change a session's assignee"
-request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignee":null}' "${BASE_URL}/api/admin/sessions"
+echo "  nor its assignees, and they don't add sessions, delete them, or approve conflicts, nor delete an artist"
+json PATCH "${BASE_URL}/api/admin/sessions/${mine}" "{\"assignees\":[\"${resident_id}\"]}"
+expect_refused "Only staff and admins can change a session's assignees"
+request --header "Cookie: ${cookie}" --form-string 'session={"start":null,"durationMinutes":60,"type":"other","takeover":null,"application":null,"name":"ROLES","raEvent":null,"description":"","assignees":[]}' "${BASE_URL}/api/admin/sessions"
 expect_refused 'Only staff and admins can do this'
 json DELETE "${BASE_URL}/api/admin/sessions/${mine}"
 expect_refused 'Only staff and admins can do this'

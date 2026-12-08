@@ -176,7 +176,7 @@ const SESSION: Session = {
   description: '',
   effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
   hasFlyer: false,
-  assignee: null,
+  assignees: [],
   sets: [
     studioSet('set-1', {
       performers: [
@@ -582,7 +582,7 @@ describe('Announcing a session from the list', () => {
 
 describe('The list of sessions, for a resident', () => {
   it("greys out the dropdowns of the sessions that aren't theirs, and « nouvelle session »", async () => {
-    const sessions = SESSIONS.map((session) => (session.id === 'session-1' ? { ...session, assignee: { id: 'resident-id', email: 'resident@example.com' } } : session))
+    const sessions = SESSIONS.map((session) => (session.id === 'session-1' ? { ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] } : session))
     mockFetch({ ...LIST, '/api/admin/me': loggedInAs('resident'), '/api/admin/sessions': { ok: true, sessions } })
     renderAt('/admin/sessions?status=all')
 
@@ -1223,31 +1223,51 @@ describe("A session's page", () => {
     expect(alert).toHaveTextContent(/^Le statut de « Set de Aurore et Brume » n'a pas pu être changé : This session is cancelled$/)
   })
 
-  it('shows its assignee, and lets the team member take a session that has none, which only changes that, and gets the focus', async () => {
-    const assigned = { ...SESSION, assignee: { id: 'admin-id', email: 'admin@example.com' }, updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' }
+  it('shows its assignees, and lets the team member add themselves to those it has then, which only changes them, and gets the focus', async () => {
+    const louis = { id: 'admin-2', email: 'louis@example.com' }
+    const zoe = { id: 'admin-4', email: 'zoe@example.com' }
     const answer = held()
-    mockFetch({ ...PAGE, 'PATCH /api/admin/sessions/session-1': answer.body })
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignees: [louis] } }, 'PATCH /api/admin/sessions/session-1': answer.body })
     renderAt('/admin/sessions/session-1')
 
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
-    expect(value('Responsable')).toHaveTextContent(/^- m'attribuer$/)
+    expect(value('Responsable')).toHaveTextContent(/^louis@example.com m'attribuer$/)
+    // Another team member was added meanwhile, whom it keeps.
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignees: [louis, zoe] } }, 'PATCH /api/admin/sessions/session-1': answer.body })
     fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
     expectBusy(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ assignee: 'admin-id' })
-    await answer.answer({ ok: true, session: assigned })
-    await waitFor(() => expect(value('Responsable')).toHaveTextContent(/^admin@example.com \(vous\)$/))
-    expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ assignees: ['admin-2', 'admin-4', 'admin-id'] })
+    const you = { id: 'admin-id', email: 'admin@example.com' }
+    await answer.answer({ ok: true, session: { ...SESSION, assignees: [you, louis, zoe], updatedBy: 'admin@example.com', updatedAt: '2026-10-02T16:00:00.000Z' } })
+    await waitFor(() => expect(value('Responsables')).toHaveTextContent(/^admin@example.com \(vous\), louis@example.com, zoe@example.com$/))
+    expect(within(value('Responsables')).queryByRole('button')).not.toBeInTheDocument()
     // Which takes the focus from « m'attribuer », which is gone.
+    expect(value('Responsables')).toHaveFocus()
+  })
+
+  it('only shows the assignees once the team member is already among them when « m\'attribuer » is pressed', async () => {
+    mockFetch(PAGE)
+    renderAt('/admin/sessions/session-1')
+    await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
+    expect(value('Responsable')).toHaveTextContent(/^- m'attribuer$/)
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignees: [{ id: 'admin-id', email: 'admin@example.com' }] } } })
+    fireEvent.click(within(value('Responsable')).getByRole('button', { name: "m'attribuer" }))
+    await waitFor(() => expect(value('Responsable')).toHaveTextContent(/^admin@example.com \(vous\)$/))
+    expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
     expect(value('Responsable')).toHaveFocus()
   })
 
-  it("names another team member who's its assignee, whom only the form replaces", async () => {
-    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } } } })
+  it("names the team members who are its assignees, but doesn't offer « m'attribuer » to one of them", async () => {
+    const assignees = [
+      { id: 'admin-id', email: 'admin@example.com' },
+      { id: 'admin-2', email: 'louis@example.com' },
+    ]
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignees } } })
     renderAt('/admin/sessions/session-1')
     await screen.findByRole('heading', { level: 1, name: 'ONDES TAKEOVER' })
-    expect(value('Responsable')).toHaveTextContent(/^louis@example.com$/)
-    expect(within(value('Responsable')).queryByRole('button')).not.toBeInTheDocument()
+    expect(value('Responsables')).toHaveTextContent(/^admin@example.com \(vous\), louis@example.com$/)
+    expect(within(value('Responsables')).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it("says why the team member couldn't take a session", async () => {
@@ -1260,33 +1280,80 @@ describe("A session's page", () => {
   })
 
   it('takes away an assignee who is no longer a team member who has accepted their invite once the team is loaded, as the server has, without sending it', async () => {
-    const session = { ...SESSION, assignee: { id: 'admin-9', email: 'revoque@example.com' } }
+    const session = {
+      ...SESSION,
+      assignees: [
+        { id: 'admin-2', email: 'louis@example.com' },
+        { id: 'admin-9', email: 'revoque@example.com' },
+      ],
+    }
     const team = held()
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': team.body })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    const assignee = await screen.findByRole('combobox', { name: 'Responsable' })
-    expect(assignee).toBeDisabled()
-    expect(assignee).toHaveValue('revoque@example.com')
+    const assignees = await screen.findByRole('group', { name: 'Responsables' })
+    const picker = screen.getByRole('combobox', { name: 'Ajouter un responsable' })
+    expect(picker).toBeDisabled()
+    expect(within(assignees).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['louis@example.com×', 'revoque@example.com×'])
     await team.answer({ ok: true, total: ADMINS.length, teamMembers: ADMINS })
-    expect(assignee).toBeEnabled()
-    expect(assignee).toHaveValue('Aucun responsable')
+    expect(picker).toBeEnabled()
+    expect(within(assignees).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['louis@example.com×'])
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
+
+    // Adding someone only sends those who are still on the team.
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, ...LOGGED_IN, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sessions/session-1': { ok: true, session } })
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    const adding = await screen.findByRole('combobox', { name: 'Ajouter un responsable' })
+    await waitFor(() => expect(adding).toBeEnabled())
+    fireEvent.click(adding)
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'admin@example.com (vous)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ assignees: ['admin-2', 'admin-id'] })
   })
 
-  it("keeps the session's assignee when the team members couldn't be loaded, which it says", async () => {
-    const session = { ...SESSION, assignee: { id: 'admin-2', email: 'louis@example.com' } }
-    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': { ok: false, error: 'Boom' } })
+  it("lists an assignee who's picked in the team's order, which is the server's, whatever their email's punctuation", async () => {
+    // As the server orders them, by email in its collation, which ignores punctuation, unlike comparing their characters.
+    const team = [admin('admin-id', 'admin@example.com'), admin('admin-5', 'louis@example.com'), admin('admin-6', 'louis-marie@example.com')]
+    const session = { ...SESSION, assignees: [{ id: 'admin-6', email: 'louis-marie@example.com' }] }
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session }, '/api/admin/team-members': { ok: true, total: team.length, teamMembers: team } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const picker = await screen.findByRole('combobox', { name: 'Ajouter un responsable' })
+    await waitFor(() => expect(picker).toBeEnabled())
+    fireEvent.click(picker)
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'louis@example.com' }))
+    const assignees = screen.getByRole('group', { name: 'Responsables' })
+    expect(within(assignees).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['louis@example.com×', 'louis-marie@example.com×'])
+  })
+
+  it("keeps the session's assignees when the team members couldn't be loaded, which it says, and still removes them", async () => {
+    const session = { ...SESSION, assignees: [{ id: 'admin-2', email: 'louis@example.com' }] }
+    mockFetch({
+      ...PAGE,
+      ...COLLECTIVES,
+      ...RA_EVENTS,
+      '/api/admin/sessions/session-1': { ok: true, session },
+      '/api/admin/team-members': { ok: false, error: 'Boom' },
+      'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION },
+    })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     expect(await screen.findByText(/^L'équipe n'a pas pu être chargée/)).toHaveTextContent('Boom')
-    const assignee = screen.getByRole('combobox', { name: 'Responsable' })
-    expect(assignee).toBeDisabled()
-    expect(assignee).toHaveValue('louis@example.com')
+    expect(screen.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeDisabled()
+    const assignees = screen.getByRole('group', { name: 'Responsables' })
+    fireEvent.click(within(assignees).getByRole('button', { name: 'retirer louis@example.com' }))
+    expect(assignees).toHaveTextContent('Aucun responsable')
+    // The group gets the focus, since the field that adds one can't.
+    expect(assignees).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ assignees: [] })
   })
 
   it("opens its form without waiting for its lists, whose fields are greyed out until they're loaded, keeping what's typed meanwhile", async () => {
@@ -1309,8 +1376,8 @@ describe("A session's page", () => {
     const field = (name: string) => screen.getByRole('combobox', { name })
     // With what the session has, its application named by when it was received, rather than what the field says when
     // there's nothing to pick.
-    expect(field('Responsable')).toBeDisabled()
-    expect(field('Responsable')).toHaveValue('Aucun responsable')
+    expect(field('Ajouter un responsable')).toBeDisabled()
+    expect(screen.getByRole('group', { name: 'Responsables' })).toHaveTextContent('Aucun responsable')
     expect(field('Collectif')).toBeDisabled()
     expect(field('Collectif')).toHaveValue('Ondes')
     expect(field('Candidature')).toBeDisabled()
@@ -1320,7 +1387,7 @@ describe("A session's page", () => {
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
 
     await team.answer({ ok: true, total: ADMINS.length, teamMembers: ADMINS })
-    expect(field('Responsable')).toBeEnabled()
+    expect(field('Ajouter un responsable')).toBeEnabled()
     await collectives.answer({ ok: true, collectives: [ONDES] })
     // Until the applications are loaded too, since picking a collective picks its application.
     expect(field('Collectif')).toBeDisabled()
@@ -1365,18 +1432,26 @@ describe("A session's page", () => {
     ])
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Événement RA' }), { key: 'Escape' })
 
-    // Picked from the team members who have accepted their invite.
-    const assignee = screen.getByRole('combobox', { name: 'Responsable' })
-    expect(assignee).toHaveValue('Aucun responsable')
-    fireEvent.click(assignee)
-    expect(options()).toEqual(['Aucun responsable', 'admin@example.com (vous)', 'louis@example.com'])
+    // Picked from the team members who have accepted their invite, and listed by email.
+    const assignees = screen.getByRole('group', { name: 'Responsables' })
+    expect(assignees).toHaveTextContent('Aucun responsable')
+    const picker = screen.getByRole('combobox', { name: 'Ajouter un responsable' })
+    fireEvent.click(picker)
+    expect(options()).toEqual(['admin@example.com (vous)', 'louis@example.com'])
     fireEvent.mouseDown(screen.getByRole('option', { name: 'louis@example.com' }))
-    expect(assignee).toHaveValue('louis@example.com')
+    expect(picker).toHaveValue('')
+    fireEvent.click(picker)
+    expect(options()).toEqual(['admin@example.com (vous)'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'admin@example.com (vous)' }))
+    expect(within(assignees).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['admin@example.com (vous)×', 'louis@example.com×'])
+    // Removing one gives the focus to the next one's ×.
+    fireEvent.click(within(assignees).getByRole('button', { name: 'retirer admin@example.com (vous)' }))
+    expect(within(assignees).getByRole('button', { name: 'retirer louis@example.com' })).toHaveFocus()
 
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'AUTRE' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'AUTRE' })).toBeInTheDocument()
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE', assignee: 'admin-2' })
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ name: 'AUTRE', assignees: ['admin-2'] })
   })
 
   // Another collective, with an application of its own.
@@ -1395,8 +1470,10 @@ describe("A session's page", () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     await screen.findByRole('combobox', { name: 'Candidature' })
-    const fields = ['Responsable', 'Candidature', 'Événement RA'].map((name) => screen.getByRole('combobox', { name }))
+    const fields = ['Ajouter un responsable', 'Candidature', 'Événement RA'].map((name) => screen.getByRole('combobox', { name }))
     for (const field of fields) {
+      // Which leaves the field before it, and the group of the assignees.
+      act(() => field.focus())
       fireEvent.change(field, { target: { value: 'zz' } })
       fireEvent.blur(field)
       expect(field).toHaveValue('zz')
@@ -2293,14 +2370,25 @@ describe("A session's page", () => {
     expect(requestsTo('DELETE', '/api/admin/sessions/session-2')).toHaveLength(0)
   })
 
-  it("lets residents change the sessions assigned to them, their flyer and their sets, but not delete them, nor change their assignee", async () => {
-    const mine = { ...SESSION, hasFlyer: true, assignee: { id: 'resident-id', email: 'resident@example.com' } }
+  it("lets residents change the sessions they're among the assignees of, their flyer and their sets, but not delete them, nor change their assignees", async () => {
+    const assignees = [
+      { id: 'resident-id', email: 'resident@example.com' },
+      { id: 'staff-id', email: 'staff@example.com' },
+    ]
+    const mine = { ...SESSION, hasFlyer: true, assignees }
     mockFetch({
       ...PAGE,
       ...COLLECTIVES,
       ...RA_EVENTS,
       '/api/admin/me': loggedInAs('resident'),
-      '/api/admin/team-members': { ok: true, total: 1, teamMembers: [{ ...ADMINS[0], id: 'resident-id', email: 'resident@example.com', role: 'resident' }] },
+      '/api/admin/team-members': {
+        ok: true,
+        total: 2,
+        teamMembers: [
+          { ...ADMINS[0], id: 'resident-id', email: 'resident@example.com', role: 'resident' },
+          { ...ADMINS[0], id: 'staff-id', email: 'staff@example.com', role: 'staff' },
+        ],
+      },
       '/api/admin/sessions/session-1': { ok: true, session: mine },
       'DELETE /api/admin/sessions/session-1/flyer': { ok: true, session: { ...mine, hasFlyer: false } },
       'DELETE /api/admin/sets/set-1': { ok: true, session: { ...mine, sets: mine.sets.filter(({ id }) => id !== 'set-1') } },
@@ -2315,11 +2403,13 @@ describe("A session's page", () => {
     expectUsable(screen.getByRole('button', { name: `réordonner : ${set}` }))
     expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), 'Les résidents ne peuvent pas supprimer une session.')
 
+    expect(value('Responsables')).toHaveTextContent(/^resident@example.com \(vous\), staff@example.com$/)
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    // Its assignee is only shown.
-    const assignee = await screen.findByRole('combobox', { name: 'Responsable' })
-    expect(assignee).toHaveTextContent('resident@example.com (vous)')
-    expectUnavailable(assignee, "Les résidents ne peuvent pas changer le responsable d'une session.")
+    // Its assignees are only shown.
+    const cant = "Les résidents ne peuvent pas changer les responsables d'une session."
+    expectUnavailable(await screen.findByRole('combobox', { name: 'Ajouter un responsable' }), cant)
+    const assigned = screen.getByRole('group', { name: 'Responsables' })
+    for (const name of ['retirer resident@example.com (vous)', 'retirer staff@example.com']) expectUnavailable(await within(assigned).findByRole('button', { name }), cant)
     const removeFlyer = await screen.findByRole('button', { name: 'retirer le flyer' })
     expectUsable(removeFlyer)
     fireEvent.click(removeFlyer)
@@ -2334,7 +2424,7 @@ describe("A session's page", () => {
   })
 
   it("greys out for residents what changes a session that isn't theirs, saying why, without saying it otherwise", async () => {
-    const theirs = { ...SESSION, raEvent: null, assignee: { id: 'staff-id', email: 'staff@example.com' } }
+    const theirs = { ...SESSION, raEvent: null, assignees: [{ id: 'staff-id', email: 'staff@example.com' }] }
     mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('resident'), '/api/admin/sessions/session-1': { ok: true, session: theirs } })
     // Not even from an application.
     renderAt('/admin/sessions/session-1?application=application-2')
@@ -2360,7 +2450,7 @@ describe("A session's page", () => {
   })
 
   it("lets staff change a session that isn't theirs, and delete it and its sets", async () => {
-    const others = { ...SESSION, raEvent: null, assignee: { id: 'resident-id', email: 'resident@example.com' } }
+    const others = { ...SESSION, raEvent: null, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] }
     mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('staff'), '/api/admin/sessions/session-1': { ok: true, session: others } })
     renderAt('/admin/sessions/session-1')
 
@@ -2376,10 +2466,10 @@ describe("A session's page", () => {
     expectUsable(screen.getByRole('button', { name: 'supprimer la session' }))
   })
 
-  it("doesn't let residents take a session without an assignee", async () => {
-    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('resident') })
+  it.each([[], [{ id: 'staff-id', email: 'staff@example.com' }]])("doesn't let residents take a session, with or without assignees: %j", async (...assignees) => {
+    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('resident'), '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, assignees } } })
     renderAt('/admin/sessions/session-1')
-    expectUnavailable(await screen.findByRole('button', { name: "m'attribuer" }), "Les résidents ne peuvent pas changer le responsable d'une session.")
+    expectUnavailable(await screen.findByRole('button', { name: "m'attribuer" }), "Les résidents ne peuvent pas changer les responsables d'une session.")
     fireEvent.click(screen.getByRole('button', { name: "m'attribuer" }))
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toEqual([])
   })
@@ -3656,7 +3746,7 @@ describe('Moving a set to another session', () => {
   const notice = () => screen.queryByText(/a été déplacé dans la session/)
 
   it("only offers a resident their own sessions", async () => {
-    const mine = (session: Session) => ({ ...session, assignee: { id: 'resident-id', email: 'resident@example.com' } })
+    const mine = (session: Session) => ({ ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
     mockFetch({
       ...MOVE_PAGE,
       '/api/admin/me': loggedInAs('resident'),
@@ -3836,12 +3926,13 @@ async function fillIn({ day = '2026-11-14', start = '21:00', endDay = '2026-11-1
 describe('Adding a session', () => {
   const NEW = { ...LOGGED_IN, ...COLLECTIVES, ...RA_EVENTS }
 
-  it('adds a session, from its start to its end, each a day and a time, with the team member as its assignee, and goes to its page', async () => {
+  it('adds a session, from its start to its end, each a day and a time, with the team member as its only assignee, and goes to its page', async () => {
     mockFetch({ ...NEW, 'POST /api/admin/sessions': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/nouvelle')
 
     await fillIn()
-    expect(screen.getByRole('combobox', { name: 'Responsable' })).toHaveValue('admin@example.com (vous)')
+    const assigned = within(screen.getByRole('group', { name: 'Responsables' })).getAllByRole('listitem')
+    expect(assigned.map((item) => item.textContent)).toEqual(['admin@example.com (vous)×'])
     expect(lasts()).toHaveTextContent(/^Dure 4 h\.$/)
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: '  HAUTE   RIVE ' } })
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
@@ -3856,7 +3947,7 @@ describe('Adding a session', () => {
       name: 'HAUTE RIVE',
       raEvent: null,
       description: '',
-      assignee: 'admin-id',
+      assignees: ['admin-id'],
       sets: [],
     })
   })
@@ -4235,8 +4326,8 @@ describe('Adding a session', () => {
     await applications.answer(APPLICATIONS['/api/admin/applications'])
     expect(await screen.findByRole('combobox', { name: 'Collectif' })).toHaveValue('Ondes')
     expect(screen.getByRole('combobox', { name: 'Candidature' })).toHaveValue('Reçue le 1 septembre 2026')
-    expect(screen.getByRole('combobox', { name: 'Responsable' })).toBeDisabled()
-    expect(screen.getByRole('combobox', { name: 'Responsable' })).toHaveValue('admin@example.com (vous)')
+    expect(screen.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeDisabled()
+    expect(screen.getByRole('group', { name: 'Responsables' })).toHaveTextContent('admin@example.com (vous)')
   })
 
   it("picks the application of the collective of the link as when the collective is picked in the form", async () => {

@@ -17,7 +17,7 @@ const FEEDS = ['team', 'other-team', 'stays']
 const WINDOW = { from: at(0), to: at(100) }
 
 function session(id: string, start: number | null, end: number, status: Status = 'planned'): CalendarSession {
-  return { id, title: `Session ${id}`, start: start === null ? null : at(start), end: start === null ? null : at(end), status, assigneeId: null }
+  return { id, title: `Session ${id}`, start: start === null ? null : at(start), end: start === null ? null : at(end), status, assigneeIds: [] }
 }
 
 function unavailability(start: number, end: number, title = 'Réparation', feedId = 'team', wholeDay = false): UnavailabilityThing {

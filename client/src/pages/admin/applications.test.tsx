@@ -2166,7 +2166,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
       description: '',
       effectiveDescription: '',
       hasFlyer: false,
-      assignee: null,
+      assignees: [],
       sets: [],
       createdAt: '2026-10-01T16:00:00.000Z',
       createdBy: 'admin@example.com',
@@ -2518,7 +2518,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
 
   describe('for a resident', () => {
     const RESIDENT = { '/api/admin/me': loggedInAs('resident') }
-    const yours = (session: Session): Session => ({ ...session, assignee: { id: 'resident-id', email: 'resident@example.com' } })
+    const yours = (session: Session): Session => ({ ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
 
     it('offers to add a set only to their own planned sessions, not a new one, and says when they have none, or when they could not be loaded', async () => {
       const sessions = SESSIONS.map((session) => (['session-10', 'session-undated', 'session-done'].includes(session.id) ? yours(session) : session))

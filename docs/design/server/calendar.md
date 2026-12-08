@@ -227,7 +227,7 @@ the days it would take. Team members also subscribe to it in their calendar apps
 
 ## Sessions without an assignee
 
-The [sessions to come](#the-calendar) without an assignee (see [Assignees, in Sessions](sessions.md#assignees)) need
+The [sessions to come](#the-calendar) without assignees (see [Assignees, in Sessions](sessions.md#assignees)) need
 one, a team member to run them: the calendar gives them, each with the session's `id`, `title`, `start` and `end`, by
 start.
 

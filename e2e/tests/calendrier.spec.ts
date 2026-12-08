@@ -103,7 +103,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   // From 21 h to 1 h the next day.
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -159,8 +159,8 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(start).toHaveText('\u206618 h 00\u2069')
   await expect(end).toHaveText('\u206622 h 00\u2069')
   await expect(slots.getByRole('button', { name: '18 h – 22 h' })).toHaveAttribute('aria-pressed', 'true')
-  // The team member is its assignee at first.
-  await expect(form.getByRole('combobox', { name: 'Responsable' })).toHaveValue(`${admin.email} (vous)`)
+  // The team member is its only assignee at first.
+  await expect(form.getByRole('group', { name: 'Responsables' }).getByRole('listitem')).toHaveText([`${admin.email} (vous)×`])
   await form.getByRole('radio', { name: 'Autre' }).check()
   await form.getByLabel('Nom').fill(`E2E NEW ${unique}`)
   // The server refuses it while it overlaps the other session, which it names.
@@ -205,21 +205,26 @@ test("the team member's own sessions stand out, another team member's say whose 
   const { id: you } = await (await page.request.get('/api/admin/me')).json()
   const { teamMembers } = await (await page.request.get('/api/admin/team-members')).json()
   const other: string = teamMembers.find(({ email }: { email: string }) => email === colleague).id
-  const add = async (name: string, start: string, assignee: string) => {
-    const fields = { start: `${day}T${start}-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee }
+  const add = async (name: string, start: string, assignees: string[]) => {
+    const fields = { start: `${day}T${start}-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignees }
     const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
     expect(created.ok()).toBe(true)
     return (await created.json()).session.id as string
   }
-  const ids = [await add(`E2E MINE ${unique}`, '13:00', you), await add(`E2E THEIRS ${unique}`, '18:00', other)]
+  const ids = [
+    await add(`E2E MINE ${unique}`, '13:00', [you]),
+    await add(`E2E THEIRS ${unique}`, '18:00', [other]),
+    await add(`E2E OURS ${unique}`, '21:00', [other, you]),
+  ]
 
   await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
     `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
+    `★ sessionma session21 h – 23 hE2E OURS ${unique}responsables : vous, ${colleague}`,
   ])
   // The month tells the team member's own apart, without naming the other team member.
-  await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText(`E2E MINE ${unique}`)
+  await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText([`E2E MINE ${unique}`, `E2E OURS ${unique}`])
   await expect(dayCell(page, day)).not.toContainText(colleague)
 
   // The seeded marathon, to come, has no assignee, and leads to its page.
@@ -389,7 +394,7 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
     description: '',
     effectiveDescription: '',
     hasFlyer: false,
-    assignee: null,
+    assignees: [],
     sets: [],
     createdAt: start,
     createdBy: 'admin@example.com',
@@ -422,7 +427,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   await expect(adminMenu(page)).toBeVisible()
   const { id: you } = await (await page.request.get('/api/admin/me')).json()
   const inside = ownSession(`inside-${unique}`, `E2E ${unique}`, at(day, '15:00'), at(day, '17:00'))
-  const outside = { ...ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00')), assignee: { id: you, email: admin.email } }
+  const outside = { ...ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00')), assignees: [{ id: you, email: admin.email }] }
   await withCalendar(page, {
     feeds: [ownFeed(`loft-${unique}`, loft, day, { kind: 'holds', error: FAILED }), ownFeed(`blocks-${unique}`, blocks, day, { kind: 'holds', read: false }), ownFeed(`team-${unique}`, team, day)],
     unavailabilities: [{ feedId: `team-${unique}`, start: at(day, '12:00'), end: at(day, '13:00'), wholeDay: false, title: `RÉUNION ${unique}` }],
