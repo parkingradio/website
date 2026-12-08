@@ -1842,6 +1842,30 @@ describe('Calendrier', () => {
       expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
     })
 
+    it('reads the calendar again once a conflict is approved or un-approved, as its session can then be within protected time or not', async () => {
+      const outside = { ...CALENDAR, unprotectedSessions: [unprotected(TAKEOVER)] }
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: outside })
+      renderAt('/admin/calendrier?issues=open')
+      await loaded()
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
+
+      // As the server has them once the takeover's conflict is approved.
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
+      fireEvent.click(approveButton(/^approuver le conflit/))
+      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
+      await waitFor(() => expect(requestsTo('GET', NOVEMBER)).toHaveLength(1))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé'))
+      expect(cell('2026-11-21').querySelector('li.calendar-session')).not.toHaveClass('calendar-unprotected')
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: outside, [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
+      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
+      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
+      await waitFor(() => expect(requestsTo('GET', NOVEMBER)).toHaveLength(1))
+      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
+      expect(cell('2026-11-21').querySelector('li.calendar-session')).toHaveClass('calendar-unprotected')
+    })
+
     it('keeps the conflicts it read when reading them again fails', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier')

@@ -4,6 +4,8 @@ import { Day, addDays, dayStart, daysBetween, queryDay, toNotBeforeFrom } from '
 import { Timestamp, firstIssue, zodRoutes } from '../api/schemas.js'
 import { SessionBody, sessionBody } from '../sessions/routes.js'
 import type { SessionsStore } from '../sessions/store.js'
+import { approvedTimes } from './approvals.js'
+import type { ConflictApprovalsStore } from './approvals.js'
 import { compareStrings, takesSomeOf, thingOrder } from './conflicts.js'
 import type { UnavailabilityThing } from './conflicts.js'
 import type { CalendarFeedsStore } from './feeds.js'
@@ -71,9 +73,9 @@ export const unavailabilityBody = ({ feedId, start, end, wholeDay, title }: Unav
 
 const toSettleBody = ({ id, title, start, end }: { id: string; title: string; start: Date; end: Date }) => ({ id, title, ...timesBody({ start, end }) })
 
-type Options = { feeds: CalendarFeedsStore; reads: CalendarReads; sessions: SessionsStore }
+type Options = { feeds: CalendarFeedsStore; reads: CalendarReads; sessions: SessionsStore; approvals: ConflictApprovalsStore }
 
-export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, sessions }: Options) {
+export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, sessions, approvals }: Options) {
   const api = zodRoutes(app)
   // The messages of its query's schema are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
@@ -96,7 +98,11 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
       const range = { from: dayStart(from), to: dayStart(addDays(to, 1)) }
       // The same instant for today and for whether sessions have ended, so that they can't disagree around midnight.
       const now = new Date()
-      const { today, window, withReads, unavailabilities, holds, given, counted, available } = await calendarInputs({ feeds, reads, sessions }, { now, range })
+      const [{ today, window, withReads, unavailabilities, holds, given, counted, available }, approved] = await Promise.all([
+        calendarInputs({ feeds, reads, sessions }, { now, range }),
+        // Only those whose unavailability ends after now can protect what's left of a session.
+        approvals.current(now),
+      ])
       const inRange = takesSomeOf(range)
 
       const sessionsInRange = given
@@ -105,7 +111,7 @@ export async function adminCalendarRoutes(app: FastifyInstance, { feeds, reads, 
       const undated = given
         .filter((row) => row.startAt === null)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || compareStrings(a.id, b.id))
-      const unprotected = unprotectedSessions(counted, holds, { window, now })
+      const unprotected = unprotectedSessions(counted, holds, { window, now, approved: approvedTimes(approved, unavailabilities) })
       const unassigned = unassignedSessions(counted, { window, now })
 
       return {

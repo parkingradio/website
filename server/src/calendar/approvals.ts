@@ -2,7 +2,9 @@ import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import type { Queryable } from '../db/connection.js'
 import { calendarConflictApprovals, sessions } from '../db/schema.js'
-import type { ConflictSubject } from './conflicts.js'
+import { unavailabilityKey } from './conflicts.js'
+import type { ConflictSubject, UnavailabilityThing } from './conflicts.js'
+import type { Span } from './protected-time.js'
 
 // The approvals of the calendar's conflicts (see "Approving conflicts" in docs/design/server/calendar.md), each kept by
 // what its conflict is about (see `ConflictSubject` in conflicts.ts), which conflicts are matched to it by. An approval
@@ -16,7 +18,7 @@ export type Approval = { reason: string; approvedBy: string; approvedAt: Date }
 export type StoredApproval = ConflictSubject & Approval
 
 export type ConflictApprovalsStore = {
-  // The approvals whose unavailabilities end after `since`, a year back.
+  // The approvals whose unavailabilities end after `since`, e.g. a year back.
   current(since: Date): Promise<StoredApproval[]>
   // Approves a conflict, or replaces its approval, while its session still overlaps its unavailability, once the
   // approvals whose unavailabilities end at `since`, a year back, or before, are forgotten. Returns false, saving
@@ -105,6 +107,18 @@ export function conflictApprovalsStore(db: Queryable): ConflictApprovalsStore {
         )
     },
   }
+}
+
+// The times of the unavailabilities of each session's approved conflicts, by its id: those of the approvals among
+// `approved` whose unavailability is still one of `unavailabilities`, each from its start to its end (see "Protected time"
+// in docs/design/server/calendar.md).
+export function approvedTimes(approved: StoredApproval[], unavailabilities: UnavailabilityThing[]): Map<string, Span[]> {
+  const current = new Set(unavailabilities.map(unavailabilityKey))
+  const times = new Map<string, Span[]>()
+  for (const { sessionId, unavailability } of approved) {
+    if (current.has(unavailabilityKey(unavailability))) times.set(sessionId, [...(times.get(sessionId) ?? []), { start: unavailability.start, end: unavailability.end }])
+  }
+  return times
 }
 
 // Forgets the approvals of the session `sessionId` whose unavailabilities its times no longer overlap, e.g. once it was
