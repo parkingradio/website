@@ -56,17 +56,15 @@ function useCalendar(from: string, to: string, version: number): { last: Calenda
   return { last: reads.recent[0]?.calendar ?? null, shown: shown?.calendar ?? null, error: reads.error }
 }
 
-// Reads the conflicts of the year ahead, again whenever `version` changes, once a conflict is approved or un-approved, and
-// when the tab is shown again, at most once a minute, and tells the menu's badge how many need settling. Only the last
-// request's answer counts. Returns the conflicts last read, or null until then, why the last request failed, if it did,
-// and `approve` and `unapprove`, which approve a conflict or un-approve it, then show it on every conflict with its id,
-// and resolve with why that failed, or null.
-function useConflicts(version: number) {
+// Reads the conflicts of the year ahead, again whenever `version` changes, and when the tab is shown again, at most once a
+// minute, and tells the menu's badge how many need settling. Only the last request's answer counts. Returns the conflicts
+// last read, or null until then, why the last request failed, if it did, and `approve` and `unapprove`, which approve a
+// conflict or un-approve it, then show it on every conflict with its id, and call `onChanged`, which has to change
+// `version`, so that the conflicts are read again, and the calendar too, and resolve with why that failed, or null.
+function useConflicts(version: number, onChanged: () => void) {
   const [state, setState] = useState<{ conflicts: Conflicts | null; error: string | null }>({ conflicts: null, error: null })
   const tabShown = useTabShownCount()
   const report = useReportConflicts()
-  // How many times a conflict was approved or un-approved.
-  const [settled, setSettled] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -78,13 +76,13 @@ function useConflicts(version: number) {
     return () => {
       cancelled = true
     }
-  }, [version, tabShown, settled])
+  }, [version, tabShown])
 
   useEffect(() => {
     if (state.conflicts) report(state.conflicts.conflicts.filter(needsSettling).length)
   }, [state.conflicts, report])
 
-  // Shows what the server answered, then reads the conflicts again, or says why it failed.
+  // Shows what the server answered, then has the calendar and the conflicts read again, or says why it failed.
   const settle = (result: { ok: true; conflict: Conflict } | { ok?: false; error: string }) => {
     if (!result.ok) return result.error
     const { id, approval } = result.conflict
@@ -92,7 +90,7 @@ function useConflicts(version: number) {
       conflicts: conflicts && { ...conflicts, conflicts: conflicts.conflicts.map((each) => (each.id === id ? { ...each, approval } : each)) },
       error: null,
     }))
-    setSettled((count) => count + 1)
+    onChanged()
     return null
   }
   return {
@@ -135,12 +133,12 @@ export function Calendrier() {
   const chosen = view === 'month' && day !== null && grid.includes(day) ? day : null
   const issuesOpen = params.get('issues') === 'open'
   const { from, to } = view === 'list' ? listRange(today) : gridRange(grid)
-  // How many times the calendar was changed, e.g. by adding a session, or reading the feeds again, each of which reads it
-  // again.
+  // How many times the calendar was changed, e.g. by adding a session, reading the feeds again, or approving a conflict,
+  // each of which reads it, and its conflicts, again.
   const [changes, setChanges] = useState(0)
   const changed = () => setChanges((count) => count + 1)
   const reads = useCalendar(from, to, changes)
-  const conflicts = useConflicts(changes)
+  const conflicts = useConflicts(changes, changed)
   const feeds = useFeedsRefresh(changed)
   // The token of the legend's links to the team member's calendars, read once, rather than each time the legend is
   // shown again.

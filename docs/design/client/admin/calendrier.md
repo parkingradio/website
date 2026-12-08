@@ -335,14 +335,15 @@ calendar. Likewise, the list only shows what a calendar read for its days has, a
 only shown in conflict once the conflicts are read. Going back to what was shown just before, e.g. from a day shown from
 the list to the list, shows it as it last showed it, while it's read again.
 
-Approving a conflict, or un-approving it, shows what the server answers right away, then reads the conflicts again: a
-reading of them that was under way no longer counts.
+Approving a conflict, or un-approving it, shows what the server answers right away, then reads the calendar and the
+conflicts again: a reading of them that was under way no longer counts.
 
 ## Endpoints
 
 - `GET /api/admin/calendar`, for the days of the month's grid, within those the server takes, or for the list, from today
   to 364 days later. It's read when the page opens, when the view or the month changes, when a new session is added,
-  once the feeds have been read again with "↻", and when the browser's tab is shown again, at most once a minute.
+  once the feeds have been read again with "↻", once a conflict is approved or un-approved, and when the browser's tab is
+  shown again, at most once a minute.
 - `GET /api/admin/calendar/conflicts`, for the conflicts of the year ahead, approved or not. They're read when the page
   opens, when a new session is added, once the feeds have been read again with "↻", once a conflict is approved or
   un-approved, and when the browser's tab is shown again, at most once a minute.

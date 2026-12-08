@@ -3,6 +3,7 @@ import { dayStart, instantIn } from '../api/formats.js'
 import type { Status } from '../sessions/fields.js'
 import type { CalendarSession } from './conflicts.js'
 import { availableTime, protectedTime, unprotectedSessions } from './protected-time.js'
+import type { Span } from './protected-time.js'
 
 // The time that's protected for sessions, the sessions outside it, and the available time (see "Protected time" and
 // "Availability" in docs/design/server/calendar.md).
@@ -18,8 +19,8 @@ const session = (id: string, start: Date | null, end: Date | null, status: Statu
 // Monday, November 23, 2026, at noon in Québec, and the 365 days from today.
 const NOW = at('2026-11-23', '12:00')
 const WINDOW = { from: dayStart('2026-11-23'), to: dayStart('2027-11-23') }
-const outside = (sessions: CalendarSession[], holds: { start: Date; end: Date }[] | null, { now = NOW, window = WINDOW } = {}) =>
-  unprotectedSessions(sessions, holds, { window, now }).map(({ id }) => id)
+const outside = (sessions: CalendarSession[], holds: Span[] | null, { now = NOW, window = WINDOW, approved = new Map<string, Span[]>() } = {}) =>
+  unprotectedSessions(sessions, holds, { window, now, approved }).map(({ id }) => id)
 
 describe('protectedTime', () => {
   it('makes holds that overlap or follow each other one, whatever their order, and keeps the others apart', () => {
@@ -121,6 +122,43 @@ describe('unprotectedSessions', () => {
 
   it('gives none without a `holds` feed, when nothing is known to be protected or not', () => {
     expect(outside([session('planned', at('2026-11-25', '21:00'), at('2026-11-25', '23:00'))], null)).toEqual([])
+  })
+
+  it("counts the times of a session's approved conflicts as protected for it, with the holds, but not for other sessions", () => {
+    // A stay from 20:00 on November 25 to 11:00 the next day, and the time protected from 18:00 to 20:00.
+    const stay = span(at('2026-11-25', '20:00'), at('2026-11-26', '11:00'))
+    const sessions = [
+      session('within-stay', at('2026-11-25', '21:00'), at('2026-11-25', '23:00')),
+      session('from-hold', at('2026-11-25', '18:00'), at('2026-11-25', '22:00')),
+      // From 17:00, before the hold.
+      session('before-hold', at('2026-11-25', '17:00'), at('2026-11-25', '22:00')),
+      // Within the stay too, but without an approved conflict.
+      session('other', at('2026-11-26', '08:00'), at('2026-11-26', '10:00')),
+    ]
+    const holds = [span(at('2026-11-25', '18:00'), at('2026-11-25', '20:00'))]
+    const approved = new Map([
+      ['within-stay', [stay]],
+      ['from-hold', [stay]],
+      ['before-hold', [stay]],
+    ])
+    expect(outside(sessions, holds, { approved })).toEqual(['before-hold', 'other'])
+    // Without the hold, from 18:00 to 20:00 isn't protected.
+    expect(outside(sessions, [], { approved })).toEqual(['before-hold', 'from-hold', 'other'])
+    // Approved conflicts that follow each other count as one.
+    const night = span(at('2026-11-25', '17:00'), at('2026-11-25', '20:00'))
+    expect(outside(sessions, [], { approved: new Map([['before-hold', [stay, night]]]) })).toEqual(['from-hold', 'within-stay', 'other'])
+    // Without a `holds` feed, there are none, whatever the approvals.
+    expect(outside(sessions, null, { approved })).toEqual([])
+  })
+
+  it('only judges what is left of a session that is going on, which an approved conflict that started before now can cover', () => {
+    // From 9:00 to 15:00, in conflict from 11:00, before now, and protected from 14:00.
+    const sessions = [session('going-on', at('2026-11-23', '09:00'), at('2026-11-23', '15:00'))]
+    const holds = [span(at('2026-11-23', '14:00'), at('2026-11-23', '16:00'))]
+    const approved = new Map([['going-on', [span(at('2026-11-23', '11:00'), at('2026-11-23', '14:00'))]]])
+    expect(outside(sessions, holds, { approved })).toEqual([])
+    // From 12:30, after now, it isn't all covered.
+    expect(outside(sessions, holds, { approved: new Map([['going-on', [span(at('2026-11-23', '12:30'), at('2026-11-23', '14:00'))]]]) })).toEqual(['going-on'])
   })
 })
 

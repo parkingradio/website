@@ -17,7 +17,8 @@
 #   events its link says: its conflicts are listed, approved, with their reason, which reading the feeds again keeps,
 #   and listed by whether they're approved; shortening the session keeps it; it no longer applies once the
 #   unavailability changes, and is un-approved; moving the session away forgets it, and moving it back doesn't bring it
-#   back; deleting the feed forgets its approvals
+#   back; deleting the feed forgets its approvals; while there's a feed of holds, the session is outside protected time
+#   until its conflict is approved, and again once the approval no longer applies
 # - in the image, the server's module that goes through a feed's text (calendar/parse.js) starts its process, gets its
 #   events back, and fails a feed that ical.js would go through without end, when its time is up, or it runs out of
 #   memory. That's checked with the module, in a process of its own, rather than through the server, which can only read
@@ -229,9 +230,22 @@ expect_body_contains "\"unavailability\":{\"feedId\":\"${feed}\""
 expect_body_contains '"approval":null}]}'
 expect_body_lacks "$SECRET"
 conflict="$(conflict_id)"
+# A feed of holds without any, so that the session, which nothing protects, is outside protected time.
+json POST "$URL" "{\"name\":\"Loft\",\"kind\":\"holds\",\"link\":\"https://calendar.stand-in.invalid/${SECRET}-loft.ics\"}"
+expect_status 200
+holds="$(body_id)"
+# unprotected -- whether the session is outside protected time, as the calendar of its day gives it.
+unprotected() {
+    json GET "${CALENDAR}?from=${day}&to=${day}"
+    expect_status 200
+    printf '%s' "$BODY" | sed -n 's/.*"unprotectedSessions":\(\[[^]]*\]\).*/\1/p' | grep -qF "\"id\":\"${GUESTS}\""
+}
+unprotected || fail "expected the session to be outside protected time before its conflict is approved"
 json PUT "${CONFLICTS}/${conflict}/approval" '{"reason":"  Artiste invité au studio "}'
 expect_status 200
 expect_body_contains "\"approval\":{\"reason\":\"Artiste invité au studio\",\"approvedBy\":\"${ADMIN_EMAIL}\",\"approvedAt\":\""
+echo "  the approved conflict's time is protected for its session"
+if unprotected; then fail "expected the session to be within protected time once its conflict is approved"; fi
 json GET "${CONFLICTS}?approved=true"
 expect_body_contains "\"total\":1,\"conflicts\":[{\"id\":\"${conflict}\""
 json GET "${CONFLICTS}?approved=false"
@@ -254,6 +268,9 @@ expect_body_lacks "$SECRET"
 expect_body_lacks 'approval'
 echo "  once the stay changes, its conflict is another one, which needs settling, and is un-approved"
 json PATCH "${URL}/${feed}" "{\"link\":\"$(stay 23:30)\"}"
+expect_status 200
+unprotected || fail "expected the session to be outside protected time once its approval no longer applies"
+json DELETE "${URL}/${holds}"
 expect_status 200
 json GET "${CONFLICTS}?approved=true"
 expect_body_contains '"total":0'
