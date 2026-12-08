@@ -536,7 +536,7 @@ it's checked against the other sessions, as the session would then be. Responds 
 the session as it is then, and fails like it, but without the errors about its sets or its flyer, with 400 when there's
 no field, or when it would remove an announced session's start (see [Announced](#announced)), with 404 when there's
 no such session, and with 403 for a resident who isn't its assignee, or who changes its assignee (see
-[Assignees](#assignees)), which comes before the other checks of its fields.
+[Assignees](#assignees)), which comes before its fields are checked together and against what's saved.
 
 Changing its `start` or its `durationMinutes` forgets the approvals of the conflicts it no longer has, those of the
 unavailabilities it no longer overlaps (see [Approving conflicts, in Calendar](calendar.md#approving-conflicts)).

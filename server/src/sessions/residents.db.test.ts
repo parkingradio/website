@@ -81,14 +81,20 @@ function requests({ session, set }: { session: string; set: string }, to: string
   ]
 }
 
-// Waits until a transaction waits for the sessions' lock, which the test holds, in this test's own database, since the
-// other test files run on the same server meanwhile.
-async function untilWaitingForTheLock() {
+// Waits until `request` waits for the sessions' lock, which the test holds, in this test's own database, since the
+// other test files run on the same server meanwhile. Fails if it's answered first, without having waited for it.
+async function untilWaitingForTheLock(request: Promise<unknown>) {
+  let answered = false
+  request.then(
+    () => (answered = true),
+    () => (answered = true),
+  )
   for (;;) {
     const { rows } = await database.db.execute<{ waiting: boolean }>(
       sql`select exists (select from pg_locks where locktype = 'advisory' and not granted and objid = ${SESSIONS_LOCK} and database = (select oid from pg_database where datname = current_database())) as waiting`,
     )
     if (rows[0].waiting) return
+    if (answered) throw new Error("The request was answered without waiting for the sessions' lock")
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
 }
@@ -221,6 +227,9 @@ describe("a resident's requests", () => {
     type Request = (mine: { session: string; set: string }, to: string) => [Method, string, object?]
     for (const [request, assigned] of [
       [({ session }) => ['PATCH', `/api/admin/sessions/${session}`, { name: 'SOIRÉE' }], 'session'],
+      // The routes that add or change a set check the session before the lock too, which they find theirs then.
+      [({ session }) => ['POST', `/api/admin/sessions/${session}/sets`, newSet(artist)], 'session'],
+      [({ set }) => ['PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45 }], 'session'],
       [({ set }) => ['PUT', `/api/admin/sets/${set}/status`, { status: 'done' }], 'session'],
       [({ set }) => ['DELETE', `/api/admin/sets/${set}`], 'session'],
       // The session the set is moved to.
@@ -236,7 +245,7 @@ describe("a resident's requests", () => {
         await lockSessions(tx)
         await tx.update(sessions).set({ assigneeId: other }).where(eq(sessions.id, reassigned))
         pending = asResident(method, path, payload)
-        await untilWaitingForTheLock()
+        await untilWaitingForTheLock(pending)
       })
       const response = await pending!
       expect({ status: response.statusCode, body: response.json() }, path).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })

@@ -52,8 +52,8 @@ export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.p
 // Whether `role` sees `section`, e.g. to list it in the menu, or to link to it.
 export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
 
-// The pages of a section for every role that are only for a role, and those above it, which give way to « Page
-// introuvable » like the sections that are: residents don't add sessions (see "Assignees" in
+// Pages that only some roles see, the role and those above it, within sections every role sees, which give way to
+// « Page introuvable » like the sections that are: residents don't add sessions (see "Assignees" in
 // docs/design/server/sessions.md).
 const PAGES: Partial<Record<PageName, Restricted>> = { NewSessionPage: 'staff' }
 

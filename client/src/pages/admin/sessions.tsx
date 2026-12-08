@@ -59,7 +59,7 @@ import {
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
-import { useLoggedInUser, useNotForResidents, useNotTheirs } from './logged-in'
+import { useCantAssign, useLoggedInUser, useNotForResidents, useNotTheirs } from './logged-in'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -543,7 +543,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [session, setSession] = useState(loaded)
   // Why the team member can't change it, a resident whom it isn't assigned to, or null when they can.
   const notTheirs = useNotTheirs()(session)
-  const cantAssign = useNotForResidents("changer le responsable d'une session")
+  const cantAssign = useCantAssign()
   const cantDelete = useNotForResidents('supprimer une session')
   // The application a new set is filled in from, unless the session is cancelled, or the team member can't change it,
   // from the page's address, until a form opens or closes.

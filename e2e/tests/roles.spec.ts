@@ -35,45 +35,47 @@ test("a resident changes the sessions assigned to them, but not the others, nor 
   // Once logged out, rather than while it's sent.
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 
-  await logIn(page, { ...resident, at: '/admin/sessions' })
-  const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
-  const add = page.getByRole('button', { name: 'nouvelle session' })
-  await expect(add).toHaveAttribute('aria-disabled', 'true')
-  await expect(add).toHaveAccessibleDescription('Les résidents ne peuvent pas créer de session.')
+  try {
+    await logIn(page, { ...resident, at: '/admin/sessions' })
+    const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
+    const add = page.getByRole('button', { name: 'nouvelle session' })
+    await expect(add).toHaveAttribute('aria-disabled', 'true')
+    await expect(add).toHaveAccessibleDescription('Les résidents ne peuvent pas créer de session.')
 
-  // A seeded session without an assignee, which they can't change, nor take.
-  const search = page.getByRole('searchbox', { name: 'Rechercher' })
-  await search.fill('marathon modulaire')
-  const marathon = page.getByRole('row').filter({ hasText: 'MARATHON MODULAIRE' })
-  await expect(marathon.getByRole('combobox', { name: /^Statut : / })).toHaveAccessibleDescription(why)
-  await marathon.getByRole('link').first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'MARATHON MODULAIRE' })).toBeVisible()
-  const edit = page.getByRole('button', { name: 'modifier', exact: true })
-  await expect(edit).toHaveAttribute('aria-disabled', 'true')
-  await expect(edit).toHaveAccessibleDescription(why)
-  await expect(page.getByRole('button', { name: "m'attribuer" })).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
+    // A seeded session without an assignee, which they can't change, nor take.
+    const search = page.getByRole('searchbox', { name: 'Rechercher' })
+    await search.fill('marathon modulaire')
+    const marathon = page.getByRole('row').filter({ hasText: 'MARATHON MODULAIRE' })
+    await expect(marathon.getByRole('combobox', { name: /^Statut : / })).toHaveAccessibleDescription(why)
+    await marathon.getByRole('link').first().click()
+    await expect(page.getByRole('heading', { level: 1, name: 'MARATHON MODULAIRE' })).toBeVisible()
+    const edit = page.getByRole('button', { name: 'modifier', exact: true })
+    await expect(edit).toHaveAttribute('aria-disabled', 'true')
+    await expect(edit).toHaveAccessibleDescription(why)
+    await expect(page.getByRole('button', { name: "m'attribuer" })).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
 
-  // Theirs, whose form shows its assignee, which they can't change, and which they leave without changing anything.
-  await page.goto(`/admin/sessions/${id}`)
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'supprimer la session' })).toHaveAccessibleDescription('Les résidents ne peuvent pas supprimer une session.')
-  await page.getByRole('button', { name: 'modifier', exact: true }).click()
-  const responsible = page.getByRole('combobox', { name: 'Responsable' })
-  await expect(responsible).toHaveText(`${resident.email} (vous)`)
-  await expect(responsible).toHaveAttribute('aria-disabled', 'true')
-  await expect(responsible).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
-  await page.getByRole('button', { name: 'annuler' }).click()
-  await expect(page.getByRole('button', { name: 'modifier', exact: true })).toBeVisible()
+    // Theirs, whose form shows its assignee, which they can't change, and which they leave without changing anything.
+    await page.goto(`/admin/sessions/${id}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'supprimer la session' })).toHaveAccessibleDescription('Les résidents ne peuvent pas supprimer une session.')
+    await page.getByRole('button', { name: 'modifier', exact: true }).click()
+    const responsible = page.getByRole('combobox', { name: 'Responsable' })
+    await expect(responsible).toHaveText(`${resident.email} (vous)`)
+    await expect(responsible).toHaveAttribute('aria-disabled', 'true')
+    await expect(responsible).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
+    await page.getByRole('button', { name: 'annuler' }).click()
+    await expect(page.getByRole('button', { name: 'modifier', exact: true })).toBeVisible()
 
-  // Nor do they add sessions from Calendrier.
-  await page.goto('/admin/calendrier')
-  const plus = page.getByRole('button', { name: /^nouvelle session le / }).first()
-  await expect(plus).toHaveAttribute('aria-disabled', 'true')
-  await expect(plus).toHaveAccessibleDescription('Les résidents ne peuvent pas créer de session.')
-
-  await adminMenu(page).getByRole('button', { name: 'se déconnecter' }).click()
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
-  await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
-  expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+    // Nor do they add sessions from Calendrier.
+    await page.goto('/admin/calendrier')
+    const plus = page.getByRole('button', { name: /^nouvelle session le / }).first()
+    await expect(plus).toHaveAttribute('aria-disabled', 'true')
+    await expect(plus).toHaveAccessibleDescription('Les résidents ne peuvent pas créer de session.')
+  } finally {
+    // As an admin again, whatever the test got to.
+    await page.context().clearCookies()
+    await logIn(page)
+    await expect(adminMenu(page)).toBeVisible()
+    expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+  }
 })

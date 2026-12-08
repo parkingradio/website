@@ -2365,6 +2365,23 @@ describe("A session's page", () => {
     expect(screen.queryByRole('combobox', { name: 'Session' })).toBeNull()
   })
 
+  it("lets staff change a session that isn't theirs, and delete it and its sets", async () => {
+    const others = { ...SESSION, raEvent: null, assignee: { id: 'resident-id', email: 'resident@example.com' } }
+    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('staff'), '/api/admin/sessions/session-1': { ok: true, session: others } })
+    renderAt('/admin/sessions/session-1')
+
+    for (const name of ['planifiée', 'jouée', 'annulée', 'non annoncée', 'annoncée', 'ajouter une note', 'modifier', 'ajouter un set']) {
+      expectUsable(await screen.findByRole('button', { name }))
+    }
+    // Only for the rules.
+    expectUnavailable(screen.getByRole('button', { name: 'Publier sur RA' }), 'La session est terminée.')
+    for (const set of ['Set de Aurore et Brume', 'Set de Cyan']) {
+      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) expectUsable(screen.getByRole('button', { name }))
+      expectUsable(screen.getByRole('combobox', { name: `Statut : ${set}` }))
+    }
+    expectUsable(screen.getByRole('button', { name: 'supprimer la session' }))
+  })
+
   it("doesn't let residents take a session without an assignee", async () => {
     mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('resident') })
     renderAt('/admin/sessions/session-1')

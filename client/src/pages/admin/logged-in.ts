@@ -35,6 +35,9 @@ export function useNotTheirs(): (session: { assignee: { id: string } | null }) =
 // Why the logged-in team member can't add a session, when they're a resident, or null when they can.
 export const useCantAddSession = () => useNotForResidents('créer de session')
 
+// Why the logged-in team member can't change a session's assignee, when they're a resident, or null when they can.
+export const useCantAssign = () => useNotForResidents("changer le responsable d'une session")
+
 // Whether the logged-in team member sees `page`, e.g. to link to it.
 export const useSees = (page: PageName) => seesPage(useRole(), page)
 
