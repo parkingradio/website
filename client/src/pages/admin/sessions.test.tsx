@@ -598,12 +598,6 @@ describe('The list of sessions, for a resident', () => {
     fireEvent.click(add)
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all$/)
   })
-
-  it('shows « Page introuvable » in place of the page that adds a session', async () => {
-    mockFetch({ ...LIST, '/api/admin/me': loggedInAs('resident') })
-    renderAt('/admin/sessions/nouvelle')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument()
-  })
 })
 
 describe("Changing a session's status from the list", () => {

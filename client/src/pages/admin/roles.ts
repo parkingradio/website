@@ -27,6 +27,9 @@ export const notForResidents = (role: Role, act: string): string | null =>
 // docs/design/server/team.md).
 export const ONLY_DECISION_AND_NOTES = "Les résidents ne peuvent modifier que le statut et les notes d'une candidature."
 
+// Why `role` can't change an application, but for its decision and its notes, when it's a resident, or null when it can.
+export const cantChangeApplication = (role: Role): string | null => (role === 'resident' ? ONLY_DECISION_AND_NOTES : null)
+
 // Why a resident can't change a session, or its sets, that isn't assigned to them, as its controls tell them (see
 // "Assignees" in docs/design/server/sessions.md).
 export const NOT_THEIRS = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'

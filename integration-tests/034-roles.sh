@@ -147,7 +147,7 @@ json GET "${AUTHORIZATION}?response_type=code&client_id=${CLAUDE}&redirect_uri=$
 expect_status 400
 expect_body_contains 'error=invalid_scope'
 
-echo "  residents don't add artists, nor give artists or collectives photos, which nothing then keeps, nor change applications, but decide on them and note them"
+echo "  residents don't add artists or collectives, nor give artists or collectives photos, none of which are stored, nor change applications, but decide on them and note them"
 cookie="$ADMIN_COOKIE"
 request --header "Cookie: ${cookie}" --form-string 'artist={"name":"ROLES ARTIST"}' --form "photo=@${PHOTOS}/photo.jpg" "${BASE_URL}/api/admin/artists"
 expect_status 200
@@ -170,6 +170,9 @@ request --header "Cookie: ${cookie}" --request PUT --form "photo=@${PHOTOS}/othe
 expect_refused 'Only staff and admins can do this'
 [ "$(sql "select photo_key from artists where id = '${artist}'")" = "$photo_key" ] || fail "expected the artist's photo to stay"
 [ "$(photos_on_disk)" = "$photos" ] || fail "expected no photo to be stored"
+request --header "Cookie: ${cookie}" --form-string 'collective={"name":"ROLES RESIDENT COLLECTIVE","members":[{"id":"'"${artist}"'"}]}' --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/collectives"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select count(*) from collectives where name = 'ROLES RESIDENT COLLECTIVE'")" = 0 ] || fail "expected no collective to be added"
 request --header "Cookie: ${cookie}" --request PUT --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/collectives/${collective}/photo"
 expect_refused 'Only staff and admins can do this'
 [ "$(sql "select photo_key from collectives where id = '${collective}'")" = "$collective_photo_key" ] || fail "expected the collective's photo to stay"

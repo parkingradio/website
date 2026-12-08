@@ -73,15 +73,15 @@ The field of the notes and the form of the application are never open at the sam
 losing what wasn't saved.
 
 "nouvelle candidature" creates an application by hand, at `/admin/candidatures/nouvelle`, e.g. to bring in one that came
-through the original Google Form. Residents can't use it, wherever it is, and the page shows
-[Page introuvable](../not-found.md) for them (see [Admin](layout.md)). It's a form with the artist or the collective,
-picked in a single field from those in the "Artistes" section, where collectives say so, the day the application was
-received (today if it's left empty), sent as its midnight in Québec time, then the application itself. An artist's page
-leads to it with that artist picked already (`?artist=<id>`), and a collective's page with that collective
-(`?collective=<id>`). Either is ignored when it isn't a known artist or collective. The page waits for the artists and
-the collectives, since its form can start from them, and has nothing to pick without them (see
-[Forms](layout.md#forms)). The application form checks the application as the server does (see
-[Applications](../../server/applications.md)), and says what's wrong as the admin forms do (see
+through the original Google Form. Residents can't use it, which says « Les résidents ne peuvent pas créer de
+candidature. », wherever it is, and the page shows [Page introuvable](../not-found.md) for them (see
+[Admin](layout.md)). It's a form with the artist or the collective, picked in a single field from those in the
+"Artistes" section, where collectives say so, the day the application was received (today if it's left empty), sent as
+its midnight in Québec time, then the application itself. An artist's page leads to it with that artist picked already
+(`?artist=<id>`), and a collective's page with that collective (`?collective=<id>`). Either is ignored when it isn't a
+known artist or collective. The page waits for the artists and the collectives, since its form can start from them, and
+has nothing to pick without them (see [Forms](layout.md#forms)). The application form checks the application as the
+server does (see [Applications](../../server/applications.md)), and says what's wrong as the admin forms do (see
 [Forms](layout.md#forms)). In the form, "ajouter une date" and "ajouter une plage horaire" add an empty one at the end
 of "Dates souhaitées" or "Plages horaires", which gets the focus. They can't be used while the last one has nothing in
 it (see [Forms](layout.md#forms)), saying « Remplissez d'abord la dernière date. » or « Remplissez d'abord la dernière

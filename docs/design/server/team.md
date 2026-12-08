@@ -23,10 +23,10 @@ Every team member is an admin, staff or a resident:
   [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignee, their flyer, status and notes,
   whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, move between
   two of their sessions, delete, and link to applications. They can't add or delete sessions, change any session's
-  assignee, or approve or un-approve conflicts, nor add, change or delete artists, collectives or applications, other
-  than an application's decision and notes, or use the radio's rotation or the YouTube channel's lives. What they change
-  about their sessions and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or
-  deleting it, which takes it out of the rotation, or changing its track or its video (see
+  assignee, approve or un-approve conflicts, add, change or delete artists, collectives or applications (other than an
+  application's decision and notes), or use the radio's rotation or the YouTube channel's lives. What they change about
+  their sessions and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or deleting
+  it, which takes it out of the rotation, or changing its track or its video (see
   [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
 Whatever their role, every team member can list the team, e.g. to see who sessions are assigned to, has their own
