@@ -4,9 +4,8 @@ This page, at `/confidentialite`, is the site's privacy policy. Since Radio Park
 Radio, has no other policy about personal information, it's also where it publishes who's responsible for it, how long
 it's kept, and how requests and complaints are handled.
 
-Its text is the page's own, in `client/src/pages/confidentialite.tsx`, and is part of the design by reference, like the
-lists that the server documents name in the server's code (see [Design](../README.md)): it describes the site as it is,
-so a change that makes it untrue updates it, and its last update, in the same change.
+Its text is the page's own, in `client/src/pages/confidentialite.tsx`, and is part of the design by reference: it
+describes the site as it is, so a change that makes it untrue updates it, and its last update, in the same change.
 
 It ends with the day its text last changed, « Dernière mise à jour », e.g. « 10 décembre 2026 ».
 
