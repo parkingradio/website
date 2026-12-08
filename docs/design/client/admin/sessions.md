@@ -177,12 +177,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 
 A resident only changes the sessions they're assigned to (see [Assignees](../../server/sessions.md#assignees)). On
 another session's page, they can't use what changes it, its status's and its announcement's buttons, "modifier" or
-"ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles, statuses, "déplacer" and
-"modifier", and "ajouter un set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
+"ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles, statuses, "déplacer",
+"modifier" and "×", and "ajouter un set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
 attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they
-can't use "m'attribuer", which says « Les résidents ne peuvent pas changer le responsable d'une session. », a set's
-"×", « Les résidents ne peuvent pas supprimer un set. », nor « supprimer la session », « Les résidents ne peuvent pas
-supprimer une session. ».
+can't use "m'attribuer", which says « Les résidents ne peuvent pas changer le responsable d'une session. », nor
+« supprimer la session », « Les résidents ne peuvent pas supprimer une session. ».
 
 Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
 RA (see [Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another

@@ -125,6 +125,9 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
   const kind = applicationOwner(application).kind === 'collective' ? 'session' : 'set'
   const words = LINK_WORDS[kind]
   const create = kind === 'session' ? 'créer une session' : 'créer un set'
+  // Why residents can't add a session, which comes first (see "Controls that can't be used" in
+  // docs/design/client/admin/layout.md).
+  const cantAddSession = useCantAddSession()
 
   let content
   if (open === 'create') {
@@ -145,7 +148,7 @@ export function ApplicationBookings({ application, onLinked }: { application: Ap
   } else if (application.decision === 'rejected') {
     content = (
       <div className="admin-toolbar">
-        <Button unavailable={REJECTED_CANT_BOOK}>{create}</Button>
+        <Button unavailable={(kind === 'session' ? cantAddSession : null) ?? REJECTED_CANT_BOOK}>{create}</Button>
         <Button unavailable={REJECTED_CANT_BOOK}>{words.open}</Button>
       </div>
     )
@@ -195,7 +198,7 @@ function SessionPicker({ application, onClose }: { application: Pick<Application
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
   let placeholder = 'choisir une session…'
   if (loaded.kind === 'loading') placeholder = 'chargement des sessions…'
-  else if (loaded.kind === 'loaded' && options.length === 0) placeholder = 'Aucune session planifiée ne vous est attribuée.'
+  else if (loaded.kind === 'loaded' && !canAdd && options.length === 0) placeholder = 'Aucune session planifiée ne vous est attribuée.'
 
   return (
     <div className="admin-form admin-form-wide">

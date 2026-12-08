@@ -2,7 +2,7 @@ import type { Programme } from './radio'
 import type { Volume } from './volume'
 
 // The radio's picture: a YouTube player that every page shares, from whose video the radio is heard, with its own sound,
-// while it's on, rather than from its stream (see "Sound and picture" in docs/design/client/player.md). The player
+// while it's on, rather than from its stream (see "Invariants" in docs/design/client/player.md). The player
 // decides when it's on, and what it shows; the source plays it, and says what happens to it through the handle it's
 // given (see `attachPicture` in radio-player.ts).
 // It shows a set's video, where the radio is, or the live's, at its live point.
@@ -13,8 +13,9 @@ export type PictureSource = {
   // Starts `shown`'s video, with its sound at `volume`, right away: in answer to the click, which the picture is then on
   // from.
   play(shown: Programme, volume: Volume): void
-  // Starts `shown`'s video, with its sound at `volume`, without a click, e.g. as a live takes over the radio: YouTube's
-  // player shows first, then plays it as soon as it can, which the browser can refuse. The picture is then on.
+  // Starts `shown`'s video, at `volume`, without a click, e.g. as a live takes over the radio, or muted as the home page
+  // loads during a live: YouTube's player shows first, then plays it as soon as it can, which the browser can refuse. The
+  // picture is then on.
   start(shown: Programme, volume: Volume): void
   // Follows what changed of what the picture shows while it's on, e.g. another set, the same set with another video or
   // offset, or the live.

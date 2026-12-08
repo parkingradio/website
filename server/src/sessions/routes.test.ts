@@ -1768,7 +1768,7 @@ describe('sessions routes', () => {
       const deleted = await send(app, 'DELETE', '/api/admin/sets/set-2')
       expect(deleted.statusCode).toBe(200)
       expect(deleted.json()).toMatchObject({ ok: true, session: { id: 'session-1', sets: [] } })
-      expect(store.deleteSet).toHaveBeenLastCalledWith('set-2', { statusUpdatedBy: 'admin@example.com', statusUpdatedAt: expect.any(Date) })
+      expect(store.deleteSet).toHaveBeenLastCalledWith('set-2', { statusUpdatedBy: 'admin@example.com', statusUpdatedAt: expect.any(Date) }, null)
       expect(rows[0].sets).toEqual([])
       const response = await send(app, 'DELETE', '/api/admin/sets/set-2')
       expect(response.statusCode).toBe(404)
@@ -1790,7 +1790,7 @@ describe('sessions routes', () => {
       vi.clearAllMocks()
     }
 
-    async function asResident(app: App, method: 'POST' | 'PUT' | 'PATCH', url: string, payload?: object) {
+    async function asResident(app: App, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) {
       return app.inject({ method, url, payload, cookies: await sessionCookies(RESIDENT) })
     }
 
@@ -1852,6 +1852,8 @@ describe('sessions routes', () => {
         ['PUT', '/api/admin/sets/set-2/status', { status: 'done' }, store.setSetStatus],
         ['PUT', '/api/admin/sets/set-2/position', { position: 0 }, store.moveSet],
         ['PUT', '/api/admin/sets/set-2/session', { session: 'session-1' }, store.moveSetToSession],
+        // Last, since it's then gone.
+        ['DELETE', '/api/admin/sets/set-2', undefined, store.deleteSet],
       ] as const) {
         expect((await asResident(app, method, url, payload)).statusCode, url).toBe(200)
         expect(vi.mocked(called).mock.lastCall!.at(-1), url).toBe(RESIDENT.id)

@@ -36,7 +36,7 @@ import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput 
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
-import { useLoggedInUser, useNotForResidents } from './logged-in'
+import { useCantAssign, useLoggedInUser } from './logged-in'
 import { PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 
@@ -439,7 +439,7 @@ export function AssigneeField({
 }: GroupProps<TeamMemberReference | null> & UnpickedProps & { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null }) {
   const inputId = useId()
   const you = useLoggedInUser()?.id
-  const cant = useNotForResidents("changer le responsable d'une session")
+  const cant = useCantAssign()
   if (cant) {
     return (
       <div className="admin-field">

@@ -2299,7 +2299,7 @@ describe("A session's page", () => {
     expect(requestsTo('DELETE', '/api/admin/sessions/session-2')).toHaveLength(0)
   })
 
-  it("lets residents change the sessions assigned to them, and their flyer, but not delete them or their sets, nor change their assignee", async () => {
+  it("lets residents change the sessions assigned to them, their flyer and their sets, but not delete them, nor change their assignee", async () => {
     const mine = { ...SESSION, hasFlyer: true, assignee: { id: 'resident-id', email: 'resident@example.com' } }
     mockFetch({
       ...PAGE,
@@ -2309,15 +2309,16 @@ describe("A session's page", () => {
       '/api/admin/team-members': { ok: true, total: 1, teamMembers: [{ ...ADMINS[0], id: 'resident-id', email: 'resident@example.com', role: 'resident' }] },
       '/api/admin/sessions/session-1': { ok: true, session: mine },
       'DELETE /api/admin/sessions/session-1/flyer': { ok: true, session: { ...mine, hasFlyer: false } },
+      'DELETE /api/admin/sets/set-1': { ok: true, session: { ...mine, sets: mine.sets.filter(({ id }) => id !== 'set-1') } },
       '/api/admin/sessions': { ok: true, sessions: [] },
     })
     renderAt('/admin/sessions/session-1')
 
-    for (const name of ['planifiée', 'non annoncée', 'ajouter une note', 'ajouter un set', 'déplacer : Set de Aurore et Brume', 'modifier : Set de Aurore et Brume']) {
+    const set = 'Set de Aurore et Brume'
+    for (const name of ['planifiée', 'non annoncée', 'ajouter une note', 'ajouter un set', `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) {
       expectUsable(await screen.findByRole('button', { name }))
     }
-    expectUsable(screen.getByRole('button', { name: 'réordonner : Set de Aurore et Brume' }))
-    expectUnavailable(screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }), 'Les résidents ne peuvent pas supprimer un set.')
+    expectUsable(screen.getByRole('button', { name: `réordonner : ${set}` }))
     expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), 'Les résidents ne peuvent pas supprimer une session.')
 
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
@@ -2331,6 +2332,11 @@ describe("A session's page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toEqual([])
+
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: `supprimer : ${set}` }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: `supprimer : ${set}` })).toBeNull())
+    expect(requestsTo('DELETE', '/api/admin/sets/set-1')).toHaveLength(1)
   })
 
   it("greys out for residents what changes a session that isn't theirs, saying why, without saying it otherwise", async () => {
@@ -2344,9 +2350,10 @@ describe("A session's page", () => {
       expectUnavailable(await screen.findByRole('button', { name }), why)
     }
     for (const set of ['Set de Aurore et Brume', 'Set de Cyan']) {
-      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`]) expectUnavailable(screen.getByRole('button', { name }), why)
+      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) {
+        expectUnavailable(screen.getByRole('button', { name }), why)
+      }
       expectUnavailable(screen.getByRole('combobox', { name: `Statut : ${set}` }), why)
-      expectUnavailable(screen.getByRole('button', { name: `supprimer : ${set}` }), 'Les résidents ne peuvent pas supprimer un set.')
     }
     expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), 'Les résidents ne peuvent pas supprimer une session.')
     expect(screen.queryByRole('heading', { name: /Nouveau set/ })).toBeNull()
@@ -2356,6 +2363,23 @@ describe("A session's page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
     expect(screen.queryByRole('button', { name: 'enregistrer' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Session' })).toBeNull()
+  })
+
+  it("lets staff change a session that isn't theirs, and delete it and its sets", async () => {
+    const others = { ...SESSION, raEvent: null, assignee: { id: 'resident-id', email: 'resident@example.com' } }
+    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('staff'), '/api/admin/sessions/session-1': { ok: true, session: others } })
+    renderAt('/admin/sessions/session-1')
+
+    for (const name of ['planifiée', 'jouée', 'annulée', 'non annoncée', 'annoncée', 'ajouter une note', 'modifier', 'ajouter un set']) {
+      expectUsable(await screen.findByRole('button', { name }))
+    }
+    // Only for the rules.
+    expectUnavailable(screen.getByRole('button', { name: 'Publier sur RA' }), 'La session est terminée.')
+    for (const set of ['Set de Aurore et Brume', 'Set de Cyan']) {
+      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) expectUsable(screen.getByRole('button', { name }))
+      expectUsable(screen.getByRole('combobox', { name: `Statut : ${set}` }))
+    }
+    expectUsable(screen.getByRole('button', { name: 'supprimer la session' }))
   })
 
   it("doesn't let residents take a session without an assignee", async () => {

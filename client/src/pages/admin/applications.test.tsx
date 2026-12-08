@@ -2567,6 +2567,22 @@ describe('Adding or linking a set or a session from an application’s page', ()
       }
     })
 
+    it("says that residents can't add a session before saying that the application is rejected", async () => {
+      const rejected = { ...APPLICATION, artistId: null, collectiveId: 'collective-1', status: 'rejected', decision: 'rejected' }
+      mockFetch({
+        ...LOGGED_IN,
+        ...RESIDENT,
+        '/api/admin/applications/application-1': { ok: true, application: rejected },
+        '/api/admin/collectives/collective-1': { ok: true, collective: ONDES },
+      })
+      renderAt('/admin/candidatures/application-1')
+      expectUnavailable(await screen.findByRole('button', { name: 'créer une session' }), 'Les résidents ne peuvent pas créer de session.')
+      expectUnavailable(
+        screen.getByRole('button', { name: 'lier une session existante' }),
+        'Une candidature refusée ne peut pas avoir de set ou de session planifié ou joué.',
+      )
+    })
+
     it('links only the sets of their own sessions', async () => {
       for (const [sessions, placeholder, offered] of [
         [ARTIST_SESSIONS.map((session) => (session.id === 'session-10' ? yours(session) : session)), 'choisir un set…', ['Set de Aurore, LE 10, jeu. 10 déc. 202620 h 30 – 21 h 30']],

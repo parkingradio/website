@@ -35,6 +35,9 @@ export function useNotTheirs(): (session: { assignee: { id: string } | null }) =
 // Why the logged-in team member can't add a session, when they're a resident, or null when they can.
 export const useCantAddSession = () => useNotForResidents('créer de session')
 
+// Why the logged-in team member can't change a session's assignee, when they're a resident, or null when they can.
+export const useCantAssign = () => useNotForResidents("changer le responsable d'une session")
+
 // Why the logged-in team member can't change an application, but for its decision and its notes, when they're a resident,
 // or null when they can.
 export const useCantChangeApplication = () => (useRole() === 'resident' ? ONLY_DECISION_AND_NOTES : null)

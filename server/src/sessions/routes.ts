@@ -784,7 +784,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   api.delete(
     '/api/admin/sets/:id',
     {
-      config: { access: 'staff', tool: { title: 'Supprimer un set' } },
+      config: { access: 'assignee', tool: { title: 'Supprimer un set' } },
       schema: {
         operationId: 'delete_set',
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",
@@ -796,7 +796,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     async (request, reply) => {
       // Who deleted it, and when, which its session's status gets when that makes it done.
       const by = statusChangedBy(request.user!.email)
-      return saving(reply, NO_SUCH_SET, () => store.deleteSet(request.params.id, by))
+      return saving(reply, NO_SUCH_SET, () => store.deleteSet(request.params.id, by, sessionsLimitedTo(request.user!)))
     },
   )
 }
