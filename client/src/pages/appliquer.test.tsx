@@ -1072,9 +1072,9 @@ describe('Appliquer', () => {
     expect(screen.getByText('soundcloud.com/')).toBeInTheDocument()
   })
 
-  it("only lets the artist pick dates from 14 days ahead in Québec, whatever the browser's time zone, up to 14 of them", () => {
+  it("only lets the artist pick dates from 14 days to 12 months ahead in Québec, whatever the browser's time zone, up to 14 of them", () => {
     // 23:30 on October 4 in Québec, which is already October 5 in Tokyo. The calendar opens on October, where the days
-    // before the 18th can't be picked.
+    // before the 18th can't be picked, and goes up to October 2027, where those after the 4th can't.
     vi.stubEnv('TZ', 'Asia/Tokyo')
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-04T23:30:00-04:00'))
@@ -1084,8 +1084,11 @@ describe('Appliquer', () => {
       const days = () => screen.getAllByRole('button', { name: CALENDAR_DAY })
       expect(screen.getByRole('button', { name: 'sam 17 octobre 2026' })).toBeDisabled()
       expect(screen.getByRole('button', { name: 'dim 18 octobre 2026' })).toBeEnabled()
-      expect(screen.getByText('à partir du 18 octobre 2026')).toBeInTheDocument()
-      expect(screen.getByText("jusqu'au 4 octobre 2027")).toBeInTheDocument()
+      const next = screen.getByRole('button', { name: 'Mois suivant' })
+      for (let i = 0; i < 13 && !next.hasAttribute('disabled'); i++) fireEvent.click(next)
+      expect(next).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'lun 4 octobre 2027' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'mar 5 octobre 2027' })).toBeDisabled()
       const available = days().filter((day) => !day.hasAttribute('disabled'))
       for (const day of available.slice(0, 14)) fireEvent.click(day)
 

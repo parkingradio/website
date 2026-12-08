@@ -132,10 +132,6 @@ export function DatePicker({ value, onChange, first, last, invalid }: Props) {
             )
           })}
         </div>
-        <div className="calendar-foot">
-          <span>à partir du {describe(first).label}</span>
-          <span>jusqu'au {describe(last).label}</span>
-        </div>
       </div>
       <div className="picked" aria-live="polite">
         <div className="picked-head">
