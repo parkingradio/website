@@ -1055,7 +1055,6 @@ function SetRow({
   onDelete: () => void
 }) {
   const { ref, style, dragging, handle } = useSortableItem(set.id)
-  const cantDelete = useNotForResidents('supprimer un set')
   return (
     <tr ref={ref} style={style} className={`admin-status-${set.status}`} data-dragging={dragging || undefined}>
       <td>
@@ -1090,7 +1089,7 @@ function SetRow({
         <Button aria-label={`modifier : ${setName(set)}`} unavailable={notTheirs} onClick={onEdit}>
           modifier
         </Button>{' '}
-        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} unavailable={cantDelete} busy={busy} onClick={onDelete}>
+        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} unavailable={notTheirs} busy={busy} onClick={onDelete}>
           ×
         </Button>
       </td>

@@ -340,7 +340,7 @@ one is asking (`you`), are in the team's list (see [`GET /api/admin/team-members
 
 Residents only change the sessions they're assigned to, and their sets (see [Roles, in The team](team.md#roles)), and
 can't change any session's assignee: a change that sends the assignee the session already has isn't a change of
-assignee, so a resident can send a session back whole. They can't add a session either, nor delete one or a set.
+assignee, so a resident can send a session back whole. They can't add a session either, nor delete one.
 Otherwise, they change their sessions as staff and admins do, e.g. moving a set from one of their sessions to another,
 but not to or from someone else's. Their requests about another session, one without an assignee included, fail with
 403 (see [Team endpoints, in Conventions](README.md#conventions)), and so does one that changes the assignee

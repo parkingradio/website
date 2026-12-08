@@ -21,12 +21,13 @@ Every team member is an admin, staff or a resident:
   conflicts included, and every session, and have applications, their decisions and notes included, artists and
   collectives, whose photos they can give or replace. They only change the sessions they're assigned to (see
   [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignee, their flyer, status and notes,
-  whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, and move
-  between two of their sessions. They can't add sessions, delete sessions or sets, change any session's assignee, or
+  whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, move
+  between two of their sessions, and delete. They can't add or delete sessions, change any session's assignee, or
   approve or un-approve conflicts, nor delete artists, collectives or applications, remove an artist's or a
   collective's photo, or use the radio's rotation or the YouTube channel's lives. What they change about their sessions
-  and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or changing its track or its
-  video (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
+  and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or deleting it, which takes
+  it out of the rotation, or changing its track or its video (see
+  [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
 Whatever their role, every team member can list the team, e.g. to see who sessions are assigned to, has their own
 logged-in sessions and calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for

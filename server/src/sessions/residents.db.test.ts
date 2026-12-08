@@ -63,7 +63,8 @@ async function everything() {
   return { sessions: await database.db.select().from(sessions).orderBy(sessions.id), sets: await database.db.select().from(sets).orderBy(sets.id) }
 }
 
-// Every request a resident can send about the session `session` and its set `set`, whose sets can be moved to `to`.
+// Every request a resident can send about the session `session` and its set `set`, whose sets can be moved to `to`,
+// but deleting the set, which the tests send on its own.
 function requests({ session, set }: { session: string; set: string }, to: string): [Method, string, object?][] {
   return [
     ['PATCH', `/api/admin/sessions/${session}`, { name: 'SOIRÉE' }],
@@ -123,7 +124,7 @@ beforeEach(async () => {
 })
 
 describe("a resident's requests", () => {
-  it('change the sessions assigned to them, and their sets, moved between two of them included', async () => {
+  it('change the sessions assigned to them, and their sets, moved between two of them, and deleted, included', async () => {
     const mine = await sessionWithSet(resident)
     const alsoMine = await sessionWithSet(resident)
     for (const [method, url, payload] of requests(mine, alsoMine.session)) {
@@ -141,6 +142,15 @@ describe("a resident's requests", () => {
     const added = await asResident('POST', `/api/admin/sessions/${mine.session}/sets`, newSet(artist))
     expect(added.statusCode, added.body).toBe(200)
     expect(added.json().session).toMatchObject({ status: 'planned', sets: [{ performers: [{ id: artist }], status: 'planned', createdBy: 'resident@example.com' }] })
+
+    // The other session's own set, which was planned, which leaves it with the set that was moved to it, which is done,
+    // which makes it done.
+    const deleted = await asResident('DELETE', `/api/admin/sets/${alsoMine.set}`)
+    expect(deleted.statusCode, deleted.body).toBe(200)
+    expect(deleted.json().session).toMatchObject({ id: alsoMine.session, status: 'done', sets: [{ id: mine.set }] })
+    expect(await database.db.select().from(sets).where(eq(sets.id, alsoMine.set))).toEqual([])
+    const [done] = await database.db.select().from(sessions).where(eq(sessions.id, alsoMine.session))
+    expect(done).toMatchObject({ status: 'done', statusUpdatedBy: 'resident@example.com' })
   })
 
   it("are refused about another team member's session, or one without an assignee, changing nothing", async () => {
@@ -148,7 +158,7 @@ describe("a resident's requests", () => {
     for (const assignee of [other, null]) {
       const theirs = await sessionWithSet(assignee)
       const before = await everything()
-      for (const [method, url, payload] of requests(theirs, theirs.session)) {
+      for (const [method, url, payload] of [...requests(theirs, theirs.session), ['DELETE', `/api/admin/sets/${theirs.set}`] as const]) {
         const response = await asResident(method, url, payload)
         expect({ status: response.statusCode, body: response.json() }, `${method} ${url}`).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
       }
@@ -186,6 +196,7 @@ describe("a resident's requests", () => {
     const missing = '00000000-0000-4000-8000-000000000000'
     expect((await asResident('PATCH', `/api/admin/sessions/${missing}`, { name: 'X' })).statusCode).toBe(404)
     expect((await asResident('PUT', `/api/admin/sets/${missing}/session`, { session: mine.session })).statusCode).toBe(404)
+    expect((await asResident('DELETE', `/api/admin/sets/${missing}`)).statusCode).toBe(404)
     // Then the set's session, then whether the other one exists, then whether it's theirs.
     expect((await asResident('PUT', `/api/admin/sets/${theirs.set}/session`, { session: missing })).json()).toEqual(NOT_THE_ASSIGNEE)
     expect((await asResident('PUT', `/api/admin/sets/${mine.set}/session`, { session: missing })).json()).toEqual({ ok: false, error: 'No such session' })
@@ -205,27 +216,26 @@ describe("a resident's requests", () => {
   })
 
   it('are refused about a session that is assigned to someone else while they wait to be saved', async () => {
-    for (const [method, url, payload, assigned] of [
-      ['PATCH', 'session', { name: 'SOIRÉE' }, 'session'],
-      ['PUT', 'set/status', { status: 'done' }, 'session'],
+    // Each request, about the resident's session and its set, which can be moved to their session `to`, and which of the
+    // two is reassigned.
+    type Request = (mine: { session: string; set: string }, to: string) => [Method, string, object?]
+    for (const [request, assigned] of [
+      [({ session }) => ['PATCH', `/api/admin/sessions/${session}`, { name: 'SOIRÉE' }], 'session'],
+      [({ set }) => ['PUT', `/api/admin/sets/${set}/status`, { status: 'done' }], 'session'],
+      [({ set }) => ['DELETE', `/api/admin/sets/${set}`], 'session'],
       // The session the set is moved to.
-      ['PUT', 'set/session', {}, 'to'],
-    ] as const) {
+      [({ set }, to) => ['PUT', `/api/admin/sets/${set}/session`, { session: to }], 'to'],
+    ] satisfies [Request, 'session' | 'to'][]) {
       const mine = await sessionWithSet(resident)
       const to = (await sessionWithSet(resident)).session
-      const path =
-        url === 'session'
-          ? `/api/admin/sessions/${mine.session}`
-          : url === 'set/status'
-            ? `/api/admin/sets/${mine.set}/status`
-            : `/api/admin/sets/${mine.set}/session`
+      const [method, path, payload] = request(mine, to)
       const before = await everything()
       const reassigned = assigned === 'session' ? mine.session : to
       let pending: ReturnType<typeof asResident> | undefined
       await database.db.transaction(async (tx) => {
         await lockSessions(tx)
         await tx.update(sessions).set({ assigneeId: other }).where(eq(sessions.id, reassigned))
-        pending = asResident(method, path, url === 'set/session' ? { session: to } : payload)
+        pending = asResident(method, path, payload)
         await untilWaitingForTheLock()
       })
       const response = await pending!

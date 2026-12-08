@@ -250,7 +250,7 @@ export type SessionsStore = {
   ): Promise<{ session: StoredSession; previousSession: StoredSession } | null>
   // Returns the set's session as it is then, or null if the set didn't exist. Its performers stay, and the session's
   // other sets keep their order. Makes the session follow its sets, as `by` says (see `followSets`).
-  deleteSet(id: string, by: StatusChangedBy): Promise<StoredSession | null>
+  deleteSet(id: string, by: StatusChangedBy, onlyAssignedTo: string | null): Promise<StoredSession | null>
   // The sessions that come from one of the applications `applicationIds`, or that have a set that does, in the order of
   // `list`, with all their sets.
   ofApplications(applicationIds: string[]): Promise<StoredSession[]>
@@ -926,15 +926,18 @@ export function sessionsStore(db: Queryable): SessionsStore {
       })
     },
 
-    async deleteSet(id, by) {
+    async deleteSet(id, by, onlyAssignedTo) {
       if (!isUuid(id)) return null
       return db.transaction(async (tx) => {
         await lockSessions(tx)
-        const [deleted] = await tx.delete(sets).where(eq(sets.id, id)).returning({ sessionId: sets.sessionId, position: sets.position })
-        if (!deleted) return null
-        await closeGap(tx, deleted.sessionId, deleted.position)
-        await followSets(tx, deleted.sessionId, by)
-        return sessionWithId(tx, deleted.sessionId)
+        const found = await setAndSession(tx, id)
+        if (!found) return null
+        const { set, session } = found
+        checkAssigned(session, onlyAssignedTo)
+        await tx.delete(sets).where(eq(sets.id, id))
+        await closeGap(tx, session.id, set.position)
+        await followSets(tx, session.id, by)
+        return sessionWithId(tx, session.id)
       })
     },
 
