@@ -6,7 +6,7 @@ const WAVE = { stroke: 'currentColor', strokeWidth: 1.6, fill: 'none' }
 
 /**
  * The volume, at the far right of a player: a speaker button that mutes or unmutes the sound, and a slider. The icon
- * shows the level (one or two waves) or that the sound is muted. Phones hide it (see player.css).
+ * shows the level (one or two waves) or that the sound is muted. Phones only show the speaker (see player.css).
  */
 export function VolumeControl() {
   const { volume, setLevel, toggleMute } = usePlayer()

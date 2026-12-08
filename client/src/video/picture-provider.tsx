@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react'
+import { useLocation } from 'react-router'
 import { GripIcon } from '../grip-icon'
 import { usePlayer } from '../player/player-context'
 import { isLive } from '../player/radio'
@@ -23,6 +24,8 @@ function bars(): { top: number; bottom: number } {
   return { top: height('--navbar-cover'), bottom: height('--player-height') }
 }
 
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
 // How much of `box` is on screen, between the bars, as the IntersectionObserver below has it. A box that has no size,
 // as where nothing is laid out, counts as on screen.
 function onScreenRatio(box: HTMLElement): number {
@@ -43,16 +46,19 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
 }
 
 /**
- * The radio's picture, which every page shares (see "The radio's picture" in docs/design/client/home.md): YouTube's
+ * The radio's picture, which every page shares (see "States" in docs/design/client/player.md): YouTube's
  * player, made once for the whole site, since an iframe that's moved elsewhere in the page loads again. It's laid over
  * the home page's box, which the page gives through `dock` (see RadioPicture): unseen while it isn't shown, so that it's
  * ready to play there, and while it's shown, as long as more than half of the box is on screen. Otherwise it floats while
  * it's shown, and during a live, it waits unseen where it floats, ready to play from any page. It's rendered after
  * `children`, the page, so that it's drawn over it, and before `bar`, the player's bar, which needs to know whether the
- * live is ready, so that it's drawn under it.
+ * live is ready, so that it's drawn under it. During a live, it starts the live muted, docked, as the home page loads (see
+ * `RadioPlayer.startMuted`).
  */
 export function PictureProvider({ children, bar }: { children: ReactNode; bar: ReactNode }) {
-  const { attachPicture, current } = usePlayer()
+  const { attachPicture, current, startMuted, forgoMutedStart } = usePlayer()
+  const { key } = useLocation()
+  const [loadedKey] = useState(key)
   const [picture] = useState(() => new YouTubePicture())
   const view = useSyncExternalStore(picture.subscribe, picture.getView)
   const frame = useRef<HTMLDivElement>(null)
@@ -80,6 +86,13 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   useEffect(() => {
     if (wanted) picture.cue(current)
   }, [wanted, current, picture])
+
+  // The live starts muted as the home page loads, once it can start docked, for visitors who didn't ask for less motion,
+  // unless they've navigated since (see "Stopped or paused" in docs/design/client/player.md).
+  useEffect(() => {
+    if (key !== loadedKey) forgoMutedStart()
+    else if (box && onScreen && view.readyVideo && !reducedMotion()) startMuted()
+  }, [key, loadedKey, box, onScreen, view.readyVideo, startMuted, forgoMutedStart])
 
   // Laid over the box before the page is drawn.
   useLayoutEffect(() => {

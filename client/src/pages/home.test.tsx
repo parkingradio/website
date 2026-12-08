@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerProvider } from '../player/player'
+import { MemoryRouter } from 'react-router'
 import { PictureProvider } from '../video/picture-provider'
 import { Home } from './home'
 
@@ -13,11 +14,13 @@ describe('Home', () => {
   it("shows the rotation banner, the radio's picture and the Discord chat", () => {
     const { container } = render(
       <StrictMode>
-        <PlayerProvider>
-          <PictureProvider bar={null}>
-            <Home />
-          </PictureProvider>
-        </PlayerProvider>
+        <MemoryRouter>
+          <PlayerProvider>
+            <PictureProvider bar={null}>
+              <Home />
+            </PictureProvider>
+          </PlayerProvider>
+        </MemoryRouter>
       </StrictMode>,
     )
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()

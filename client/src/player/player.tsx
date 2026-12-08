@@ -23,6 +23,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setLevel: player.setLevel,
       toggleMute: player.toggleMute,
       showPicture: player.showPicture,
+      startMuted: player.startMuted,
+      forgoMutedStart: player.forgoMutedStart,
       attachPicture: player.attachPicture,
     }),
     [state, player],
