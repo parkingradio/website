@@ -12,21 +12,21 @@ Every team member is an admin, staff or a resident:
 - **Admins** can do everything, including managing the team, i.e. inviting team members, revoking them, and changing
   their role, whatever it is, and the configuration, which they see and change: the credentials of the SoundCloud app,
   of YouTube and of the chat's Discord bot, the calendar feeds, the feature flags, and who applications are emailed to.
-- **Staff** do everything but manage the team and the configuration, e.g. delete artists, collectives and applications,
-  remove artists' and collectives' photos, change the radio's rotation, and see the YouTube channel's lives. They see
-  the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though the calendar and
-  the YouTube channel's lives still show some of it, e.g. the feeds and when each was last read, or whether the YouTube
-  credentials are entered.
+- **Staff** do everything but manage the team and the configuration, e.g. add, change and delete artists, collectives
+  and applications, and artists' and collectives' photos, change the radio's rotation, and see the YouTube channel's
+  lives. They see the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though
+  the calendar and the YouTube channel's lives still show some of it, e.g. the feeds and when each was last read, or
+  whether the YouTube credentials are entered.
 - **Residents** run the sessions they're assigned to, and go through applications. They see the calendar, its
-  conflicts included, and every session, and have applications, their decisions and notes included, artists and
-  collectives, whose photos they can give or replace. They only change the sessions they're assigned to (see
+  conflicts included, every session, and every application, artist and collective, and decide on applications and
+  leave notes about them. Of the sessions, they only change those they're assigned to (see
   [Assignees, in Sessions](sessions.md#assignees)): their fields but their assignee, their flyer, status and notes,
-  whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, move
-  between two of their sessions, and delete. They can't add or delete sessions, change any session's assignee, or
-  approve or un-approve conflicts, nor delete artists, collectives or applications, remove an artist's or a
-  collective's photo, or use the radio's rotation or the YouTube channel's lives. What they change about their sessions
-  and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or deleting it, which takes
-  it out of the rotation, or changing its track or its video (see
+  whether they're announced, publishing them on RA, and their sets, which they add, change, reorder, mark, move between
+  two of their sessions, delete, and link to applications. They can't add or delete sessions, change any session's
+  assignee, approve or un-approve conflicts, add, change or delete artists, collectives or applications (other than an
+  application's decision and notes), or use the radio's rotation or the YouTube channel's lives. What they change about
+  their sessions and sets can still change what's on air, e.g. un-announcing a session, cancelling a set, or deleting
+  it, which takes it out of the rotation, or changing its track or its video (see
   [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)).
 
 Whatever their role, every team member can list the team, e.g. to see who sessions are assigned to, has their own

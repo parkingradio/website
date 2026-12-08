@@ -44,13 +44,14 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Configuration](configuration.md), for admins
 
 An address under `/admin` that isn't one of its pages, and a page the team member's role isn't for, e.g. a section's,
-or for a resident the page that adds a session (see [Sessions](sessions.md#the-session-form)), when its address is typed
-in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once logged in: logged out, they
-show the login form first, like the admin pages. The role is read again each time an admin page opens, when the
-browser's tab is shown again, at most once a minute, and as soon as the server refuses a request with 403, e.g.
-because of the role, or because a session isn't the resident's (see [Conventions](../../server/README.md#conventions)),
-so that what's shown follows a change of role, a page that's no longer for it included, which gives way to Page
-introuvable, losing what wasn't saved.
+or for a resident the pages that add a session, an artist, a collective or an application (see
+[Sessions](sessions.md#the-session-form), [Artistes](artistes.md#adding-an-artist) and [Candidatures](candidatures.md)),
+when its address is typed in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once
+logged in: logged out, they show the login form first, like the admin pages. The role is read again each time an admin
+page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
+with 403, e.g. because of the role, or because a session isn't the resident's (see
+[Conventions](../../server/README.md#conventions)), so that what's shown follows a change of role, a page that's no
+longer for it included, which gives way to Page introuvable, losing what wasn't saved.
 
 While there are conflicts that aren't approved (see [Conflicts](../../server/calendar.md#conflicts)), "calendrier" has a
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
@@ -180,8 +181,9 @@ the artist would do. Likewise, residents only change the sessions they're assign
 [Assignees](../../server/sessions.md#assignees)): every control that changes another session, or its sets, is greyed
 out for them, saying « Les résidents ne peuvent modifier que les sessions qui leur sont attribuées. », without the page
 saying it otherwise, and the fields that pick a session to change, e.g. the one that moves a set to another session,
-only offer theirs. Why residents can't use a control takes precedence over why a rule keeps it from being used, e.g. a
-cancelled session's.
+only offer theirs. An application's « modifier » says instead what residents can change of it (see
+[Candidatures](candidatures.md)). Why residents can't use a control takes precedence over why a rule keeps it from
+being used, e.g. a cancelled session's.
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip, whatever the role.

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { api, onForbidden } from '../../api/client'
 import { useTabShownCount } from '../../api/use-tab-shown'
-import { notForResidents, notTheirs, seesPage } from './roles'
+import { cantChangeApplication, notForResidents, notTheirs, seesPage } from './roles'
 import type { PageName } from './admin-pages'
 import type { Role } from './roles'
 
@@ -37,6 +37,10 @@ export const useCantAddSession = () => useNotForResidents('créer de session')
 
 // Why the logged-in team member can't change a session's assignee, when they're a resident, or null when they can.
 export const useCantAssign = () => useNotForResidents("changer le responsable d'une session")
+
+// Why the logged-in team member can't change an application, but for its decision and its notes, when they're a resident,
+// or null when they can.
+export const useCantChangeApplication = () => cantChangeApplication(useRole())
 
 // Whether the logged-in team member sees `page`, e.g. to link to it.
 export const useSees = (page: PageName) => seesPage(useRole(), page)

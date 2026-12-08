@@ -13,7 +13,6 @@ import { Button } from './button'
 import { artistOption, photoUrl, shownUrl } from './describe'
 import { leaving, useCheckedForm } from './checked-form'
 import { FieldError, FormActions, Labeled } from './fields'
-import { useNotForResidents } from './logged-in'
 import { OrderedList } from './ordered-list'
 import { CountryField, LinksField, PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
@@ -62,7 +61,6 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
   const [photo, setPhoto] = useState<File | null>(null)
   // Whether to remove the collective's photo, which only happens once the form is sent.
   const [removePhoto, setRemovePhoto] = useState(false)
-  const cantRemovePhoto = useNotForResidents('retirer une photo')
   // The name of a new artist being typed, before it's added.
   const [memberEntry, setMemberEntry] = useState('')
   // Once the collective is saved, e.g. when its photo then can't be, the artists it added by name exist: they're sent by
@@ -162,7 +160,6 @@ export function CollectiveForm({ collective: initial, artists, submitLabel, onSu
           leave('photo')()
         }}
         error={shown('photo')}
-        cantRemove={cantRemovePhoto}
       />
 
       <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />

@@ -1,5 +1,6 @@
 import { Fragment, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, MouseEvent, PointerEvent, Ref } from 'react'
+import { Link } from 'react-router'
 
 // A button of the admin pages, which can have a tooltip, `tip`, a sentence per line, or be greyed out, `unavailable`
 // saying why in its tooltip, or `busy`, for a moment, without one (see "Tooltips" and "Controls that can't be used" in
@@ -125,5 +126,16 @@ export function Button({
         </span>
       )}
     </span>
+  )
+}
+
+// A link to `to` that looks like a button, named `label`, e.g. « nouvelle candidature », or a greyed-out Button in its
+// place, `unavailable` saying why, e.g. for a role that can't use it.
+export function ButtonLink({ to, label, unavailable }: { to: string; label: string; unavailable: string | null }) {
+  if (unavailable) return <Button unavailable={unavailable}>{label}</Button>
+  return (
+    <Link to={to} className="admin-button">
+      {label}
+    </Link>
   )
 }

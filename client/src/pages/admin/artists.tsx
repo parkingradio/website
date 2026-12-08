@@ -15,7 +15,7 @@ import { compareText, search, useSearchQuery, useSort } from './list'
 import type { SortColumn } from './list'
 import { SearchField, SortHeader } from './list-controls'
 import { ArtistDetails, ArtistsFailure, BackToArtists, CollectivesFailure, LoadFailure } from './profile-details'
-import { Button } from './button'
+import { Button, ButtonLink } from './button'
 import { useNotForResidents } from './logged-in'
 
 // The artists section: every artist and collective, each artist's page, where they're changed or deleted, and adding one
@@ -38,16 +38,14 @@ function entries(artists: Artist[], collectives: Collective[]): Entry[] {
 // Every artist and collective.
 export function ArtistsPage() {
   const { query, setQuery } = useSearchQuery()
+  const cantAddArtist = useNotForResidents("ajouter d'artiste")
+  const cantAddCollective = useNotForResidents('ajouter de collectif')
   return (
     <>
       <h1>Artistes</h1>
       <div className="admin-toolbar">
-        <Link to="/admin/artistes/nouveau" className="admin-button">
-          ajouter un artiste
-        </Link>
-        <Link to="/admin/artistes/collectifs/nouveau" className="admin-button">
-          ajouter un collectif
-        </Link>
+        <ButtonLink to="/admin/artistes/nouveau" label="ajouter un artiste" unavailable={cantAddArtist} />
+        <ButtonLink to="/admin/artistes/collectifs/nouveau" label="ajouter un collectif" unavailable={cantAddCollective} />
         <SearchField query={query} onChange={setQuery} />
       </div>
       <ArtistsList query={query} />
@@ -133,6 +131,7 @@ function ArtistById({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const cantChange = useNotForResidents('modifier un artiste')
   const cantDelete = useNotForResidents('supprimer un artiste')
 
   if (loaded.kind === 'loading') return <BackToArtists />
@@ -204,15 +203,15 @@ function ArtistById({ id }: { id: string }) {
       {artist.updatedBy && <p className="admin-meta">{byWhom('Modifié', artist.updatedBy, artist.updatedAt)}</p>}
 
       <div className="admin-toolbar">
-        <button
-          type="button"
+        <Button
+          unavailable={cantChange}
           onClick={() => {
             setUnchanged(sentProfile(artist))
             setEditing(true)
           }}
         >
           modifier
-        </button>
+        </Button>
       </div>
       <ArtistDetails artist={artist} />
 

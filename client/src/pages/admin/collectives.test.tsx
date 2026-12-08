@@ -843,18 +843,21 @@ describe('A collective’s page', () => {
     expect(requestsTo('DELETE', '/api/admin/collectives/collective-1')).toHaveLength(0)
   })
 
-  it("doesn't let residents delete the collective, or remove its photo", async () => {
+  it("doesn't let residents change or delete the collective, or create an application for it", async () => {
     mockFetch({ ...ONDES_PAGE, '/api/admin/me': loggedInAs('resident') })
     const confirm = vi.spyOn(window, 'confirm')
     renderAt('/admin/artistes/collectifs/collective-1')
     expect(await screen.findByText('Aucune session.')).toBeInTheDocument()
+    const change = screen.getByRole('button', { name: 'modifier' })
+    expectUnavailable(change, 'Les résidents ne peuvent pas modifier un collectif.')
+    fireEvent.click(change)
+    expect(screen.queryByRole('button', { name: 'enregistrer' })).not.toBeInTheDocument()
+    expectUnavailable(screen.getByRole('button', { name: 'nouvelle candidature' }), 'Les résidents ne peuvent pas créer de candidature.')
+
     const remove = screen.getByRole('button', { name: 'supprimer le collectif' })
     expectUnavailable(remove, 'Les résidents ne peuvent pas supprimer un collectif.')
     fireEvent.click(remove)
     expect(confirm).not.toHaveBeenCalled()
-
-    await edit()
-    expectUnavailable(screen.getByRole('button', { name: 'retirer la photo' }), 'Les résidents ne peuvent pas retirer une photo.')
   })
 
   it('tells residents that their role keeps them from deleting a collective, rather than its takeovers', async () => {

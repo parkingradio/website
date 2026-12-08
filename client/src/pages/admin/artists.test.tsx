@@ -219,6 +219,18 @@ describe('The list of artists', () => {
     expect(requestsTo('GET', '/api/admin/applications')).toHaveLength(0)
   })
 
+  it("doesn't let residents add an artist or a collective", async () => {
+    mockFetch({ ...LOGGED_IN, '/api/admin/me': loggedInAs('resident'), '/api/admin/artists': { ok: true, artists: [AURORE] } })
+    renderAt('/admin/artistes')
+
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    const addArtist = screen.getByRole('button', { name: 'ajouter un artiste' })
+    expectUnavailable(addArtist, "Les résidents ne peuvent pas ajouter d'artiste.")
+    expectUnavailable(screen.getByRole('button', { name: 'ajouter un collectif' }), 'Les résidents ne peuvent pas ajouter de collectif.')
+    fireEvent.click(addArtist)
+    expect(screen.getByTestId('path').textContent).toBe('/admin/artistes')
+  })
+
   it('shows what the artists left out, e.g. those who applied through the original Google Form', async () => {
     const artists = [
       { ...AURORE, country: '', genres: [] },
@@ -901,36 +913,24 @@ describe('An artist’s page', () => {
     expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument()
   })
 
-  it("doesn't let residents delete the artist, or remove their photo, but lets them replace it", async () => {
-    mockFetch({
-      ...AURORE_PAGE,
-      '/api/admin/me': loggedInAs('resident'),
-      'PATCH /api/admin/artists/artist-1': { ok: true, artist: AURORE },
-      'PUT /api/admin/artists/artist-1/photo': { ok: true, artist: AURORE },
-    })
+  it("doesn't let residents change or delete the artist, or create an application for them", async () => {
+    mockFetch({ ...AURORE_PAGE, '/api/admin/me': loggedInAs('resident') })
     const confirm = vi.spyOn(window, 'confirm')
     renderAt('/admin/artistes/artist-1')
 
+    const edit = await screen.findByRole('button', { name: 'modifier' })
+    expectUnavailable(edit, 'Les résidents ne peuvent pas modifier un artiste.')
+    fireEvent.click(edit)
+    expect(screen.queryByRole('button', { name: 'enregistrer' })).not.toBeInTheDocument()
+    expectUnavailable(screen.getByRole('button', { name: 'nouvelle candidature' }), 'Les résidents ne peuvent pas créer de candidature.')
+
     // The section stays, with what deleting would do.
-    const remove = await screen.findByRole('button', { name: "supprimer l'artiste" })
+    const remove = screen.getByRole('button', { name: "supprimer l'artiste" })
     expect(screen.getByRole('heading', { level: 2, name: 'Supprimer' })).toBeInTheDocument()
     expect(screen.getByText(/seront supprimés pour de bon/)).toBeInTheDocument()
     expectUnavailable(remove, 'Les résidents ne peuvent pas supprimer un artiste.')
     fireEvent.click(remove)
     expect(confirm).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    const removePhoto = screen.getByRole('button', { name: 'retirer la photo' })
-    expectUnavailable(removePhoto, 'Les résidents ne peuvent pas retirer une photo.')
-    fireEvent.click(removePhoto)
-    expect(screen.getByRole('img', { name: 'Photo actuelle' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Photo'), { target: { files: [new File(['photo'], 'aurore.png', { type: 'image/png' })] } })
-    // Taking back the photo picked isn't removing theirs.
-    expectUsable(screen.getByRole('button', { name: 'retirer la photo choisie' }))
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-
-    await waitFor(() => expect(requestsTo('PUT', '/api/admin/artists/artist-1/photo')).toHaveLength(1))
-    expect(requestsTo('DELETE', '/api/admin/artists/artist-1/photo')).toHaveLength(0)
     expect(requestsTo('DELETE', '/api/admin/artists/artist-1')).toHaveLength(0)
   })
 

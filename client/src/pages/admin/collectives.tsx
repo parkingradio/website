@@ -49,6 +49,7 @@ function CollectiveById({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   const navigate = useNavigate()
+  const cantChange = useNotForResidents('modifier un collectif')
   const cantDelete = useNotForResidents('supprimer un collectif')
 
   if (loaded.kind === 'error') return <LoadFailure>Le collectif n'a pas pu être chargé&nbsp;: {loaded.message}</LoadFailure>
@@ -124,15 +125,15 @@ function CollectiveById({ id }: { id: string }) {
       {members.kind === 'error' && <ArtistsFailure message={members.message} />}
 
       <div className="admin-toolbar">
-        <button
-          type="button"
+        <Button
+          unavailable={cantChange}
           onClick={() => {
             setUnchanged(checkCollectiveProfile(collective, { allowNone: true }).profile)
             setEditing(true)
           }}
         >
           modifier
-        </button>
+        </Button>
       </div>
       <CollectiveDetails collective={collective} members={members.kind === 'loaded' ? members.value.artists : null} />
 

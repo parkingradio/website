@@ -10,6 +10,12 @@ readonly IP=198.51.100.37
 readonly STAFF_EMAIL="staff@roles.integration.test"
 readonly RESIDENT_EMAIL="resident@roles.integration.test"
 
+# Small images, for artists' and collectives' photos.
+readonly PHOTOS="$(mktemp -d)"
+trap 'rm -rf "$PHOTOS"' EXIT
+make_image jpeg 64 48 > "${PHOTOS}/photo.jpg"
+make_image png 48 64 > "${PHOTOS}/other.png"
+
 # member_id <email> -- the id of the team member with this email.
 member_id() {
     sql "select id from users where email = '$1'"
@@ -140,6 +146,46 @@ cookie="$resident_cookie"
 json GET "${AUTHORIZATION}?response_type=code&client_id=${CLAUDE}&redirect_uri=${CALLBACK}&code_challenge=${CHALLENGE}&code_challenge_method=S256"
 expect_status 400
 expect_body_contains 'error=invalid_scope'
+
+echo "  residents don't add artists or collectives, nor give artists or collectives photos, none of which are stored, nor change applications, but decide on them and note them"
+cookie="$ADMIN_COOKIE"
+request --header "Cookie: ${cookie}" --form-string 'artist={"name":"ROLES ARTIST"}' --form "photo=@${PHOTOS}/photo.jpg" "${BASE_URL}/api/admin/artists"
+expect_status 200
+artist="$(body_id)"
+photo_key="$(sql "select photo_key from artists where id = '${artist}'")"
+request --header "Cookie: ${cookie}" --form-string 'collective={"name":"ROLES COLLECTIVE","members":[{"id":"'"${artist}"'"}]}' --form "photo=@${PHOTOS}/photo.jpg" "${BASE_URL}/api/admin/collectives"
+expect_status 200
+collective="$(first_id)"
+collective_photo_key="$(sql "select photo_key from collectives where id = '${collective}'")"
+json POST "${BASE_URL}/api/admin/applications" "{\"artistId\":\"${artist}\",\"dates\":[\"2027-01-15\"],\"timeSlots\":[],\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"details\":\"\"}"
+expect_status 200
+application="$(first_id)"
+photos="$(photos_on_disk)"
+collective_photos="$(photos_on_disk collectives)"
+cookie="$resident_cookie"
+request --header "Cookie: ${cookie}" --form-string 'artist={"name":"ROLES RESIDENT"}' --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/artists"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select count(*) from artists where name = 'ROLES RESIDENT'")" = 0 ] || fail "expected no artist to be added"
+request --header "Cookie: ${cookie}" --request PUT --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/artists/${artist}/photo"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select photo_key from artists where id = '${artist}'")" = "$photo_key" ] || fail "expected the artist's photo to stay"
+[ "$(photos_on_disk)" = "$photos" ] || fail "expected no photo to be stored"
+request --header "Cookie: ${cookie}" --form-string 'collective={"name":"ROLES RESIDENT COLLECTIVE","members":[{"id":"'"${artist}"'"}]}' --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/collectives"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select count(*) from collectives where name = 'ROLES RESIDENT COLLECTIVE'")" = 0 ] || fail "expected no collective to be added"
+request --header "Cookie: ${cookie}" --request PUT --form "photo=@${PHOTOS}/other.png" "${BASE_URL}/api/admin/collectives/${collective}/photo"
+expect_refused 'Only staff and admins can do this'
+[ "$(sql "select photo_key from collectives where id = '${collective}'")" = "$collective_photo_key" ] || fail "expected the collective's photo to stay"
+[ "$(photos_on_disk collectives)" = "$collective_photos" ] || fail "expected no photo of a collective to be stored"
+json PATCH "${BASE_URL}/api/admin/applications/${application}" '{"details":"Changé"}'
+expect_refused 'Only staff and admins can do this'
+json PUT "${BASE_URL}/api/admin/applications/${application}/decision" '{"decision":"accepted"}'
+expect_status 200
+expect_body_contains '"decision":"accepted"'
+json PUT "${BASE_URL}/api/admin/applications/${application}/notes" '{"notes":"Vu."}'
+expect_status 200
+expect_body_contains '"notes":"Vu."'
+[ "$(sql "select details from applications where id = '${application}'")" = "" ] || fail "expected the application to stay as it was"
 
 echo "  a role given back takes effect right away too"
 cookie="$ADMIN_COOKIE"

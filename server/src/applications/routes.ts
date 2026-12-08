@@ -284,7 +284,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.post(
     '/api/admin/applications',
     {
-      config: { access: 'team', tool: { title: 'Ajouter une candidature' } },
+      config: { access: 'staff', tool: { title: 'Ajouter une candidature' } },
       schema: {
         operationId: 'create_application',
         summary: 'Creates an application for an artist or a collective',
@@ -312,7 +312,7 @@ export async function applicationsRoutes(app: FastifyInstance, { store, settings
   api.patch(
     '/api/admin/applications/:id',
     {
-      config: { access: 'team', tool: { title: 'Modifier une candidature' } },
+      config: { access: 'staff', tool: { title: 'Modifier une candidature' } },
       schema: {
         operationId: 'update_application',
         summary: "Changes an application, only the fields it's given",
