@@ -16,10 +16,6 @@ quickly notice the problem and get it fixed.
 RA tells which events are upcoming and which are past: the server lists them as RA does. An event is never in both:
 one that RA has in both is upcoming.
 
-RA has no notion of event categories, so the server derives one for each event from its title, so that the client
-doesn't have to guess from titles itself. For now, the only category is synth meetups (events whose title has "synth
-meetup" in it, whatever its case, e.g. "SYNTH MEETUPS" on RA); every other event is categorized as "other".
-
 An event's lineup is the "Line-up" text on the RA event, as plain text, one act per line, without blank or repeated
 lines, or its tagged artists if that leaves nothing.
 
@@ -66,7 +62,6 @@ An event has:
 |---|---|---|
 | `id` | string | |
 | `title` | string | |
-| `category` | `"synth-meetup"` or `"other"` | Derived from the title |
 | `start` | string | When it starts: an instant, in Québec time (see [Times](#times)) |
 | `end` | string or null | When it ends, the same way |
 | `venue` | string or null | |

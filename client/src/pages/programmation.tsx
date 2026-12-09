@@ -1,48 +1,30 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { useApi } from '../api/use-api'
-import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
 import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../quebec-time'
-import { eventsListing, raListing } from './programmation/listing'
+import { eventsListing } from './programmation/listing'
 import type { Listing, Row } from './programmation/listing'
 import './programmation.css'
 
 type Filter = 'upcoming' | 'past'
 
-// Events' days and times are in Québec time, like the rest of the site, whatever the time zone of the browser or of the
-// event's venue.
+// Events' days and times are in Québec time, like the rest of the site, whatever the time zone of the browser.
 const inQuebec = { timeZone: QUEBEC_TIME_ZONE } as const
 const monthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'long', year: 'numeric' })
 const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
 const shortMonthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'short' })
 
-// The name is always written in lowercase, whatever the capitalization in RA (which has the venue as
-// "Parking.Radio").
+// The name is always written in lowercase, whatever its capitalization, e.g. in an event's title.
 function lowercaseName(text: string) {
   return text.replace(/parking\.radio/gi, 'parking.radio')
 }
 
-// The events from RA while the `evenements-publics` flag is off, or the public events once it's on. The flag is known
-// before either is asked for: until then, the page is loading, as it would be either way.
-export function Programmation() {
-  const publicEvents = useFeature('evenements-publics')
-  if (publicEvents === undefined) return <ProgrammationStatus failed={false} />
-  return publicEvents ? <PublicProgrammation /> : <RaProgrammation />
-}
-
-function RaProgrammation() {
-  const events = useApi('/api/ra-events')
-  if (events.kind !== 'loaded') return <ProgrammationStatus failed={events.kind === 'error'} />
-  return <ProgrammationList {...raListing(events.value)} />
-}
-
 // The public events, with the link to their calendar feed, which doesn't depend on whether they could be loaded.
-function PublicProgrammation() {
+export function Programmation() {
   const events = useApi('/api/events')
-  if (events.kind !== 'loaded') return <ProgrammationStatus failed={events.kind === 'error'} headerExtra={<CalendarLink />} />
-  return <ProgrammationList {...eventsListing(events.value)} headerExtra={<CalendarLink />} />
+  if (events.kind !== 'loaded') return <ProgrammationStatus failed={events.kind === 'error'} />
+  return <ProgrammationList {...eventsListing(events.value)} />
 }
 
 // Subscribing to the calendar feed of the public events (see `GET /calendar.ics` in docs/design/server/events.md), which
@@ -56,14 +38,14 @@ function CalendarLink() {
 }
 
 // The page while the events are loading, or once they couldn't be.
-function ProgrammationStatus({ failed, headerExtra }: { failed: boolean; headerExtra?: ReactNode }) {
+function ProgrammationStatus({ failed }: { failed: boolean }) {
   return (
     <div className="programmation">
       <div className="programmation-inner">
         <header className="programmation-header">
           <div>
             <h1>Programmation</h1>
-            {headerExtra}
+            <CalendarLink />
           </div>
         </header>
         {failed ? (
@@ -82,8 +64,7 @@ function ProgrammationStatus({ failed, headerExtra }: { failed: boolean; headerE
   )
 }
 
-// `headerExtra`: what the header has under its title, e.g. the link to the calendar feed of the public events.
-export function ProgrammationList({ upcoming, past, headerExtra }: Listing & { headerExtra?: ReactNode }) {
+export function ProgrammationList({ upcoming, past }: Listing) {
   const [filter, setFilter] = useState<Filter>('upcoming')
 
   // In the server's order: the soonest first, or the most recent first.
@@ -98,7 +79,7 @@ export function ProgrammationList({ upcoming, past, headerExtra }: Listing & { h
             <a className="ra-link" href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
               parking.radio sur Resident Advisor ↗
             </a>
-            {headerExtra}
+            <CalendarLink />
           </div>
           <div className="filters" role="group" aria-label="période">
             <button type="button" aria-pressed={filter === 'upcoming'} onClick={() => setFilter('upcoming')}>
@@ -134,8 +115,6 @@ export function ProgrammationList({ upcoming, past, headerExtra }: Listing & { h
 function EventRow({ event }: { event: Row }) {
   const title = lowercaseName(event.title)
   const start = new Date(event.start)
-  const time = event.end ? `${formatQuebecTime(start)} – ${formatQuebecTime(event.end)}` : formatQuebecTime(start)
-  const meta = [...event.places, time].map(lowercaseName)
 
   return (
     <li className="event">
@@ -156,12 +135,7 @@ function EventRow({ event }: { event: Row }) {
           )}
         </h3>
         <p className="event-meta">
-          {meta.map((part, index) => (
-            <span key={index}>
-              {index > 0 && ' · '}
-              <span className="meta-part">{part}</span>
-            </span>
-          ))}
+          {formatQuebecTime(start)} – {formatQuebecTime(event.end)}
         </p>
         {event.lineup.length > 0 && <p className="event-lineup">{lowercaseName(event.lineup.join(' / '))}</p>}
       </div>

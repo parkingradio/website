@@ -10,11 +10,8 @@ Pages read the flags in the `features` field of [`GET /api/config`](README.md#ge
 were off when they can't know whether it's on (see [Feature flags](../client/architecture.md#feature-flags)). For that
 reason, "off" always has to be the safe option: the old version, or the one that relies the least on our own server.
 
-The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` in `server/src/features/store.ts`):
-
-| Id | What it switches on |
-|---|---|
-| `evenements-publics` | [Programmation](../client/programmation.md) and [Synth Meetups](../client/synth-meetups.md) read the public events (see [Events](events.md)) rather than Parking Radio's events on RA (see [RA events](ra-events.md)) |
+The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` in `server/src/features/store.ts`): none
+for now.
 
 Retiring a flag takes moving it from this list to the retired flags below, removing it from `FEATURES` and from the
 admin pages (see [Configuration](../client/admin/configuration.md#features)), and deleting what was saved for it, with a
@@ -22,7 +19,7 @@ migration. The server ignores what's saved for flags that aren't listed. A retir
 image deployed again (see [Database migrations](../../deployment.md#database-migrations)), or a database restored from
 an older backup, would read what was saved for one of the two flags as the other's.
 
-The retired flags are `nouveau-formulaire-candidature`, `nouveau-lecteur` and `rotation-de-sets`.
+The retired flags are `evenements-publics`, `nouveau-formulaire-candidature`, `nouveau-lecteur` and `rotation-de-sets`.
 
 ## `GET /api/admin/features`
 

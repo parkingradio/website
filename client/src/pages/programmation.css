@@ -151,10 +151,7 @@
 
 .programmation .event-meta {
   color: #666;
-}
-
-/* Wrap between venue, city and time, never inside one (like "22 h / 00"). */
-.programmation .event-meta .meta-part {
+  /* The times never wrap, e.g. not between "23 h" and "30". */
   white-space: nowrap;
 }
 

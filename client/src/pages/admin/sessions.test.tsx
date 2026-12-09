@@ -104,7 +104,7 @@ const ARTISTS = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, CYA
 const COLLECTIVES = { '/api/admin/collectives': { ok: true, collectives: [ONDES] }, ...APPLICATIONS }
 
 function raEvent(id: string, title: string, start: string) {
-  return { id, title, category: 'other', start, end: null, venue: null, city: null, lineup: [], url: `https://ra.co/events/${id}`, flyer: null }
+  return { id, title, start, end: null, venue: null, city: null, lineup: [], url: `https://ra.co/events/${id}`, flyer: null }
 }
 
 // Every one of Parking Radio's events, from the year 2000 on.

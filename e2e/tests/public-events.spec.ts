@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatLongQuebecDay, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, withFeature } from './fixtures.ts'
+import { test, expect } from './fixtures.ts'
 
-// Programmation and Synth Meetups once they read the public events, the announced sessions, which the
-// `evenements-publics` flag switches them to, with the seeded sessions (see seed-data.ts), and the calendar feed of them.
-// Other tests announce sessions of their own, so these only look for the seeded ones.
+// Programmation and Synth Meetups, which list the public events, the announced sessions, with the seeded sessions (see
+// seed-data.ts), and the calendar feed of them. Other tests announce sessions of their own, so these only look for the
+// seeded ones.
 
 // The row of the event titled `title`, on Programmation.
 const rowOf = (page: Page, title: string) =>
@@ -15,10 +15,6 @@ function longDay(offset: number): string {
   const day = addDays(quebecDayAndTime(new Date()).day, offset)
   return formatLongQuebecDay(quebecInstant(day, '12:00')!.toISOString())
 }
-
-test.beforeEach(async ({ page }) => {
-  await withFeature(page, 'evenements-publics')
-})
 
 test('Programmation lists the announced sessions, with their lineups, their flyers and their events on RA', async ({ page }) => {
   await page.goto('/programmation')

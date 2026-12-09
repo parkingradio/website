@@ -5,64 +5,7 @@ import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
 import { configWith, mockFetch, requestsTo } from '../test-utils'
 import { Programmation, ProgrammationList } from './programmation'
-import { eventsListing, raListing } from './programmation/listing'
-
-// The events as the server gives them: the upcoming ones the soonest first, and the past ones the most recent first.
-const data: Schema<'RaEvents'> = {
-  promoterUrl: 'https://ra.co/promoters/183980',
-  upcoming: [
-    {
-      id: 'soon',
-      title: 'Soon Party',
-      category: 'other',
-      start: '2026-10-03T22:00:00-04:00',
-      end: '2026-10-04T03:00:00-04:00',
-      venue: 'Venue A',
-      city: 'Montréal',
-      lineup: ['Artist A', 'Artist B'],
-      url: 'https://ra.co/events/1',
-      flyer: 'https://images.ra.co/soon.png',
-    },
-    {
-      id: 'later',
-      title: 'Later Party',
-      category: 'other',
-      start: '2026-11-07T21:00:00-05:00',
-      end: null,
-      venue: 'Venue B',
-      city: 'Québec',
-      lineup: [],
-      url: 'https://ra.co/events/2',
-      flyer: null,
-    },
-  ],
-  past: [
-    {
-      id: 'recent',
-      title: 'Recent Party',
-      category: 'other',
-      start: '2026-09-05T22:00:00-04:00',
-      end: null,
-      venue: 'Venue A',
-      city: 'Montréal',
-      lineup: [],
-      url: 'https://ra.co/events/4',
-      flyer: null,
-    },
-    {
-      id: 'older',
-      title: 'Older Party',
-      category: 'other',
-      start: '2026-08-16T19:00:00-04:00',
-      end: null,
-      venue: null,
-      city: null,
-      lineup: [],
-      url: 'https://ra.co/events/3',
-      flyer: null,
-    },
-  ],
-}
+import { eventsListing } from './programmation/listing'
 
 // A public event, with no sets, lineup, flyer or event on RA unless it's given them.
 function publicEvent(fields: Partial<Schema<'Event'>> & Pick<Schema<'Event'>, 'id' | 'title' | 'start' | 'end'>): Schema<'Event'> {
@@ -142,13 +85,11 @@ const events: Schema<'Events'> = {
 
 const eventTitles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
 
-// The configuration, as it is while it's loading, once it couldn't be fetched, or with the `evenements-publics` flag off or
-// on.
+// The configuration, as it is while it's loading, and once it couldn't be fetched, which the page doesn't wait for.
 const LOADING: ConfigState = { kind: 'loading' }
 const FAILED: ConfigState = { kind: 'failed' }
-const configured = (publicEvents: boolean) => configWith({ 'evenements-publics': publicEvents })
 
-function renderPage(config: ConfigState) {
+function renderPage(config: ConfigState = configWith({})) {
   return render(
     <ConfigContext value={config}>
       <Programmation />
@@ -157,47 +98,23 @@ function renderPage(config: ConfigState) {
 }
 
 describe('Programmation', () => {
-  it('asks for no events until it knows whether the flag is on, and says that it is loading', async () => {
-    mockFetch({ '/api/ra-events': data, '/api/events': events })
-    renderPage(LOADING)
-
-    expect(screen.getByText('Chargement…')).toBeInTheDocument()
-    // Whatever the page would have asked for by now.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(requestsTo('GET', '/api/ra-events')).toHaveLength(0)
-    expect(requestsTo('GET', '/api/events')).toHaveLength(0)
-  })
-
-  it('loads the events from RA while the flag is off', async () => {
-    mockFetch({ '/api/ra-events': data })
-    renderPage(configured(false))
-
-    expect(await screen.findByRole('heading', { name: 'Soon Party' })).toBeInTheDocument()
-    expect(requestsTo('GET', '/api/ra-events')).toHaveLength(1)
-  })
-
-  it("loads the events from RA when the configuration couldn't be fetched, as if the flag were off", async () => {
-    mockFetch({ '/api/ra-events': data })
-    renderPage(FAILED)
-
-    expect(await screen.findByRole('heading', { name: 'Soon Party' })).toBeInTheDocument()
-  })
-
-  it('loads the public events, and never the events from RA, once the flag is on', async () => {
+  it.each([
+    ['while the configuration is still loading', LOADING],
+    ['once the configuration could not be fetched', FAILED],
+  ])('loads the public events %s', async (_, config) => {
     mockFetch({ '/api/events': events })
-    renderPage(configured(true))
+    renderPage(config)
 
     expect(await screen.findByRole('heading', { name: 'GUEST MIXES' })).toBeInTheDocument()
     expect(requestsTo('GET', '/api/events')).toHaveLength(1)
-    expect(requestsTo('GET', '/api/ra-events')).toHaveLength(0)
   })
 
-  it('links to the calendar feed once the flag is on, whether the events are loading, loaded or not', async () => {
+  it('links to the calendar feed, whether the events are loading, loaded or not', async () => {
     const webcal = `webcal://${location.host}/calendar.ics`
     const subscribe = () => screen.queryByRole('link', { name: "s'abonner au calendrier" })
 
     mockFetch({ '/api/events': events })
-    const loaded = renderPage(configured(true))
+    const loaded = renderPage()
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(subscribe()).toHaveAttribute('href', webcal)
     expect(await screen.findByRole('heading', { name: 'GUEST MIXES' })).toBeInTheDocument()
@@ -205,24 +122,14 @@ describe('Programmation', () => {
     loaded.unmount()
 
     mockFetch({ '/api/events': { ok: false, error: 'Events are unavailable right now' } })
-    renderPage(configured(true))
+    renderPage()
     expect(await screen.findByText(/La programmation n'a pas pu être chargée/)).toBeInTheDocument()
     expect(subscribe()).toHaveAttribute('href', webcal)
   })
 
-  it('has no link to the calendar feed while the flag is off', async () => {
-    mockFetch({ '/api/ra-events': data })
-    renderPage(configured(false))
-    expect(await screen.findByRole('heading', { name: 'Soon Party' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: "s'abonner au calendrier" })).toBeNull()
-  })
-
-  it.each([
-    ['from RA', false, '/api/ra-events'],
-    ['public', true, '/api/events'],
-  ])('points to Resident Advisor when the %s events cannot be loaded', async (_, publicEvents, url) => {
-    mockFetch({ [url]: { ok: false, error: 'Events are unavailable right now' } })
-    renderPage(configured(publicEvents))
+  it('points to Resident Advisor when the events cannot be loaded', async () => {
+    mockFetch({ '/api/events': { ok: false, error: 'Events are unavailable right now' } })
+    renderPage()
 
     expect(await screen.findByRole('link', { name: /Resident Advisor/ })).toHaveAttribute(
       'href',
@@ -231,96 +138,7 @@ describe('Programmation', () => {
   })
 })
 
-describe('ProgrammationList, from RA', () => {
-  it('lists upcoming events in the order the server gives, the soonest first, grouped by month', () => {
-    render(<ProgrammationList {...raListing(data)} />)
-    expect(eventTitles()).toEqual(['Soon Party', 'Later Party'])
-    const months = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(months).toEqual(['octobre 2026', 'novembre 2026'])
-  })
-
-  it('shows the venue, city, times and lineup of each event', () => {
-    render(<ProgrammationList {...raListing(data)} />)
-    const row = screen.getByRole('heading', { name: 'Soon Party' }).closest('li')!
-    expect(row).toHaveTextContent('Venue A · Montréal · 22 h – 3 h')
-    expect(within(row).getByText('Artist A / Artist B')).toBeInTheDocument()
-  })
-
-  it('links each event to its Resident Advisor page', () => {
-    render(<ProgrammationList {...raListing(data)} />)
-    const row = screen.getByRole('heading', { name: 'Soon Party' }).closest('li')!
-    for (const link of within(row).getAllByRole('link')) {
-      expect(link).toHaveAttribute('href', 'https://ra.co/events/1')
-    }
-  })
-
-  it("links to the promoter's Resident Advisor page", () => {
-    render(<ProgrammationList {...raListing(data)} />)
-    expect(screen.getByRole('link', { name: /parking.radio sur Resident Advisor/ })).toHaveAttribute(
-      'href',
-      'https://ra.co/promoters/183980',
-    )
-  })
-
-  it('shows past events, in the order the server gives, the most recent first, when switching to "passés"', () => {
-    render(<ProgrammationList {...raListing(data)} />)
-    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
-    expect(screen.getByRole('button', { name: 'passés' })).toHaveAttribute('aria-pressed', 'true')
-    expect(eventTitles()).toEqual(['Recent Party', 'Older Party'])
-  })
-
-  it("shows a square thumbnail of each event's flyer, linking to the event on RA", () => {
-    const { container } = render(<ProgrammationList {...raListing(data)} />)
-    const thumbnails = container.querySelectorAll('.event-flyer img')
-    expect(thumbnails).toHaveLength(1)
-    const src = thumbnails[0].getAttribute('src')!
-    expect(src).toMatch(/^https:\/\/imgproxy\.ra\.co\/.*\/w:240\/h:240\/rt:fill\//)
-    expect(atob(src.split('/').pop()!)).toBe('https://images.ra.co/soon.png')
-    expect(thumbnails[0].closest('a')).toHaveAttribute('href', 'https://ra.co/events/1')
-  })
-
-  it('always writes parking.radio in lowercase', () => {
-    const event = {
-      ...data.upcoming[0],
-      title: 'GUEST MIXES - PARKING.RADIO',
-      venue: 'Parking.Radio',
-      city: 'Québec',
-      lineup: ['Parking.radio crew'],
-    }
-    render(<ProgrammationList {...raListing({ ...data, upcoming: [event] })} />)
-    const row = screen.getByRole('listitem')
-    expect(within(row).getByRole('heading')).toHaveTextContent('GUEST MIXES - parking.radio')
-    expect(row).toHaveTextContent('parking.radio · Québec')
-    expect(row).toHaveTextContent('parking.radio crew')
-    expect(row.textContent).not.toMatch(/Parking\.Radio|PARKING\.RADIO|Parking\.radio/)
-  })
-
-  it("shows days and times in Québec time, whatever the browser's time zone", async () => {
-    // Loaded again in Tokyo's time zone, since formatters keep the one they're created in, where 22:00 on October 31 in
-    // Québec is already 11:00 on November 1.
-    vi.stubEnv('TZ', 'Asia/Tokyo')
-    vi.resetModules()
-    try {
-      const { ProgrammationList: TokyoList } = await import('./programmation')
-      const halloween = { ...data.upcoming[0], id: 'halloween', title: 'Halloween', start: '2026-10-31T22:00:00-04:00', end: '2026-11-01T02:00:00-05:00' }
-      render(<TokyoList {...raListing({ ...data, upcoming: [halloween] })} />)
-
-      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['octobre 2026'])
-      const row = screen.getByRole('heading', { name: 'Halloween' }).closest('li')!
-      expect(row.querySelector('.event-date')).toHaveTextContent('sam31oct')
-      expect(row).toHaveTextContent('22 h – 2 h')
-    } finally {
-      vi.unstubAllEnvs()
-    }
-  })
-
-  it('says so when nothing is coming up', () => {
-    render(<ProgrammationList {...raListing({ ...data, upcoming: [] })} />)
-    expect(screen.getByText(/Rien de prévu/)).toBeInTheDocument()
-  })
-})
-
-describe('ProgrammationList, from the public events', () => {
+describe('ProgrammationList', () => {
   const rowOf = (id: string) => screen.getAllByRole('listitem')[events.upcoming.findIndex((event) => event.id === id)]
 
   it('lists upcoming events in the order the server gives, the soonest first, grouped by month, cancelled ones included', () => {
@@ -382,6 +200,34 @@ describe('ProgrammationList, from the public events', () => {
   it("links to the promoter's Resident Advisor page", () => {
     render(<ProgrammationList {...eventsListing(events)} />)
     expect(screen.getByRole('link', { name: /parking.radio sur Resident Advisor/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
+  })
+
+  it('always writes parking.radio in lowercase', () => {
+    const event = { ...events.upcoming[0], title: 'GUEST MIXES - PARKING.RADIO', lineup: lineupOf(['Parking.radio crew']) }
+    render(<ProgrammationList {...eventsListing({ ...events, upcoming: [event] })} />)
+    const row = screen.getByRole('listitem')
+    expect(within(row).getByRole('heading')).toHaveTextContent('GUEST MIXES - parking.radio')
+    expect(row).toHaveTextContent('parking.radio crew')
+    expect(row.textContent).not.toMatch(/Parking\.Radio|PARKING\.RADIO|Parking\.radio/)
+  })
+
+  it("shows days and times in Québec time, whatever the browser's time zone", async () => {
+    // Loaded again in Tokyo's time zone, since formatters keep the one they're created in, where 22:00 on October 31 in
+    // Québec is already 11:00 on November 1.
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    vi.resetModules()
+    try {
+      const { ProgrammationList: TokyoList } = await import('./programmation')
+      const halloween = publicEvent({ id: 'halloween', title: 'Halloween', start: '2026-10-31T22:00:00-04:00', end: '2026-11-01T02:00:00-05:00' })
+      render(<TokyoList {...eventsListing({ ...events, upcoming: [halloween] })} />)
+
+      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['octobre 2026'])
+      const row = screen.getByRole('heading', { name: 'Halloween' }).closest('li')!
+      expect(row.querySelector('.event-date')).toHaveTextContent('sam31oct')
+      expect(row).toHaveTextContent('22 h – 2 h')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('says so when nothing is coming up', () => {
