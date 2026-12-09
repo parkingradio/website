@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dayStart, instantIn } from '../api/formats.js'
 import type { Status } from '../sessions/fields.js'
 import type { CalendarSession } from './conflicts.js'
-import { availableTime, protectedTime, unprotectedSessions } from './protected-time.js'
+import { availableTime, mergedSpans, unprotectedSessions } from './protected-time.js'
 import type { Span } from './protected-time.js'
 
 // The time that's protected for sessions, the sessions outside it, and the available time (see "Protected time" and
@@ -11,7 +11,8 @@ import type { Span } from './protected-time.js'
 // An instant, at a time of a day in Québec.
 const at = (day: string, time: string) => instantIn(null, `${day}T${time}:00`)
 const span = (from: Date, to: Date) => ({ start: from, end: to })
-// A whole-day hold, from 00:00 on its first day to 00:00 on the day after its last, which can last 23 or 25 hours.
+// A whole-day hold or unavailability, from 00:00 on its first day to 00:00 on the day after its last, which can last
+// 23 or 25 hours.
 const days = (first: string, next: string) => span(dayStart(first), dayStart(next))
 
 const session = (id: string, start: Date | null, end: Date | null, status: Status = 'planned'): CalendarSession => ({ id, title: id, start, end, status, assigneeIds: [] })
@@ -19,10 +20,10 @@ const session = (id: string, start: Date | null, end: Date | null, status: Statu
 // Monday, November 23, 2026, at noon in Québec, and the 365 days from today.
 const NOW = at('2026-11-23', '12:00')
 const WINDOW = { from: dayStart('2026-11-23'), to: dayStart('2027-11-23') }
-const outside = (sessions: CalendarSession[], holds: Span[] | null, { now = NOW, window = WINDOW, approved = new Map<string, Span[]>() } = {}) =>
-  unprotectedSessions(sessions, holds, { window, now, approved }).map(({ id }) => id)
+const outside = (sessions: CalendarSession[], holds: Span[] | null, { now = NOW, window = WINDOW, unavailabilities = [] as Span[] } = {}) =>
+  unprotectedSessions(sessions, holds, { window, now, unavailabilities }).map(({ id }) => id)
 
-describe('protectedTime', () => {
+describe('mergedSpans', () => {
   it('makes holds that overlap or follow each other one, whatever their order, and keeps the others apart', () => {
     const ms = (instant: Date, by: number) => new Date(instant.getTime() + by)
     const holds = [
@@ -33,7 +34,7 @@ describe('protectedTime', () => {
       // 1 ms after the one before ends.
       span(ms(at('2026-11-26', '11:00'), 1), at('2026-11-26', '15:00')),
     ]
-    expect(protectedTime(holds)).toEqual([
+    expect(mergedSpans(holds)).toEqual([
       span(at('2026-11-25', '11:00'), at('2026-11-26', '11:00')),
       span(ms(at('2026-11-26', '11:00'), 1), at('2026-11-26', '15:00')),
     ])
@@ -124,46 +125,52 @@ describe('unprotectedSessions', () => {
     expect(outside([session('planned', at('2026-11-25', '21:00'), at('2026-11-25', '23:00'))], null)).toEqual([])
   })
 
-  it("counts the times of a session's approved conflicts as protected for it, with the holds, but not for other sessions", () => {
-    // A stay from 20:00 on November 25 to 11:00 the next day, and the time protected from 18:00 to 20:00.
-    const stay = span(at('2026-11-25', '20:00'), at('2026-11-26', '11:00'))
+  it("doesn't count the time a session overlaps an unavailability against it, with the holds that it follows or overlaps", () => {
+    // A stay from 20:00 on November 25 to 11:00 the next day, the time protected from 18:00 to 20:00, and from 10:00 to
+    // 13:00 the next day.
+    const unavailabilities = [span(at('2026-11-25', '20:00'), at('2026-11-26', '11:00'))]
+    const holds = [span(at('2026-11-25', '18:00'), at('2026-11-25', '20:00')), span(at('2026-11-26', '10:00'), at('2026-11-26', '13:00'))]
     const sessions = [
-      session('within-stay', at('2026-11-25', '21:00'), at('2026-11-25', '23:00')),
-      session('from-hold', at('2026-11-25', '18:00'), at('2026-11-25', '22:00')),
-      // From 17:00, before the hold.
       session('before-hold', at('2026-11-25', '17:00'), at('2026-11-25', '22:00')),
-      // Within the stay too, but without an approved conflict.
-      session('other', at('2026-11-26', '08:00'), at('2026-11-26', '10:00')),
+      session('from-hold', at('2026-11-25', '18:00'), at('2026-11-25', '22:00')),
+      session('within-stay', at('2026-11-25', '21:00'), at('2026-11-25', '23:00')),
+      session('into-hold', at('2026-11-26', '09:00'), at('2026-11-26', '12:00')),
+      session('past-hold', at('2026-11-26', '09:00'), at('2026-11-26', '14:00')),
     ]
-    const holds = [span(at('2026-11-25', '18:00'), at('2026-11-25', '20:00'))]
-    const approved = new Map([
-      ['within-stay', [stay]],
-      ['from-hold', [stay]],
-      ['before-hold', [stay]],
-    ])
-    expect(outside(sessions, holds, { approved })).toEqual(['before-hold', 'other'])
-    // Without the hold, from 18:00 to 20:00 isn't protected.
-    expect(outside(sessions, [], { approved })).toEqual(['before-hold', 'from-hold', 'other'])
-    // Approved conflicts that follow each other count as one.
-    const night = span(at('2026-11-25', '17:00'), at('2026-11-25', '20:00'))
-    expect(outside(sessions, [], { approved: new Map([['before-hold', [stay, night]]]) })).toEqual(['from-hold', 'within-stay', 'other'])
-    // Without a `holds` feed, there are none, whatever the approvals.
-    expect(outside(sessions, null, { approved })).toEqual([])
+    expect(outside(sessions, holds, { unavailabilities })).toEqual(['before-hold', 'past-hold'])
+    // Without the stay, only the holds count.
+    expect(outside(sessions, holds)).toEqual(['before-hold', 'from-hold', 'within-stay', 'into-hold', 'past-hold'])
+    // Without the holds, only what's all during the stay is covered.
+    expect(outside(sessions, [], { unavailabilities })).toEqual(['before-hold', 'from-hold', 'into-hold', 'past-hold'])
+    // Without a `holds` feed, there are none, whatever the unavailabilities.
+    expect(outside(sessions, null, { unavailabilities })).toEqual([])
   })
 
-  it('only judges what is left of a session that is going on, which an approved conflict that started before now can cover', () => {
-    // From 9:00 to 15:00, in conflict from 11:00, before now, and protected from 14:00.
+  it('only judges what is left of a session that is going on, which an unavailability that ended by now no longer covers', () => {
+    // From 9:00 to 15:00, during a repair from 9:00, and protected from 12:30.
     const sessions = [session('going-on', at('2026-11-23', '09:00'), at('2026-11-23', '15:00'))]
-    const holds = [span(at('2026-11-23', '14:00'), at('2026-11-23', '16:00'))]
-    const approved = new Map([['going-on', [span(at('2026-11-23', '11:00'), at('2026-11-23', '14:00'))]]])
-    expect(outside(sessions, holds, { approved })).toEqual([])
-    // From 12:30, after now, it isn't all covered.
-    expect(outside(sessions, holds, { approved: new Map([['going-on', [span(at('2026-11-23', '12:30'), at('2026-11-23', '14:00'))]]]) })).toEqual(['going-on'])
+    const holds = [span(at('2026-11-23', '12:30'), at('2026-11-23', '15:00'))]
+    expect(outside(sessions, holds, { unavailabilities: [span(at('2026-11-23', '09:00'), at('2026-11-23', '12:30'))] })).toEqual([])
+    // A repair that ended by now, at noon, or before, leaves from now to 12:30.
+    expect(outside(sessions, holds, { unavailabilities: [span(at('2026-11-23', '09:00'), at('2026-11-23', '12:00'))] })).toEqual(['going-on'])
+    expect(outside(sessions, holds, { unavailabilities: [span(at('2026-11-23', '09:00'), at('2026-11-23', '11:30'))] })).toEqual(['going-on'])
+  })
+
+  it('covers the part of a night session that a whole-day unavailability takes, as a stay of whole days', () => {
+    // Protected from 20:00 on November 25 to midnight, then a stay of the whole of November 26.
+    const holds = [span(at('2026-11-25', '20:00'), dayStart('2026-11-26'))]
+    const unavailabilities = [days('2026-11-26', '2026-11-27')]
+    const sessions = [
+      session('into-stay', at('2026-11-25', '22:00'), at('2026-11-26', '02:00')),
+      // Past the stay, where nothing is protected.
+      session('past-stay', at('2026-11-26', '22:00'), at('2026-11-27', '02:00')),
+    ]
+    expect(outside(sessions, holds, { unavailabilities })).toEqual(['past-stay'])
   })
 })
 
 describe('availableTime', () => {
-  const available = (holds: { start: Date; end: Date }[], taking: { start: Date; end: Date }[] = [], window = WINDOW) => availableTime(holds, taking, window)
+  const available = (holds: Span[], taking: Span[] = [], window = WINDOW) => availableTime(holds, taking, window)
 
   it('is the protected time that nothing takes, around and between what takes it', () => {
     const afternoon = [span(at('2026-11-25', '11:00'), at('2026-11-25', '18:00'))]

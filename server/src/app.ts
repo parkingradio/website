@@ -132,7 +132,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(eventsRoutes, { store: deps.events, photos: deps.photos })
   await app.register(calendarRoutes, { store: deps.events, siteOrigin: deps.siteOrigin })
   await app.register(calendarFeedsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads })
-  await app.register(adminCalendarRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions, approvals: deps.conflictApprovals })
+  await app.register(adminCalendarRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions })
   await app.register(conflictsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads, sessions: deps.sessions, approvals: deps.conflictApprovals })
   await app.register(teamCalendarsRoutes, {
     store: deps.teamCalendars,

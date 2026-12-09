@@ -70,7 +70,7 @@ async function buildApp({ logs, withCalendar }: { logs?: string[]; withCalendar?
   if (withCalendar) {
     const sessions = { forCalendar: async () => ({ given: [], others: [] }), counted: async () => [] } as unknown as SessionsStore
     const approvals = { current: async () => [], approve: async () => true, remove: async () => {} } satisfies ConflictApprovalsStore
-    await app.register(adminCalendarRoutes, { feeds: store, reads, sessions, approvals })
+    await app.register(adminCalendarRoutes, { feeds: store, reads, sessions })
     await app.register(conflictsRoutes, { feeds: store, reads, sessions, approvals })
   }
   return app

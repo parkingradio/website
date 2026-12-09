@@ -465,9 +465,9 @@ function IssueGroup({
 }
 
 // The feeds whose last read failed, which are changed in Configuration, which those who see it are led to, or that
-// haven't been read yet, each with what it affects: an `unavailabilities` feed's conflicts, and available time while
-// there's a `holds` feed, which there's none of otherwise, and a `holds` feed's available time and sessions outside
-// protected time.
+// haven't been read yet, each with what it affects: an `unavailabilities` feed's conflicts, and, while there's a `holds`
+// feed, available time and sessions outside protected time, which there are none of otherwise, and a `holds` feed's
+// available time and sessions outside protected time.
 function FeedWarnings({ feeds }: { feeds: Feed[] }) {
   const holds = feeds.some(({ kind }) => kind === 'holds')
   const seesConfiguration = useSees('Configuration')
@@ -482,7 +482,10 @@ function FeedWarnings({ feeds }: { feeds: Feed[] }) {
               'des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée',
             ]
           : holds
-            ? ['Des conflits et des plages disponibles', 'des conflits peuvent manquer, et des plages être indiquées disponibles à tort']
+            ? [
+                'Des conflits, des plages disponibles et des sessions hors plage protégée',
+                'des conflits peuvent manquer, des plages être indiquées disponibles à tort, et des sessions être signalées à tort hors plage protégée',
+              ]
             : ['Des conflits', 'des conflits peuvent manquer']
       return (
         <p key={feed.id} className="admin-notice admin-warning">

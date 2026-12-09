@@ -33,7 +33,8 @@ function session(id: string, title: string, start: string | null, end: string | 
   return { id, title, start, end, durationMinutes, status: 'planned', sets: [], assignees: [], createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
 }
 
-// A session, as the server gives it among the sessions outside protected time.
+// A session, as the server gives it among the sessions outside protected time. Some tests give the takeover there,
+// though it's all during the stay, which the server wouldn't: the page shows what it's given, without judging it.
 const unprotected = ({ id, title, start, end }: Session) => ({ id, title, start: start!, end: end! })
 const performers = (...names: string[]) => ({ performers: names.map((name) => ({ id: name, name })) })
 const TEAM = {
@@ -360,7 +361,7 @@ describe('Calendrier', () => {
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-        'hors plage protégée': "Session à venir qui n'est pas entièrement dans une plage protégée.",
+        'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
       }
       // With its look, e.g. the stripes of the sessions outside protected time.
       expect(legend.querySelectorAll('.calendar-swatch.calendar-unprotected')).toHaveLength(1)
@@ -1559,7 +1560,7 @@ describe('Calendrier', () => {
       expect(within(box).queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument()
     })
 
-    it('warns of the holds feeds that were not read, and of available time with the unavailabilities feeds then', async () => {
+    it('warns of the holds feeds that were not read, and of available time and sessions outside protected time with the unavailabilities feeds then', async () => {
       const failed = "The link can't be read: its server fails (503)"
       const feeds = [TEAM, STAYS, { ...TEAM, id: 'new', name: 'Nouveau', readAt: null }, { ...LOFT, error: failed }, { ...LOFT, id: 'blocks', name: 'Blocages', readAt: null }]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, feeds } })
@@ -1567,8 +1568,8 @@ describe('Calendrier', () => {
       const box = await loaded()
 
       expect([...box.querySelectorAll('.admin-warning')].map(visibleText)).toEqual([
-        `⚠ Des conflits et des plages disponibles peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier « Séjours » a échoué : ${failed}. Voir Configuration.`,
-        "⚠ Le calendrier « Nouveau » n'a pas encore été lu : des conflits peuvent manquer, et des plages être indiquées disponibles à tort.",
+        `⚠ Des conflits, des plages disponibles et des sessions hors plage protégée peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier « Séjours » a échoué : ${failed}. Voir Configuration.`,
+        "⚠ Le calendrier « Nouveau » n'a pas encore été lu : des conflits peuvent manquer, des plages être indiquées disponibles à tort, et des sessions être signalées à tort hors plage protégée.",
         `⚠ Des plages disponibles et des sessions hors plage protégée peuvent manquer, ou ne plus être à jour, car la dernière lecture du calendrier « Loft » a échoué : ${failed}. Voir Configuration.`,
         "⚠ Le calendrier « Blocages » n'a pas encore été lu : des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée.",
       ])
@@ -1876,30 +1877,6 @@ describe('Calendrier', () => {
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé'))
       await late.answer(conflictsOf([CONFLICT]))
       expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date 1 approuvé')
-    })
-
-    it('reads the calendar again once a conflict is approved or un-approved, as its session can then be within protected time or not', async () => {
-      const outside = { ...CALENDAR, unprotectedSessions: [unprotected(TAKEOVER)] }
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: outside })
-      renderAt('/admin/calendrier?issues=open')
-      await loaded()
-      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
-
-      // As the server has them once the takeover's conflict is approved.
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
-      fireEvent.click(approveButton(/^approuver le conflit/))
-      fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
-      fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
-      await waitFor(() => expect(requestsTo('GET', NOVEMBER)).toHaveLength(1))
-      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé'))
-      expect(cell('2026-11-21').querySelector('li.calendar-session')).not.toHaveClass('calendar-unprotected')
-
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: outside, [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
-      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
-      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
-      await waitFor(() => expect(requestsTo('GET', NOVEMBER)).toHaveLength(1))
-      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
-      expect(cell('2026-11-21').querySelector('li.calendar-session')).toHaveClass('calendar-unprotected')
     })
 
     it('keeps the conflicts it read when reading them again fails', async () => {

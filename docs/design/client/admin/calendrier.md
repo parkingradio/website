@@ -39,7 +39,8 @@ says what it is (see [Tooltips](layout.md#tooltips)):
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
 - "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
-- "hors plage protégée": « Session à venir qui n'est pas entièrement dans une plage protégée. »
+- "hors plage protégée": « Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une
+  indisponibilité. »
 
 On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)).
 
@@ -100,9 +101,10 @@ announce it as unavailable.
 Under that row, the box warns (see [Warnings](layout.md#warnings)) about each feed whose last read failed, naming it,
 saying why, and that what it affects can be missing or out of date, and linking to Configuration for admins (see
 [Admin](layout.md)), and about each feed that hasn't been read yet, naming it, and saying what can be missing, or there
-wrongly. An `unavailabilities` feed affects conflicts, and available time while there's a `holds` feed. A `holds` feed
-affects available time and the sessions outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas encore été lu :
-des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée. »
+wrongly. An `unavailabilities` feed affects conflicts, and, while there's a `holds` feed, available time and the
+sessions outside protected time. A `holds` feed affects available time and the sessions outside protected time, e.g.
+« ⚠ Le calendrier « Loft » n'a pas encore été lu : des plages disponibles peuvent manquer, et des sessions être
+signalées à tort hors plage protégée. »
 
 Opened, it has a group for each kind of thing to settle, each under a divider, with its tag and a heading, then a row
 for each one, on one line: when it is, then what it is. The whole row is what's done about it, by clicking it, or with
@@ -336,15 +338,14 @@ calendar. Likewise, the list only shows what a calendar read for its days has, a
 only shown in conflict once the conflicts are read. Going back to what was shown just before, e.g. from a day shown from
 the list to the list, shows it as it last showed it, while it's read again.
 
-Approving a conflict, or un-approving it, shows what the server answers right away, then reads the calendar and the
-conflicts again: a reading of them that was under way no longer counts.
+Approving a conflict, or un-approving it, shows what the server answers right away, then reads the conflicts again: a
+reading of them that was under way no longer counts.
 
 ## Endpoints
 
 - `GET /api/admin/calendar`, for the days of the month's grid, within those the server takes, or for the list, from today
   to 364 days later. It's read when the page opens, when the view or the month changes, when a new session is added,
-  once the feeds have been read again with "↻", once a conflict is approved or un-approved, and when the browser's tab is
-  shown again, at most once a minute.
+  once the feeds have been read again with "↻", and when the browser's tab is shown again, at most once a minute.
 - `GET /api/admin/calendar/conflicts`, for the conflicts of the year ahead, approved or not. They're read when the page
   opens, when a new session is added, once the feeds have been read again with "↻", once a conflict is approved or
   un-approved, and when the browser's tab is shown again, at most once a minute.
