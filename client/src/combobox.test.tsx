@@ -58,6 +58,15 @@ beforeEach(() => {
 })
 
 describe('Combobox', () => {
+  it('says to screen readers that it is mandatory only when it is required, without being invalid', () => {
+    const { rerender } = render(<Combobox id="required" options={OPTIONS} selected={null} onSelect={() => {}} required />)
+    expect(input()).toBeRequired()
+    expect(input()).not.toBeInvalid()
+
+    rerender(<Combobox id="required" options={OPTIONS} selected={null} onSelect={() => {}} />)
+    expect(input()).not.toBeRequired()
+  })
+
   it('highlights the option under the mouse, from which Enter and the arrow keys go on', () => {
     render(<Strict />)
     fireEvent.click(input())

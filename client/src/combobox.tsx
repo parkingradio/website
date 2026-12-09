@@ -20,6 +20,8 @@ type ComboboxProps = {
   unpickedError?: string
   onUnpicked?: (error: string | null) => void
   invalid?: boolean
+  // Says to screen readers that the field is mandatory (`aria-required`), without the browser's own validation.
+  required?: boolean
   placeholder?: string
   disabled?: boolean
   maxLength?: number
@@ -57,7 +59,7 @@ type ComboboxProps = {
 // picking one keeps what's typed.
 //
 // The option highlighted is the one that Enter picks, and both the arrow keys and the mouse move it.
-export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, invalid, placeholder, disabled, maxLength, ...mode }: ComboboxProps) {
+export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, invalid, required, placeholder, disabled, maxLength, ...mode }: ComboboxProps) {
   const listId = useId()
   // With `selected`: what's typed, while looking for an option, or once the field is left without picking one. Null
   // otherwise, when the input shows the option picked. Also kept in a ref, for a blur that follows a change in the same
@@ -215,6 +217,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
         aria-controls={listId}
         aria-activedescendant={open && current >= 0 ? `${listId}-${current}` : undefined}
         aria-invalid={invalid || unpicked || undefined}
+        aria-required={required || undefined}
         // Its own suggestions are the only ones, rather than also the browser's.
         autoComplete="off"
         disabled={disabled}
