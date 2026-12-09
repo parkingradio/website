@@ -59,7 +59,7 @@ type Admin = typeof TEST_ADMIN
 
 // A team member who accepted their invite.
 async function createAdmin(email = 'ana@example.com'): Promise<Admin> {
-  const [row] = await database.db.insert(users).values({ email, passwordHash: 'hash' }).returning()
+  const [row] = await database.db.insert(users).values({ email, passwordHash: 'hash', role: 'admin' }).returning()
   return { id: row.id, email, sessionVersion: row.sessionVersion }
 }
 

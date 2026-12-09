@@ -41,9 +41,8 @@ export const users = pgTable(
     // team-calendars/store.ts). Unlike other tokens, it's kept as it is, rather than hashed, so that the admin pages can
     // show the links again.
     icsSubscriptionToken: text('ics_subscription_token').unique(),
-    // What they can do (see team/roles.ts). The default is only for older servers, which don't know roles, e.g. after a
-    // rollback, and whose team members can do everything: this server always says which role it gives.
-    role: text('role').$type<Role>().notNull().default('admin'),
+    // What they can do (see team/roles.ts).
+    role: text('role').$type<Role>().notNull(),
   },
   (table) => [uniqueIndex('users_email_lower_idx').on(sql`lower(${table.email})`), check('users_role_check', oneOf(table.role, ROLES))],
 )
