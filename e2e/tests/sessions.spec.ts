@@ -363,6 +363,9 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   // Another one, in that session, which is on the day the artist would like to play.
   await page.goto(`/admin/candidatures/${artists}`)
   await page.getByRole('button', { name: 'créer un set' }).click()
+  // Typed once the field has its sessions: what's typed while they load sometimes never reaches it in WebKit on CI
+  // (#491).
+  await expect(sessionPicker).toHaveAttribute('placeholder', 'choisir une session…')
   await sessionPicker.fill(unique)
   const option = page.getByRole('option', { name: new RegExp(`^${name},`) })
   await expect(option).toContainText('20 h – 23 h · date souhaitée')
@@ -750,6 +753,9 @@ test("a set is moved to another session from its row, which says where it went, 
   await expect(page.getByRole('heading', { level: 3, name: `Déplacer le set de ${performer}` })).toBeVisible()
   const picker = page.getByRole('combobox', { name: 'Session' })
   await expect(picker).toBeFocused()
+  // Typed once the field has its sessions: what's typed while they load sometimes never reaches it in WebKit on CI
+  // (#491).
+  await expect(picker).toHaveAttribute('placeholder', 'choisir une session…')
   await picker.fill(`${unique} ARRIVÉE`)
   await page.getByRole('option', { name: new RegExp(`^E2E ${unique} ARRIVÉE, `) }).click()
   await page.getByRole('button', { name: 'déplacer', exact: true }).click()
@@ -768,6 +774,7 @@ test("a set is moved to another session from its row, which says where it went, 
   expect((await page.request.put(`/api/admin/sessions/${joined.id}/status`, { data: { status: 'cancelled' } })).ok()).toBe(true)
   await page.goto(`/admin/sessions/${leaving.id}`)
   await sets.getByRole('button', { name: /^déplacer : / }).click()
+  await expect(picker).toHaveAttribute('placeholder', 'choisir une session…')
   await picker.fill(`${unique} ARRIVÉE`)
   await page.getByRole('option', { name: new RegExp(`^E2E ${unique} ARRIVÉE, .* · annulée$`) }).click()
   const move = page.getByRole('button', { name: 'déplacer', exact: true })
