@@ -28,6 +28,7 @@ function rotationSet(id: string, names: string[], minutes: number | null, change
     genres: [],
     soundcloudTrack: { id: `track-${id}`, url: `https://soundcloud.com/parkingdotradio/${id}` },
     youtubeVideo: { id: `video-${id}`, url: `https://www.youtube.com/watch?v=video-${id}` },
+    cover: `https://i.ytimg.com/vi/video-${id}/maxresdefault.jpg`,
     session: HAUTE_RIVE,
     durationMs: minutes === null ? null : minutes * MINUTE,
     readError: null,
@@ -55,8 +56,8 @@ const ROTATION: RadioRotation = {
 
 // Two sets that can be added: the most recent session first.
 const candidate = (id: string, name: string, session: RotationSet['session'], genres: RotationSet['genres']): Schema<'RotationCandidate'> => {
-  const { performers, soundcloudTrack, youtubeVideo } = rotationSet(id, [name], 60)
-  return { id, performers, genres, soundcloudTrack, youtubeVideo, session }
+  const { performers, soundcloudTrack, youtubeVideo, cover } = rotationSet(id, [name], 60)
+  return { id, performers, genres, soundcloudTrack, youtubeVideo, cover, session }
 }
 const F = candidate('f', 'Fréquence Boréale', HAUTE_RIVE, ['house'])
 const G = candidate('g', 'Gaïa', GUEST_MIXES, ['deep-house', 'ambient'])
@@ -108,6 +109,12 @@ const GENRES = [
   { read: 'tech house, deep house', shown: ['tech house', 'deep house'] },
   { read: 'ambient', shown: ['ambient'] },
 ]
+
+// The cover of each row of `rows`: its URL, or null for the plain box of a set without one.
+const coversOf = (rows: Element[]) => rows.map((row) => row.querySelector('.rotation-cover')!.getAttribute('src'))
+// C, without a video, so without a cover.
+const WITHOUT_COVER: RadioRotation = { ...ROTATION, sets: [B, { ...C, youtubeVideo: null, cover: null }, A, K] }
+const COVERS = [B.cover, null, A.cover, K.cover]
 
 // The rows are laid out 100px apart, in their list, so that where the play head is drawn says which row it's over.
 beforeEach(() => {
@@ -235,6 +242,18 @@ describe('Rotation', () => {
       expect(within(sets[0]).queryAllByRole('button')).toEqual([])
     })
 
+    it("shows each set's cover as the server gives it, or a plain box without one, both hidden from screen readers", async () => {
+      renderPage({ [ROTATION_URL]: WITHOUT_COVER })
+      await loaded()
+
+      const sets = within(list()).getAllByRole('listitem').filter((row) => row.matches('[data-set]'))
+      expect(coversOf(sets)).toEqual(COVERS)
+      // After when it goes on air, before what the set is.
+      expect(sets[0].querySelector(':scope > .rotation-set-lead > .rotation-set-time + .rotation-cover')).not.toBeNull()
+      expect(sets[0].querySelector(':scope > .rotation-set-lead + .rotation-set')).not.toBeNull()
+      expect(within(list()).queryAllByRole('img')).toEqual([])
+    })
+
     it('draws the play head over the set on air, which shows how far into it the radio is, every second', async () => {
       // 23 minutes and 14 seconds into B. Only the clock and the timers that move the bar on are faked.
       vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
@@ -289,7 +308,7 @@ describe('Rotation', () => {
     })
 
     it('says why each skipped set is skipped, and leaves out the length of a set whose track has not been read', async () => {
-      const unread = rotationSet('u', ['Ulysse'], null, { youtubeVideo: null, session: { ...GUEST_MIXES, start: null }, skipped: ['not-announced', 'no-youtube-video', 'unread'] })
+      const unread = rotationSet('u', ['Ulysse'], null, { youtubeVideo: null, cover: null, session: { ...GUEST_MIXES, start: null }, skipped: ['not-announced', 'no-youtube-video', 'unread'] })
       renderPage({ [ROTATION_URL]: { ...ROTATION, sets: [...ROTATION.sets, unread] } })
       await loaded()
 
@@ -500,6 +519,15 @@ describe('Rotation', () => {
       await answer.answer(withTrack(F, 45))
       expect(draft().at(-1)).toBe(`5 Fréquence Boréale${SATURDAY} · 45 min`)
       expect(genresOf(draftItems()).at(-1)).toEqual({ read: 'house', shown: ['house'] })
+    })
+
+    it("shows each set's cover as when it isn't being changed, that of a set added as soon as it's added", async () => {
+      await modify({ [ROTATION_URL]: WITHOUT_COVER })
+      expect(coversOf(draftItems())).toEqual(COVERS)
+
+      pick('Set de Fréquence')
+      expect(coversOf(draftItems()).at(-1)).toBe(F.cover)
+      expect(within(document.querySelector('.rotation-edit')!).queryAllByRole('img')).toEqual([])
     })
 
     it('keeps the play head over the first set that can be played, whose bar only moves on when it is the set on air', async () => {

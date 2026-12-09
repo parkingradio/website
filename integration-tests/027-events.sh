@@ -26,7 +26,7 @@ request --header "Cookie: ${cookie}" --form-string "collective={\"name\":\"Les M
 expect_status 200
 marees="$(first_id)"
 request --header "Cookie: ${cookie}" --form "flyer=@${FILES}/flyer.jpg" --form-string \
-    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":null,\"application\":null}]}" \
+    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":\"eVeNtSvId01\",\"application\":null}]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"
@@ -51,6 +51,7 @@ expect_status 200
 expect_body_contains "\"upcoming\":[{\"id\":\"${session}\",\"title\":\"LES MARÉES TAKEOVER\""
 expect_body_contains "\"flyer\":{\"320\":\"${flyer}/w320.v2.webp\",\"1280\":\"${flyer}/w1280.v2.webp\"}"
 expect_body_contains "\"lineup\":[{\"id\":\"${aube}\",\"name\":\"Aube\"}]"
+expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"cover":"https://i.ytimg.com/vi/eVeNtSvId01/maxresdefault.jpg"'
 request "${BASE_URL}/api/artists/${aube}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"artist\":\\{\"id\":\"${aube}\",\"name\":\"Aube\","

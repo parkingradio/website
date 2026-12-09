@@ -30,9 +30,10 @@ What the box shows:
 - Off air: « hors ondes ».
 - While the picture shows, docked: YouTube's player, and nothing else: the page draws nothing over it but the bars (see
   above) and the navigation bar's menu, once it's opened.
-- Otherwise, i.e. while the picture is off, floats, or has nothing to show: the cover of the set or of the live, its
-  video's thumbnail on YouTube. It's a button, which turns the picture on (see [Player](player.md#transitions)), while
-  the picture is off and its video is ready (see [Invariants, in Player](player.md#invariants)).
+- Otherwise, i.e. while the picture is off, floats, or has nothing to show: the cover of the set, its `cover` (see
+  [Covers, in Sessions](../server/sessions.md#covers)), or the live's, its thumbnail on YouTube. It's a button, which
+  turns the picture on (see [Player](player.md#transitions)), while the picture is off and its video is ready (see
+  [Invariants, in Player](player.md#invariants)).
 
 ### The floating picture
 

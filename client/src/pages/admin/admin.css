@@ -282,9 +282,9 @@
 }
 
 /* The radio's rotation of sets, as a schedule, its rows set apart like the rows of the admin pages' tables (see
-   `.admin-table`), in columns: when each set begins, then its performers, its session, and why it's skipped, if it is,
-   with its genres beside them, then its length. The day before the sets that begin on another day is a row of its own.
-   Skipped sets are faded out, and say why, so that it isn't told by color alone. */
+   `.admin-table`), in columns: when each set begins, with its cover, then its performers, its session, and why it's
+   skipped, if it is, with its genres beside them, then its length. The day before the sets that begin on another day is
+   a row of its own. Skipped sets are faded out, and say why, so that it isn't told by color alone. */
 .rotation-sets {
   margin: 1.5rem 0 0;
   padding: 0;
@@ -299,7 +299,7 @@
 
 .rotation-sets > li[data-set] {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   column-gap: 1rem;
 }
 
@@ -312,6 +312,29 @@
   color: #666;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* When a set goes on air, then its cover, cropped to 16:9 (see `SetLead` in rotation.tsx), under it where the list has
+   no room for its genres' column either (see `.rotation-set`). */
+.rotation-set-lead {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  align-items: flex-start;
+  column-gap: 1rem;
+}
+
+.rotation-set-lead .rotation-set-time {
+  width: 4.5rem;
+}
+
+.rotation-cover {
+  display: block;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  margin-top: 4px;
+  object-fit: cover;
+  background: #eee;
 }
 
 /* As wide whatever the length, e.g. « 30 min » or « 10 h 05 », so that the genres before it line up from row to row. */
@@ -336,6 +359,10 @@
 @container (width < 44rem) {
   .rotation-set {
     display: block;
+  }
+
+  .rotation-set-lead {
+    flex-direction: column;
   }
 }
 
@@ -505,11 +532,8 @@
   min-width: 2ch;
 }
 
-/* When each set would go on air, aligned with its performers' line, as wide as the list's column of times. */
+/* When each set would go on air, aligned with its performers' line. */
 .rotation-edit .rotation-set-time {
-  flex: none;
-  align-self: flex-start;
-  width: 4.5rem;
   padding-block: 4px;
 }
 

@@ -84,6 +84,7 @@ function publicSet(names: string[], cancelled = false): Schema<'EventSet'> {
     cancelled,
     soundcloudTrack: null,
     youtubeVideo: null,
+    cover: null,
   }
 }
 

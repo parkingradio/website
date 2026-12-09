@@ -16,7 +16,7 @@ const HOUR_MS = 60 * 60 * 1000
 // A set of an hour, which went on air `secondsAgo` seconds ago, with its video, in which its track starts `offsetMs` in.
 function filmed(id: string, secondsAgo: number, offsetMs: number, video: string | null): OnAir {
   return {
-    track: { id, artist: id, event: null, date: '2026-04-19', durationMs: HOUR_MS, video: video === null ? null : { id: video, offsetMs } },
+    track: { id, artist: id, event: null, date: '2026-04-19', durationMs: HOUR_MS, video: video === null ? null : { id: video, offsetMs }, cover: null },
     startedAt: new Date(NOW - secondsAgo * 1000).toISOString(),
   }
 }

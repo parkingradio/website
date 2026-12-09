@@ -4,7 +4,7 @@ import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '
 import { cached } from '../core/cache.js'
 import { Event, EventSet, eventSet } from '../events/routes.js'
 import { sessionTitle } from '../sessions/fields.js'
-import { youtubeVideoUrl } from '../sessions/links.js'
+import { setCover, youtubeVideoUrl } from '../sessions/links.js'
 import { SetBody, link, soundcloudTrackLink } from '../sessions/routes.js'
 import type { StoredSession, StoredSet } from '../sessions/store.js'
 import { SKIP_REASONS, fromHead, isOnAir, upcoming } from './rotation.js'
@@ -57,7 +57,7 @@ const OnAirNow = z
 const SetStream = z.object({ ok: z.literal(true), url: z.string(), expiresAt: Timestamp }).meta({ id: 'SetStream' })
 
 // A set of the rotation, or one that can be added to it, as the team endpoints give it.
-const RotationCandidate = SetBody.pick({ id: true, performers: true, genres: true, soundcloudTrack: true, youtubeVideo: true })
+const RotationCandidate = SetBody.pick({ id: true, performers: true, genres: true, soundcloudTrack: true, youtubeVideo: true, cover: true })
   .extend({ session: z.object({ id: z.string(), title: z.string(), start: Timestamp.nullable() }) })
   .meta({ id: 'RotationCandidate' })
 type RotationCandidate = z.infer<typeof RotationCandidate>
@@ -121,6 +121,7 @@ function candidate({ set, session }: { set: StoredSet; session: StoredSession })
     genres: set.genres,
     soundcloudTrack: soundcloudTrackLink(set),
     youtubeVideo: link(set.youtubeVideoId, youtubeVideoUrl),
+    cover: setCover(set.youtubeVideoId),
     session: { id: session.id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null },
   }
 }

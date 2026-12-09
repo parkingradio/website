@@ -56,6 +56,7 @@ export const ON_AIR_SET: Schema<'OnAirSet'> = {
   genres: [],
   youtubeVideo: null,
   youtubeVideoOffsetMs: 0,
+  cover: null,
   cancelled: false,
   soundcloudTrack: { id: '1', url: null },
   session: { id: 'session', title: 'GUEST MIXES', start: '2026-10-23T23:00:00.000Z', takeover: null },

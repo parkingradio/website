@@ -28,7 +28,7 @@ import {
   sessionTitle,
 } from './fields.js'
 import type { SessionFields } from './fields.js'
-import { raEventUrl, youtubeVideoUrl } from './links.js'
+import { raEventUrl, setCover, youtubeVideoUrl } from './links.js'
 import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredSession, StoredSet } from './store.js'
 
@@ -68,6 +68,7 @@ export const SetBody = z
     }),
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync" }),
+    cover: z.string().nullable().meta({ description: "Its cover's URL, its video's thumbnail on YouTube, or null when it has none" }),
     application: ApplicationLink.nullable(),
     ...Tracked,
   })
@@ -230,6 +231,7 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
+    cover: setCover(row.youtubeVideoId),
     application: applicationLink(row),
     ...tracked(row),
   }

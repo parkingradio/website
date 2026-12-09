@@ -208,13 +208,13 @@ function daysChanging(times: (number | null)[]): (string | null)[] {
 const lengthText = (ms: number) => formatMinutes(Math.round(ms / 60000))
 
 // A set of the rotation, in columns: when it goes on air, or, for the set on air, when it went on air, `onAir`, in
-// milliseconds since the epoch, then what it is, with its genres, then its length. The set on air shows how far into it
-// the radio is, and says it's on air to screen readers, which the play head isn't drawn for.
+// milliseconds since the epoch, with its cover, then what it is, with its genres, then its length. The set on air shows
+// how far into it the radio is, and says it's on air to screen readers, which the play head isn't drawn for.
 function RotationSet({ set, startsAt, onAir }: { set: Schema<'RotationSet'>; startsAt: number | null; onAir: number | null }) {
   const skipped = set.skipped.length > 0
   return (
     <li data-set className={skipped ? 'rotation-set-skipped' : onAir !== null ? 'rotation-set-current' : undefined}>
-      <span className="rotation-set-time">{startsAt === null ? '' : formatQuebecTime(startsAt)}</span>
+      <SetLead startsAt={startsAt} cover={set.cover} />
       <SetLines
         performers={
           <>
@@ -230,6 +230,19 @@ function RotationSet({ set, startsAt, onAir }: { set: Schema<'RotationSet'>; sta
       </SetLines>
       <span className="rotation-set-length">{set.durationMs !== null && lengthText(set.durationMs)}</span>
     </li>
+  )
+}
+
+// What a set's row starts with, in the list as while it's changed: when it goes on air, then its cover, small, or a plain
+// box of the same size when it has none, so that the rows line up, beside it, or under it on phones (see
+// `.rotation-set-lead` in admin.css). The cover is decorative, since the row names the set.
+function SetLead({ startsAt, cover }: { startsAt: number | null; cover: string | null }) {
+  return (
+    <div className="rotation-set-lead">
+      <span className="rotation-set-time">{startsAt !== null && formatQuebecTime(startsAt)}</span>
+      {/* Lazily, since the list can be long, and the covers are YouTube's large size. */}
+      {cover ? <img className="rotation-cover" src={cover} alt="" loading="lazy" /> : <span className="rotation-cover" />}
+    </div>
   )
 }
 
@@ -551,7 +564,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
             label={performerNames}
             name={(set) => setName(set, set.session)}
             before={(_, i) => days[i] && <EditedDay day={days[i]} />}
-            lead={(_, i) => <span className="rotation-set-time">{times[i] !== null && formatQuebecTime(times[i])}</span>}
+            lead={(set, i) => <SetLead startsAt={times[i]} cover={set.cover} />}
             text={(set) => {
               const length = lengthOf(set)
               return (

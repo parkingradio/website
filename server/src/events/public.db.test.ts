@@ -200,6 +200,7 @@ describe('GET /api/events', () => {
               cancelled: false,
               soundcloudTrack: { id: 'track:https://soundcloud.com/parking/public-set', url: 'https://soundcloud.com/parking/public-set' },
               youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+              cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
             },
             {
               id: takeover.sets[1].id,
@@ -212,6 +213,7 @@ describe('GET /api/events', () => {
               // Its private link is a secret.
               soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
               youtubeVideo: null,
+              cover: null,
             },
             {
               id: takeover.sets[2].id,
@@ -223,6 +225,7 @@ describe('GET /api/events', () => {
               cancelled: false,
               soundcloudTrack: null,
               youtubeVideo: null,
+              cover: null,
             },
           ],
           // Cyan's set is cancelled, and Ana is in it once.

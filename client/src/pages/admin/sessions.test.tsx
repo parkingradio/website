@@ -151,6 +151,7 @@ function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     soundcloudTrack: null,
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
+    cover: null,
     application: null,
     ...TRACKED,
     ...fields,
