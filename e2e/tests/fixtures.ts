@@ -44,8 +44,8 @@ export const test = base.extend<Options>({
 
   context: async ({ context, baseURL }, use, testInfo) => {
     // Requests for anything else, e.g. the widgets the home page embeds or the assets' domain, fail right away. The
-    // browser then doesn't depend on other sites being up, or on how fast they are. The server still does, e.g. for the
-    // events of the "Programmation" page, which it gets from Resident Advisor, or for the seed's artists who apply
+    // browser then doesn't depend on other sites being up, or on how fast they are. The server still does, e.g. for
+    // Parking Radio's events on Resident Advisor, which the Sessions page reads, or for the seed's artists who apply
     // through the form, whose Turnstile tokens it checks with Cloudflare.
     const origin = new URL(baseURL!).origin
     await context.route((url) => url.origin !== origin, (route) => route.abort('blockedbyclient'))
@@ -375,9 +375,12 @@ export async function withCalendar(page: Page, extra: CalendarExtra) {
   )
 }
 
+// A feature flag's id, or `never` while there are no flags, which the API's types give as `unknown`.
+type FeatureId = Extract<Schemas['FeatureId'], string>
+
 // Has the page see the feature flag `id` as on, from the next page it loads, by answering `/api/config` with what the
 // server answers and the flag on. Nothing changes on the server, so other tests still see every flag off.
-export async function withFeature(page: Page, id: components['schemas']['FeatureId']) {
+export async function withFeature(page: Page, id: FeatureId) {
   await page.route(
     (url) => url.pathname === '/api/config',
     async (route) => {

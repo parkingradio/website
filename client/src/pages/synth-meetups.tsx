@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { useAssetUrl, useFeature } from '../config-context'
+import { useAssetUrl } from '../config-context'
+import type { Schema } from '../api/client'
 import { useApi } from '../api/use-api'
 import { RA_PROMOTER_URL } from '../ra'
 import { formatLongQuebecDay } from '../quebec-time'
@@ -54,41 +55,12 @@ type Poster = (typeof POSTERS)[number]
 
 const NDI_URL = 'https://ndi.video/tools/'
 
-// An upcoming synth meetup, whether it's read from RA or from the public events.
-type Meetup = {
-  id: string
-  start: string
-  // Its event on RA, which its date links to, or null when it has none.
-  url: string | null
-  cancelled: boolean
-}
-
-// The upcoming synth meetups from RA while the `evenements-publics` flag is off, or from the public events once it's on.
-// The flag is known before either is asked for: until then, the dates are loading, as they would be either way.
+// The upcoming synth meetups, from the public events.
 function UpcomingDates() {
-  const publicEvents = useFeature('evenements-publics')
-  if (publicEvents === undefined) return <DatesStatus failed={false} />
-  return publicEvents ? <PublicDates /> : <RaDates />
-}
-
-function RaDates() {
-  const events = useApi('/api/ra-events')
-  if (events.kind !== 'loaded') return <DatesStatus failed={events.kind === 'error'} />
-  // In the server's order: the soonest first.
-  const meetups = events.value.upcoming
-    .filter((event) => event.category === 'synth-meetup')
-    .map((event) => ({ id: event.id, start: event.start, url: event.url, cancelled: false }))
-  return <DateList meetups={meetups} />
-}
-
-function PublicDates() {
   const events = useApi('/api/events')
   if (events.kind !== 'loaded') return <DatesStatus failed={events.kind === 'error'} />
   // In the server's order: the soonest first.
-  const meetups = events.value.upcoming
-    .filter((event) => event.type === 'synth-meetup')
-    .map((event) => ({ id: event.id, start: event.start, url: event.raEvent, cancelled: event.cancelled }))
-  return <DateList meetups={meetups} />
+  return <DateList meetups={events.value.upcoming.filter((event) => event.type === 'synth-meetup')} />
 }
 
 // The dates while they're loading, or once they couldn't be.
@@ -105,7 +77,7 @@ function DatesStatus({ failed }: { failed: boolean }) {
   )
 }
 
-function DateList({ meetups }: { meetups: Meetup[] }) {
+function DateList({ meetups }: { meetups: Schema<'Event'>[] }) {
   if (meetups.length === 0) return <p>aucune date annoncée pour le moment. revenez bientôt.</p>
 
   return (
@@ -115,8 +87,8 @@ function DateList({ meetups }: { meetups: Meetup[] }) {
         return (
           <li key={meetup.id}>
             {meetup.cancelled && `${CANCELLED} `}
-            {meetup.url ? (
-              <a href={meetup.url} target="_blank" rel="noreferrer">
+            {meetup.raEvent ? (
+              <a href={meetup.raEvent} target="_blank" rel="noreferrer">
                 {day}
               </a>
             ) : (

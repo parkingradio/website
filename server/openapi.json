@@ -1578,11 +1578,7 @@
           },
           "features": {
             "type": "object",
-            "properties": {
-              "evenements-publics": {
-                "type": "boolean"
-              }
-            },
+            "properties": {},
             "additionalProperties": false
           }
         },
@@ -2242,10 +2238,7 @@
         "additionalProperties": false
       },
       "FeatureId": {
-        "type": "string",
-        "enum": [
-          "evenements-publics"
-        ]
+        "not": {}
       },
       "GenreId": {
         "type": "string",
@@ -3128,13 +3121,6 @@
           "title": {
             "type": "string"
           },
-          "category": {
-            "type": "string",
-            "enum": [
-              "synth-meetup",
-              "other"
-            ]
-          },
           "start": {
             "type": "string",
             "format": "date-time"
@@ -3181,7 +3167,6 @@
         "required": [
           "id",
           "title",
-          "category",
           "start",
           "end",
           "venue",

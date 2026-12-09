@@ -43,7 +43,6 @@ describe('GET /api/ra-events', () => {
         {
           id: '2512073',
           title: 'PLEINE LUNE TAKEOVER',
-          category: 'other',
           start: '2026-09-25T18:00:00-04:00',
           end: '2026-09-25T22:00:00-04:00',
           venue: 'Parking.Radio',
@@ -57,7 +56,6 @@ describe('GET /api/ra-events', () => {
         {
           id: '1',
           title: 'PLEINE LUNE TAKEOVER',
-          category: 'other',
           start: '2026-09-25T18:00:00-04:00',
           end: null,
           venue: null,
@@ -85,23 +83,6 @@ describe('GET /api/ra-events', () => {
     expect(query).toContain('events(type: PREVIOUS, limit: $pastLimit)')
     expect(variables.upcomingLimit).toBeGreaterThan(10)
     expect(variables.pastLimit).toBeGreaterThan(1000)
-  })
-
-  it.each([
-    ['SYNTH MEETUPS', 'synth-meetup'],
-    ['Synth Meetup', 'synth-meetup'],
-    ['SYNTH MEETUPS - parking.radio - 2026.07.29', 'synth-meetup'],
-    ['GUEST MIXES', 'other'],
-    ['WORKSHOP', 'other'],
-    ['SYNTHWAVE MEETUP', 'other'],
-  ])('categorizes an event titled "%s" as %s', async (title, category) => {
-    const promoter = { ...raResponse.data.promoter, upcoming: [{ ...graphqlEvent, title }] }
-    fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
-    const app = await buildApp()
-
-    const { upcoming } = (await app.inject({ method: 'GET', url: '/api/ra-events' })).json()
-
-    expect(upcoming[0].category).toBe(category)
   })
 
   it("reads the lineup from the event's Line-up text, falling back to its tagged artists", async () => {
@@ -176,7 +157,6 @@ describe('GET /api/ra-events', () => {
       {
         id: '',
         title: '',
-        category: 'other',
         start: '2026-09-25T18:00:00-04:00',
         end: '2026-09-26T02:30:00-04:00',
         venue: '',

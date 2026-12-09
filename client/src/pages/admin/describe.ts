@@ -48,12 +48,7 @@ export const STATUS_PLURALS: Record<ApplicationStatus, string> = {
 }
 
 // What each feature flag is: its name, and what turning it on does (see docs/design/server/features.md).
-export const FEATURE_LABELS: Record<FeatureId, { name: string; description: string }> = {
-  'evenements-publics': {
-    name: 'Événements publics',
-    description: 'Les pages « Programmation » et « Synth Meetups » montrent les sessions annoncées plutôt que les événements de Resident Advisor.',
-  },
-}
+export const FEATURE_LABELS: Record<FeatureId, { name: string; description: string }> = {}
 
 // What a field shows in the place of a secret that's saved, e.g. a credentials' secret or a calendar feed's link, since
 // the secret itself is never sent back.

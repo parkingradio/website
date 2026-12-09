@@ -47,7 +47,6 @@ const RaEvent = z
   .object({
     id: z.string(),
     title: z.string(),
-    category: z.enum(['synth-meetup', 'other']),
     start: Timestamp,
     end: Timestamp.nullable(),
     venue: z.string().nullable(),
@@ -81,8 +80,8 @@ const raLocalTime = z
   )
 
 // RA's response is checked against these schemas rather than trusted. Anything that doesn't match fails
-// the whole fetch, even a single event, so that the page shows an error and we get it fixed rather than
-// silently showing an incomplete list. Fields we can do without are defaulted instead of rejected.
+// the whole fetch, even a single event, so that it fails loudly and gets fixed, rather than silently
+// giving an incomplete list. Fields we can do without are defaulted instead of rejected.
 const RaGraphqlEvent = z.object({
   id: z.string(),
   title: z.string(),
@@ -161,7 +160,6 @@ function toRaEvent(event: RaGraphqlEvent): RaEvent {
   return {
     id: event.id,
     title: event.title,
-    category: categorize(event.title),
     start: instant(event.startTime),
     end: event.endTime ? instant(event.endTime) : null,
     venue: event.venue?.name ?? null,
@@ -170,12 +168,6 @@ function toRaEvent(event: RaGraphqlEvent): RaEvent {
     url: RA_ORIGIN + event.contentUrl,
     flyer: event.images.find((image) => image.type === 'FLYERFRONT')?.filename ?? null,
   }
-}
-
-// RA has no notion of event categories, so they're derived from the titles Parking Radio gives its events
-// on RA (e.g. "SYNTH MEETUPS").
-function categorize(title: string): RaEvent['category'] {
-  return /\bsynth meetups?\b/i.test(title) ? 'synth-meetup' : 'other'
 }
 
 // The lines of the event's Line-up text, or its tagged artists when it has none.

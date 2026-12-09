@@ -465,7 +465,6 @@ async function mockRaEvents(page: Page) {
   const event = (id: string, start: string) => ({
     id,
     title: 'GUEST MIXES',
-    category: 'other',
     start,
     end: null,
     venue: null,

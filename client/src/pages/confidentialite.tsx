@@ -71,9 +71,6 @@ export function Confidentialite() {
             )&nbsp;;
           </li>
           <li>
-            Resident Advisor (<Out href="https://ra.co/privacy">politique de Resident Advisor</Out>)&nbsp;;
-          </li>
-          <li>
             Cloudflare Turnstile (<Out href="https://www.cloudflare.com/turnstile-privacy-policy/">politique de Turnstile</Out>
             )&nbsp;;
           </li>
