@@ -1,12 +1,29 @@
+# Neither the query string nor the referring page is logged: they can hold secrets or personal data, e.g. a calendar's
+# or an invite's token (see Logs, in the server's conventions). CF-Connecting-IP is the visitor's address, which
+# Cloudflare sets (see Rate limits, in the same conventions).
+map $request_uri $path_without_query {
+    ~^([^?]*) $1;
+}
+
+log_format visitor '$http_cf_connecting_ip [$time_local] "$request_method $path_without_query" $status '
+                   '$body_bytes_sent "$http_user_agent"';
+
+# Only critical errors, which are rare, e.g. a full disk: nginx quotes the whole request in every message about one,
+# query string and referring page included.
+error_log /var/log/nginx/error.log crit;
+
 server {
     listen 80;
     server_name ${domain};
+    # Set in each server block: in http, it would add to the image's default access log, logging each request twice.
+    access_log /var/log/nginx/access.log visitor;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     server_name ${domain};
+    access_log /var/log/nginx/access.log visitor;
 
     ssl_certificate     /etc/nginx/certs/origin.pem;
     ssl_certificate_key /etc/nginx/certs/origin.key;
