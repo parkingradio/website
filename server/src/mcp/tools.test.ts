@@ -164,7 +164,7 @@ describe('the tools of the API', () => {
     const { tools } = await apiTools()
     const required = (name: string) => (tools.find((tool) => tool.name === name)!.inputSchema.required as string[]).sort()
     expect(required('create_set')).toEqual(['genres', 'id', 'otherPerformanceType', 'performanceTypes', 'performers'])
-    expect(required('create_session')).toEqual(['description', 'durationMinutes', 'name', 'type'])
+    expect(required('create_session')).toEqual(['assignees', 'description', 'durationMinutes', 'name', 'type'])
     // Its sets take theirs as optional too.
     const sets = tools.find((tool) => tool.name === 'create_session')!.inputSchema.properties as { sets: { items: { required: string[] } } }
     expect(sets.sets.items.required.sort()).toEqual(required('create_set').filter((name) => name !== 'id'))
@@ -187,7 +187,7 @@ describe('the tools of the API', () => {
       for (const [status, response] of Object.entries((route.schema.response ?? {}) as Record<string, z.ZodType>)) {
         const json = z.toJSONSchema(response, { io: 'output', unrepresentable: 'any' }) as { $defs?: Record<string, unknown> }
         // The team's emails aren't contact details, which are artists' and collectives' (see "Results" in
-        // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignee.
+        // docs/design/server/mcp.md): they're given like who changed what, e.g. a session's assignees.
         const names = propertyNames({ ...json, $defs: Object.fromEntries(Object.entries(json.$defs ?? {}).filter(([id]) => !TEAM.includes(id))) })
         const where = `${route.method} ${route.url} (${status})`
         for (const field of CONTACT_DETAILS.filter((field) => names.has(field))) expect(hiddenFields(route), `${where}: ${field}`).toContain(field)

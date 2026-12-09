@@ -269,7 +269,7 @@ test('a takeover and its set are given the applications they come from in their 
   const mine = await addOwnCollective(page, unique)
   const collectives = await addOwnApplication(page, { collectiveId: mine.collective.id, dates: [day] })
   const artists = await addOwnApplication(page, { artistId: mine.artist.id, dates: [day] })
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'takeover', takeover: mine.collective.id, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'takeover', takeover: mine.collective.id, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -734,7 +734,7 @@ test("a set is moved to another session from its row, which says where it went, 
   const set = { performers: [{ id: artistId }], durationMinutes: 60, performanceTypes: ['dj'], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
   // Two sessions of the test's own, on days of their own, the first with two sets, the second, of an hour, with one.
   const addSession = async (name: string, start: string, durationMinutes: number, sets: object[]) => {
-    const fields = { start, durationMinutes, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee: null, sets }
+    const fields = { start, durationMinutes, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignees: [], sets }
     const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
     expect(created.ok()).toBe(true)
     return (await created.json()).session as { id: string; sets: { id: string }[] }
@@ -813,7 +813,7 @@ test("a session's notes are saved, and shown as they were written, with who wrot
   const { unique } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
-  const fields = { start: null, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const fields = { start: null, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -844,7 +844,7 @@ test("a session's event on RA is published from the panel « Publier sur RA » o
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: 'Une soirée.', assignee: null }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: 'Une soirée.', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -891,11 +891,11 @@ test("a session's event on RA is published from the panel « Publier sur RA » o
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
 
-test("a session is taken with « m'attribuer », then given to another team member in its form", async ({ page }, testInfo) => {
+test("a session is taken with « m'attribuer », then given to another team member too in its form, and left to them", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignee: null }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -905,13 +905,22 @@ test("a session is taken with « m'attribuer », then given to another team memb
   await value(page, 'Responsable').getByRole('button', { name: "m'attribuer" }).click()
   await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
 
-  // Given to another team member, in its form.
+  // Given to another team member too, in its form.
   await page.getByRole('button', { name: 'modifier' }).click()
-  await page.getByRole('combobox', { name: 'Responsable' }).fill(colleague)
+  const assignees = page.getByRole('group', { name: 'Responsables' })
+  await assignees.getByRole('combobox', { name: 'Ajouter un responsable' }).fill(colleague)
   await page.getByRole('option', { name: colleague, exact: true }).click()
+  await expect(assignees.getByRole('listitem')).toHaveText([`${admin.email} (vous)×`, `${colleague}×`])
   await page.getByRole('button', { name: 'enregistrer' }).click()
-  await expect(value(page, 'Responsable')).toHaveText(colleague)
-  await expect(value(page, 'Responsable').getByRole('button')).toHaveCount(0)
+  await expect(value(page, 'Responsables')).toHaveText(`${admin.email} (vous), ${colleague}`)
+  await expect(value(page, 'Responsables').getByRole('button')).toHaveCount(0)
+
+  // Then left to them.
+  await page.getByRole('button', { name: 'modifier' }).click()
+  await assignees.getByRole('button', { name: `retirer ${admin.email} (vous)` }).click()
+  await expect(assignees.getByRole('button', { name: `retirer ${colleague}` })).toBeFocused()
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(value(page, 'Responsable')).toHaveText(`${colleague}\u00a0m'attribuer`)
 
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })

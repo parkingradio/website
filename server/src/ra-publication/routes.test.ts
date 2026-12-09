@@ -122,8 +122,13 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
     expect((await issue(app, 'session-9')).statusCode).toBe(404)
   })
 
-  it("only gives a resident a token for a session they're assigned to, before saying why it can't be published", async () => {
-    rows = [session({ assigneeId: RESIDENT.id }), session({ id: 'session-2' }), session({ id: 'session-3', assigneeId: TEST_ADMIN.id, status: 'done' })]
+  it("only gives a resident a token for a session they're among the assignees of, before saying why it can't be published", async () => {
+    const assignee = ({ id, email }: { id: string; email: string }) => ({ id, email })
+    rows = [
+      session({ assignees: [assignee(TEST_ADMIN), assignee(RESIDENT)] }),
+      session({ id: 'session-2' }),
+      session({ id: 'session-3', assignees: [assignee(TEST_ADMIN)], status: 'done' }),
+    ]
     const app = await buildApp()
     const issueAsResident = async (id: string) =>
       app.inject({ method: 'POST', url: `/api/admin/sessions/${id}/ra-publication`, cookies: await sessionCookies(RESIDENT) })
@@ -132,7 +137,7 @@ describe('POST /api/admin/sessions/:id/ra-publication', () => {
       const response = await issueAsResident(id)
       expect({ status: response.statusCode, body: response.json() }).toEqual({
         status: 403,
-        body: { ok: false, error: "Only staff, admins and the session's assignee can do this" },
+        body: { ok: false, error: "Only staff, admins and the session's assignees can do this" },
       })
     }
     expect((await issueAsResident('session-9')).statusCode).toBe(404)

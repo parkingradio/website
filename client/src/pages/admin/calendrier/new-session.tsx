@@ -8,11 +8,11 @@ import { CollectivesFailure, TeamFailure } from '../profile-details'
 import { checkSession, emptySessionFields, newSessionForm, sessionTimes } from '../../../session-fields'
 import type { Session, SessionFormValues } from '../../../session-fields'
 import { failure } from '../session-errors'
-import { AssigneeField, NameField, TakeoverField, TimesField, TypeField } from '../session-form'
+import { AssigneesField, NameField, TakeoverField, TimesField, TypeField } from '../session-form'
 
 // A short form for a new session, under the chosen day's things, which adds it without sets, then says so with `onAdded`
 // (see "A new session" in docs/design/client/admin/calendrier.md). Its « Quand » is the session form's, without "date à
-// déterminer", both dates being the chosen day, `day`, as it opens, and its assignee is the team member at first. It's
+// déterminer", both dates being the chosen day, `day`, as it opens, and its only assignee is the team member at first. It's
 // checked as the session form checks it, with the collectives and the team loaded each time it opens. It puts the focus
 // on its heading when it opens, and whenever `focusRequests` changes, rather than on its start, so that screen readers
 // say what opened, and a phone doesn't bring up its keyboard, or its date picker, over the form, e.g. when a time slot is
@@ -61,13 +61,13 @@ export function NewSessionForm({ day, focusRequests, onCancel, onAdded }: NewSes
         errors={{ day: shown('day'), start: shown('start'), endDay: shown('endDay'), end: shown('end') }}
         onLeave={leave('day', 'start', 'endDay', 'end')}
       />
-      <AssigneeField
-        assignee={form.assignee}
+      <AssigneesField
+        assignees={form.assignees}
         team={team.kind === 'loaded' ? team.value.teamMembers : null}
-        onChange={(assignee) => update({ assignee })}
-        error={shown('assignee')}
-        onLeave={leave('assignee')}
-        onUnpicked={unpicked('assignee')}
+        onChange={(assignees) => update({ assignees })}
+        error={shown('assignees')}
+        onLeave={leave('assignees')}
+        onUnpicked={unpicked('assignees')}
       />
       <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
       {form.type === 'takeover' && (

@@ -4,8 +4,9 @@ import { DragHandle, SortableList } from './sortable'
 import { arrayMove, useSortableItem } from './use-sortable'
 import { Button } from './button'
 
-// Picks in order, e.g. a collective's artists or a set's performers, one per line, each of which can be dragged to
-// another place by its handle (see sortable.tsx), or removed.
+// Picks, one per line, each of which can be removed: in order, e.g. a collective's artists or a set's performers, each
+// of which can also be dragged to another place by its handle (see sortable.tsx), or in no order, e.g. a session's
+// assignees.
 
 type OrderedListProps<T> = {
   items: T[]
@@ -32,9 +33,12 @@ type OrderedListProps<T> = {
   autoScroll?: boolean
 }
 
-export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, before, onChange, nextFocus, busy = false, autoScroll }: OrderedListProps<T>) {
-  const list = useRef<HTMLOListElement>(null)
-  // What gets the focus once an item is removed, since its × is gone: the next item's ×, by its key, or else `nextFocus`.
+// What removes the item at an index of `items`, by calling `onChange` with the others, and the list to give the ref to,
+// whose items have their key in `data-item`, and their × `data-action="remove"`. Once an item is removed, since its × is
+// gone, the focus goes to the next item's ×, or else to the element whose id is `nextFocus`, e.g. the field that adds one.
+function useRemoval<T, List extends HTMLElement>(items: T[], keyOf: (item: T) => string, onChange: (items: T[]) => void, nextFocus: string) {
+  const list = useRef<List>(null)
+  // What gets the focus once an item is removed: the next item's ×, by its key, or else `nextFocus`.
   const focusNext = useRef<{ key: string } | 'next' | null>(null)
   // A layout effect: for a click React runs a passive one in the same commit too, but not when the change follows a
   // request (see LoadedSession in sessions.tsx).
@@ -53,6 +57,36 @@ export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, 
     focusNext.current = next ? { key: keyOf(next) } : 'next'
     onChange(items.filter((_, i) => i !== index))
   }
+  return { list, remove }
+}
+
+type PickedListProps<T> = Pick<OrderedListProps<T>, 'items' | 'keyOf' | 'label' | 'onChange' | 'nextFocus'> & {
+  // Why the items can't be removed, e.g. for a resident, or null when they can.
+  unavailable?: string | null
+}
+
+// Picks in no order, in the order of `items`, each of which can be removed with its ×.
+export function PickedList<T>({ items, keyOf, label, onChange, nextFocus, unavailable = null }: PickedListProps<T>) {
+  const { list, remove } = useRemoval<T, HTMLUListElement>(items, keyOf, onChange, nextFocus)
+  if (items.length === 0) return null
+  return (
+    <ul ref={list} className="admin-chosen admin-ordered">
+      {items.map((item, index) => (
+        <li key={keyOf(item)} data-item={keyOf(item)}>
+          <div className="admin-ordered-item admin-picked-item">
+            {label(item)}
+            <Button data-action="remove" aria-label={`retirer ${label(item)}`} unavailable={unavailable} onClick={() => remove(index)}>
+              ×
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function OrderedList<T>({ items, keyOf, label, name = label, text, lead, before, onChange, nextFocus, busy = false, autoScroll }: OrderedListProps<T>) {
+  const { list, remove } = useRemoval<T, HTMLOListElement>(items, keyOf, onChange, nextFocus)
 
   if (items.length === 0) return null
   const keys = items.map(keyOf)

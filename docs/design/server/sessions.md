@@ -8,12 +8,12 @@ YouTube, which the server only links to. Only the team sees sessions and sets, u
 it public, as an event (see [Announced](#announced)). They have nothing to do with the sessions team members log in with
 (see [Sessions, in The team](team.md#sessions)).
 
-Each session is a row of the `sessions` table (`server/src/db/schema.ts`), and each set a row of `sets`, with its
-performers in `set_performers`. The rules each of their fields follows are `SESSION_FIELDS` and `SET_FIELDS` in
-`server/src/sessions/fields.ts`. The server checks the fields it's sent against them, then the rules that involve
-several fields on the session or the set as it will be once it's added or changed, with the fields a change doesn't send
-as they are, then the [rules](#rules) that involve other sessions and sets. Its errors are in English, since only the
-team sees them.
+Each session is a row of the `sessions` table (`server/src/db/schema.ts`), with its assignees in `session_assignees`,
+and each set a row of `sets`, with its performers in `set_performers`. The rules each of their fields follows are
+`SESSION_FIELDS` and `SET_FIELDS` in `server/src/sessions/fields.ts`. The server checks the fields it's sent against
+them, then the rules that involve several fields on the session or the set as it will be once it's added or changed,
+with the fields a change doesn't send as they are, then the [rules](#rules) that involve other sessions and sets. Its
+errors are in English, since only the team sees them.
 
 ## Sessions
 
@@ -29,7 +29,7 @@ A session has:
 | `name` | string | The session's own name, which replaces the one its type gives it, as free text: see [Types and names](#types-and-names). Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 100 characters, or `""` when there's none |
 | `raEvent` | object or null | The session's event on Resident Advisor: see [Links](#links) |
 | `description` | string | The session's own description, which replaces the one its type gives it, as plain text: see [Descriptions](#descriptions). Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, or `""` when there's none |
-| `assignee` | object or null | The team member who's responsible for running the session: see [Assignees](#assignees) |
+| `assignees` | list | The team members who are responsible for running the session: see [Assignees](#assignees) |
 
 A session, as the endpoints below return it, also has:
 
@@ -43,7 +43,7 @@ A session, as the endpoints below return it, also has:
 | `sets` | list of sets | Its sets, in their order, cancelled ones included: see [Sets' order](#sets-order) |
 | `createdAt` | string | When the session was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the session (a team member's email), and when, its flyer included. Changes to its status, to whether it's announced or to its notes don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or its assignee being revoked |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the session (a team member's email), and when, its flyer included. Changes to its status, to whether it's announced or to its notes don't count, nor do changes to its sets (e.g. a set moved into it or out of it), renaming the takeover's collective, its application being deleted, or one of its assignees being revoked |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `announced` | boolean | Whether the session is announced: see [Announced](#announced) |
@@ -333,30 +333,31 @@ Responses give `application` as an object with the application's `id` and `recei
 
 ## Assignees
 
-A session can have an assignee: the team member who's responsible for running it. It has at most one, and doesn't need
-one, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be assigned
-(see [The team](team.md)), and staff and admins can assign anyone, or remove the assignee. Team members' ids, and which
-one is asking (`you`), are in the team's list (see [`GET /api/admin/team-members`](team.md#get-apiadminteam-members)).
+A session's assignees are the team members it's assigned to, who are responsible for running it: as many as it needs,
+or none, whatever its status. Any team member who has chosen their password, i.e. accepted their invite, can be one
+(see [The team](team.md)), and staff and admins can assign anyone, or unassign them. Team members' ids, and which one
+is asking (`you`), are in the team's list (see [`GET /api/admin/team-members`](team.md#get-apiadminteam-members)).
 
 Residents only change the sessions they're assigned to, and their sets (see [Roles, in The team](team.md#roles)), and
-can't change any session's assignee: a change that sends the assignee the session already has isn't a change of
-assignee, so a resident can send a session back whole. They can't add a session either, nor delete one.
+can't change any session's assignees: a change that sends the assignees the session already has, in any order, isn't a
+change of assignees, so a resident can send a session back whole. They can't add a session either, nor delete one.
 Otherwise, they change their sessions as staff and admins do, e.g. moving a set from one of their sessions to another,
-but not to or from someone else's. Their requests about another session, one without an assignee included, fail with
-403 (see [Team endpoints, in Conventions](README.md#conventions)), and so does one that changes the assignee
-(`"Only staff and admins can change a session's assignee"`). The assignee is checked along with the change, so that a
-request about a session that's assigned to someone else in the meantime is refused.
+but not to or from someone else's. Their requests about another session, one without assignees included, fail with 403
+(see [Team endpoints, in Conventions](README.md#conventions)), and so does one that changes the assignees
+(`"Only staff and admins can change a session's assignees"`). The assignees are checked along with the change, so that
+a resident's request about a session that's unassigned from them in the meantime is refused.
 
-Requests send `assignee` as the team member's id, or null, or a blank string, when there's none. One that isn't a string
-or null fails with 400 (`"The assignee must be a team member's id, or null"`), and so does a string that isn't the id of
-a team member (`"No such team member"`), or that of a team member who hasn't chosen their password yet
-(`"The assignee must be a team member who has accepted their invite"`). Responses give `assignee` as an object with the
-team member's `id` and `email`, or null.
+Requests send `assignees` as a list of team members' ids, in any order, or `[]` for none: an id that's there more
+than once, whatever its case, counts once. One that isn't a list of strings, null included, fails with 400
+(`"The assignees must be a list of team members' ids"`), and so does a list with a string that isn't the id of a team
+member (`"No such team member"`), or that of a team member who hasn't chosen their password yet
+(`"The assignees must be team members who have accepted their invite"`). Responses give `assignees` as a list of
+objects with each team member's `id` and `email`, by email, as the team's list has them, or `[]` when there are none.
 
-Changing the assignee is a change to the session (`updatedBy` and `updatedAt`). Revoking a team member leaves the
-sessions they're assigned to without an assignee, which isn't a change to them (`updatedBy` and `updatedAt` stay as they
-are), while `createdBy` and `updatedBy` keep the email of a team member who's revoked. A request sent at the same time
-as the team member it assigns is revoked either fails with 400, or leaves the session without an assignee.
+Changing the assignees is a change to the session (`updatedBy` and `updatedAt`). Revoking a team member takes them
+from every session's assignees, which isn't a change to those sessions (`updatedBy` and `updatedAt` stay as they are),
+while `createdBy` and `updatedBy` keep the email of a team member who's revoked. A request sent at the same time as a
+team member it assigns is revoked either fails with 400, or leaves the session without them.
 
 ## Descriptions
 
@@ -499,7 +500,7 @@ session's `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#c
 Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, like
 [`POST /api/admin/artists`](artists.md#post-apiadminartists), with two parts: `session`, the session's fields as
 JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
-`name`, `raEvent`, `description` and `assignee`, as above, none of them left out, along with `sets`, which can be left
+`name`, `raEvent`, `description` and `assignees`, as above, none of them left out, along with `sets`, which can be left
 out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
 the request fails.
 
@@ -518,7 +519,7 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, the assignee isn't a team member who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
+| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, an assignee isn't a team member who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
 | 409 | The session would overlap another one, which is in `session` (see [Rules](#rules)), or one of the sets would fail with 409, with what's in the way, or, when that's another set of the list, its place in `sets`, `otherSetIndex` |
 | 413 | The flyer is larger than 10 MB |
 | 503 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
@@ -535,7 +536,7 @@ announced, its notes, or its sets, which stay as they are, even when they add up
 it's checked against the other sessions, as the session would then be. Responds like `POST /api/admin/sessions`, with
 the session as it is then, and fails like it, but without the errors about its sets or its flyer, with 400 when there's
 no field, or when it would remove an announced session's start (see [Announced](#announced)), with 404 when there's
-no such session, and with 403 for a resident who isn't its assignee, or who changes its assignee (see
+no such session, and with 403 for a resident it isn't assigned to, or who changes its assignees (see
 [Assignees](#assignees)), which comes before its fields are checked together and against what's saved.
 
 Changing its `start` or its `durationMinutes` forgets the approvals of the conflicts it no longer has, those of the
@@ -655,7 +656,7 @@ it's in stays where it is, and no status changes, but it still counts as changed
 
 Fails with 400 if `session` isn't a string, or when there's no such session (`"No such session"`), 404 when there's no
 such set, which is checked before the session, or 409 when the set isn't cancelled and the session is, with that
-session in `session` (see [Rules](#rules)). A resident has to be the assignee of both sessions (see
+session in `session` (see [Rules](#rules)). A resident has to be assigned to both sessions (see
 [Assignees](#assignees)): it fails with 403 otherwise, for the set's session once the set is found, and for the other
 once it's found, after its 400.
 

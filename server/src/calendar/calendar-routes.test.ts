@@ -278,7 +278,7 @@ describe('GET /api/admin/calendar', () => {
   })
 
   it('gives the sessions to come without an assignee, by start, whatever the days asked for, and whatever the feeds', async () => {
-    const assigned = (row: StoredSession) => ({ ...row, assigneeId: 'admin-1', assignee: { id: 'admin-1', email: 'admin-1@example.com' } })
+    const assigned = (row: StoredSession) => ({ ...row, assignees: [{ id: 'admin-1', email: 'admin-1@example.com' }] })
     // Which sessions are to come is tested on its own (see to-come.test.ts).
     rows = [session('later', '2027-04-01T00:00:00Z', 60), assigned(session('assigned', '2026-12-01T00:00:00Z', 60))]
     const body = (await calendar(await buildApp(), 'from=2026-11-23&to=2026-11-23')).json()

@@ -151,7 +151,7 @@ describe('GET /sessions.ics', () => {
 
   it("shows the team member whose token it is as busy during the sessions they're assigned to", async () => {
     const app = await buildApp()
-    const assigned = (id: string, assigneeId: string) => storedSession({ id, assigneeId, assignee: { id: assigneeId, email: `${assigneeId}@example.com` } })
+    const assigned = (id: string, assigneeId: string) => storedSession({ id, assignees: [{ id: assigneeId, email: `${assigneeId}@example.com` }] })
     store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
     const body = (await app.inject({ method: 'GET', url: `/sessions.ics?token=${TOKEN}` })).body
     expect(body).toMatch(/UID:session-session-1@parking\.radio\r\n(.+\r\n)*?TRANSP:OPAQUE\r\n/)

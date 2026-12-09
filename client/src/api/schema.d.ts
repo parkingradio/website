@@ -4509,8 +4509,8 @@ export interface components {
             raEvent: string | null;
             /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
             description: string;
-            /** @description The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none */
-            assignee: string | null;
+            /** @description The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none */
+            assignees: string[];
             /** @description The sets to add with the session, in order, each with the fields a new set takes. If one of them can't be added, nothing is saved, and the error's `setIndex` is its place in the list, from 0. Left out, none */
             sets?: components["schemas"]["SetFields"][];
         };
@@ -4807,8 +4807,8 @@ export interface components {
             announced: boolean;
             announcedUpdatedBy: string | null;
             announcedUpdatedAt: string | null;
-            /** @description The team member who's responsible for running the session */
-            assignee: components["schemas"]["TeamMemberReference"] | null;
+            /** @description The team members who are responsible for running the session, by email, or none */
+            assignees: components["schemas"]["TeamMemberReference"][];
             /** @description What the team notes about the session, for each other, e.g. the equipment it needs, as plain text, or "" for none. Never public. They aren't sent when adding or changing a session: only PUT /api/admin/sessions/:id/notes changes them */
             notes: string;
             notesUpdatedBy: string | null;
@@ -7393,8 +7393,8 @@ export interface operations {
                     raEvent?: string | null;
                     /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
                     description?: string;
-                    /** @description The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it. Null, or blank, for none */
-                    assignee?: string | null;
+                    /** @description The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none */
+                    assignees?: string[];
                 };
             };
         };

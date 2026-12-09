@@ -7,8 +7,8 @@ import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
 import type { Queryable } from '../db/connection.js'
-import { applications, artists, collectives, sessions, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
-import { ASSIGNEE_FOR_STAFF, NOT_THE_ASSIGNEE } from '../team/roles.js'
+import { applications, artists, collectives, sessionAssignees, sessions, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
+import { ASSIGNEES_FOR_STAFF, NOT_THE_ASSIGNEE } from '../team/roles.js'
 import { isUuid } from '../db/uuid.js'
 import {
   NOT_AN_ACTIVE_TEAM_MEMBER,
@@ -33,15 +33,17 @@ export type StoredApplicationLink = { id: string; receivedAt: Date }
 export type SetRow = typeof sets.$inferSelect
 export type StoredSet = SetRow & { performers: Reference[]; application: StoredApplicationLink | null }
 
-// A session, as the database keeps it, with the collective whose takeover it is, its application, its assignee, and its
-// sets, in order.
+// A session, as the database keeps it, with the collective whose takeover it is, its application, its assignees, by
+// email, as the team's list has them, and its sets, in order.
 export type SessionRow = typeof sessions.$inferSelect
 export type StoredSession = SessionRow & {
   takeover: Reference | null
   application: StoredApplicationLink | null
-  assignee: TeamMemberReference | null
+  assignees: TeamMemberReference[]
   sets: StoredSet[]
 }
+// A session's row, with its assignees.
+type AssignedSessionRow = SessionRow & Pick<StoredSession, 'assignees'>
 // A session without its sets, which the calendar only counts (see `forCalendar`).
 export type SessionWithoutSets = Omit<StoredSession, 'sets'>
 
@@ -52,11 +54,12 @@ export function flyerColumns(flyer: Pick<NewPhoto, 'key' | 'type'> | null) {
 }
 
 // What's saved of a session, or a set, when it's added or changed: everything but who did it, and its status, a
-// session's flyer (see `flyerColumns`), and a set's position, which the store gives it.
+// session's flyer (see `flyerColumns`), and a set's position, which the store gives it. A session's assignees, by their
+// ids, without duplicates, in any order, are saved apart from its row.
 export type SessionChanges = Pick<
   SessionRow,
-  'startAt' | 'durationMinutes' | 'type' | 'name' | 'takeoverId' | 'applicationId' | 'raEventId' | 'description' | 'assigneeId'
->
+  'startAt' | 'durationMinutes' | 'type' | 'name' | 'takeoverId' | 'applicationId' | 'raEventId' | 'description'
+> & { assigneeIds: string[] }
 export type SetChanges = Pick<
   SetRow,
   | 'durationMinutes'
@@ -83,12 +86,12 @@ class Refused extends Error {
 }
 
 // Thrown when a session or a set can't be saved because the takeover's collective, one of its performers, its
-// application, or its assignee, doesn't exist. The message says which.
+// application, or one of its assignees, doesn't exist. The message says which.
 export class NoSuchReference extends Refused {}
 
 // Thrown when a change would make a session or a set break a rule that involves several of its fields, with the fields
 // it doesn't change as they are (see `brokenSessionRule` in sessions/fields.ts, and `checkAnnounced`), its application
-// (see `checkSessionApplication` and `checkSetApplication`), or its assignee (see `checkAssignee`). The message says
+// (see `checkSessionApplication` and `checkSetApplication`), or its assignees (see `checkAssignees`). The message says
 // which.
 export class BrokenFields extends Refused {}
 
@@ -122,21 +125,29 @@ export class Conflict extends Refused {
   }
 }
 
-// Thrown when a resident's request is about a session that isn't assigned to them, or changes a session's assignee (see
-// "Assignees" in docs/design/server/sessions.md). The message says which.
+// Thrown when a resident's request is about a session they aren't among the assignees of, or changes a session's
+// assignees (see "Assignees" in docs/design/server/sessions.md). The message says which.
 export class Forbidden extends Error {}
 
+// Whether the team member `userId` is among the assignees of `session`.
+export const isAssignee = (session: Pick<StoredSession, 'assignees'>, userId: string): boolean => session.assignees.some(({ id }) => id === userId)
+
 // Whether `session` can be changed by whoever `onlyAssignedTo` says, as `sessionsLimitedTo` in team/roles.ts gives it:
-// anyone when it's null, and otherwise only its assignee.
-export function mayChange(session: Pick<SessionRow, 'assigneeId'>, onlyAssignedTo: string | null): boolean {
-  return onlyAssignedTo === null || session.assigneeId === onlyAssignedTo
+// anyone when it's null, and otherwise only its assignees.
+export function mayChange(session: Pick<StoredSession, 'assignees'>, onlyAssignedTo: string | null): boolean {
+  return onlyAssignedTo === null || isAssignee(session, onlyAssignedTo)
 }
 
 // Throws a Forbidden unless `session` can be changed by whoever `onlyAssignedTo` says (see `mayChange`). The methods of
 // the store that change a session, or its sets, check it in their transaction, which holds the sessions' lock, so that
-// the session can't be assigned to someone else in the meantime (see `lockSessions`).
-function checkAssigned(session: Pick<SessionRow, 'assigneeId'>, onlyAssignedTo: string | null) {
+// the session's assignees can't change in the meantime (see `lockSessions`).
+function checkAssigned(session: Pick<StoredSession, 'assignees'>, onlyAssignedTo: string | null) {
   if (!mayChange(session, onlyAssignedTo)) throw new Forbidden(NOT_THE_ASSIGNEE)
+}
+
+// Whether `a` and `b` have the same ids, whatever their order, e.g. a session's assignees. Neither has duplicates.
+function sameIds(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id))
 }
 
 export const SESSION_CANCELLED = 'This session is cancelled'
@@ -148,7 +159,7 @@ export const HAS_RA_EVENT = 'This session already has an event on RA'
 type SetLinks = Pick<SetRow, 'soundcloudTrackId' | 'youtubeVideoId'>
 type Rule<Saved> = { message: string; other: (saved: Saved) => SQL }
 
-const SESSION_RULES: Record<string, Rule<SessionChanges>> = {
+const SESSION_RULES: Record<string, Rule<Pick<SessionRow, 'startAt' | 'durationMinutes'>>> = {
   sessions_no_overlap: {
     message: 'Another session overlaps this one',
     // Like the constraint, which only fails for a session with a start.
@@ -197,7 +208,7 @@ export type SessionsStore = {
   // null to remove it, but not its status, whether it's announced, or its sets. Returns the session as it was, so that
   // a flyer that was replaced or removed can be deleted, and as it is then. Throws a BrokenFields, a NoSuchReference or
   // a Conflict.
-  // A Forbidden too when `onlyAssignedTo` isn't null, and `changes` has another assignee than the session's.
+  // A Forbidden too when `onlyAssignedTo` isn't null, and `changes` has other assignees than the session's.
   update(
     id: string,
     changes: Partial<SessionChanges> & { flyer?: NewPhoto | null; updatedBy: string; updatedAt: Date },
@@ -217,8 +228,8 @@ export type SessionsStore = {
   // Returns the session as it was, so that its flyer can be deleted too, or null if it didn't exist. Its sets are deleted
   // with it, but not their performers.
   delete(id: string): Promise<SessionRow | null>
-  // The set as the database keeps it, without its performers, and who its session is assigned to.
-  getSet(id: string): Promise<(SetRow & Pick<SessionRow, 'assigneeId'>) | null>
+  // The set as the database keeps it, without its performers, and its session's assignees.
+  getSet(id: string): Promise<(SetRow & Pick<StoredSession, 'assignees'>) | null>
   // Adds a set to the session `sessionId`, as "planned", after its other sets, which plans the session again if it's
   // done, as whoever adds the set, when they do (see `followSets`). Throws a NoSuchReference, a BrokenFields or a
   // Conflict.
@@ -310,22 +321,30 @@ export async function sessionsWhere(db: Queryable, where: SQL | undefined, limit
   return addSets(db, await sessionRowsWhere(db, where, limit))
 }
 
+// A session's assignees, in a query about the session, by email, as the team's list has them (see `members` in
+// team/store.ts). Its columns are named in full, since Drizzle leaves them unqualified in a query of a single table,
+// e.g. of sessions alone, where the session's "id" would then be its assignee's.
+const assignees = sql<TeamMemberReference[]>`coalesce((
+  select json_agg(json_build_object('id', "users"."id", 'email', "users"."email") order by lower("users"."email"))
+  from ${sessionAssignees} join ${users} on "users"."id" = "session_assignees"."user_id"
+  where "session_assignees"."session_id" = "sessions"."id"
+), '[]'::json)`
+
 // Like `sessionsWhere`, but without their sets.
 async function sessionRowsWhere(db: Queryable, where: SQL | undefined, limit?: number): Promise<Omit<StoredSession, 'sets'>[]> {
   const query = db
-    .select({ session: sessions, takeoverName: collectives.name, receivedAt: applications.receivedAt, assigneeEmail: users.email })
+    .select({ session: sessions, takeoverName: collectives.name, receivedAt: applications.receivedAt, assignees })
     .from(sessions)
     .leftJoin(collectives, eq(collectives.id, sessions.takeoverId))
     .leftJoin(applications, eq(applications.id, sessions.applicationId))
-    .leftJoin(users, eq(users.id, sessions.assigneeId))
     .where(where)
     .orderBy(sql`${sessions.startAt} desc nulls first`, desc(sessions.createdAt))
   const rows = await (limit === undefined ? query : query.limit(limit))
-  return rows.map(({ session, takeoverName, receivedAt, assigneeEmail }) => ({
+  return rows.map(({ session, takeoverName, receivedAt, assignees }) => ({
     ...session,
     takeover: session.takeoverId === null ? null : { id: session.takeoverId, name: takeoverName! },
     application: storedApplicationLink(session.applicationId, receivedAt),
-    assignee: session.assigneeId === null ? null : { id: session.assigneeId, email: assigneeEmail! },
+    assignees,
   }))
 }
 
@@ -360,29 +379,31 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
 // Every transaction that writes sessions, sets or their performers takes this lock first, and so do deleting an artist,
 // which writes them too, by deleting the artist's rows in set_performers, and their applications (see below), deleting a
 // collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions,
-// revoking a team member, which takes them from the sessions they're assigned to, changing a team member's role, which
+// revoking a team member, which takes them from the assignees of sessions, changing a team member's role, which
 // mustn't happen along with revoking, or with another one, so that there's always an admin, and changing what the team
 // decided about an application, since a rejected one mustn't have sets or sessions that are planned or done (see
 // artists/store.ts, collectives/store.ts, applications/store.ts and team/store.ts). They're done one at a time, so
 // that:
 // - Two sessions that would overlap can't both be inserted into the index of the exclusion constraint sessions_no_overlap,
 //   then each wait for the other to end before it could tell whether they overlap, which Postgres would end as a
-//   deadlock, rather than with the constraint's error. Taking an application, or an assignee, from a session rewrites
-//   its row, which checks the constraint again too.
+//   deadlock, rather than with the constraint's error. Taking an application from a session rewrites its row, which
+//   checks the constraint again too.
 // - What a write reads can't change until it's done: the rule that spans sessions and sets (a cancelled session only has
 //   cancelled sets), whether the session, the set, the takeover's collective, the performers, the application and the
-//   assignee exist,
-//   and so whether the foreign keys hold, rather than failing unexpectedly once they're checked, without locking their
-//   rows, which would keep their profiles from being changed in the meantime, whether a collective that's deleted has
-//   takeovers, the statuses of a session's sets, which its own follows (see `followSets`), who an application belongs
-//   to and whether it's rejected, which its rules are about (see "Applications" in docs/design/server/sessions.md), and
-//   whether an application has sets or sessions that are planned or done, which rejecting it is about, and a session's
-//   sets' positions and how many there are, which adding, moving and deleting a set work from, so that the positions stay
+//   assignees exist, and so whether the foreign keys hold, rather than failing unexpectedly once they're checked,
+//   without locking their rows, which would keep their profiles from being changed in the meantime, whether a
+//   collective that's deleted has takeovers, the statuses of a session's sets, which its own follows (see `followSets`),
+//   who an application belongs to and whether it's rejected, which its rules are about (see "Applications" in
+//   docs/design/server/sessions.md), whether an application has sets or sessions that are planned or done, which
+//   rejecting it is about, a session's assignees, whom a resident's change is checked against, and a session's sets'
+//   positions and how many there are, which adding, moving and deleting a set work from, so that the positions stay
 //   0 to n - 1 (see "sets" in db/schema.ts).
 // - Deleting a session and deleting an artist can't take the artist's rows in set_performers in opposite orders, and
-//   deadlock. Nor can saving a set or a session, which takes a lock on its application's row, or its assignee's, to check
-//   its foreign key once its own row is written, and deleting that application, or revoking that team member, which
-//   writes the set's or the session's row once it has locked its own.
+//   deadlock. Nor can saving a set or a session, which takes a lock on its application's row to check its foreign key
+//   once its own row is written, and deleting that application, which writes the set's or the session's row once it has
+//   locked its own. Nor can saving a session's assignees, which takes a lock on the session's row and their rows in
+//   users to check the foreign keys of session_assignees, and deleting the session, or revoking one of them, which
+//   deletes their rows in session_assignees once it has locked the session's row or theirs.
 // Every transaction that takes it takes it before any other lock, so it can't be part of a deadlock itself. The
 // constraints still hold for anything that doesn't take it.
 export const SESSIONS_LOCK = 0x5e55 // "sess"
@@ -400,15 +421,23 @@ async function checkAll(tx: Queryable, table: typeof artists | typeof collective
   if (found.length < ids.length) throw new NoSuchReference(error)
 }
 
-// Checks that a session's assignee, if it has one, is a team member who has accepted their invite, which they stay
-// until the transaction `tx`, which holds the sessions' lock, ends, since revoking them takes it too (see
+// Checks that a session's assignees, by their ids, without duplicates, are team members who have accepted their invite,
+// which they stay until the transaction `tx`, which holds the sessions' lock, ends, since revoking them takes it too (see
 // `lockSessions`), and accepting an invite never makes a team member who had chosen their password lose it. Throws a
 // NoSuchReference or a BrokenFields.
-async function checkAssignee(tx: Queryable, assigneeId: string | null) {
-  if (assigneeId === null) return
-  const [found] = isUuid(assigneeId) ? await tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, assigneeId)) : []
-  if (!found) throw new NoSuchReference(NO_SUCH_TEAM_MEMBER)
-  if (found.passwordHash === null) throw new BrokenFields(NOT_AN_ACTIVE_TEAM_MEMBER)
+async function checkAssignees(tx: Queryable, assigneeIds: string[]) {
+  if (assigneeIds.length === 0) return
+  if (!assigneeIds.every(isUuid)) throw new NoSuchReference(NO_SUCH_TEAM_MEMBER)
+  const found = await tx.select({ passwordHash: users.passwordHash }).from(users).where(inArray(users.id, assigneeIds))
+  if (found.length < assigneeIds.length) throw new NoSuchReference(NO_SUCH_TEAM_MEMBER)
+  if (found.some(({ passwordHash }) => passwordHash === null)) throw new BrokenFields(NOT_AN_ACTIVE_TEAM_MEMBER)
+}
+
+// Makes `assigneeIds`, without duplicates, the assignees of the session `sessionId`, once they're checked (see
+// `checkAssignees`).
+async function saveAssignees(tx: Queryable, sessionId: string, assigneeIds: string[]) {
+  await tx.delete(sessionAssignees).where(eq(sessionAssignees.sessionId, sessionId))
+  if (assigneeIds.length > 0) await tx.insert(sessionAssignees).values(assigneeIds.map((userId) => ({ sessionId, userId })))
 }
 
 // Checks that the collective whose takeover a session is, if any, exists (see `checkAll`).
@@ -518,7 +547,12 @@ async function checkingRules<T, Saved>(
 
 // Runs `write`, which saves the session `id`, or a new one when it's null, as `session` says it then is, and throws a
 // Conflict with the other session when it breaks a rule (see `checkingRules`).
-function checkingSessionRules<T>(tx: Queryable, id: string | null, session: SessionChanges, write: (savepoint: Queryable) => Promise<T>) {
+function checkingSessionRules<T>(
+  tx: Queryable,
+  id: string | null,
+  session: Pick<SessionRow, 'startAt' | 'durationMinutes'>,
+  write: (savepoint: Queryable) => Promise<T>,
+) {
   return checkingRules(
     tx,
     SESSION_RULES,
@@ -615,16 +649,16 @@ async function followSets(tx: Queryable, sessionId: string, by: { statusUpdatedB
     )
 }
 
-// The session `id`, or null when there's no such session.
-async function sessionRow(tx: Queryable, id: string): Promise<SessionRow | null> {
-  const [session] = await tx.select().from(sessions).where(eq(sessions.id, id))
-  return session ?? null
+// The session `id`, with its assignees, or null when there's no such session.
+async function sessionRow(tx: Queryable, id: string): Promise<AssignedSessionRow | null> {
+  const [found] = await tx.select({ session: sessions, assignees }).from(sessions).where(eq(sessions.id, id))
+  return found ? { ...found.session, assignees: found.assignees } : null
 }
 
-// The set `id`, without its performers, and its session, or null when there's no such set.
-async function setAndSession(tx: Queryable, id: string): Promise<{ set: SetRow; session: SessionRow } | null> {
-  const [found] = await tx.select({ set: sets, session: sessions }).from(sets).innerJoin(sessions, eq(sessions.id, sets.sessionId)).where(eq(sets.id, id))
-  return found ?? null
+// The set `id`, without its performers, and its session, with its assignees, or null when there's no such set.
+async function setAndSession(tx: Queryable, id: string): Promise<{ set: SetRow; session: AssignedSessionRow } | null> {
+  const [found] = await tx.select({ set: sets, session: sessions, assignees }).from(sets).innerJoin(sessions, eq(sessions.id, sets.sessionId)).where(eq(sets.id, id))
+  return found ? { set: found.set, session: { ...found.session, assignees: found.assignees } } : null
 }
 
 export function sessionsStore(db: Queryable): SessionsStore {
@@ -663,7 +697,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       return isUuid(id) ? sessionWithId(db, id) : null
     },
 
-    create({ flyer, ...fields }, newSets) {
+    create({ flyer, assigneeIds, ...fields }, newSets) {
       const session = { ...fields, ...flyerColumns(flyer) }
       return db.transaction(async (tx) => {
         await lockSessions(tx)
@@ -672,8 +706,9 @@ export function sessionsStore(db: Queryable): SessionsStore {
         await checkTakeover(tx, session.takeoverId)
         // A new session is planned.
         await checkSessionApplication(tx, { ...session, status: 'planned' })
-        await checkAssignee(tx, session.assigneeId)
+        await checkAssignees(tx, assigneeIds)
         const [row] = await checkingSessionRules(tx, null, session, (savepoint) => savepoint.insert(sessions).values(session).returning({ id: sessions.id }))
+        await saveAssignees(tx, row.id, assigneeIds)
         // The sets added so far, by id, with their place among them.
         const added = new Map<string, number>()
         for (const [setIndex, set] of newSets.entries()) {
@@ -689,7 +724,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       })
     },
 
-    async update(id, { flyer, ...fields }, onlyAssignedTo) {
+    async update(id, { flyer, assigneeIds, ...fields }, onlyAssignedTo) {
       if (!isUuid(id)) return null
       const changes = { ...fields, ...(flyer === undefined ? {} : flyerColumns(flyer)) }
       return db.transaction(async (tx) => {
@@ -699,9 +734,9 @@ export function sessionsStore(db: Queryable): SessionsStore {
         const before = await sessionRow(tx, id)
         if (!before) return null
         checkAssigned(before, onlyAssignedTo)
-        // Sending the assignee it has isn't changing it.
-        if (onlyAssignedTo !== null && changes.assigneeId !== undefined && changes.assigneeId !== before.assigneeId) {
-          throw new Forbidden(ASSIGNEE_FOR_STAFF)
+        // Sending the assignees it has, in any order, isn't changing them.
+        if (onlyAssignedTo !== null && assigneeIds !== undefined && !sameIds(assigneeIds, before.assignees.map(({ id }) => id))) {
+          throw new Forbidden(ASSIGNEES_FOR_STAFF)
         }
         // The rules are about the session as it will be, with the fields that aren't changed as they are.
         const session = changed(before, changes)
@@ -718,9 +753,11 @@ export function sessionsStore(db: Queryable): SessionsStore {
         checkAnnounced(session)
         await checkTakeover(tx, session.takeoverId)
         await checkSessionApplication(tx, session)
-        // One it keeps is still a team member who has accepted their invite (see `checkAssignee`).
-        if (changes.assigneeId !== undefined) await checkAssignee(tx, changes.assigneeId)
+        // Those it keeps are still team members who have accepted their invite (see `checkAssignees`).
+        if (assigneeIds !== undefined) await checkAssignees(tx, assigneeIds)
+        // Even when only its assignees change, which sets who changed it, and when.
         await checkingSessionRules(tx, id, session, (savepoint) => savepoint.update(sessions).set(changes).where(eq(sessions.id, id)))
+        if (assigneeIds !== undefined) await saveAssignees(tx, id, assigneeIds)
         // The approvals of the conflicts it no longer has (see "Approving conflicts" in docs/design/server/calendar.md).
         if (changes.startAt !== undefined || changes.durationMinutes !== undefined) await forgetApprovalsNoLongerOverlapping(tx, id)
         return { before, after: (await sessionWithId(tx, id))! }
@@ -799,7 +836,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
     async getSet(id) {
       if (!isUuid(id)) return null
       const found = await setAndSession(db, id)
-      return found && { ...found.set, assigneeId: found.session.assigneeId }
+      return found && { ...found.set, assignees: found.session.assignees }
     },
 
     async addSet(sessionId, set, onlyAssignedTo) {

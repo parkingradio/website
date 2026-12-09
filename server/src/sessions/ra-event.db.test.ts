@@ -21,7 +21,7 @@ async function createSession(raEventId: string | null = null): Promise<string> {
       takeoverId: null,
       applicationId: null,
       raEventId,
-      assigneeId: null,
+      assigneeIds: [],
       description: '',
       flyer: null,
       createdBy: 'creator@example.com',

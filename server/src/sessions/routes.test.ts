@@ -39,13 +39,13 @@ function application(applicationId: string | null | undefined) {
   return { application: applicationId === null ? null : { id: applicationId, receivedAt: RECEIVED_AT } }
 }
 
-// The assignee of a session, as the database would find it: every id that starts with "admin" is a team member's, who
-// has accepted their invite, unless it's "admin-invited".
-function assignee(assigneeId: string | null | undefined) {
-  if (assigneeId === undefined) return {}
-  if (assigneeId !== null && !assigneeId.startsWith('admin')) throw new NoSuchReference('No such team member')
-  if (assigneeId === 'admin-invited') throw new BrokenFields('The assignee must be a team member who has accepted their invite')
-  return { assignee: assigneeId === null ? null : { id: assigneeId, email: `${assigneeId}@example.com` } }
+// The assignees of a session, as the database would find them: every id that starts with "admin" is a team member's, who
+// has accepted their invite, unless it's "admin-invited". By email, which their ids are in.
+function assignees(assigneeIds: string[] | undefined) {
+  if (assigneeIds === undefined) return {}
+  if (!assigneeIds.every((id) => id.startsWith('admin'))) throw new NoSuchReference('No such team member')
+  if (assigneeIds.includes('admin-invited')) throw new BrokenFields('The assignees must be team members who have accepted their invite')
+  return { assignees: assigneeIds.toSorted().map((id) => ({ id, email: `${id}@example.com` })) }
 }
 
 // Like the database, which leaves a column as it is when it's given undefined.
@@ -99,7 +99,7 @@ const store: SessionsStore = {
     ),
   ),
   get: async (id) => rows.find((session) => session.id === id) ?? null,
-  create: vi.fn<SessionsStore['create']>(async ({ flyer, ...session }, sets) => {
+  create: vi.fn<SessionsStore['create']>(async ({ flyer, assigneeIds, ...session }, sets) => {
     const row: StoredSession = {
       id: `session-${++nextId}`,
       createdAt: CREATED_AT,
@@ -111,19 +111,19 @@ const store: SessionsStore = {
       ...takeover(session.takeoverId),
       application: null,
       ...application(session.applicationId),
-      assignee: null,
-      ...assignee(session.assigneeId),
+      assignees: [],
+      ...assignees(assigneeIds),
       sets: [],
     }
     row.sets = sets.map((set, position) => newSet(row.id, set, position))
     rows.push(row)
     return row
   }),
-  update: vi.fn<SessionsStore['update']>(async (id, { flyer, ...changes }) => {
+  update: vi.fn<SessionsStore['update']>(async (id, { flyer, assigneeIds, ...changes }) => {
     const row = rows.find((session) => session.id === id)
     if (!row) return null
     const before = { ...row }
-    Object.assign(row, defined(changes), flyer === undefined ? {} : flyerColumns(flyer), changes.takeoverId !== undefined && takeover(changes.takeoverId), application(changes.applicationId), assignee(changes.assigneeId))
+    Object.assign(row, defined(changes), flyer === undefined ? {} : flyerColumns(flyer), changes.takeoverId !== undefined && takeover(changes.takeoverId), application(changes.applicationId), assignees(assigneeIds))
     return { before, after: row }
   }),
   setStatus: vi.fn<SessionsStore['setStatus']>(async (id, change) => changeSession(id, change)),
@@ -139,7 +139,7 @@ const store: SessionsStore = {
   getSet: async (id) => {
     const session = sessionOf(id)
     const set = session?.sets.find((set) => set.id === id)
-    return set ? { ...set, assigneeId: session!.assigneeId } : null
+    return set ? { ...set, assignees: session!.assignees } : null
   },
   addSet: vi.fn<SessionsStore['addSet']>(async (sessionId, set) => {
     const session = rows.find((row) => row.id === sessionId)
@@ -202,7 +202,7 @@ function session(changes: object = {}) {
     application: null,
     raEvent: '6683745',
     description: '',
-    assignee: null,
+    assignees: [],
     ...changes,
   }
 }
@@ -435,7 +435,7 @@ describe('sessions routes', () => {
           announced: false,
           announcedUpdatedBy: null,
           announcedUpdatedAt: null,
-          assignee: null,
+          assignees: [],
           notes: '',
           notesUpdatedBy: null,
           notesUpdatedAt: null,
@@ -703,34 +703,42 @@ describe('sessions routes', () => {
   })
 
   describe('assignees', () => {
-    it('saves the assignee, a team member, and returns it with their email, until a change takes it with null, or a blank string', async () => {
+    it('saves the assignees, team members, once each, and returns them with their email, until a change takes them', async () => {
       const app = await buildApp()
-      const added = await createSession(app, { assignee: ' Admin-1 ' })
-      expect(added.json().session.assignee).toEqual({ id: 'admin-1', email: 'admin-1@example.com' })
-      expect(store.create).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeId: 'admin-1' }), [])
-      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.assignee).toMatchObject({ id: 'admin-1' })
-      const changed = await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'admin-2' })
-      expect(changed.json().session).toMatchObject({ assignee: { id: 'admin-2', email: 'admin-2@example.com' }, updatedBy: 'admin@example.com' })
-      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: 'admin-2', updatedBy: 'admin@example.com' }), null)
-      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: ' ' })).json().session.assignee).toBeNull()
-      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeId: null }), null)
+      const added = await createSession(app, { assignees: ['Admin-2', 'admin-1', 'ADMIN-2'] })
+      expect(added.json().session.assignees).toEqual([
+        { id: 'admin-1', email: 'admin-1@example.com' },
+        { id: 'admin-2', email: 'admin-2@example.com' },
+      ])
+      expect(store.create).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeIds: ['admin-2', 'admin-1'] }), [])
+      // A change without them leaves them.
+      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.assignees).toHaveLength(2)
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.not.objectContaining({ assigneeIds: expect.anything() }), null)
+      const changed = await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: ['admin-3'] })
+      expect(changed.json().session).toMatchObject({ assignees: [{ id: 'admin-3', email: 'admin-3@example.com' }], updatedBy: 'admin@example.com' })
+      expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ assigneeIds: ['admin-3'], updatedBy: 'admin@example.com' }), null)
+      expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: [] })).json().session.assignees).toEqual([])
     })
 
-    it("needs it, or null, to add a session, and refuses anything else, or a team member who doesn't exist or hasn't accepted their invite", async () => {
+    it("needs them to add a session, and refuses anything but a list of ids, the field of a single one, or a team member who doesn't exist or hasn't accepted their invite", async () => {
       const app = await buildApp()
       await createSession(app)
+      const notAList = "The assignees must be a list of team members' ids"
       for (const [response, error] of [
-        [await sendSession(app, { ...session(), assignee: undefined }), "The assignee must be a team member's id, or null"],
-        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 42 }), "The assignee must be a team member's id, or null"],
-        [await createSession(app, { assignee: 'nobody' }), 'No such team member'],
-        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'nobody' }), 'No such team member'],
-        [await createSession(app, { assignee: 'admin-invited' }), 'The assignee must be a team member who has accepted their invite'],
+        [await sendSession(app, { ...session(), assignees: undefined }), notAList],
+        [await createSession(app, { assignees: null }), notAList],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: 42 }), notAList],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: ['admin-1', 42] }), notAList],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: 'admin-1' }), expect.stringMatching(/assignee/)],
+        [await createSession(app, { assignees: ['admin-1', 'nobody'] }), 'No such team member'],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: ['nobody'] }), 'No such team member'],
+        [await createSession(app, { assignees: ['admin-invited'] }), 'The assignees must be team members who have accepted their invite'],
       ] as const) {
         expect(response.statusCode).toBe(400)
         expect(response.json()).toEqual({ ok: false, error })
       }
       expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({ assignee: null, updatedBy: null })
+      expect(rows[0]).toMatchObject({ assignees: [], updatedBy: null })
     })
   })
 
@@ -1779,14 +1787,14 @@ describe('sessions routes', () => {
   // Which sessions residents change is checked by the store, along with the change (see residents.db.test.ts), and
   // before then by the routes that do something before the store saves the change.
   describe("a resident's requests", () => {
-    const NOT_THE_ASSIGNEE = { ok: false, error: "Only staff, admins and the session's assignee can do this" }
+    const NOT_THE_ASSIGNEE = { ok: false, error: "Only staff, admins and the session's assignees can do this" }
 
     // Session-1, with set-2, which is the resident's, and session-3, with set-4, which isn't.
     async function residentsAndOther(app: App) {
       await sessionWithSet(app)
       await createSession(app, { start: '2026-11-21T21:00-05:00' })
       await addSet(app, 'session-3')
-      changeSession('session-1', { assigneeId: RESIDENT.id, assignee: { id: RESIDENT.id, email: RESIDENT.email } })
+      changeSession('session-1', { assignees: [{ id: 'admin-0', email: 'admin-0@example.com' }, { id: RESIDENT.id, email: RESIDENT.email }] })
       vi.clearAllMocks()
     }
 
@@ -1866,11 +1874,11 @@ describe('sessions routes', () => {
     it("respond 403 with the store's refusal", async () => {
       const app = await buildApp()
       await residentsAndOther(app)
-      vi.mocked(store.update).mockRejectedValueOnce(new Forbidden("Only staff and admins can change a session's assignee"))
-      const response = await asResident(app, 'PATCH', '/api/admin/sessions/session-1', { assignee: null })
+      vi.mocked(store.update).mockRejectedValueOnce(new Forbidden("Only staff and admins can change a session's assignees"))
+      const response = await asResident(app, 'PATCH', '/api/admin/sessions/session-1', { assignees: [] })
       expect({ status: response.statusCode, body: response.json() }).toEqual({
         status: 403,
-        body: { ok: false, error: "Only staff and admins can change a session's assignee" },
+        body: { ok: false, error: "Only staff and admins can change a session's assignees" },
       })
       vi.mocked(store.moveSetToSession).mockRejectedValueOnce(new Forbidden(NOT_THE_ASSIGNEE.error))
       const moved = await asResident(app, 'PUT', '/api/admin/sets/set-2/session', { session: 'session-3' })

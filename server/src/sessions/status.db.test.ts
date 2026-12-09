@@ -56,7 +56,7 @@ const newSet = () => ({
 // Adds a session with as many sets as `statuses`, then gives each set its status, in order, and returns the session's id
 // and its sets', in order.
 async function sessionWithSets(statuses: string[]): Promise<{ session: string; sets: string[] }> {
-  const session = { start: null, durationMinutes: 240, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null }
+  const session = { start: null, durationMinutes: 240, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [] }
   const response = await app.inject({
     method: 'POST',
     url: '/api/admin/sessions',

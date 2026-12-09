@@ -249,7 +249,7 @@ describe('Équipe', () => {
 
     fireEvent.click((await row('other@example.com')).getByRole('button', { name: 'révoquer' }))
 
-    expect(confirm).toHaveBeenCalledWith("Révoquer l'accès de other@example.com ? Les sessions dont cette personne est responsable n'auront plus de responsable.")
+    expect(confirm).toHaveBeenCalledWith("Révoquer l'accès de other@example.com ? Cette personne ne sera plus responsable d'aucune session.")
     await waitFor(() => expect(requestsTo('DELETE', '/api/admin/team-members/other')).toHaveLength(1))
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })

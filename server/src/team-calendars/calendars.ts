@@ -6,6 +6,7 @@ import { serverName } from '../core/config.js'
 import { TRANSPARENT, calendar, date, dateTime, text } from '../core/icalendar.js'
 import { eventVevent } from '../events/calendar.js'
 import { event } from '../events/routes.js'
+import { isAssignee } from '../sessions/store.js'
 import type { StoredSession } from '../sessions/store.js'
 
 // The team's calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
@@ -36,10 +37,10 @@ const calendarName = (what: string, environment: string) => `${serverName(enviro
 
 // The calendar of the sessions `rows`, which all have a start, in any order, of the team member `userId`. Each one is
 // the VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and, when the team
-// member is assigned to it, marked as theirs, and showing them as busy, unless it's cancelled.
+// member is among its assignees, marked as theirs, and showing them as busy, unless it's cancelled.
 export function sessionsCalendar(rows: StoredSession[], userId: string, { siteOrigin, environment, now }: CalendarOptions): string {
   const vevent = (row: StoredSession) => {
-    const assigned = row.assigneeId === userId
+    const assigned = isAssignee(row, userId)
     return eventVevent(event(row), {
       uid: `session-${row.id}@parking.radio`,
       url: `${siteOrigin}/admin/sessions/${row.id}`,

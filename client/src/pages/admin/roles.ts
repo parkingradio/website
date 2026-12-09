@@ -34,9 +34,12 @@ export const cantChangeApplication = (role: Role): string | null => (role === 'r
 // "Assignees" in docs/design/server/sessions.md).
 export const NOT_THEIRS = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
 
-// Why `user` can't change `session`, when they're a resident whom it isn't assigned to, or null when they can.
-export const notTheirs = (user: { id: string; role: Role }, session: { assignee: { id: string } | null }): string | null =>
-  user.role === 'resident' && session.assignee?.id !== user.id ? NOT_THEIRS : null
+// Why `user` can't change `session`, when they're a resident who isn't among its assignees, or null when they can.
+export const notTheirs = (user: { id: string; role: Role }, session: { assignees: { id: string }[] }): string | null =>
+  user.role === 'resident' && !isAssigned(session, user.id) ? NOT_THEIRS : null
+
+// Whether the team member whose id is `id` is among the assignees of `session`.
+export const isAssigned = (session: { assignees: { id: string }[] }, id: string | undefined): boolean => session.assignees.some((assignee) => assignee.id === id)
 
 // The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
 // page, as AdminPage knows it, which gives way to « Page introuvable » for a team member whose role it isn't for,

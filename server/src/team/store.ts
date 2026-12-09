@@ -42,7 +42,7 @@ export type TeamStore = {
   // hasn't accepted their invite gets `role`, unless `active` is 'reinvite', which keeps the role of everyone on the team
   // (see createAdmin).
   invite(email: string, options: { active: 'refuse' | 'reinvite'; invitedBy: string | null; role: Role }): Promise<InviteOutcome>
-  // Deletes a team member, with their invites, and takes them from the sessions they're assigned to, and returns their
+  // Deletes a team member, with their invites, and takes them from the assignees of sessions, and returns their
   // email, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Null if there's
   // no such team member.
   delete(id: string, by: string): Promise<{ email: string } | 'forbidden' | null>
@@ -134,8 +134,9 @@ export function teamStore(db: Queryable): TeamStore {
     },
 
     async delete(id, by) {
-      // Under the sessions' lock, since it takes them from the sessions they're assigned to (see `lockSessions`), which
-      // role changes take too (see `stillAdmin`).
+      // Under the sessions' lock, since it takes them from the assignees of sessions, which deleting them does (see
+      // `sessionAssignees` in db/schema.ts), so that a session can't be given them as an assignee meanwhile (see
+      // `lockSessions`), and which role changes take too (see `stillAdmin`).
       return db.transaction(async (tx) => {
         await lockSessions(tx)
         if (!(await stillAdmin(tx, by))) return 'forbidden' as const

@@ -53,7 +53,7 @@ export const NO_SUCH_ARTIST = 'No such artist'
 export const NO_SUCH_COLLECTIVE = 'No such collective'
 export const NO_SUCH_APPLICATION = 'No such application'
 export const NO_SUCH_TEAM_MEMBER = 'No such team member'
-export const NOT_AN_ACTIVE_TEAM_MEMBER = 'The assignee must be a team member who has accepted their invite'
+export const NOT_AN_ACTIVE_TEAM_MEMBER = 'The assignees must be team members who have accepted their invite'
 export const NOT_THE_SETS_APPLICATION = "A set's application is one of its performers'"
 export const NOT_THE_SESSIONS_APPLICATION = "A session's application is that of the collective whose takeover it is"
 
@@ -120,6 +120,8 @@ function line(maxLength: number, message: string) {
     .max(maxLength, message)
     .meta({ description: `Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${maxLength} characters. Empty for none` })
 }
+
+const ASSIGNEES = "The assignees must be a list of team members' ids"
 
 const START = `The start must be a date and time ${QUEBEC_TIME_RULE}, e.g. "2026-11-14T21:00-05:00", from the year 2000 to 2999, or null`
 const startTime = instantWith(START)
@@ -206,11 +208,14 @@ export const SESSION_FIELDS = {
   }),
   raEvent: orNone(raEventId, RA_EVENT, RA_EVENT_DESCRIPTION),
   description,
-  assignee: orNone(
-    lowerCase,
-    "The assignee must be a team member's id, or null",
-    "The id of the team member who's responsible for running the session, who has accepted their invite, as the list of the team gives it",
-  ),
+  // In no order, so that the same team members in another order are the same assignees.
+  assignees: z
+    .array(z.string({ error: ASSIGNEES }).toLowerCase(), { error: ASSIGNEES })
+    .overwrite((ids) => ids.filter((id, i) => ids.indexOf(id) === i))
+    .meta({
+      description:
+        "The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none",
+    }),
 }
 
 const NOT_A_SESSION = objectError('A session must be an object with its fields')

@@ -276,10 +276,6 @@ export const sessions = pgTable(
     announced: boolean('announced').notNull().default(false),
     announcedUpdatedBy: text('announced_updated_by'),
     announcedUpdatedAt: timestamp('announced_updated_at', { withTimezone: true }),
-    // The team member who's responsible for running the session, who has accepted their invite, as the server checks,
-    // under the sessions' lock (see sessions/store.ts). Revoking them, which takes that lock too, leaves the session
-    // without one.
-    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
     // What the team notes about the session, for each other, "" for none, and the email of the team member who last
     // changed it, and when (null until then).
     notes: text('notes').notNull().default(''),
@@ -289,7 +285,6 @@ export const sessions = pgTable(
   (table) => [
     index('sessions_takeover_id_idx').on(table.takeoverId),
     index('sessions_application_id_idx').on(table.applicationId),
-    index('sessions_assignee_id_idx').on(table.assigneeId),
     check('sessions_duration', sql`${table.durationMinutes} >= 1`),
     check('sessions_status', oneOf(table.status, STATUSES)),
     check('sessions_type', oneOf(table.type, SESSION_TYPES)),
@@ -299,6 +294,23 @@ export const sessions = pgTable(
     check('sessions_flyer_key', contentKey(table.flyerKey, 'sessions')),
     check('sessions_announced', sql`not ${table.announced} or ${table.startAt} is not null`),
   ],
+)
+
+// The assignees of each session: the team members who are responsible for running it, who have accepted their invite, as
+// the server checks, under the sessions' lock (see sessions/store.ts), in no order. Deleting the session deletes its
+// rows, and so does revoking a team member, which takes that lock too, and which the index on the team member finds
+// them for.
+export const sessionAssignees = pgTable(
+  'session_assignees',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.sessionId, table.userId] }), index('session_assignees_user_id_idx').on(table.userId)],
 )
 
 // Sets: the performances of a session, each streamed as its own YouTube live and uploaded as its own SoundCloud track.

@@ -69,7 +69,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
     )
 
   const revoke = () => {
-    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Les sessions dont cette personne est responsable n'auront plus de responsable.`
+    const question = pending ? `Révoquer l'invitation de ${teamMember.email} ?` : `Révoquer l'accès de ${teamMember.email} ? Cette personne ne sera plus responsable d'aucune session.`
     if (!window.confirm(question)) return
     return act(
       () => api.DELETE('/api/admin/team-members/{id}', { params: { path: { id: teamMember.id } } }),

@@ -114,7 +114,7 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
     async (request, reply) => {
       const row = await options.store.get(request.params.id)
       if (!row) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
-      // The token isn't checked against the session's assignee again once it's given (see "The token" in
+      // The token isn't checked against the session's assignees again once it's given (see "The token" in
       // docs/design/server/ra-publication.md), so this is the only check, which needs no transaction.
       if (!mayChange(row, sessionsLimitedTo(request.user!))) return reply.status(403).send({ ok: false, error: NOT_THE_ASSIGNEE })
       const refused = whyNotPublishable(row)

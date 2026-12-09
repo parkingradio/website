@@ -1,4 +1,4 @@
-import { test, expect, adminMenu, logIn, own, resident } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, own, resident } from './fixtures.ts'
 
 // What a role sees of the admin pages, as the server gives it to the client: the role the team member logs in with. The
 // unit tests check what each role sees. They don't change the resident, whom every test and project shares.
@@ -30,15 +30,15 @@ test("a resident sees the sections that are for them, doesn't find the others, a
   await expect(page.getByRole('group', { name: 'Statut' }).getByRole('button', { name: 'retenue' })).not.toHaveAttribute('aria-disabled')
 })
 
-test("a resident changes the sessions assigned to them, but not the others, nor any session's assignee", async ({ page }, testInfo) => {
-  // A session of the test's own, which an admin assigns to the resident, then deletes.
+test("a resident changes the sessions assigned to them, along with others, but not the others, nor any session's assignees", async ({ page }, testInfo) => {
+  // A session of the test's own, which an admin assigns to the resident and themselves, then deletes.
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   const team = (await (await page.request.get('/api/admin/team-members')).json()).teamMembers as { id: string; email: string }[]
-  const assignee = team.find(({ email }) => email === resident.email)!.id
+  const assignees = [resident.email, admin.email].map((email) => team.find((member) => member.email === email)!.id)
   const name = `RÉSIDENT ${unique}`
-  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 60, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignee }
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 60, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignees }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
@@ -63,17 +63,24 @@ test("a resident changes the sessions assigned to them, but not the others, nor 
     const edit = page.getByRole('button', { name: 'modifier', exact: true })
     await expect(edit).toHaveAttribute('aria-disabled', 'true')
     await expect(edit).toHaveAccessibleDescription(why)
-    await expect(page.getByRole('button', { name: "m'attribuer" })).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
+    const cant = "Les résidents ne peuvent pas changer les responsables d'une session."
+    await expect(page.getByRole('button', { name: "m'attribuer" })).toHaveAccessibleDescription(cant)
 
-    // Theirs, whose form shows its assignee, which they can't change, and which they leave without changing anything.
+    // Theirs, along with the admin, whose form shows its assignees, which they can't change, and which they leave without
+    // changing anything.
     await page.goto(`/admin/sessions/${id}`)
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(page.getByRole('button', { name: 'supprimer la session' })).toHaveAccessibleDescription('Les résidents ne peuvent pas supprimer une session.')
     await page.getByRole('button', { name: 'modifier', exact: true }).click()
-    const responsible = page.getByRole('combobox', { name: 'Responsable' })
-    await expect(responsible).toHaveText(`${resident.email} (vous)`)
-    await expect(responsible).toHaveAttribute('aria-disabled', 'true')
-    await expect(responsible).toHaveAccessibleDescription("Les résidents ne peuvent pas changer le responsable d'une session.")
+    const responsible = page.getByRole('group', { name: 'Responsables' })
+    for (const name of [`retirer ${admin.email}`, `retirer ${resident.email} (vous)`]) {
+      const remove = responsible.getByRole('button', { name, exact: true })
+      await expect(remove).toHaveAttribute('aria-disabled', 'true')
+      await expect(remove).toHaveAccessibleDescription(cant)
+    }
+    const picker = responsible.getByRole('combobox', { name: 'Ajouter un responsable' })
+    await expect(picker).toHaveAttribute('aria-disabled', 'true')
+    await expect(picker).toHaveAccessibleDescription(cant)
     await page.getByRole('button', { name: 'annuler' }).click()
     await expect(page.getByRole('button', { name: 'modifier', exact: true })).toBeVisible()
 

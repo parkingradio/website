@@ -946,6 +946,11 @@ dl.admin-record {
   margin: -0.25rem 0 0;
 }
 
+/* What a group of fields has while it's empty, e.g. « Aucun responsable », as close to its legend as its fields. */
+.admin-form fieldset .admin-placeholder {
+  margin: 0;
+}
+
 /* A field folded behind "modifier", showing only its value. */
 .admin-form fieldset .admin-folded {
   margin: 0;
@@ -1154,11 +1159,21 @@ dl.admin-record {
   border: none;
 }
 
-/* Picks in order, e.g. a collective's artists, one per line, since they're moved up and down, each in a box starting with
-   its handle (see ordered-list.tsx). */
+/* Picks one per line, e.g. a collective's artists, which are moved up and down, each in a box starting with its handle,
+   or a session's assignees (see ordered-list.tsx). */
 .admin-ordered {
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* An email, e.g. one of a session's assignees, which never breaks across lines, e.g. at its hyphens. */
+.admin-email {
+  white-space: nowrap;
+}
+
+/* A pick in no order, which has no handle to start its box with. */
+.admin-picked-item {
+  padding-left: 10px;
 }
 
 /* What's shown above an item, as an entry of the list of its own (see ordered-list.tsx), right above the item's box:
@@ -1354,4 +1369,11 @@ tr[data-dragging] > td {
 
 .admin-image img {
   display: block;
+}
+
+/* A field that residents can't use, shown like a status that can't be changed, e.g. « Ajouter un responsable » (see
+   session-form.tsx), which takes a field's room, rather than a row's, so that it doesn't run into its label. After the
+   rules of the statuses, which it overrides. */
+.admin .admin-field button.admin-status-select[aria-disabled] {
+  margin-block: 0;
 }

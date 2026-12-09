@@ -16,7 +16,7 @@ const session = (id: string, start: number | null, end: number, fields: Partial<
   start: start === null ? null : at(start),
   end: start === null ? null : at(end),
   status: 'planned',
-  assigneeId: null,
+  assigneeIds: [],
   ...fields,
 })
 
@@ -30,15 +30,20 @@ describe('sessionsToCome', () => {
       session('cancelled', 4, 5, { status: 'cancelled' }),
       session('undated', null, 1),
       session('after-the-window', 100, 101),
-      session('assigned', 10, 11, { assigneeId: 'admin-1' }),
+      session('assigned', 10, 11, { assigneeIds: ['admin-1'] }),
     ]
     expect(sessionsToCome(sessions, { window: WINDOW, now: NOW }).map(({ id }) => id)).toEqual(['going-on', 'assigned', 'later'])
   })
 })
 
 describe('unassignedSessions', () => {
-  it('are the sessions to come without an assignee', () => {
-    const sessions = [session('later', 50, 51), session('assigned', 10, 11, { assigneeId: 'admin-1' }), session('done', 2, 3, { status: 'done' })]
+  it('are the sessions to come without any assignee', () => {
+    const sessions = [
+      session('later', 50, 51),
+      session('assigned', 10, 11, { assigneeIds: ['admin-1'] }),
+      session('assigned-twice', 20, 21, { assigneeIds: ['admin-1', 'admin-2'] }),
+      session('done', 2, 3, { status: 'done' }),
+    ]
     expect(unassignedSessions(sessions, { window: WINDOW, now: NOW }).map(({ id }) => id)).toEqual(['later'])
   })
 })

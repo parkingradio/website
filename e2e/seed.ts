@@ -36,8 +36,8 @@ export type SeedOptions = {
   // Where the server is, e.g. "http://localhost:3000".
   url: string
   // The team member to log in as, and the emails of two others, who have accepted their invite: the sessions of
-  // SEED_SESSIONS are assigned to the first one, to the staff or the resident of these, or to none, as they say. Their
-  // roles don't matter to the seed, which only assigns them.
+  // SEED_SESSIONS are assigned to the first one, to the staff or the resident of these, to several of them, or to none,
+  // as they say. Their roles don't matter to the seed, which only assigns them.
   credentials: Credentials
   team: { staff: string; resident: string }
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
@@ -358,7 +358,7 @@ async function performersApplication(server: Server, performers: { id: string }[
 }
 
 // Who sessions are assigned to: the seed's team member, or one of the two others.
-type Assignee = NonNullable<SeedSession['assignee']>
+type Assignee = NonNullable<SeedSession['assignees']>[number]
 
 // The ids of the seed's team members, by their emails, whatever their case.
 async function assigneeIds(server: Server, emails: Record<Assignee, string>): Promise<Record<Assignee, string>> {
@@ -375,7 +375,7 @@ async function assigneeIds(server: Server, emails: Record<Assignee, string>): Pr
 // `collectiveIds`, and its sets' performers, in `artistIds`, each by their email, or else, for those without one, by
 // their name (see `seedKey`), and the applications they come from, unless they can't be found (see
 // `applicationWithDays`). Each set is given its status once it's added, and the session once its sets are, since a
-// cancelled session can't be added to, then it's announced, if it is, and its assignee, among `assignees`. With
+// cancelled session can't be added to, then it's announced, if it is, and its assignees, among `assignees`. With
 // `soundcloud`, its sets have their tracks. Returns the ids of those that are in the rotation, in their order.
 async function addSession(
   server: Server,
@@ -405,7 +405,7 @@ async function addSession(
     name: session.name ?? '',
     raEvent: session.raEvent ?? null,
     description: session.description ?? '',
-    assignee: session.assignee ? assignees[session.assignee] : null,
+    assignees: (session.assignees ?? []).map((assignee) => assignees[assignee]),
   }
   const form = new FormData()
   form.set('session', JSON.stringify(fields))

@@ -100,7 +100,7 @@ export const SessionBody = z
     announced: z.boolean().meta({ description: `Whether it is announced, ${WHAT_ANNOUNCING_DOES}` }),
     announcedUpdatedBy: z.string().nullable(),
     announcedUpdatedAt: Timestamp.nullable(),
-    assignee: TeamMemberReference.nullable().meta({ description: "The team member who's responsible for running the session" }),
+    assignees: z.array(TeamMemberReference).meta({ description: 'The team members who are responsible for running the session, by email, or none' }),
     ...notesFields(
       "What the team notes about the session, for each other, e.g. the equipment it needs, as plain text, or \"\" for none. Never public. They aren't sent when adding or changing a session: only PUT /api/admin/sessions/:id/notes changes them",
     ),
@@ -143,8 +143,8 @@ const SetChangesBody = changesTo(SET_FIELDS)
 // undefined, which leaves them as they are (see `changed` in sessions/store.ts).
 function sessionChanges(fields: SessionFields): SessionChanges
 function sessionChanges(fields: Partial<SessionFields>): Partial<SessionChanges>
-function sessionChanges({ start, durationMinutes, type, takeover, application, name, raEvent, description, assignee }: Partial<SessionFields>): Partial<SessionChanges> {
-  return { startAt: start, durationMinutes, type, takeoverId: takeover, applicationId: application, name, raEventId: raEvent, description, assigneeId: assignee }
+function sessionChanges({ start, durationMinutes, type, takeover, application, name, raEvent, description, assignees }: Partial<SessionFields>): Partial<SessionChanges> {
+  return { startAt: start, durationMinutes, type, takeoverId: takeover, applicationId: application, name, raEventId: raEvent, description, assigneeIds: assignees }
 }
 
 // Reads the session's fields, as JSON from the "session" part, and the flyer from a request that adds a session, and
@@ -255,7 +255,7 @@ export function sessionBody(row: StoredSession): SessionBody {
     announced: row.announced,
     announcedUpdatedBy: row.announcedUpdatedBy,
     announcedUpdatedAt: row.announcedUpdatedAt?.toISOString() ?? null,
-    assignee: row.assignee,
+    assignees: row.assignees,
     ...notesOf(row),
   }
 }
@@ -373,7 +373,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   // The 403 to respond with when `session` isn't one that whoever `onlyAssignedTo` says can change (see `mayChange` in
   // store.ts), or null. The routes that do something before the store saves the change, e.g. resolving a track, check
   // it first, and the store checks it again, along with the change.
-  function notAssigned(session: { assigneeId: string | null }, onlyAssignedTo: string | null): Failure | null {
+  function notAssigned(session: Pick<StoredSession, 'assignees'>, onlyAssignedTo: string | null): Failure | null {
     return mayChange(session, onlyAssignedTo) ? null : { status: 403, error: NOT_THE_ASSIGNEE }
   }
 

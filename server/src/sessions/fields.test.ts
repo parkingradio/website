@@ -13,7 +13,7 @@ function sessionFields(changes: Record<string, unknown> = {}) {
     name: 'GUEST MIXES SPÉCIAL',
     raEvent: null,
     description: '',
-    assignee: null,
+    assignees: [],
     ...changes,
   }
 }
@@ -85,17 +85,16 @@ describe('NewSessionFields', () => {
       name: 'VKT TAKEOVER',
       raEvent: '6683745',
       description: '',
-      assignee: null,
+      assignees: [],
     })
   })
 
-  it('takes null, or a blank string, for no start, no takeover, no application, no RA event and no assignee', () => {
-    expect(parse({ start: null, takeover: ' ', application: ' ', raEvent: '', assignee: ' ' })).toMatchObject({
+  it('takes null, or a blank string, for no start, no takeover, no application and no RA event', () => {
+    expect(parse({ start: null, takeover: ' ', application: ' ', raEvent: '' })).toMatchObject({
       start: null,
       takeover: null,
       application: null,
       raEvent: null,
-      assignee: null,
     })
     expect(parse({ start: ' ' }).start).toBeNull()
   })
@@ -206,10 +205,11 @@ describe('NewSessionFields', () => {
     }
   })
 
-  it("takes an assignee, a team member's id in lower case, and refuses one that is not an id, or that is left out", () => {
-    expect(parse({ assignee: ' Admin-1 ' }).assignee).toBe('admin-1')
-    for (const assignee of [42, undefined, 'admin-1\0']) {
-      expect(sessionError(sessionFields({ assignee })), String(assignee)).toBe("The assignee must be a team member's id, or null")
+  it("takes assignees, team members' ids in lower case, once each, and refuses what isn't a list of them, or is left out", () => {
+    expect(parse({ assignees: ['Admin-2', 'admin-1', 'ADMIN-2'] }).assignees).toEqual(['admin-2', 'admin-1'])
+    expect(parse({ assignees: [] }).assignees).toEqual([])
+    for (const assignees of [42, undefined, null, 'admin-1', [42], ['admin-1', null]]) {
+      expect(sessionError(sessionFields({ assignees })), JSON.stringify(assignees)).toBe("The assignees must be a list of team members' ids")
     }
   })
 

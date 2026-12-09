@@ -119,7 +119,7 @@ function stubSession(sets: StudioSet[]): Session {
     description: '',
     effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
     hasFlyer: false,
-    assignee: null,
+    assignees: [],
     sets,
     announced: false,
     announcedUpdatedBy: null,

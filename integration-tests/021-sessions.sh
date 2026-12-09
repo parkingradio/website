@@ -55,7 +55,7 @@ performers() {
 # date and time, or null), of guest mixes, with a name of its own, without a takeover, an application, an RA event or a
 # description unless they're given (the last of two fields with the same name is the one that counts).
 session_json() {
-    printf '{"start":%s,"durationMinutes":%s,"type":"guest-mixes","takeover":null,"application":null,"name":"HAUTE RIVE TAKEOVER","raEvent":null,"description":"","assignee":null%s}' \
+    printf '{"start":%s,"durationMinutes":%s,"type":"guest-mixes","takeover":null,"application":null,"name":"HAUTE RIVE TAKEOVER","raEvent":null,"description":"","assignees":[]%s}' \
         "$1" "$2" "${3:+,$3}"
 }
 

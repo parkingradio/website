@@ -59,11 +59,13 @@ describe('sessionsCalendar', () => {
 
   it("shows the team member as busy during the sessions they're assigned to, unless they're cancelled, and free during the others", () => {
     const transp = (fields: Partial<StoredSession>) => onlyEvent(fields).value('transp')
-    const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
+    const assigned = { assignees: [{ id: ADMIN, email: 'admin-1@example.com' }] }
     expect(transp(assigned)).toBe('OPAQUE')
+    // Along with others.
+    expect(transp({ assignees: [{ id: 'admin-0', email: 'admin-0@example.com' }, ...assigned.assignees] })).toBe('OPAQUE')
     expect(transp({ ...assigned, status: 'done', announced: false })).toBe('OPAQUE')
     expect(transp({ ...assigned, status: 'cancelled' })).toBe('TRANSPARENT')
-    expect(transp({ assigneeId: 'admin-2', assignee: { id: 'admin-2', email: 'admin-2@example.com' } })).toBe('TRANSPARENT')
+    expect(transp({ assignees: [{ id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('TRANSPARENT')
     expect(transp({})).toBe('TRANSPARENT')
     // Its description doesn't say who's assigned.
     expect(onlyEvent(assigned).value('description')).not.toMatch(/admin-1/)
@@ -71,11 +73,12 @@ describe('sessionsCalendar', () => {
 
   it("marks the sessions the team member is assigned to with a ★, before everything else, even when they're cancelled", () => {
     const summary = (fields: Partial<StoredSession>) => onlyEvent(fields).value('summary')
-    const assigned = { assigneeId: ADMIN, assignee: { id: ADMIN, email: 'admin-1@example.com' } }
+    const assigned = { assignees: [{ id: ADMIN, email: 'admin-1@example.com' }] }
     expect(summary(assigned)).toBe('★ GUEST MIXES')
+    expect(summary({ assignees: [...assigned.assignees, { id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('★ GUEST MIXES')
     expect(summary({ ...assigned, announced: false })).toBe('★ [UNANNOUNCED] GUEST MIXES')
     expect(summary({ ...assigned, status: 'cancelled', name: 'LES NUITS BASSES TAKEOVER' })).toBe('★ [CANCELLED] LES NUITS BASSES TAKEOVER')
-    expect(summary({ assigneeId: 'admin-2', assignee: { id: 'admin-2', email: 'admin-2@example.com' } })).toBe('GUEST MIXES')
+    expect(summary({ assignees: [{ id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('GUEST MIXES')
     // Folded between characters, never inside the ★'s octets.
     const long = sessionsCalendar([session({ ...assigned, name: 'X'.repeat(64) })], ADMIN, OPTIONS)
     // SUMMARY:, then the ★, of 3 octets, and a space: 12 octets, then 63 X, which make 75.

@@ -80,7 +80,7 @@ moving along the radio's rotation, is done once.
   the request sends: `{"ok": false, "error": "Only staff and admins can do this"}`, or
   `"Only admins can do this"`. "assignee" is for staff and admins, and for residents only about the sessions they're
   assigned to, and their sets (see [Assignees, in Sessions](sessions.md#assignees)): about another session, a resident's
-  request fails with 403, `{"ok": false, "error": "Only staff, admins and the session's assignee can do this"}`. That's
+  request fails with 403, `{"ok": false, "error": "Only staff, admins and the session's assignees can do this"}`. That's
   checked once the session is found, before anything else is checked against what's saved, or done, e.g. resolving a
   track, or storing a flyer. Their requests other than `GET` that a browser says come from another origin, in
   `Sec-Fetch-Site` or else `Origin`, fail with 403 too. The tokens of apps (see [OAuth](oauth.md)) don't work there:
@@ -195,7 +195,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/me`](team.md#get-apiadminme) | team | The logged-in team member |
 | [`POST /api/admin/invite`](team.md#post-apiadmininvite) | admin | Inviting someone to the team by email |
 | [`GET /api/admin/team-members`](team.md#get-apiadminteam-members) | team | Every team member, their role, and whether they accepted their invite |
-| [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | admin | Revoking a team member, which leaves the sessions they're assigned to without an assignee |
+| [`DELETE /api/admin/team-members/:id`](team.md#delete-apiadminteam-membersid) | admin | Revoking a team member, which takes them from their sessions' assignees |
 | [`PUT /api/admin/team-members/:id/role`](team.md#put-apiadminteam-membersidrole) | admin | Changing a team member's role, which takes effect right away |
 | [`GET /.well-known/oauth-protected-resource/mcp`](oauth.md#get-well-knownoauth-protected-resourcemcp) | public | Where apps get tokens for the MCP server |
 | [`GET /.well-known/oauth-authorization-server`](oauth.md#get-well-knownoauth-authorization-server) | public | The OAuth endpoints, and what they support |

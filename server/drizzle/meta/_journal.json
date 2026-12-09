@@ -239,6 +239,13 @@
       "when": 1796530319714,
       "tag": "0033_session_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796761394462,
+      "tag": "0034_several_session_assignees",
+      "breakpoints": true
     }
   ]
 }

@@ -46,7 +46,7 @@ function set(durationMinutes: number | null) {
 
 // Adds a session of 2 hours with sets of `durations`, and returns its id and theirs, in order.
 async function sessionWithSets(durations: (number | null)[]): Promise<{ session: string; sets: string[] }> {
-  const session = { start: null, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignee: null }
+  const session = { start: null, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [] }
   const response = await app.inject({
     method: 'POST',
     url: '/api/admin/sessions',

@@ -37,6 +37,8 @@ import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
 import { useCantAssign, useLoggedInUser } from './logged-in'
+import { PickedList } from './ordered-list'
+import { isAssigned } from './roles'
 import { PhotoField } from './profile-fields'
 import type { GroupProps, ImageChange, UnpickedProps } from './profile-fields'
 
@@ -60,7 +62,7 @@ export type SessionFormProps = {
   collectives: Loaded<Collective[]>
   // The applications a takeover's is picked from.
   applications: Loaded<Application[]>
-  // The team members its assignee is picked from.
+  // The team members its assignees are picked from.
   team: Loaded<Schema<'TeamMember'>[]>
   // Every one of Parking Radio's events, read from RA, which the form doesn't wait for.
   raEvents: Loaded<Schema<'RaEvents'>>
@@ -135,13 +137,13 @@ export function SessionForm({
           onLeave={leave('day', 'start', 'endDay', 'end', 'duration')}
         />
 
-        <AssigneeField
-          assignee={form.assignee}
+        <AssigneesField
+          assignees={form.assignees}
           team={loadedValue(team)}
-          onChange={(assignee) => update({ assignee })}
-          error={shown('assignee')}
-          onLeave={leave('assignee')}
-          onUnpicked={unpicked('assignee')}
+          onChange={(assignees) => update({ assignees })}
+          error={shown('assignees')}
+          onLeave={leave('assignees')}
+          onUnpicked={unpicked('assignees')}
         />
 
         <TypeField type={form.type} onChange={(type) => update({ type })} error={shown('type')} onLeave={leave('type')} />
@@ -421,53 +423,72 @@ export function TakeoverField({
   )
 }
 
-const NO_ASSIGNEE: ComboboxOption = { key: '', label: 'Aucun responsable' }
-
-// The session's assignee, picked from those of the `team` who have accepted their invite, or none, or only the one it
-// has while they're not loaded yet, or when they couldn't be (null) (see "Assignees" in docs/design/server/sessions.md).
-// Once they're loaded, an assignee who isn't one of them anymore, e.g. revoked while the page was open, shows as none,
-// as the server has already taken them from the session, while the form keeps them, so that it isn't a change.
-// Residents, who can't change it, only see it, greyed out, as a button that looks like the field, like a status that
-// can't be changed (see StatusSelect in list-controls.tsx).
-export function AssigneeField({
-  assignee,
+// The session's assignees, one per line, each with its ×, then the field that adds one, picked from those of the `team`
+// who have accepted their invite and aren't among them, which can't be used while they're not loaded yet, or when they
+// couldn't be (null) (see "Assignees" in docs/design/server/sessions.md). Once they're loaded, an assignee who isn't one
+// of them anymore, e.g. revoked while the page was open, isn't shown, as the server has already taken them from the
+// session: the form keeps them until the assignees are changed, so that it isn't a change, and then drops them, since
+// the server would refuse them. One that's picked goes in its place in the team's list, which has the server's order.
+// Once one is removed, the focus goes to the next one's ×, or else to the field that adds one, or to the group while
+// that field can't be used. Residents, who can't change them, see the ×s greyed out, and the field as a button that
+// looks like it, like a status that can't be changed (see StatusSelect in list-controls.tsx).
+export function AssigneesField({
+  assignees,
   team,
   onChange,
   error,
   onLeave,
   onUnpicked,
-}: GroupProps<TeamMemberReference | null> & UnpickedProps & { assignee: TeamMemberReference | null; team: Schema<'TeamMember'>[] | null }) {
-  const inputId = useId()
+}: GroupProps<TeamMemberReference[]> & UnpickedProps & { assignees: TeamMemberReference[]; team: Schema<'TeamMember'>[] | null }) {
+  const pickerId = useId()
+  const groupId = useId()
   const you = useLoggedInUser()?.id
   const cant = useCantAssign()
-  if (cant) {
-    return (
-      <div className="admin-field">
-        <label htmlFor={inputId}>Responsable</label>
-        <Button id={inputId} className="admin-status-select" role="combobox" aria-expanded={false} unavailable={cant}>
-          {assignee ? teamMemberName(assignee, you) : NO_ASSIGNEE.label}
-        </Button>
-      </div>
-    )
+  const active = team?.filter(({ status }) => status === 'active') ?? null
+  const shown = active ? assignees.filter(({ id }) => active.some((teamMember) => teamMember.id === id)) : assignees
+  const options = (active ?? [])
+    .filter((teamMember) => !isAssigned({ assignees }, teamMember.id))
+    .map((teamMember) => ({ key: teamMember.id, label: teamMemberName(teamMember, you) }))
+  const pick = (key: string) => {
+    if (!active) return
+    const picked = active.filter(({ id }) => id === key || isAssigned({ assignees: shown }, id))
+    onChange(picked.map(({ id, email }) => ({ id, email })))
   }
-  const listed = team ? team.filter(({ status }) => status === 'active').map(({ id, email }) => ({ id, email })) : assignee ? [assignee] : []
-  const options = [NO_ASSIGNEE, ...listed.map((teamMember) => ({ key: teamMember.id, label: teamMemberName(teamMember, you) }))]
+  const placeholder = "choisir un membre de l'équipe…"
   return (
-    <div className="admin-field">
-      <label htmlFor={inputId}>Responsable</label>
-      <Combobox
-        id={inputId}
-        options={options}
-        selected={listed.find((teamMember) => teamMember.id === assignee?.id)?.id ?? ''}
-        onSelect={(key) => onChange(listed.find((teamMember) => teamMember.id === key) ?? null)}
-        onBlur={onLeave}
-        unpickedError="Choisissez un responsable dans la liste."
-        onUnpicked={onUnpicked}
-        invalid={!!error}
-        disabled={!team}
+    <fieldset id={groupId} className="admin-fields" tabIndex={-1} onBlur={leaving(onLeave)}>
+      <legend>Responsables</legend>
+      {shown.length === 0 && <p className="admin-placeholder">Aucun responsable</p>}
+      <PickedList
+        items={shown}
+        keyOf={(assignee) => assignee.id}
+        label={(assignee) => teamMemberName(assignee, you)}
+        onChange={onChange}
+        nextFocus={team ? pickerId : groupId}
+        unavailable={cant}
       />
+      <div className="admin-field">
+        <label htmlFor={pickerId}>Ajouter un responsable</label>
+        {cant ? (
+          <Button id={pickerId} className="admin-status-select" role="combobox" aria-expanded={false} unavailable={cant}>
+            {placeholder}
+          </Button>
+        ) : (
+          <Combobox
+            id={pickerId}
+            options={options}
+            selected={null}
+            onSelect={pick}
+            placeholder={placeholder}
+            unpickedError="Choisissez un responsable dans la liste."
+            onUnpicked={onUnpicked}
+            invalid={!!error}
+            disabled={!team}
+          />
+        )}
+      </div>
       <FieldError message={error} />
-    </div>
+    </fieldset>
   )
 }
 

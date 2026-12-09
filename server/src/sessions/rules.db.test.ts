@@ -258,7 +258,7 @@ function sessionBody(context: Context, { start, durationMinutes, kind: { type, t
     name,
     raEvent: null,
     description: '',
-    assignee: null,
+    assignees: [],
   }
 }
 

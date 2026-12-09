@@ -22,6 +22,7 @@ import {
   shownSet,
   typeName,
   setsMinutes,
+  assigneeIds,
 } from './session-fields'
 import type { Session, SessionFormValues, SetFormValues, StudioSet } from './session-fields'
 import { TIME_SLOTS } from './time-slots'
@@ -74,7 +75,7 @@ function session(start: string | null, durationMinutes: number, sets: StudioSet[
     description: '',
     effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
     hasFlyer: false,
-    assignee: null,
+    assignees: [],
     sets,
     ...TRACKED,
     announced: false,
@@ -297,7 +298,7 @@ describe('checkSession', () => {
         name: 'HAUTE RIVE TAKEOVER',
         raEvent: '6683745',
         description: '',
-        assignee: null,
+        assignees: [],
       },
     })
     // The collective picked stays in the form for a takeover, but another type doesn't send it.
@@ -311,7 +312,7 @@ describe('checkSession', () => {
       name: 'HAUTE RIVE TAKEOVER',
       raEvent: null,
       description: '',
-      assignee: null,
+      assignees: [],
     })
   })
 
@@ -384,6 +385,17 @@ describe('checkSession', () => {
 
   it("shows a session whose date isn't known by its duration", () => {
     expect(sessionFormValues(session(null, 90))).toMatchObject({ undated: true, day: '', duration: { hours: '1', minutes: '30' } })
+  })
+})
+
+describe("a session's assignees", () => {
+  const louis = { id: 'admin-2', email: 'Louis@example.com' }
+  const camille = { id: 'admin-3', email: 'camille@example.com' }
+  const revoked = { id: 'admin-9', email: 'revoque@example.com' }
+
+  it('are sent by id, so that their order is no change', () => {
+    expect(assigneeIds([louis, camille])).toEqual(assigneeIds([camille, louis]))
+    expect(assigneeIds([camille, revoked, louis])).toEqual(['admin-2', 'admin-3', 'admin-9'])
   })
 })
 

@@ -5,8 +5,8 @@ import { cantChangeApplication, notForResidents, notTheirs, seesPage } from './r
 import type { PageName } from './admin-pages'
 import type { Role } from './roles'
 
-// The logged-in team member, whom the admin pages tell apart from other team members, e.g. as the assignee of their own
-// sessions, and whose role says what they see and use (see docs/design/client/admin/layout.md).
+// The logged-in team member, whom the admin pages tell apart from other team members, e.g. among the assignees of their
+// own sessions, and whose role says what they see and use (see docs/design/client/admin/layout.md).
 
 export type LoggedInUser = { id: string; email: string; role: Role }
 
@@ -24,10 +24,10 @@ export const useRole = (): Role => useContext(LoggedIn)?.role ?? 'admin'
 // Why the logged-in team member can't `act`, when they're a resident (see `notForResidents`), or null when they can.
 export const useNotForResidents = (act: string) => notForResidents(useRole(), act)
 
-// Why the logged-in team member can't change a session, when they're a resident whom it isn't assigned to (see
+// Why the logged-in team member can't change a session, when they're a resident who isn't among its assignees (see
 // `notTheirs`), or null when they can. A page outside the layout, e.g. in tests, changes every session, as admins do.
 // It stays the same function while the team member is the same, e.g. for `useMemo`.
-export function useNotTheirs(): (session: { assignee: { id: string } | null }) => string | null {
+export function useNotTheirs(): (session: { assignees: { id: string }[] }) => string | null {
   const user = useLoggedInUser()
   return useCallback((session) => (user ? notTheirs(user, session) : null), [user])
 }
@@ -35,8 +35,8 @@ export function useNotTheirs(): (session: { assignee: { id: string } | null }) =
 // Why the logged-in team member can't add a session, when they're a resident, or null when they can.
 export const useCantAddSession = () => useNotForResidents('créer de session')
 
-// Why the logged-in team member can't change a session's assignee, when they're a resident, or null when they can.
-export const useCantAssign = () => useNotForResidents("changer le responsable d'une session")
+// Why the logged-in team member can't change a session's assignees, when they're a resident, or null when they can.
+export const useCantAssign = () => useNotForResidents("changer les responsables d'une session")
 
 // Why the logged-in team member can't change an application, but for its decision and its notes, when they're a resident,
 // or null when they can.

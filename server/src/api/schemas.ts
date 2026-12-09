@@ -60,7 +60,7 @@ export const ById = z.object({ id: z.string() })
 export const Reference = z.object({ id: z.string(), name: z.string() }).meta({ id: 'Reference' })
 export type Reference = z.infer<typeof Reference>
 
-// A team member, as responses name them: e.g. a session's assignee.
+// A team member, as responses name them: e.g. one of a session's assignees.
 export const TeamMemberReference = z.object({ id: z.string(), email: z.string() }).meta({ id: 'TeamMemberReference' })
 export type TeamMemberReference = z.infer<typeof TeamMemberReference>
 
