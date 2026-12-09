@@ -25,12 +25,13 @@ A time or a duration never breaks across lines, and the "–" or "→" of a rang
 
 ## Navigation bar
 
-All pages share a common navigation bar at the top, from which all pages can be reached. It stays at the top of the
-screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short screens, like a phone
-held sideways, where it scrolls away to leave the page room. The navigation bar and the player's bar stay over the page:
-nothing a page shows, like the suggestions under a field, is drawn over them, except what covers the whole screen on
-purpose, like the Synth Meetups lightbox. While the radio's picture floats, it's drawn over whatever the pages show, but
-clear of both bars, and under what covers the whole screen on purpose (see
+All pages share a common navigation bar at the top, from which all pages can be reached, except
+[Confidentialité](confidentialite.md), which every page links to from its footer (see [Footer](#footer)). It stays at
+the top of the screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short
+screens, like a phone held sideways, where it scrolls away to leave the page room. The navigation bar and the player's
+bar stay over the page: nothing a page shows, like the suggestions under a field, is drawn over them, except what covers
+the whole screen on purpose, like the Synth Meetups lightbox. While the radio's picture floats, it's drawn over whatever
+the pages show, but clear of both bars, and under what covers the whole screen on purpose (see
 [The floating picture](home.md#the-floating-picture)). On narrow screens like phones, the navigation links move into a
 drawer that slides in from the left, opened by a menu button to the left of the logo.
 
@@ -40,6 +41,13 @@ The "merch" entry isn't a page within the app: it's a direct external link to Pa
 (`https://parkingdotradio.bigcartel.com`), which handles the merch catalog, checkout, and payment entirely on its own.
 
 The admin pages aren't linked from the navigation bar (see [Admin](admin/layout.md)).
+
+## Footer
+
+Every page ends with a footer, under its content and above the [player](player.md)'s bar: a single discreet link, on its
+right, to the privacy policy, « confidentialité » (see [Confidentialité](confidentialite.md)), shown as the current page
+there. It scrolls with the page, rather than staying on screen like the bars, and pages that fill the screen, like
+[Archives](archives.md), leave it room under them. The admin pages have it too.
 
 ## Configuration
 

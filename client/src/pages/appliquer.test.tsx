@@ -219,6 +219,11 @@ describe('Appliquer', () => {
     expect(applications()).toEqual([])
   })
 
+  it('links to the privacy policy, which says what is done with the application', () => {
+    renderForm()
+    expect(screen.getByRole('link', { name: 'politique de confidentialité' })).toHaveAttribute('href', '/confidentialite')
+  })
+
   it('shows what is missing when sending an empty form, without sending it', async () => {
     renderForm()
     fireEvent.click(screen.getByRole('button', { name: 'envoyer ma candidature' }))

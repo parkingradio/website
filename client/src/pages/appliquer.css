@@ -920,6 +920,10 @@
   color: var(--muted);
 }
 
+.appliquer .send-note a {
+  color: inherit;
+}
+
 .appliquer .credits {
   margin: 3rem 0 0;
   font-size: 11px;

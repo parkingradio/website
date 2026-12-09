@@ -1,5 +1,6 @@
 import { test, expect, follow, menuButton, navLink } from './fixtures.ts'
 import type { Locator, Page } from '@playwright/test'
+import { centerOf } from './drag.ts'
 
 // The site's navigation: the bar at the top of every page, which phones get as a drawer, and unknown URLs.
 
@@ -137,4 +138,29 @@ test('unknown URLs show that there is no such page', async ({ page }) => {
   // Under /admin, only once logged in, like the pages a team member's role isn't for.
   await page.goto('/admin/nope')
   await expect(page.getByRole('button', { name: 'se connecter' })).toBeVisible()
+})
+
+// The footer, under every page: a long page, whose content doesn't load after it shows, and a page that fills the screen
+// with what it embeds.
+test('every page links to the privacy policy at its bottom, above the player’s bar', async ({ page }) => {
+  for (const { path, content } of [
+    { path: '/appliquer', content: page.getByRole('heading', { name: 'Appliquer' }) },
+    { path: '/archives', content: page.getByTitle('Parking Radio Archives') },
+  ]) {
+    await page.goto(path)
+    await expect(content).toBeVisible()
+    // Gone if the page reloads.
+    await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+
+    // Focused from the keyboard, it's scrolled into view clear of the player's bar, so that clicking where it is clicks it.
+    const link = page.getByRole('contentinfo').getByRole('link', { name: 'confidentialité' })
+    await link.focus()
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent, await centerOf(link))).toBe('confidentialité')
+    await link.click()
+
+    await expect(page).toHaveURL('/confidentialite')
+    await expect(page.getByRole('heading', { level: 1, name: 'Politique de confidentialité' })).toBeVisible()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
+  }
 })

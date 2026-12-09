@@ -94,6 +94,11 @@ application is refused, since Cloudflare only checks each token once (see
 [Configuration](architecture.md#configuration)), so the widget only shows once the page has the configuration, and the
 form can't be sent when it can't be fetched: it then says so, and to reload the page.
 
+Under the button, a note says that the fields marked "*" are mandatory, that the application goes to Parking Radio's
+team, and that the privacy policy says what's done with it, with a link to it (see
+[Confidentialité](confidentialite.md)), so that artists know before they send it. The link opens in a new tab, so that
+what's filled in the form isn't lost.
+
 When an artist sends the form, it goes to `POST /api/applications`, which creates the artist, or the collective and its
 artists, and the application, and sends the emails about it (see [Applying](../server/applications.md#applying) and
 [Emails](../server/applications.md#emails)). Once it's sent, the form thanks the artist, says where the confirmation
