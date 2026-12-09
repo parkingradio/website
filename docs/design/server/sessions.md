@@ -431,12 +431,11 @@ set's track or its video leaves it as it is.
 
 ## Covers
 
-A set's cover is a picture of it, which apps can show with it: its video's thumbnail on YouTube, which the team chooses
-in YouTube Studio, not through the API. The server only links to it, as it does the video, so a set without a video has
-none. A set's `cover` is the thumbnail's 1280 × 720 size, `https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, with its
-video's id, or null when it has no video. Like the video, it isn't checked against YouTube, which responds 404, with a
-120 × 90 grey placeholder, when it has no thumbnail of that size. Apps use `cover` rather than making it from the video,
-since where covers come from can change.
+A set's cover is a picture of it that apps can show with it: its video's thumbnail on YouTube, which the team chooses in
+YouTube Studio, not through the API. `cover` is the thumbnail's 1280 × 720 size,
+`https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, with the video's id, or null when the set has no video. Like the video,
+it isn't checked against YouTube, which responds 404, with a 120 × 90 grey placeholder, when the video has no thumbnail
+of that size. Apps use `cover` rather than making it from the video, since where covers come from can change.
 
 ## Events on RA
 

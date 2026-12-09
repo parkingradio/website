@@ -57,5 +57,5 @@ or the Synth Meetups lightbox, covers it while it's open.
   [Player](player.md#asking-whats-on-air)), and asks nothing of its own.
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
-`www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the covers from
-`i.ytimg.com`.
+`www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the sets' covers
+from where their `cover` says, and the lives' from `i.ytimg.com`.
