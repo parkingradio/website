@@ -424,10 +424,14 @@
 }
 
 /* The focus of the page's own controls: the days' numbers, their "+", the groups' headings and the rows of "À régler",
-   the rows of the list, and the legend's links and words. */
+   the rows of the list, the legend's links and words, and "À régler"'s first row. */
 .admin :is(.calendar-number, .calendar-add, .calendar-group-toggle, .calendar-line, .calendar-subscribe,
-    .calendar-legend-tip):focus-visible {
+    .calendar-legend-tip, .calendar-issues-header):focus-visible {
   outline: 2px solid #1d4fa3;
+}
+
+.admin .calendar-issues-header:focus-visible {
+  outline-offset: -2px;
 }
 
 .calendar-things {
