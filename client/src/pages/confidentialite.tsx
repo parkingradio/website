@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import './confidentialite.css'
 
 // When the policy's text last changed (see docs/design/client/confidentialite.md).
-const UPDATED = '10 décembre 2026'
+const UPDATED = '9 décembre 2026'
 
 const CONTACT = 'contact@parking.radio'
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy'
