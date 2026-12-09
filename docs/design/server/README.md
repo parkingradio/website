@@ -68,8 +68,7 @@ moving along the radio's rotation, is done once.
   request sent, though they can name things, e.g. a field. Bodies, tokens, and tools' arguments other than the ids in
   their paths are never logged. In production, nginx logs each request too: the visitor's address
   (`CF-Connecting-IP`), the time, its method and path without the query string, its status and size, and the browser
-  (`User-Agent`), to protect the site against abuse, and to look into it. Both logs stay on the
-  instance until a deploy replaces it (see [How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)).
+  (`User-Agent`), to protect the site against abuse, and to look into it.
 - **Team endpoints.** The endpoints for the team, which are exactly those under `/api/admin/`, require the session of a
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so

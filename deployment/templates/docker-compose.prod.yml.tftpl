@@ -1,3 +1,12 @@
+# The server and nginx log to their standard output, which Docker keeps on the instance's disk, without a limit by
+# default: keep at most the last 500 MB of each, so that a flood of requests can't fill the disk. It's set here rather
+# than in Docker's daemon.json so that it sits with the stack it applies to, and `docker compose config` shows it.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 100m
+    max-file: "5"
+
 services:
   app:
     image: ${image}
@@ -12,6 +21,7 @@ services:
     # each would otherwise leave the host a core of a few hundred MB to write.
     ulimits:
       core: 0
+    logging: *logging
 
   nginx:
     image: nginx:1.27-alpine
@@ -25,3 +35,4 @@ services:
       - ./certs/origin.key:/etc/nginx/certs/origin.key:ro
     depends_on:
       - app
+    logging: *logging
