@@ -30,11 +30,12 @@ export function IdentityFields({ idPrefix, profile, onChange, errors, nameAutoCo
     <>
       <div className="field wide">
         <label htmlFor={fieldId(idPrefix, 'nom')}>
-          Nom d'artiste <span className="required">*</span>
+          Nom d'artiste <Mandatory />
         </label>
         <input
           id={fieldId(idPrefix, 'nom')}
           type="text"
+          aria-required="true"
           maxLength={NAME_MAX_LENGTH}
           autoComplete={nameAutoComplete}
           aria-invalid={errors.name ? true : undefined}
@@ -90,7 +91,7 @@ export function PresentationFields({ idPrefix, profile, onChange, errors, showEr
       />
       <fieldset className={errors.links ? 'field wide invalid' : 'field wide'}>
         <legend>
-          Liens <span className="required">*</span> <span className="hint">— au moins un</span>
+          Liens <Mandatory group /> <span className="hint">— au moins un</span>
         </legend>
         <LinksField
           idPrefix={idPrefix}
@@ -102,6 +103,19 @@ export function PresentationFields({ idPrefix, profile, onChange, errors, showEr
         <FieldError message={errors.links} />
       </fieldset>
     </>
+  )
+}
+
+// The « * » after the name of a mandatory field, which screen readers don't read: the field's control says it's required
+// instead, with `aria-required` rather than `required`, which would make it invalid while it's empty, and screen readers
+// say so before the form is sent. A group of fields, e.g. « Liens », which ARIA can't mark as required, says
+// « (obligatoire) » in its name instead.
+export function Mandatory({ group = false }: { group?: boolean }) {
+  return (
+    <span className="required">
+      <span aria-hidden="true">*</span>
+      {group && <span className="visually-hidden">(obligatoire)</span>}
+    </span>
   )
 }
 
@@ -147,10 +161,11 @@ export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPla
     <>
       <div className="field">
         <label htmlFor={ids.country}>
-          Pays <span className="required">*</span>
+          Pays <Mandatory />
         </label>
         <Combobox
           id={ids.country}
+          required
           options={COUNTRY_OPTIONS}
           selected={country}
           placeholder="tapez pour chercher…"
@@ -164,10 +179,11 @@ export function PlaceFields({ idPrefix, country, city, onChange, errors, cityPla
       </div>
       <div className="field">
         <label htmlFor={ids.city}>
-          Ville <span className="required">*</span>
+          Ville <Mandatory />
         </label>
         <Combobox
           id={ids.city}
+          required
           placeholder={country ? cityPlaceholder : "choisissez d'abord un pays"}
           disabled={!country}
           invalid={!!errors.city}
@@ -193,7 +209,7 @@ function GenresField({ value, onChange, error }: GenresProps) {
     <fieldset className={error ? 'field wide invalid' : 'field wide'}>
       <legend className="genres-legend">
         <span>
-          Genres musicaux <span className="required">*</span>{' '}
+          Genres musicaux <Mandatory group />{' '}
           <span className="hint">— jusqu'à {MAX_GENRES}, dans l'ordre : le premier est le genre principal</span>
         </span>
         <span className={value.length >= MAX_GENRES ? 'count full' : 'count'} aria-live="polite">
@@ -220,10 +236,11 @@ function BioField({ id, label, placeholder, value, onChange, error }: TextProps)
   return (
     <div className="field wide">
       <label htmlFor={id}>
-        {label} <span className="required">*</span>
+        {label} <Mandatory />
       </label>
       <textarea
         id={id}
+        aria-required="true"
         maxLength={APPLY_BIO_MAX_LENGTH}
         placeholder={placeholder}
         aria-invalid={error ? true : undefined}

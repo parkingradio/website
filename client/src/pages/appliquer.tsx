@@ -16,7 +16,7 @@ import type { Member, MemberErrors } from './appliquer/members'
 import { MembersField } from './appliquer/members-field'
 import { fieldId, shownErrors } from './appliquer/profile'
 import type { Profile } from './appliquer/profile'
-import { FieldError, IdentityFields, PlaceFields, PresentationFields } from './appliquer/profile-fields'
+import { FieldError, IdentityFields, Mandatory, PlaceFields, PresentationFields } from './appliquer/profile-fields'
 import { TURNSTILE_PENDING, useTurnstile } from '../use-turnstile'
 import './appliquer.css'
 
@@ -285,7 +285,7 @@ export function Appliquer() {
           <Part number="01" title={collective ? 'Le collectif' : "L'artiste"}>
             <fieldset className={errors.kind ? 'field wide invalid' : 'field wide'}>
               <legend>
-                Vous postulez en tant que <span className="required">*</span>
+                Vous postulez en tant que <Mandatory group />
               </legend>
               <div className="applicant-types">
                 {KIND_OPTIONS.map(({ kind, title, text }) => (
@@ -311,11 +311,12 @@ export function Appliquer() {
               <>
                 <div className="field wide">
                   <label htmlFor={fieldId(PROFILE_ID_PREFIX, 'nom')}>
-                    Nom du collectif <span className="required">*</span>
+                    Nom du collectif <Mandatory />
                   </label>
                   <input
                     id={fieldId(PROFILE_ID_PREFIX, 'nom')}
                     type="text"
+                    aria-required="true"
                     maxLength={NAME_MAX_LENGTH}
                     autoComplete="nickname"
                     aria-invalid={errors.name ? true : undefined}
@@ -335,7 +336,7 @@ export function Appliquer() {
                 />
                 <fieldset className={errors.members ? 'field wide invalid' : 'field wide'}>
                   <legend>
-                    Artistes du collectif <span className="required">*</span>{' '}
+                    Artistes du collectif <Mandatory group />{' '}
                     <span className="hint">— jusqu'à {MAX_MEMBERS}, chacun·e avec sa fiche</span>
                   </legend>
                   <MembersField
@@ -379,7 +380,7 @@ export function Appliquer() {
           <Part number="03" title="Prestation" note="Cochez tout ce qui s'applique.">
             <fieldset className={errors.performanceTypes ? 'field wide invalid' : 'field wide'}>
               <legend>
-                Type de prestation <span className="required">*</span>
+                Type de prestation <Mandatory group />
               </legend>
               <div className="chips">
                 {PERFORMANCE_TYPES.map((id) => (
@@ -426,11 +427,12 @@ export function Appliquer() {
           >
             <div className="field">
               <label htmlFor="email">
-                Adresse e-mail <span className="required">*</span>
+                Adresse e-mail <Mandatory />
               </label>
               <input
                 id="email"
                 type="email"
+                aria-required="true"
                 autoComplete="email"
                 placeholder="vous@exemple.com"
                 maxLength={EMAIL_MAX_LENGTH}
@@ -443,11 +445,12 @@ export function Appliquer() {
             </div>
             <div className="field">
               <label htmlFor="phone">
-                Numéro de téléphone <span className="required">*</span>
+                Numéro de téléphone <Mandatory />
               </label>
               <input
                 id="phone"
                 type="tel"
+                aria-required="true"
                 autoComplete="tel"
                 placeholder="ex. 418 555-0123"
                 maxLength={PHONE_MAX_LENGTH}
@@ -466,10 +469,17 @@ export function Appliquer() {
             note="Cliquez sur les jours où vous êtes disponible, jusqu'à 14 dates. Vos disponibilités nous aident à construire la programmation, mais nous ne pouvons pas garantir qu'elles seront respectées."
           >
             <div className="field wide">
-              <span className="label">
-                Dates souhaitées <span className="required">*</span>
+              <span className="label" id="dates-label">
+                Dates souhaitées <Mandatory group />
               </span>
-              <DatePicker value={form.dates} onChange={(dates) => update('dates', dates)} first={first} last={last} invalid={!!errors.dates} />
+              <DatePicker
+                value={form.dates}
+                onChange={(dates) => update('dates', dates)}
+                first={first}
+                last={last}
+                invalid={!!errors.dates}
+                labelledBy="dates-label"
+              />
               <FieldError message={errors.dates} />
             </div>
             <fieldset className="field wide">
@@ -522,8 +532,7 @@ export function Appliquer() {
                 {status.state === 'sending' ? 'envoi…' : 'envoyer ma candidature'}
               </button>
               <p className="send-note">
-                Les champs marqués d'un <span className="required">*</span> sont obligatoires. Votre candidature est envoyée à l'équipe de
-                parking.radio. Notre{' '}
+                Votre candidature est envoyée à l'équipe de parking.radio. Notre{' '}
                 {/* In a new tab, so that the form, which isn't kept, isn't lost. */}
                 <a href="/confidentialite" target="_blank" rel="noreferrer">
                   politique de confidentialité

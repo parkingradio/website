@@ -31,6 +31,13 @@ test('an artist applies alone with their profile and photo, and the team finds t
   const name = `Artiste seul e2e ${unique}`
   await page.goto('/appliquer')
 
+  // A mandatory group of fields says so to screen readers, rather than its « * », with the names a real browser gives them
+  // from what's hidden or shown on the page.
+  await expect(page.locator('fieldset', { has: page.getByRole('textbox', { name: 'SoundCloud' }) })).toHaveAccessibleName(
+    'Liens (obligatoire) — au moins un',
+  )
+  await expect(page.locator('.calendar')).toHaveAccessibleName('Dates souhaitées (obligatoire)')
+
   await page.getByRole('radio', { name: /^Artiste/ }).check()
   const form = page.locator('form')
   await fillInProfile(page, form, name, `seul-e2e-${unique}`)

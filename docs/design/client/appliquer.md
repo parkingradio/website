@@ -9,7 +9,9 @@ accepted, the form shows the server's message. On top of those, it sets limits o
 (the team can bring in applications that don't follow them): they're listed in `client/src/pages/appliquer/choices.ts`,
 and the time slots it offers in `client/src/time-slots.ts`.
 
-The fields of an artist applying alone are (* means mandatory):
+The form shows a « * » after the name of each mandatory field or group of fields. Screen readers don't read it: they say
+instead that the field, or the group, is mandatory. The fields of an artist applying alone are, with (*) for mandatory
+ones:
 
 - "Vous postulez en tant que" (*): "Artiste" or "Collectif". The form explains the difference: an artist
   usually gets an hour in one of the programmation's time slots, a collective a whole (4-hour) slot, and once
@@ -94,10 +96,9 @@ application is refused, since Cloudflare only checks each token once (see
 [Configuration](architecture.md#configuration)), so the widget only shows once the page has the configuration, and the
 form can't be sent when it can't be fetched: it then says so, and to reload the page.
 
-Under the button, a note says that the fields marked "*" are mandatory, that the application goes to Parking Radio's
-team, and that the privacy policy says what's done with it, with a link to it (see
-[Confidentialité](confidentialite.md)), so that artists know before they send it. The link opens in a new tab, so that
-what's filled in the form isn't lost.
+Under the button, a note says that the application goes to Parking Radio's team, and that the privacy policy says what's
+done with it, with a link to it (see [Confidentialité](confidentialite.md)), so that artists know before they send it.
+The link opens in a new tab, so that what's filled in the form isn't lost.
 
 When an artist sends the form, it goes to `POST /api/applications`, which creates the artist, or the collective and its
 artists, and the application, and sends the emails about it (see [Applying](../server/applications.md#applying) and

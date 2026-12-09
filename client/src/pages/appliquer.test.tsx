@@ -249,6 +249,64 @@ describe('Appliquer', () => {
     expect(within(memberProfile(1)).getByLabelText("Photo de profil — une photo de presse de l'artiste, en bonne qualité")).toBeInTheDocument()
   })
 
+  // Their names don't end with the « * », which screen readers don't read, and nothing is invalid yet.
+  it('says to screen readers which fields and groups of fields are mandatory, and nothing else', () => {
+    renderForm()
+    // Not invalid while empty, as a native `required` field would be.
+    const isRequired = (field: HTMLElement) => {
+      expect(field).toBeRequired()
+      expect(field).not.toBeInvalid()
+    }
+    const required = (role: 'textbox' | 'combobox', name: string, scope: Queries) => isRequired(scope.getByRole(role, { name }))
+    // Throws when there's no such group.
+    const group = (name: string | RegExp, scope: Queries) => scope.getByRole('group', { name })
+    // Its legend also counts the genres picked.
+    const GENRES = /^Genres musicaux \(obligatoire\) — /
+    const artist = part("L'artiste")
+    group('Vous postulez en tant que (obligatoire)', artist)
+    for (const radio of artist.getAllByRole('radio')) expect(radio).not.toBeRequired()
+    fireEvent.click(artist.getByRole('radio', { name: /^Artiste/ }))
+    required('textbox', "Nom d'artiste", artist)
+    required('combobox', 'Pays', artist)
+    required('combobox', 'Ville', artist)
+    group(GENRES, artist)
+    const presentation = part('Présentation')
+    expect(presentation.getByRole('button', { name: /^Photo de profil/ })).not.toHaveAttribute('aria-required')
+    required('textbox', 'Bio', presentation)
+    group('Liens (obligatoire) — au moins un', presentation)
+    expect(presentation.getByRole('textbox', { name: 'SoundCloud' })).not.toBeRequired()
+    const performance = part('Prestation')
+    group('Type de prestation (obligatoire)', performance)
+    // Only needed when no other type is picked.
+    fireEvent.click(performance.getByRole('checkbox', { name: 'Autre' }))
+    expect(performance.getByRole('textbox', { name: 'Autre type de prestation' })).not.toBeRequired()
+    const contact = part('Contact')
+    required('textbox', 'Adresse e-mail', contact)
+    required('textbox', 'Numéro de téléphone', contact)
+    const dates = part('Dates')
+    group('Dates souhaitées (obligatoire)', dates)
+    expect(dates.getByRole('checkbox', { name: '18 h – 22 h' })).not.toBeRequired()
+    expect(part('Autre').getByRole('textbox', { name: 'Questions ou détails' })).not.toBeRequired()
+    expect(screen.queryByText(/marqués d'un/)).not.toBeInTheDocument()
+
+    fireEvent.click(artist.getByRole('radio', { name: /^Collectif/ }))
+    const collective = part('Le collectif')
+    required('textbox', 'Nom du collectif', collective)
+    // Its own place comes before its artists' profiles, which have the same fields.
+    isRequired(collective.getAllByRole('combobox', { name: 'Pays' })[0])
+    isRequired(collective.getAllByRole('combobox', { name: 'Ville' })[0])
+    group("Artistes du collectif (obligatoire) — jusqu'à 4, chacun·e avec sa fiche", collective)
+    required('textbox', 'Description', presentation)
+    group('Liens (obligatoire) — au moins un', presentation)
+    const member = within(memberProfile(1))
+    required('textbox', "Nom d'artiste", member)
+    required('combobox', 'Pays', member)
+    required('combobox', 'Ville', member)
+    group(GENRES, member)
+    required('textbox', 'Bio', member)
+    group('Liens (obligatoire) — au moins un', member)
+  })
+
   it('sends the profile and the application with the photo, then thanks the artist', async () => {
     renderForm()
     await fillIn()

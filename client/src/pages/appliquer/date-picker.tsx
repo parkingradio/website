@@ -8,6 +8,8 @@ type Props = {
   first: string
   last: string
   invalid: boolean
+  // The id of what names the calendar.
+  labelledBy: string
 }
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
@@ -41,7 +43,7 @@ function useMonthsShown() {
 }
 
 // Several days picked by clicking them, up to MAX_DATES, between `first` and `last`.
-export function DatePicker({ value, onChange, first, last, invalid }: Props) {
+export function DatePicker({ value, onChange, first, last, invalid, labelledBy }: Props) {
   const shown = useMonthsShown()
   const [firstYear, firstMonth] = parts(first)
   const [lastYear, lastMonth] = parts(last)
@@ -71,7 +73,7 @@ export function DatePicker({ value, onChange, first, last, invalid }: Props) {
       <div
         className={invalid ? 'calendar invalid' : 'calendar'}
         role="group"
-        aria-label="Dates souhaitées"
+        aria-labelledby={labelledBy}
         aria-invalid={invalid || undefined}
         tabIndex={-1}
       >
