@@ -34,7 +34,7 @@ async function createSession(fields: object = {}) {
 async function addAdmin(email: string, { invited = false } = {}): Promise<string> {
   const [{ id }] = await database.db
     .insert(users)
-    .values({ email, passwordHash: invited ? null : 'hash' })
+    .values({ email, passwordHash: invited ? null : 'hash', role: 'admin' })
     .returning({ id: users.id })
   return id
 }

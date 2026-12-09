@@ -246,6 +246,13 @@
       "when": 1796761394462,
       "tag": "0034_several_session_assignees",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796827776038,
+      "tag": "0035_team_roles_without_default",
+      "breakpoints": true
     }
   ]
 }
