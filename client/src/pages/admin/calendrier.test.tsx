@@ -160,6 +160,10 @@ function expectGroups(box: HTMLElement, names: string[]) {
   expect(headings).toHaveLength(names.length)
   headings.forEach((heading, place) => expect(heading).toHaveAccessibleName(names[place]))
 }
+// The conflicts' group of "À régler", by its heading.
+const CONFLICTS_GROUP = 'conflits chevauchements à résoudre'
+// Unfolds a group of "À régler", by its heading, once it's shown, as every group is folded when the page opens.
+const unfold = async (name: string) => fireEvent.click(await within(await loaded()).findByRole('button', { name, expanded: false }))
 const dayButton = (day: string) => document.querySelector<HTMLButtonElement>(`.calendar-month [data-day="${day}"]`)!
 const cell = (day: string) => dayButton(day).closest('td')!
 const cellText = (day: string) => visibleText(cell(day))
@@ -583,7 +587,7 @@ describe('Calendrier', () => {
       const conflicts = [withMorning(STAY, 'stay'), withMorning(cleaning, 'cleaning')]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, cleaning], sessions: [morning], unprotectedSessions: [] }, [CONFLICTS]: conflictsOf(conflicts) })
       renderAt('/admin/calendrier?day=2026-11-21&issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual([
         'indisponibleven. 20 nov., 15 h – dim. 22 nov., 11 hSéjoursconflit avec la session MATINÉE',
@@ -1236,6 +1240,7 @@ describe('Calendrier', () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?view=list&issues=open')
       const box = await loaded()
+      await unfold(CONFLICTS_GROUP)
 
       const row = () => within(box).getAllByRole('button', { name: named(/^sam\. 21 nov\./) })[0]
       fireEvent.click(row())
@@ -1347,8 +1352,10 @@ describe('Calendrier', () => {
       renderAt('/admin/calendrier?month=2026-12&issues=open')
       const box = await screen.findByRole('region', { name: 'À régler' })
 
-      // A group for each kind, with its tag and its heading.
+      // A group for each kind, with its tag and its heading, then unfolded.
       expectGroups(box, ['conflits chevauchements à résoudre', 'sans date sessions à placer'])
+      await unfold(CONFLICTS_GROUP)
+      await unfold('sans date sessions à placer')
       // Without sentences under them.
       expect(box.querySelectorAll('.calendar-issue-group > p')).toHaveLength(0)
       const [conflict, later, undated] = within(box).getAllByRole('listitem')
@@ -1381,7 +1388,8 @@ describe('Calendrier', () => {
       const box = await loaded()
 
       expectGroups(box, ['conflits chevauchements à résoudre', 'hors plage protégée sessions à protéger ou à déplacer', 'sans date sessions à placer'])
-      const [, evening, newYear] = within(box).getAllByRole('listitem')
+      await unfold('hors plage protégée sessions à protéger ou à déplacer')
+      const [evening, newYear] = within(box).getAllByRole('listitem')
       expect(visibleText(evening)).toBe('mar. 15 déc. 20 h – 22 h · SOIRÉE DE DÉCEMBRE')
       expect(visibleText(newYear)).toBe('sam. 2 janv. 2027 21 h – 1 h · NOUVEL AN')
       const showDay = within(evening).getByRole('button')
@@ -1408,13 +1416,14 @@ describe('Calendrier', () => {
         'sans responsable sessions à attribuer',
         'sans date sessions à placer',
       ])
-      const [, , takeover, newYear] = within(box).getAllByRole('listitem')
+      await unfold('sans responsable sessions à attribuer')
+      const [takeover, newYear] = within(box).getAllByRole('listitem')
       expect(visibleText(takeover)).toBe('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER')
       expect(visibleText(newYear)).toBe('sam. 2 janv. 2027 21 h – 1 h · NOUVEL AN')
       expect(within(takeover).getByRole('link', { name: named('sam. 21 nov. 21 h – 1 h · HAUTE RIVE TAKEOVER') })).toHaveAttribute('href', '/admin/sessions/session-1')
     })
 
-    it('folds each group with its heading, every one unfolded when the page opens but the approved conflicts', async () => {
+    it('folds each group with its heading, every one folded when the page opens', async () => {
       const approved = { ...CONFLICT, id: 'approved', approval: APPROVAL }
       const unassignedSessions = [unprotected(TAKEOVER)]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unprotectedSessions: [unprotected(EVENING)], unassignedSessions }, [CONFLICTS]: conflictsOf([CONFLICT, approved]) })
@@ -1423,28 +1432,30 @@ describe('Calendrier', () => {
       const toggle = (name: string) => within(box).getByRole('button', { name })
       const outside = 'hors plage protégée sessions à protéger ou à déplacer'
 
-      await waitFor(() => expect(toggle('conflits approuvés')).toHaveAttribute('aria-expanded', 'false'))
-      for (const name of ['conflits chevauchements à résoudre', outside, 'sans responsable sessions à attribuer', 'sans date sessions à placer']) {
-        expect(toggle(name)).toHaveAttribute('aria-expanded', 'true')
+      await within(box).findByRole('button', { name: 'conflits approuvés' })
+      for (const name of [CONFLICTS_GROUP, outside, 'sans responsable sessions à attribuer', 'sans date sessions à placer', 'conflits approuvés']) {
+        const folded = toggle(name)
+        expect(folded).toHaveAttribute('aria-expanded', 'false')
+        expect(folded).not.toHaveAttribute('aria-controls')
       }
-      expect(within(box).getAllByRole('listitem')).toHaveLength(4)
-      // Folded, its rows are gone, and the focus stays on it.
-      toggle(outside).focus()
-      fireEvent.click(toggle(outside))
-      expect(toggle(outside)).toHaveAttribute('aria-expanded', 'false')
-      expect(toggle(outside)).not.toHaveAttribute('aria-controls')
-      expect(document.activeElement).toBe(toggle(outside))
-      expect(within(box).queryByText('SOIRÉE DE DÉCEMBRE')).not.toBeInTheDocument()
-      expect(within(box).getAllByRole('listitem')).toHaveLength(3)
-
-      // Still folded once the box is closed and opened again, and then unfolded.
-      const header = within(box).getByRole('button', { name: /^À régler/ })
-      fireEvent.click(header)
-      fireEvent.click(header)
-      expect(toggle(outside)).toHaveAttribute('aria-expanded', 'false')
+      expect(within(box).queryByRole('listitem')).not.toBeInTheDocument()
+      // Unfolded, its rows are shown.
       fireEvent.click(toggle(outside))
       expect(toggle(outside)).toHaveAttribute('aria-expanded', 'true')
       expect(document.getElementById(toggle(outside).getAttribute('aria-controls')!)).toHaveTextContent('SOIRÉE DE DÉCEMBRE')
+      expect(within(box).getAllByRole('listitem')).toHaveLength(1)
+
+      // Still unfolded once the box is closed and opened again, and then folded: its rows are gone, and the focus stays
+      // on it.
+      const header = within(box).getByRole('button', { name: /^À régler/ })
+      fireEvent.click(header)
+      fireEvent.click(header)
+      expect(toggle(outside)).toHaveAttribute('aria-expanded', 'true')
+      toggle(outside).focus()
+      fireEvent.click(toggle(outside))
+      expect(toggle(outside)).toHaveAttribute('aria-expanded', 'false')
+      expect(document.activeElement).toBe(toggle(outside))
+      expect(within(box).queryByText('SOIRÉE DE DÉCEMBRE')).not.toBeInTheDocument()
     })
 
     it('is to be opened when the only thing to settle is a session outside protected time', async () => {
@@ -1476,7 +1487,7 @@ describe('Calendrier', () => {
       ]
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...EMPTY, sessions: [morning, CANCELLED], unavailabilities: [repair], availability }, [CONFLICTS]: conflictsOf([conflict]) })
       const first = renderAt('/admin/calendrier?day=2026-11-19&issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
       // After the available time before it.
       const [before, played] = within(chosenDay()!).getAllByRole('listitem')
@@ -1562,18 +1573,18 @@ describe('Calendrier', () => {
     const header = () => within(box()).getByRole('button', { name: /^À régler/ })
     const approveButton = (name: RegExp) => within(box()).getByRole('button', { name: named(name) })
     // The conflicts' heading, which folds them.
-    const conflictsHeading = () => within(box()).getByRole('button', { name: 'conflits chevauchements à résoudre' })
+    const conflictsHeading = () => within(box()).getByRole('button', { name: CONFLICTS_GROUP })
 
     it("doesn't let residents approve or un-approve a conflict", async () => {
       mockPage({ ...LOGGED_IN, '/api/admin/me': loggedInAs('resident'), [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]) })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      const approve = await waitFor(() => approveButton(/^approuver le conflit jeu\. 26 nov\./))
+      const approve = approveButton(/^approuver le conflit jeu\. 26 nov\./)
       expectUnavailable(approve, 'Les résidents ne peuvent pas approuver un conflit.')
       fireEvent.click(approve)
       expect(within(box()).queryByRole('textbox', { name: 'Raison' })).not.toBeInTheDocument()
-      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false }))
+      await unfold('conflits approuvés')
       const unapprove = approveButton(/^désapprouver le conflit/)
       expectUnavailable(unapprove, 'Les résidents ne peuvent pas désapprouver un conflit.')
       fireEvent.click(unapprove)
@@ -1603,10 +1614,10 @@ describe('Calendrier', () => {
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler rien 1 approuvé'))
       expect(header()).not.toHaveAttribute('aria-disabled')
       fireEvent.click(header())
-      const unfold = within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false })
+      const approvedToggle = within(box()).getByRole('button', { name: 'conflits approuvés', expanded: false })
       expect(within(box()).queryByRole('listitem')).not.toBeInTheDocument()
-      fireEvent.click(unfold)
-      expect(unfold).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.click(approvedToggle)
+      expect(approvedToggle).toHaveAttribute('aria-expanded', 'true')
       const [row] = within(box()).getAllByRole('listitem')
       expect(visibleText(row)).toBe(
         "sam. 21 nov. 21 h – 1 h · Séjours et HAUTE RIVE TAKEOVERdésapprouverapprouvé par louis@example.com le mer. 18 nov. : L'artiste est l'invité qui séjourne au studio",
@@ -1620,9 +1631,9 @@ describe('Calendrier', () => {
     it('approves a conflict with the reason given in the form under its row, which then goes with the approved ones', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      const approve = await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./))
+      const approve = approveButton(/^approuver le conflit sam\. 21 nov\./)
       fireEvent.click(approve)
       const reason = within(box()).getByRole('textbox', { name: 'Raison' })
       expect(document.activeElement).toBe(reason)
@@ -1652,9 +1663,9 @@ describe('Calendrier', () => {
     it('puts the focus on the approved conflicts once the last conflict to settle is approved', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: true, conflict: approved } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit/)))
+      fireEvent.click(approveButton(/^approuver le conflit/))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [APPROVE]: { ok: true, conflict: approved } })
       fireEvent.submit(within(box()).getByRole('textbox', { name: 'Raison' }).closest('form')!)
@@ -1665,9 +1676,9 @@ describe('Calendrier', () => {
       const put = held()
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: put.body })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      const approve = await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./))
+      const approve = approveButton(/^approuver le conflit sam\. 21 nov\./)
       fireEvent.click(approve)
       const reason = within(box()).getByRole('textbox', { name: 'Raison' })
       // Without a reason, it says so, and brings the focus to it, without sending anything or closing the form.
@@ -1698,9 +1709,9 @@ describe('Calendrier', () => {
     it('closes the form with "annuler" or Escape, and says why approving failed', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [APPROVE]: { ok: false, error: 'No such conflict' } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      const approve = await waitFor(() => approveButton(/^approuver le conflit/))
+      const approve = approveButton(/^approuver le conflit/)
       fireEvent.click(approve)
       fireEvent.click(within(box()).getByRole('button', { name: 'annuler' }))
       expect(within(box()).queryByRole('textbox')).not.toBeInTheDocument()
@@ -1722,9 +1733,9 @@ describe('Calendrier', () => {
     it('closes the form when its conflict leaves the conflicts to settle once they are read again', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]) })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit jeu\. 26 nov\./)))
+      fireEvent.click(approveButton(/^approuver le conflit jeu\. 26 nov\./))
       expect(within(box()).getByRole('textbox', { name: 'Raison' })).toBeInTheDocument()
       // The first one is gone, and the second one, whose form is open, isn't where it was.
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([SECOND]) })
@@ -1743,9 +1754,9 @@ describe('Calendrier', () => {
     it('closes the form when the conflicts are folded, which loses what was typed in it', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit/)))
+      fireEvent.click(approveButton(/^approuver le conflit/))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       const fold = conflictsHeading()
       fireEvent.click(fold)
@@ -1759,9 +1770,9 @@ describe('Calendrier', () => {
       const sent = held()
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: sent.body })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./)))
+      fireEvent.click(approveButton(/^approuver le conflit sam\. 21 nov\./))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expect(requestsTo('PUT', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1))
@@ -1778,42 +1789,42 @@ describe('Calendrier', () => {
     })
 
     it('un-approves a conflict right away, which goes back with those to settle', async () => {
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
-      renderAt('/admin/calendrier?issues=open')
-      await loaded()
-
-      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
-      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
-      await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 sans date'))
-      expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
-      expect(within(box()).getByRole('status')).toHaveTextContent('Conflit désapprouvé.')
-      expect(document.activeElement).toBe(approveButton(/^approuver le conflit/))
-      expect(cellText('2026-11-21')).toContain('conflit')
-    })
-
-    it("puts the focus on the conflicts' heading once one is un-approved while they're folded, without unfolding them", async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, SECOND]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
+      await unfold('conflits approuvés')
 
-      const fold = await waitFor(conflictsHeading)
-      fireEvent.click(fold)
-      fireEvent.click(within(box()).getByRole('button', { name: 'conflits approuvés' }))
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
       fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 2 conflits 1 sans date'))
+      expect(requestsTo('DELETE', `${CONFLICTS}/conflict-1/approval`)).toHaveLength(1)
       expect(within(box()).getByRole('status')).toHaveTextContent('Conflit désapprouvé.')
-      expect(document.activeElement).toBe(fold)
-      expect(fold).toHaveAttribute('aria-expanded', 'false')
+      expect(document.activeElement).toBe(approveButton(/^approuver le conflit sam\. 21 nov\./))
+      expect(cellText('2026-11-21')).toContain('conflit')
+    })
+
+    // With another conflict to settle, or without any until it's un-approved.
+    it.each([
+      { others: [SECOND], counted: '2 conflits' },
+      { others: [], counted: '1 conflit' },
+    ])("puts the focus on the conflicts' heading once one is un-approved while they're folded, as when the page opens, without unfolding them, with $counted", async ({ others, counted }) => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved, ...others]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
+      renderAt('/admin/calendrier?issues=open')
+      await unfold('conflits approuvés')
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, ...others]), [UNAPPROVE]: { ok: true, conflict: CONFLICT } })
+      fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
+      await waitFor(() => expect(header()).toHaveAccessibleName(`À régler ${counted} 1 sans date`))
+      expect(within(box()).getByRole('status')).toHaveTextContent('Conflit désapprouvé.')
+      expect(document.activeElement).toBe(conflictsHeading())
+      expect(conflictsHeading()).toHaveAttribute('aria-expanded', 'false')
     })
 
     it('says why un-approving failed', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([approved]), [UNAPPROVE]: { ok: false, error: 'Internal server error' } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold('conflits approuvés')
 
-      fireEvent.click(await waitFor(() => within(box()).getByRole('button', { name: 'conflits approuvés' })))
       fireEvent.click(within(box()).getByRole('button', { name: /^désapprouver le conflit/ }))
       expect(await within(box()).findByRole('alert')).toHaveTextContent("Le conflit n'a pas pu être désapprouvé : Internal server error")
       expect(header()).toHaveAccessibleName('À régler 1 sans date 1 approuvé')
@@ -1822,8 +1833,8 @@ describe('Calendrier', () => {
     it("reads the conflicts again once one is approved, and doesn't let a reading under way then undo it", async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
-      const approve = await waitFor(() => approveButton(/^approuver le conflit/))
+      await unfold(CONFLICTS_GROUP)
+      const approve = approveButton(/^approuver le conflit/)
 
       // Read again when the tab is shown, which answers after the approval, with the conflict as it was before it.
       const late = held()
@@ -1846,7 +1857,7 @@ describe('Calendrier', () => {
       const outside = { ...CALENDAR, unprotectedSessions: [unprotected(TAKEOVER)] }
       mockPage({ ...LOGGED_IN, [NOVEMBER]: outside })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
 
       // As the server has them once the takeover's conflict is approved.
@@ -1864,6 +1875,8 @@ describe('Calendrier', () => {
       await waitFor(() => expect(requestsTo('GET', NOVEMBER)).toHaveLength(1))
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 1 conflit 1 hors plage protégée 1 sans date'))
       expect(cell('2026-11-21').querySelector('li.calendar-session')).toHaveClass('calendar-unprotected')
+      // The conflicts, gone meanwhile, are back as they were left, unfolded, with the focus on its "approuver".
+      expect(document.activeElement).toBe(approveButton(/^approuver le conflit/))
     })
 
     it('keeps the conflicts it read when reading them again fails', async () => {
@@ -1885,7 +1898,7 @@ describe('Calendrier', () => {
       const twin = { ...CONFLICT }
       mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, unavailabilities: [STAY, STAY, REPAIR, CLOSED] }, [CONFLICTS]: conflictsOf([CONFLICT, twin, SECOND]), [APPROVE]: { ok: true, conflict: approved } })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
       await waitFor(() => expect(header()).toHaveAccessibleName('À régler 3 conflits 1 sans date'))
       const approves = within(box()).getAllByRole('button', { name: /^approuver le conflit/ })
@@ -1905,9 +1918,9 @@ describe('Calendrier', () => {
       const put = held()
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [CONFLICTS]: conflictsOf([CONFLICT, SECOND]), [APPROVE]: put.body })
       renderAt('/admin/calendrier?issues=open')
-      await loaded()
+      await unfold(CONFLICTS_GROUP)
 
-      fireEvent.click(await waitFor(() => approveButton(/^approuver le conflit sam\. 21 nov\./)))
+      fireEvent.click(approveButton(/^approuver le conflit sam\. 21 nov\./))
       fireEvent.change(within(box()).getByRole('textbox', { name: 'Raison' }), { target: { value: 'Prévu' } })
       fireEvent.click(within(box()).getByRole('button', { name: 'approuver' }))
       await waitFor(() => expectBusy(within(box()).getByRole('button', { name: 'approuver' })))

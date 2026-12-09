@@ -188,6 +188,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   // The seeded session without a date needs settling, and leads to its page.
   const issues = page.getByRole('region', { name: 'À régler' })
   await issues.getByRole('button', { name: /sans date/ }).click()
+  await issues.getByRole('button', { name: 'sans date sessions à placer' }).click()
   const undated = issues.getByRole('link', { name: /^à déterminer\s?LES SŒURS ONDES TAKEOVER · / })
   // Its duration ends in "min", among the other lines' times.
   await expect(undated).toContainText(', 3 h 00 min')
@@ -225,6 +226,7 @@ test("the team member's own sessions stand out, another team member's say whose 
   // The seeded marathon, to come, has no assignee, and leads to its page.
   const issues = page.getByRole('region', { name: 'À régler' })
   await issues.getByRole('button', { name: /sans responsable/ }).click()
+  await issues.getByRole('button', { name: 'sans responsable sessions à attribuer' }).click()
   const marathon = issues.getByRole('link', { name: /MARATHON MODULAIRE$/ })
   await expect(marathon).toHaveAttribute('href', /^\/admin\/sessions\//)
   await marathon.click()
@@ -272,6 +274,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await expect(issues.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
   await issues.getByRole('button', { name: /2 conflits/ }).click()
   await expect(page).toHaveURL(/[?&]issues=open/)
+  await issues.getByRole('button', { name: 'conflits chevauchements à résoudre' }).click()
   // A row for each, by the things' names alone, which shows its day, chosen.
   await expect(issues.getByRole('listitem').filter({ hasText: unique })).toHaveCount(2)
   await expect(issues.getByRole('listitem').filter({ hasText: unique }).last()).toContainText(`${stays} et ${title}`)
@@ -318,6 +321,7 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   const issues = page.getByRole('region', { name: 'À régler' })
   const header = issues.getByRole('button', { name: /^À régler/ })
   await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
+  await issues.getByRole('button', { name: 'conflits chevauchements à résoudre' }).click()
   // The stay's.
   const approve = issues.getByRole('button', { name: new RegExp(`^approuver le conflit .* ${stays} et ${title}$`) })
   await approve.click()
@@ -462,6 +466,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   )
   await expect(issues).toContainText(`⚠ Le calendrier « ${blocks} » n'a pas encore été lu : des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée.`)
   await issues.getByRole('button', { name: /1 hors plage protégée/ }).click()
+  await issues.getByRole('button', { name: 'hors plage protégée sessions à protéger ou à déplacer' }).click()
   const row = issues.getByRole('listitem').filter({ hasText: outside.title }).getByRole('button')
   await expect(row).toContainText(dayInYear(next))
   await expect(row).toContainText(`13 h – 17 h · ${outside.title}`)

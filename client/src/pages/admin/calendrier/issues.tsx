@@ -59,21 +59,21 @@ export function Issues({ calendar, conflicts, today, open, onToggle, onShowDay, 
   const nothing = calendar !== null && conflicts !== null && toSettle.length + sessionsToSettle === 0
   const empty = toSettle.length + sessionsToSettle + approved.length === 0
 
-  // The groups that are folded, the approved conflicts when the page opens, and the conflict whose form is open, by its
-  // row's key, which closes once its row leaves the conflicts to settle, or they're folded.
-  const [folded, setFolded] = useState<ReadonlySet<Group>>(() => new Set(['approved']))
+  // The groups that are unfolded, none when the page opens, and the conflict whose form is open, by its row's key, which
+  // closes once its row leaves the conflicts to settle, or they're folded.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<Group>>(() => new Set())
   const fold = (group: Group) => ({
     group,
-    folded: folded.has(group),
+    folded: !unfolded.has(group),
     onToggle: () =>
-      setFolded((was) => {
+      setUnfolded((was) => {
         const now = new Set(was)
         if (!now.delete(group)) now.add(group)
         return now
       }),
   })
   const [approving, setApproving] = useState<string | null>(null)
-  if (approving !== null && (folded.has('conflicts') || !toSettle.some(({ key }) => key === approving))) setApproving(null)
+  if (approving !== null && (!unfolded.has('conflicts') || !toSettle.some(({ key }) => key === approving))) setApproving(null)
   // What screen readers are told once a conflict is approved or un-approved.
   const [said, setSaid] = useState('')
   // What gets the focus once the box shows a change: the first of these selectors that something shown matches.

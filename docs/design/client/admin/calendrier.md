@@ -104,14 +104,14 @@ wrongly. An `unavailabilities` feed affects conflicts, and available time while 
 affects available time and the sessions outside protected time, e.g. « ⚠ Le calendrier « Loft » n'a pas encore été lu :
 des plages disponibles peuvent manquer, et des sessions être signalées à tort hors plage protégée. »
 
-Opened, it has a group for each kind of thing to settle, each under a divider, with its tag and a heading, then a row
-for each one, on one line: when it is, then what it is. The whole row is what's done about it, by clicking it, or with
-the keyboard, as one control, which its text names, and which shows when it's hovered or has the focus. Its text has no
-links of its own. Only conflicts' rows have a button of their own too, after it, which approves them or un-approves
-them.
+Opened, it has a group for each kind of thing to settle, each under a divider, with its tag and a heading, then,
+unfolded, a row for each one, on one line: when it is, then what it is. The whole row is what's done about it, by
+clicking it, or with the keyboard, as one control, which its text names, and which shows when it's hovered or has the
+focus. Its text has no links of its own. Only conflicts' rows have a button of their own too, after it, which approves
+them or un-approves them.
 
-Each group's tag and heading, then a chevron, are a button that folds the group and unfolds it. The groups are unfolded
-whenever the page opens, except the approved conflicts, and stay as they're left while the page is open.
+Each group's tag and heading, then a chevron, are a button that folds the group and unfolds it. The groups are folded
+whenever the page opens, and stay as they're left while the page is open.
 
 - The conflicts that aren't approved: "conflits", "chevauchements à résoudre", then each one, in the server's order. Its
   row has the day it starts, without its year unless it's another year than today's, then the time its two things
