@@ -81,7 +81,7 @@ A set, as the endpoints below return it, also has:
 | `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or its application being deleted |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
-| `cover` | string or null | Its cover's URL, or null when it has none: see [Covers](#covers) |
+| `cover` | string or null | See [Covers](#covers) |
 
 A set can be in the radio's rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)). Deleting it,
 or its session, takes it out. Cancelling it, removing its video, or un-announcing its session gets it skipped while that
@@ -433,9 +433,9 @@ set's track or its video leaves it as it is.
 
 A set's cover is a picture of it that apps can show with it: its video's thumbnail on YouTube, which the team chooses in
 YouTube Studio, not through the API. `cover` is the thumbnail's 1280 × 720 size,
-`https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, with the video's id, or null when the set has no video. Like the video,
-it isn't checked against YouTube, which responds 404, with a 120 × 90 grey placeholder, when the video has no thumbnail
-of that size. Apps use `cover` rather than making it from the video, since where covers come from can change.
+`https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, or null when the set has no video. Like the video, it isn't checked
+against YouTube, which responds 404, with a 120 × 90 grey placeholder, when the video has no thumbnail of that size.
+Apps use `cover` rather than making it from the video, since where covers come from can change.
 
 ## Events on RA
 
