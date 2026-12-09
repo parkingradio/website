@@ -15,9 +15,9 @@ tables. Each set that isn't skipped shows when it begins, or began, for the one 
 changes. Each set shows its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a
 plain grey box of the same size when it has none, so that the rows line up, then its performers and its session's title
 and day (see [Names, in Sessions](sessions.md#names)), linking to their pages, then its genres, in order, and its
-track's length once it's been read, each in its column. Screen readers skip the covers, since the row names the set. The
-genres are small grey labels, which don't look like buttons, since they can't be clicked, and which
-screen readers read as text, e.g. « house, techno ». Their column fits about two genres on one line,
+track's length once it's been read, each in its column, which lines up from row to row. Screen readers skip the covers,
+since the row names the set. The genres are small grey labels, which don't look like buttons, since they can't be
+clicked, and which screen readers read as text, e.g. « house, techno ». Their column fits about two genres on one line,
 e.g. « tech house, deep house »; more go on more lines. It's empty for a set without genres. Where the list has no room
 for that column, e.g. on phones, the genres are under the session instead. The lengths sit next to times of day, so they
 end in « min », e.g. « 1 h 05 min » (see [Dates, times and durations](../architecture.md#dates-times-and-durations)).
