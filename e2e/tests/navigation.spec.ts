@@ -141,11 +141,23 @@ test('unknown URLs show that there is no such page', async ({ page }) => {
 })
 
 // The footer, under every page: a long page, whose content doesn't load after it shows, and a page that fills the screen
-// with what it embeds.
-test('every page links to the privacy policy at its bottom, above the player’s bar', async ({ page }) => {
-  for (const { path, content } of [
-    { path: '/appliquer', content: page.getByRole('heading', { name: 'Appliquer' }) },
-    { path: '/archives', content: page.getByTitle('Parking Radio Archives') },
+// with what it embeds, each followed by one of the footer's links.
+test('every page links to the terms of use and the privacy policy at its bottom, above the player’s bar', async ({ page }) => {
+  for (const { path, content, name, url, heading } of [
+    {
+      path: '/appliquer',
+      content: page.getByRole('heading', { name: 'Appliquer' }),
+      name: "conditions d'utilisation",
+      url: '/conditions',
+      heading: "Conditions d'utilisation",
+    },
+    {
+      path: '/archives',
+      content: page.getByTitle('Parking Radio Archives'),
+      name: 'confidentialité',
+      url: '/confidentialite',
+      heading: 'Politique de confidentialité',
+    },
   ]) {
     await page.goto(path)
     await expect(content).toBeVisible()
@@ -153,13 +165,13 @@ test('every page links to the privacy policy at its bottom, above the player’s
     await page.evaluate(() => Object.assign(window, { notReloaded: true }))
 
     // Focused from the keyboard, it's scrolled into view clear of the player's bar, so that clicking where it is clicks it.
-    const link = page.getByRole('contentinfo').getByRole('link', { name: 'confidentialité' })
+    const link = page.getByRole('contentinfo').getByRole('link', { name })
     await link.focus()
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent, await centerOf(link))).toBe('confidentialité')
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent, await centerOf(link))).toBe(name)
     await link.click()
 
-    await expect(page).toHaveURL('/confidentialite')
-    await expect(page.getByRole('heading', { level: 1, name: 'Politique de confidentialité' })).toBeVisible()
+    await expect(page).toHaveURL(url)
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     await expect(link).toHaveAttribute('aria-current', 'page')
     expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
   }

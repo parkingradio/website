@@ -140,13 +140,19 @@ describe('Layout environment', () => {
 })
 
 describe('Layout footer', () => {
-  it('links every page to the privacy policy, which it marks as current there', () => {
+  it('links every page to the terms of use and the privacy policy, which it marks as current there', () => {
     renderAt('/archives')
 
-    const link = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'confidentialité' })
-    expect(link).not.toHaveAttribute('aria-current')
-    fireEvent.click(link)
-    expect(screen.getByRole('heading', { level: 1, name: 'Politique de confidentialité' })).toBeInTheDocument()
-    expect(link).toHaveAttribute('aria-current', 'page')
+    const footer = within(screen.getByRole('contentinfo'))
+    for (const { name, heading } of [
+      { name: "conditions d'utilisation", heading: "Conditions d'utilisation" },
+      { name: 'confidentialité', heading: 'Politique de confidentialité' },
+    ]) {
+      const link = footer.getByRole('link', { name })
+      expect(link).not.toHaveAttribute('aria-current')
+      fireEvent.click(link)
+      expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      expect(link).toHaveAttribute('aria-current', 'page')
+    }
   })
 })

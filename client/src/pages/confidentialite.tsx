@@ -1,27 +1,16 @@
-import type { ReactNode } from 'react'
-import './confidentialite.css'
+import { Link } from 'react-router'
+import { Contact, Out } from './text-page'
+import './text-page.css'
 
 // When the policy's text last changed (see docs/design/client/confidentialite.md).
 const UPDATED = '9 décembre 2026'
 
-const CONTACT = 'contact@parking.radio'
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy'
-
-// A link to another site, which opens in a new tab.
-function Out({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  )
-}
-
-const Contact = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
 
 // The site's privacy policy, which is also Radio Parking's governance of personal information.
 export function Confidentialite() {
   return (
-    <div className="confidentialite">
+    <div className="text-page">
       <article className="content">
         <h1>Politique de confidentialité</h1>
         <p>
@@ -85,9 +74,9 @@ export function Confidentialite() {
         <h2>Comment utilisons-nous YouTube&nbsp;?</h2>
         <p>
           Le site utilise les services d'API de YouTube (YouTube API Services), mais ne lit aucune donnée de votre compte
-          YouTube ou Google. En utilisant la vidéo de la radio, vous acceptez les{' '}
-          <Out href="https://www.youtube.com/t/terms">conditions d'utilisation de YouTube</Out>, et Google traite vos
-          données selon ses <Out href={GOOGLE_PRIVACY}>règles de confidentialité</Out>.
+          YouTube ou Google. Google traite vos données selon ses <Out href={GOOGLE_PRIVACY}>règles de confidentialité</Out>.
+          Nos <Link to="/conditions">conditions d'utilisation</Link> disent ce que vous acceptez en utilisant la vidéo de la
+          radio.
         </p>
 
         <h2>Que recueillons-nous quand vous posez votre candidature&nbsp;?</h2>

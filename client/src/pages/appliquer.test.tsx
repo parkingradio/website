@@ -10,6 +10,8 @@ import { GENRE_GROUPS } from './appliquer/choices'
 
 const fetchMock = vi.fn()
 
+const TERMS_NOT_ACCEPTED = "Vous devez accepter les conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature."
+
 const GEONAMES = 'https://secure.geonames.org/searchJSON?'
 
 // What GeoNames answers, trimmed to the fields the form reads.
@@ -64,6 +66,7 @@ function sentParts() {
     photo: body.get('photo') as File | null,
     memberPhotos: body.getAll('memberPhoto') as File[],
     turnstileToken: body.get('turnstileToken'),
+    acceptedTerms: body.get('acceptedTerms'),
   }
 }
 
@@ -142,6 +145,18 @@ async function fillIn({ city }: { city?: string } = {}) {
   fireEvent.click(dates.getAllByRole('button', { name: CALENDAR_DAY }).find((day) => !day.hasAttribute('disabled'))!)
   fireEvent.click(dates.getByRole('checkbox', { name: '18 h – 22 h' }))
   fireEvent.click(dates.getByRole('checkbox', { name: '11 h – 15 h' }))
+  fireEvent.click(termsCheckbox())
+}
+
+// What accepts the terms of use and the privacy policy, to look for its checkbox and links in, rather than in the whole
+// form (see `part`).
+function terms(): Queries {
+  return within(document.querySelector<HTMLElement>('.terms')!)
+}
+
+// The checkbox that accepts the terms of use and the privacy policy, whose name says more for a collective.
+function termsCheckbox() {
+  return terms().getByRole('checkbox')
 }
 
 // The profile of the nth artist of the collective, when it's shown, whose legend is "Artiste <n>", followed by their name
@@ -219,9 +234,43 @@ describe('Appliquer', () => {
     expect(applications()).toEqual([])
   })
 
-  it('links to the privacy policy, which says what is done with the application', () => {
+  it('asks to accept the terms of use and the privacy policy, which open in a new tab, on behalf of a collective for a collective', () => {
     renderForm()
-    expect(screen.getByRole('link', { name: 'politique de confidentialité' })).toHaveAttribute('href', '/confidentialite')
+    const checkbox = termsCheckbox()
+    expect(checkbox).not.toBeChecked()
+    expect(checkbox).toHaveAccessibleName("J'ai lu et j'accepte les conditions d'utilisation et la politique de confidentialité *")
+    for (const [name, href] of [
+      ["conditions d'utilisation", '/conditions'],
+      ['politique de confidentialité', '/confidentialite'],
+    ]) {
+      const link = terms().getByRole('link', { name })
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveAttribute('target', '_blank')
+    }
+
+    fireEvent.click(part("L'artiste").getByRole('radio', { name: /^Collectif/ }))
+    expect(checkbox).toHaveAccessibleName(
+      "J'ai lu et j'accepte, au nom du collectif, les conditions d'utilisation et la politique de confidentialité *",
+    )
+  })
+
+  it("doesn't send the application until the terms of use and the privacy policy are accepted, bringing the artist to them", async () => {
+    renderForm()
+    await fillIn()
+    const checkbox = termsCheckbox()
+    fireEvent.click(checkbox)
+    await send()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Il manque un champ obligatoire ou un champ est à corriger.')
+    expect(terms().getByText(TERMS_NOT_ACCEPTED)).toBeInTheDocument()
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true')
+    expect(document.activeElement).toBe(checkbox)
+    expect(applications()).toEqual([])
+
+    fireEvent.click(checkbox)
+    expect(terms().queryByText(TERMS_NOT_ACCEPTED)).not.toBeInTheDocument()
+    await send()
+    expect(await screen.findByText('Candidature envoyée')).toBeInTheDocument()
   })
 
   it('shows what is missing when sending an empty form, without sending it', async () => {
@@ -229,10 +278,11 @@ describe('Appliquer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'envoyer ma candidature' }))
 
     // The photo is optional.
-    expect(await screen.findByRole('alert')).toHaveTextContent('11 champs sont à remplir ou à corriger.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('12 champs sont à remplir ou à corriger.')
     expect(screen.getByLabelText(/^Photo/)).not.toHaveAttribute('aria-invalid')
     expect(screen.getByText('Choisissez au moins une date.')).toBeInTheDocument()
     expect(screen.getByText('Choisissez au moins un type de prestation.')).toBeInTheDocument()
+    expect(screen.getByText(TERMS_NOT_ACCEPTED)).toBeInTheDocument()
     // Which team members can leave out, but artists can't.
     for (const missing of ['Choisissez le pays.', 'Indiquez la ville.', 'Choisissez au moins un genre.', 'Ajoutez au moins un lien.', 'Indiquez votre numéro de téléphone.']) {
       expect(screen.getByText(missing)).toBeInTheDocument()
@@ -265,9 +315,10 @@ describe('Appliquer', () => {
     ).toBeInTheDocument()
     expect(document.activeElement).toBe(screen.getByText('Candidature envoyée').closest('section'))
 
-    const { artist, application, photo, turnstileToken } = sentParts()
+    const { artist, application, photo, turnstileToken, acceptedTerms } = sentParts()
     expect(photo?.name).toBe('presse.jpg')
     expect(turnstileToken).toBe(TURNSTILE_TOKEN)
+    expect(acceptedTerms).toBe('true')
     expect(artist).toEqual({
       kind: 'artist',
       name: 'DJ Test',

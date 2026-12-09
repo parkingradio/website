@@ -212,12 +212,20 @@ artists, and among collectives (see [Profiles](collectives.md#profiles)). The do
 sent the request that this email belongs to an artist, or to a collective. To make that harder to abuse, the server
 only checks the email after Turnstile has accepted the token.
 
+**Applying is accepting the terms of use and the privacy policy.** Artists who apply this way accept Parking Radio's
+terms of use, which say, e.g., what it can do with the recordings of their performances (see
+[Conditions d'utilisation](../client/conditions.md)), and its privacy policy (see
+[Confidentialité](../client/confidentialite.md)), and for a collective, whoever applies accepts them on its behalf: the
+request has to say so, with `acceptedTerms`. Nothing about it is kept. Applications the team creates involve no
+acceptance.
+
 **When the page needs a new token.** Cloudflare only accepts each token once. To let artists fix their mistakes, the
-server checks the profile, each artist's profile for a collective, the application, and that the photos are of the
-right type, and of at most 10 MB, before it sends the token to Cloudflare. So if the request fails because one of those isn't valid, the page can
-send it again with the same token. The photos are only read once Cloudflare has accepted the token, though, since that
-takes the most work: a photo that can't be read (see [Photos](artists.md#photos)) is refused after that. After that
-error, or any other one, the token may already be used up, and the page needs to get a new one from the widget.
+server checks that the terms are accepted, the profile, each artist's profile for a collective, the application, and
+that the photos are of the right type, and of at most 10 MB, before it sends the token to Cloudflare. So if the request
+fails because one of those isn't valid, the page can send it again with the same token. The photos are only read once
+Cloudflare has accepted the token, though, since that takes the most work: a photo that can't be read (see
+[Photos](artists.md#photos)) is refused after that. After that error, or any other one, the token may already be used
+up, and the page needs to get a new one from the widget.
 
 ## `POST /api/applications`
 
@@ -230,6 +238,7 @@ A new artist or collective applies (see [Applying](#applying)). The request is `
 | `photo` | The photo of the artist, or of the collective, which can be left out (see [Photos](artists.md#photos)) |
 | `memberPhoto` | For a collective, its artists' photos: one part for each of its artists, in their order, where an empty part is no photo. Those after the last photo can be left out |
 | `turnstileToken` | The token Turnstile gave the page |
+| `acceptedTerms` | `true`, as JSON, like `artist`: whoever applies accepts the terms of use and the privacy policy (see [Applying](#applying)) |
 
 A few other fields or files, e.g. a form's submit button, are ignored. A second `photo` isn't, and neither is a
 `memberPhoto` part for an artist the collective doesn't have, or any from an artist applying alone: the request fails.
@@ -262,7 +271,7 @@ counting from 1 in their order, e.g. "Artiste 2 : Indiquez la ville.":
 
 | Status | When |
 |---|---|
-| 400 | A profile, the application or a photo isn't valid, including a photo that can't be read, the request is malformed (including a `memberPhoto` part too many), or Turnstile refused the token |
+| 400 | `acceptedTerms` isn't `true` ("Vous devez accepter les conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature."), a profile, the application or a photo isn't valid, including a photo that can't be read, the request is malformed (including a `memberPhoto` part too many), or Turnstile refused the token |
 | 409 | An artist applying alone has the email of an artist who already exists, or a collective the contact email of a collective that already exists |
 | 413 | A photo is larger than 10 MB, which is answered while the request is read, before anything else, or the request isn't `multipart/form-data` and is too large (see [Conventions](README.md#conventions)) |
 | 429 | The client sent too many requests |

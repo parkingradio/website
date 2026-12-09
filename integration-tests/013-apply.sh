@@ -60,7 +60,8 @@ apply() {
     if [ -n "${4-$PHOTO}" ]; then photo=(--form "photo=@${4-$PHOTO}"); fi
     for file in "${@:5}"; do photo+=(--form "memberPhoto=@${file:-$EMPTY}"); done
     request --header "CF-Connecting-IP: $1" --form-string "artist=$2" --form-string "application=${APPLICATION}" \
-        --form-string "turnstileToken=${3-$TURNSTILE_TOKEN}" ${photo[@]+"${photo[@]}"} "${BASE_URL}/api/applications"
+        --form-string "turnstileToken=${3-$TURNSTILE_TOKEN}" --form-string acceptedTerms=true ${photo[@]+"${photo[@]}"} \
+        "${BASE_URL}/api/applications"
 }
 
 echo "  an artist applies, and is added, as having added themselves"
@@ -180,7 +181,8 @@ photos="$(photos_on_disk)"
 statuses="$(for address in 198.51.100.18 198.51.100.19; do
     curl --silent --output /dev/null --write-out '%{http_code}\n' --header "CF-Connecting-IP: ${address}" \
         --form-string "artist=$(profile Simultaneous simultaneous@integration.test)" --form-string "application=${APPLICATION}" \
-        --form-string "turnstileToken=${TURNSTILE_TOKEN}" --form "photo=@${THIRD}" "${BASE_URL}/api/applications" &
+        --form-string "turnstileToken=${TURNSTILE_TOKEN}" --form-string acceptedTerms=true --form "photo=@${THIRD}" \
+        "${BASE_URL}/api/applications" &
 done | sort | tr '\n' ' ')"
 [ "$statuses" = '200 409 ' ] || fail "expected one application to be accepted and the other refused, got: ${statuses}"
 [ "$(photos_on_disk)" = "$((photos + 1))" ] || fail "expected only the photo of the artist who was added to be kept"
