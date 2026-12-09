@@ -47,6 +47,8 @@ type Form = Profile & {
   dates: string[]
   timeSlots: TimeSlotId[]
   details: string
+  // The terms of use and the privacy policy are accepted, which the form can't be sent without.
+  acceptedTerms: boolean
 }
 
 const EMPTY: Form = {
@@ -67,9 +69,13 @@ const EMPTY: Form = {
   dates: [],
   timeSlots: [],
   details: '',
+  acceptedTerms: false,
 }
 
-type Field = keyof ApplicantErrors['errors'] | keyof ApplicationFields | 'photo'
+type Field = keyof ApplicantErrors['errors'] | keyof ApplicationFields | 'photo' | 'acceptedTerms'
+
+// Like the server's (see `POST /api/applications`).
+const TERMS_NOT_ACCEPTED = "Vous devez accepter les conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature."
 
 // Who applies and the application, as they're sent, before they're checked.
 function sent(form: Form) {
@@ -118,6 +124,7 @@ function checked(form: Form, unpickedCountries: ReadonlyMap<number | null, strin
   if (photo) errors.photo = photo
   const performanceType = performanceTypesError(form.performanceTypes, form.otherChecked ? form.otherPerformanceType : null)
   if (performanceType) errors.performanceTypes ??= performanceType
+  if (!form.acceptedTerms) errors.acceptedTerms = TERMS_NOT_ACCEPTED
   const memberErrors: MemberErrors[] =
     form.kind === 'collective'
       ? form.members.map((member, index) => {
@@ -248,7 +255,7 @@ export function Appliquer() {
 
     setStatus({ state: 'sending' })
     const sent = await api.POST('/api/applications', {
-      body: { artist: applicant, application, photo: form.photo ?? undefined, memberPhoto: memberPhotos(form), turnstileToken },
+      body: { artist: applicant, application, photo: form.photo ?? undefined, memberPhoto: memberPhotos(form), turnstileToken, acceptedTerms: true },
       bodySerializer: formData,
     })
     if (sent.ok) {
@@ -507,6 +514,29 @@ export function Appliquer() {
           <div className="send">
             <div />
             <div className="send-inner">
+              <div className="terms">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.acceptedTerms}
+                    aria-invalid={errors.acceptedTerms ? true : undefined}
+                    onChange={(event) => update('acceptedTerms', event.target.checked)}
+                  />
+                  {/* The links open in a new tab, so that the form, which isn't kept, isn't lost. */}
+                  <span>
+                    J'ai lu et j'accepte{collective && ', au nom du collectif,'} les{' '}
+                    <a href="/conditions" target="_blank" rel="noreferrer">
+                      conditions d'utilisation
+                    </a>{' '}
+                    et la{' '}
+                    <a href="/confidentialite" target="_blank" rel="noreferrer">
+                      politique de confidentialité
+                    </a>{' '}
+                    <span className="required">*</span>
+                  </span>
+                </label>
+                <FieldError message={errors.acceptedTerms} />
+              </div>
               {errorCount > 0 && (
                 <p className="send-error" role="alert">
                   {errorCount === 1 ? 'Il manque un champ obligatoire ou un champ est à corriger.' : `${errorCount} champs sont à remplir ou à corriger.`}
@@ -522,13 +552,7 @@ export function Appliquer() {
                 {status.state === 'sending' ? 'envoi…' : 'envoyer ma candidature'}
               </button>
               <p className="send-note">
-                Les champs marqués d'un <span className="required">*</span> sont obligatoires. Votre candidature est envoyée à l'équipe de
-                parking.radio. Notre{' '}
-                {/* In a new tab, so that the form, which isn't kept, isn't lost. */}
-                <a href="/confidentialite" target="_blank" rel="noreferrer">
-                  politique de confidentialité
-                </a>{' '}
-                explique ce que nous en faisons.
+                Les champs marqués d'un <span className="required">*</span> sont obligatoires.
               </p>
             </div>
           </div>

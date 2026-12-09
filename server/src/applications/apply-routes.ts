@@ -33,6 +33,10 @@ const INVALID_REQUEST: z.infer<typeof ApiError> = { ok: false, error: 'Candidatu
 const INTERNAL_ERROR = 'Une erreur est survenue. Réessayez plus tard.'
 const EMAIL_TAKEN: z.infer<typeof ApiError> = { ok: false, error: 'Un artiste est déjà inscrit avec cette adresse e-mail.' }
 const COLLECTIVE_EMAIL_TAKEN: z.infer<typeof ApiError> = { ok: false, error: 'Un collectif est déjà inscrit avec cette adresse e-mail.' }
+const TERMS_NOT_ACCEPTED: z.infer<typeof ApiError> = {
+  ok: false,
+  error: "Vous devez accepter les conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature.",
+}
 const TURNSTILE_REFUSED: z.infer<typeof ApiError> = { ok: false, error: 'La vérification anti-robot a échoué. Réessayez.' }
 const TURNSTILE_UNAVAILABLE: z.infer<typeof ApiError> = {
   ok: false,
@@ -52,6 +56,7 @@ const ApplyForm = z.object({
       'Those after the last photo can be left out',
   }),
   turnstileToken: z.string().meta({ description: 'The token the Turnstile widget gave the page' }),
+  acceptedTerms: z.literal(true).meta({ description: 'Whoever applies accepts the terms of use and the privacy policy, as JSON, like `artist`' }),
 })
 
 // What the request can send (see `readPhotoForm`): the photos of a collective and a few of its artists, and room for a
@@ -62,12 +67,13 @@ const LIMITS: FormLimits = { files: 10, fields: 10, fieldSize: 256 * 1024 }
 // its artists', in order.
 type Sent = { applied: Applied; photo: SentPhoto | null; memberPhotos: (SentPhoto | null)[]; application: ApplicationFields }
 
-// Checks who applies, the types of the photos and the application that were sent. Returns what to save of them, or the
+// Checks that the terms are accepted, who applies, the types of the photos and the application that were sent. Returns what to save of them, or the
 // error for the first one that isn't valid. The photos are only read once the token is checked (see `sized`).
 function validated(form: PhotoForm): Sent | z.infer<typeof ApiError> {
   const sentArtist = jsonField(form.fields.artist)
   const sentApplication = jsonField(form.fields.application)
   if (sentArtist === undefined || sentApplication === undefined) return INVALID_REQUEST
+  if (!ApplyForm.shape.acceptedTerms.safeParse(jsonField(form.fields.acceptedTerms)).success) return TERMS_NOT_ACCEPTED
   try {
     const applicant = applied(validateApplicant(sentArtist))
     const members = 'members' in applicant ? applicant.members.length : 0

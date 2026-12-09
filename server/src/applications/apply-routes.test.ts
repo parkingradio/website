@@ -141,19 +141,21 @@ type Parts = {
   artist?: object | string
   application?: object | string
   turnstileToken?: string
+  acceptedTerms?: boolean | string
   photo?: Buffer | null
   // The "memberPhoto" parts, in order, where null is an empty part.
   memberPhotos?: (Buffer | null)[]
   extra?: ExtraPart[]
 }
 
-// A multipart/form-data body, as applying takes it: the profile and the application as JSON, the token, and the photos.
-// Parts set to undefined are left out.
+// A multipart/form-data body, as applying takes it: the profile and the application as JSON, the token, the terms
+// accepted, and the photos. Parts set to undefined are left out.
 function multipart(parts: Parts = {}) {
-  const { artist, application, turnstileToken, photo, memberPhotos, extra } = {
+  const { artist, application, turnstileToken, acceptedTerms, photo, memberPhotos, extra } = {
     artist: asArtist(),
     application: fields(),
     turnstileToken: 'token',
+    acceptedTerms: true,
     photo: JPEG,
     memberPhotos: [],
     extra: [],
@@ -161,7 +163,7 @@ function multipart(parts: Parts = {}) {
   }
   const boundary = 'test-boundary'
   const chunks: Buffer[] = []
-  const field = (name: string, value: object | string | undefined) => {
+  const field = (name: string, value: object | string | boolean | undefined) => {
     if (value === undefined) return
     chunks.push(
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n`),
@@ -172,6 +174,7 @@ function multipart(parts: Parts = {}) {
   field('artist', artist)
   field('application', application)
   field('turnstileToken', turnstileToken)
+  field('acceptedTerms', acceptedTerms)
   const file = (name: string, body: Buffer) =>
     chunks.push(
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="photo"\r\nContent-Type: image/jpeg\r\n\r\n`),
@@ -429,6 +432,16 @@ describe('POST /api/applications', () => {
     expect(response.json()).toEqual({ ok: false, error: 'La vérification anti-robot a échoué. Réessayez.' })
   })
 
+  it('takes the parts that say they are JSON', async () => {
+    const app = await buildApp()
+    const { payload, headers } = multipart()
+    let json = payload.toString('latin1')
+    for (const part of ['artist', 'application', 'acceptedTerms']) json = json.replace(`name="${part}"\r\n`, `name="${part}"\r\nContent-Type: application/json\r\n`)
+    const response = await app.inject({ method: 'POST', url: '/api/applications', payload: Buffer.from(json, 'latin1'), headers: { ...headers, 'cf-connecting-ip': '203.0.113.250' } })
+    expect(response.statusCode).toBe(200)
+    expect(artists).toMatchObject([{ name: 'DJ Test' }])
+  })
+
   it('ignores other fields and files, e.g. a submit button', async () => {
     const app = await buildApp()
     const extra = [
@@ -448,9 +461,13 @@ describe('POST /api/applications', () => {
     expect(store.apply).not.toHaveBeenCalled()
   })
 
-  it('explains, in French, what is wrong with an invalid profile, photo or application, without checking the token or storing anything', async () => {
+  it('explains, in French, what is wrong with an invalid profile, photo or application, or terms not accepted, without checking the token or storing anything', async () => {
     const app = await buildApp()
+    const terms = "Vous devez accepter les conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature."
     const invalid = [
+      { parts: { acceptedTerms: undefined }, error: terms },
+      { parts: { acceptedTerms: false }, error: terms },
+      { parts: { acceptedTerms: '"true"' }, error: terms },
       { parts: { artist: asArtist({ links: { soundcloud: 'https://instagram.com/foo' } }) }, error: "SoundCloud : ce n'est pas une adresse SoundCloud." },
       { parts: { artist: asArtist({ email: 'pas une adresse' }) }, error: 'Indiquez une adresse e-mail valide.' },
       // Which the team can leave out, but artists can't.
@@ -515,7 +532,7 @@ describe('POST /api/applications', () => {
     const app = await buildApp()
     const refused = [
       await apply(app, { extra: Array.from({ length: 10 }, (_, i) => ({ name: `file${i}`, value: 'x', filename: 'x.bin' })) }),
-      await apply(app, { extra: Array.from({ length: 8 }, (_, i) => ({ name: `field${i}`, value: 'x' })) }),
+      await apply(app, { extra: Array.from({ length: 7 }, (_, i) => ({ name: `field${i}`, value: 'x' })) }),
       await apply(app, { artist: asArtist({ bio: 'x'.repeat(256 * 1024) }) }),
     ]
     for (const response of refused) {

@@ -875,6 +875,41 @@
   gap: 1rem 1.5rem;
 }
 
+/* The checkbox that accepts the terms of use and the privacy policy, on a line of its own, first. */
+.appliquer .terms {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.appliquer .terms label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.appliquer .terms input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0.15rem 0 0;
+  accent-color: var(--black);
+  cursor: pointer;
+}
+
+/* A native checkbox, which shows its error with an outline rather than a border, but not while its focus outline is shown. */
+.appliquer .terms input[aria-invalid='true'] {
+  box-shadow: none;
+}
+
+.appliquer .terms input[aria-invalid='true']:not(:focus-visible) {
+  outline: 2px solid var(--error);
+  outline-offset: 1px;
+}
+
 /* On a line of its own, above the button. No space is kept for Turnstile's widget, since it's usually not shown. */
 .appliquer .turnstile {
   width: 100%;
@@ -920,7 +955,7 @@
   color: var(--muted);
 }
 
-.appliquer .send-note a {
+.appliquer .terms a {
   color: inherit;
 }
 

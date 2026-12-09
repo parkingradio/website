@@ -1978,6 +1978,11 @@ export interface paths {
                         memberPhoto?: Blob[];
                         /** @description The token the Turnstile widget gave the page */
                         turnstileToken: string;
+                        /**
+                         * @description Whoever applies accepts the terms of use and the privacy policy, as JSON, like `artist`
+                         * @enum {boolean}
+                         */
+                        acceptedTerms: true;
                     };
                 };
             };

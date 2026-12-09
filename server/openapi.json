@@ -9712,12 +9712,20 @@
                   "turnstileToken": {
                     "type": "string",
                     "description": "The token the Turnstile widget gave the page"
+                  },
+                  "acceptedTerms": {
+                    "type": "boolean",
+                    "description": "Whoever applies accepts the terms of use and the privacy policy, as JSON, like `artist`",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
                   "artist",
                   "application",
-                  "turnstileToken"
+                  "turnstileToken",
+                  "acceptedTerms"
                 ]
               },
               "encoding": {
@@ -9725,6 +9733,9 @@
                   "contentType": "application/json"
                 },
                 "application": {
+                  "contentType": "application/json"
+                },
+                "acceptedTerms": {
                   "contentType": "application/json"
                 }
               }

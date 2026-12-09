@@ -299,6 +299,7 @@ async function apply(
   const last = members.findLastIndex((member) => member.photo)
   for (const member of members.slice(0, last + 1)) form.append('memberPhoto', member.photo ? photo(member.photo) : new Blob(), 'photo.png')
   form.set('turnstileToken', TURNSTILE_TOKEN)
+  form.set('acceptedTerms', 'true')
   // Without the session: artists don't have one.
   await request(server.url, 'POST', '/api/applications', form, { 'CF-Connecting-IP': address })
 }

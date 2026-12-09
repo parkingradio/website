@@ -81,12 +81,12 @@ async function nonEmpty(body: Promise<Buffer>): Promise<Buffer | undefined> {
   return read.length > 0 ? read : undefined
 }
 
-// The value of a field sent as JSON, or undefined when it isn't JSON. The multipart plugin has already parsed it when
-// its part says it's application/json.
+// The value of a field sent as JSON, or undefined when it isn't JSON, or isn't there. The multipart plugin has already
+// parsed it when its part says it's application/json.
 export function jsonField(value: unknown): unknown {
-  if (typeof value === 'object') return value
+  if (typeof value !== 'string') return value
   try {
-    return JSON.parse(typeof value === 'string' ? value : '')
+    return JSON.parse(value)
   } catch {
     return undefined
   }

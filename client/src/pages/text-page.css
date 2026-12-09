@@ -1,10 +1,10 @@
-/* A column of text, like Synth Meetups'. */
-.confidentialite {
+/* The pages that are a column of text, like Synth Meetups', e.g. the privacy policy and the terms of use. */
+.text-page {
   padding: 2rem 1.5rem 3rem;
   color: #1c1c1c;
 }
 
-.confidentialite .content {
+.text-page .content {
   max-width: 700px;
   margin: 0 auto;
   line-height: 1.6;
@@ -12,14 +12,15 @@
   font-weight: 300;
 }
 
-.confidentialite h1,
-.confidentialite h2 {
+.text-page h1,
+.text-page h2,
+.text-page h3 {
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   font-weight: 700;
 }
 
 /* Same heading as the other pages. */
-.confidentialite h1 {
+.text-page h1 {
   margin: 2rem 0 1rem;
   text-transform: uppercase;
   font-size: clamp(2.25rem, 7vw, 3.5rem);
@@ -27,27 +28,33 @@
   letter-spacing: -0.02em;
 }
 
-/* The reader's questions, which read better as they're written than in capitals. */
-.confidentialite h2 {
+/* Headings, often the reader's questions, which read better as they're written than in capitals. */
+.text-page h2 {
   margin: 2.5rem 0 0.5rem;
   font-size: 1.2rem;
   line-height: 1.3;
 }
 
-.confidentialite .updated {
+.text-page h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.text-page .updated {
   margin-top: 2.5rem;
   font-size: 13px;
 }
 
-.confidentialite strong {
+.text-page strong {
   font-weight: 700;
 }
 
-.confidentialite ul {
+.text-page ul {
   padding-left: 1.25rem;
 }
 
-.confidentialite a {
+.text-page a {
   color: inherit;
   overflow-wrap: anywhere;
 }

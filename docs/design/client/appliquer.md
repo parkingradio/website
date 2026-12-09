@@ -86,7 +86,17 @@ errors update as the fields are fixed, and the form says how many are left to fi
 collective's artists, though, it's as if the form wasn't sent yet until a try to send it includes them, e.g. for an
 artist added since: until then, their errors don't count either.
 
-Above the button that sends the form, a Cloudflare Turnstile checks that the artist is a person, usually without them
+Above the button that sends the form, a checkbox (*), unchecked to start with, accepts the terms of use and the privacy
+policy (see [Conditions d'utilisation](conditions.md), [Confidentialité](confidentialite.md), and
+[Applying](../server/applications.md#applying)), so that artists know what's done with their application before they
+send it: « J'ai lu et j'accepte les conditions d'utilisation et la politique de confidentialité », or for a collective
+« J'ai lu et j'accepte, au nom du collectif, les conditions d'utilisation et la politique de confidentialité ». Each of
+the two links to its page, in a new tab, so that what's filled in the form isn't lost. The form can't be sent until
+it's checked: like the other fields, it says so once the artist tries to send the form, « Vous devez accepter les
+conditions d'utilisation et la politique de confidentialité pour envoyer votre candidature. », and counts among the
+errors to fix.
+
+Between the checkbox and the button, a Cloudflare Turnstile checks that the artist is a person, usually without them
 having to do anything: its checkbox is only shown when Cloudflare needs the artist to click it. The form can't be sent
 until Turnstile has vouched for the artist (the form says so if they try), and it gets a new token whenever an
 application is refused, since Cloudflare only checks each token once (see
@@ -94,10 +104,7 @@ application is refused, since Cloudflare only checks each token once (see
 [Configuration](architecture.md#configuration)), so the widget only shows once the page has the configuration, and the
 form can't be sent when it can't be fetched: it then says so, and to reload the page.
 
-Under the button, a note says that the fields marked "*" are mandatory, that the application goes to Parking Radio's
-team, and that the privacy policy says what's done with it, with a link to it (see
-[Confidentialité](confidentialite.md)), so that artists know before they send it. The link opens in a new tab, so that
-what's filled in the form isn't lost.
+Under the button, a note says that the fields marked "*" are mandatory.
 
 When an artist sends the form, it goes to `POST /api/applications`, which creates the artist, or the collective and its
 artists, and the application, and sends the emails about it (see [Applying](../server/applications.md#applying) and
