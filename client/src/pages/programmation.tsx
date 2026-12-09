@@ -1,185 +1,292 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useApi } from '../api/use-api'
+import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
-import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../quebec-time'
-import { eventsListing } from './programmation/listing'
-import type { Listing, Row } from './programmation/listing'
+import { QUEBEC_TIME_ZONE, formatLongQuebecDay, formatQuebecTime, quebecDayAndTime, quebecInstant } from '../quebec-time'
+import { LoadStatus } from './programmation/load-status'
+import { CATEGORIES, EVERY_EVENT, byMonth, categoriesOf, filtered, lineupOf, searchedWords, weekOf } from './programmation/events'
+import type { Category, PublicEvent } from './programmation/events'
+import { ProgrammationLegacy } from './programmation-legacy'
 import './programmation.css'
 
-type Filter = 'upcoming' | 'past'
-
-// Events' days and times are in Québec time, like the rest of the site, whatever the time zone of the browser.
-const inQuebec = { timeZone: QUEBEC_TIME_ZONE } as const
-const monthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'long', year: 'numeric' })
-const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
-const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
-const shortMonthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'short' })
-
-// The name is always written in lowercase, whatever its capitalization, e.g. in an event's title.
-function lowercaseName(text: string) {
-  return text.replace(/parking\.radio/gi, 'parking.radio')
-}
-
-// The public events, with the link to their calendar feed, which doesn't depend on whether they could be loaded.
+// Programmation (see docs/design/client/programmation.md), while the `nouvelle-programmation` flag is on, and otherwise
+// the legacy page (programmation-legacy.tsx), which asks for other events. Until the page knows which one to show, it only
+// says that it's loading, without the layout of either.
 export function Programmation() {
-  const events = useApi('/api/events')
-  if (events.kind !== 'loaded') return <ProgrammationStatus failed={events.kind === 'error'} />
-  return <ProgrammationList {...eventsListing(events.value)} />
+  const nouvelle = useFeature('nouvelle-programmation')
+  if (nouvelle === undefined) {
+    return (
+      <div className="programmation-loading">
+        <LoadStatus failed={false} />
+      </div>
+    )
+  }
+  return nouvelle ? <EveryEvent /> : <ProgrammationLegacy />
 }
 
-// Subscribing to the calendar feed of the public events (see `GET /calendar.ics` in docs/design/server/events.md), which
-// a webcal:// link opens in the calendar app.
-function CalendarLink() {
+function EveryEvent() {
+  const events = useApi('/api/events', { params: { query: EVERY_EVENT } })
+  if (events.kind !== 'loaded') return <Status failed={events.kind === 'error'} />
+  return <ProgrammationPage upcoming={events.value.upcoming} past={events.value.past} />
+}
+
+type Tab = 'upcoming' | 'past'
+
+// The page's title, and what's under it once the events are loaded: the link to RA and the counts.
+function Header({ children }: { children?: ReactNode }) {
   return (
-    <a className="calendar-link" href={`webcal://${window.location.host}/calendar.ics`}>
-      s'abonner au calendrier
-    </a>
+    <header className="programmation-header">
+      <h1>Programmation</h1>
+      {children && <p className="links">{children}</p>}
+    </header>
   )
 }
 
 // The page while the events are loading, or once they couldn't be.
-function ProgrammationStatus({ failed }: { failed: boolean }) {
+function Status({ failed }: { failed: boolean }) {
   return (
     <div className="programmation">
-      <div className="programmation-inner">
-        <header className="programmation-header">
-          <div>
-            <h1>Programmation</h1>
-            <CalendarLink />
-          </div>
-        </header>
-        {failed ? (
-          <p className="status">
-            La programmation n'a pas pu être chargée.{' '}
-            <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
-              {/* A non-breaking space keeps the arrow from wrapping onto a line of its own. */}
-              Voir nos événements sur Resident Advisor&nbsp;→
-            </a>
-          </p>
-        ) : (
-          <p className="status">Chargement…</p>
-        )}
-      </div>
+      <Header />
+      <LoadStatus failed={failed} />
     </div>
   )
 }
 
-export function ProgrammationList({ upcoming, past }: Listing) {
-  const [filter, setFilter] = useState<Filter>('upcoming')
+// What the page says when the tab shows no events: when it has none, or else, when the filters find none of them, with
+// what's searched, if anything.
+function nothingShown(tab: Tab, empty: boolean, searched: string | null): string {
+  if (empty) return tab === 'upcoming' ? 'Rien de prévu pour le moment. Revenez bientôt.' : 'Aucun événement passé.'
+  const events = tab === 'upcoming' ? 'Aucun événement à venir' : 'Aucun événement passé'
+  return searched ? `${events} pour « ${searched} ».` : `${events} dans ces catégories.`
+}
 
-  // In the server's order: the soonest first, or the most recent first.
-  const shown = filter === 'upcoming' ? upcoming : past
+// E.g. "1 passé" or "20 passés".
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
+
+export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[]; past: PublicEvent[] }) {
+  const [tab, setTab] = useState<Tab>('upcoming')
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<ReadonlySet<Category>>(new Set())
+  const searchField = useRef<HTMLInputElement>(null)
+  // Where the focus goes when what has it goes away, e.g. « tout effacer » once it's clicked.
+  const focusSearch = () => searchField.current?.focus()
+
+  const tabEvents = tab === 'upcoming' ? upcoming : past
+  const words = searchedWords(search)
+  const filtering = words.length > 0 || selected.size > 0
+  const shown = filtered(tabEvents, words, selected)
+
+  const toggle = (category: Category) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (!next.delete(category)) next.add(category)
+      return next
+    })
 
   return (
     <div className="programmation">
-      <div className="programmation-inner">
-        <header className="programmation-header">
-          <div>
-            <h1>Programmation</h1>
-            <a className="ra-link" href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
-              parking.radio sur Resident Advisor ↗
-            </a>
-            <CalendarLink />
-          </div>
-          <div className="filters" role="group" aria-label="période">
-            <button type="button" aria-pressed={filter === 'upcoming'} onClick={() => setFilter('upcoming')}>
-              à venir
-            </button>
-            <button type="button" aria-pressed={filter === 'past'} onClick={() => setFilter('past')}>
-              passés
-            </button>
-          </div>
-        </header>
-
-        {shown.length === 0 ? (
-          <p className="status">
-            {filter === 'upcoming' ? 'Rien de prévu pour le moment. Revenez bientôt.' : 'Aucun événement passé.'}
-          </p>
-        ) : (
-          groupByMonth(shown).map(([month, monthEvents]) => (
-            <section key={month} className="month">
-              <h2>{month}</h2>
-              <ol>
-                {monthEvents.map((event) => (
-                  <EventRow key={event.id} event={event} />
-                ))}
-              </ol>
-            </section>
-          ))
-        )}
-      </div>
-    </div>
-  )
-}
-
-function EventRow({ event }: { event: Row }) {
-  const title = lowercaseName(event.title)
-  const start = new Date(event.start)
-
-  return (
-    <li className="event">
-      <time className="event-date" dateTime={event.start}>
-        <span className="weekday">{weekdayFormat.format(start).replace('.', '')}</span>
-        <span className="day">{dayFormat.format(start)}</span>
-        <span className="short-month">{shortMonthFormat.format(start).replace('.', '')}</span>
-      </time>
-      <Flyer event={event} />
-      <div className="event-body">
-        <h3>
-          {event.url ? (
-            <a href={event.url} target="_blank" rel="noreferrer">
-              {title}
-            </a>
-          ) : (
-            title
-          )}
-        </h3>
-        <p className="event-meta">
-          {formatQuebecTime(start)} – {formatQuebecTime(event.end)}
-        </p>
-        {event.lineup.length > 0 && <p className="event-lineup">{lowercaseName(event.lineup.join(' / '))}</p>}
-      </div>
-      {event.url && (
-        <a className="event-ra" href={event.url} target="_blank" rel="noreferrer" aria-label={`${title} sur RA`}>
-          voir sur RA →
+      <Header>
+        <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
+          parking.radio sur Resident Advisor ↗
         </a>
+        <span className="counts" aria-live="polite">
+          {filtering
+            ? `${shown.length} sur ${plural(tabEvents.length, 'événement')}`
+            : `${upcoming.length} à venir · ${plural(past.length, 'passé')}`}
+        </span>
+      </Header>
+
+      <div className="filters">
+        <div className="search">
+          <input
+            ref={searchField}
+            type="text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="artiste / événement"
+            aria-label="Rechercher un artiste ou un événement"
+          />
+          {search !== '' && (
+            <button
+              type="button"
+              aria-label="effacer la recherche"
+              onClick={() => {
+                setSearch('')
+                focusSearch()
+              }}
+            >
+              ×
+            </button>
+          )}
+        </div>
+        <div className="tabs" role="group" aria-label="période">
+          <button type="button" aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
+            à venir
+          </button>
+          <button type="button" aria-pressed={tab === 'past'} onClick={() => setTab('past')}>
+            passés
+          </button>
+        </div>
+        <div className="categories">
+          <div role="group" aria-label="catégories">
+            {categoriesOf(tabEvents, selected).map(({ category, count }) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={selected.has(category)}
+                onClick={() => {
+                  toggle(category)
+                  // Unselected, a category without events goes away, and the focus with it, unless it's moved.
+                  if (count === 0) focusSearch()
+                }}
+              >
+                {CATEGORIES[category]} <span className="count">{count}</span>
+              </button>
+            ))}
+          </div>
+          {/* Outside the categories, which scroll sideways on phones, so that it's always in view. */}
+          {selected.size > 0 && (
+            <button
+              type="button"
+              className="clear"
+              onClick={() => {
+                setSelected(new Set())
+                focusSearch()
+              }}
+            >
+              tout effacer <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week upcoming={upcoming} />}
+
+      {shown.length === 0 ? (
+        <p className="status">{nothingShown(tab, tabEvents.length === 0, words.length > 0 ? search.trim() : null)}</p>
+      ) : (
+        byMonth(shown).map(({ month, lines }) => (
+          <section key={month} className="month">
+            <h2>{month}</h2>
+            <ol>
+              {lines.map(({ event, firstOfDay }) => (
+                <EventLine key={event.id} event={event} firstOfDay={firstOfDay} />
+              ))}
+            </ol>
+          </section>
+        ))
       )}
+    </div>
+  )
+}
+
+const inQuebec = { timeZone: QUEBEC_TIME_ZONE } as const
+// E.g. "mer", without the dot Intl writes.
+const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
+const weekday = (date: Date) => weekdayFormat.format(date).replace('.', '')
+const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
+
+// "cette semaine": the next 7 days from today, in Québec, with the events that start each day.
+function Week({ upcoming }: { upcoming: PublicEvent[] }) {
+  const today = quebecDayAndTime(new Date()).day
+  return (
+    <section className="week">
+      <h2>cette semaine</h2>
+      <ol>
+        {weekOf(upcoming, today).map(({ day, events }, offset) => {
+          const noon = quebecInstant(day, '12:00')!
+          return (
+            <li key={day} className={events.length === 0 ? 'empty' : undefined} aria-current={offset === 0 ? 'date' : undefined}>
+              <time className="week-day" dateTime={day}>
+                <span className="day">{Number(day.slice(8))}</span>{' '}
+                <span className="label">{offset === 0 ? 'auj.' : offset === 1 ? 'demain' : weekday(noon)}</span>
+              </time>
+              {events.length === 0 ? (
+                <p className="nothing">—</p>
+              ) : (
+                <ul>
+                  {events.map((event) => (
+                    <li key={event.id} className={event.cancelled ? 'cancelled' : undefined}>
+                      <Times event={event} />
+                      <span className="title">{event.title}</span>
+                      <Lineup event={event} />
+                      {event.cancelled && <span className="tag annule">annulé</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function Times({ event }: { event: PublicEvent }) {
+  return (
+    <span className="times">
+      {/* The "–" stays with the start, should the times wrap. */}
+      {formatQuebecTime(event.start)}&nbsp;– {formatQuebecTime(event.end)}
+    </span>
+  )
+}
+
+// The event's lineup, its names separated by "/", or « à confirmer ».
+function Lineup({ event }: { event: PublicEvent }) {
+  const lineup = lineupOf(event)
+  if (lineup.kind === 'to-confirm') return <span className="lineup to-confirm">à confirmer</span>
+  return (
+    <span className="lineup">
+      {lineup.names.map((name, index) => (
+        <span key={index}>
+          {index > 0 && <span className="separator"> / </span>}
+          {name}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDay: boolean }) {
+  const start = new Date(event.start)
+  return (
+    <li className={event.cancelled ? 'event cancelled' : 'event'}>
+      <span className="date">
+        {firstOfDay && (
+          <time dateTime={event.start}>
+            {weekday(start)} <span className="day">{dayFormat.format(start)}</span>
+          </time>
+        )}
+      </span>
+      <span className="flyer" aria-hidden="true">
+        {event.flyer ? (
+          <img src={event.flyer[320]} alt="" loading="lazy" />
+        ) : (
+          <span className="placeholder">
+            parking
+            <br />
+            .radio
+          </span>
+        )}
+      </span>
+      <span className="main">
+        <Lineup event={event} />
+      </span>
+      <span className="tags">
+        <span className="tag title">{event.title}</span>
+        {event.cancelled && <span className="tag annule">annulé</span>}
+      </span>
+      <Times event={event} />
+      <span className="ra">
+        {event.raEvent && (
+          <a href={event.raEvent} target="_blank" rel="noreferrer" aria-label={`voir sur RA : ${event.title}, ${formatLongQuebecDay(event.start)}`}>
+            <span className="long">voir sur RA</span>
+            <span className="short">RA</span> →
+          </a>
+        )}
+      </span>
     </li>
   )
-}
-
-// The event's flyer, or a placeholder when it has none.
-function Flyer({ event }: { event: Row }) {
-  if (!event.flyer) {
-    return (
-      <div className="event-flyer placeholder" aria-hidden="true">
-        parking
-        <br />
-        .radio
-      </div>
-    )
-  }
-  const image = <img src={event.flyer} alt="" loading="lazy" />
-  if (!event.url) {
-    return (
-      <div className="event-flyer" aria-hidden="true">
-        {image}
-      </div>
-    )
-  }
-  return (
-    // The title links to the same page, so this link is skipped by keyboard and screen readers.
-    <a className="event-flyer" href={event.url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
-      {image}
-    </a>
-  )
-}
-
-function groupByMonth(events: Row[]): [string, Row[]][] {
-  const groups = new Map<string, Row[]>()
-  for (const event of events) {
-    const month = monthFormat.format(new Date(event.start))
-    groups.set(month, [...(groups.get(month) ?? []), event])
-  }
-  return [...groups]
 }

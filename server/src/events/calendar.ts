@@ -13,8 +13,8 @@ const NAME = 'Parking Radio'
 // How often subscribers are asked to read the feed again.
 const REFRESH_INTERVAL = 'PT1H'
 const LOCATION = 'parking.radio'
-// How cancelled events are marked, as on Programmation (`CANCELLED` in client/src/public-events.ts), the way RA marks its
-// cancelled events.
+// How cancelled events are marked, the way RA marks its cancelled events, like the public pages that do
+// (`CANCELLED` in client/src/public-events.ts).
 const CANCELLED = '[CANCELLED]'
 // How long browsers and calendar apps can keep the feed.
 const CACHE_CONTROL = 'public, max-age=300'

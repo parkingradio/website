@@ -1,0 +1,180 @@
+import { useState } from 'react'
+import { useApi } from '../api/use-api'
+import { RA_PROMOTER_URL } from '../ra'
+import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../quebec-time'
+import { LoadStatus } from './programmation/load-status'
+import { eventsListing } from './programmation-legacy/listing'
+import type { Listing, Row } from './programmation-legacy/listing'
+import './programmation-legacy.css'
+
+// Programmation as it was before the `nouvelle-programmation` feature flag, which it shows while the flag is off (see
+// docs/design/client/programmation-legacy.md). Retiring the flag takes deleting it, along with its CSS, its tests and
+// programmation-legacy/.
+
+type Filter = 'upcoming' | 'past'
+
+// Events' days and times are in Québec time, like the rest of the site, whatever the time zone of the browser.
+const inQuebec = { timeZone: QUEBEC_TIME_ZONE } as const
+const monthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'long', year: 'numeric' })
+const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
+const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
+const shortMonthFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, month: 'short' })
+
+// The name is always written in lowercase, whatever its capitalization, e.g. in an event's title.
+function lowercaseName(text: string) {
+  return text.replace(/parking\.radio/gi, 'parking.radio')
+}
+
+// The public events, with the link to their calendar feed, which doesn't depend on whether they could be loaded.
+export function ProgrammationLegacy() {
+  const events = useApi('/api/events')
+  if (events.kind !== 'loaded') return <ProgrammationStatus failed={events.kind === 'error'} />
+  return <ProgrammationList {...eventsListing(events.value)} />
+}
+
+// Subscribing to the calendar feed of the public events (see `GET /calendar.ics` in docs/design/server/events.md), which
+// a webcal:// link opens in the calendar app.
+function CalendarLink() {
+  return (
+    <a className="calendar-link" href={`webcal://${window.location.host}/calendar.ics`}>
+      s'abonner au calendrier
+    </a>
+  )
+}
+
+// The page while the events are loading, or once they couldn't be.
+function ProgrammationStatus({ failed }: { failed: boolean }) {
+  return (
+    <div className="programmation-legacy">
+      <div className="programmation-legacy-inner">
+        <header className="programmation-legacy-header">
+          <div>
+            <h1>Programmation</h1>
+            <CalendarLink />
+          </div>
+        </header>
+        <LoadStatus failed={failed} />
+      </div>
+    </div>
+  )
+}
+
+export function ProgrammationList({ upcoming, past }: Listing) {
+  const [filter, setFilter] = useState<Filter>('upcoming')
+
+  // In the server's order: the soonest first, or the most recent first.
+  const shown = filter === 'upcoming' ? upcoming : past
+
+  return (
+    <div className="programmation-legacy">
+      <div className="programmation-legacy-inner">
+        <header className="programmation-legacy-header">
+          <div>
+            <h1>Programmation</h1>
+            <a className="ra-link" href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
+              parking.radio sur Resident Advisor ↗
+            </a>
+            <CalendarLink />
+          </div>
+          <div className="filters" role="group" aria-label="période">
+            <button type="button" aria-pressed={filter === 'upcoming'} onClick={() => setFilter('upcoming')}>
+              à venir
+            </button>
+            <button type="button" aria-pressed={filter === 'past'} onClick={() => setFilter('past')}>
+              passés
+            </button>
+          </div>
+        </header>
+
+        {shown.length === 0 ? (
+          <p className="status">
+            {filter === 'upcoming' ? 'Rien de prévu pour le moment. Revenez bientôt.' : 'Aucun événement passé.'}
+          </p>
+        ) : (
+          groupByMonth(shown).map(([month, monthEvents]) => (
+            <section key={month} className="month">
+              <h2>{month}</h2>
+              <ol>
+                {monthEvents.map((event) => (
+                  <EventRow key={event.id} event={event} />
+                ))}
+              </ol>
+            </section>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+function EventRow({ event }: { event: Row }) {
+  const title = lowercaseName(event.title)
+  const start = new Date(event.start)
+
+  return (
+    <li className="event">
+      <time className="event-date" dateTime={event.start}>
+        <span className="weekday">{weekdayFormat.format(start).replace('.', '')}</span>
+        <span className="day">{dayFormat.format(start)}</span>
+        <span className="short-month">{shortMonthFormat.format(start).replace('.', '')}</span>
+      </time>
+      <Flyer event={event} />
+      <div className="event-body">
+        <h3>
+          {event.url ? (
+            <a href={event.url} target="_blank" rel="noreferrer">
+              {title}
+            </a>
+          ) : (
+            title
+          )}
+        </h3>
+        <p className="event-meta">
+          {formatQuebecTime(start)} – {formatQuebecTime(event.end)}
+        </p>
+        {event.lineup.length > 0 && <p className="event-lineup">{lowercaseName(event.lineup.join(' / '))}</p>}
+      </div>
+      {event.url && (
+        <a className="event-ra" href={event.url} target="_blank" rel="noreferrer" aria-label={`${title} sur RA`}>
+          voir sur RA →
+        </a>
+      )}
+    </li>
+  )
+}
+
+// The event's flyer, or a placeholder when it has none.
+function Flyer({ event }: { event: Row }) {
+  if (!event.flyer) {
+    return (
+      <div className="event-flyer placeholder" aria-hidden="true">
+        parking
+        <br />
+        .radio
+      </div>
+    )
+  }
+  const image = <img src={event.flyer} alt="" loading="lazy" />
+  if (!event.url) {
+    return (
+      <div className="event-flyer" aria-hidden="true">
+        {image}
+      </div>
+    )
+  }
+  return (
+    // The title links to the same page, so this link is skipped by keyboard and screen readers.
+    <a className="event-flyer" href={event.url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
+      {image}
+    </a>
+  )
+}
+
+function groupByMonth(events: Row[]): [string, Row[]][] {
+  const groups = new Map<string, Row[]>()
+  for (const event of events) {
+    const month = monthFormat.format(new Date(event.start))
+    groups.set(month, [...(groups.get(month) ?? []), event])
+  }
+  return [...groups]
+}

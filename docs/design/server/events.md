@@ -112,7 +112,7 @@ ahead. Older events fall out of the feed, and so out of subscribers' calendars. 
 | `UID` | `<id>@parking.radio`, from its `id`, so that a change updates the event in calendars rather than adding another one |
 | `DTSTAMP` | The time of the request |
 | `DTSTART`, `DTEND` | Its `start` and `end`, in UTC, e.g. `20261115T020000Z` |
-| `SUMMARY` | Its `title`, or, for a cancelled event, `[CANCELLED] ` then its title, as on [Programmation](../client/programmation.md) |
+| `SUMMARY` | Its `title`, or, for a cancelled event, `[CANCELLED] ` then its title, the way RA marks its cancelled events |
 | `STATUS` | `CANCELLED` for a cancelled event, which stays in the feed. Other events don't have one |
 | `TRANSP` | `TRANSPARENT`, for every event, so that calendar apps don't show subscribers as busy then: the feed is about what's on at Parking Radio, not the subscriber's own time |
 | `LOCATION` | `parking.radio` |

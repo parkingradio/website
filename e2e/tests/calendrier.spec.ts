@@ -418,8 +418,8 @@ function ownSession(id: string, title: string, start: string, end: string): NonN
 test('available time shows the protected time without sessions or unavailabilities, and the sessions outside it need settling', async ({ page, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   if (isMobile) await page.setViewportSize(NARROW)
-  // Two days in the same month, a week or more before the nearest seeded session (see seed-data.ts), so that only the
-  // test's own things take them.
+  // Two days in the same month that no seeded session takes (see seed-data.ts), so that only the test's own things take
+  // them.
   const day = soon()
   const next = addDays(day, 1)
   const [loft, blocks, team] = [`Loft ${unique}`, `Blocages ${unique}`, `Équipe ${unique}`]

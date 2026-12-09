@@ -1,41 +1,34 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../api/client'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
-import { configWith, mockFetch, requestsTo } from '../test-utils'
-import { Programmation, ProgrammationList } from './programmation'
-import { eventsListing } from './programmation/listing'
+import { configWith, mockFetch, requestsTo, spaced } from '../test-utils'
+import { Programmation, ProgrammationPage } from './programmation'
+import { EVERY_EVENT } from './programmation/events'
 
-// A public event, with no sets, lineup, flyer or event on RA unless it's given them.
+// Programmation, and which of its versions it shows (see docs/design/client/programmation.md). The legacy one is tested in
+// programmation-legacy.test.tsx.
+
+// A public event, of type `other`, with no lineup, flyer or event on RA unless it's given them.
 function publicEvent(fields: Partial<Schema<'Event'>> & Pick<Schema<'Event'>, 'id' | 'title' | 'start' | 'end'>): Schema<'Event'> {
   return { type: 'other', takeover: null, cancelled: false, description: '', flyer: null, raEvent: null, sets: [], lineup: [], ...fields }
 }
 
-// A lineup, as the server gives it.
-const lineupOf = (names: string[]) => names.map((name) => ({ id: name.toLowerCase(), name }))
+const namedLineup = (names: string[]) => names.map((name) => ({ id: name.toLowerCase(), name }))
 
-// A set of a public event, played by these artists, unless it's cancelled.
-function publicSet(names: string[], cancelled = false): Schema<'EventSet'> {
-  return {
-    id: names.join('-'),
-    performers: names.map((name) => ({ id: name.toLowerCase(), name })),
-    durationMinutes: 60,
-    performanceTypes: [],
-    otherPerformanceType: '',
-    genres: [],
-    cancelled,
-    soundcloudTrack: null,
-    youtubeVideo: null,
-    cover: null,
-  }
-}
-
-// The public events as the server gives them: the upcoming ones the soonest first, and the past ones the most recent
-// first.
+// The public events as the server gives them, on Thursday, October 1, 2026 (see TODAY).
 const events: Schema<'Events'> = {
   ok: true,
   upcoming: [
+    publicEvent({
+      id: 'meetup',
+      title: 'SYNTH MEETUPS',
+      type: 'synth-meetup',
+      start: '2026-10-03T18:00:00-04:00',
+      end: '2026-10-03T21:00:00-04:00',
+      raEvent: 'https://ra.co/events/2201003',
+    }),
     publicEvent({
       id: 'mixes',
       title: 'GUEST MIXES',
@@ -44,11 +37,8 @@ const events: Schema<'Events'> = {
       end: '2026-10-03T23:30:00-04:00',
       flyer: { 320: '/api/events/flyers/mixes/w320.v2.webp', 1280: '/api/events/flyers/mixes/w1280.v2.webp' },
       raEvent: 'https://ra.co/events/2201001',
-      // Brume plays twice, and Dune's set is cancelled.
-      sets: [publicSet(['Aurore', 'Brume']), publicSet(['Dune'], true), publicSet(['Brume', 'Cyan'])],
-      lineup: lineupOf(['Aurore', 'Brume', 'Cyan']),
+      lineup: namedLineup(['Aurore', 'Brume', 'Cyan']),
     }),
-    publicEvent({ id: 'meetup', title: 'SYNTH MEETUPS', type: 'synth-meetup', start: '2026-10-07T18:00:00-04:00', end: '2026-10-07T21:00:00-04:00' }),
     publicEvent({
       id: 'cancelled',
       title: 'HAUTE RIVE TAKEOVER',
@@ -58,17 +48,23 @@ const events: Schema<'Events'> = {
       end: '2026-10-10T22:00:00-04:00',
       cancelled: true,
       raEvent: 'https://ra.co/events/2201002',
-      sets: [publicSet(['Écume'], true)],
+      // Its set is cancelled with it, so its lineup is empty.
+      sets: [
+        {
+          id: 'ecume',
+          performers: namedLineup(['Écume']),
+          durationMinutes: 60,
+          performanceTypes: [],
+          otherPerformanceType: '',
+          genres: [],
+          cancelled: true,
+          soundcloudTrack: null,
+          youtubeVideo: null,
+          cover: null,
+        },
+      ],
     }),
-    publicEvent({
-      id: 'cancelled-meetup',
-      title: 'SYNTH MEETUPS',
-      type: 'synth-meetup',
-      start: '2026-10-14T18:00:00-04:00',
-      end: '2026-10-14T21:00:00-04:00',
-      cancelled: true,
-    }),
-    publicEvent({ id: 'workshop', title: 'ATELIER DE PARKING.RADIO', start: '2026-11-07T14:00:00-05:00', end: '2026-11-07T16:00:00-05:00' }),
+    publicEvent({ id: 'workshop', title: 'ATELIER DE DJing', start: '2026-11-07T14:00:00-05:00', end: '2026-11-07T16:00:00-05:00' }),
   ],
   past: [
     publicEvent({
@@ -77,19 +73,20 @@ const events: Schema<'Events'> = {
       type: 'live-performance',
       start: '2026-09-05T20:00:00-04:00',
       end: '2026-09-05T21:00:00-04:00',
-      sets: [publicSet(['Ondine'])],
-      lineup: lineupOf(['Ondine']),
+      lineup: namedLineup(['Ondine']),
     }),
   ],
 }
 
-const eventTitles = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+// Noon on Thursday, October 1, 2026, in Québec.
+const TODAY = new Date('2026-10-01T12:00:00-04:00')
 
-// The configuration, as it is while it's loading, and once it couldn't be fetched, which the page doesn't wait for.
 const LOADING: ConfigState = { kind: 'loading' }
-const FAILED: ConfigState = { kind: 'failed' }
+// What the new page asks for: every event, from the start of 2000 in Québec.
+const EVERY_EVENT_URL = `/api/events?${new URLSearchParams(EVERY_EVENT)}`
+const ON = configWith({ 'nouvelle-programmation': true })
 
-function renderPage(config: ConfigState = configWith({})) {
+function renderPage(config: ConfigState) {
   return render(
     <ConfigContext value={config}>
       <Programmation />
@@ -97,141 +94,325 @@ function renderPage(config: ConfigState = configWith({})) {
   )
 }
 
+const renderList = (data: Schema<'Events'> = events) => render(<ProgrammationPage upcoming={data.upcoming} past={data.past} />)
+
+// The lines of the list, and the line of the event whose title is `title`.
+const lines = () => [...document.querySelectorAll<HTMLElement>('.month li.event')]
+const lineOf = (title: string) => lines().find((line) => line.querySelector('.tag.title')?.textContent === title)!
+const lineTitles = () => lines().map((line) => line.querySelector('.tag.title')!.textContent)
+const counts = () => document.querySelector('.counts')!.textContent
+const category = (name: RegExp) => within(screen.getByRole('group', { name: 'catégories' })).getByRole('button', { name })
+const search = () => screen.getByRole('textbox', { name: 'Rechercher un artiste ou un événement' })
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(TODAY)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Programmation', () => {
+  it('only says that it is loading until it knows whether the flag is on, and then asks for every event', async () => {
+    mockFetch({ [EVERY_EVENT_URL]: events })
+    const page = renderPage(LOADING)
+
+    // Without a title or a link, which differ between its two versions, and without asking for events, which differ too.
+    expect(screen.getByText('Chargement…')).toBeInTheDocument()
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+
+    page.rerender(
+      <ConfigContext value={ON}>
+        <Programmation />
+      </ConfigContext>,
+    )
+    expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste ou un événement' })).toBeInTheDocument()
+    expect(requestsTo('GET', EVERY_EVENT_URL)).toHaveLength(1)
+    expect(requestsTo('GET', '/api/events')).toHaveLength(0)
+  })
+
   it.each([
-    ['while the configuration is still loading', LOADING],
-    ['once the configuration could not be fetched', FAILED],
-  ])('loads the public events %s', async (_, config) => {
+    ['is off', configWith({})],
+    ["can't be known", { kind: 'failed' } as const],
+  ])('shows the legacy page when the flag %s, which asks for the events without a time range', async (_, config) => {
     mockFetch({ '/api/events': events })
     renderPage(config)
 
-    expect(await screen.findByRole('heading', { name: 'GUEST MIXES' })).toBeInTheDocument()
+    // Its titles are headings, which the new page's aren't.
+    expect(await screen.findByRole('heading', { level: 3, name: 'GUEST MIXES' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
     expect(requestsTo('GET', '/api/events')).toHaveLength(1)
   })
 
-  it('links to the calendar feed, whether the events are loading, loaded or not', async () => {
-    const webcal = `webcal://${location.host}/calendar.ics`
-    const subscribe = () => screen.queryByRole('link', { name: "s'abonner au calendrier" })
-
-    mockFetch({ '/api/events': events })
-    const loaded = renderPage()
+  it('shows the new page once the flag is on, saying that it is loading until then, or that the events could not be', async () => {
+    mockFetch({ [EVERY_EVENT_URL]: events })
+    const loaded = renderPage(ON)
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
-    expect(subscribe()).toHaveAttribute('href', webcal)
-    expect(await screen.findByRole('heading', { name: 'GUEST MIXES' })).toBeInTheDocument()
-    expect(subscribe()).toHaveAttribute('href', webcal)
+    expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste ou un événement' })).toBeInTheDocument()
+    expect(lineTitles()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES', 'HAUTE RIVE TAKEOVER', 'ATELIER DE DJing'])
     loaded.unmount()
 
-    mockFetch({ '/api/events': { ok: false, error: 'Events are unavailable right now' } })
-    renderPage()
+    mockFetch({ [EVERY_EVENT_URL]: { ok: false, error: 'Events are unavailable right now' } })
+    renderPage(ON)
     expect(await screen.findByText(/La programmation n'a pas pu être chargée/)).toBeInTheDocument()
-    expect(subscribe()).toHaveAttribute('href', webcal)
-  })
-
-  it('points to Resident Advisor when the events cannot be loaded', async () => {
-    mockFetch({ '/api/events': { ok: false, error: 'Events are unavailable right now' } })
-    renderPage()
-
-    expect(await screen.findByRole('link', { name: /Resident Advisor/ })).toHaveAttribute(
-      'href',
-      'https://ra.co/promoters/183980',
-    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Programmation' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Resident Advisor/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
   })
 })
 
-describe('ProgrammationList', () => {
-  const rowOf = (id: string) => screen.getAllByRole('listitem')[events.upcoming.findIndex((event) => event.id === id)]
-
-  it('lists upcoming events in the order the server gives, the soonest first, grouped by month, cancelled ones included', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    expect(eventTitles()).toEqual(['GUEST MIXES', 'SYNTH MEETUPS', '[CANCELLED] HAUTE RIVE TAKEOVER', '[CANCELLED] SYNTH MEETUPS', 'ATELIER DE parking.radio'])
-    const months = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(months).toEqual(['octobre 2026', 'novembre 2026'])
+describe('the list', () => {
+  it('groups the upcoming events by month, in the order the server gives, with the date on the first line of each day', () => {
+    renderList()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['cette semaine', 'octobre 2026', 'novembre 2026'])
+    expect(lineTitles()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES', 'HAUTE RIVE TAKEOVER', 'ATELIER DE DJing'])
+    expect(lines().map((line) => line.querySelector('.date')!.textContent)).toEqual(['sam 3', '', 'sam 10', 'sam 7'])
   })
 
-  it('shows past events, the most recent first, when switching to "passés"', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
-    expect(eventTitles()).toEqual(['LIVE PERFORMANCE'])
-    expect(screen.getByRole('listitem')).toHaveTextContent('Ondine')
+  it('shows the lineup, OPEN JAM for a synth meetup without one, « à confirmer » for another event, and for a cancelled one, the performers of its sets', () => {
+    renderList()
+    expect(lineOf('GUEST MIXES').querySelector('.lineup')).toHaveTextContent(/^Aurore \/ Brume \/ Cyan$/)
+    expect(lineOf('SYNTH MEETUPS').querySelector('.lineup')).toHaveTextContent(/^OPEN JAM$/)
+    expect(lineOf('ATELIER DE DJing').querySelector('.lineup')).toHaveTextContent(/^à confirmer$/)
+    expect(lineOf('HAUTE RIVE TAKEOVER').querySelector('.lineup')).toHaveTextContent(/^Écume$/)
   })
 
-  it('shows the times of each event, without a venue or a city, which are always the studio', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    expect(rowOf('mixes').querySelector('.event-meta')).toHaveTextContent(/^21 h – 23 h 30$/)
+  it('shows the times, without a venue or a city', () => {
+    renderList()
+    expect(lineOf('GUEST MIXES').querySelector('.times')).toHaveTextContent(/^21 h – 23 h 30$/)
   })
 
-  it('shows the lineup the server gives', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    expect(rowOf('mixes').querySelector('.event-lineup')).toHaveTextContent(/^Aurore \/ Brume \/ Cyan$/)
-  })
-
-  it("shows OPEN JAM as the lineup of a synth meetup without one, unless it's cancelled, and no lineup otherwise", () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    expect(rowOf('meetup').querySelector('.event-lineup')).toHaveTextContent(/^OPEN JAM$/)
-    for (const id of ['cancelled', 'cancelled-meetup', 'workshop']) expect(rowOf(id).querySelector('.event-lineup')).toBeNull()
+  it('crosses out a cancelled event, which stays listed, with an « annulé » tag', () => {
+    renderList()
+    expect(lineOf('HAUTE RIVE TAKEOVER')).toHaveClass('cancelled')
+    expect(within(lineOf('HAUTE RIVE TAKEOVER')).getByText('annulé')).toHaveClass('tag')
+    expect(lineOf('GUEST MIXES')).not.toHaveClass('cancelled')
+    expect(lineOf('GUEST MIXES')).not.toHaveTextContent('annulé')
   })
 
   it('shows the flyer from the server, at its smallest size, loaded once it comes into view, or a placeholder', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    const flyer = rowOf('mixes').querySelector('.event-flyer img')!
+    renderList()
+    const flyer = lineOf('GUEST MIXES').querySelector('.flyer img')!
     expect(flyer).toHaveAttribute('src', '/api/events/flyers/mixes/w320.v2.webp')
     expect(flyer).toHaveAttribute('loading', 'lazy')
-    expect(rowOf('meetup').querySelector('.event-flyer')).toHaveClass('placeholder')
+    expect(lineOf('SYNTH MEETUPS').querySelector('.flyer .placeholder')).toBeInTheDocument()
   })
 
-  it('links the flyer, the title and « voir sur RA » to the event on RA when it has one', () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
-    const links = within(rowOf('mixes')).getAllByRole('link', { hidden: true })
-    expect(links).toHaveLength(3)
-    for (const link of links) expect(link).toHaveAttribute('href', 'https://ra.co/events/2201001')
-    expect(within(rowOf('mixes')).getByRole('link', { name: 'GUEST MIXES sur RA' })).toHaveTextContent('voir sur RA →')
-    expect(within(rowOf('cancelled')).getByRole('link', { name: '[CANCELLED] HAUTE RIVE TAKEOVER sur RA' })).toBeInTheDocument()
+  it('links only « voir sur RA » to the event on RA, named after the event, and nothing for an event without one', () => {
+    renderList()
+    const link = within(lineOf('GUEST MIXES')).getByRole('link', { hidden: true })
+    expect(link).toHaveAttribute('href', 'https://ra.co/events/2201001')
+    expect(link).toHaveAccessibleName('voir sur RA : GUEST MIXES, samedi 3 octobre 2026')
+    expect(within(lineOf('SYNTH MEETUPS')).getByRole('link')).toHaveAccessibleName('voir sur RA : SYNTH MEETUPS, samedi 3 octobre 2026')
+    expect(within(lineOf('HAUTE RIVE TAKEOVER')).getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2201002')
+    expect(within(lineOf('ATELIER DE DJing')).queryAllByRole('link', { hidden: true })).toHaveLength(0)
   })
 
-  it('links nothing for an event without an event on RA', () => {
-    render(<ProgrammationList {...eventsListing({ ...events, upcoming: [{ ...events.upcoming[0], raEvent: null }] })} />)
-    const row = screen.getByRole('listitem')
-    expect(within(row).queryAllByRole('link', { hidden: true })).toHaveLength(0)
-    expect(within(row).getByRole('heading')).toHaveTextContent('GUEST MIXES')
-    expect(row.querySelector('.event-flyer img')).toHaveAttribute('src', '/api/events/flyers/mixes/w320.v2.webp')
-    expect(row).not.toHaveTextContent('voir sur RA')
+  it('shows the names as they are written, parking.radio included', () => {
+    renderList({ ...events, upcoming: [{ ...events.upcoming[1], title: 'GUEST MIXES - PARKING.RADIO', lineup: namedLineup(['Parking.radio crew']) }] })
+    expect(lineOf('GUEST MIXES - PARKING.RADIO').querySelector('.lineup')).toHaveTextContent('Parking.radio crew')
   })
 
-  it("links to the promoter's Resident Advisor page", () => {
-    render(<ProgrammationList {...eventsListing(events)} />)
+  it('shows the past events, the most recent first, in « passés »', () => {
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(lineTitles()).toEqual(['LIVE PERFORMANCE'])
+    expect(lineOf('LIVE PERFORMANCE')).toHaveTextContent('Ondine')
+  })
+
+  it('says so when a tab has no events, whatever the filters', () => {
+    const page = renderList({ ...events, past: [] })
+    fireEvent.click(category(/^takeovers/))
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(screen.getByText('Aucun événement passé.')).toBeInTheDocument()
+    page.unmount()
+
+    renderList({ ...events, upcoming: [] })
+    fireEvent.change(search(), { target: { value: 'zzz' } })
+    expect(screen.getByText('Rien de prévu pour le moment. Revenez bientôt.')).toBeInTheDocument()
+  })
+})
+
+describe('the header', () => {
+  it('links to the promoter page on RA, and counts the events of each tab, or those shown while filtering', () => {
+    renderList()
     expect(screen.getByRole('link', { name: /parking.radio sur Resident Advisor/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
+    expect(screen.queryByRole('link', { name: "s'abonner au calendrier" })).toBeNull()
+    expect(counts()).toBe('4 à venir · 1 passé')
+    fireEvent.change(search(), { target: { value: 'brume' } })
+    expect(counts()).toBe('1 sur 4 événements')
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(counts()).toBe('0 sur 1 événement')
   })
 
-  it('always writes parking.radio in lowercase', () => {
-    const event = { ...events.upcoming[0], title: 'GUEST MIXES - PARKING.RADIO', lineup: lineupOf(['Parking.radio crew']) }
-    render(<ProgrammationList {...eventsListing({ ...events, upcoming: [event] })} />)
-    const row = screen.getByRole('listitem')
-    expect(within(row).getByRole('heading')).toHaveTextContent('GUEST MIXES - parking.radio')
-    expect(row).toHaveTextContent('parking.radio crew')
-    expect(row.textContent).not.toMatch(/Parking\.Radio|PARKING\.RADIO|Parking\.radio/)
+  it('counts every past event, in the plural, and lists them all', () => {
+    const past = Array.from({ length: 25 }, (_, index) => ({ ...events.past[0], id: `past-${index}`, title: `LIVE ${index}` }))
+    renderList({ ...events, past })
+    expect(counts()).toBe('4 à venir · 25 passés')
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(lines()).toHaveLength(25)
+  })
+})
+
+describe('searching', () => {
+  it("finds the events with each word in their title or their lineup's names, whatever their case and accents", () => {
+    renderList({ ...events, upcoming: [...events.upcoming, publicEvent({ id: 'eme', title: 'LIVE', start: '2026-11-20T20:00:00-05:00', end: '2026-11-20T21:00:00-05:00', lineup: namedLineup(['Émeraude']) })] })
+    fireEvent.change(search(), { target: { value: 'EMERAUDE' } })
+    expect(lineTitles()).toEqual(['LIVE'])
+    fireEvent.change(search(), { target: { value: 'guest cyan' } })
+    expect(lineTitles()).toEqual(['GUEST MIXES'])
+    fireEvent.change(search(), { target: { value: 'meetups' } })
+    expect(lineTitles()).toEqual(['SYNTH MEETUPS'])
   })
 
-  it("shows days and times in Québec time, whatever the browser's time zone", async () => {
-    // Loaded again in Tokyo's time zone, since formatters keep the one they're created in, where 22:00 on October 31 in
-    // Québec is already 11:00 on November 1.
+  it('takes a search of only spaces as nothing searched', () => {
+    renderList()
+    fireEvent.change(search(), { target: { value: '   ' } })
+    expect(lineTitles()).toHaveLength(4)
+    expect(counts()).toBe('4 à venir · 1 passé')
+    expect(screen.getByRole('heading', { name: 'cette semaine' })).toBeInTheDocument()
+  })
+
+  it('takes a search of only punctuation as nothing searched, while a category is selected', () => {
+    renderList()
+    fireEvent.click(category(/^takeovers/))
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    fireEvent.change(search(), { target: { value: ' - ' } })
+    expect(screen.getByText('Aucun événement passé dans ces catégories.')).toBeInTheDocument()
+  })
+
+  it('says so when nothing is found, and clears the search with its button', () => {
+    renderList()
+    fireEvent.change(search(), { target: { value: ' zzz ' } })
+    expect(screen.getByText('Aucun événement à venir pour « zzz ».')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(screen.getByText('Aucun événement passé pour « zzz ».')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'effacer la recherche' }))
+    expect(search()).toHaveValue('')
+    expect(search()).toHaveFocus()
+    expect(lineTitles()).toEqual(['LIVE PERFORMANCE'])
+    expect(screen.queryByRole('button', { name: 'effacer la recherche' })).toBeNull()
+  })
+})
+
+describe('the categories', () => {
+  const categories = () => within(screen.getByRole('group', { name: 'catégories' })).getAllByRole('button').map((button) => button.textContent)
+
+  it("has those of the tab's events, in order, with how many there are, whatever is searched", () => {
+    renderList()
+    expect(categories()).toEqual(['guest mixes 1', 'synth meetups 1', 'takeovers 1', 'autres 1'])
+    fireEvent.change(search(), { target: { value: 'brume' } })
+    expect(categories()).toEqual(['guest mixes 1', 'synth meetups 1', 'takeovers 1', 'autres 1'])
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(categories()).toEqual(['live 1'])
+  })
+
+  it('shows the events of the categories selected, until « tout effacer », keeping them when changing tabs', () => {
+    renderList()
+    fireEvent.click(category(/^takeovers/))
+    fireEvent.click(category(/^autres/))
+    expect(category(/^takeovers/)).toHaveAttribute('aria-pressed', 'true')
+    expect(lineTitles()).toEqual(['HAUTE RIVE TAKEOVER', 'ATELIER DE DJing'])
+    expect(counts()).toBe('2 sur 4 événements')
+
+    // Unselected by clicking it again.
+    fireEvent.click(category(/^autres/))
+    expect(lineTitles()).toEqual(['HAUTE RIVE TAKEOVER'])
+
+    // In « passés », which has no takeovers, it stays, so that it can be unselected.
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(categories()).toEqual(['live 1', 'takeovers 0'])
+    expect(screen.getByText('Aucun événement passé dans ces catégories.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'tout effacer' }))
+    expect(lineTitles()).toEqual(['LIVE PERFORMANCE'])
+    expect(categories()).toEqual(['live 1'])
+    expect(screen.queryByRole('button', { name: 'tout effacer' })).toBeNull()
+    // The focus goes to the search field, rather than being lost with the button.
+    expect(search()).toHaveFocus()
+  })
+
+  it('moves the focus to the search field when a category without events goes away once unselected', () => {
+    renderList()
+    fireEvent.click(category(/^takeovers/))
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    category(/^takeovers/).focus()
+    fireEvent.click(category(/^takeovers/))
+    expect(categories()).toEqual(['live 1'])
+    expect(search()).toHaveFocus()
+  })
+})
+
+describe('cette semaine', () => {
+  const days = () =>
+    [...document.querySelectorAll('.week > ol > li')].map((day) => [
+      day.querySelector('.week-day')!.textContent,
+      [...day.querySelectorAll('ul li')].map((event) => spaced(event.textContent)),
+      day.querySelector('.nothing')?.textContent,
+    ])
+
+  it('shows the next 7 days from today, with the events that start each day, or a dash', () => {
+    renderList()
+    expect(days()).toEqual([
+      ['1 auj.', [], '—'],
+      ['2 demain', [], '—'],
+      ['3 sam', ['18 h – 21 hSYNTH MEETUPSOPEN JAM', '21 h – 23 h 30GUEST MIXESAurore / Brume / Cyan'], undefined],
+      ['4 dim', [], '—'],
+      ['5 lun', [], '—'],
+      ['6 mar', [], '—'],
+      ['7 mer', [], '—'],
+    ])
+  })
+
+  it('crosses out a cancelled event, with an « annulé » tag, and the performers of its sets', () => {
+    vi.setSystemTime(new Date('2026-10-08T12:00:00-04:00'))
+    renderList()
+    const cancelled = document.querySelector('.week ul li')!
+    expect(cancelled).toHaveClass('cancelled')
+    expect(cancelled).toHaveTextContent(/^20 h – 22 hHAUTE RIVE TAKEOVERÉcumeannulé$/)
+    expect(within(document.querySelector<HTMLElement>('.week')!).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('lists an event that started yesterday and is still going on only in the list', () => {
+    vi.setSystemTime(new Date('2026-10-04T01:00:00-04:00'))
+    renderList({ ...events, upcoming: events.upcoming.slice(1) })
+    expect(days()[0]).toEqual(['4 auj.', [], '—'])
+    expect(lineTitles()[0]).toBe('GUEST MIXES')
+  })
+
+  it('shows even when none of the upcoming events is this week, but not without any, while filtering, or in « passés »', () => {
+    renderList({ ...events, upcoming: events.upcoming.slice(3) })
+    expect(days().map(([, , nothing]) => nothing)).toEqual(Array(7).fill('—'))
+    fireEvent.change(search(), { target: { value: 'atelier' } })
+    expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
+    fireEvent.change(search(), { target: { value: '' } })
+    fireEvent.click(category(/^autres/))
+    expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
+    fireEvent.click(category(/^autres/))
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
+  })
+
+  it("starts from today in Québec, whatever the browser's time zone", async () => {
+    // 23 h 30 on October 1 in Québec, which is already October 2 in Tokyo. Loaded again in Tokyo's time zone, since
+    // formatters keep the one they're created in.
     vi.stubEnv('TZ', 'Asia/Tokyo')
     vi.resetModules()
     try {
-      const { ProgrammationList: TokyoList } = await import('./programmation')
-      const halloween = publicEvent({ id: 'halloween', title: 'Halloween', start: '2026-10-31T22:00:00-04:00', end: '2026-11-01T02:00:00-05:00' })
-      render(<TokyoList {...eventsListing({ ...events, upcoming: [halloween] })} />)
-
-      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['octobre 2026'])
-      const row = screen.getByRole('heading', { name: 'Halloween' }).closest('li')!
-      expect(row.querySelector('.event-date')).toHaveTextContent('sam31oct')
-      expect(row).toHaveTextContent('22 h – 2 h')
+      vi.setSystemTime(new Date('2026-10-01T23:30:00-04:00'))
+      const { ProgrammationPage: TokyoPage } = await import('./programmation')
+      render(<TokyoPage upcoming={events.upcoming} past={events.past} />)
+      expect(days().slice(0, 3).map(([day]) => day)).toEqual(['1 auj.', '2 demain', '3 sam'])
+      expect(lines()[0].querySelector('.date')).toHaveTextContent('sam 3')
     } finally {
       vi.unstubAllEnvs()
     }
   })
 
-  it('says so when nothing is coming up', () => {
-    render(<ProgrammationList {...eventsListing({ ...events, upcoming: [] })} />)
-    expect(screen.getByText(/Rien de prévu/)).toBeInTheDocument()
+  it('is hidden when nothing is coming up', () => {
+    renderList({ ...events, upcoming: [] })
+    expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
   })
 })

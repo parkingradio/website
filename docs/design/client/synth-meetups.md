@@ -10,8 +10,9 @@ collaborators. From top to bottom, it shows:
   [Dates, times and durations](architecture.md#dates-times-and-durations)), soonest first. They're the upcoming public
   events of type `synth-meetup` (see [Events](../server/events.md)), so a meetup shows up here once its session is
   announced. Each one links to its event on RA when it has one, and is plain text otherwise, and a cancelled one stays
-  listed, marked like on Programmation, e.g. "[CANCELLED] mercredi 25 novembre 2026". When there are none, it says that
-  no date is announced yet. When the events can't be loaded, it says so, and links to the promoter page on RA.
+  listed, marked the way RA marks its cancelled events, e.g. "[CANCELLED] mercredi 25 novembre 2026". When there are
+  none, it says that no date is announced yet. When the events can't be loaded, it says so, and links to the promoter
+  page on RA.
 - "mandat": the goals of the meetups.
 - "le plafond": how to show visuals on the studio's LED ceiling
 - "évènements passés": a gallery of past meetup posters, most recent first, as cropped portrait thumbnails.

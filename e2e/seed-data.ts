@@ -941,14 +941,14 @@ export const SEED_SESSIONS: SeedSession[] = [
     status: 'done',
     sets: [],
   },
-  // Upcoming synth meetups, announced, so that Synth Meetups lists them: one with its event on RA and a flyer, the other
-  // with neither.
+  // Upcoming synth meetups, announced, so that Synth Meetups lists them: one with its event on RA and a flyer, in two
+  // days, so that it's in Programmation's "cette semaine", the other with neither.
   {
     type: 'synth-meetup',
     announced: true,
     raEvent: '2403003',
     flyer: '#e9c46a',
-    when: { day: 8, start: '18:00' },
+    when: { day: 2, start: '18:00' },
     assignees: ['staff'],
     durationMinutes: 180,
     status: 'planned',
