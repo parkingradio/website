@@ -5,7 +5,6 @@ import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { addDays } from '../api/formats.js'
 import { useZodSchemas } from '../api/schemas.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
-import type { ConflictApprovalsStore, StoredApproval } from './approvals.js'
 import { adminCalendarRoutes } from './calendar-routes.js'
 import type { StoredFeed } from './feeds.js'
 import type { FeedRead } from './reads.js'
@@ -36,16 +35,12 @@ const forCalendar = vi.fn<SessionsStore['forCalendar']>(async (range, window) =>
 }))
 const sessions = { forCalendar } as unknown as SessionsStore
 
-// The approvals of the conflicts, as the store keeps them.
-let approved: StoredApproval[]
-const approvals = { current: vi.fn(async () => approved), approve: vi.fn(), remove: vi.fn() } satisfies ConflictApprovalsStore
-
 async function buildApp() {
   const app = Fastify()
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(adminCalendarRoutes, { feeds, reads, sessions, approvals })
+  await app.register(adminCalendarRoutes, { feeds, reads, sessions })
   return app
 }
 
@@ -62,7 +57,6 @@ describe('GET /api/admin/calendar', () => {
     process.env.JWT_SECRET = 'test-secret'
     vi.clearAllMocks()
     rows = []
-    approved = []
     kept = new Map()
     listed = FEEDS
   })
@@ -301,25 +295,21 @@ describe('GET /api/admin/calendar', () => {
     expect(body.unprotectedSessions.map(({ id }: { id: string }) => id)).toEqual(['rest-unprotected'])
   })
 
-  it("counts the times of the session's approved conflicts with the current unavailabilities as protected for it alone", async () => {
+  it("doesn't count the time a session overlaps an unavailability against it, whatever the days asked for", async () => {
     listed = [...FEEDS, LOFT_FEED]
     // Protected from 18:00 to 20:00 on December 9, and a stay from 20:00 to 11:00 the next day.
     kept.set(LOFT, { events: [event('2026-12-09T23:00:00Z', '2026-12-10T01:00:00Z', '')], readAt: NOW, error: null })
-    const stay = event('2026-12-10T01:00:00Z', '2026-12-10T16:00:00Z', 'Séjour')
-    kept.set(STAYS, { events: [stay], readAt: NOW, error: null })
+    kept.set(STAYS, { events: [event('2026-12-10T01:00:00Z', '2026-12-10T16:00:00Z', 'Séjour')], readAt: NOW, error: null })
     rows = [
-      // From 18:00 to 22:00, then from 8:00 to 10:00 the next day.
+      // From 18:00 to 22:00, from 8:00 to 10:00 the next day, then from 10:00 to 12:00, after the stay.
       session('guests', '2026-12-09T23:00:00Z', 240),
       session('morning', '2026-12-10T13:00:00Z', 120),
+      session('late', '2026-12-10T15:00:00Z', 120),
     ]
     const outside = async () => (await calendar(await buildApp(), 'from=2026-11-23&to=2026-11-23')).json().unprotectedSessions.map(({ id }: { id: string }) => id)
-    expect(await outside()).toEqual(['guests', 'morning'])
-    const approval = { reason: 'Prévu', approvedBy: 'admin@example.com', approvedAt: NOW }
-    approved = [{ sessionId: 'guests', unavailability: { feedId: STAYS, ...stay }, ...approval }]
-    expect(await outside()).toEqual(['morning'])
-    // Once the stay changes, the approval no longer applies.
-    kept.set(STAYS, { events: [{ ...stay, title: 'Séjour prolongé' }], readAt: NOW, error: null })
-    expect(await outside()).toEqual(['guests', 'morning'])
+    expect(await outside()).toEqual(['late'])
+    kept.set(STAYS, { events: [], readAt: NOW, error: null })
+    expect(await outside()).toEqual(['guests', 'morning', 'late'])
   })
 
   it("gives every session outside protected time while a `holds` feed hasn't been read, and none without a `holds` feed", async () => {

@@ -87,14 +87,8 @@ export function conflicts(sessions: CalendarSession[], unavailabilities: Unavail
 // it takes whole days, and title. Its id is made from it, and its approval is kept by it (see approvals.ts).
 export type ConflictSubject = { sessionId: string; unavailability: Omit<UnavailabilityThing, 'kind'> }
 
-// What a conflict is about of its unavailability, as its id is made from it.
-const unavailabilityFields = ({ feedId, start, end, wholeDay, title }: ConflictSubject['unavailability']) => [feedId, start.toISOString(), end.toISOString(), wholeDay, title]
-
-// A key that's the same for two unavailabilities exactly when the conflicts of a session with them have the same id.
-export const unavailabilityKey = (unavailability: ConflictSubject['unavailability']) => JSON.stringify(unavailabilityFields(unavailability))
-
 // A conflict's id, made from what it's about.
-export function conflictId({ sessionId, unavailability }: ConflictSubject): string {
-  const about = JSON.stringify([sessionId, ...unavailabilityFields(unavailability)])
+export function conflictId({ sessionId, unavailability: { feedId, start, end, wholeDay, title } }: ConflictSubject): string {
+  const about = JSON.stringify([sessionId, feedId, start.toISOString(), end.toISOString(), wholeDay, title])
   return createHash('sha256').update(about).digest('hex').slice(0, 32)
 }

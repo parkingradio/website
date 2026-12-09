@@ -244,7 +244,7 @@ describe('rules', () => {
   it("give the calendar's conflicts, protected time and available time, and tell apps to look at the calendar before placing a session", async () => {
     const { sessions, calendar } = await loadRules()
     expect(sessions).toContain('see Calendar (read_documentation, area `calendar`)')
-    expect(sessions).toMatch(/or be\s+outside\s+protected\s+time,\s+while\s+there's\s+a\s+`holds`\s+feed/)
+    expect(sessions).toMatch(/or\s+not\s+be\s+within\s+protected\s+time,\s+while\s+there's\s+a\s+`holds`\s+feed/)
     expect(calendar).toContain('## Conflicts')
     expect(calendar).toContain('### Approving conflicts')
     expect(calendar).toContain('(`approved=false`)')

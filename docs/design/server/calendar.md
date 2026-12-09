@@ -198,15 +198,16 @@ How a calendar works out its holds is up to it: the server only reads them. Hold
 
 Time is **protected** when some hold takes it, of any `holds` feed: several feeds' holds count together, and holds that
 follow each other count as one, e.g. one until 15:00 and one from 15:00. A session is within protected time when every
-moment of it, from its start, included, to its end, excluded, is protected, or during one of its approved conflicts
-(see [Approving conflicts](#approving-conflicts)).
+moment of it, from its start, included, to its end, excluded, is protected.
 
 Sessions are meant to be within protected time (see [Rules, in Sessions](sessions.md#rules)): the calendar gives the
-[available time](#availability), where they can go, and the sessions that aren't, which need settling.
+[available time](#availability), where they can go, and, among the sessions that aren't, those that need settling.
 
 **The sessions outside protected time** need settling, like conflicts. They're the [sessions to come](#the-calendar)
-that aren't within protected time from their start, or from when the calendar is asked for if that's later, to their
-end: a session that's going on is only judged on what's left of it.
+some of whose time, from their start, or from when the calendar is asked for if that's later, to their end, is neither
+protected nor during an unavailability: a session that's going on is only judged on what's left of it. The time a
+session overlaps an unavailability is left to its [conflicts](#conflicts), approved or not, so a session whose time
+that isn't protected is all during unavailabilities isn't one of them.
 
 While there's no `holds` feed, there are none. Each one has the session's `id`, `title`, `start` and `end`, and they're
 by start.

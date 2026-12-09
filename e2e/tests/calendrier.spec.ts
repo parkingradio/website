@@ -301,9 +301,12 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   if (isMobile) await page.setViewportSize(NARROW)
   const day = soon()
   const { extra, stays, title } = ownCalendar(unique, day)
-  // Its session is outside protected time too, so that "À régler" has a tag of each kind.
-  const [session] = extra.sessions!
-  extra.unprotectedSessions = [{ id: session.id, title: session.title, start: session.start!, end: session.end! }]
+  // With a feed of holds, without any, and a session before the repair, which is outside protected time, unlike the
+  // conflict's, all during unavailabilities, so that "À régler" has a tag of each kind.
+  extra.feeds.push(ownFeed(`loft-${unique}`, `Loft ${unique}`, day, { kind: 'holds' }))
+  const early = ownSession(`early-${unique}`, `E2E TÔT ${unique}`, at(day, '08:00'), at(day, '09:00'))
+  extra.sessions!.push(early)
+  extra.unprotectedSessions = [{ id: early.id, title: early.title, start: early.start!, end: early.end! }]
   await withCalendar(page, extra)
   // Approving a conflict, or un-approving it, changes the test's own, which `withCalendar` gives, as the server would.
   await page.route(
@@ -616,7 +619,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-    'hors plage protégée': "Session à venir qui n'est pas entièrement dans une plage protégée.",
+    'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })

@@ -150,11 +150,11 @@ in the way, or that set's session. In particular:
 
 The studio can't have a session during an unavailability (see [Calendar](calendar.md)), but the server doesn't refuse a
 session that overlaps one, since they're read from calendars it doesn't control: that's a conflict. Nor does it refuse a
-session outside the time that's protected for sessions (see [Protected time, in Calendar](calendar.md#protected-time)).
-Apps that add a session with a start, give a session a start, change its start or its duration, or un-cancel it, should
-look at the calendar over its time first, and its available time (see
-[Availability, in Calendar](calendar.md#availability)), and tell the team member when it would overlap something, or be
-outside protected time, while there's a `holds` feed.
+session that isn't within the time that's protected for sessions (see
+[Protected time, in Calendar](calendar.md#protected-time)). Apps that add a session with a start, give a session a
+start, change its start or its duration, or un-cancel it, should look at the calendar over its time first, and its
+available time (see [Availability, in Calendar](calendar.md#availability)), and tell the team member when it would
+overlap something, or not be within protected time, while there's a `holds` feed.
 
 ## Sets' order
 
