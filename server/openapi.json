@@ -2154,6 +2154,13 @@
               }
             ]
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -2193,6 +2200,7 @@
           "otherPerformanceType",
           "genres",
           "youtubeVideo",
+          "cover",
           "cancelled",
           "soundcloudTrack"
         ],
@@ -2752,6 +2760,13 @@
               }
             ]
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -2833,6 +2848,7 @@
           "otherPerformanceType",
           "genres",
           "youtubeVideo",
+          "cover",
           "cancelled",
           "soundcloudTrack",
           "youtubeVideoOffsetMs",
@@ -3465,6 +3481,13 @@
               }
             ]
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -3500,6 +3523,7 @@
           "genres",
           "soundcloudTrack",
           "youtubeVideo",
+          "cover",
           "session"
         ],
         "additionalProperties": false
@@ -3590,6 +3614,13 @@
               }
             ]
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -3652,6 +3683,7 @@
           "genres",
           "soundcloudTrack",
           "youtubeVideo",
+          "cover",
           "session",
           "durationMs",
           "readError",
@@ -3775,6 +3807,13 @@
               }
             ]
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -3849,6 +3888,7 @@
           "genres",
           "soundcloudTrack",
           "youtubeVideo",
+          "cover",
           "session",
           "durationMs",
           "readError",
@@ -4253,6 +4293,13 @@
             "maximum": 9007199254740991,
             "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
           },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "application": {
             "anyOf": [
               {
@@ -4318,6 +4365,7 @@
           "soundcloudTrack",
           "youtubeVideo",
           "youtubeVideoOffsetMs",
+          "cover",
           "application",
           "createdAt",
           "createdBy",

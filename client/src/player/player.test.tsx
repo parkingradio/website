@@ -765,8 +765,13 @@ describe("the radio's picture", () => {
     ...AURORE,
     youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
     youtubeVideoOffsetMs: 4500,
+    cover: 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg',
   }
-  const CYAN_FILMED: Schema<'OnAirSet'> = { ...CYAN, youtubeVideo: { id: 'cyan-video1', url: 'https://www.youtube.com/watch?v=cyan-video1' } }
+  const CYAN_FILMED: Schema<'OnAirSet'> = {
+    ...CYAN,
+    youtubeVideo: { id: 'cyan-video1', url: 'https://www.youtube.com/watch?v=cyan-video1' },
+    cover: 'https://i.ytimg.com/vi/cyan-video1/maxresdefault.jpg',
+  }
   const player = () => FakePlayer.last!
   // The cover, which turns the picture on, once YouTube's player can start its video.
   const cover = () => screen.queryByRole('button', { name: "voir l'image" })
@@ -839,6 +844,11 @@ describe("the radio's picture", () => {
     player().plays()
     expect(bar()).not.toHaveClass('loading')
     expect(play).not.toHaveBeenCalled()
+  })
+
+  it("shows the set's cover as the server gives it, rather than making it from its video", async () => {
+    await home(airing({ ...FILMED, cover: 'https://covers.test/aurore.jpg' }, 60))
+    expect(document.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://covers.test/aurore.jpg')
   })
 
   it('stops the radio with the floating picture’s « × », which plays from its stream again, with the cover in the box', async () => {
@@ -1331,6 +1341,7 @@ describe('during a live', () => {
     ...AURORE,
     youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
     youtubeVideoOffsetMs: 4500,
+    cover: 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg',
   }
   const player = () => FakePlayer.last!
   const bar = () => screen.getByRole('region', { name: 'lecteur' })
@@ -1853,7 +1864,7 @@ describe('the admin pages', () => {
 })
 
 describe('the radio', () => {
-  const track = { id: 'aurore', artist: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', date: '2026-04-19', durationMs: 60 * 60 * 1000, video: null }
+  const track = { id: 'aurore', artist: 'Aurore / Brume', event: 'HAUTE RIVE TAKEOVER', date: '2026-04-19', durationMs: 60 * 60 * 1000, video: null, cover: null }
   const current = { track, startedAt: '2026-10-12T20:00:00.000Z' }
   const at = (time: string) => Date.parse(`2026-10-12T${time}Z`)
 

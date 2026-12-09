@@ -958,6 +958,7 @@ describe('A collective’s page', () => {
       soundcloudTrack: null,
       youtubeVideo: null,
       youtubeVideoOffsetMs: 0,
+      cover: null,
       application: null,
       createdAt: TAKEOVER.createdAt,
       createdBy: TAKEOVER.createdBy,

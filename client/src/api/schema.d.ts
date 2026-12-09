@@ -4417,6 +4417,8 @@ export interface components {
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             cancelled: boolean;
             soundcloudTrack: {
                 id: string;
@@ -4550,6 +4552,8 @@ export interface components {
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             cancelled: boolean;
             soundcloudTrack: {
                 id: string;
@@ -4710,6 +4714,8 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             session: {
                 id: string;
                 title: string;
@@ -4724,6 +4730,8 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             session: {
                 id: string;
                 title: string;
@@ -4753,6 +4761,8 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             session: {
                 id: string;
                 title: string;
@@ -4842,6 +4852,8 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
             youtubeVideoOffsetMs: number;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
             application: components["schemas"]["ApplicationLink"] | null;
             /** Format: date-time */
             createdAt: string;

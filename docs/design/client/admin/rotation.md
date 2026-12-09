@@ -12,13 +12,15 @@ in [Configuration](configuration.md), linking to it for admins (see [Admin](layo
 The sets are listed in the order they come on air, as the server gives them, from the play head (see
 [On air](../../server/radio.md#on-air)), the one on air first, one per row, set apart like the rows of the admin pages'
 tables. Each set that isn't skipped shows when it begins, or began, for the one on air, with the day whenever it
-changes. Each set shows its performers and its session's title and day (see
+changes. Each set shows its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a
+plain grey box of the same size when it has none, then its performers and its session's title and day (see
 [Names, in Sessions](sessions.md#names)), linking to their pages, then its genres, in order, and its track's length once
-it's been read, each in its column. The genres are small grey labels, which don't look like buttons, since they can't be
-clicked, and which screen readers read as text, e.g. « house, techno ». Their column fits about two genres on one line,
-e.g. « tech house, deep house »; more go on more lines. It's empty for a set without genres. Where the list has no room
-for that column, e.g. on phones, the genres are under the session instead. The lengths sit next to times of day, so they
-end in « min », e.g. « 1 h 05 min » (see [Dates, times and durations](../architecture.md#dates-times-and-durations)).
+it's been read, each in its column, which lines up from row to row. Screen readers skip the covers, since the row names
+the set. The genres are small grey labels, which don't look like buttons, since they can't be clicked, and which screen
+readers read as text, e.g. « house, techno ». Their column fits about two genres on one line, e.g.
+« tech house, deep house »; more go on more lines. It's empty for a set without genres. Where the list has no room for
+that column, e.g. on phones, the genres are under the session instead. The lengths sit next to times of day, so they end
+in « min », e.g. « 1 h 05 min » (see [Dates, times and durations](../architecture.md#dates-times-and-durations)).
 
 The play head is drawn across the list, over the set on air, which screen readers are told is « en ondes ». The set
 under it shows how far into it the radio is, by the browser's clock: a bar, with the time played and the set's length,
@@ -44,8 +46,8 @@ air ends. When it can't be loaded again, the page goes on showing what it loaded
 [A set's form, in Sessions](sessions.md#a-sets-form)): numbered, with handles that move the sets (see
 [Reordering](layout.md#reordering)), and a « × » that takes one out, and gives the focus to the first set's handle, or
 to « Ajouter un set » when it's empty. Each set says its length after its session, once its track has been read, and why
-it's skipped, with its warnings, and shows its genres as when the rotation isn't being changed. Each time a set that
-wasn't in the rotation is added, its track is read (see
+it's skipped, with its warnings, and shows its cover and its genres as when the rotation isn't being changed. Each
+time a set that wasn't in the rotation is added, its track is read (see
 [`GET /api/admin/radio/rotation/candidates/:id`](../../server/radio.md#get-apiadminradiorotationcandidatesid)):
 once that answers, the set is shown as the answer says, with its length, why it's skipped, if it is, and its warning,
 like the others. Until it answers, or when it can't, the set is shown as its last answer since « modifier » was clicked

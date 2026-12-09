@@ -14,8 +14,9 @@ export function RadioPicture() {
   const { view, docked, dock } = usePicture()
 
   const video = current && videoOf(current)
-  // YouTube's thumbnail of a live under way.
-  const cover = video && <img src={`https://i.ytimg.com/vi/${video}/${isLive(current) ? 'hqdefault_live' : 'maxresdefault'}.jpg`} alt="" />
+  // The set's cover, as the server gives it, or YouTube's thumbnail of the live under way, which isn't a set.
+  const coverUrl = current && (isLive(current) ? `https://i.ytimg.com/vi/${current.id}/hqdefault_live.jpg` : current.track.cover)
+  const cover = coverUrl && <img src={coverUrl} alt="" />
   const playable = !on && video !== null && view.readyVideo === video
   return (
     <div className="youtube">

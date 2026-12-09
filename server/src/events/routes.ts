@@ -7,7 +7,7 @@ import type { Photos } from '../artists/store.js'
 import { effectiveDescription } from '../sessions/descriptions.js'
 import { after, sessionTitle } from '../sessions/fields.js'
 import { lineup } from '../sessions/lineup.js'
-import { isPrivateTrackLink, raEventUrl, youtubeVideoUrl } from '../sessions/links.js'
+import { isPrivateTrackLink, raEventUrl, setCover, youtubeVideoUrl } from '../sessions/links.js'
 import { SessionBody, SetBody, link } from '../sessions/routes.js'
 import type { StoredSession, StoredSet } from '../sessions/store.js'
 import type { EventsStore } from './store.js'
@@ -16,7 +16,7 @@ import type { EventsStore } from './store.js'
 // docs/design/server/events.md). Their calendar feed is in calendar.ts.
 
 // A set of an event, as the public sees it.
-export const EventSet = SetBody.pick({ id: true, performers: true, durationMinutes: true, performanceTypes: true, otherPerformanceType: true, genres: true, youtubeVideo: true })
+export const EventSet = SetBody.pick({ id: true, performers: true, durationMinutes: true, performanceTypes: true, otherPerformanceType: true, genres: true, youtubeVideo: true, cover: true })
   .extend({
     cancelled: z.boolean(),
     soundcloudTrack: z
@@ -69,6 +69,7 @@ export function eventSet(row: StoredSet): EventSet {
     soundcloudTrack:
       row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: isPrivateTrackLink(row.soundcloudTrackUrl!) ? null : row.soundcloudTrackUrl },
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
+    cover: setCover(row.youtubeVideoId),
   }
 }
 

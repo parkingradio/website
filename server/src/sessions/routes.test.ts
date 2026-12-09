@@ -1497,6 +1497,7 @@ describe('sessions routes', () => {
           youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
           // Left out, in sync with its track.
           youtubeVideoOffsetMs: 0,
+          cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
           application: null,
           createdAt: '2026-11-01T07:00:00-05:00',
           createdBy: 'admin@example.com',
@@ -1516,7 +1517,7 @@ describe('sessions routes', () => {
       await sessionWithSet(app, { soundcloudTrack: null, youtubeVideo: null })
       const response = await addSet(app, 'session-1', { durationMinutes: null, soundcloudTrack: '', youtubeVideo: ' ' })
       expect(response.json().session.sets.map(({ id }: { id: string }) => id)).toEqual(['set-2', 'set-3'])
-      expect(response.json().session.sets[1]).toEqual(expect.objectContaining({ durationMinutes: null, soundcloudTrack: null, youtubeVideo: null }))
+      expect(response.json().session.sets[1]).toEqual(expect.objectContaining({ durationMinutes: null, soundcloudTrack: null, youtubeVideo: null, cover: null }))
       expect(response.json().session.sets[1]).not.toHaveProperty('start')
       expect(response.json().session.sets[1]).not.toHaveProperty('end')
       expect(resolveTrack).not.toHaveBeenCalled()

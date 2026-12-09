@@ -2,10 +2,11 @@ import type { Schema } from '../api/client'
 import { formatQuebecTime, quebecDayAndTime } from '../quebec-time'
 
 // The set on air, and when it started, as the player plays and shows it, as `onAirSet` makes it: its track, by the set's
-// id, with who played it, its event, if any, the day of its session, "YYYY-MM-DD", its length, and its video on YouTube,
-// if it has one, with where the track starts in it, which the home page shows as the radio's picture.
+// id, with who played it, its event, if any, the day of its session, "YYYY-MM-DD", its length, its video on YouTube, if
+// it has one, with where the track starts in it, which the home page shows as the radio's picture, and its cover, as the
+// server gives it, which the home page shows while the picture doesn't.
 export type OnAir = {
-  track: { id: string; artist: string; event: string | null; date: string; durationMs: number; video: SetVideo | null }
+  track: { id: string; artist: string; event: string | null; date: string; durationMs: number; video: SetVideo | null; cover: string | null }
   startedAt: string
 }
 
@@ -61,7 +62,7 @@ export function onAirSet({ set, startedAt, durationMs }: NonNullable<Schema<'OnA
   const { session } = set
   const date = quebecDayAndTime(new Date(session.start)).day
   const video = set.youtubeVideo && { id: set.youtubeVideo.id, offsetMs: set.youtubeVideoOffsetMs }
-  return { track: { id: set.id, artist: setArtist(set), event: session.takeover ? session.title : null, date, durationMs, video }, startedAt }
+  return { track: { id: set.id, artist: setArtist(set), event: session.takeover ? session.title : null, date, durationMs, video, cover: set.cover }, startedAt }
 }
 
 /** Where `onAir`'s track is at `now` (in milliseconds since the epoch), in seconds from its start. */

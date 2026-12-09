@@ -30,9 +30,10 @@ What the box shows:
 - Off air: « hors ondes ».
 - While the picture shows, docked: YouTube's player, and nothing else: the page draws nothing over it but the bars (see
   above) and the navigation bar's menu, once it's opened.
-- Otherwise, i.e. while the picture is off, floats, or has nothing to show: the cover of the set or of the live, its
-  video's thumbnail on YouTube. It's a button, which turns the picture on (see [Player](player.md#transitions)), while
-  the picture is off and its video is ready (see [Invariants, in Player](player.md#invariants)).
+- Otherwise, i.e. while the picture is off, floats, or has nothing to show: the cover of the set, its `cover` (see
+  [Covers, in Sessions](../server/sessions.md#covers)), or the live's, its thumbnail on YouTube. It's a button, which
+  turns the picture on (see [Player](player.md#transitions)), while the picture is off and its video is ready (see
+  [Invariants, in Player](player.md#invariants)).
 
 ### The floating picture
 
@@ -56,5 +57,5 @@ or the Synth Meetups lightbox, covers it while it's open.
   [Player](player.md#asking-whats-on-air)), and asks nothing of its own.
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
-`www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the covers from
-`i.ytimg.com`.
+`www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the sets' covers
+from where their `cover` says, and the lives' from `i.ytimg.com`.
