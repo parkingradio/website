@@ -1,12 +1,84 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatLongQuebecDay, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect } from './fixtures.ts'
+import { test, expect, scrollsSideways, withFeature } from './fixtures.ts'
 
-// Programmation and Synth Meetups, which list the public events, the announced sessions, with the seeded sessions (see
-// seed-data.ts), and the calendar feed of them. Other tests announce sessions of their own, so these only look for the
-// seeded ones.
+// Programmation, with the `nouvelle-programmation` flag on or off, and Synth Meetups, which list the public events, the
+// announced sessions, with the seeded sessions (see seed-data.ts), and the calendar feed of them. Other tests announce
+// sessions of their own, so these only look for the seeded ones.
 
-// The row of the event titled `title`, on Programmation.
+// The line of the event titled `title`, on Programmation, once the flag is on.
+const lineOf = (page: Page, title: string) => page.locator('li.event').filter({ has: page.locator('.tag.title').getByText(title, { exact: true }) })
+
+test('Programmation lists the announced sessions by month, with a line each, and the week to come', async ({ page, isMobile }) => {
+  await withFeature(page, 'nouvelle-programmation')
+  await page.goto('/programmation')
+
+  // The synth meetup in two days, which has an event on RA and a flyer, which the server serves, and isn't on a phone.
+  const meetup = page.locator('li.event').filter({ has: page.getByRole('link', { name: `voir sur RA : SYNTH MEETUPS, ${longDay(2)}` }) })
+  await expect(meetup.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2403003')
+  await expect(meetup.locator('.lineup')).toHaveText('OPEN JAM')
+  const flyer = meetup.locator('.flyer img')
+  await expect(flyer).toHaveAttribute('src', /^\/api\/events\/flyers\/[0-9a-f]{64}\/w320\.v2\.webp$/)
+  if (isMobile) {
+    await expect(flyer).toBeHidden()
+    await expect(meetup.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+  } else {
+    await flyer.scrollIntoViewIfNeeded()
+    await expect(flyer).toHaveJSProperty('naturalWidth', 320)
+    await expect(meetup.getByRole('link')).toHaveText('voir sur RA →', { useInnerText: true })
+  }
+  // The title in lowercase, and the lineup in capitals.
+  await expect(meetup.locator('.tag.title')).toHaveCSS('text-transform', 'lowercase')
+  await expect(meetup.locator('.lineup')).toHaveCSS('text-transform', 'uppercase')
+
+  // It's in the week too, under its day, wherever today falls.
+  const week = page.locator('.week > ol > li')
+  await expect(week).toHaveCount(7)
+  const day = addDays(quebecDayAndTime(new Date()).day, 2)
+  await expect(week.filter({ has: page.locator(`time[datetime="${day}"]`) })).toContainText('OPEN JAM')
+
+  // The live performance, which has neither a flyer nor an event on RA.
+  const live = lineOf(page, 'LIVE PERFORMANCE')
+  await expect(live.locator('.lineup')).toHaveText('Ondine')
+  await expect(live.locator('.times')).toHaveText('20 h – 21 h')
+  await expect(live.getByRole('link', { includeHidden: true })).toHaveCount(0)
+
+  // The cancelled takeover, crossed out, with the performers of its sets, which were cancelled with it.
+  const cancelled = lineOf(page, 'LES NUITS BASSES TAKEOVER')
+  await expect(cancelled).toContainText('annulé')
+  await expect(cancelled.locator('.tag.title')).toHaveCSS('text-decoration-line', 'line-through')
+  await expect(cancelled.locator('.lineup')).toHaveText('Sable Mouvant / Marée Basse')
+  await expect(cancelled.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2302002')
+
+  // On a phone, the page doesn't scroll sideways, but the week does.
+  expect(await scrollsSideways(page)).toBe(false)
+  if (isMobile) expect(await page.locator('.week > ol').evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(true)
+})
+
+test('Programmation searches the events, and filters them by category, in both tabs', async ({ page }) => {
+  await withFeature(page, 'nouvelle-programmation')
+  await page.goto('/programmation')
+  const search = page.getByRole('textbox', { name: 'Rechercher un artiste ou un événement' })
+
+  await search.fill('ondine')
+  await expect(lineOf(page, 'LIVE PERFORMANCE')).toBeVisible()
+  await expect(lineOf(page, 'LES NUITS BASSES TAKEOVER')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'cette semaine' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'effacer la recherche' }).click()
+
+  const categories = page.getByRole('group', { name: 'catégories' })
+  await categories.getByRole('button', { name: /^takeovers/ }).click()
+  await expect(lineOf(page, 'LES NUITS BASSES TAKEOVER')).toBeVisible()
+  await expect(lineOf(page, 'LIVE PERFORMANCE')).toHaveCount(0)
+
+  // A past one, still among the takeovers.
+  await page.getByRole('button', { name: 'passés' }).click()
+  await expect(lineOf(page, 'ONDE COMMUNE TAKEOVER').locator('.lineup')).toHaveText('Clémentine Brûlée / Fréquence Boréale / Kwame Asante')
+  await page.getByRole('button', { name: 'tout effacer' }).click()
+  await expect(categories.getByRole('button', { name: /^takeovers/ })).toHaveAttribute('aria-pressed', 'false')
+})
+
+// The row of the event titled `title`, on Programmation while the flag is off.
 const rowOf = (page: Page, title: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) })
 
@@ -16,7 +88,7 @@ function longDay(offset: number): string {
   return formatLongQuebecDay(quebecInstant(day, '12:00')!.toISOString())
 }
 
-test('Programmation lists the announced sessions, with their lineups, their flyers and their events on RA', async ({ page }) => {
+test('Programmation (legacy) lists the announced sessions, with their lineups, their flyers and their events on RA', async ({ page }) => {
   await page.goto('/programmation')
 
   // The upcoming synth meetup that has an event on RA, and a flyer, which the server serves.
@@ -80,7 +152,7 @@ test('The calendar feed has the announced sessions, with their lineups', async (
 test('Synth Meetups lists the announced synth meetups, linking those with an event on RA to it', async ({ page }) => {
   await page.goto('/synth-meetups')
 
-  await expect(page.getByRole('link', { name: longDay(8) })).toHaveAttribute('href', 'https://ra.co/events/2403003')
+  await expect(page.getByRole('link', { name: longDay(2) })).toHaveAttribute('href', 'https://ra.co/events/2403003')
   await expect(page.getByText(longDay(22), { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: longDay(22) })).toHaveCount(0)
 })

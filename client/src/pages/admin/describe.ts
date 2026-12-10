@@ -48,7 +48,12 @@ export const STATUS_PLURALS: Record<ApplicationStatus, string> = {
 }
 
 // What each feature flag is: its name, and what turning it on does (see docs/design/server/features.md).
-export const FEATURE_LABELS: Record<FeatureId, { name: string; description: string }> = {}
+export const FEATURE_LABELS: Record<FeatureId, { name: string; description: string }> = {
+  'nouvelle-programmation': {
+    name: 'Nouvelle programmation',
+    description: 'La page « Programmation » montre sa nouvelle version : recherche, catégories, « cette semaine » et liste compacte.',
+  },
+}
 
 // What a field shows in the place of a secret that's saved, e.g. a credentials' secret or a calendar feed's link, since
 // the secret itself is never sent back.

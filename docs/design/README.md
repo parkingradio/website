@@ -59,6 +59,7 @@ design: when they disagree, these documents still win.
 | [Home](client/home.md) | The main page |
 | [Archives](client/archives.md) | Past sessions, from SoundCloud |
 | [Programmation](client/programmation.md) | Parking Radio's events |
+| [Programmation (legacy)](client/programmation-legacy.md) | Programmation while the `nouvelle-programmation` feature flag is off |
 | [Synth Meetups](client/synth-meetups.md) | The Synth Meetups |
 | [Appliquer](client/appliquer.md) | The form artists apply through |
 | [Contribuer](client/contribuer.md) | Donations |

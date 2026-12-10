@@ -11,7 +11,7 @@ import { featureFlags } from '../db/schema.js'
 // `npm run generate:api`. Retiring one takes removing it from here and from FEATURE_LABELS, writing a migration that
 // deletes its row, and listing it among the retired flags of docs/design/server/features.md. A retired flag's id isn't
 // reused.
-export const FEATURES = [] as const
+export const FEATURES = ['nouvelle-programmation'] as const
 
 export const FeatureId = z.enum(FEATURES).meta({ id: 'FeatureId' })
 export type FeatureId = z.infer<typeof FeatureId>

@@ -124,7 +124,7 @@ for endpoint in video/credentials chat/discord applications/recipients features 
     json GET "${BASE_URL}/api/admin/${endpoint}"
     expect_refused 'Only admins can do this'
 done
-json PUT "${BASE_URL}/api/admin/features/some-flag" '{"enabled":true}'
+json PUT "${BASE_URL}/api/admin/features/nouvelle-programmation" '{"enabled":true}'
 expect_refused 'Only admins can do this'
 json DELETE "${BASE_URL}/api/admin/team-members/${resident_id}"
 expect_refused 'Only admins can do this'
@@ -192,7 +192,7 @@ cookie="$ADMIN_COOKIE"
 change_role "$resident_id" admin
 expect_status 200
 cookie="$resident_cookie"
-json GET "${BASE_URL}/api/admin/features"
+json PUT "${BASE_URL}/api/admin/features/nouvelle-programmation" '{"enabled":false}'
 expect_status 200
 
 echo "  invites take a role"
