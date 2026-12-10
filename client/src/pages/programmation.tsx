@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useApi } from '../api/use-api'
 import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
-import { QUEBEC_TIME_ZONE, formatLongQuebecDay, formatQuebecTime, quebecDayAndTime, quebecInstant } from '../quebec-time'
+import { formatMonth, monthOf, quebecDayAndTime, quebecInstant } from '../quebec-time'
+import { Calendar } from './programmation/calendar'
+import { BoxLink, EventLine, Lineup, Times } from './programmation/event-line'
 import { LoadStatus } from './programmation/load-status'
-import { CATEGORIES, EVERY_EVENT, byMonth, categoriesOf, filtered, lineupOf, searchedWords, weekOf } from './programmation/events'
+import { CATEGORIES, EVERY_EVENT, byMonth, calendarMonths, categoriesOf, filtered, plural, searchedWords, weekOf, weekday } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
 import './programmation.css'
@@ -31,7 +33,7 @@ function EveryEvent() {
   return <ProgrammationPage upcoming={events.value.upcoming} past={events.value.past} />
 }
 
-type Tab = 'upcoming' | 'past'
+type Tab = 'upcoming' | 'past' | 'calendar'
 
 // The page's title, and what's under it once the events are loaded: the link to RA and the counts.
 function Header({ children }: { children?: ReactNode }) {
@@ -53,16 +55,16 @@ function Status({ failed }: { failed: boolean }) {
   )
 }
 
-// What the page says when the tab shows no events: when it has none, or else, when the filters find none of them, with
-// what's searched, if anything.
-function nothingShown(tab: Tab, empty: boolean, searched: string | null): string {
+// What the page says when "à venir" or "passés" shows no events: when it has none, or else, when the filters find none of
+// them, with what's searched, if anything.
+function nothingShown(tab: Exclude<Tab, 'calendar'>, empty: boolean, searched: string | null): string {
   if (empty) return tab === 'upcoming' ? 'Rien de prévu pour le moment. Revenez bientôt.' : 'Aucun événement passé.'
-  const events = tab === 'upcoming' ? 'Aucun événement à venir' : 'Aucun événement passé'
-  return searched ? `${events} pour « ${searched} ».` : `${events} dans ces catégories.`
+  return nothingFound(tab === 'upcoming' ? 'Aucun événement à venir' : 'Aucun événement passé', searched)
 }
 
-// E.g. "1 passé" or "20 passés".
-const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
+// What the page says when the filters find none of `events`, e.g. "Aucun événement passé", with what's searched, if
+// anything, or else in the categories selected.
+const nothingFound = (events: string, searched: string | null) => (searched ? `${events} pour « ${searched} ».` : `${events} dans ces catégories.`)
 
 export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[]; past: PublicEvent[] }) {
   const [tab, setTab] = useState<Tab>('upcoming')
@@ -72,10 +74,25 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   // Where the focus goes when what has it goes away, e.g. « tout effacer » once it's clicked.
   const focusSearch = () => searchField.current?.focus()
 
-  const tabEvents = tab === 'upcoming' ? upcoming : past
+  const today = quebecDayAndTime(new Date()).day
+  // The day the page opened, whose month the calendar first shows, and always can, even once the clock goes past midnight
+  // into the next month.
+  const [openedOn] = useState(today)
+  // The calendar's month, and the day selected in it on phones, which stay as they are when changing tabs.
+  const [month, setMonth] = useState(() => monthOf(openedOn))
+  const [day, setDay] = useState<string | null>(null)
+
+  // What the calendar needs of every event, whatever the filters.
+  const calendar = useMemo(() => {
+    const all = [...upcoming, ...past]
+    return { all, past: new Set(past.map(({ id }) => id)), months: calendarMonths(all, openedOn) }
+  }, [upcoming, past, openedOn])
+
+  const tabEvents = { upcoming, past, calendar: calendar.all }[tab]
   const words = searchedWords(search)
   const filtering = words.length > 0 || selected.size > 0
   const shown = filtered(tabEvents, words, selected)
+  const searched = words.length > 0 ? search.trim() : null
 
   const toggle = (category: Category) =>
     setSelected((current) => {
@@ -120,12 +137,15 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
             </button>
           )}
         </div>
-        <div className="tabs" role="group" aria-label="période">
+        <div className="tabs" role="group" aria-label="vue">
           <button type="button" aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
             à venir
           </button>
           <button type="button" aria-pressed={tab === 'past'} onClick={() => setTab('past')}>
             passés
+          </button>
+          <button type="button" aria-pressed={tab === 'calendar'} onClick={() => setTab('calendar')}>
+            calendrier
           </button>
         </div>
         <div className="categories">
@@ -161,10 +181,25 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
         </div>
       </div>
 
-      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week upcoming={upcoming} />}
+      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week upcoming={upcoming} today={today} />}
 
-      {shown.length === 0 ? (
-        <p className="status">{nothingShown(tab, tabEvents.length === 0, words.length > 0 ? search.trim() : null)}</p>
+      {tab === 'calendar' ? (
+        <Calendar
+          events={shown}
+          past={calendar.past}
+          months={calendar.months}
+          today={today}
+          month={month}
+          onMonth={(shown) => {
+            setMonth(shown)
+            setDay(null)
+          }}
+          selected={day}
+          onSelect={setDay}
+          nothing={filtering ? nothingFound(`Aucun événement en ${formatMonth(month)}`, searched) : `Aucun événement en ${formatMonth(month)}.`}
+        />
+      ) : shown.length === 0 ? (
+        <p className="status">{nothingShown(tab, tabEvents.length === 0, searched)}</p>
       ) : (
         byMonth(shown).map(({ month, lines }) => (
           <section key={month} className="month">
@@ -181,15 +216,8 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   )
 }
 
-const inQuebec = { timeZone: QUEBEC_TIME_ZONE } as const
-// E.g. "mer", without the dot Intl writes.
-const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, weekday: 'short' })
-const weekday = (date: Date) => weekdayFormat.format(date).replace('.', '')
-const dayFormat = new Intl.DateTimeFormat('fr-CA', { ...inQuebec, day: 'numeric' })
-
 // "cette semaine": the next 7 days from today, in Québec, with the events that start each day.
-function Week({ upcoming }: { upcoming: PublicEvent[] }) {
-  const today = quebecDayAndTime(new Date()).day
+function Week({ upcoming, today }: { upcoming: PublicEvent[]; today: string }) {
   return (
     <section className="week">
       <h2>cette semaine</h2>
@@ -212,6 +240,7 @@ function Week({ upcoming }: { upcoming: PublicEvent[] }) {
                       <span className="title">{event.title}</span>
                       <Lineup event={event} />
                       {event.cancelled && <span className="tag annule">annulé</span>}
+                      <BoxLink event={event} />
                     </li>
                   ))}
                 </ul>
@@ -221,72 +250,5 @@ function Week({ upcoming }: { upcoming: PublicEvent[] }) {
         })}
       </ol>
     </section>
-  )
-}
-
-function Times({ event }: { event: PublicEvent }) {
-  return (
-    <span className="times">
-      {/* The "–" stays with the start, should the times wrap. */}
-      {formatQuebecTime(event.start)}&nbsp;– {formatQuebecTime(event.end)}
-    </span>
-  )
-}
-
-// The event's lineup, its names separated by "/", or « à confirmer ».
-function Lineup({ event }: { event: PublicEvent }) {
-  const lineup = lineupOf(event)
-  if (lineup.kind === 'to-confirm') return <span className="lineup to-confirm">à confirmer</span>
-  return (
-    <span className="lineup">
-      {lineup.names.map((name, index) => (
-        <span key={index}>
-          {index > 0 && <span className="separator"> / </span>}
-          {name}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDay: boolean }) {
-  const start = new Date(event.start)
-  return (
-    <li className={event.cancelled ? 'event cancelled' : 'event'}>
-      <span className="date">
-        {firstOfDay && (
-          <time dateTime={event.start}>
-            {weekday(start)} <span className="day">{dayFormat.format(start)}</span>
-          </time>
-        )}
-      </span>
-      <span className="flyer" aria-hidden="true">
-        {event.flyer ? (
-          <img src={event.flyer[320]} alt="" loading="lazy" />
-        ) : (
-          <span className="placeholder">
-            parking
-            <br />
-            .radio
-          </span>
-        )}
-      </span>
-      <span className="main">
-        <Lineup event={event} />
-      </span>
-      <span className="tags">
-        <span className="tag title">{event.title}</span>
-        {event.cancelled && <span className="tag annule">annulé</span>}
-      </span>
-      <Times event={event} />
-      <span className="ra">
-        {event.raEvent && (
-          <a href={event.raEvent} target="_blank" rel="noreferrer" aria-label={`voir sur RA : ${event.title}, ${formatLongQuebecDay(event.start)}`}>
-            <span className="long">voir sur RA</span>
-            <span className="short">RA</span> →
-          </a>
-        )}
-      </span>
-    </li>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
-import { quebecDayAndTime } from '../../quebec-time'
+import { gridDays, monthOf, quebecDayAndTime, shiftMonth } from '../../quebec-time'
 import { Button } from './button'
 import { useTabShownCount } from '../../api/use-tab-shown'
 import { useReportConflicts } from './conflict-count'
@@ -12,7 +12,7 @@ import { NewSessionForm } from './calendrier/new-session'
 import { Issues } from './calendrier/issues'
 import { List } from './calendrier/list'
 import { Month } from './calendrier/month'
-import { FIRST_MONTH, LAST_MONTH, addMonths, calendarDays, gridDays, gridRange, listRange, listedMonths, monthOf, needsSettling, readDay, readMonth, withNothingTogether } from './calendrier/model'
+import { FIRST_MONTH, LAST_MONTH, calendarDays, gridRange, listRange, listedMonths, needsSettling, readDay, readMonth, withNothingTogether } from './calendrier/model'
 import type { Calendar, Conflict, Conflicts } from './calendrier/model'
 import './calendrier/calendrier.css'
 
@@ -243,7 +243,7 @@ export function Calendrier() {
           <Button
             aria-label="mois précédent"
             unavailable={month === FIRST_MONTH ? 'Le calendrier commence en 2000.' : null}
-            onClick={() => showMonth(addMonths(month, -1))}
+            onClick={() => showMonth(shiftMonth(month, -1))}
           >
             ←
           </Button>
@@ -256,7 +256,7 @@ export function Calendrier() {
             <Button
               aria-label="mois suivant"
               unavailable={month === LAST_MONTH ? "Le calendrier s'arrête en 2999." : null}
-              onClick={() => showMonth(addMonths(month, 1))}
+              onClick={() => showMonth(shiftMonth(month, 1))}
             >
               →
             </Button>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../../session-fields'
 import { spaced } from '../../../test-utils'
-import { addMonths, briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridDays, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, nothingIn, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts, withNothingTogether } from './model'
+import { gridDays, shiftMonth } from '../../../quebec-time'
+import { briefTimes, calendarDays, daysOf, isAvailable, fullTimes, gridRange, inSentence, listRange, listedMonths, nameOf, namedThing, nothingIn, partOfDay, readDay, readMonth, startDay, thingKey, thingsWithConflicts, withNothingTogether } from './model'
 import type { Calendar, CalendarDay, Conflict, Conflicts, DayThing, Feed } from './model'
 
 // Québec's clocks go back on 2026-11-01, a 25-hour day, and forward on 2027-03-14, a 23-hour day.
@@ -14,27 +15,11 @@ const availableOf = (entries: CalendarDay) => entries.filter(isAvailable).map(({
 const parts = (day: string, availability: { start: string; end: string }[]) => availableOf(calendarDays(calendar({ availability }), null, [day]).get(day)!)
 
 describe('the grid', () => {
-  it('runs from the Sunday of the first week to the Saturday of the last', () => {
-    // November 2026 starts on a Sunday, and ends on a Monday.
-    const november = gridDays('2026-11')
-    expect([november[0], november.at(-1), november.length]).toEqual(['2026-11-01', '2026-12-05', 35])
-    // February 2026 starts on a Sunday, and has 4 weeks.
-    expect(gridDays('2026-02')).toHaveLength(28)
-    // August 2026 starts on a Saturday, and has 6 weeks.
-    const august = gridDays('2026-08')
-    expect([august[0], august.at(-1), august.length]).toEqual(['2026-07-26', '2026-09-05', 42])
-  })
-
   it('asks the server only for the days it takes', () => {
     expect(gridRange(gridDays('2026-11'))).toEqual({ from: '2026-11-01', to: '2026-12-05' })
     // 2000-01-01 is a Saturday, and 2999-12-31 a Tuesday.
     expect(gridRange(gridDays('2000-01'))).toEqual({ from: '2000-01-01', to: '2000-02-05' })
     expect(gridRange(gridDays('2999-12'))).toEqual({ from: '2999-12-01', to: '2999-12-31' })
-  })
-
-  it('goes from month to month', () => {
-    expect(addMonths('2026-12', 1)).toBe('2027-01')
-    expect(addMonths('2026-01', -1)).toBe('2025-12')
   })
 })
 
@@ -429,7 +414,7 @@ describe('the list', () => {
   const months = listedMonths(calendar({ sessions: [late, marathon], unavailabilities: [stay, meeting, repair] }), conflictsOf(conflicts), from, to)
 
   it('has every month of its days, each thing once, on the first of these days it takes, by start, then end', () => {
-    expect(months.map(({ month }) => month)).toEqual(['2026-11', '2026-12', ...Array.from({ length: 11 }, (_, i) => addMonths('2027-01', i))])
+    expect(months.map(({ month }) => month)).toEqual(['2026-11', '2026-12', ...Array.from({ length: 11 }, (_, i) => shiftMonth('2027-01', i))])
     const listed = months.flatMap(({ month, things }) => things.map(({ day, thing }) => [month, day, thing.kind === 'session' ? thing.title : (thing.title ?? thing.calendar), thing.start]))
     expect(listed).toEqual([
       // Today, though it started yesterday.

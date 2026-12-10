@@ -259,26 +259,13 @@ export function formatDateTime(instant: string): string {
 }
 
 // Days are "YYYY-MM-DD", which are read as midnight UTC, so they're formatted in UTC to be the same day wherever this
-// runs. The lists' search relies on the weekday, the day, the month and the year being next to each other, in that
-// order, with the weekday and the month written out (see search in list.ts).
-const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+// runs.
+export { formatDay, formatMonth } from '../../quebec-time'
 const shortDayFormat = unbroken(new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
-
-// E.g. "mercredi 7 octobre 2026".
-export function formatDay(day: string): string {
-  return dayFormat.format(new Date(day))
-}
 
 // E.g. "7 oct. 2026".
 export function formatShortDay(day: string): string {
   return shortDayFormat(new Date(day))
-}
-
-const monthFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-
-// E.g. "novembre 2026", for a month as "YYYY-MM".
-export function formatMonth(month: string): string {
-  return monthFormat.format(new Date(`${month}-01`))
 }
 
 const monthNameFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })

@@ -14,7 +14,7 @@ The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` 
 
 | Id | What it switches on |
 |---|---|
-| `nouvelle-programmation` | [Programmation](../client/programmation.md), with its search, its categories, "cette semaine" and a compact list, rather than [Programmation (legacy)](../client/programmation-legacy.md) |
+| `nouvelle-programmation` | [Programmation](../client/programmation.md), with its search, its categories, "cette semaine", a compact list and a calendar, rather than [Programmation (legacy)](../client/programmation-legacy.md) |
 
 Retiring a flag takes moving it from this list to the retired flags below, removing it from `FEATURES` and from the
 admin pages (see [Configuration](../client/admin/configuration.md#features)), and deleting what was saved for it, with a

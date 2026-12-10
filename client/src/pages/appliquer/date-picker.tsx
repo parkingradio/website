@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useMediaQuery } from '../../use-media-query'
 import { MAX_DATES } from './choices'
 
 type Props = {
@@ -28,19 +29,9 @@ function describe(key: string) {
   return { weekday, day, month: MONTHS[month - 1], shortMonth: SHORT_MONTHS[month - 1], year, label: `${day} ${MONTHS[month - 1]} ${year}` }
 }
 
-// Two months side by side, one on phones.
-function useMonthsShown() {
-  const query = '(max-width: 760px)'
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false)
-  useEffect(() => {
-    const media = window.matchMedia?.(query)
-    if (!media) return
-    const update = () => setNarrow(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-  return narrow ? 1 : 2
-}
+// Two months side by side, one on phones, below the width at which appliquer.css lays the form out for them, which this
+// has to stay equal to.
+const useMonthsShown = () => (useMediaQuery('(max-width: 760px)') ? 1 : 2)
 
 // Several days picked by clicking them, up to MAX_DATES, between `first` and `last`.
 export function DatePicker({ value, onChange, first, last, invalid, labelledBy }: Props) {

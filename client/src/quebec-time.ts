@@ -1,7 +1,9 @@
 // Times in Québec, where the studio is, whatever the time zone of the browser: the admin pages show and take every date
 // and time in Québec time (see docs/design/client/admin/layout.md), e.g. those of sessions and sets (see
 // docs/design/client/admin/sessions.md), and the public pages show events' in Québec time too (see
-// docs/design/client/programmation.md). It imports nothing, so that the seed (e2e/seed.ts) can use it too.
+// docs/design/client/programmation.md). Days in Québec are "YYYY-MM-DD", and months "YYYY-MM", which are only ever
+// reckoned with as such, or as midnight UTC, never in the browser's time zone, e.g. for the grids of the months of the
+// calendars (Calendrier's, and Programmation's). It imports nothing, so that the seed (e2e/seed.ts) can use it too.
 
 export const QUEBEC_TIME_ZONE = 'America/Toronto'
 const MINUTE_MS = 60 * 1000
@@ -88,6 +90,48 @@ export function addDays(day: string, days: number): string {
 // How many days `day` is after `from` (both "YYYY-MM-DD"), or before if it's negative.
 export function daysBetween(from: string, day: string): number {
   return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+}
+
+// The month of `day` ("YYYY-MM-DD"), as "YYYY-MM".
+export const monthOf = (day: string) => day.slice(0, 7)
+
+// The month `months` months after `month` ("YYYY-MM"), or before if it's negative.
+export function shiftMonth(month: string, months: number): string {
+  const [year, number] = month.split('-').map(Number)
+  const index = year * 12 + number - 1 + months
+  return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+// Days and months are formatted in UTC, as midnight UTC, to be the same wherever this runs.
+const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+// E.g. "mercredi 7 octobre 2026", for `day` ("YYYY-MM-DD"). The admin lists' search relies on the weekday, the day, the
+// month and the year being next to each other, in that order, with the weekday and the month written out (see search in
+// pages/admin/list.ts).
+export function formatDay(day: string): string {
+  return dayFormat.format(new Date(day))
+}
+
+// E.g. "novembre 2026", for `month` ("YYYY-MM").
+export function formatMonth(month: string): string {
+  return monthFormat.format(new Date(`${month}-01`))
+}
+
+// The days of the week of a month's grid (see gridDays), from Sunday, as in Québec.
+export const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
+
+// 0 for Sunday, up to 6 for Saturday.
+const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
+
+// The days of the grid of `month` ("YYYY-MM") in a calendar whose weeks start on Sunday, as in Québec: from the Sunday of
+// its first week to the Saturday of its last, 4 to 6 weeks.
+export function gridDays(month: string): string[] {
+  const first = `${month}-01`
+  const last = addDays(`${shiftMonth(month, 1)}-01`, -1)
+  const from = addDays(first, -weekday(first))
+  const to = addDays(last, 6 - weekday(last))
+  return Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i))
 }
 
 // E.g. "21 h", or "21 h 30", for `minutes` (of a day, or of a duration), with non-breaking spaces between the number and

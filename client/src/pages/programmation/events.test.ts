@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Schema } from '../../api/client'
-import { byMonth, categoriesOf, filtered, lineupOf, searchedWords, weekOf } from './events'
+import { gridDays } from '../../quebec-time'
+import { byMonth, calendarMonths, categoriesOf, eventsByDay, filtered, lineupOf, searchedWords, weekOf } from './events'
 import type { Category, PublicEvent } from './events'
 
 // A public event, of type `other`, with no lineup, flyer or event on RA unless it's given them.
@@ -149,5 +150,73 @@ describe('weekOf', () => {
       ['2027-03-14', ['after']],
       ['2027-03-15', []],
     ])
+  })
+})
+
+describe('eventsByDay', () => {
+  const byDay = (events: PublicEvent[], days: string[]) => [...eventsByDay(events, days)].map(([day, onDay]) => [day, ids(onDay)])
+
+  it('puts each event on the day it starts in Québec, near midnight, across the turn of a month', () => {
+    const events = [
+      // 23 h 30 on November 30 in Québec, which is December 1 in UTC, and 0 h 15 on December 1.
+      publicEvent({ id: 'last-night', start: '2026-11-30T23:30:00-05:00', end: '2026-12-01T03:00:00-05:00' }),
+      publicEvent({ id: 'after-midnight', start: '2026-12-01T00:15:00-05:00' }),
+    ]
+    expect(byDay(events, ['2026-11-30', '2026-12-01'])).toEqual([
+      ['2026-11-30', ['last-night']],
+      ['2026-12-01', ['after-midnight']],
+    ])
+  })
+
+  it('puts each event on the day it starts on the days the clocks change, 23 and 25 hours long', () => {
+    const events = [
+      // On Sunday, March 8, 2026, the clocks spring forward at 2 h: 23 h 30 is 3h30 in UTC the next day.
+      publicEvent({ id: 'spring-early', start: '2026-03-08T00:30:00-05:00' }),
+      publicEvent({ id: 'spring-late', start: '2026-03-08T23:30:00-04:00' }),
+      // On Sunday, November 1, 2026, they fall back at 2 h, and 1 h 30 happens twice.
+      publicEvent({ id: 'fall-again', start: '2026-11-01T01:30:00-05:00' }),
+      publicEvent({ id: 'fall-late', start: '2026-11-01T23:30:00-05:00' }),
+      publicEvent({ id: 'fall-first', start: '2026-11-01T01:30:00-04:00' }),
+    ]
+    expect(byDay(events, ['2026-03-08', '2026-03-09', '2026-11-01', '2026-11-02'])).toEqual([
+      ['2026-03-08', ['spring-early', 'spring-late']],
+      ['2026-03-09', []],
+      ['2026-11-01', ['fall-first', 'fall-again', 'fall-late']],
+      ['2026-11-02', []],
+    ])
+  })
+
+  it('orders the events of a day by their start, keeping their order for those that start at the same time', () => {
+    const events = [
+      publicEvent({ id: 'evening', start: '2026-12-11T18:00:00-05:00' }),
+      publicEvent({ id: 'noon', start: '2026-12-11T12:00:00-05:00' }),
+      publicEvent({ id: 'evening-too', start: '2026-12-11T18:00:00-05:00' }),
+      // Before the days asked for.
+      publicEvent({ id: 'before', start: '2026-12-10T18:00:00-05:00' }),
+    ]
+    expect(byDay(events, ['2026-12-11'])).toEqual([['2026-12-11', ['noon', 'evening', 'evening-too']]])
+  })
+
+  it("gives every day of a month's grid, with those of the months before and after", () => {
+    const events = [publicEvent({ id: 'before', start: '2026-11-30T20:00:00-05:00' }), publicEvent({ id: 'after', start: '2027-01-02T20:00:00-05:00' })]
+    const days = eventsByDay(events, gridDays('2026-12'))
+    expect([days.size, ids(days.get('2026-11-30')!), ids(days.get('2027-01-02')!)]).toEqual([35, ['before'], ['after']])
+  })
+})
+
+describe('calendarMonths', () => {
+  it('goes from the month the earliest event starts in, in Québec, to that of the latest one', () => {
+    const events = [
+      publicEvent({ id: 'a', start: '2026-06-01T18:00:00-04:00' }),
+      // 23 h 30 on February 28 in Québec, which is March 1 in UTC.
+      publicEvent({ id: 'b', start: '2026-02-28T23:30:00-05:00' }),
+      publicEvent({ id: 'c', start: '2027-01-15T18:00:00-05:00' }),
+    ]
+    expect(calendarMonths(events, '2026-12-09')).toEqual({ first: '2026-02', last: '2027-01' })
+  })
+
+  it("always has today's month, even without events", () => {
+    expect(calendarMonths([publicEvent({ id: 'a', start: '2026-03-01T18:00:00-05:00' })], '2026-12-09')).toEqual({ first: '2026-03', last: '2026-12' })
+    expect(calendarMonths([], '2026-12-09')).toEqual({ first: '2026-12', last: '2026-12' })
   })
 })

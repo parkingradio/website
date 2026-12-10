@@ -1,20 +1,16 @@
-import { useId, useRef, useState } from 'react'
-import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
-import { addDays } from '../../../quebec-time'
+import { useId } from 'react'
+import type { MouseEvent } from 'react'
+import { WEEKDAYS, monthOf } from '../../../quebec-time'
+import { useGridFocus } from '../../../use-grid-focus'
 import { THING_KIND_LABELS, formatDay, sessionPerformers } from '../describe'
 import { Button } from '../button'
 import { useCantAddSession, useLoggedInUser } from '../logged-in'
-import { LAST_DAY, MINE, isAvailable, isMine, monthOf } from './model'
+import { LAST_DAY, MINE, isAvailable, isMine } from './model'
 import type { CalendarDay, DayThing } from './model'
 import { SessionTitle, UnavailabilityCalendar, UnavailabilityTitle } from './things'
 
 // The month's grid, from Sunday to Saturday, with what's on each day, and its available time (see "The month" in
 // docs/design/client/admin/calendrier.md).
-
-const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
-
-// How many days each arrow key moves by.
-const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 type MonthProps = {
   month: string
@@ -38,21 +34,7 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
   const id = useId()
   // Residents don't add sessions: their days' "+" say so.
   const cantAdd = useCantAddSession()
-  const [focused, setFocused] = useState<string | null>(null)
-  const stop = focused ?? chosen ?? (grid.includes(today) ? today : `${month}-01`)
-  const table = useRef<HTMLTableElement>(null)
-  const onBlur = (event: FocusEvent) => {
-    if (!table.current?.contains(event.relatedTarget as Node | null)) setFocused(null)
-  }
-
-  const onKeyDown = (event: KeyboardEvent, day: string) => {
-    const by = MOVES[event.key]
-    if (by === undefined) return
-    event.preventDefault()
-    const next = addDays(day, by)
-    // It stops at the grid's edges.
-    table.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus()
-  }
+  const { table, onBlur, stopProps: stopPropsOf } = useGridFocus(grid, [chosen, today, `${month}-01`])
   // Clicking anywhere in a day chooses it, except on a session's link, which opens its page.
   const onClick = (event: MouseEvent, day: string) => {
     if (!(event.target as Element).closest('a')) onChoose(day)
@@ -84,7 +66,7 @@ export function Month({ month, grid, nameId, today, chosen, days, onChoose, onAd
                 entries.some((entry) => isAvailable(entry) && entry.wholeDay) && 'calendar-day-available',
               ]
               // The day's button and its "+", which are both its stop, and move with the arrows.
-              const stopProps = { tabIndex: day === stop ? 0 : -1, onFocus: () => setFocused(day), onKeyDown: (event: KeyboardEvent) => onKeyDown(event, day) }
+              const stopProps = stopPropsOf(day)
               return (
                 <td key={day} className={classes.filter(Boolean).join(' ') || undefined} onClick={(event) => onClick(event, day)}>
                   <div className="calendar-cell">
