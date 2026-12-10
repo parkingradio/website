@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { addDays, formatLongQuebecDay, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
+import { addDays, formatLongQuebecDay, formatMonth, monthOf, quebecDayAndTime, quebecInstant, shiftMonth } from '../../client/src/quebec-time.ts'
 import { test, expect, scrollsSideways, withFeature } from './fixtures.ts'
 
 // Programmation, with the `nouvelle-programmation` flag on or off, and Synth Meetups, which list the public events, the
@@ -35,7 +35,12 @@ test('Programmation lists the announced sessions by month, with a line each, and
   const week = page.locator('.week > ol > li')
   await expect(week).toHaveCount(7)
   const day = addDays(quebecDayAndTime(new Date()).day, 2)
-  await expect(week.filter({ has: page.locator(`time[datetime="${day}"]`) })).toContainText('OPEN JAM')
+  const weekMeetup = week.filter({ has: page.locator(`time[datetime="${day}"]`) }).locator('li').filter({ hasText: 'OPEN JAM' })
+  await expect(weekMeetup).toBeVisible()
+  // Its box links to its event on RA, except on a phone, where its line has the link.
+  const weekLink = weekMeetup.getByRole('link', { name: `voir sur RA : SYNTH MEETUPS, ${longDay(2)}` })
+  if (isMobile) await expect(weekLink).toHaveCount(0)
+  else await expect(weekLink).toHaveAttribute('href', 'https://ra.co/events/2403003')
 
   // The live performance, which has neither a flyer nor an event on RA.
   const live = lineOf(page, 'LIVE PERFORMANCE')
@@ -76,6 +81,60 @@ test('Programmation searches the events, and filters them by category, in both t
   await expect(lineOf(page, 'ONDE COMMUNE TAKEOVER').locator('.lineup')).toHaveText('Clémentine Brûlée / Fréquence Boréale / Kwame Asante')
   await page.getByRole('button', { name: 'tout effacer' }).click()
   await expect(categories.getByRole('button', { name: /^takeovers/ })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('Programmation shows the events a month at a time in « calendrier », with squares in place of their words on phones', async ({ page, isMobile, baseURL }) => {
+  await withFeature(page, 'nouvelle-programmation')
+  await page.goto('/programmation')
+  await page.getByRole('button', { name: 'calendrier' }).click()
+
+  // Today's month, then the month of the day `offset` days from today, a month at a time.
+  const today = quebecDayAndTime(new Date()).day
+  const month = page.getByRole('table')
+  let shown = monthOf(today)
+  await expect(month).toHaveAccessibleName(formatMonth(shown))
+  const showMonthOf = async (offset: number) => {
+    const target = monthOf(addDays(today, offset))
+    while (shown !== target) {
+      const forward = shown < target
+      await page.getByRole('button', { name: forward ? 'mois suivant' : 'mois précédent' }).click()
+      shown = shiftMonth(shown, forward ? 1 : -1)
+      await expect(month).toHaveAccessibleName(formatMonth(shown))
+    }
+  }
+  await expect(page.getByRole('link', { name: "s'abonner au calendrier" })).toHaveAttribute('href', `webcal://${new URL(baseURL!).host}/calendar.ics`)
+
+  // The synth meetup in two days, upcoming, and Onde Commune's takeover, 30 days ago, past.
+  await showMonthOf(2)
+  if (isMobile) {
+    const meetupDay = month.getByRole('button', { name: new RegExp(`^${longDay(2)}, \\d+ événements?$`) })
+    await expect(meetupDay.locator('.mark:not(.past)')).not.toHaveCount(0)
+    await meetupDay.click()
+    await expect(meetupDay).toHaveAttribute('aria-pressed', 'true')
+    // Its line, as in the list, with its link to RA.
+    const line = page.locator('.calendar-events li.event').filter({ hasText: 'OPEN JAM' })
+    await expect(line.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2403003')
+    await expect(line.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+  } else {
+    const meetup = month.getByRole('cell', { name: new RegExp(`^${longDay(2)}`) }).locator('li').filter({ hasText: 'OPEN JAM' })
+    await expect(meetup).toContainText('18 h')
+    await expect(meetup.locator('.title')).toHaveCSS('text-transform', 'lowercase')
+    // Its box links to its event on RA.
+    await expect(meetup.getByRole('link', { name: `voir sur RA : SYNTH MEETUPS, ${longDay(2)}` })).toHaveAttribute('href', 'https://ra.co/events/2403003')
+  }
+
+  await showMonthOf(-30)
+  if (isMobile) await expect(month.getByRole('button', { name: new RegExp(`^${longDay(-30)},`) }).locator('.mark.past')).not.toHaveCount(0)
+  else await expect(month.getByRole('cell', { name: new RegExp(`^${longDay(-30)}`) }).locator('li.past').filter({ hasText: 'Clémentine Brûlée / Fréquence Boréale / Kwame Asante' })).toBeVisible()
+
+  // A search that finds nothing in the month says so.
+  await page.getByRole('textbox', { name: 'Rechercher un artiste ou un événement' }).fill('zzz')
+  await expect(page.locator('.calendar .status')).toHaveText(`Aucun événement en ${formatMonth(shown)} pour « zzz ».`)
+
+  // On a phone, the page doesn't scroll sideways, though the categories, every event's, are too many for its width, and
+  // scroll sideways instead.
+  if (isMobile) expect(await page.locator('.categories [role="group"]').evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true)
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 // The row of the event titled `title`, on Programmation while the flag is off.

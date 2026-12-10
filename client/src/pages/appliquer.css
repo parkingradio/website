@@ -1225,6 +1225,7 @@
   line-height: 1.55;
 }
 
+/* On phones, where the calendar shows one month (see date-picker.tsx, whose query has to stay equal to this one). */
 @media (max-width: 760px) {
   .appliquer .applicant-types {
     grid-template-columns: 1fr;

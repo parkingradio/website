@@ -1,6 +1,6 @@
 import type { Data, Schema } from '../../../api/client'
 import { isDay } from '../../../application-fields'
-import { addDays, daysBetween, formatQuebecTime, formatTime, quebecDayAndTime, quebecInstant } from '../../../quebec-time'
+import { addDays, daysBetween, formatQuebecTime, formatTime, monthOf, quebecDayAndTime, quebecInstant, shiftMonth } from '../../../quebec-time'
 import type { Session } from '../../../session-fields'
 import { isAssigned } from '../roles'
 import { endsByItsTime, formatDayInYear, formatMonth, formatMonthName, fromTo, formatQuebecDay, formatQuebecDayInYear, formatWeekdayAndNumber, shortTimes } from '../describe'
@@ -46,27 +46,6 @@ export function readMonth(value: string | null): string | null {
 // `value` if it's a day of the months the page shows, or else null.
 export function readDay(value: string | null): string | null {
   return value !== null && isDay(value) && value >= FIRST_DAY && value <= LAST_DAY ? value : null
-}
-
-export const monthOf = (day: string) => day.slice(0, 7)
-
-// The month `months` months after `month`, or before if it's negative.
-export function addMonths(month: string, months: number): string {
-  const [year, number] = month.split('-').map(Number)
-  const index = year * 12 + number - 1 + months
-  return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`
-}
-
-// 0 for Sunday, up to 6 for Saturday.
-const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
-
-// The days the grid of `month` shows: from the Sunday of its first week to the Saturday of its last.
-export function gridDays(month: string): string[] {
-  const first = `${month}-01`
-  const last = addDays(`${addMonths(month, 1)}-01`, -1)
-  const from = addDays(first, -weekday(first))
-  const to = addDays(last, 6 - weekday(last))
-  return Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i))
 }
 
 // The days the page asks the server for, for a grid's `days`: all of them, within the days the server takes.
@@ -317,7 +296,7 @@ export type NothingListed = { first: string; last: string }
 // "The list" in docs/design/client/admin/calendrier.md).
 export function listedMonths(calendar: Calendar, conflicts: Conflicts | null, from: string, to: string): ListedMonth[] {
   const months: ListedMonth[] = []
-  for (let month = monthOf(from); month <= monthOf(to); month = addMonths(month, 1)) months.push({ month, things: [] })
+  for (let month = monthOf(from); month <= monthOf(to); month = shiftMonth(month, 1)) months.push({ month, things: [] })
   for (const { thing, conflicts: toSettle } of thingsWithConflicts(calendar, conflicts)) {
     // Leaving out what's outside these days, which a calendar read for them doesn't have.
     const day = daysOf(thing, [from, to])[0]

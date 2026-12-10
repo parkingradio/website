@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../api/client'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
-import { configWith, mockFetch, requestsTo, spaced } from '../test-utils'
+import { configWith, mockFetch, requestsTo, spaced, stubMatchMedia } from '../test-utils'
 import { Programmation, ProgrammationPage } from './programmation'
 import { EVERY_EVENT } from './programmation/events'
 
@@ -372,7 +372,17 @@ describe('cette semaine', () => {
     const cancelled = document.querySelector('.week ul li')!
     expect(cancelled).toHaveClass('cancelled')
     expect(cancelled).toHaveTextContent(/^20 h – 22 hHAUTE RIVE TAKEOVERÉcumeannulé$/)
-    expect(within(document.querySelector<HTMLElement>('.week')!).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('links the box of an event that has one to its event on RA, named after the event, as in the list', () => {
+    renderList({ ...events, upcoming: events.upcoming.map((event) => (event.id === 'mixes' ? { ...event, raEvent: null } : event)) })
+    const [meetup, mixes] = document.querySelectorAll<HTMLElement>('.week ul li')
+    const link = within(meetup).getByRole('link')
+    expect(link).toHaveAccessibleName('voir sur RA : SYNTH MEETUPS, samedi 3 octobre 2026')
+    expect(link).toHaveAttribute('href', 'https://ra.co/events/2201003')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noreferrer')
+    expect(within(mixes).queryAllByRole('link')).toHaveLength(0)
   })
 
   it('lists an event that started yesterday and is still going on only in the list', () => {
@@ -414,5 +424,289 @@ describe('cette semaine', () => {
   it('is hidden when nothing is coming up', () => {
     renderList({ ...events, upcoming: [] })
     expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
+  })
+})
+
+describe('calendrier', () => {
+  const openCalendar = () => fireEvent.click(screen.getByRole('button', { name: 'calendrier' }))
+  // Found without going through every day's accessible name, which is slow.
+  const monthShown = () => document.querySelector<HTMLElement>('table.calendar-month')!
+  const previous = () => screen.getByLabelText('mois précédent')
+  const next = () => screen.getByLabelText('mois suivant')
+  // The cell of a day, by its date, e.g. "samedi 3 octobre 2026", and what each of its events says.
+  const cellOf = (date: string) => within(monthShown()).getByText(date, { selector: '.visually-hidden' }).closest('td')!
+  const eventsOf = (date: string) => [...cellOf(date).querySelectorAll('li')].map((event) => spaced(event.textContent))
+  const status = () => document.querySelector('.calendar .status')?.textContent
+
+  it("shows today's month, with the events that start each day, upcoming and past, without « cette semaine »", () => {
+    renderList()
+    openCalendar()
+    expect(monthShown()).toHaveAccessibleName('octobre 2026')
+    expect(screen.getByRole('heading', { name: 'octobre 2026' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
+    expect(within(monthShown()).getAllByRole('columnheader').map((day) => day.textContent)).toEqual(['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'])
+    // Its weeks, from Sunday, September 27, to Saturday, October 31.
+    expect(monthShown().querySelectorAll('tbody tr')).toHaveLength(5)
+    expect(cellOf('dimanche 27 septembre 2026')).toHaveClass('other-month')
+    // Screen readers read a day by its date, then its events.
+    expect(cellOf('samedi 3 octobre 2026')).toHaveAccessibleName(/^samedi 3 octobre 2026 18\sh SYNTH MEETUPS OPEN JAM/)
+    expect(eventsOf('samedi 3 octobre 2026')).toEqual(['18 h SYNTH MEETUPS OPEN JAM', '21 h GUEST MIXES Aurore / Brume / Cyan'])
+    expect(eventsOf('jeudi 1 octobre 2026')).toEqual([])
+    expect(status()).toBeUndefined()
+  })
+
+  it('links the box of an event that has one to its event on RA, named after the event, as in the list', () => {
+    renderList()
+    openCalendar()
+    const [meetup, mixes] = within(cellOf('samedi 3 octobre 2026')).getAllByRole('link')
+    expect(meetup).toHaveAccessibleName('voir sur RA : SYNTH MEETUPS, samedi 3 octobre 2026')
+    expect(meetup).toHaveAttribute('href', 'https://ra.co/events/2201003')
+    expect(meetup).toHaveAttribute('target', '_blank')
+    expect(meetup).toHaveAttribute('rel', 'noreferrer')
+    expect(mixes).toHaveAccessibleName('voir sur RA : GUEST MIXES, samedi 3 octobre 2026')
+    expect(mixes).toHaveAttribute('href', 'https://ra.co/events/2201001')
+    // Without one on RA, it isn't a link.
+    fireEvent.click(next())
+    expect(eventsOf('samedi 7 novembre 2026')).toEqual(['14 h ATELIER DE DJing à confirmer'])
+    expect(within(cellOf('samedi 7 novembre 2026')).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('crosses out a cancelled event, with the performers of its sets, and greys out past events and days before today', () => {
+    renderList()
+    openCalendar()
+    const cancelled = cellOf('samedi 10 octobre 2026').querySelector('li')!
+    expect(cancelled).toHaveClass('cancelled')
+    expect(spaced(cancelled.textContent)).toBe('20 h HAUTE RIVE TAKEOVER Écume annulé')
+    expect(cellOf('jeudi 1 octobre 2026')).toHaveAttribute('aria-current', 'date')
+    expect(cellOf('jeudi 1 octobre 2026')).not.toHaveClass('before-today')
+
+    fireEvent.click(previous())
+    expect(cellOf('samedi 5 septembre 2026')).toHaveClass('before-today')
+    expect(cellOf('samedi 5 septembre 2026').querySelector('li')).toHaveClass('past')
+    expect(eventsOf('samedi 5 septembre 2026')).toEqual(['20 h LIVE PERFORMANCE Ondine'])
+  })
+
+  it('moves a month at a time, from the month of the earliest event to that of the latest, keeping the focus at either end', () => {
+    // An event in February, two months without events after the last one of the server's example.
+    renderList({ ...events, upcoming: [...events.upcoming, publicEvent({ id: 'later', title: 'PLUS TARD', start: '2027-02-06T20:00:00-05:00', end: '2027-02-06T22:00:00-05:00' })] })
+    openCalendar()
+    previous().focus()
+    fireEvent.click(previous())
+    expect(monthShown()).toHaveAccessibleName('septembre 2026')
+    expect(previous()).toHaveAttribute('aria-disabled', 'true')
+    // Not disabled, which would lose the focus.
+    expect(previous()).not.toBeDisabled()
+    fireEvent.click(previous())
+    expect(monthShown()).toHaveAccessibleName('septembre 2026')
+    expect(previous()).toHaveFocus()
+
+    const months = ['octobre 2026', 'novembre 2026', 'décembre 2026', 'janvier 2027', 'février 2027']
+    for (const month of months) {
+      expect(next()).not.toHaveAttribute('aria-disabled')
+      fireEvent.click(next())
+      expect(monthShown()).toHaveAccessibleName(month)
+    }
+    expect(next()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(next())
+    expect(monthShown()).toHaveAccessibleName('février 2027')
+    // The months without events are shown, and say so.
+    fireEvent.click(previous())
+    expect(status()).toBe('Aucun événement en janvier 2027.')
+    // Screen readers announce the month.
+    expect(screen.getByRole('heading', { name: 'janvier 2027' })).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('keeps the month shown when changing tabs', () => {
+    renderList()
+    openCalendar()
+    fireEvent.click(next())
+    fireEvent.click(screen.getByRole('button', { name: 'à venir' }))
+    openCalendar()
+    expect(monthShown()).toHaveAccessibleName('novembre 2026')
+  })
+
+  it("has both arrows greyed out without events, on today's month", () => {
+    renderList({ ok: true, upcoming: [], past: [] })
+    openCalendar()
+    expect(monthShown()).toHaveAccessibleName('octobre 2026')
+    expect([previous(), next()].map((button) => button.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+    expect(status()).toBe('Aucun événement en octobre 2026.')
+  })
+
+  it('counts every event, upcoming and past, and keeps the filters when changing tabs', () => {
+    const categories = () => within(screen.getByRole('group', { name: 'catégories' })).getAllByRole('button').map((button) => button.textContent)
+    renderList()
+    fireEvent.change(search(), { target: { value: 'ondine' } })
+    openCalendar()
+    expect(screen.getByRole('group', { name: 'vue' })).toBeInTheDocument()
+    expect(counts()).toBe('1 sur 5 événements')
+    expect(categories()).toEqual(['guest mixes 1', 'live 1', 'synth meetups 1', 'takeovers 1', 'autres 1'])
+    expect(status()).toBe('Aucun événement en octobre 2026 pour « ondine ».')
+    fireEvent.click(previous())
+    expect(eventsOf('samedi 5 septembre 2026')).toEqual(['20 h LIVE PERFORMANCE Ondine'])
+
+    fireEvent.change(search(), { target: { value: '' } })
+    fireEvent.click(category(/^live/))
+    fireEvent.click(next())
+    expect(status()).toBe('Aucun événement en octobre 2026 dans ces catégories.')
+    fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+    expect(lineTitles()).toEqual(['LIVE PERFORMANCE'])
+  })
+
+  // On Monday, September 28, in October's first week, and nothing in October.
+  const aroundOctober: Schema<'Events'> = {
+    ok: true,
+    upcoming: [publicEvent({ id: 'november', title: 'NOVEMBRE', start: '2026-11-07T20:00:00-05:00', end: '2026-11-07T22:00:00-05:00' })],
+    past: [publicEvent({ id: 'september', title: 'SEPTEMBRE', start: '2026-09-28T20:00:00-04:00', end: '2026-09-28T22:00:00-04:00' })],
+  }
+
+  it("says so when none of the month's own days has an event, even when the days around it have some", () => {
+    renderList(aroundOctober)
+    openCalendar()
+    expect(eventsOf('lundi 28 septembre 2026')).toEqual(['20 h SEPTEMBRE à confirmer'])
+    expect(status()).toBe('Aucun événement en octobre 2026.')
+  })
+
+  it('links to the calendar feed', () => {
+    renderList()
+    openCalendar()
+    expect(screen.getByRole('link', { name: "s'abonner au calendrier" })).toHaveAttribute('href', `webcal://${window.location.host}/calendar.ics`)
+  })
+
+  describe.each(['Asia/Tokyo', 'UTC', 'America/Los_Angeles'])("in the browser's time zone %s", (timeZone) => {
+    it('opens on the month it is in Québec', async () => {
+      // 23 h 30 on November 30 in Québec, which is already December 1 in UTC and in Tokyo, but not in Los Angeles. Loaded
+      // again in that time zone, since formatters keep the one they're created in.
+      vi.stubEnv('TZ', timeZone)
+      vi.resetModules()
+      try {
+        vi.setSystemTime(new Date('2026-11-30T23:30:00-05:00'))
+        const { ProgrammationPage: Page } = await import('./programmation')
+        render(<Page upcoming={events.upcoming} past={events.past} />)
+        openCalendar()
+        expect(monthShown()).toHaveAccessibleName('novembre 2026')
+        expect(cellOf('lundi 30 novembre 2026')).toHaveAttribute('aria-current', 'date')
+        expect(eventsOf('samedi 7 novembre 2026')).toEqual(['14 h ATELIER DE DJing à confirmer'])
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
+  })
+
+  describe('on phones', () => {
+    let screenWidth: ReturnType<typeof stubMatchMedia>
+    beforeEach(() => {
+      screenWidth = stubMatchMedia((query) => query === '(max-width: 800px)')
+    })
+
+    // A day's button, by its day, without going through every day's accessible name.
+    const day = (date: string) => document.querySelector<HTMLElement>(`button[data-day="${date}"]`)!
+    const marks = (date: string) => [...day(date).querySelectorAll('.mark')].map((mark) => mark.className)
+    const listed = () => [...document.querySelectorAll<HTMLElement>('.calendar-events li.event')].map((line) => line.querySelector('.tag.title')!.textContent)
+
+    it("shows a square for each event of a day, and the month's events under it", () => {
+      renderList()
+      openCalendar()
+      expect(day('2026-10-03')).toHaveAccessibleName('samedi 3 octobre 2026, 2 événements')
+      expect(day('2026-10-10')).toHaveAccessibleName('samedi 10 octobre 2026, 1 événement')
+      expect(day('2026-10-01')).toHaveAccessibleName('jeudi 1 octobre 2026, aucun événement')
+      expect(day('2026-10-01')).toHaveAttribute('aria-current', 'date')
+      expect(marks('2026-10-03')).toEqual(['mark', 'mark'])
+      expect(marks('2026-10-10')).toEqual(['mark cancelled'])
+      // Lines like the list's, with the date on the first of each day.
+      expect(listed()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES', 'HAUTE RIVE TAKEOVER'])
+      expect(document.querySelector('.calendar-events li.event .date')).toHaveTextContent('sam 3')
+      expect(status()).toBeUndefined()
+
+      fireEvent.click(previous())
+      expect(marks('2026-09-05')).toEqual(['mark past'])
+    })
+
+    it('lists only the events of the day tapped, until it is tapped again, or the month changes', () => {
+      renderList()
+      openCalendar()
+      fireEvent.click(day('2026-10-10'))
+      expect(day('2026-10-10')).toHaveAttribute('aria-pressed', 'true')
+      expect(listed()).toEqual(['HAUTE RIVE TAKEOVER'])
+      fireEvent.click(day('2026-10-10'))
+      expect(day('2026-10-10')).toHaveAttribute('aria-pressed', 'false')
+      expect(listed()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES', 'HAUTE RIVE TAKEOVER'])
+
+      // A day without events, then one of the month before, in the month's first week.
+      fireEvent.click(day('2026-10-01'))
+      expect(listed()).toEqual([])
+      expect(status()).toBe('Rien ce jour-là.')
+      fireEvent.click(day('2026-09-27'))
+      expect(day('2026-09-27')).toHaveAttribute('aria-pressed', 'true')
+      expect(status()).toBe('Rien ce jour-là.')
+
+      // It stays selected when changing tabs.
+      fireEvent.click(day('2026-10-03'))
+      fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+      openCalendar()
+      expect(listed()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES'])
+
+      fireEvent.click(next())
+      fireEvent.click(previous())
+      expect(monthShown().querySelectorAll('[aria-pressed="true"]')).toHaveLength(0)
+      expect(listed()).toEqual(['SYNTH MEETUPS', 'GUEST MIXES', 'HAUTE RIVE TAKEOVER'])
+    })
+
+    it("leaves the events of the months before and after out of the list, until their day is tapped", () => {
+      renderList(aroundOctober)
+      openCalendar()
+      expect(marks('2026-09-28')).toEqual(['mark past'])
+      expect(listed()).toEqual([])
+      expect(status()).toBe('Aucun événement en octobre 2026.')
+      fireEvent.click(day('2026-09-28'))
+      expect(listed()).toEqual(['SEPTEMBRE'])
+    })
+
+    it('is one stop for the keyboard, whose arrows move between days, within the grid', () => {
+      renderList()
+      openCalendar()
+      const stops = () => [...monthShown().querySelectorAll<HTMLElement>('button')].filter((button) => button.tabIndex === 0)
+      // Today, until a day is selected.
+      expect(stops()).toEqual([day('2026-10-01')])
+      day('2026-10-01').focus()
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+      expect(day('2026-10-02')).toHaveFocus()
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+      expect(day('2026-10-09')).toHaveFocus()
+      expect(stops()).toEqual([day('2026-10-09')])
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+      // It stops at the grid's edges.
+      expect(day('2026-10-02')).toHaveFocus()
+
+      fireEvent.click(day('2026-10-10'))
+      fireEvent.blur(document.activeElement!)
+      expect(stops()).toEqual([day('2026-10-10')])
+    })
+
+    it('shows the events in the days again once the screen is wider, with a day selected', () => {
+      renderList()
+      openCalendar()
+      fireEvent.click(day('2026-10-01'))
+      expect(status()).toBe('Rien ce jour-là.')
+      screenWidth.change(() => false)
+      expect(eventsOf('samedi 3 octobre 2026')).toEqual(['18 h SYNTH MEETUPS OPEN JAM', '21 h GUEST MIXES Aurore / Brume / Cyan'])
+      expect(document.querySelector('.calendar-events')).toBeNull()
+      expect(status()).toBeUndefined()
+    })
+
+    it('stays on its month, with its day selected, once the clock goes past midnight into the next month', () => {
+      vi.setSystemTime(new Date('2026-10-31T23:59:00-04:00'))
+      renderList()
+      openCalendar()
+      fireEvent.click(day('2026-10-31'))
+      expect(status()).toBe('Rien ce jour-là.')
+      vi.setSystemTime(new Date('2026-11-01T00:01:00-04:00'))
+      // Rendered again.
+      fireEvent.change(search(), { target: { value: 'atelier' } })
+      expect(monthShown()).toHaveAccessibleName('octobre 2026')
+      expect(day('2026-10-31')).toHaveAttribute('aria-pressed', 'true')
+      expect(status()).toBe('Rien ce jour-là.')
+    })
   })
 })

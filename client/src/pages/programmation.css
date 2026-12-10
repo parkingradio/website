@@ -68,6 +68,7 @@
    selected, or hovered for the links. */
 .programmation .tabs button,
 .programmation .categories button,
+.programmation .calendar-nav button,
 .programmation .event .ra a {
   display: inline-block;
   border: 1px solid #000;
@@ -81,10 +82,56 @@
 }
 
 .programmation .tabs button[aria-pressed='true'],
-.programmation .categories button[aria-pressed='true'],
-.programmation .event .ra a:hover {
+.programmation .categories button[aria-pressed='true'] {
   background: #000;
   color: #f9f9f9;
+}
+
+/* Only where there's a pointer to hover with: on touch screens, what was tapped would stay black. */
+@media (hover: hover) {
+  .programmation .calendar-nav button:not([aria-disabled='true']):hover,
+  .programmation .event .ra a:hover {
+    background: #000;
+    color: #f9f9f9;
+  }
+
+  /* A box linking to RA inverts when hovered, as in the mockup, past events' grey ones too, and with the keyboard's
+     focus as well, on top of its outline. */
+  .programmation :is(.week, .calendar-month) li:has(> .box-link:is(:hover, :focus-visible)) {
+    border-color: #000;
+    background: #000;
+    color: #fff;
+  }
+
+  .programmation :is(.week, .calendar-month) li:has(> .box-link:is(:hover, :focus-visible)) :is(.times, .start, .lineup, .tag) {
+    border-color: currentColor;
+    color: inherit;
+  }
+
+  .programmation :is(.week, .calendar-month) li:has(> .box-link:is(:hover, :focus-visible)) .title {
+    color: #ccc;
+  }
+}
+
+/* The link to RA of an event's box in "cette semaine" and the calendar, which covers the whole box, and outlines it with
+   the keyboard, as the other links are. */
+.programmation li:has(> .box-link) {
+  position: relative;
+}
+
+.programmation .box-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.programmation .box-link:focus-visible {
+  outline: none;
+}
+
+.programmation li:has(> .box-link:focus-visible) {
+  outline: 2px solid #000;
+  outline-offset: 2px;
 }
 
 .programmation .filters {
@@ -305,6 +352,211 @@
   font-size: 13px;
 }
 
+/* The calendar: a month at a time, with its name, its arrows and the link to the calendar feed above it. */
+.programmation .calendar {
+  margin-top: 2rem;
+}
+
+.programmation .calendar-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.programmation .calendar-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.programmation .calendar-nav button {
+  padding: 3px 9px;
+}
+
+/* At either end, greyed out, doing nothing, but keeping the focus. */
+.programmation .calendar-nav button[aria-disabled='true'] {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: default;
+}
+
+.programmation .calendar-bar .feed {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+/* The month: the days of the week, then a row per week, with the events of each day, past ones greyed out, and the days
+   of the months before and after faded out, with their events. */
+.programmation .calendar-month {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-top: 2px solid #000;
+}
+
+.programmation .calendar-month th {
+  padding: 5px 8px;
+  border: 1px solid #ddd;
+  border-top: none;
+  color: #666;
+  font-size: 12px;
+  font-weight: 300;
+  text-align: left;
+}
+
+.programmation .calendar-month td {
+  /* At least as tall as the mockup's, 120 px, with the padding. */
+  height: 6.75rem;
+  padding: 6px;
+  border: 1px solid #ddd;
+  vertical-align: top;
+}
+
+.programmation .calendar-month .number {
+  display: inline-block;
+  padding: 0 4px;
+  line-height: 1.5;
+}
+
+.programmation .calendar-month .before-today .number {
+  /* As dark as the past events' words, to be readable, as AA has it. */
+  color: #707070;
+}
+
+.programmation .calendar-month [aria-current='date'] .number {
+  background: #000;
+  color: #fff;
+}
+
+.programmation .calendar-month .other-month {
+  background: #f9f9f9;
+}
+
+.programmation .calendar-month .other-month .number {
+  color: #bbb;
+}
+
+.programmation .calendar-month ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.programmation .calendar-month .event-box {
+  padding: 3px 5px;
+  border: 1px solid #1c1c1c;
+  font-size: 11px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.programmation .calendar-month .event-box .title {
+  color: #666;
+  text-transform: lowercase;
+}
+
+.programmation .calendar-month .event-box .lineup {
+  display: block;
+  font-size: 12px;
+}
+
+.programmation .calendar-month .event-box .tag {
+  margin-top: 3px;
+}
+
+.programmation .calendar-month :is(.past, .other-month .event-box) {
+  border-color: #bbb;
+  color: #707070;
+}
+
+.programmation .calendar-month :is(.past, .other-month .event-box) :is(.title, .lineup) {
+  color: inherit;
+}
+
+.programmation .calendar-month :is(.past, .other-month .event-box) .tag {
+  border-color: #bbb;
+}
+
+.programmation .calendar-month .cancelled .start {
+  color: #888;
+  text-decoration: line-through;
+}
+
+/* On phones (see NARROW in programmation/calendar.tsx), each day is a button, with a square for each event, filled, grey
+   once past, hollow when cancelled. */
+.programmation .calendar.narrow .calendar-month td {
+  height: 3.25rem;
+  padding: 0;
+}
+
+/* At least as tall as the screen, so that the page doesn't get shorter under the month when a day is selected, or the
+   month changed, which would scroll it, moving the month from under the finger. */
+.programmation .calendar.narrow .calendar-days {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* The link to the calendar feed on a line of its own, under the month's name and the arrows. */
+.programmation .calendar.narrow .calendar-bar .feed {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.programmation .calendar-month button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.programmation .calendar-month .selected button {
+  box-shadow: inset 0 0 0 2px #000;
+}
+
+.programmation .calendar-month .marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.programmation .calendar-month .mark {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #1c1c1c;
+  background: #1c1c1c;
+}
+
+.programmation .calendar-month .mark.past,
+.programmation .calendar-month .other-month .mark {
+  border-color: #aaa;
+  background: #aaa;
+}
+
+.programmation .calendar-month .mark.cancelled {
+  background: none;
+}
+
+.programmation .calendar-events {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #ddd;
+}
+
 /* The list: one line per event, grouped by month. */
 .programmation .month {
   margin-top: 2.5rem;
@@ -396,12 +648,18 @@
 }
 
 /* Narrower, the days of the week scroll sideways, and each event's flyer is left out, with its title and times under its
-   lineup, and its link next to it. */
+   lineup, and its link next to it. The calendar follows this width with a query that has to stay equal to it (NARROW in
+   programmation/calendar.tsx). */
 @media (max-width: 800px) {
   .programmation .week > ol {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+  }
+
+  /* The boxes aren't links, the list's lines having theirs. */
+  .programmation .week .box-link {
+    display: none;
   }
 
   .programmation .week > ol > li {
@@ -469,19 +727,20 @@
     padding-inline: 1rem;
   }
 
+  /* As narrow as the screen, however long the row of categories, which scrolls sideways instead. */
   .programmation .filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .programmation .tabs {
     justify-content: flex-start;
   }
 
-  .programmation .categories:not(:has(button)) {
-  display: none;
-}
+  .programmation .calendar-month th {
+    padding-inline: 4px;
+  }
 
-.programmation .categories [role='group'] {
+  .programmation .categories [role='group'] {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;

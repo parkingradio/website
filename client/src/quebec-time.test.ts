@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, daysBetween, formatTime, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants } from './quebec-time'
+import { addDays, daysBetween, formatDay, formatMonth, formatTime, gridDays, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants, shiftMonth } from './quebec-time'
 
 describe('Québec time', () => {
   afterEach(() => {
@@ -83,5 +83,28 @@ describe('Québec time', () => {
     const { formatQuebecTime } = await import('./quebec-time')
     expect(formatQuebecTime('2026-11-15T02:00:00Z')).toBe('21\u00a0h')
     expect(formatQuebecTime(Date.parse('2026-07-01T04:05:00Z'))).toBe('0\u00a0h\u00a005')
+  })
+})
+
+describe("a month's grid", () => {
+  it('runs from the Sunday of the first week to the Saturday of the last', () => {
+    // November 2026 starts on a Sunday, and ends on a Monday.
+    const november = gridDays('2026-11')
+    expect([november[0], november.at(-1), november.length]).toEqual(['2026-11-01', '2026-12-05', 35])
+    // February 2026 starts on a Sunday, and has 4 weeks.
+    expect(gridDays('2026-02')).toHaveLength(28)
+    // August 2026 starts on a Saturday, and has 6 weeks.
+    const august = gridDays('2026-08')
+    expect([august[0], august.at(-1), august.length]).toEqual(['2026-07-26', '2026-09-05', 42])
+  })
+
+  it('goes from month to month, across years', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2026-11', -23)).toBe('2024-12')
+  })
+
+  it('names days and months, whatever the time zone they are formatted in', () => {
+    expect([formatDay('2026-12-31'), formatMonth('2027-01')]).toEqual(['jeudi 31 décembre 2026', 'janvier 2027'])
   })
 })

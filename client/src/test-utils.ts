@@ -69,6 +69,28 @@ export const OFF_AIR = { ok: true, current: null, upcoming: [] }
 // The configuration once it's been fetched, as `CONFIG` with these feature flags, e.g. to render a page with a flag on.
 export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: { ...CONFIG, features } })
 
+// Has the screen match the media queries that `matches` says it does (see use-media-query.ts). The `change` it returns
+// has it match those that another function says it does from then on, e.g. once the window is widened, and tells what
+// listens to their changes.
+export function stubMatchMedia(matches: (query: string) => boolean): { change: (matches: (query: string) => boolean) => void } {
+  let current = matches
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return current(query)
+    },
+    media: query,
+    addEventListener: (_type: 'change', listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: 'change', listener: () => void) => listeners.delete(listener),
+  }))
+  return {
+    change: (next) => {
+      current = next
+      act(() => listeners.forEach((listener) => listener()))
+    },
+  }
+}
+
 // The bodies of the `Request`s that `mockFetch`'s `fetch` got, read as it got them, since reading them is asynchronous,
 // or the FormData they were made with. That's what they send in a browser, but in the tests, jsdom's FormData is turned
 // into Node's for its Request, which loses the names and contents of its files.

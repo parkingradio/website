@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApi } from '../api/use-api'
 import { RA_PROMOTER_URL } from '../ra'
 import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../quebec-time'
+import { CalendarLink } from './programmation/calendar-link'
 import { LoadStatus } from './programmation/load-status'
 import { eventsListing } from './programmation-legacy/listing'
 import type { Listing, Row } from './programmation-legacy/listing'
@@ -32,16 +33,6 @@ export function ProgrammationLegacy() {
   return <ProgrammationList {...eventsListing(events.value)} />
 }
 
-// Subscribing to the calendar feed of the public events (see `GET /calendar.ics` in docs/design/server/events.md), which
-// a webcal:// link opens in the calendar app.
-function CalendarLink() {
-  return (
-    <a className="calendar-link" href={`webcal://${window.location.host}/calendar.ics`}>
-      s'abonner au calendrier
-    </a>
-  )
-}
-
 // The page while the events are loading, or once they couldn't be.
 function ProgrammationStatus({ failed }: { failed: boolean }) {
   return (
@@ -50,7 +41,7 @@ function ProgrammationStatus({ failed }: { failed: boolean }) {
         <header className="programmation-legacy-header">
           <div>
             <h1>Programmation</h1>
-            <CalendarLink />
+            <CalendarLink className="calendar-link" />
           </div>
         </header>
         <LoadStatus failed={failed} />
@@ -74,7 +65,7 @@ export function ProgrammationList({ upcoming, past }: Listing) {
             <a className="ra-link" href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
               parking.radio sur Resident Advisor ↗
             </a>
-            <CalendarLink />
+            <CalendarLink className="calendar-link" />
           </div>
           <div className="filters" role="group" aria-label="période">
             <button type="button" aria-pressed={filter === 'upcoming'} onClick={() => setFilter('upcoming')}>
