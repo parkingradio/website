@@ -5,6 +5,7 @@
 # - the calendars refuse requests without a team member's token, with a 403 that doesn't quote it
 # - the calendar of sessions has the sessions, announced or not, marked, and is never kept, and marks the sessions the
 #   team member is assigned to with a ★, and shows them as busy then
+# - the calendar of the team member's sessions has only those they're assigned to, without a ★, busy
 # - the calendar of unavailabilities is empty without feeds, fails with 503 until a feed of unavailabilities that's
 #   added behind the server's back has been read, and then has that feed, whose read failed, but never waits for or has
 #   a feed of holds
@@ -43,7 +44,7 @@ token="$(token)"
 
 echo "  the calendars refuse requests without a team member's token"
 readonly OTHER="$(openssl rand -hex 32)"
-for feed in sessions unavailabilities availability; do
+for feed in sessions my-sessions unavailabilities availability; do
     for query in '' '?token=' "?token=${OTHER}" "?token=${token}&token=${token}"; do
         request "${BASE_URL}/${feed}.ics${query}"
         expect_status 403
@@ -78,6 +79,16 @@ expect_body_contains "UID:session-${CANCELLED}@parking.radio"
 expect_body_contains 'SUMMARY:[CANCELLED] [UNANNOUNCED] Annulée'
 [ "$(property_after 'STATUS:CANCELLED')" = 'TRANSP:TRANSPARENT' ] || fail "expected the other sessions to show the team member as free"
 expect_body_lacks 'Sans date'
+
+echo "  the calendar of the team member's sessions has only those they're assigned to, without a ★, busy"
+request "${BASE_URL}/my-sessions.ics?token=${token}"
+expect_status 200
+expect_header content-type 'text/calendar; charset=utf-8'
+expect_header cache-control 'no-store'
+expect_body_contains 'X-WR-CALNAME:Parking Radio (development) · mes sessions'
+expect_body_contains "UID:my-session-${ANNOUNCED}@parking.radio"
+[ "$(property_after 'SUMMARY:Annoncée')" = 'TRANSP:OPAQUE' ] || fail "expected the team member's session to show them as busy"
+expect_body_lacks "${CANCELLED}"
 sql "delete from sessions where id::text like '5b7e2c1d-3a4f-4b6c-8d9e-0f1a2b3c4d0%'"
 
 echo "  the calendar of unavailabilities is empty without feeds"

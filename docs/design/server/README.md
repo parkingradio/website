@@ -3,8 +3,8 @@
 The server provides the API under `/api`, which this directory specifies, and the [MCP server](mcp.md) at `/mcp`, which
 apps connect to through [OAuth](oauth.md), the calendar feed of the public events at
 [`/calendar.ics`](events.md#get-calendarics), the team's calendars at [`/sessions.ics`](team-calendars.md),
-[`/unavailabilities.ics`](team-calendars.md) and [`/availability.ics`](team-calendars.md), and serves the client
-app.
+[`/my-sessions.ics`](team-calendars.md), [`/unavailabilities.ics`](team-calendars.md) and
+[`/availability.ics`](team-calendars.md), and serves the client app.
 
 Only one server works on the database at a time, deploys included (see
 [How a deploy hands over](../../deployment.md#how-a-deploy-hands-over)), so what the server does on its own, e.g.
@@ -14,11 +14,11 @@ moving along the radio's rotation, is done once.
 
 - **JSON.** Requests with a body send JSON (`Content-Type: application/json`), unless said otherwise, and every response
   is JSON, except for photos, flyers, the calendar feed of the events
-  ([`GET /calendar.ics`](events.md#get-calendarics)), and the team's calendars
-  ([`GET /sessions.ics`, `GET /unavailabilities.ics` and `GET /availability.ics`](team-calendars.md)). A body of a
-  type the endpoint doesn't take fails with a 4xx, and the server refuses bodies other than `multipart/form-data` that are
-  larger than any endpoint needs, with a 413. One exception: in production, nginx itself refuses requests whose body is
-  over 52 MB, with a 413 that isn't JSON: that's room for a collective's application with 5 photos.
+  ([`GET /calendar.ics`](events.md#get-calendarics)), and the team's calendars ([`GET /sessions.ics`,
+  `GET /my-sessions.ics`, `GET /unavailabilities.ics` and `GET /availability.ics`](team-calendars.md)). A body of a
+  type the endpoint doesn't take fails with a 4xx, and the server refuses bodies other than `multipart/form-data` that
+  are larger than any endpoint needs, with a 413. One exception: in production, nginx itself refuses requests whose
+  body is over 52 MB, with a 413 that isn't JSON: that's room for a collective's application with 5 photos.
 - **Times.** Parking Radio is in Québec City, so times are in Québec time, the `America/Toronto` time zone, with
   daylight saving time. Instants, e.g. when something was created, or a session's start, are dates and times in Québec
   time, with the offset from UTC in effect in Québec at that instant: since 2007, -05:00, or -04:00 from the second
@@ -134,7 +134,7 @@ Requests and responses are described field by field. A field whose type says "or
 ## Serving the client
 
 The server serves the client's build: its files as they are, and the app, with a 200 status, for any other `GET` or
-`HEAD` request, except for the server's own paths: `/healthz`, `/calendar.ics`, `/sessions.ics`,
+`HEAD` request, except for the server's own paths: `/healthz`, `/calendar.ics`, `/sessions.ics`, `/my-sessions.ics`,
 `/unavailabilities.ics`, `/availability.ics`, and those under `/api`, `/mcp`, `/.well-known`, where the metadata
 documents of [OAuth](oauth.md) are, and `/assets`, where the build's files are. The app then shows the page for that
 path. This includes paths that aren't one of the app's pages (a "soft 404", see
@@ -268,6 +268,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 | [`GET /sessions.ics`](team-calendars.md#get-sessionsics) | token | A team member's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
+| [`GET /my-sessions.ics`](team-calendars.md#get-my-sessionsics) | token | A team member's calendar of the sessions they're assigned to, announced or not, from a year back, however far ahead, in iCalendar |
 | [`GET /unavailabilities.ics`](team-calendars.md#get-unavailabilitiesics) | token | A team member's calendar of the unavailabilities, from a year back, in iCalendar, once every calendar feed of unavailabilities has been read, and of those whose last read failed |
 | [`GET /availability.ics`](team-calendars.md#get-availabilityics) | token | A team member's calendar of the studio's available time, from a year back to the end of the year ahead, in iCalendar: empty without a feed of holds, otherwise once every calendar feed has been read, and with the feeds whose last read failed |
 | [`GET /api/admin/ics-subscription-token`](team-calendars.md#get-apiadminics-subscription-token) | team | The token of the links of the team member's calendars |

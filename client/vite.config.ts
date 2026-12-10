@@ -25,6 +25,7 @@ export default defineConfig({
       // The calendar feeds, the public events' and the team's own, which calendar apps read from the dev server too.
       '/calendar.ics': server,
       '/sessions.ics': server,
+      '/my-sessions.ics': server,
       '/unavailabilities.ics': server,
       '/availability.ics': server,
       // The metadata documents of OAuth, which apps read to connect to the dev server, whose address is the issuer, and the

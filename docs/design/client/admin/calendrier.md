@@ -10,8 +10,8 @@ the month and the chosen day, or the list (see [The list](#the-list)).
 
 ## What's shown
 
-Sessions, unavailabilities, available time, conflicts, sessions outside protected time and sessions that aren't
-announced each have their own look, which the legend gives:
+Sessions, the team member's own sessions, unavailabilities, available time, conflicts, sessions outside protected time
+and sessions that aren't announced each have their own look, which the legend gives:
 
 - Sessions have their title. Sessions that are done or cancelled take the [status colors](layout.md#status-colors), with
   "jouée" or "annulée" written. Past planned sessions keep their color, so that one that wasn't marked "jouée" stands
@@ -37,10 +37,11 @@ announced each have their own look, which the legend gives:
 - Sessions outside protected time (see [À régler](#à-régler)) are striped in the month, on each day they take, with a
   conflict's red frame too when they have "conflit", and so is their kind's tag in the chosen day and the list.
 
-In the legend, "session", "indisponible", "disponible", "conflit", "hors plage protégée" and "non annoncée" each have a
-tooltip that says what it is (see [Tooltips](layout.md#tooltips)):
+In the legend, "session", "mes sessions", "indisponible", "disponible", "conflit", "hors plage protégée" and "non
+annoncée" each have a tooltip that says what it is (see [Tooltips](layout.md#tooltips)):
 
 - "session": « Toutes les sessions qui ont une date. »
+- "mes sessions": « Session dont vous êtes responsable. »
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
 - "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
@@ -48,7 +49,9 @@ tooltip that says what it is (see [Tooltips](layout.md#tooltips)):
   indisponibilité. »
 - "non annoncée": « Session qui n'est pas annoncée : seule l'équipe la voit. »
 
-On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)).
+On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)), and the legend is
+folded behind "légende", with a chevron like "À régler"'s, which unfolds its entries, with their tooltips and links,
+when it's tapped, and folds them again. It's folded whenever the page opens.
 
 Unavailabilities can't be changed on the site, only in their calendars, which their names give.
 
@@ -220,10 +223,10 @@ On narrow screens like phones, each day of the month shows its number, its "+", 
 what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, in
 its colors, a session's being those of its status, with a border that stands out from the page, dashed for a session
 that isn't announced. The team member's own sessions have a « ★ » on their square, sessions outside protected time are
-striped, and a thing has a red frame when it has "conflit" on the day. The legend shows them, with "jouée" and
-"annulée" too. Then a green circle when the day has available time. Screen readers still read the day's words, as its
-description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having no links to
-sessions there.
+striped, and a thing has a red frame when it has "conflit" on the day. The legend, once unfolded, shows them, with
+"jouée" and "annulée" too. Then a green circle when the day has available time. Screen readers still read the day's
+words, as its description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having
+no links to sessions there.
 
 
 ### Availability
@@ -323,14 +326,13 @@ toolbar's heading, "À venir".
 
 ## Subscribing
 
-In the legend, "session", "indisponible" and "disponible" are each followed by a small icon, a calendar with a plus, in
-the legend's grey, which stands out when it's hovered or has the focus. It's a link to the team member's own calendar of
-the sessions, of the unavailabilities, or of the available time (see
-[The team's calendars](../../server/team-calendars.md)), which opens the calendar app, as Programmation's does:
-`webcal://<site's host>/sessions.ics?token=<token>`, `…/unavailabilities.ics?token=<token>` or
-`…/availability.ics?token=<token>`. Screen readers name them « s'abonner au calendrier des sessions », « s'abonner au
-calendrier des indisponibilités » and « s'abonner au calendrier des disponibilités », which the browser also shows when
-they're hovered. They're only there once the team member's token is read, and not at all when it can't be. Intégrations
+In the legend, "session", "mes sessions", "indisponible" and "disponible" are each followed by a small icon, a calendar
+with a plus, in the legend's grey, which stands out when it's hovered or has the focus. It's a link to the team member's
+own calendar of the sessions, of the sessions they're assigned to, of the unavailabilities, or of the available time,
+which opens the calendar app, as Programmation's does: `webcal://<site's host>/<path>?token=<token>`, with the
+calendar's path (see [The team's calendars](../../server/team-calendars.md)). Screen readers name them « s'abonner au
+calendrier » followed by « des sessions », « de mes sessions », « des indisponibilités » or « des disponibilités »,
+which the browser also shows when they're hovered. They're only there once the team member's token is read, and not at all when it can't be. Intégrations
 says that the links are personal, and replaces them (see [Calendriers, in Intégrations](integrations.md#calendriers)).
 
 ## Loading and errors

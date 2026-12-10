@@ -9,8 +9,8 @@ import { event } from '../events/routes.js'
 import { isAssignee } from '../sessions/store.js'
 import type { StoredSession } from '../sessions/store.js'
 
-// The team's calendars, of the sessions, the unavailabilities and the available time, in iCalendar (see
-// docs/design/server/team-calendars.md).
+// The team's calendars, of the sessions, the team member's own sessions, the unavailabilities and the available time, in
+// iCalendar (see docs/design/server/team-calendars.md).
 
 // How often subscribers are asked to read them again: as often as the server reads the calendar feeds.
 const REFRESH_INTERVAL = 'PT15M'
@@ -35,22 +35,35 @@ export type CalendarOptions = {
 // A calendar's name, e.g. "Parking Radio (test) · sessions" in the test environment.
 const calendarName = (what: string, environment: string) => `${serverName(environment)} · ${what}`
 
-// The calendar of the sessions `rows`, which all have a start, in any order, of the team member `userId`. Each one is
-// the VEVENT of its event in /calendar.ics, as if it were announced, with its own UID and URL, and, when the team
-// member is among its assignees, marked as theirs, and showing them as busy, unless it's cancelled.
-export function sessionsCalendar(rows: StoredSession[], userId: string, { siteOrigin, environment, now }: CalendarOptions): string {
+// A session's VEVENT: that of its event in /calendar.ics, as if it were announced, with `uid` and a link to its admin
+// page, marked when it isn't announced, after `leading`, if any, and showing the team member as busy when `busy`, unless
+// it's cancelled.
+function sessionVevent(row: StoredSession, { uid, leading, busy, siteOrigin, now }: { uid: string; leading?: string; busy: boolean } & Pick<CalendarOptions, 'siteOrigin' | 'now'>) {
+  return eventVevent(event(row), {
+    uid,
+    url: `${siteOrigin}/admin/sessions/${row.id}`,
+    now,
+    marks: row.announced ? [] : [UNANNOUNCED],
+    leading,
+    busy: busy && row.status !== 'cancelled',
+  })
+}
+
+// The calendar of the sessions `rows`, which all have a start, in any order, of the team member `userId`, with the
+// sessions they're assigned to marked as theirs, and showing them as busy.
+export function sessionsCalendar(rows: StoredSession[], userId: string, options: CalendarOptions): string {
   const vevent = (row: StoredSession) => {
     const assigned = isAssignee(row, userId)
-    return eventVevent(event(row), {
-      uid: `session-${row.id}@parking.radio`,
-      url: `${siteOrigin}/admin/sessions/${row.id}`,
-      now,
-      marks: row.announced ? [] : [UNANNOUNCED],
-      leading: assigned ? ASSIGNED : undefined,
-      busy: assigned && row.status !== 'cancelled',
-    })
+    return sessionVevent(row, { ...options, uid: `session-${row.id}@parking.radio`, leading: assigned ? ASSIGNED : undefined, busy: assigned })
   }
-  return calendar({ name: calendarName('sessions', environment), refreshInterval: REFRESH_INTERVAL, components: rows.map(vevent) })
+  return calendar({ name: calendarName('sessions', options.environment), refreshInterval: REFRESH_INTERVAL, components: rows.map(vevent) })
+}
+
+// The calendar of the sessions among `rows`, which all have a start, that the team member `userId` is assigned to,
+// without /sessions.ics's « ★ ».
+export function mySessionsCalendar(rows: StoredSession[], userId: string, options: CalendarOptions): string {
+  const components = rows.filter((row) => isAssignee(row, userId)).map((row) => sessionVevent(row, { ...options, uid: `my-session-${row.id}@parking.radio`, busy: true }))
+  return calendar({ name: calendarName('mes sessions', options.environment), refreshInterval: REFRESH_INTERVAL, components })
 }
 
 // A feed, with what was read from it as it is now (see `CalendarReads.of`).

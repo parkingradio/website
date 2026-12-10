@@ -1,9 +1,11 @@
 # The team's calendars
 
 The team's calendars, which each team member subscribes to in their calendar app, so that it shows the studio's
-sessions, its unavailabilities and its available time:
+sessions, or only those they're assigned to, and its unavailabilities and available time:
 
 - [`GET /sessions.ics`](#get-sessionsics): the sessions, announced or not (see [Sessions](sessions.md)).
+- [`GET /my-sessions.ics`](#get-my-sessionsics): the sessions the team member is assigned to, announced or not (see
+  [Assignees, in Sessions](sessions.md#assignees)).
 - [`GET /unavailabilities.ics`](#get-unavailabilitiesics): the unavailabilities, read from the `unavailabilities`
   calendar feeds (see [Calendar](calendar.md)).
 - [`GET /availability.ics`](#get-availabilityics): the studio's available time (see
@@ -18,10 +20,11 @@ aren't tools of the [MCP server](mcp.md), nor are the endpoints of the token, si
 ## The token
 
 Each team member has one token, for all the calendars, which is in their links: `<site>/sessions.ics?token=<token>`,
-`<site>/unavailabilities.ics?token=<token>` and `<site>/availability.ics?token=<token>`, where `<site>` is the site's
-address, e.g. `https://parking.radio`. Tokens are random, so they can't be guessed. Unlike the other tokens the server
-gives out, e.g. those of apps (see [OAuth](oauth.md#connections)), the server keeps the token itself, so that the admin
-pages can show the links again whenever the team member asks for them
+`<site>/my-sessions.ics?token=<token>`, `<site>/unavailabilities.ics?token=<token>` and
+`<site>/availability.ics?token=<token>`, where `<site>` is the site's address, e.g. `https://parking.radio`. Tokens are
+random, so they can't be guessed. Unlike the other tokens the server gives out, e.g. those of apps (see
+[OAuth](oauth.md#connections)), the server keeps the token itself, so that the admin pages can show the links again
+whenever the team member asks for them
 ([`GET /api/admin/ics-subscription-token`](#get-apiadminics-subscription-token)).
 
 The links are only given to their team member. Whoever has them can read the calendars, until the token is replaced:
@@ -52,11 +55,12 @@ charset=utf-8`. Every response, whether they succeed or fail, has `Cache-Control
 they're never kept, by browsers, calendar apps or what's between them and the server.
 
 A calendar has `VERSION:2.0`, a `PRODID`, and its name, in both `NAME` and `X-WR-CALNAME`: "Parking Radio · sessions",
-"Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin pages' words, with the server's
-environment after "Parking Radio" outside production, as the [MCP server](mcp.md#the-endpoint)'s name has it, e.g.
-"Parking Radio (test) · sessions", so that team members tell their environments' calendars apart. It asks apps to read
-it again every 15 minutes (`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them
-do, while others keep their own schedule, e.g. up to a day.
+"Parking Radio · mes sessions", "Parking Radio · indisponibilités" or "Parking Radio · disponibilités", in the admin
+pages' words, with the server's environment after "Parking Radio" outside production, as the
+[MCP server](mcp.md#the-endpoint)'s name has it, e.g. "Parking Radio (test) · sessions", so that team members tell
+their environments' calendars apart. It asks apps to read it again every 15 minutes
+(`REFRESH-INTERVAL;VALUE=DURATION:PT15M` and `X-PUBLISHED-TTL:PT15M`), which some of them do, while others keep their
+own schedule, e.g. up to a day.
 
 Its events are `VEVENT`s, each with a `UID`, which stays the same as long as it's the same event, so that a change
 updates it in calendars rather than adding another one, a `DTSTAMP`, the time of the request, a `DTSTART` and a `DTEND`,
@@ -83,6 +87,16 @@ one is a `VEVENT` with:
 | `LOCATION` | `parking.radio` |
 | `DESCRIPTION` | As in `/calendar.ics`: the names of its lineup (see [What's public, in Events](events.md#whats-public)), then its `effectiveDescription`, with "OPEN JAM" for a synth meetup without a lineup that isn't cancelled |
 | `URL` | Its page on the admin pages, `<site>/admin/sessions/<id>` |
+
+## `GET /my-sessions.ics`
+
+The sessions of [`GET /sessions.ics`](#get-sessionsics) that the token's team member is assigned to (see
+[Assignees, in Sessions](sessions.md#assignees)). Each one is a `VEVENT` as in `/sessions.ics`, except for:
+
+| Property | Value |
+|---|---|
+| `UID` | `my-session-<id>@parking.radio`, from its `id`: not its `UID` in `/sessions.ics`, which is another calendar's |
+| `SUMMARY` | As in `/sessions.ics`, without the `★ `: they're all the team member's |
 
 ## `GET /unavailabilities.ics`
 
