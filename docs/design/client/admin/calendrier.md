@@ -10,8 +10,8 @@ the month and the chosen day, or the list (see [The list](#the-list)).
 
 ## What's shown
 
-Sessions, unavailabilities, available time, conflicts and sessions outside protected time each have their own look,
-which the legend gives:
+Sessions, unavailabilities, available time, conflicts, sessions outside protected time and sessions that aren't
+announced each have their own look, which the legend gives:
 
 - Sessions have their title. Sessions that are done or cancelled take the [status colors](layout.md#status-colors), with
   "jouée" or "annulée" written. Past planned sessions keep their color, so that one that wasn't marked "jouée" stands
@@ -21,19 +21,24 @@ which the legend gives:
   from their words, and before their kind elsewhere, « ★ session ». Screen readers read "ma session" as their kind, in
   place of the « ★ » and "session", in the month too. Other team members' sessions don't say whose they are in the
   month: the chosen day and the list do.
-- Unavailabilities have a dashed border. An unavailability is named by its title, then the name of its feed, its
-  calendar, e.g. « Airbnb », « Séjours », or by its calendar's name alone, as it's written, when it has no title, e.g.
-  « Calendrier de l'équipe ». Its title is cut short in the month, after two lines.
+- Unavailabilities are darker than sessions, so that they're told apart by more than their hue. An unavailability is
+  named by its title, then the name of its feed, its calendar, e.g. « Airbnb », « Séjours », or by its calendar's name
+  alone, as it's written, when it has no title, e.g. « Calendrier de l'équipe ». Its title is cut short in the month,
+  after two lines.
 - Available time says "disponible" or "dispo …" (see [Availability](#availability)).
-- Conflicts have a red frame, around the whole block, its « ★ » included, which doesn't hide an unavailability's dashed
-  border, and "conflit".
+- Sessions that aren't announced (see [Announced](../../server/sessions.md#announced)), whatever their status, past ones
+  too, have a dashed border, in their text's color, and "non annoncée", which the chosen day and the list write, and
+  screen readers read in the month. Other sessions and things have no border, except as marks on phones (see
+  [On phones](#on-phones)).
+- Conflicts have a red frame, around the whole block, its « ★ » included, which doesn't hide an unannounced session's
+  dashed border, and "conflit".
   Approved conflicts don't: only "À régler" and the chosen day say them (see [À régler](#à-régler) and
   [The chosen day](#the-chosen-day)).
 - Sessions outside protected time (see [À régler](#à-régler)) are striped in the month, on each day they take, with a
-  conflict's red frame too when they have "conflit".
+  conflict's red frame too when they have "conflit", and so is their kind's tag in the chosen day and the list.
 
-In the legend, "session", "indisponible", "disponible", "conflit" and "hors plage protégée" each have a tooltip that
-says what it is (see [Tooltips](layout.md#tooltips)):
+In the legend, "session", "indisponible", "disponible", "conflit", "hors plage protégée" and "non annoncée" each have a
+tooltip that says what it is (see [Tooltips](layout.md#tooltips)):
 
 - "session": « Toutes les sessions qui ont une date. »
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
@@ -41,6 +46,7 @@ says what it is (see [Tooltips](layout.md#tooltips)):
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
 - "hors plage protégée": « Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une
   indisponibilité. »
+- "non annoncée": « Session qui n'est pas annoncée : seule l'équipe la voit. »
 
 On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)).
 
@@ -183,10 +189,10 @@ the stretches of its available time (see [Availability](#availability)), in orde
 started on an earlier day first: things by start, then end, and before a stretch that starts when they do. A session
 also has its sets' performers, cut short when they don't fit. A thing that's in a conflict that isn't approved has
 "conflit" on the days the time it overlaps the other thing takes some of. Screen readers read each thing's kind before
-it, « , calendrier » or « , avec » between its title and its calendar or performers, and « , hors plage protégée » after
-a session outside protected time's title and performers, before "conflit", e.g. « indisponible : RÉPARATION, calendrier
-Calendrier de l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore, Brume », « ma session : LIVE PERFORMANCE, avec
-Ondine, hors plage protégée ».
+it, « , calendrier » or « , avec » between its title and its calendar or performers, then « , non annoncée » after a
+session that isn't announced, and « , hors plage protégée » after a session outside protected time, before "conflit",
+e.g. « indisponible : RÉPARATION, calendrier Calendrier de l'équipe », « session : HAUTE RIVE TAKEOVER, avec Aurore,
+Brume », « ma session : LIVE PERFORMANCE, avec Ondine, non annoncée, hors plage protégée ».
 
 What lasts until the end of the day, 00:00, or later stretches down to fill the room left in the day: things, e.g.
 "toute la journée", "dès 15 h" or "21 h – 1 h", and available time, "disponible" or "dispo dès 11 h". When several do,
@@ -211,13 +217,13 @@ way, since the chosen day has them.
 ### On phones
 
 On narrow screens like phones, each day of the month shows its number, its "+", and marks in place of the words of
-what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, as
-the legend shows (an unavailability's dashed border), or a « ★ » for each of the team member's own sessions, striped
-when it's a session outside protected time, with a red frame when the thing has "conflit" on the day; a session that's
-done is filled grey, and one that's cancelled hollow, which the legend shows too, as "jouée" and "annulée", and so is
-the team member's own's « ★ ». Then a green circle when the day has available time. Screen readers still read the day's
-words, as its description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having
-no links to sessions there.
+what's on it: a small square for each thing, in the month's order, which looks like the thing does on wider screens, in
+its colors, a session's being those of its status, with a border that stands out from the page, dashed for a session
+that isn't announced. The team member's own sessions have a « ★ » on their square, sessions outside protected time are
+striped, and a thing has a red frame when it has "conflit" on the day. The legend shows them, with "jouée" and
+"annulée" too. Then a green circle when the day has available time. Screen readers still read the day's words, as its
+description, and the chosen day writes them. Tapping a day chooses it, or unchooses it, the month having no links to
+sessions there.
 
 
 ### Availability
@@ -225,9 +231,9 @@ no links to sessions there.
 Available time is the calendar's (see [Availability](../../server/calendar.md#availability)): the page cuts its
 stretches at each midnight, so that each day has its own, from 00:00 to 00:00.
 
-The month shows the available time of its own days, not that of the months before and after. A day that's all available
-time is green, and says "disponible". Otherwise, each stretch has a green tag: "dispo jusqu'à 15 h", "dispo dès 11 h" or
-"dispo 11 h – 15 h".
+The month shows the available time of its own days, not that of the months before and after, each stretch as a block of
+a single green, as a thing is a block in its color: "disponible" for a day that's all available time, or else "dispo
+jusqu'à 15 h", "dispo dès 11 h" or "dispo 11 h – 15 h".
 
 ## The chosen day
 
@@ -240,21 +246,25 @@ day of the month before or after, in the month's order.
 
 A thing's row has:
 
-- its kind: "session", "★ session" or "indisponible";
+- its kind, "session", "★ session" or "indisponible", in a tag in its colors and with its shape, a session's in its
+  status colors, striped when it's outside protected time, framed in red when it's in a conflict that isn't approved
+  (see [What's shown](#whats-shown));
 - its times, in full on that day (see [What's shown](#whats-shown));
-- for a session, its title, linking to its page, its sets' performers, and its status; for an unavailability, its name;
+- for a session, its title, linking to its page, then its status, unless it's planned, and its sets' performers; for an
+  unavailability, its name;
 - for a session, on a line of its own, who's responsible for it (see [Assignees](../../server/sessions.md#assignees)):
   "responsable :", or "responsables :" for several, and its assignees as Sessions shows them (see
   [Sessions](sessions.md)), with "vous" in place of the team member's own, e.g.
   « responsables : vous, louis@example.com », or else "sans responsable";
-- for a session outside protected time (see [À régler](#à-régler)), on each day it takes, "hors plage protégée";
+- for a session that isn't announced, "non annoncée", then for a session outside protected time (see
+  [À régler](#à-régler)), on each day it takes, "hors plage protégée", each on a line of its own;
 - for each other thing it's in conflict with, during some of the day, "conflit avec" that thing, e.g. « conflit avec la
   session HAUTE RIVE TAKEOVER », « conflit avec l'indisponibilité RÉPARATION (Calendrier de l'équipe) », or, in grey
   when that conflict is approved, "conflit approuvé avec" that thing, then its reason, e.g. « conflit approuvé avec
   l'indisponibilité Séjour (Séjours) : L'artiste est l'invité qui séjourne au studio ».
 
-A stretch's row has "disponible", and the stretch, "toute la journée", or e.g. "jusqu'à 15 h". On a day without
-anything, « Rien ce jour-là. ».
+A stretch's row has "disponible", in a green tag, and the stretch, "toute la journée", or e.g. "jusqu'à 15 h". On a day
+without anything, « Rien ce jour-là. ».
 
 ### A new session
 
@@ -289,24 +299,23 @@ The sessions and unavailabilities of the year ahead (see [The calendar](../../se
 
 Each thing is listed once, on the first of these days it takes some of: the day it starts, or today for something that
 started before. Things are in order of their start, then of their end. A thing's row is in columns, which start at the
-same place on every row: the day, without its year, which its month gives; its kind, "session", "★ session" or
-"indisponible", in its colors and with its shape, a session's in its status colors, framed in red when it's in a
-conflict that isn't approved; its times in brief on that day (see [What's shown](#whats-shown)); then what it is, which
-goes under the rest on narrow screens like phones:
+same place on every row: the day, without its year, which its month gives; its kind, in its tag, as the chosen day has
+it (see [The chosen day](#the-chosen-day)); its times in brief on that day (see [What's shown](#whats-shown)); then what
+it is, which goes under the rest on narrow screens like phones:
 
 - for a session, its title, then its status, unless it's planned, in the [status colors](layout.md#status-colors), then
-  "·" and its sets' performers, set by set, the sets separated by "·", then for a session outside protected time (see
+  "·" and its sets' performers, set by set, the sets separated by "·", and for a session outside protected time (see
   [À régler](#à-régler)), "·" and "hors plage protégée"; for an unavailability, its title, then its calendar, or its
   calendar's name alone (see [What's shown](#whats-shown));
 - for each other thing it's in a conflict that isn't approved with, "·" and, in red, "conflit avec" that thing's name,
   as in "À régler", and, when their overlap doesn't take some of the row's day, the day it starts, without its year
   unless it's another year than the row's day's;
 - for a session, on a line of its own, who's responsible for it, as the chosen day says (see
-  [The chosen day](#the-chosen-day)).
+  [The chosen day](#the-chosen-day)), then for a session that isn't announced, "non annoncée", on a line of its own.
 
 E.g. « mar. 1 déc. | indisponible | 15 h → mer. 2 | Airbnb Séjours · conflit avec SYNTH MEETUPS · conflit avec GUEST
-MIXES (mer. 2 déc.) », or « sam. 21 nov. | session | 21 h – 1 h | HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors
-plage protégée / responsable : vous ».
+MIXES (mer. 2 déc.) », or « sam. 21 nov. | ★ session | 21 h – 1 h | HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors
+plage protégée / responsable : vous / non annoncée ».
 
 As in "À régler", the whole row is one control, whose text has no links of its own: it shows the row's day, chosen, in
 the month, with the focus on it, where the chosen day links to a session's page. Screen readers name the list by the

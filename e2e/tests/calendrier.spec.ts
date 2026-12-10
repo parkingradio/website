@@ -126,7 +126,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   const chosen = chosenDay(page, day)
-  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}sans responsable`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`session21 h – 1 hE2E ${unique}sans responsablenon annoncée`])
 
   // Its "+", after it, opens the form for a new session on it, with the focus on its heading, then its start's date, which
   // is the day's, as the end's is.
@@ -176,7 +176,7 @@ test('a session is in its month, and on its day, where a new session is added', 
   await expect(chosen.getByRole('form')).toHaveCount(0)
   await expect(page).toHaveURL(`/admin/calendrier?month=${month}&day=${day}`)
   await expect(dayButton(page, day)).toBeFocused()
-  await expect(chosen.getByRole('listitem')).toHaveText([`★ sessionma session18 h – 21 hE2E NEW ${unique}responsable : vous`, `session21 h – 1 hE2E ${unique}sans responsable`])
+  await expect(chosen.getByRole('listitem')).toHaveText([`★ sessionma session18 h – 21 hE2E NEW ${unique}responsable : vousnon annoncée`, `session21 h – 1 hE2E ${unique}sans responsablenon annoncée`])
   await expect(dayCell(page, day)).toContainText('18 h – 21 h')
   // Its link leads to its page.
   const link = chosen.getByRole('link', { name: `E2E NEW ${unique}` })
@@ -219,9 +219,9 @@ test("the team member's own sessions stand out, another team member's say whose 
 
   await page.goto(`/admin/calendrier?month=${day.slice(0, 7)}&day=${day}`)
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
-    `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vous`,
-    `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}`,
-    `★ sessionma session21 h – 23 hE2E OURS ${unique}responsables : vous, ${colleague}`,
+    `★ sessionma session13 h – 15 hE2E MINE ${unique}responsable : vousnon annoncée`,
+    `session18 h – 20 hE2E THEIRS ${unique}responsable : ${colleague}non annoncée`,
+    `★ sessionma session21 h – 23 hE2E OURS ${unique}responsables : vous, ${colleague}non annoncée`,
   ])
   // The month tells the team member's own apart, without naming the other team member.
   await expect(dayCell(page, day).locator('.calendar-session.calendar-mine')).toContainText([`E2E MINE ${unique}`, `E2E OURS ${unique}`])
@@ -249,7 +249,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   // end the next day, without it.
   const cell = dayCell(page, day)
   await expect(cell).toContainText(`10 h – 16 hindisponible : RÉPARATION ${unique}, calendrier ${team}conflit`)
-  await expect(cell).toContainText(`11 h – 13 hsession : ${title}conflit`)
+  await expect(cell).toContainText(`11 h – 13 hsession : ${title}, non annoncéeconflit`)
   await expect(cell).toContainText(`dès 12 hindisponible : ${stays}conflit`)
   const next = dayCell(page, addDays(day, 1))
   await expect(next.locator('.calendar-unavailability')).toHaveText(`jusqu'à 11 hindisponible : ${stays}`)
@@ -258,6 +258,9 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   if (!isMobile) {
     await expect.poll(() => reachesCellBottom(cell.locator('.calendar-unavailability').filter({ hasText: stays }))).toBe(true)
     await expect.poll(() => reachesCellBottom(next.locator('.calendar-unavailability'))).toBe(false)
+    // A conflict's red frame is at the edge of its block, but inside the dashes of a session that isn't announced.
+    await expect(cell.locator('.calendar-unavailability').filter({ hasText: `RÉPARATION ${unique}` })).toHaveCSS('border-top-color', 'rgb(198, 40, 40)')
+    await expect(cell.locator('.calendar-session').filter({ hasText: title })).toHaveCSS('border-top-style', 'dashed')
   }
   // Which the day's button reads, as its description, whose spaces can be non-breaking ones, and where the browser can
   // put one before the separator's comma.
@@ -268,7 +271,7 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   // By start, among the test's own things, whatever else takes the day.
   await expect(chosen.getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible10 h – 16 hRÉPARATION ${unique}, calendrier ${team}conflit avec la session ${title}`,
-    `session11 h – 13 h${title}sans responsableconflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
+    `session11 h – 13 h${title}sans responsablenon annoncéeconflit avec l'indisponibilité RÉPARATION ${unique} (${team})conflit avec l'indisponibilité ${stays}`,
     `indisponible12 h – ${dayInYear(addDays(day, 1))}, 11 h${stays}conflit avec la session ${title}`,
   ])
 
@@ -456,7 +459,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   if (isMobile) await expect(dayCell(page, day).locator('.calendar-mark-available')).toBeVisible()
   // The month stripes the session outside protected time, its « ★ » on phones, which screen readers are told, but not
   // the session within it.
-  await expect(dayCell(page, next).locator('li.calendar-session')).toContainText(`${outside.title}, hors plage protégée`)
+  await expect(dayCell(page, next).locator('li.calendar-session')).toContainText(`${outside.title}, non annoncée, hors plage protégée`)
   await expect(dayCell(page, day)).not.toContainText('protégée')
   const shown = (day: string) => dayCell(page, day).locator(isMobile ? '.calendar-mark-session' : 'li.calendar-session')
   await expect(shown(next)).toHaveCSS('background-image', /^repeating-linear-gradient/)
@@ -476,17 +479,17 @@ test('available time shows the protected time without sessions or unavailabiliti
   await (isMobile ? row.tap() : row.click())
   await expect(page).toHaveURL(new RegExp(`[?&]day=${next}`))
   await expect(dayButton(page, next)).toBeFocused()
-  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`★ sessionma session13 h – 17 h${outside.title}responsable : voushors plage protégée`])
+  await expect(chosenDay(page, next).getByRole('listitem').filter({ hasText: unique })).toHaveText([`★ sessionma session13 h – 17 h${outside.title}responsable : vousnon annoncéehors plage protégée`])
   await dayButton(page, day).click()
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: unique })).toHaveText([
     `indisponible12 h – 13 hRÉUNION ${unique}, calendrier ${team}`,
-    `session15 h – 17 h${inside.title}sans responsable`,
+    `session15 h – 17 h${inside.title}sans responsablenon annoncée`,
   ])
 
   // The list says so too.
   await page.getByRole('button', { name: 'liste' }).click()
   await expect(page.getByRole('region', { name: 'À venir' }).getByRole('button').filter({ hasText: outside.title })).toHaveText(
-    `${dayInYear(next)} ★ sessionma session 13 h – 17 h ${outside.title} · hors plage protégéeresponsable : vous`,
+    `${dayInYear(next)} ★ sessionma session 13 h – 17 h ${outside.title} · hors plage protégéeresponsable : vousnon annoncée`,
   )
   expect(await scrollsSideways(page)).toBe(false)
 })
@@ -514,7 +517,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   const rows = list.getByRole('button')
   await expect(rows.filter({ hasText: unique }).filter({ hasNotText: /INDISPONIBLE \d/ })).toHaveText([
     `${dayInYear(day)} indisponible 10 h – 16 h RÉPARATION ${unique}, calendrier ${team} · conflit avec ${title}`,
-    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}sans responsable`,
+    `${dayInYear(day)} session 11 h – 13 h ${title} · conflit avec RÉPARATION ${unique} · conflit avec ${stays}sans responsablenon annoncée`,
     `${dayInYear(day)} indisponible 12 h → ${weekdayAndNumber(addDays(day, 1))} ${stays} · conflit avec ${title}`,
     `${dayInYear(closed)} indisponible → ${weekdayAndNumber(addDays(closed, 2))} FERMÉ ${unique}, calendrier ${team}`,
     `${dayInYear(far)} indisponible 10 h – 12 h ${link}, calendrier ${team}`,
@@ -620,6 +623,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
     'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
+    'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })
@@ -648,7 +652,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
   // legend's next row.
   if (isMobile) {
     const boxes = await Promise.all((await legend.locator('button, a').all()).map(async (target) => (await target.boundingBox())!))
-    expect(boxes.map(fingerSized)).toEqual(Array(8).fill(true))
+    expect(boxes.map(fingerSized)).toEqual(Array(9).fill(true))
     for (const [i, box] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(overlap(box, other)).toBe(false)
   }
 

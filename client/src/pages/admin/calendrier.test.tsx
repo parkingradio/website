@@ -27,10 +27,10 @@ const NOVEMBER = '/api/admin/calendar?from=2026-11-01&to=2026-12-05'
 const DECEMBER = '/api/admin/calendar?from=2026-11-29&to=2027-01-02'
 const OCTOBER = '/api/admin/calendar?from=2026-09-27&to=2026-10-31'
 
-// A session, which lasts from `start` to `end`, or 3 hours when its date isn't known.
+// A session, announced, which lasts from `start` to `end`, or 3 hours when its date isn't known.
 function session(id: string, title: string, start: string | null, end: string | null, fields: Partial<Session> = {}): Session {
   const durationMinutes = start && end ? (Date.parse(end) - Date.parse(start)) / 60000 : 180
-  return { id, title, start, end, durationMinutes, status: 'planned', sets: [], assignees: [], createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
+  return { id, title, start, end, durationMinutes, status: 'planned', announced: true, sets: [], assignees: [], createdAt: '2026-10-01T12:00:00Z', ...fields } as Session
 }
 
 // A session, as the server gives it among the sessions outside protected time. Some tests give the takeover there,
@@ -323,12 +323,9 @@ describe('Calendrier', () => {
 
       const available = (day: string) => [...cell(day).querySelectorAll('.calendar-available')].map(visibleText)
       expect(available('2026-11-19')).toEqual(['disponible'])
-      expect(cell('2026-11-19')).toHaveClass('calendar-day-available')
       expect(available('2026-11-26')).toEqual(["dispo jusqu'à 10 h", 'dispo dès 16 h'])
-      expect(cell('2026-11-26')).not.toHaveClass('calendar-day-available')
       // Not that of the month after, which the model has (see model.test.ts).
       expect(available('2026-12-05')).toEqual([])
-      expect(cell('2026-12-05')).not.toHaveClass('calendar-day-available')
     })
 
     it('shows the available time the server gives, around a session too, and nothing where it gives none', async () => {
@@ -346,7 +343,6 @@ describe('Calendrier', () => {
       expect(cell('2026-11-23').querySelectorAll('.calendar-mark-available')).toHaveLength(1)
       // Nothing takes it, but it isn't protected: no color, no mention, no mark.
       expect(cellText('2026-11-24')).toBe('24+')
-      expect(cell('2026-11-24')).not.toHaveClass('calendar-day-available')
       expect(cell('2026-11-24').querySelector('.calendar-marks')).toBeNull()
     })
 
@@ -362,6 +358,7 @@ describe('Calendrier', () => {
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
         'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
+        'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
       }
       // With its look, e.g. the stripes of the sessions outside protected time.
       expect(legend.querySelectorAll('.calendar-swatch.calendar-unprotected')).toHaveLength(1)
@@ -507,6 +504,9 @@ describe('Calendrier', () => {
       expect(visibleText(within(chosenDay()!).getAllByRole('listitem')[1])).toBe(
         "sessionsam. 21 nov., 21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsablehors plage protégéeconflit avec l'indisponibilité Séjours",
       )
+      // Its kind's tag is striped, and neither the stay's nor the available time's is.
+      const kinds = [...chosenDay()!.querySelectorAll('.calendar-kind')].map((kind) => kind.classList.contains('calendar-unprotected'))
+      expect(kinds).toEqual([false, true, false])
       // The month stripes it on each day it takes, and no other session, and screen readers are told, before "conflit".
       for (const day of ['2026-11-21', '2026-11-22']) {
         expect(cell(day).querySelector('li.calendar-session')).toHaveClass('calendar-unprotected')
@@ -519,6 +519,33 @@ describe('Calendrier', () => {
       expect(striped).toEqual([false, true])
     })
 
+    it("says when a session isn't announced, past ones too, which the month dashes", async () => {
+      const sessions = [{ ...PLAYED, announced: false }, { ...TAKEOVER, announced: false }, CANCELLED]
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions, unprotectedSessions: [unprotected(TAKEOVER)] } })
+      renderAt('/admin/calendrier?day=2026-11-21')
+      await loaded()
+
+      const row = within(chosenDay()!).getAllByRole('listitem')[1]
+      expect(visibleText(row)).toBe(
+        "session21 h – 1 hHAUTE RIVE TAKEOVER Aurore, Brume · Cyansans responsablenon annoncéehors plage protégéeconflit avec l'indisponibilité Séjours",
+      )
+      expect(row.querySelector('.calendar-kind')).toHaveClass('calendar-unannounced')
+      // The month dashes it, which screen readers are told, before "hors plage protégée", and so does its mark on
+      // narrow screens, but not the stay's.
+      expect(cell('2026-11-21').querySelector('li.calendar-session')).toHaveClass('calendar-unannounced')
+      expect(cellText('2026-11-21')).toContain('session : HAUTE RIVE TAKEOVER, avec Aurore, Brume · Cyan, non annoncée, hors plage protégéeconflit')
+      const dashed = [...cell('2026-11-21').querySelectorAll('.calendar-mark')].map((mark) => mark.classList.contains('calendar-mark-unannounced'))
+      expect(dashed).toEqual([false, true])
+      // A past one too, done.
+      expect(cell('2026-11-07').querySelector('li.calendar-session')).toHaveClass('calendar-unannounced')
+      expect(cellText('2026-11-07')).toContain('SOIRÉE jouée, non annoncée')
+      expect(cell('2026-11-07').querySelector('.calendar-mark')).toHaveClass('calendar-mark-done', 'calendar-mark-unannounced')
+      // But not an announced one, cancelled.
+      expect(cell('2026-11-24').querySelector('li.calendar-session')).not.toHaveClass('calendar-unannounced')
+      expect(cellText('2026-11-24')).not.toContain('annoncée')
+      expect(cell('2026-11-24').querySelector('.calendar-mark')).not.toHaveClass('calendar-mark-unannounced')
+    })
+
     it("says who's responsible for a session, the team member themselves, another team member, or none, which the month doesn't", async () => {
       const mine = { ...TAKEOVER, assignees: [{ id: 'admin-id', email: 'admin@example.com' }] }
       const theirs = {
@@ -528,7 +555,7 @@ describe('Calendrier', () => {
           { id: 'admin-3', email: 'zoe@example.com' },
         ],
       }
-      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions: [theirs, mine, CANCELLED] } })
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: { ...CALENDAR, sessions: [theirs, mine, { ...CANCELLED, assignees: mine.assignees }] } })
       renderAt('/admin/calendrier?day=2026-11-21')
       await loaded()
 
@@ -546,9 +573,11 @@ describe('Calendrier', () => {
       expect(month.querySelector('.calendar-star')).toHaveAttribute('aria-hidden', 'true')
       expect(visibleText(month)).toContain('ma session : HAUTE RIVE TAKEOVER')
       expect(cell('2026-11-07').querySelector('.calendar-star')).toBeNull()
-      // On phones, its mark is a « ★ » rather than a square.
+      // On phones, its mark has a « ★ », once cancelled too.
       expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveClass('calendar-mark-mine')
-      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveTextContent('★')
+      expect(cell('2026-11-21').querySelector('.calendar-mark-session')).toHaveTextContent(/^★$/)
+      expect(cell('2026-11-24').querySelector('.calendar-mark-session')).toHaveClass('calendar-mark-mine', 'calendar-mark-cancelled')
+      expect(cell('2026-11-24').querySelector('.calendar-mark-session')).toHaveTextContent(/^★$/)
       expect(cellText('2026-11-07')).not.toContain('louis')
       expect(cell('2026-11-07').querySelector('li.calendar-session')).not.toHaveClass('calendar-mine')
 
@@ -609,7 +638,6 @@ describe('Calendrier', () => {
 
       expect(within(chosenDay()!).getAllByRole('listitem').map(visibleText)).toEqual(['disponibletoute la journée'])
       expect(cell('2026-12-01').querySelector('.calendar-available')).toBeNull()
-      expect(cell('2026-12-01')).not.toHaveClass('calendar-day-available')
     })
   })
 
@@ -1196,6 +1224,27 @@ describe('Calendrier', () => {
 
       expect(visibleText(listRow(/^sam\. 21 nov\. session/))).toBe('sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors plage protégée · conflit avec Séjourssans responsable')
       expect(visibleText(listRow(/^mar\. 15 déc\. session/))).toBe('mar. 15 déc. session 20 h – 22 h SOIRÉE DE DÉCEMBREsans responsable')
+      // Its kind's tag is striped, and no other session's.
+      expect(listRow(/^sam\. 21 nov\. session/).querySelector('.calendar-kind')).toHaveClass('calendar-session', 'calendar-unprotected')
+      expect(listRow(/^mar\. 15 déc\. session/).querySelector('.calendar-kind')).not.toHaveClass('calendar-unprotected')
+    })
+
+    it("says which sessions aren't announced, whatever their status, on a line of their own, with their kind dashed", async () => {
+      const sessions = [{ ...TAKEOVER, announced: false }, { ...CANCELLED, announced: false }, EVENING, MARATHON]
+      mockPage({ ...LOGGED_IN, [LIST]: { ...LIST_CALENDAR, sessions, unprotectedSessions: [unprotected(TAKEOVER)] }, [CONFLICTS]: LIST_CONFLICTS })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+
+      const takeover = listRow(/^sam\. 21 nov\. session/)
+      expect(visibleText(takeover)).toBe(
+        'sam. 21 nov. session 21 h – 1 h HAUTE RIVE TAKEOVER · Aurore, Brume · Cyan · hors plage protégée · conflit avec Séjourssans responsablenon annoncée',
+      )
+      expect(takeover.querySelector('.calendar-kind')).toHaveClass('calendar-session', 'calendar-unannounced', 'calendar-conflict')
+      expect(within(takeover).getByText('non annoncée')).toHaveClass('calendar-note-line')
+      expect(visibleText(listRow(/^mar\. 24 nov\. session/))).toBe('mar. 24 nov. session 20 h – 23 h LIVE PERFORMANCE annuléesans responsablenon annoncée')
+      const evening = listRow(/^mar\. 15 déc\. session/)
+      expect(visibleText(evening)).not.toContain('annoncée')
+      expect(evening.querySelector('.calendar-kind')).not.toHaveClass('calendar-unannounced')
     })
 
     it("says who's responsible for each session, on a line of its own: the team member themselves, another team member, or none", async () => {
@@ -2127,7 +2176,7 @@ describe("Calendrier's links to the team member's calendars", () => {
       within(legend())
         .getAllByRole('listitem')
         .map((item) => within(item).queryByRole('link') !== null),
-    ).toEqual([true, true, true, false, false, false, false])
+    ).toEqual([true, true, true, false, false, false, false, false])
 
     // Not read again when the month or the view changes.
     fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))
