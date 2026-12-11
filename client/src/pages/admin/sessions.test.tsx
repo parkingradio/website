@@ -100,7 +100,45 @@ const APPLICATIONS_LIST = [
 ]
 // What the forms of sessions and sets pick from, which they load with the artists or the collectives.
 const APPLICATIONS = { '/api/admin/applications': { ok: true, total: APPLICATIONS_LIST.length, applications: APPLICATIONS_LIST } }
-const ARTISTS = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, CYAN] }, ...APPLICATIONS }
+// A set as a track or a video says it's linked to it, with its session's id, title and start.
+function linkedSet(id: string, performers: { id: string; name: string }[], session: { id: string; title: string; start: string | null }, status: Session['status'] = 'planned') {
+  return { id, status, performers, session }
+}
+const ONDES_SESSION = { id: 'session-1', title: 'ONDES TAKEOVER', start: '2026-11-15T02:00:00.000Z' }
+const SOIREE_SESSION = { id: 'session-3', title: 'SOIRÉE', start: '2026-10-03T00:00:00.000Z' }
+
+function track(name: string, title: string, createdAt: string, set: ReturnType<typeof linkedSet> | null = null) {
+  return { id: `track-${name}`, url: `https://soundcloud.com/parkingdotradio/${name}`, title, createdAt, durationMs: 3_600_000, set }
+}
+
+// Parking Radio's tracks, the most recent first, as the server lists them: one that isn't linked to a set, set-1's,
+// renamed since it was given to it, then another set's of its session, a set's of another session, and a cancelled set's.
+const TRACKS = [
+  track('cyan-live', 'CYAN | parking.radio | 2026.11.14', '2026-11-16T15:00:00.000Z'),
+  track('ondes-takeover', 'AURORE & BRUME | ONDES TAKEOVER', '2026-11-16T14:00:00.000Z', linkedSet('set-1', [{ id: 'artist-1', name: 'Aurore' }, { id: 'artist-2', name: 'Brume' }], ONDES_SESSION)),
+  track('cyan-ondes', 'CYAN | ONDES TAKEOVER', '2026-11-16T13:00:00.000Z', linkedSet('set-2', [{ id: 'artist-3', name: 'Cyan' }], ONDES_SESSION, 'done')),
+  track('brume', 'BRUME | parking.radio | 2026.10.02', '2026-10-04T16:00:00.000Z', linkedSet('set-6', [{ id: 'artist-2', name: 'Brume' }], SOIREE_SESSION, 'done')),
+  track('annule', 'ANNULÉ | parking.radio', '2026-09-02T16:00:00.000Z', linkedSet('set-9', [{ id: 'artist-3', name: 'Cyan' }], SOIREE_SESSION, 'cancelled')),
+].map((track, index) => (index === 1 ? { ...track, id: '123' } : track))
+
+function video(id: string, title: string, publishedAt: string, liveStartedAt: string | null, set: ReturnType<typeof linkedSet> | null = null) {
+  return { id, url: `https://www.youtube.com/watch?v=${id}`, title, publishedAt, liveStartedAt, set }
+}
+
+// The YouTube channel's videos, the most recent first: a live, dated by when it started, the day before it was
+// published, set-1's, a video that wasn't a live, and a set's of another session.
+const VIDEOS = [
+  video('AAAAAAAAAAA', 'CYAN | parking.radio | 2026.11.14', '2026-11-15T15:00:00.000Z', '2026-11-15T03:00:00.000Z'),
+  video('dQw4w9WgXcQ', 'AURORE & BRUME | ONDES TAKEOVER', '2026-11-15T14:00:00.000Z', '2026-11-15T02:00:00.000Z', linkedSet('set-1', [{ id: 'artist-1', name: 'Aurore' }, { id: 'artist-2', name: 'Brume' }], ONDES_SESSION)),
+  video('BBBBBBBBBBB', 'ENTREVUE AVEC BRUME', '2026-11-01T16:00:00.000Z', null),
+  video('CCCCCCCCCCC', 'BRUME | parking.radio | 2026.10.02', '2026-10-03T16:00:00.000Z', '2026-10-03T00:00:00.000Z', linkedSet('set-6', [{ id: 'artist-2', name: 'Brume' }], SOIREE_SESSION, 'done')),
+]
+// What sets' forms pick their track and their video from.
+const RECORDINGS = {
+  '/api/admin/radio/soundcloud-tracks': { ok: true, total: TRACKS.length, tracks: TRACKS },
+  '/api/admin/video/youtube-videos': { ok: true, total: VIDEOS.length, videos: VIDEOS },
+}
+const ARTISTS = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, CYAN] }, ...APPLICATIONS, ...RECORDINGS }
 const COLLECTIVES = { '/api/admin/collectives': { ok: true, collectives: [ONDES] }, ...APPLICATIONS }
 
 function raEvent(id: string, title: string, start: string) {
@@ -128,6 +166,14 @@ const options = () =>
     // Not those of the sets' statuses.
     .filter((option) => !option.closest('select'))
     .map((option) => spaced(option.textContent))
+
+// Pastes `link` in the field named `name`, of `container`, and leaves it, which picks it.
+function pasteLink(name: string, link: string, container: ReturnType<typeof within> = screen) {
+  const field = container.getByRole('combobox', { name })
+  act(() => field.focus())
+  fireEvent.change(field, { target: { value: link } })
+  fireEvent.blur(field)
+}
 
 const TRACKED = {
   createdAt: '2026-10-01T16:00:00.000Z',
@@ -795,7 +841,8 @@ describe('The default view of the list of sessions', () => {
 })
 
 // With its takeover's collective, which its sets' forms load.
-const PAGE = { ...LOGGED_IN, '/api/admin/sessions/session-1': { ok: true, session: SESSION }, '/api/admin/collectives/collective-1': { ok: true, collective: ONDES } }
+// With what any set's form loads besides the artists and the applications.
+const PAGE = { ...LOGGED_IN, ...RECORDINGS, '/api/admin/sessions/session-1': { ok: true, session: SESSION }, '/api/admin/collectives/collective-1': { ok: true, collective: ONDES } }
 const setsTable = () => screen.getByRole('table', { name: 'Sets' })
 // What the sets say when they add up to more than their session, if they do.
 const tooLong = () => spaced(screen.queryByText(/Les sets durent /)?.textContent ?? null)
@@ -1794,6 +1841,29 @@ describe("A session's page", () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toBeInTheDocument())
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(0)
     expect(value('Événement RA').querySelector('a')).toHaveAttribute('href', 'https://ra.co/events/1000000')
+  })
+
+  it('picks the event that a link pasted in "Événement RA" stands for once the field is left, but not one it doesn\'t offer', async () => {
+    mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const picker = await screen.findByRole('combobox', { name: 'Événement RA' })
+    await waitFor(() => expect(spaced((picker as HTMLInputElement).value)).toBe('HAUTE RIVE TAKEOVER, sam. 31 oct. 2026'))
+    act(() => picker.focus())
+    fireEvent.change(picker, { target: { value: 'fr.ra.co/events/2300000?utm=x' } })
+    fireEvent.blur(picker)
+    expect(spaced((picker as HTMLInputElement).value)).toBe('ONDES TAKEOVER, sam. 5 déc. 2026')
+    expect(screen.queryByText('Choisissez un événement RA dans la liste.')).not.toBeInTheDocument()
+    act(() => picker.focus())
+    fireEvent.change(picker, { target: { value: 'https://ra.co/events/1000000' } })
+    fireEvent.blur(picker)
+    expect(await screen.findByText('Choisissez un événement RA dans la liste.')).toBeInTheDocument()
+    fireEvent.keyDown(picker, { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '2300000' })
   })
 
   it("keeps the session's event on RA while RA's events can't be read, which it says, and only lets it be removed", async () => {
@@ -3110,7 +3180,7 @@ describe("A set's form", () => {
     expect(applicationPicker('Cyan')).toBeDisabled()
     expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '2' } })
-    fireEvent.change(screen.getByLabelText('SoundCloud'), { target: { value: 'https://soundcloud.com/parkingdotradio/cyan' } })
+    pasteLink('SoundCloud', 'https://soundcloud.com/parkingdotradio/cyan')
 
     await applications.answer(APPLICATIONS['/api/admin/applications'])
     expect(applicationPicker('Cyan')).toBeEnabled()
@@ -3209,7 +3279,7 @@ describe("A set's form", () => {
 
     await openNew()
     pick('Brume')
-    fireEvent.change(screen.getByLabelText('YouTube'), { target: { value: 'dQw4w9WgXcQ' } })
+    pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
     let alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Le set n'a pas pu être ajouté : This YouTube video is another set's (Set de Brume, SOIRÉE, ven. 2 oct. 2026)")
@@ -3230,15 +3300,183 @@ describe("A set's form", () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/^Le set n'a pas pu être ajouté : This session is cancelled$/))
   })
 
-  it('says what is wrong with the links once they are left', async () => {
+  it('says what is wrong with the links once they are left, and sends nothing', async () => {
     mockFetch(SET_PAGE)
     renderAt('/admin/sessions/session-1')
 
     await openNew()
-    const soundcloud = screen.getByLabelText('SoundCloud')
-    fireEvent.change(soundcloud, { target: { value: 'https://on.soundcloud.com/AbCdE' } })
-    fireEvent.blur(soundcloud)
-    expect(await screen.findByText(/^Le lien SoundCloud doit mener à la piste/)).toBeInTheDocument()
+    pick('Brume')
+    // A link that the server doesn't take, e.g. the ones SoundCloud's app shares, or a video's id alone.
+    pasteLink('SoundCloud', 'https://on.soundcloud.com/AbCdE')
+    expect(await screen.findByText('Choisissez une piste dans la liste, ou collez son lien sur soundcloud.com.')).toBeInTheDocument()
+    pasteLink('YouTube', 'EEEEEEEEEEE')
+    expect(screen.getByText('Choisissez une vidéo dans la liste, ou collez son lien.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'SoundCloud' })).toHaveFocus())
+    expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
+  })
+
+  describe('its track and its video', () => {
+    const field = (name: 'SoundCloud' | 'YouTube') => screen.getByRole<HTMLInputElement>('combobox', { name })
+    const shown = (name: 'SoundCloud' | 'YouTube') => spaced(field(name).value)
+    const unavailable = () =>
+      screen
+        .getAllByRole('option')
+        .filter((option) => option.getAttribute('aria-disabled') === 'true')
+        .map((option) => spaced(option.textContent))
+
+    async function openAuroreAndBrume() {
+      fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
+      await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    }
+
+    it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, and keeps the set's own", async () => {
+      mockFetch({ ...SET_PAGE, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } })
+      renderAt('/admin/sessions/session-1')
+
+      await openAuroreAndBrume()
+      // Its own track, by its title and the day it was uploaded, though it was renamed since it was given to it.
+      await waitFor(() => expect(shown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026'))
+      expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
+      fireEvent.click(field('SoundCloud'))
+      expect(options()).toEqual([
+        'Aucune piste SoundCloud',
+        'CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026',
+        'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026',
+        // Another set of this session, named as on its page.
+        'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan',
+        'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+        'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
+      ])
+      expect(unavailable()).toEqual(options().slice(3))
+      // Which picks nothing: the field still shows its own, while the list is open.
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^BRUME \| parking\.radio/ }))
+      expect(spaced(field('SoundCloud').placeholder)).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026')
+      // None, then its own again, which is no change.
+      fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune piste SoundCloud' }))
+      expect(shown('SoundCloud')).toBe('Aucune piste SoundCloud')
+      expect(screen.queryByRole('link', { name: /^https:\/\/soundcloud\.com/ })).not.toBeInTheDocument()
+      fireEvent.click(field('SoundCloud'))
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^AURORE & BRUME/ }))
+
+      // A live is dated by when it started, and another video by when it was published.
+      expect(shown('YouTube')).toBe('AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026')
+      fireEvent.click(field('YouTube'))
+      expect(options()).toEqual([
+        'Aucune vidéo YouTube',
+        'CYAN | parking.radio | 2026.11.14, sam. 14 nov. 2026',
+        'AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026',
+        'ENTREVUE AVEC BRUME, dim. 1 nov. 2026',
+        'BRUME | parking.radio | 2026.10.02, ven. 2 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+      ])
+      expect(unavailable()).toEqual(options().slice(4))
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^ENTREVUE AVEC BRUME/ }))
+      expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=BBBBBBBBBBB' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: 'https://www.youtube.com/watch?v=BBBBBBBBBBB' })
+    })
+
+    it('searches them by title and by day, written out, and takes links, which find those listed, as the server reduces them', async () => {
+      mockFetch({ ...SET_PAGE, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: SESSION } })
+      renderAt('/admin/sessions/session-1')
+
+      await openNew()
+      pick('Brume')
+      await waitFor(() => expect(field('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
+      fireEvent.click(field('SoundCloud'))
+      fireEvent.change(field('SoundCloud'), { target: { value: 'brume' } })
+      expect(options()).toEqual([
+        'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026Set de Aurore et Brume',
+        'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+      ])
+      fireEvent.change(field('SoundCloud'), { target: { value: 'dimanche 4 oct' } })
+      expect(options()).toEqual(['BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026'])
+      // A link, without its `https://`, with parameters.
+      fireEvent.change(field('SoundCloud'), { target: { value: 'www.soundcloud.com/parkingdotradio/cyan-live?si=abc' } })
+      expect(options()).toEqual(['CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026'])
+      // One that isn't listed, e.g. another account's, offered as itself, as the server reduces it.
+      fireEvent.change(field('SoundCloud'), { target: { value: 'https://m.soundcloud.com/ailleurs/un-set/?si=abc' } })
+      expect(options()).toEqual(['https://soundcloud.com/ailleurs/un-set'])
+      fireEvent.keyDown(field('SoundCloud'), { key: 'Enter' })
+      expect(field('SoundCloud')).toHaveValue('https://soundcloud.com/ailleurs/un-set')
+      expect(screen.getByRole('link', { name: 'https://soundcloud.com/ailleurs/un-set' })).toBeInTheDocument()
+      // Still offered, once it's picked.
+      fireEvent.change(field('SoundCloud'), { target: { value: 'ailleurs' } })
+      expect(options()).toEqual(['https://soundcloud.com/ailleurs/un-set'])
+      fireEvent.keyDown(field('SoundCloud'), { key: 'Escape' })
+
+      // A short link to a video that's listed, picked once the field is left.
+      pasteLink('YouTube', 'youtu.be/AAAAAAAAAAA?si=abc')
+      expect(shown('YouTube')).toBe('CYAN | parking.radio | 2026.11.14, sam. 14 nov. 2026')
+
+      fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+      await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(1))
+      expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-1/sets')[0])).toMatchObject({
+        soundcloudTrack: 'https://soundcloud.com/ailleurs/un-set',
+        youtubeVideo: 'https://www.youtube.com/watch?v=AAAAAAAAAAA',
+      })
+    })
+
+    it("names the set whose track or video a link pasted leads to once it's left, and sends nothing", async () => {
+      mockFetch(SET_PAGE)
+      renderAt('/admin/sessions/session-1')
+
+      await openNew()
+      pick('Brume')
+      await waitFor(() => expect(field('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
+      act(() => field('SoundCloud').focus())
+      fireEvent.change(field('SoundCloud'), { target: { value: 'https://soundcloud.com/parkingdotradio/brume' } })
+      // Found, but greyed out.
+      expect(unavailable()).toEqual(['BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026'])
+      fireEvent.keyDown(field('SoundCloud'), { key: 'Enter' })
+      fireEvent.blur(field('SoundCloud'))
+      expect(await screen.findByText("Cette piste est celle d'un autre set (Set de Brume, SOIRÉE, ven. 2 oct. 2026).")).toBeInTheDocument()
+      // One of this session's sets, named as on its page.
+      await waitFor(() => expect(field('YouTube')).toHaveAttribute('placeholder', 'choisir une vidéo, ou coller son lien…'))
+      pasteLink('YouTube', 'https://www.youtube.com/live/dQw4w9WgXcQ')
+      expect(screen.getByText("Cette vidéo est celle d'un autre set (Set de Aurore et Brume).")).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+      await waitFor(() => expect(field('SoundCloud')).toHaveFocus())
+      expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
+    })
+
+    it("keeps the set's own links, and takes others, until the lists are read, or when they can't be, which they say", async () => {
+      const videos = held()
+      mockFetch({
+        ...SET_PAGE,
+        '/api/admin/radio/soundcloud-tracks': { ok: false, error: 'The credentials of the SoundCloud app have not been entered yet' },
+        '/api/admin/video/youtube-videos': videos.body,
+        'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION },
+      })
+      renderAt('/admin/sessions/session-1')
+
+      await openAuroreAndBrume()
+      // Without saying to paste a link, which the server would read from SoundCloud, which it can't either.
+      const failed = await screen.findByText(/^Les pistes n'ont pas pu être lues sur SoundCloud/)
+      expect(spaced(failed.textContent)).toBe("Les pistes n'ont pas pu être lues sur SoundCloud : The credentials of the SoundCloud app have not been entered yet.")
+      expect(field('SoundCloud')).toHaveValue('https://soundcloud.com/parkingdotradio/ondes')
+      fireEvent.click(field('SoundCloud'))
+      expect(options()).toEqual(['Aucune piste SoundCloud', 'https://soundcloud.com/parkingdotradio/ondes'])
+      fireEvent.keyDown(field('SoundCloud'), { key: 'Escape' })
+
+      expect(field('YouTube')).toHaveAttribute('placeholder', 'chargement des vidéos…')
+      expect(field('YouTube')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+      pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
+      expect(field('YouTube')).toHaveValue('https://www.youtube.com/watch?v=EEEEEEEEEEE')
+      fireEvent.click(field('YouTube'))
+      expect(options()).toEqual(['Aucune vidéo YouTube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=EEEEEEEEEEE'])
+      fireEvent.keyDown(field('YouTube'), { key: 'Escape' })
+      await videos.answer({ ok: false, error: "YouTube's videos cannot be read right now" })
+      const notRead = screen.getByText(/^Les vidéos n'ont pas pu être lues sur YouTube/)
+      expect(spaced(notRead.textContent)).toBe("Les vidéos n'ont pas pu être lues sur YouTube : YouTube's videos cannot be read right now. Collez le lien de la vidéo.")
+
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE' })
+    })
   })
 
   it('says that its artists are missing only once it is sent, but a duration that is wrong once it is left', async () => {
@@ -4468,7 +4706,7 @@ describe("A new session's sets", () => {
     await addSet('Cyan')
     await addSet('Aurore', (form) => {
       lasting('', '')(form)
-      fireEvent.change(form.getByLabelText('YouTube'), { target: { value: 'dQw4w9WgXcQ' } })
+      pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE', form)
     })
 
     expect(rows(setsTable()).map((row) => row.slice(0, 2))).toEqual([
@@ -4476,7 +4714,7 @@ describe("A new session's sets", () => {
       ['1 h', 'Cyan'],
       ['à déterminer', 'Aurore'],
     ])
-    expect(within(setsTable()).getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(within(setsTable()).getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=EEEEEEEEEEE')
 
     fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Brume' }))
     await screen.findByRole('heading', { name: 'Set de Brume' })
@@ -4509,7 +4747,7 @@ describe("A new session's sets", () => {
     const empty = { performanceTypes: [], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
     // With their artists' genres and applications, picked as they were added.
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0]).sets).toEqual([
-      { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'dQw4w9WgXcQ', applications: ['application-3'] },
+      { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE', applications: ['application-3'] },
       { ...empty, performers: [{ id: 'artist-2' }], durationMinutes: 60, genres: ['ambient'], youtubeVideo: null, applications: ['application-4'] },
     ])
   })
@@ -4873,12 +5111,12 @@ describe('From an application', () => {
       const form = within(screen.getByRole('region', { name: 'Set de Aurore' }))
       expect(within(form.getByRole('group', { name: 'Durée' })).getByLabelText('heures')).toHaveValue(null)
       expect(spaced((form.getByRole('combobox', { name: 'Candidature de Aurore' }) as HTMLInputElement).value)).toBe('reçue le 15 août 2026')
-      fireEvent.change(form.getByLabelText('YouTube'), { target: { value: 'dQw4w9WgXcQ' } })
+      pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE', form)
       fireEvent.click(form.getByRole('button', { name: 'enregistrer' }))
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore' })).not.toBeInTheDocument())
       const table = screen.getByRole('table', { name: 'Sets' })
       expect(rows(table)).toHaveLength(1)
-      expect(within(table).getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+      expect(within(table).getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=EEEEEEEEEEE')
 
       fireEvent.click(screen.getByRole('button', { name: 'retirer : Set de Aurore' }))
       expect(screen.getByText('Aucun set.')).toBeInTheDocument()

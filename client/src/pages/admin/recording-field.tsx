@@ -1,0 +1,57 @@
+import { useId, useMemo } from 'react'
+import type { Loaded } from '../../api/use-api'
+import { Combobox } from '../../combobox'
+import { recordingChoices } from './recording-choices'
+import type { Recording, RecordingKind } from './recording-choices'
+import { FieldError, PickedLink } from './fields'
+import type { GroupProps, UnpickedProps } from './profile-fields'
+
+// The set's track or video (see `recordingChoices`), with a link to it once one is picked. Until the list is read, or
+// when it can't be, the set's own, none, and links can be picked.
+export function RecordingField({
+  kind,
+  value,
+  own,
+  recordings: loaded,
+  setId,
+  sessionId,
+  onChange,
+  error,
+  onLeave,
+  onUnpicked,
+}: GroupProps<string> &
+  UnpickedProps & {
+    kind: RecordingKind
+    value: string
+    own: string
+    recordings: Loaded<Recording[]>
+    setId: string | null
+    sessionId: string | null
+  }) {
+  const id = useId()
+  const { options, filter, typedOption, unpickedError } = useMemo(
+    () => recordingChoices(kind, loaded, value, own, setId, sessionId),
+    [kind, loaded, value, own, setId, sessionId],
+  )
+  return (
+    <div className="admin-field">
+      <label htmlFor={id}>{kind.label}</label>
+      <Combobox
+        id={id}
+        options={options}
+        selected={value}
+        onSelect={onChange}
+        filter={filter}
+        typedOption={typedOption}
+        placeholder={loaded.kind === 'loading' ? kind.loading : kind.placeholder}
+        onBlur={onLeave}
+        unpickedError={unpickedError}
+        onUnpicked={onUnpicked}
+        invalid={!!error}
+      />
+      <FieldError message={error} />
+      <PickedLink href={value || null} />
+      {loaded.kind === 'error' && <p className="admin-hint">{kind.notRead(loaded.message.replace(/\.$/, ''))}</p>}
+    </div>
+  )
+}

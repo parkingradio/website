@@ -5,7 +5,8 @@
   flex-direction: column;
 }
 
-.combobox:has(.combobox-caret) input {
+/* Over the forms' own padding, e.g. the admin forms' (see admin.css), which would otherwise put long text under it. */
+.combobox:has(.combobox-caret) input[role='combobox'] {
   padding-right: 2rem;
 }
 

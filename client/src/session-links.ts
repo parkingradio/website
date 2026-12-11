@@ -12,6 +12,12 @@ function siteOf(url: URL): string {
   return url.hostname.replace(/^(?:www|m)\./, '')
 }
 
+// `typed` as a link, with `https://` in front when it has no `http://` or `https://`, as the fields that take links
+// take them (see "Search fields" in docs/design/client/admin/layout.md).
+export function withScheme(typed: string): string {
+  return /^https?:\/\//i.test(typed) ? typed : `https://${typed}`
+}
+
 const RA_EVENT_ID = /^\d{1,20}$/
 
 // An event on RA, by its id, e.g. "6683745", or a link to its page, on ra.co or one of its subdomains, e.g.
@@ -48,6 +54,9 @@ export function youtubeVideoUrl(id: string): string {
 // track is up to SoundCloud, which the server asks: this only checks that it can be one.
 const SOUNDCLOUD_TRACK_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^/?#\s]+\/[^/?#\s]+(?:\/s-[^/?#\s]+)?)\/?(?:[?#]\S*)?$/
 
-export function isSoundcloudTrackLink(sent: string): boolean {
-  return SOUNDCLOUD_TRACK_LINK.test(sent)
+// The link to a track on SoundCloud, reduced to "https://soundcloud.com/<account>/<track>", with "/s-<secret>" for a
+// private link.
+export function soundcloudTrackLink(sent: string): string | null {
+  const path = SOUNDCLOUD_TRACK_LINK.exec(sent)?.[1]
+  return path ? `https://soundcloud.com${path}` : null
 }

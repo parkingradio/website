@@ -15,9 +15,10 @@ type ComboboxProps = {
   options: ComboboxOption[]
   onBlur?: () => void
   // With `selected`: what the field says once it's left with what's typed but not picked, e.g. « Choisissez un pays dans
-  // la liste. », which `onUnpicked` is called with then, and with null once that's over, e.g. when an option is picked,
-  // or when the field goes away.
-  unpickedError?: string
+  // la liste. », or what it says for what's typed, and the option it names but that can't be picked, if any, which
+  // `onUnpicked` is called with then, and with null once that's over, e.g. when an option is picked, or when the field
+  // goes away.
+  unpickedError?: string | ((typed: string, unavailable: ComboboxOption | undefined) => string)
   onUnpicked?: (error: string | null) => void
   invalid?: boolean
   // Says to screen readers that the field is mandatory (`aria-required`), without the browser's own validation.
@@ -32,12 +33,17 @@ type ComboboxProps = {
       onSelect: (key: string) => void
       // In place of `matching`.
       filter?: ComboboxFilter
+      // The option that what's typed stands for outright, if it's one, e.g. a link: it's then the only one found, and
+      // leaving the field picks it, as it picks an option whose label is exactly what's typed. It can be one that isn't
+      // among `options`, e.g. a link that's offered as itself, which the parent then adds to them once it's picked.
+      typedOption?: (typed: string) => ComboboxOption | null
       text?: undefined
     }
   | {
       selected?: undefined
       onSelect?: undefined
       filter?: undefined
+      typedOption?: undefined
       // What's typed, which the parent keeps, and which picking an option replaces with its label.
       text: { value: string; onChange: (value: string) => void }
     }
@@ -49,8 +55,9 @@ type ComboboxProps = {
 // matching what's typed, or all of them once clicked, of which only one can be picked: what's typed is only a way of
 // finding it. Enter, a click, or Tab picks the option highlighted, except that Tab picks nothing while nothing is typed
 // and the arrow keys haven't moved the highlight since the last keystroke. Leaving the field otherwise picks the option
-// whose label is exactly what's typed, if it can be picked. Failing that, what's typed stays, the field is invalid, and
-// says `unpickedError` through `onUnpicked`, until an option is picked, or Escape drops what's typed. Leaving it with
+// whose label is exactly what's typed, or the one it stands for (`typedOption`), if it can be picked. Failing that,
+// what's typed stays, the field is invalid, and says `unpickedError` through `onUnpicked`, until an option is picked,
+// Escape drops what's typed, or what's typed becomes what leaving the field would pick, or nothing. Leaving it with
 // nothing typed keeps the option picked. Once an option is picked while the field keeps the focus, i.e. with Enter or a
 // click, its label is selected, so that typing looks for another one.
 //
@@ -68,9 +75,10 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   const typed = useRef<string | null>(null)
   // Whether the options are shown: with `selected`, while looking for one; with `text`, since the last keystroke.
   const [shown, setShown] = useState(false)
-  // With `selected`: whether the field was left with what's typed but not picked, and still has it.
+  // With `selected`: whether the field was left with what's typed but not picked, and still has it, and what it said
+  // then, if anything.
   const [unpicked, setUnpickedState] = useState(false)
-  const reported = useRef(false)
+  const reported = useRef<string | null>(null)
   const over = useEffectEvent(() => onUnpicked?.(null))
   // Whether the arrow keys moved the highlight since the last keystroke, for Tab.
   const arrowed = useRef(false)
@@ -85,7 +93,15 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   const mouseAt = useRef<string | null>(null)
 
   const strict = mode.text === undefined
-  const find = mode.filter ?? matching
+  const filter = mode.filter ?? matching
+  const typedOption = mode.typedOption
+  const find = useMemo<ComboboxFilter>(
+    () => (options, query) => {
+      const stood = typedOption?.(query)
+      return stood ? [stood] : filter(options, query)
+    },
+    [filter, typedOption],
+  )
   // A strict list says when nothing matches, while suggestions are only shown when there are some.
   const open = shown && (strict || options.length > 0)
   // Kept between renders, e.g. as the mouse moves over the options, since a `filter` can be costly, e.g. a fuzzy search
@@ -115,7 +131,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   // A field that goes away while it has what's typed but not picked no longer does.
   useEffect(
     () => () => {
-      if (reported.current) over()
+      if (reported.current !== null) over()
     },
     [],
   )
@@ -127,9 +143,26 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
 
   const setUnpicked = (value: boolean) => {
     setUnpickedState(value)
-    if (reported.current === value) return
-    reported.current = value
-    onUnpicked?.(value ? unpickedError : null)
+    const left = typed.current ?? ''
+    const error = !value ? null : typeof unpickedError === 'string' ? unpickedError : unpickedError(left, named(left))
+    if (reported.current === error) return
+    reported.current = error
+    onUnpicked?.(error)
+  }
+
+  // The option that `typed` names, if any: the one it stands for, or else one whose label it is, one that can be picked
+  // first.
+  const named = (typed: string) => {
+    const stood = typedOption?.(typed)
+    if (stood) return stood
+    const label = normalize(typed)
+    const exact = options.filter((option) => normalize(option.label) === label)
+    return exact.find((option) => !option.unavailable) ?? exact[0]
+  }
+  // The option that leaving the field with `left` typed picks, if any.
+  const leavingPicks = (left: string) => {
+    const option = named(left)
+    return option && !option.unavailable ? option : undefined
   }
 
   // Moves the highlight, from the keyboard or as what's typed changes, and scrolls to it.
@@ -235,6 +268,10 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
             setQuery(event.target.value)
             setShown(true)
             highlight(normalize(event.target.value) ? 0 : pickedIndex())
+            // Once it's left with what's typed but not picked, the error follows what's typed, and goes as soon as
+            // leaving the field would pick an option, or keep the one picked, rather than only once it's left, e.g. for
+            // a button under it, which would then move away from the pointer.
+            if (unpicked) setUnpicked(normalize(event.target.value) !== '' && !leavingPicks(event.target.value))
           }
         }}
         onFocus={(event) => {
@@ -245,7 +282,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
         }}
         onBlur={() => {
           const left = typed.current
-          const exact = left === null ? undefined : options.find((option) => !option.unavailable && normalize(option.label) === normalize(left))
+          const exact = left === null ? undefined : leavingPicks(left)
           if (!strict || left === null || normalize(left) === '') close()
           else if (exact) pick(exact)
           else {

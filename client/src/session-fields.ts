@@ -5,7 +5,7 @@ import type { GenreId } from './artist-profile'
 import { checkLine, checkText, everyOne } from './checks'
 import type { FieldErrors } from './checks'
 import { addDays, daysBetween, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants } from './quebec-time'
-import { isSoundcloudTrackLink, youtubeVideoId, youtubeVideoUrl } from './session-links'
+import { youtubeVideoId, youtubeVideoUrl } from './session-links'
 import { TIME_SLOTS } from './time-slots'
 import type { TimeSlot, TimeSlotId } from './time-slots'
 
@@ -460,8 +460,9 @@ export function newSetFormValues(session: Parameters<typeof newSetDuration>[0]):
   return { ...EMPTY_SET_FORM, duration: durationOf(newSetDuration(session)) }
 }
 
-// Checks a set as it's being filled in the form, and returns what the server would be sent, or what's wrong with each field instead. Links are sent as they're typed, but trimmed,
-// or null for none.
+// Checks a set as it's being filled in the form, and returns what the server would be sent, or what's wrong with each
+// field instead. Its links are sent as its fields give them, trimmed, or null for none: those fields only give links
+// the server takes (see recording-choices.ts), which the server checks.
 export function checkSet(form: SetFormValues): { fields: SetFields; errors?: undefined } | { fields?: undefined; errors: FieldErrors<SetFormValues> } {
   const errors: FieldErrors<SetFormValues> = {}
   if (form.performers.length === 0) errors.performers = 'Choisissez au moins un artiste.'
@@ -470,11 +471,7 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
   const otherPerformanceType = checkLine(form.otherPerformanceType, 'La prestation « Autre »', OTHER_PERFORMANCE_TYPE_MAX_LENGTH, null)
   if (otherPerformanceType.error) errors.otherPerformanceType = otherPerformanceType.error
   const soundcloudTrack = form.soundcloudTrack.trim()
-  if (soundcloudTrack && !isSoundcloudTrackLink(soundcloudTrack)) {
-    errors.soundcloudTrack = 'Le lien SoundCloud doit mener à la piste sur soundcloud.com, p. ex. « https://soundcloud.com/parkingdotradio/3tons ».'
-  }
   const youtubeVideo = form.youtubeVideo.trim()
-  if (youtubeVideo && !youtubeVideoId(youtubeVideo)) errors.youtubeVideo = 'Le lien YouTube est invalide : collez le lien de la vidéo, ou son identifiant.'
   const youtubeVideoOffsetMs = videoOffsetMs(form.videoOffset)
   if (youtubeVideoOffsetMs === null) {
     errors.videoOffset = 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.'

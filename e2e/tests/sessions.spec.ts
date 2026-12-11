@@ -326,6 +326,68 @@ test('a takeover and its set are given the applications they come from in their 
   await deleteOwn(page, mine)
 })
 
+// The stand-in for SoundCloud lists Parking Radio's tracks, some of which are the seeded sets' (see seed-data.ts), while
+// the YouTube channel's videos can't be read, without YouTube credentials (see global-setup.ts). The set is given links
+// of its own, since tests run side by side against the same server, and must leave the seeded tracks as they are.
+test("a set's track is picked among Parking Radio's, or given by its link, and so is its video while YouTube can't be read", async ({ page }, testInfo) => {
+  const { unique, day, youtubeVideo } = own(testInfo)
+  await logIn(page)
+  const mine = await addOwnCollective(page, unique)
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
+  const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+  expect(created.ok()).toBe(true)
+  const id: string = (await created.json()).session.id
+  const set = { performers: [{ id: mine.artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
+  expect((await page.request.post(`/api/admin/sessions/${id}/sets`, { data: set })).ok()).toBe(true)
+
+  await page.goto(`/admin/sessions/${id}`)
+  const sets = page.getByRole('table', { name: 'Sets' })
+  await sets.getByRole('button', { name: /^modifier : / }).click()
+  const track = page.getByRole('combobox', { name: 'SoundCloud' })
+  const video = page.getByRole('combobox', { name: 'YouTube' })
+  await expect(track).toHaveValue('Aucune piste SoundCloud')
+  await expect(track).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…')
+  await track.click()
+  const options = page.getByRole('listbox').getByRole('option')
+  // The most recent first, by title and the day it was uploaded.
+  await expect(options.nth(1)).toHaveText(/^CECH \| parking\.radio \| 2026\.12\.10, jeu\.\s10\sdéc\.\s2026$/)
+  // A seeded set's, greyed out, with its name.
+  const taken = options.filter({ hasText: /^CHVCK / })
+  await expect(taken).toHaveAttribute('aria-disabled', 'true')
+  await expect(taken).toContainText(/Set de BRVCK, GUEST MIXES, \S+\.\s\d+\s\S+\s\d{4}$/)
+  // Searched by day.
+  await track.fill('7 déc')
+  await expect(options).toHaveText([/^ALEX MORIN /, /^SCHUMPF /, /^MAYB /])
+  await options.filter({ hasText: /^SCHUMPF / }).click()
+  await expect(page.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/schumpf' })).toBeVisible()
+  // A link to a seeded set's track, which the field says is that set's once it's left.
+  await track.fill('soundcloud.com/parkingdotradio/chvck')
+  await track.press('Tab')
+  await expect(page.getByText(/^Cette piste est celle d'un autre set \(Set de BRVCK, GUEST MIXES, /)).toBeVisible()
+  await track.press('Escape')
+  await expect(track).toHaveValue(/^SCHUMPF /)
+
+  // Its own links, the video's while the channel's videos can't be read, which the field says, and the track's pasted
+  // right before « enregistrer » is clicked, which picks it as the field is left.
+  await expect(page.getByText(/^Les vidéos n'ont pas pu être lues sur YouTube/)).toContainText('Collez le lien de la vidéo.')
+  await video.fill(`https://youtu.be/${youtubeVideo}`)
+  const link = `https://soundcloud.com/e2e/${unique}`
+  await track.fill(`${link}?si=e2e`)
+  await page.getByRole('button', { name: 'enregistrer' }).click()
+  const row = sets.getByRole('row').nth(1)
+  await expect(row.getByRole('link', { name: 'SoundCloud' })).toHaveAttribute('href', link)
+  await expect(row.getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', `https://www.youtube.com/watch?v=${youtubeVideo}`)
+
+  // Kept as they are, shown as their links.
+  await sets.getByRole('button', { name: /^modifier : / }).click()
+  await expect(track).toHaveValue(link)
+  await expect(video).toHaveValue(`https://www.youtube.com/watch?v=${youtubeVideo}`)
+  await page.getByRole('button', { name: 'annuler' }).click()
+
+  expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+  await deleteOwn(page, mine)
+})
+
 test("an artist's sets, and a collective's takeover, are added from the pages of the applications they come from", async ({ page, hasTouch }, testInfo) => {
   const { unique, day, otherDay } = own(testInfo)
   await logIn(page)
@@ -593,14 +655,14 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await newSet.getByRole('option', { name: mine.artist.name }).click()
   await newSet.getByLabel('DJ').check()
-  await newSet.getByLabel('YouTube').fill(`https://youtu.be/${youtubeVideo}`)
+  await newSet.getByRole('combobox', { name: 'YouTube' }).fill(`https://youtu.be/${youtubeVideo}`)
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(listed.getByRole('row')).toHaveCount(2)
   await page.getByRole('button', { name: 'ajouter un set' }).click()
   await expect(hours(newSet)).toHaveValue('1')
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await newSet.getByRole('option', { name: mine.artist.name }).click()
-  await newSet.getByLabel('YouTube').fill(youtubeVideo)
+  await newSet.getByRole('combobox', { name: 'YouTube' }).fill(`youtube.com/watch?v=${youtubeVideo}`)
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(listed.getByRole('row')).toHaveCount(3)
   // The first one moved after the second one with the keyboard, its handle keeping the focus, though the browser loses
@@ -659,10 +721,12 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await expect(hours(newSet)).toHaveValue('1')
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()
-  await page.getByLabel('YouTube').fill(youtubeVideo)
+  const video = page.getByRole('combobox', { name: 'YouTube' })
+  await video.fill(`https://youtu.be/${youtubeVideo}`)
   await page.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(page.getByRole('alert')).toContainText(`(Set de ${mine.artist.name})`)
-  await page.getByLabel('YouTube').fill('')
+  await video.click()
+  await page.getByRole('option', { name: 'Aucune vidéo YouTube' }).click()
   await page.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(sets.getByRole('row')).toHaveCount(3)
   await expect(durationOf(sets.getByRole('row').nth(2))).toHaveText('1 h')

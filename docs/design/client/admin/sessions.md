@@ -303,12 +303,12 @@ the applications, it waits for them (see [Forms](layout.md#forms)). From top to 
   lists are searched (see [Searching lists](layout.md#searching-lists)), and, when only digits are typed, by their
   number too, or part of it, exactly (e.g. "2026" finds the events of 2026, and those whose number has "2026" in it),
   since Parking Radio's numbers are close to each other. A link to an event's page on RA, as a session's `raEvent` takes
-  it (see [Links](../../server/sessions.md#links)), with or without its `https://`, finds that event, or nothing when it
-  isn't offered. "Aucun événement RA" is found by what it shows, and the session's own event, when it isn't among those
-  read (see below), by "Événement RA" and by its number, like the others. Once an event is picked, the form links to its
-  page on RA, showing its address. The session's own event, when it isn't among those read from RA, e.g. another
-  promoter's (see [Links](../../server/sessions.md#links)), is offered too, as "Événement RA n° 6683745", so that the
-  session keeps it unless another one is picked. The form doesn't wait for RA:
+  it (see [Links](../../server/sessions.md#links)), with or without its `https://`, finds that event, which leaving the
+  field with it picks, or nothing when it isn't offered. "Aucun événement RA" is found by what it shows, and the
+  session's own event, when it isn't among those read (see below), by "Événement RA" and by its number, like the others.
+  Once an event is picked, the form links to its page on RA, showing its address. The session's own event, when it isn't
+  among those read from RA, e.g. another promoter's (see [Links](../../server/sessions.md#links)), is offered too, as
+  "Événement RA n° 6683745", so that the session keeps it unless another one is picked. The form doesn't wait for RA:
   until the events are read, or when they can't be, only the session's own event and "Aucun événement RA" can be picked,
   and the form says when they couldn't be.
 
@@ -357,10 +357,29 @@ top to bottom, the form has:
   first genres, in the order of [a collective's genres](artistes.md#a-collectives-genres), up to 3, or none when they
   have none, replacing those the set had, even genres picked by hand. Genres that differ from the performers' (see
   [Sets](../../server/sessions.md#sets)) are picked once the performers are. Opening a set's form leaves them as they are.
-- "SoundCloud" and "YouTube": links to the set's track and video (see [Links](../../server/sessions.md#links)).
+- "SoundCloud" and "YouTube": the set's track and its video (see [Links](../../server/sessions.md#links) and below).
 - "Décalage de la vidéo": where the set's track starts in its video, in seconds, e.g. "4,5", or "-4,5" when the video
   starts after the track (see [Links](../../server/sessions.md#links)), with up to 3 decimals, after a comma or a
   point. Empty is 0, which has them in sync, and a new set's starts empty. A line under it says what it is.
+
+"SoundCloud" picks the set's track among Parking Radio's tracks (see
+[Parking Radio's tracks](../../server/radio.md#parking-radios-tracks)), and "YouTube" its video among the channel's
+videos (see [The channel's videos](../../server/video.md#the-channels-videos)), or takes its link, e.g. a private
+track's, another account's or an unlisted video's, or "Aucune piste SoundCloud" or "Aucune vidéo YouTube". Each field
+lists none first, then the set's own link and the one the field has, when they aren't among those read, each shown as
+its link, then those read, the most recent first. Each one read is shown by its title and the day it's dated by in
+Québec, e.g. "CECH | parking.radio | 2026.12.10, jeu. 10 déc. 2026", and searched by them, its day written out, as the
+lists are searched (see [Searching lists](layout.md#searching-lists)). One that's another set's is greyed out, marked
+with that set's name (see [Names](#names)), followed by "(annulé)" when that set is cancelled, and can't be picked,
+since a track or a video belongs to at most one set (see [Rules](../../server/sessions.md#rules)); the set's own is
+picked as it was. A link to a track on soundcloud.com, or to a video on YouTube, as a set takes them, with or without
+its `https://`, but not a video's id alone, finds the one it leads to among those read, or else is offered as itself,
+and is sent as the server reduces it. Leaving the field with a link to another set's says so, naming it, e.g. « Cette
+piste est celle d'un autre set (Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026). ». Once a track or a video is
+picked, the form links to it, showing its address. The fields don't wait for the lists: until they're read, or when they
+can't be, e.g. until the credentials they're read with are entered, only none, the set's own and links can be picked,
+and the field says when they couldn't be read. "YouTube" then says to paste the video's link, which the server doesn't
+check against YouTube, but "SoundCloud" doesn't: the server reads a set's new track from SoundCloud.
 
 When the artists can't be loaded, the form says so: the set's performers stay, but others can't be picked, and changing
 them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, its collective is
@@ -464,7 +483,8 @@ loaded, the page says so, and opens a new set's form, or "nouvelle session", as 
 
 The forms check sessions and sets as the server does, and say what's wrong as the admin forms do (see
 [Forms](layout.md#forms)), but leave the rules that involve other sessions or sets, e.g. sessions that overlap (see
-[Rules](../../server/sessions.md#rules)), to the server. When the server names what's in the way, the message names it
+[Rules](../../server/sessions.md#rules)), to the server, except that a set's track and video can't be another set's,
+which their lists say (see [A set's form](#a-sets-form)). When the server names what's in the way, the message names it
 (see [Names](#names)) and links to its session's page, unless that's the page it's on: a set of the session whose page
 this is is named as on its page, without a link, and the session itself isn't named. Changing a status, or whether the
 session is announced, shows these the same way.
@@ -498,6 +518,8 @@ its sets in the way is named without a link.
 - `GET /api/admin/applications`, in both forms, to pick the application they come from, each time the form opens, and
   on "nouvelle session", along with `GET /api/admin/artists`, to find the application of `?application`, and its
   artist.
+- `GET /api/admin/radio/soundcloud-tracks` and `GET /api/admin/video/youtube-videos`, in a set's form, to pick its track
+  and its video, each time the form opens.
 - `GET /api/admin/ra-events`, from the year 2000 on, to get every event (see
   [Time ranges](../../server/ra-events.md#time-ranges)), in the session form, to pick the event on RA, each time it
   opens, and on a session's page, to name its event on RA, while it has one.

@@ -17,17 +17,30 @@ function Strict({
   options = OPTIONS,
   initial = null,
   filter,
+  typedOption,
+  unpickedError = 'Pas choisi.',
   onUnpicked,
 }: {
   options?: ComboboxOption[]
   initial?: string | null
   filter?: ComboboxFilter
+  typedOption?: (typed: string) => ComboboxOption | null
+  unpickedError?: string | ((typed: string, unavailable: ComboboxOption | undefined) => string)
   onUnpicked?: (error: string | null) => void
 }) {
   const [selected, setSelected] = useState<string | null>(initial)
   return (
     <>
-      <Combobox id="strict" options={options} selected={selected} onSelect={setSelected} filter={filter} unpickedError="Pas choisi." onUnpicked={onUnpicked} />
+      <Combobox
+        id="strict"
+        options={options}
+        selected={selected}
+        onSelect={setSelected}
+        filter={filter}
+        typedOption={typedOption}
+        unpickedError={unpickedError}
+        onUnpicked={onUnpicked}
+      />
       <output>{selected}</output>
     </>
   )
@@ -221,6 +234,56 @@ describe('Combobox', () => {
     expect(active()).toBe('Ubel')
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(picked()).toBe('e')
+  })
+
+  it('finds only the option that what is typed stands for, if any, even one of its own, which leaving the field picks unless it is unavailable', () => {
+    // A link, e.g. "lien:c", stands for the option of its key, or for itself when there's none, which "lien:b" can't be.
+    const typedOption = (typed: string): ComboboxOption | null => {
+      const key = /^lien:(\w+)$/.exec(typed)?.[1]
+      if (!key) return null
+      const found = OPTIONS.find((option) => option.key === key)
+      return found ? { ...found, unavailable: key === 'b' } : { key, label: `Lien ${key}` }
+    }
+    // Naming the option that can't be picked, which what's typed stands for, or whose label it is.
+    const unpickedError = (_typed: string, unavailable: ComboboxOption | undefined) => (unavailable ? `${unavailable.label} est pris.` : 'Pas choisi.')
+    const onUnpicked = vi.fn()
+    render(<Strict typedOption={typedOption} unpickedError={unpickedError} onUnpicked={onUnpicked} />)
+    fireEvent.change(input(), { target: { value: 'lien:c' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Cyan'])
+    fireEvent.blur(input())
+    expect(picked()).toBe('c')
+    fireEvent.change(input(), { target: { value: 'lien:z' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Lien z'])
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(picked()).toBe('z')
+    // What's typed otherwise is searched as usual.
+    fireEvent.change(input(), { target: { value: 'au' } })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Aurore'])
+
+    // The error says what's typed stands for, once it's left, and changes with it.
+    fireEvent.change(input(), { target: { value: 'lien:b' } })
+    fireEvent.blur(input())
+    expect(picked()).toBe('z')
+    expect(onUnpicked).toHaveBeenLastCalledWith('Brise est pris.')
+    fireEvent.change(input(), { target: { value: 'zz' } })
+    fireEvent.blur(input())
+    expect(onUnpicked).toHaveBeenLastCalledWith('Pas choisi.')
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(onUnpicked).toHaveBeenLastCalledWith(null)
+
+    // Once it's said, the error follows what's typed, and goes as soon as leaving the field would pick an option, before
+    // it's left, so that what's under the field doesn't move as it's left, e.g. for a button.
+    fireEvent.change(input(), { target: { value: 'lien:b' } })
+    fireEvent.blur(input())
+    expect(onUnpicked).toHaveBeenLastCalledWith('Brise est pris.')
+    fireEvent.change(input(), { target: { value: 'lien:' } })
+    expect(onUnpicked).toHaveBeenLastCalledWith('Pas choisi.')
+    expect(input()).toBeInvalid()
+    fireEvent.change(input(), { target: { value: 'lien:d' } })
+    expect(onUnpicked).toHaveBeenLastCalledWith(null)
+    expect(input()).not.toBeInvalid()
+    fireEvent.blur(input())
+    expect(picked()).toBe('d')
   })
 
   describe('leaving it', () => {

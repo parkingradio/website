@@ -981,6 +981,14 @@ dl.admin-record {
   padding: 0;
 }
 
+/* A line of its own, even while it's empty (see `PickedLink`). */
+.admin-form .admin-picked-link {
+  min-height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .admin-form fieldset .admin-hint {
   margin: -0.25rem 0 0;
 }
@@ -1269,7 +1277,8 @@ dl.admin-record {
   min-width: 0;
 }
 
-.admin-form .set-performers .admin-set-application input {
+/* Over the combobox's own padding (see combobox.css), whichever stylesheet loads last. */
+.admin-form .set-performers .admin-set-application input[role='combobox'] {
   min-width: 0;
   width: 23ch;
   margin-block: -2px;
@@ -1297,7 +1306,7 @@ dl.admin-record {
 
 /* At least 16px on a touch screen, where iOS would otherwise zoom into the page when it gets focus. */
 @media (pointer: coarse) {
-  .admin-form .set-performers .admin-set-application input {
+  .admin-form .set-performers .admin-set-application input[role='combobox'] {
     font-size: 16px;
   }
 }

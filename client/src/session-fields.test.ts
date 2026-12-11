@@ -493,15 +493,11 @@ describe('checkSet', () => {
         performers: [],
         duration: { hours: '', minutes: '75' },
         otherPerformanceType: 'x'.repeat(61),
-        soundcloudTrack: 'https://on.soundcloud.com/AbCdE',
-        youtubeVideo: 'https://www.youtube.com/@parkingradio',
       }).errors,
     ).toEqual({
       performers: 'Choisissez au moins un artiste.',
       duration: 'La durée est invalide.',
       otherPerformanceType: 'La prestation « Autre » dépasse 60 caractères.',
-      soundcloudTrack: 'Le lien SoundCloud doit mener à la piste sur soundcloud.com, p. ex. « https://soundcloud.com/parkingdotradio/3tons ».',
-      youtubeVideo: 'Le lien YouTube est invalide : collez le lien de la vidéo, ou son identifiant.',
     })
   })
 })

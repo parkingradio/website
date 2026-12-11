@@ -128,6 +128,8 @@ export function ListedSets({
           title={open.index === null ? 'Nouveau set' : setTitle(sets[open.index])}
           initial={open.index === null ? newSetFormValues({ durationMinutes, sets }) : setFormValues(shownSet(sets[open.index]))}
           takeover={takeover && { kind: 'loaded', value: takeover }}
+          setId={null}
+          sessionId={null}
           submitLabel={open.index === null ? 'ajouter le set' : 'enregistrer'}
           onCancel={() => onOpen(null)}
           onSubmit={async (fields, form) => {
