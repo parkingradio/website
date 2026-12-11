@@ -49,8 +49,8 @@ moving along the radio's rotation, is done once.
   endpoints of sessions and sets have what's in the way (see [Rules](sessions.md#rules)). An unexpected failure, e.g.
   the database's, gets a 500, unless the endpoint says otherwise. Either way, its message only says that something went
   wrong: what went wrong is logged, but without the personal data it could include, e.g. the values of a failed
-  database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config` and
-  `GET /api/ra-events`. Unknown paths under `/api` get a 404 error, whatever the request's body.
+  database query. Successful responses in JSON have `ok` set to `true`, except for those of `GET /api/config`. Unknown
+  paths under `/api` get a 404 error, whatever the request's body.
   What apps call for OAuth and MCP has its own errors (see below).
 - **OAuth and MCP.** What apps call follows its standards rather than the conventions above: the endpoints that get and
   revoke tokens take forms (`application/x-www-form-urlencoded`), and they and the metadata documents under
@@ -286,7 +286,7 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/ra-publication`](ra-publication.md#get-apira-publication) | token | The event that the bookmarklet creates on Resident Advisor for a token's session |
 | [`GET /api/ra-publication/flyer`](ra-publication.md#get-apira-publicationflyer) | token | The flyer of a token's session, as the bookmarklet uploads it to Resident Advisor |
 | [`PUT /api/ra-publication/ra-event`](ra-publication.md#put-apira-publicationra-event) | token | Setting a token's session's event on Resident Advisor, once the bookmarklet created it, only while it has none |
-| [`GET /api/ra-events`](ra-events.md#get-apira-events) | public | Parking Radio's events, from Resident Advisor: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
+| [`GET /api/admin/ra-events`](ra-events.md#get-apiadminra-events) | team | Parking Radio's events, from Resident Advisor: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | admin | The Discord bot the server reaches the chat through, and its channel |
 | [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | admin | Entering the bot's token and the channel, once they pass the check with Discord |
 | [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | admin | Whether a bot's token and a channel pass the check with Discord, without saving them |

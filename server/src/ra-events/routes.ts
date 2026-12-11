@@ -22,7 +22,6 @@ const CACHE_TTL_MS = 2 * 60 * 1000
 const RA_QUERY = `
   query ($id: ID!, $upcomingLimit: Int, $pastLimit: Int) {
     promoter(id: $id) {
-      contentUrl
       upcoming: events(type: LATEST, limit: $upcomingLimit) { ...event }
       past: events(type: PREVIOUS, limit: $pastLimit) { ...event }
     }
@@ -33,7 +32,7 @@ const RA_QUERY = `
     startTime
     endTime
     contentUrl
-    venue { name area { name ianaTimeZone } }
+    venue { area { ianaTimeZone } }
     lineup
     artists { name }
     images { filename type }
@@ -49,8 +48,6 @@ const RaEvent = z
     title: z.string(),
     start: Timestamp,
     end: Timestamp.nullable(),
-    venue: z.string().nullable(),
-    city: z.string().nullable(),
     lineup: z.array(z.string()),
     url: z.string(),
     flyer: z.string().nullable(),
@@ -60,7 +57,7 @@ type RaEvent = z.infer<typeof RaEvent>
 
 const RaEvents = z
   .object({
-    promoterUrl: z.string(),
+    ok: z.literal(true),
     upcoming: z.array(RaEvent).meta({ description: 'The soonest first' }),
     past: z.array(RaEvent).meta({ description: `The most recent first: without \`from\` and \`to\`, only the ${RECENT_PAST_EVENTS} most recent` }),
   })
@@ -89,9 +86,8 @@ const RaGraphqlEvent = z.object({
   endTime: raLocalTime.nullish(),
   // Checked to be a path, so that the URLs built from it always point at RA.
   contentUrl: z.string().startsWith('/'),
-  venue: z
-    .object({ name: z.string(), area: z.object({ name: z.string(), ianaTimeZone: z.string().nullish() }).nullish() })
-    .nullish(),
+  // Only for its time zone, which RA's local times are read in.
+  venue: z.object({ area: z.object({ ianaTimeZone: z.string().nullish() }).nullish() }).nullish(),
   // The event page's free-text "Line-up" section: one act per line, with tagged RA artists wrapped in
   // <artist id="…">Name</artist>.
   lineup: z.string().nullish(),
@@ -103,7 +99,6 @@ type RaGraphqlEvent = z.infer<typeof RaGraphqlEvent>
 const RaResponse = z.object({
   data: z.object({
     promoter: z.object({
-      contentUrl: z.string().startsWith('/'),
       upcoming: z.array(RaGraphqlEvent),
       past: z.array(RaGraphqlEvent),
     }),
@@ -141,7 +136,7 @@ async function fetchFromRa(): Promise<RaEvents> {
   const upcoming = promoter.upcoming.map(toRaEvent)
   const upcomingIds = new Set(upcoming.map((event) => event.id))
   return {
-    promoterUrl: RA_ORIGIN + promoter.contentUrl,
+    ok: true,
     upcoming: byStart(upcoming, 1),
     // Should RA's lists change while it answers, an event isn't both upcoming and past.
     past: byStart(promoter.past.map(toRaEvent).filter((event) => !upcomingIds.has(event.id)), -1),
@@ -162,8 +157,6 @@ function toRaEvent(event: RaGraphqlEvent): RaEvent {
     title: event.title,
     start: instant(event.startTime),
     end: event.endTime ? instant(event.endTime) : null,
-    venue: event.venue?.name ?? null,
-    city: event.venue?.area?.name ?? null,
     lineup: parseLineup(event),
     url: RA_ORIGIN + event.contentUrl,
     flyer: event.images.find((image) => image.type === 'FLYERFRONT')?.filename ?? null,
@@ -203,9 +196,9 @@ export async function raEventsRoutes(app: FastifyInstance, { events: fetchEvents
   app.setSchemaErrorFormatter(firstIssue)
 
   api.get(
-    '/api/ra-events',
+    '/api/admin/ra-events',
     {
-      config: { tool: { title: 'Voir les événements RA' } },
+      config: { access: 'team', tool: { title: 'Voir les événements RA' } },
       schema: {
         operationId: 'list_ra_events',
         summary: `Parking Radio's events on Resident Advisor, upcoming and past: every upcoming one and the ${RECENT_PAST_EVENTS} most recent past ones, or every one that starts in a time range when one is given`,

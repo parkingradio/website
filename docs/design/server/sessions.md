@@ -406,7 +406,7 @@ Requests send each of these as a string, or null, or a blank string, when there'
 `https://` ones, with or without `www.` or `m.`, and a trailing `/` and parameters, e.g. `?si=...`, are allowed:
 
 - A session's `raEvent`: the event's id on RA, which is only digits, up to 20, as
-  [`GET /api/ra-events`](ra-events.md#get-apira-events) gives it, e.g. `"6683745"`, or a link to its page,
+  [`GET /api/admin/ra-events`](ra-events.md#get-apiadminra-events) gives it, e.g. `"6683745"`, or a link to its page,
   `https://ra.co/events/<id>`, or the same on a subdomain of `ra.co`, e.g. `https://fr.ra.co/events/<id>`. It isn't
   checked against RA, so any event can be given, e.g. another promoter's. Several sessions can have the same one.
 - A set's `soundcloudTrack`: a link to the track on soundcloud.com, e.g.

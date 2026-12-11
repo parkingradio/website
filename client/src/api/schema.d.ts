@@ -659,7 +659,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/ra-events": {
+    "/api/admin/ra-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -4637,14 +4637,13 @@ export interface components {
             /** Format: date-time */
             start: string;
             end: string | null;
-            venue: string | null;
-            city: string | null;
             lineup: string[];
             url: string;
             flyer: string | null;
         };
         RaEvents: {
-            promoterUrl: string;
+            /** @constant */
+            ok: true;
             /** @description The soonest first */
             upcoming: components["schemas"]["RaEvent"][];
             /** @description The most recent first: without `from` and `to`, only the 20 most recent */
@@ -5046,6 +5045,15 @@ export interface operations {
             };
             /** @description Default Response */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
