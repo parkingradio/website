@@ -26,7 +26,7 @@ request --header "Cookie: ${cookie}" --form-string "collective={\"name\":\"Les M
 expect_status 200
 marees="$(first_id)"
 request --header "Cookie: ${cookie}" --form "flyer=@${FILES}/flyer.jpg" --form-string \
-    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":\"eVeNtSvId01\",\"application\":null}]}" \
+    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":\"eVeNtSvId01\",\"applications\":[]}]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"

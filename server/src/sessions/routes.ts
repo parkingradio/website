@@ -30,7 +30,7 @@ import {
 import type { SessionFields } from './fields.js'
 import { raEventUrl, setCover, youtubeVideoUrl } from './links.js'
 import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
-import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredSession, StoredSet } from './store.js'
+import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredApplicationLink, StoredSession, StoredSet } from './store.js'
 
 // The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
 // (see docs/design/server/sessions.md).
@@ -38,10 +38,14 @@ import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusC
 // A link of a session or a set, as the endpoints return it.
 const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
 
-// The application a session or a set comes from, as the endpoints return it.
+// The application a session comes from, as the endpoints return it, and one a set comes from, with its artist.
 const ApplicationLink = z
   .object({ id: z.string(), receivedAt: Timestamp })
   .meta({ id: 'ApplicationLink', description: 'The application it comes from, and when it was received' })
+const SetApplicationLink = ApplicationLink.extend({ artistId: z.string().meta({ description: 'Its artist, one of the performers' }) }).meta({
+  id: 'SetApplicationLink',
+  description: 'An application the set comes from, when it was received, and its artist',
+})
 
 // Who added a session or a set, and when, who last changed it, and its status, as the endpoints return them.
 const Tracked = {
@@ -69,7 +73,9 @@ export const SetBody = z
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync" }),
     cover: z.string().nullable().meta({ description: "Its cover's URL, its video's thumbnail on YouTube, or null when it has none" }),
-    application: ApplicationLink.nullable(),
+    applications: z
+      .array(SetApplicationLink)
+      .meta({ description: 'The applications it comes from, at most one per performer, in the order of their artists among the performers' }),
     ...Tracked,
   })
   .meta({ id: 'Set' })
@@ -202,8 +208,8 @@ export function soundcloudTrackLink(row: Pick<StoredSet, 'soundcloudTrackId' | '
   return row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: row.soundcloudTrackUrl! }
 }
 
-function applicationLink(row: StoredSession | StoredSet): z.infer<typeof ApplicationLink> | null {
-  return row.application && { id: row.application.id, receivedAt: row.application.receivedAt.toISOString() }
+function applicationLink(application: StoredApplicationLink): z.infer<typeof ApplicationLink> {
+  return { id: application.id, receivedAt: application.receivedAt.toISOString() }
 }
 
 // The fields are listed one by one, so that a column added to a table doesn't end up in the API unless it's added here.
@@ -232,7 +238,7 @@ function setBody(row: StoredSet): SetBody {
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     cover: setCover(row.youtubeVideoId),
-    application: applicationLink(row),
+    applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     ...tracked(row),
   }
 }
@@ -245,7 +251,7 @@ export function sessionBody(row: StoredSession): SessionBody {
     durationMinutes: row.durationMinutes,
     type: row.type,
     takeover: row.takeover,
-    application: applicationLink(row),
+    application: row.application && applicationLink(row.application),
     name: row.name,
     title: sessionTitle(row),
     raEvent: link(row.raEventId, raEventUrl),
@@ -306,8 +312,9 @@ export function linksByApplication(sessions: StoredSession[]): Map<string, Appli
     }
     const ofSession = { id: session.id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null }
     for (const set of session.sets) {
-      if (!set.application) continue
-      of(set.application.id).sets.push({ id: set.id, durationMinutes: set.durationMinutes, status: set.status, session: ofSession })
+      for (const application of set.applications) {
+        of(application.id).sets.push({ id: set.id, durationMinutes: set.durationMinutes, status: set.status, session: ofSession })
+      }
     }
   }
   return links
@@ -398,8 +405,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   async function setChanges(fields: SetFields, before: null): Promise<SetChanges | Failure>
   async function setChanges(fields: Partial<SetFields>, before: SetRow): Promise<Partial<SetChanges> | Failure>
   async function setChanges(fields: Partial<SetFields>, before: SetRow | null): Promise<Partial<SetChanges> | Failure> {
-    const { soundcloudTrack, youtubeVideo, application, ...rest } = fields
-    const changes = { ...rest, youtubeVideoId: youtubeVideo, applicationId: application }
+    const { soundcloudTrack, youtubeVideo, applications, ...rest } = fields
+    const changes = { ...rest, youtubeVideoId: youtubeVideo, applicationIds: applications }
     if (soundcloudTrack === undefined) return changes
     const track = soundcloudTrack === null ? null : await trackId(soundcloudTrack, before)
     if (typeof track === 'object' && track !== null) return track

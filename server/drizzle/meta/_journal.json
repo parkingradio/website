@@ -260,6 +260,13 @@
       "when": 1796843353932,
       "tag": "0036_retire_evenements_publics",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796966973052,
+      "tag": "0037_set_applications",
+      "breakpoints": true
     }
   ]
 }

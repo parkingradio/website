@@ -56,7 +56,7 @@ async function createSession(fields: object): Promise<string> {
 
 // Adds a set to the session, and returns its id.
 async function createSet(sessionId: string, fields: object): Promise<string> {
-  const set = { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null, ...fields }
+  const set = { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [], ...fields }
   const response = await request('POST', `/api/admin/sessions/${sessionId}/sets`, set)
   expect(response.statusCode).toBe(200)
   return response.json().session.sets.at(-1).id

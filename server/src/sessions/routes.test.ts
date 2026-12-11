@@ -30,13 +30,20 @@ function find(kind: 'artist' | 'collective', id: string) {
 const takeover = (takeoverId: string | null) => ({ takeover: takeoverId === null ? null : find('collective', takeoverId) })
 const performers = (sent: { id: string }[]) => ({ performers: sent.map(({ id }) => find('artist', id)) })
 
-// The application a session or a set comes from, as the database would find it: every id that starts with "application"
-// is one, received at RECEIVED_AT.
+// The application a session comes from, or those a set comes from, as the database would find them: every id that starts
+// with "application" is one, received at RECEIVED_AT, and those of a set are its first performer's.
 const RECEIVED_AT = new Date('2026-10-01T16:00:00Z')
+function found(applicationId: string) {
+  if (!applicationId.startsWith('application')) throw new NoSuchReference('No such application')
+  return { id: applicationId, receivedAt: RECEIVED_AT }
+}
 function application(applicationId: string | null | undefined) {
   if (applicationId === undefined) return {}
-  if (applicationId !== null && !applicationId.startsWith('application')) throw new NoSuchReference('No such application')
-  return { application: applicationId === null ? null : { id: applicationId, receivedAt: RECEIVED_AT } }
+  return { application: applicationId === null ? null : found(applicationId) }
+}
+function setApplications(applicationIds: string[] | undefined, artistId = 'artist-1') {
+  if (applicationIds === undefined) return {}
+  return { applications: applicationIds.map((id) => ({ ...found(id), artistId })) }
 }
 
 // The assignees of a session, as the database would find them: every id that starts with "admin" is a team member's, who
@@ -74,7 +81,7 @@ const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdat
 const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
-function newSet(sessionId: string, { performers: sent, ...set }: NewSet, position: number): StoredSet {
+function newSet(sessionId: string, { performers: sent, applicationIds, ...set }: NewSet, position: number): StoredSet {
   return {
     id: `set-${++nextId}`,
     createdAt: CREATED_AT,
@@ -85,8 +92,8 @@ function newSet(sessionId: string, { performers: sent, ...set }: NewSet, positio
     sessionId,
     position,
     ...performers(sent),
-    application: null,
-    ...application(set.applicationId),
+    applications: [],
+    ...setApplications(applicationIds),
   }
 }
 
@@ -147,8 +154,8 @@ const store: SessionsStore = {
     session.sets.push(newSet(sessionId, set, session.sets.length))
     return session
   }),
-  updateSet: vi.fn<SessionsStore['updateSet']>(async (id, { performers: sent, ...changes }) =>
-    changeSet(id, { ...changes, ...(sent && performers(sent)), ...application(changes.applicationId) }),
+  updateSet: vi.fn<SessionsStore['updateSet']>(async (id, { performers: sent, applicationIds, ...changes }) =>
+    changeSet(id, { ...changes, ...(sent && performers(sent)), ...setApplications(applicationIds) }),
   ),
   setSetStatus: vi.fn<SessionsStore['setSetStatus']>(async (id, change) => changeSet(id, change)),
   moveSet: vi.fn<SessionsStore['moveSet']>(async (id, position) => {
@@ -216,7 +223,7 @@ function set(changes: object = {}) {
     genres: ['ambient'],
     soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons?si=abc',
     youtubeVideo: 'https://www.youtube.com/live/dQw4w9WgXcQ',
-    application: null,
+    applications: [],
     ...changes,
   }
 }
@@ -636,40 +643,48 @@ describe('sessions routes', () => {
   })
 
   describe('applications', () => {
-    it('saves the application a session or a set comes from, and returns it with when it was received', async () => {
+    it('saves the application a session comes from, and those a set comes from, and returns them with when they were received', async () => {
       const app = await buildApp()
       const added = await createSession(app, { application: ' Application-1 ' })
       expect(added.json().session.application).toEqual({ id: 'application-1', receivedAt: '2026-10-01T12:00:00-04:00' })
       expect(store.create).toHaveBeenLastCalledWith(expect.objectContaining({ applicationId: 'application-1' }), [])
-      const set = await addSet(app, 'session-1', { application: 'application-2' })
-      expect(set.json().session.sets[0].application).toEqual({ id: 'application-2', receivedAt: '2026-10-01T12:00:00-04:00' })
-      expect(store.addSet).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: 'application-2' }), null)
+      // An id that's there more than once, whatever its case, counts once.
+      const set = await addSet(app, 'session-1', { applications: ['Application-2', 'application-2', 'application-3'] })
+      expect(set.json().session.sets[0].applications).toEqual([
+        { id: 'application-2', receivedAt: '2026-10-01T12:00:00-04:00', artistId: 'artist-1' },
+        { id: 'application-3', receivedAt: '2026-10-01T12:00:00-04:00', artistId: 'artist-1' },
+      ])
+      expect(store.addSet).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationIds: ['application-2', 'application-3'] }), null)
     })
 
-    it('takes it from a session or a set with null, or a blank string, and leaves it as it is when a change does not send it', async () => {
+    it('takes them from a session with null, or a blank string, or from a set with an empty list, and leaves them as they are when a change does not send them', async () => {
       const app = await buildApp()
       await createSession(app, { application: 'application-1' })
-      await addSet(app, 'session-1', { application: 'application-2' })
+      await addSet(app, 'session-1', { applications: ['application-2'] })
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { name: '' })).json().session.application).toMatchObject({ id: 'application-1' })
-      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { genres: [] })).json().session.sets[0].application).toMatchObject({ id: 'application-2' })
+      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { genres: [] })).json().session.sets[0].applications).toMatchObject([{ id: 'application-2' }])
+      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.not.objectContaining({ applicationIds: expect.anything() }), null)
       expect((await send(app, 'PATCH', '/api/admin/sessions/session-1', { application: ' ' })).json().session.application).toBeNull()
       expect(store.update).toHaveBeenLastCalledWith('session-1', expect.objectContaining({ applicationId: null }), null)
-      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { application: null })).json().session.sets[0].application).toBeNull()
-      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.objectContaining({ applicationId: null }), null)
+      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { applications: [] })).json().session.sets[0].applications).toEqual([])
+      expect(store.updateSet).toHaveBeenLastCalledWith('set-2', expect.objectContaining({ applicationIds: [] }), null)
     })
 
-    it('needs it, or null, to add a session or a set, and refuses anything else in a change', async () => {
+    it("needs a session's, or null, and a set's, as a list, to add them, and refuses anything else in a change", async () => {
       const app = await buildApp()
       await sessionWithSet(app)
-      const error = { ok: false, error: "The application must be an application's id, or null" }
-      const withoutApplication = { ...session(), application: undefined }
-      const setWithoutApplication = { ...set(), application: undefined }
-      for (const response of [
-        await sendSession(app, withoutApplication),
-        await send(app, 'PATCH', '/api/admin/sessions/session-1', { application: 42 }),
-        await send(app, 'POST', '/api/admin/sessions/session-1/sets', setWithoutApplication),
-        await send(app, 'PATCH', '/api/admin/sets/set-2', { application: 42 }),
-      ]) {
+      const sessionError = { ok: false, error: "The application must be an application's id, or null" }
+      const setError = { ok: false, error: "The applications must be a list of applications' ids" }
+      for (const [response, error] of [
+        [await sendSession(app, { ...session(), application: undefined }), sessionError],
+        [await send(app, 'PATCH', '/api/admin/sessions/session-1', { application: 42 }), sessionError],
+        [await send(app, 'POST', '/api/admin/sessions/session-1/sets', { ...set(), applications: undefined }), setError],
+        [await send(app, 'POST', '/api/admin/sessions/session-1/sets', { ...set(), applications: null }), setError],
+        [await send(app, 'PATCH', '/api/admin/sets/set-2', { applications: 'application-1' }), setError],
+        [await send(app, 'PATCH', '/api/admin/sets/set-2', { applications: [42] }), setError],
+        // A set has applications, not an application.
+        [await send(app, 'PATCH', '/api/admin/sets/set-2', { application: 'application-1' }), { ok: false, error: 'Unknown field: `application`' }],
+      ] as const) {
         expect(response.statusCode).toBe(400)
         expect(response.json()).toEqual(error)
       }
@@ -683,7 +698,7 @@ describe('sessions routes', () => {
       await sessionWithSet(app)
       for (const [response, error] of [
         [await createSession(app, { application: 'nothing' }), 'No such application'],
-        [await addSet(app, 'session-1', { application: 'nothing' }), 'No such application'],
+        [await addSet(app, 'session-1', { applications: ['application-1', 'nothing'] }), 'No such application'],
       ] as const) {
         expect(response.statusCode).toBe(400)
         expect(response.json()).toEqual({ ok: false, error })
@@ -693,12 +708,14 @@ describe('sessions routes', () => {
       const session = await send(app, 'PATCH', '/api/admin/sessions/session-1', { application: 'application-1' })
       expect(session.statusCode).toBe(400)
       expect(session.json()).toEqual({ ok: false, error: sessionsApplication })
-      vi.mocked(store.updateSet).mockRejectedValueOnce(new BrokenFields("A set's application is one of its performers'"))
-      const set = await send(app, 'PATCH', '/api/admin/sets/set-2', { performers: [{ id: 'artist-3' }] })
-      expect(set.statusCode).toBe(400)
-      expect(set.json()).toEqual({ ok: false, error: "A set's application is one of its performers'" })
+      for (const error of ["Each of a set's applications is one of its performers'", 'A set has at most one application per performer']) {
+        vi.mocked(store.updateSet).mockRejectedValueOnce(new BrokenFields(error))
+        const set = await send(app, 'PATCH', '/api/admin/sets/set-2', { performers: [{ id: 'artist-3' }] })
+        expect(set.statusCode).toBe(400)
+        expect(set.json()).toEqual({ ok: false, error })
+      }
       expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({ application: null, updatedBy: null, sets: [{ application: null, updatedBy: null }] })
+      expect(rows[0]).toMatchObject({ application: null, updatedBy: null, sets: [{ applications: [], updatedBy: null }] })
     })
   })
 
@@ -1498,7 +1515,7 @@ describe('sessions routes', () => {
           // Left out, in sync with its track.
           youtubeVideoOffsetMs: 0,
           cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
-          application: null,
+          applications: [],
           createdAt: '2026-11-01T07:00:00-05:00',
           createdBy: 'admin@example.com',
           updatedBy: null,
@@ -1716,10 +1733,10 @@ describe('sessions routes', () => {
       for (const [changes, error] of invalid) {
         expect((await send(app, 'PATCH', '/api/admin/sets/set-2', changes)).json(), JSON.stringify(changes)).toEqual({ ok: false, error })
       }
-      vi.mocked(store.updateSet).mockRejectedValueOnce(new BrokenFields("A set's application is one of its performers'"))
+      vi.mocked(store.updateSet).mockRejectedValueOnce(new BrokenFields("Each of a set's applications is one of its performers'"))
       expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { performers: [{ id: 'artist-3' }] })).json()).toEqual({
         ok: false,
-        error: "A set's application is one of its performers'",
+        error: "Each of a set's applications is one of its performers'",
       })
       vi.mocked(store.updateSet).mockRejectedValueOnce(new Conflict("This YouTube video is another set's", rows[0], rows[0].sets[0]))
       const conflict = await send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideo: 'dQw4w9WgXcQ' })

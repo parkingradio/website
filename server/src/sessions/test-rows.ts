@@ -53,12 +53,11 @@ export const storedSet = (names: string[], status: StoredSet['status'] = 'planne
   soundcloudTrackUrl: null,
   youtubeVideoId: null,
   youtubeVideoOffsetMs: 0,
-  applicationId: null,
   updatedBy: null,
   updatedAt: null,
   status,
   statusUpdatedBy: null,
   statusUpdatedAt: null,
   performers: names.map((name) => ({ id: `artist-${name}`, name })),
-  application: null,
+  applications: [],
 })

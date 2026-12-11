@@ -75,6 +75,7 @@ export const SEED_ARTISTS: SeedArtist[] = [
     photo: '#e4572e',
     applications: [
       application([45, 52], 'new', { timeSlots: [EVENING], receivedDaysAgo: 2 }),
+      application([30], 'accepted', { timeSlots: [EVENING], receivedDaysAgo: 30 }),
       application([-30], 'accepted', { timeSlots: [EVENING], receivedDaysAgo: 120 }),
     ],
   },
@@ -89,7 +90,10 @@ export const SEED_ARTISTS: SeedArtist[] = [
       email: 'clement.brule@example.com',
       phone: '+33 6 12 34 56 78',
     },
-    applications: [application([70], 'new', { performanceTypes: ['dj', 'vinyl'], receivedDaysAgo: 5 })],
+    applications: [
+      application([70], 'new', { performanceTypes: ['dj', 'vinyl'], receivedDaysAgo: 5 }),
+      application([30, 37], 'accepted', { receivedDaysAgo: 25 }),
+    ],
   },
   {
     profile: {
@@ -654,9 +658,9 @@ export type SeedSet = Pick<SetFields, 'durationMinutes'> &
     soundcloudTrack?: string
     // Whether it's in the radio's rotation of sets, in the order the sets come in here.
     rotation?: boolean
-    // The application the set comes from, one of its performers', by its days (see `SeedApplication`), which tell it from
-    // their other applications.
-    application?: number[]
+    // The applications the set comes from, each one of its performers', at most one per performer, each by its days
+    // (see `SeedApplication`), which tell it from their other applications.
+    applications?: number[][]
     status: Status
   }
 
@@ -742,7 +746,7 @@ export const SEED_SESSIONS: SeedSession[] = [
         // Private, so its link never reaches the public.
         soundcloudTrack: 'https://soundcloud.com/parkingdotradio/onde-commune-clementine-brulee/s-StandIn42',
         rotation: true,
-        application: [-30],
+        applications: [[-30]],
         status: 'done',
       },
       // One that can be added to the rotation, but isn't in it.
@@ -847,8 +851,9 @@ export const SEED_SESSIONS: SeedSession[] = [
     status: 'done',
     sets: [{ performers: ['Grillage', 'Pied-de-Biche'], durationMinutes: 120, performanceTypes: ['dj'], status: 'done' }],
   },
-  // An evening of guest mixes, which two sets fill, then a cancelled set they replaced, moved after them, whose duration
-  // was removed, so that it doesn't count.
+  // An evening of guest mixes, which two sets fill, the first a back-to-back of two artists who applied separately,
+  // which comes from both their applications, then a cancelled set they replaced, moved after them, whose duration was
+  // removed, so that it doesn't count.
   {
     type: 'guest-mixes',
     when: { day: 30, start: '21:00' },
@@ -856,9 +861,15 @@ export const SEED_SESSIONS: SeedSession[] = [
     durationMinutes: 150,
     status: 'planned',
     sets: [
-      { performers: ['clementine@example.com', 'clement.brule@example.com'], durationMinutes: 90, performanceTypes: ['dj'], status: 'planned' },
+      {
+        performers: ['clementine@example.com', 'clement.brule@example.com'],
+        durationMinutes: 90,
+        performanceTypes: ['dj'],
+        applications: [[30], [30, 37]],
+        status: 'planned',
+      },
       { performers: ['kwame@example.com'], durationMinutes: 60, performanceTypes: ['dj'], genres: ['deep-house'], status: 'planned' },
-      { performers: ['Marée Basse'], durationMinutes: null, performanceTypes: ['live-performance'], application: [30, 60], status: 'cancelled' },
+      { performers: ['Marée Basse'], durationMinutes: null, performanceTypes: ['live-performance'], applications: [[30, 60]], status: 'cancelled' },
     ],
   },
   // A takeover put together before its date is known, whose last set's duration isn't known either, which comes from its
@@ -887,7 +898,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     durationMinutes: 120,
     status: 'planned',
     sets: [
-      { performers: ['boreale@example.com'], durationMinutes: 60, performanceTypes: ['vinyl'], application: [60, 61, 62, 67, 68, 69], status: 'planned' },
+      { performers: ['boreale@example.com'], durationMinutes: 60, performanceTypes: ['vinyl'], applications: [[60, 61, 62, 67, 68, 69]], status: 'planned' },
       { performers: ['Ondine'], durationMinutes: 45, performanceTypes: ['live-performance'], status: 'planned' },
       { performers: ['Jah Pierre'], durationMinutes: 30, status: 'planned' },
     ],
@@ -904,7 +915,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     status: 'cancelled',
     sets: [
       { performers: ['Sable Mouvant'], durationMinutes: 60, status: 'planned' },
-      { performers: ['Marée Basse'], durationMinutes: 60, application: [30, 60], status: 'planned' },
+      { performers: ['Marée Basse'], durationMinutes: 60, applications: [[30, 60]], status: 'planned' },
     ],
   },
   // A marathon, which one session is, coming up, over three days: from 18:00 to 1:00 two days later, 31 hours, unless the

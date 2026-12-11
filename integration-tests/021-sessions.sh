@@ -72,10 +72,10 @@ collective_json() {
     printf '{"name":"%s","members":[{"id":"%s"}],"email":"ondes@sessions.test"}' "$1" "$ana"
 }
 
-# set_json <performers JSON> <duration> [<more JSON fields>] -- a set, as JSON, without links or an application unless
+# set_json <performers JSON> <duration> [<more JSON fields>] -- a set, as JSON, without links or applications unless
 # they're given.
 set_json() {
-    printf '{"performers":%s,"durationMinutes":%s,"performanceTypes":["dj"],"otherPerformanceType":"","genres":[],"soundcloudTrack":null,"youtubeVideo":null,"application":null%s}' \
+    printf '{"performers":%s,"durationMinutes":%s,"performanceTypes":["dj"],"otherPerformanceType":"","genres":[],"soundcloudTrack":null,"youtubeVideo":null,"applications":[]%s}' \
         "$1" "$2" "${3:+,$3}"
 }
 
@@ -907,9 +907,10 @@ expect_body_contains '"error":"No such artist"'
 json GET "${SESSIONS}/${next}"
 expect_body_contains "{\"id\":\"${later}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"}]"
 
-echo "  a set can come from one of its performers' applications, and a takeover from its collective's, which list them"
+echo "  a set can come from its performers' applications, one each, and a takeover from its collective's, which list them"
 readonly APPLICATIONS="${BASE_URL}/api/admin/applications"
-readonly SETS_APPLICATION="A set's application is one of its performers'"
+readonly SETS_APPLICATION="Each of a set's applications is one of its performers'"
+readonly ONE_PER_PERFORMER='A set has at most one application per performer'
 readonly SESSIONS_APPLICATION="A session's application is that of the collective whose takeover it is"
 # application_for <"artistId" or "collectiveId"> <id> -- add an application for that artist or collective, and print its id.
 application_for() {
@@ -930,10 +931,12 @@ session_form POST "$SESSIONS" "$(session_json '"2027-04-01T16:00-04:00"' 120 "\"
 expect_status 200
 applied="$(first_id)"
 expect_body_contains "\"application\":{\"id\":\"${collectives_application}\",\"receivedAt\":\""
-json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$brume" "$candidate")" 60 "\"application\":\"${artists_application}\"")"
+json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$brume" "$candidate")" 60 "\"applications\":[\"${artists_application}\"]")"
 expect_status 200
+expect_body_contains "\"applications\":[{\"id\":\"${artists_application}\",\"receivedAt\":\""
+expect_body_contains "\"artistId\":\"${candidate}\"}],\"createdAt\""
 applied_set="$(last_set)"
-json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$candidate")" 60 "\"application\":\"${artists_application}\"")"
+json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$candidate")" 60 "\"applications\":[\"${artists_application}\"]")"
 expect_status 200
 rebooked="$(last_set)"
 json GET "${APPLICATIONS}/${artists_application}"
@@ -943,14 +946,19 @@ json GET "${APPLICATIONS}/${collectives_application}"
 expect_body_contains "\"sets\":[],\"sessions\":[{\"id\":\"${applied}\",\"title\":\"CANDIDATS TAKEOVER\",\"start\":\"2027-04-01T16:00:00-04:00\",\"end\":\"2027-04-01T18:00:00-04:00\",\"durationMinutes\":120,\"status\":\"planned\"}]"
 
 echo "  a change that would break those rules fails, and leaves the set or the session as it was"
-for change in "{\"application\":\"${collectives_application}\"}" "{\"application\":\"${rivals_application}\"}" "{\"performers\":[{\"id\":\"${rival}\"}]}"; do
+# Taking a performer out keeps their application, which the request has to take out too.
+for change in "{\"applications\":[\"${collectives_application}\"]}" "{\"applications\":[\"${rivals_application}\"]}" "{\"performers\":[{\"id\":\"${rival}\"}]}"; do
     json PATCH "${SETS}/${applied_set}" "$change"
     expect_status 400
     expect_body_contains "\"error\":\"${SETS_APPLICATION}\""
 done
-json PATCH "${SETS}/${applied_set}" "{\"application\":\"${NOBODY}\"}"
+json PATCH "${SETS}/${applied_set}" "{\"applications\":[\"${artists_application}\",\"${NOBODY}\"]}"
 expect_status 400
 expect_body_contains '"error":"No such application"'
+another_application="$(application_for artistId "$candidate")"
+json PATCH "${SETS}/${applied_set}" "{\"applications\":[\"${artists_application}\",\"${another_application}\"]}"
+expect_status 400
+expect_body_contains "\"error\":\"${ONE_PER_PERFORMER}\""
 json PATCH "${SESSIONS}/${applied}" "{\"application\":\"${artists_application}\"}"
 expect_status 400
 expect_body_contains "\"error\":\"${SESSIONS_APPLICATION}\""
@@ -960,12 +968,12 @@ expect_body_contains "\"error\":\"${SESSIONS_APPLICATION}\""
 json PATCH "${SESSIONS}/${applied}" '{"type":"guest-mixes","takeover":null}'
 expect_status 400
 expect_body_contains '"error":"Only a takeover has an application"'
-[ "$(sql "select count(*) from sets where session_id = '${applied}' and (updated_by is not null or application_id is distinct from '${artists_application}')")" = 0 ] \
+[ "$(sql "select count(*) from sets where session_id = '${applied}' and (updated_by is not null or array(select application_id from set_applications where set_id = sets.id) <> array['${artists_application}'::uuid])")" = 0 ] \
     || fail "expected the sets to be as they were"
 [ "$(sql "select takeover_id = '${candidates}' and application_id = '${collectives_application}' and updated_by is null from sessions where id = '${applied}'")" = t ] \
     || fail "expected the session to be as it was"
-# Unless the application is changed in the same request.
-json PATCH "${SETS}/${applied_set}" "{\"performers\":[{\"id\":\"${rival}\"}],\"application\":\"${rivals_application}\"}"
+# Unless the applications are changed in the same request.
+json PATCH "${SETS}/${applied_set}" "{\"performers\":[{\"id\":\"${rival}\"}],\"applications\":[\"${rivals_application}\"]}"
 expect_status 200
 
 echo "  deleting an application takes it from its sets and sessions, which stay, unchanged otherwise"
@@ -981,7 +989,7 @@ echo "  giving a set an application while the application is deleted fails, rath
 hold_row applications "$artists_application"
 delete_in_background "${APPLICATIONS}/${artists_application}" delete
 wait_for_sql "select exists (select from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'delete from \"applications\"%')"
-send_in_background PATCH "${SETS}/${applied_set}" "{\"performers\":[{\"id\":\"${candidate}\"}],\"application\":\"${artists_application}\"}"
+send_in_background PATCH "${SETS}/${applied_set}" "{\"performers\":[{\"id\":\"${candidate}\"}],\"applications\":[\"${artists_application}\"]}"
 wait_for_sessions_lock
 release_row
 wait_for_background
@@ -990,13 +998,13 @@ expect_status 400
 expect_body_contains '"error":"No such application"'
 json GET "${SESSIONS}/${applied}"
 expect_body_contains "{\"id\":\"${rebooked}\",\"performers\":[{\"id\":\"${candidate}\",\"name\":\"Candidate\"}],"
-[ "$(sql "select count(*) from sets where session_id = '${applied}' and application_id is not null")" = 1 ] \
+[ "$(sql "select count(*) from set_applications join sets on sets.id = set_id where session_id = '${applied}'")" = 1 ] \
     || fail "expected only the set with the other application to keep it"
 
 echo "  deleting an artist takes their applications from their sets"
 json DELETE "${ARTISTS}/${rival}"
 expect_status 200
-[ "$(sql "select count(*) from sets where session_id = '${applied}' and application_id is not null")" = 0 ] \
+[ "$(sql "select count(*) from set_applications join sets on sets.id = set_id where session_id = '${applied}'")" = 0 ] \
     || fail "expected the artist's application to be taken from their set"
 json DELETE "${SESSIONS}/${applied}"
 expect_status 200
@@ -1013,7 +1021,7 @@ refused_application="$(application_for artistId "$refused")"
 session_form POST "$SESSIONS" "$(session_json null 60)"
 expect_status 200
 undated="$(first_id)"
-json POST "${SESSIONS}/${undated}/sets" "$(set_json "$(performers "$refused")" 60 "\"application\":\"${refused_application}\"")"
+json POST "${SESSIONS}/${undated}/sets" "$(set_json "$(performers "$refused")" 60 "\"applications\":[\"${refused_application}\"]")"
 expect_status 200
 refused_set="$(last_set)"
 json GET "${APPLICATIONS}/${refused_application}"
@@ -1031,7 +1039,7 @@ expect_body_contains "\"sets\":[{\"id\":\"${refused_set}\",\"durationMinutes\":6
 json PUT "${SETS}/${refused_set}/status" '{"status":"done"}'
 expect_status 409
 expect_body "^\\{\"ok\":false,\"error\":\"${REJECTED}\",\"session\":null,\"set\":null}$"
-json POST "${SESSIONS}/${undated}/sets" "$(set_json "$(performers "$refused")" 60 "\"application\":\"${refused_application}\"")"
+json POST "${SESSIONS}/${undated}/sets" "$(set_json "$(performers "$refused")" 60 "\"applications\":[\"${refused_application}\"]")"
 expect_status 400
 expect_body_contains "\"error\":\"${REJECTED}\""
 

@@ -13,6 +13,7 @@ import {
   DESCRIPTION_MAX_LENGTH,
   SESSION_TYPES,
   TYPE_DESCRIPTIONS,
+  applicationLink,
   checkSession,
   collectivesApplications,
   durationOf,
@@ -167,6 +168,7 @@ export function SessionForm({
               applications={applications}
               own={initial.application}
               selected={form.application}
+              linkOf={applicationLink}
               cancelled={status === 'cancelled'}
               empty={form.takeover ? 'Aucune candidature de ce collectif.' : "Choisissez d'abord le collectif."}
               onChange={(application) => update({ application })}

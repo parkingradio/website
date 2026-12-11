@@ -237,29 +237,50 @@ function withStatus(option: ComboboxOption, status: SessionStatus, labels: Recor
   return status === 'planned' ? option : { ...option, detail: `${option.detail} · ${labels[status]}` }
 }
 
-// A set or a session that can be linked to an application, as its field offers it, with what it's searched by, its
-// application, and how the confirmation names it, e.g. "Le set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026".
-type Linkable = { option: ComboboxOption; searched: string[]; application: ApplicationLink | null; named: string }
+// A set or a session that can be linked to an application, as its field offers it, with what it's searched by, the
+// application it would be taken from, if any, as the confirmation names it, e.g. "une autre candidature de Aurore, reçue
+// le 1 septembre 2026", how the confirmation names it, e.g. "Le set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026",
+// and what linking it sends.
+type Linkable = {
+  option: ComboboxOption
+  searched: string[]
+  replaced: string | null
+  named: string
+  body: { applications: string[] } | { application: string }
+}
+
+// Another application, `application`, as the confirmation names it, after its artist, `artist`, if they need naming.
+const another = (application: ApplicationLink, artist?: string) => `une autre candidature${artist ? ` de ${artist}` : ''}, ${receivedOn(application)}`
 
 // The sets of `sessions` that the artist `artistId` plays in, other than those of `application`, first the planned ones,
 // then the others, by their own status (see `plannedFirst`), since a set can be cancelled in a planned session. The
 // sessions are those where the artist has a set, with all of their sets, of which only the artist's are offered.
+// Linking one makes `application` the artist's in it, in place of another of theirs, which the confirmation names after
+// them when the set has other performers, and keeps the other performers'.
 function linkableSets(sessions: Session[], artistId: string, application: Pick<Application, 'id'>): Linkable[] {
   const sets = sessions.flatMap((session) =>
     session.sets
-      .filter((set) => set.application?.id !== application.id && set.performers.some((performer) => performer.id === artistId))
+      .filter((set) => !set.applications.some(({ id }) => id === application.id) && set.performers.some((performer) => performer.id === artistId))
       .map((set) => ({ set, session })),
   )
   return plannedFirst(
     sets,
     ({ set }) => set.status,
     ({ session }) => session,
-  ).map(({ set, session }) => ({
-    option: withStatus({ key: set.id, label: setName(set, session), detail: sessionHours(session) }, set.status, SET_STATUS_LABELS),
-    searched: setSearchFields(set, session),
-    application: set.application,
-    named: `${capitalized(setInSentence(set))}, ${sessionName(session)}`,
-  }))
+  ).map(({ set, session }) => {
+    const others = set.applications.filter((other) => other.artistId !== artistId)
+    const replaced = set.applications.find((other) => other.artistId === artistId)
+    const several = set.performers.length > 1
+    return {
+      option: withStatus({ key: set.id, label: setName(set, session), detail: sessionHours(session) }, set.status, SET_STATUS_LABELS),
+      searched: setSearchFields(set, session),
+      replaced: replaced ? another(replaced, several ? set.performers.find(({ id }) => id === artistId)!.name : undefined) : null,
+      named: `${capitalized(setInSentence(set))}, ${sessionName(session)}`,
+      // From the set as it was loaded, which the list sent replaces as a whole: one given to it since stays only if
+      // it's among them.
+      body: { applications: [...others.map(({ id }) => id), application.id] },
+    }
+  })
 }
 
 // The sessions of `sessions`, a collective's takeovers, other than those of `application`, first the planned ones, then
@@ -272,8 +293,9 @@ function linkableSessions(sessions: Session[], application: Pick<Application, 'i
   ).map((session) => ({
     option: withStatus(sessionOption(session), session.status, SESSION_STATUS_LABELS),
     searched: sessionSearchFields(session),
-    application: session.application,
+    replaced: session.application && another(session.application),
     named: `La session ${sessionName(session)}`,
+    body: { application: application.id },
   }))
 }
 
@@ -351,13 +373,13 @@ function LinkPicker({
   const target = linkable.find(({ option }) => option.key === picked)
 
   const link = async () => {
-    const { option, application: other, named } = target!
-    if (other && !window.confirm(`${named}, ${words.already} à une autre candidature, ${receivedOn(other)}. ${words.again}`)) return
+    const { option, replaced, named, body } = target!
+    if (replaced && !window.confirm(`${named}, ${words.already} à ${replaced}. ${words.again}`)) return
     setBusy(true)
     setError(null)
     const params = { path: { id: option.key } }
-    const body = { application: application.id }
-    const result = kind === 'session' ? await api.PATCH('/api/admin/sessions/{id}', { params, body }) : await api.PATCH('/api/admin/sets/{id}', { params, body })
+    const result =
+      'application' in body ? await api.PATCH('/api/admin/sessions/{id}', { params, body }) : await api.PATCH('/api/admin/sets/{id}', { params, body })
     if (!result.ok) {
       setBusy(false)
       return setError(failure(words.failed, result))

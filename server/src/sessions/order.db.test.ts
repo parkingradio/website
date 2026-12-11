@@ -40,7 +40,7 @@ function set(durationMinutes: number | null) {
     genres: [],
     soundcloudTrack: null,
     youtubeVideo: null,
-    application: null,
+    applications: [],
   }
 }
 

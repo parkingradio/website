@@ -90,7 +90,7 @@ async function createSession(count: number, { announced = true, fields = {} as R
       genres: ['techno'],
       soundcloudTrack: trackLink(n, { private: i % 2 === 0 }),
       youtubeVideo: video(n),
-      application: null,
+      applications: [],
       ...fields,
     })
   }

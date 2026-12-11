@@ -152,7 +152,7 @@ function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
     cover: null,
-    application: null,
+    applications: [],
     ...TRACKED,
     ...fields,
   }
@@ -196,7 +196,7 @@ const SESSION: Session = {
       performanceTypes: ['live-performance'],
       otherPerformanceType: 'Synthé',
       genres: ['ambient'],
-      application: { id: 'application-2', receivedAt: '2026-09-02T16:00:00.000Z' },
+      applications: [{ id: 'application-2', receivedAt: '2026-09-02T16:00:00.000Z', artistId: 'artist-3' }],
       status: 'done',
     }),
     studioSet('set-3', { durationMinutes: 60, status: 'cancelled' }),
@@ -2945,6 +2945,11 @@ describe("A set's form", () => {
   const duration = () => within(screen.getByRole('group', { name: 'Durée' }))
   const durationValues = () => [duration().getByLabelText('heures'), duration().getByLabelText('minutes')].map((input) => (input as HTMLInputElement).value)
 
+  // A performer's "Candidature", which screen readers name after them.
+  const applicationPicker = (name: string) => screen.getByRole('combobox', { name: `Candidature de ${name}` })
+  // What it shows, with spaces for the date's non-breaking ones.
+  const applicationValue = (name: string) => spaced((applicationPicker(name) as HTMLInputElement).value)
+
   it('adds a set after the others, for what is left of the session, with its performance types and its artists’ genres, and closes', async () => {
     const added = { ...SESSION, sets: [...SESSION.sets, studioSet('set-9', { performers: [{ id: 'artist-3', name: 'Cyan' }], durationMinutes: 30 })] }
     mockFetch({ ...SET_PAGE, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: added } })
@@ -2985,7 +2990,7 @@ describe("A set's form", () => {
       youtubeVideo: null,
       youtubeVideoOffsetMs: 0,
       // Aurore's, picked as she was added, Cyan's being planned already.
-      application: 'application-3',
+      applications: ['application-3'],
     })
   })
 
@@ -3102,15 +3107,15 @@ describe("A set's form", () => {
     expect(picker).toHaveAttribute('placeholder', 'choisir un artiste…')
     expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
     expect(screen.getByRole('button', { name: 'réordonner Cyan' })).toHaveAttribute('aria-disabled', 'true')
-    // Its own, named by when it was received, rather than what it says when there's nothing to pick.
-    expect(applicationPicker()).toBeDisabled()
-    expect(applicationPicker()).toHaveValue('Reçue le 2 septembre 2026')
+    // Its own, named in short by when it was received.
+    expect(applicationPicker('Cyan')).toBeDisabled()
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText('SoundCloud'), { target: { value: 'https://soundcloud.com/parkingdotradio/cyan' } })
 
     await applications.answer(APPLICATIONS['/api/admin/applications'])
-    expect(applicationPicker()).toBeEnabled()
-    expect(applicationPicker()).toHaveValue('Cyan, reçue le 2 septembre 2026')
+    expect(applicationPicker('Cyan')).toBeEnabled()
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     // Until the artists are loaded too, since the performers give the set its genres.
     expect(picker).toBeDisabled()
     expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
@@ -3261,18 +3266,22 @@ describe("A set's form", () => {
     renderAt('/admin/sessions/session-1')
 
     await openNew()
+    pick('Aurore')
     const artist = screen.getByRole('combobox', { name: 'Ajouter un artiste' })
-    const application = screen.getByRole('combobox', { name: 'Candidature' })
+    const application = applicationPicker('Aurore')
     act(() => artist.focus())
     fireEvent.change(artist, { target: { value: 'zz' } })
+    // Within "Artistes", which isn't left yet.
     act(() => application.focus())
-    expect(screen.getByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
+    expect(screen.queryByText('Choisissez un artiste dans la liste.')).not.toBeInTheDocument()
     fireEvent.change(application, { target: { value: 'zz' } })
     act(() => screen.getByLabelText('SoundCloud').focus())
+    expect(screen.getByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
     expect(screen.getByText('Choisissez une candidature dans la liste.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
-    await waitFor(() => expect(artist).toHaveFocus())
+    // Hers comes first, under her name.
+    await waitFor(() => expect(application).toHaveFocus())
     expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(0)
   })
 
@@ -3376,39 +3385,79 @@ describe("A set's form", () => {
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
 
-  const applicationPicker = () => screen.getByRole('combobox', { name: 'Candidature' })
-
-  it("picks the set's application among its performers' only, which is taken away once it isn't one of theirs anymore", async () => {
-    // Brume's is planned already, so that none is picked in place of Aurore's once she's taken out.
+  it("picks each performer's application among their own, which goes with them once they're taken out", async () => {
+    // Brume's is planned already, so that it isn't picked as she's added back.
     const applications = APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, status: 'planned' as const } : each))
     mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: 4, applications }, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
     expect(await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })).toBeInTheDocument()
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(applicationPicker())
-    // Its performers', in their order, each named by its artist and when it was received, with its status and dates.
-    expect(options()).toEqual([
-      'Aucune candidature',
-      'Aurore, reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)',
-      'Brume, reçue le 20 août 2026planifiée · 5 déc. 2026',
-    ])
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^Aurore, reçue le 15 août 2026/ }))
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
+    // On each one's line, without a label to see.
+    for (const name of ['Aurore', 'Brume']) {
+      expect(applicationPicker(name).closest('.admin-ordered-text')).toHaveTextContent(new RegExp(`^${name}`))
+      expect((applicationPicker(name) as HTMLInputElement).labels![0]).toHaveClass('visually-hidden')
+      expect(applicationPicker(name)).toHaveValue('aucune candidature')
+    }
+    // Their own, each named in short by when it was received, with its status and dates.
+    fireEvent.click(applicationPicker('Aurore'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 15\saoût\s2026/ }))
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    fireEvent.click(applicationPicker('Brume'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 20 août 2026planifiée · 5 déc. 2026'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 20\saoût\s2026/ }))
 
-    // Taking Aurore out of the set takes it away, and it's no longer offered.
+    // Taking Aurore out of the set takes hers away, and leaves Brume's.
     fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(applicationPicker())
-    expect(options()).toEqual(['Aucune candidature', 'Brume, reçue le 20 août 2026planifiée · 5 déc. 2026'])
-    fireEvent.keyDown(applicationPicker(), { key: 'Escape' })
-    // Adding her back picks it again, as her only one.
+    expect(screen.queryByRole('combobox', { name: 'Candidature de Aurore' })).not.toBeInTheDocument()
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    // Adding her back picks hers again, as her only new one.
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toMatchObject({ performers: [{ id: 'artist-2' }, { id: 'artist-1' }], application: 'application-3' })
+    // In no order.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toMatchObject({
+      performers: [{ id: 'artist-2' }, { id: 'artist-1' }],
+      applications: ['application-3', 'application-4'],
+    })
+  })
+
+  it('sends nothing for a set of several applications that is saved as it opened, and only what changed otherwise', async () => {
+    const both = [
+      { id: 'application-3', receivedAt: '2026-08-15T16:00:00.000Z', artistId: 'artist-1' },
+      { id: 'application-4', receivedAt: '2026-08-20T16:00:00.000Z', artistId: 'artist-2' },
+    ]
+    const session = { ...SESSION, sets: [{ ...SET, applications: both }, ...SESSION.sets.slice(1)] }
+    mockFetch({ ...SET_PAGE, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sets/set-1': { ok: true, session } })
+    renderAt('/admin/sessions/session-1')
+
+    // Its links name each one after its artist.
+    await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' })
+    const links = within(setsTable()).getAllByRole('link', { name: /^Candidature de/ })
+    expect(links.map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
+      ['Candidature de Aurore', 'Candidature de Aurore, reçue le 15 août 2026', '/admin/candidatures/application-3'],
+      ['Candidature de Brume', 'Candidature de Brume, reçue le 20 août 2026', '/admin/candidatures/application-4'],
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
+    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    await waitFor(() => expect(applicationPicker('Aurore')).toBeEnabled())
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore et Brume' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
+    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    fireEvent.click(applicationPicker('Brume'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ applications: ['application-3'] })
   })
 
   // As Brume's application is rejected.
@@ -3419,16 +3468,17 @@ describe("A set's form", () => {
       applications: APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, status: 'rejected', decision: 'rejected' } : each)),
     },
   }
-  const brumes = () => screen.getByRole('option', { name: /^Brume, reçue le 20 août 2026/ })
+  const brumes = () => screen.getByRole('option', { name: /^reçue le 20\saoût\s2026/ })
 
-  // Opens the form of the set of Aurore and Brume, with its session and its sets that have `status`, and its applications.
+  // Opens the form of the set of Aurore and Brume, with its session and its sets that have `status`, and Brume's applications.
   async function openWithRejected(status: Session['status']) {
     const session = { ...SESSION, status, sets: SESSION.sets.map((set) => ({ ...set, status })) }
     mockFetch({ ...SET_PAGE, ...WITH_REJECTED, '/api/admin/sessions/session-1': { ok: true, session } })
     renderAt('/admin/sessions/session-1')
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
     await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
-    fireEvent.click(applicationPicker())
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    fireEvent.click(applicationPicker('Brume'))
   }
 
   it("greys out its performers' rejected applications, which a planned set can't have", async () => {
@@ -3443,137 +3493,102 @@ describe("A set's form", () => {
     await openWithRejected('cancelled')
     expect(brumes()).not.toHaveAttribute('aria-disabled')
     fireEvent.mouseDown(brumes())
-    expect(applicationPicker()).toHaveValue('Brume, reçue le 20 août 2026')
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
   })
 
-  it('says when there is no application to pick, before it has performers, or when they have none', async () => {
+  it('shows only the name of a performer without any to pick', async () => {
     const onlyBrumes = APPLICATIONS_LIST.filter((application) => application.artistId === 'artist-2')
     mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: 1, applications: onlyBrumes } })
     renderAt('/admin/sessions/session-1')
 
     await openNew()
-    expect(applicationPicker()).toHaveValue('')
-    expect(applicationPicker()).toHaveAttribute('placeholder', "Choisissez d'abord les artistes.")
+    expect(screen.queryByRole('combobox', { name: /^Candidature/ })).not.toBeInTheDocument()
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('')
-    expect(applicationPicker()).toHaveAttribute('placeholder', 'Aucune candidature de cet artiste.')
-    pick('Cyan')
-    expect(applicationPicker()).toHaveAttribute('placeholder', 'Aucune candidature de ces artistes.')
-    // Brume's, the only one, is picked as she's added.
+    expect(screen.queryByRole('combobox', { name: /^Candidature/ })).not.toBeInTheDocument()
+    // Brume's, her only one, is picked as she's added.
     pick('Brume')
-    expect(applicationPicker()).toHaveValue('Brume, reçue le 20 août 2026')
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    expect(screen.queryByRole('combobox', { name: 'Candidature de Aurore' })).not.toBeInTheDocument()
   })
 
-  it("picks its performers' only new or accepted application as an artist is added or taken out, but not as they're reordered", async () => {
-    mockFetch(SET_PAGE)
-    renderAt('/admin/sessions/session-1')
-
-    await openNew()
-    pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
-    // Kept as Brume is added.
-    pick('Brume')
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
-    fireEvent.click(applicationPicker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune candidature' }))
-    // Brume's makes two, until she's taken out, and Cyan's is planned already: Aurore's is then the only one.
-    pick('Cyan')
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
-    fireEvent.click(applicationPicker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune candidature' }))
-    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Cyan' }), -1)
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-  })
-
-  it("replaces an application that isn't its performers' anymore with their only new or accepted one", async () => {
+  it("picks an added artist's only new or accepted application, and leaves the others' as they are, even as they're reordered", async () => {
     mockFetch({ ...SET_PAGE, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/session-1')
 
     await openNew()
     pick('Aurore')
-    pick('Cyan')
-    // Cyan's is planned already: Brume's is then the only one.
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    fireEvent.click(applicationPicker('Aurore'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
+    // Brume's is picked as she's added, and Aurore's stays as it was picked.
     pick('Brume')
-    expect(applicationPicker()).toHaveValue('Brume, reçue le 20 août 2026')
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    // Cyan's is planned already.
+    pick('Cyan')
+    expect(applicationValue('Cyan')).toBe('aucune candidature')
+    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Cyan' }), -1)
+    expect(['Aurore', 'Cyan', 'Brume'].map(applicationValue)).toEqual([
+      'aucune candidature',
+      'aucune candidature',
+      'reçue le 20 août 2026',
+    ])
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
     await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(1))
-    expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-1/sets')[0])).toMatchObject({ performers: [{ id: 'artist-3' }, { id: 'artist-2' }], application: 'application-4' })
+    expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-1/sets')[0])).toMatchObject({
+      performers: [{ id: 'artist-1' }, { id: 'artist-3' }, { id: 'artist-2' }],
+      applications: ['application-4'],
+    })
   })
 
-  it("takes away an application that isn't its performers' anymore when they have none that's new or accepted, or several", async () => {
+  it("picks none for an added artist who has several that are new or accepted, or a planned one, which can be picked by hand", async () => {
     const brumes = application('application-6', { artistId: 'artist-2' }, '2026-09-05T16:00:00.000Z', 'new', ['2026-12-12'])
     mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: 5, applications: [brumes, ...APPLICATIONS_LIST] } })
     renderAt('/admin/sessions/session-1')
 
-    // Cyan's is planned already.
     await openNew()
-    pick('Aurore')
-    pick('Cyan')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
-
-    // Brume has two.
-    await openNew()
-    pick('Aurore')
     pick('Brume')
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
+    expect(applicationValue('Brume')).toBe('aucune candidature')
+    pick('Cyan')
+    expect(applicationValue('Cyan')).toBe('aucune candidature')
+    fireEvent.click(applicationPicker('Cyan'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 2\ssept.\s2026/ }))
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
   })
 
-  it.each(['done', 'cancelled'] as const)("takes a %s set's application away once it isn't its performers', without picking another", async (status) => {
+  it.each(['done', 'cancelled'] as const)("takes a %s set's application away with its artist, and picks none for an artist who's added", async (status) => {
     mockFetch({ ...SET_PAGE, '/api/admin/sessions/session-1': { ok: true, session: withStatus(SESSION, status) } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
     await screen.findByRole('heading', { name: 'Set de Cyan' })
-    expect(applicationPicker()).toHaveValue('Cyan, reçue le 2 septembre 2026')
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    // Not Aurore's, though it's her only one.
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Cyan, reçue le 2 septembre 2026')
-    // Not Aurore's, though it's her only one, and no longer its own.
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(applicationPicker())
-    expect(options()).toEqual(['Aucune candidature', 'Aurore, reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)'])
-  })
-
-  it("doesn't pick a planned application, which can be picked by hand, but picks a new one alongside it", async () => {
-    // Aurore has another one, planned already.
-    const planned = application('application-7', { artistId: 'artist-1' }, '2026-07-01T16:00:00.000Z', 'planned', ['2026-10-10'])
-    mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: 5, applications: [...APPLICATIONS_LIST, planned] } })
-    renderAt('/admin/sessions/session-1')
-
-    await openNew()
-    pick('Cyan')
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(applicationPicker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^Cyan, reçue le 2 septembre 2026/ }))
-    // Kept, since it's still one of theirs, though Aurore has one that's new, which replaces it once Cyan is taken out.
-    pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Cyan, reçue le 2 septembre 2026')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
+    expect(screen.queryByRole('combobox', { name: 'Candidature de Cyan' })).not.toBeInTheDocument()
+    fireEvent.click(applicationPicker('Aurore'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)'])
   })
 
   it.each([
-    ['planned', 'Brume, reçue le 20 août 2026'],
-    ['done', 'Aucune candidature'],
-    ['cancelled', 'Aucune candidature'],
-  ] as const)("doesn't pick a %s set's application as its form opens, nor once an artist is added unless it's planned", async (status, picked) => {
+    ['planned', 'reçue le 15 août 2026'],
+    ['done', 'aucune candidature'],
+    ['cancelled', 'aucune candidature'],
+  ] as const)("doesn't pick a %s set's applications as its form opens, nor once an artist is added unless it's planned", async (status, picked) => {
     mockFetch({ ...LOGGED_IN, ...ARTISTS, '/api/admin/sessions/session-2': { ok: true, session: withStatus(UNDATED, status) } })
     renderAt('/admin/sessions/session-2')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Brume' }))
     await screen.findByRole('heading', { name: 'Set de Brume' })
-    // Brume's only one, since the set can be meant to have none.
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    // Cyan's is planned already.
-    pick('Cyan')
-    expect(applicationPicker()).toHaveValue(picked)
+    // Not Brume's only one, since the set can be meant to have none.
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    expect(applicationValue('Brume')).toBe('aucune candidature')
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe(picked)
+    expect(applicationValue('Brume')).toBe('aucune candidature')
   })
 
   it('picks no application for a cancelled set in a planned session', async () => {
@@ -3583,7 +3598,7 @@ describe("A set's form", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set' }))
     await screen.findByRole('heading', { name: 'Set' })
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
   })
 
   it("picks a new set's application in a done session", async () => {
@@ -3592,10 +3607,10 @@ describe("A set's form", () => {
 
     await openNew()
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
   })
 
-  it('offers no application but none to a set without one when the applications could not be loaded', async () => {
+  it('offers no application but none to an added artist when the applications could not be loaded', async () => {
     mockFetch({ ...PAGE, ...ARTISTS, '/api/admin/applications': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
@@ -3603,28 +3618,27 @@ describe("A set's form", () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Les candidatures n'ont pas pu être chargées : Boom")
     pick('Aurore')
     // Rather than saying that Aurore has none, which the form doesn't know.
-    expect(applicationPicker()).toHaveValue('Aucune candidature')
-    fireEvent.click(applicationPicker())
-    expect(options()).toEqual(['Aucune candidature'])
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    fireEvent.click(applicationPicker('Aurore'))
+    expect(options()).toEqual(['aucune candidature'])
   })
 
-  it("keeps the set's application when the applications could not be loaded, which it says, and lets it be removed", async () => {
+  it("keeps each performer's own application when the applications could not be loaded, which it says, and lets it be removed", async () => {
     mockFetch({ ...PAGE, ...ARTISTS, '/api/admin/applications': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Les candidatures n'ont pas pu être chargées : Boom")
-    // Named by when it was received only, since whose it is isn't known, which changing the performers doesn't change.
-    expect(applicationPicker()).toHaveValue('Reçue le 2 septembre 2026')
-    fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     pick('Aurore')
-    expect(applicationPicker()).toHaveValue('Reçue le 2 septembre 2026')
-    fireEvent.click(applicationPicker())
-    expect(options()).toEqual(['Aucune candidature', 'Reçue le 2 septembre 2026'])
-    fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune candidature' }))
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    fireEvent.click(applicationPicker('Cyan'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 2 sept. 2026'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toMatchObject({ application: null })
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toMatchObject({ applications: [] })
   })
 
   it('says when the artists could not be loaded', async () => {
@@ -3667,9 +3681,9 @@ describe("A set's form", () => {
 
       await openNew()
       pick('Le Brume')
-      expect(applicationPicker()).toHaveValue('')
+      expect(screen.queryByRole('combobox', { name: 'Candidature de Le Brume' })).not.toBeInTheDocument()
       pick('Aurore')
-      expect(applicationPicker()).toHaveValue('Aurore, reçue le 15 août 2026')
+      expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
     })
 
     it("offers its collective's artists first, in its order, marked with its name, which stay first while a name is typed, but not the set's", async () => {
@@ -3695,8 +3709,9 @@ describe("A set's form", () => {
       renderAt('/admin/sessions/session-1')
 
       await openNew({ usable: false })
-      // Once the artists and the applications are loaded.
-      await waitFor(() => expect(applicationPicker()).toBeEnabled())
+      // Once the artists and the applications are loaded, which this set's form has none to show of.
+      await waitFor(() => expect(requestsTo('GET', '/api/admin/applications')).toHaveLength(1))
+      await act(async () => {})
       expect(picker()).toBeDisabled()
       expect(picker()).toHaveAttribute('placeholder', 'choisir un artiste…')
 
@@ -4495,8 +4510,8 @@ describe("A new session's sets", () => {
     const empty = { performanceTypes: [], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
     // With their artists' genres and applications, picked as they were added.
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0]).sets).toEqual([
-      { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'dQw4w9WgXcQ', application: 'application-3' },
-      { ...empty, performers: [{ id: 'artist-2' }], durationMinutes: 60, genres: ['ambient'], youtubeVideo: null, application: 'application-4' },
+      { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'dQw4w9WgXcQ', applications: ['application-3'] },
+      { ...empty, performers: [{ id: 'artist-2' }], durationMinutes: 60, genres: ['ambient'], youtubeVideo: null, applications: ['application-4'] },
     ])
   })
 
@@ -4608,8 +4623,8 @@ describe("A new session's sets", () => {
 
     await fillIn()
     await addSet('Aurore', (form) => {
-      fireEvent.click(form.getByRole('combobox', { name: 'Candidature' }))
-      fireEvent.mouseDown(form.getByRole('option', { name: /^Aurore, reçue le 15 août 2026/ }))
+      fireEvent.click(form.getByRole('combobox', { name: 'Candidature de Aurore' }))
+      fireEvent.mouseDown(form.getByRole('option', { name: /^reçue le 15\saoût\s2026/ }))
     })
     for (const name of ['Aurore', 'Candidature reçue le 15 août 2026']) {
       expect(within(setsTable()).getByRole('link', { name })).toHaveAttribute('target', '_blank')
@@ -4721,7 +4736,7 @@ describe('From an application', () => {
 
       expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toHaveFocus()
       expect(newSet().getByRole('button', { name: 'retirer Aurore' })).toBeInTheDocument()
-      expect(newSet().getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aurore, reçue le 15 août 2026')
+      expect(spaced((newSet().getByRole('combobox', { name: 'Candidature de Aurore' }) as HTMLInputElement).value)).toBe('reçue le 15 août 2026')
       expect(newSet().getByLabelText('DJ')).toBeChecked()
       expect(newSet().getByLabelText('Vinyl')).toBeChecked()
       expect(within(newSet().getByRole('group', { name: 'Durée' })).getByLabelText('minutes')).toHaveValue(30)
@@ -4738,7 +4753,7 @@ describe('From an application', () => {
         soundcloudTrack: null,
         youtubeVideo: null,
         youtubeVideoOffsetMs: 0,
-        application: 'application-3',
+        applications: ['application-3'],
       })
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
       expect(path()).toHaveTextContent(/^\/admin\/sessions\/session-1$/)
@@ -4751,7 +4766,7 @@ describe('From an application', () => {
 
       expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toHaveFocus()
       expect(newSet().getByRole('button', { name: 'retirer Aurore' })).toBeInTheDocument()
-      expect(newSet().getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aurore, reçue le 15 août 2026')
+      expect(spaced((newSet().getByRole('combobox', { name: 'Candidature de Aurore' }) as HTMLInputElement).value)).toBe('reçue le 15 août 2026')
       const picker = newSet().getByRole('combobox', { name: 'Ajouter un artiste' })
       expect(picker).toBeDisabled()
       await collective.answer({ ok: true, collective: ONDES })
@@ -4771,8 +4786,9 @@ describe('From an application', () => {
       await screen.findByRole('heading', { name: 'Nouveau set' })
       fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
       expect(path()).toHaveTextContent(/^\/admin\/sessions\/session-1$/)
-      await waitFor(() => expect(newSet().getByRole('combobox', { name: 'Candidature' })).toHaveValue(''))
+      await waitFor(() => expect(newSet().getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
       expect(newSet().queryByRole('button', { name: 'retirer Aurore' })).not.toBeInTheDocument()
+      expect(newSet().queryByRole('combobox', { name: /^Candidature/ })).not.toBeInTheDocument()
     })
 
     it("opens nothing for an application that doesn't exist, or a collective's, or in a cancelled session", async () => {
@@ -4842,7 +4858,7 @@ describe('From an application', () => {
             genres: ['techno', 'acid'],
             soundcloudTrack: null,
             youtubeVideo: null,
-            application: 'application-3',
+            applications: ['application-3'],
           },
         ],
       })
@@ -4857,7 +4873,7 @@ describe('From an application', () => {
       await screen.findByRole('heading', { name: 'Set de Aurore' })
       const form = within(screen.getByRole('region', { name: 'Set de Aurore' }))
       expect(within(form.getByRole('group', { name: 'Durée' })).getByLabelText('heures')).toHaveValue(null)
-      expect(form.getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aurore, reçue le 15 août 2026')
+      expect(spaced((form.getByRole('combobox', { name: 'Candidature de Aurore' }) as HTMLInputElement).value)).toBe('reçue le 15 août 2026')
       fireEvent.change(form.getByLabelText('YouTube'), { target: { value: 'dQw4w9WgXcQ' } })
       fireEvent.click(form.getByRole('button', { name: 'enregistrer' }))
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore' })).not.toBeInTheDocument())

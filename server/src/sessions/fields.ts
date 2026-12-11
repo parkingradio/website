@@ -54,7 +54,8 @@ export const NO_SUCH_COLLECTIVE = 'No such collective'
 export const NO_SUCH_APPLICATION = 'No such application'
 export const NO_SUCH_TEAM_MEMBER = 'No such team member'
 export const NOT_AN_ACTIVE_TEAM_MEMBER = 'The assignees must be team members who have accepted their invite'
-export const NOT_THE_SETS_APPLICATION = "A set's application is one of its performers'"
+export const NOT_THE_SETS_APPLICATION = "Each of a set's applications is one of its performers'"
+export const ONE_APPLICATION_PER_PERFORMER = 'A set has at most one application per performer'
 export const NOT_THE_SESSIONS_APPLICATION = "A session's application is that of the collective whose takeover it is"
 
 // A session takes place within the years 2000 to 2999, in UTC: it starts in them, and ends by the start of 3000 (see
@@ -100,10 +101,12 @@ function orNone<T>(parse: (sent: string) => T | null, message: string, descripti
 // cases is the same artist or collective.
 const lowerCase = (id: string) => id.toLowerCase()
 
-// The application a set or a session comes from, by its id (see "Applications" in docs/design/server/sessions.md).
+// The application a session comes from, by its id (see "Applications" in docs/design/server/sessions.md).
 function application(description: string) {
   return orNone(lowerCase, "The application must be an application's id, or null", `The id of the application ${description}`)
 }
+
+const APPLICATIONS = "The applications must be a list of applications' ids"
 
 // A number of minutes, from `min` to `max`.
 function minutes(message: string, min: number, max: number) {
@@ -283,7 +286,14 @@ export const SET_FIELDS = {
       description:
         "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
     }),
-  application: application("the set comes from: an artist's, who is one of its performers"),
+  // In no order, like a session's assignees: responses give them in the order of their artists among the performers.
+  applications: z
+    .array(z.string({ error: APPLICATIONS }).toLowerCase(), { error: APPLICATIONS })
+    .overwrite((ids) => ids.filter((id, i) => ids.indexOf(id) === i))
+    .meta({
+      description:
+        "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs",
+    }),
 }
 
 export const SetFields = z.strictObject(SET_FIELDS, { error: objectError('A set must be an object with its fields') }).meta({ id: 'SetFields' })

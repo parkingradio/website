@@ -146,9 +146,10 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   - "Artistes": its performers, each linking to their page, or "-" once they've all been deleted.
   - "Prestation": its performance types.
   - "Genres": its genres.
-  - "Liens": "SoundCloud" and "YouTube", each linking to the recording, then "Candidature", linking to the page of the
-    application the set comes from. Screen readers name that last link by when the application was received, e.g.
-    "Candidature reçue le 1 septembre 2026".
+  - "Liens": "SoundCloud" and "YouTube", each linking to the recording, then a link to the page of each application
+    the set comes from, in the order of the performers: "Candidature" when it comes from one, which screen readers
+    name by when it was received, e.g. "Candidature reçue le 1 septembre 2026", or else "Candidature de Aurore" for
+    each, on a line of its own, which screen readers name "Candidature de Aurore, reçue le 1 septembre 2026".
   - "Statut": its status, as a dropdown that changes it as soon as another status is picked, without confirming.
   - "déplacer", which opens the panel that moves it to another session (see
     [Moving a set to another session](#moving-a-set-to-another-session)).
@@ -336,13 +337,12 @@ top to bottom, the form has:
 
 - "Artistes": the performers, in order, at least one, which can be reordered and removed like a collective's artists
   (see [Adding a collective](artistes.md#adding-a-collective)), each picked from the artists of
-  [Artistes](artistes.md) other than the set's performers. In a takeover's set, its collective's artists come first, in
-  the collective's order (see [Members](../../server/collectives.md#members)), each marked with the collective's name,
-  then the others, e.g. for a guest (see [Types and names](../../server/sessions.md#types-and-names)). While a name is
-  typed, the collective's artists it finds still come first. Performers can't be created by typing a name: they're
-  added in Artistes first.
-- "Candidature": the application the set comes from, picked from its performers' applications, or "Aucune
-  candidature" (see [Applications](#applications)).
+  [Artistes](artistes.md) other than the set's performers. On each one's line, their "Candidature": the application of
+  theirs the set comes from, if any (see [Applications](#applications)). In a takeover's set, its collective's
+  artists come first, in the collective's order (see [Members](../../server/collectives.md#members)), each marked with
+  the collective's name, then the others, e.g. for a guest (see
+  [Types and names](../../server/sessions.md#types-and-names)). While a name is typed, the collective's artists it finds
+  still come first. Performers can't be created by typing a name: they're added in Artistes first.
 - "Durée": how long the set lasts, in hours and minutes (see [Times](../../server/sessions.md#times)), or empty while it
   isn't known. It doesn't check that the sets still add up to no more than the session: the list of sets warns of it
   (see [A session's page](#a-sessions-page)). A new set, which goes after the session's other sets, lasts an hour by
@@ -393,48 +393,53 @@ When the set can't be moved, the panel stays open and says why, naming what's in
 
 ## Applications
 
-A set or a session can come from an application (see [Applications](../../server/sessions.md#applications)). Its form
-picks that application in "Candidature", which offers "Aucune candidature" first, then:
-
-- in a set's form, its performers' applications, artist by artist, in the order of the performers;
-- in a takeover's form, its collective's applications.
-
-Each artist's or collective's applications are listed newest first, by when they were received. In a set's form, an
-option names the artist and when the application was received, e.g. "Aurore, reçue le 15 août 2026". In a takeover's form, it only
-says when, e.g. "Reçue le 1 septembre 2026". Each option then shows the application's status and the first few days the
-artist would like to play, written as [Candidatures](candidatures.md) lists them, e.g. "retenue · 14 nov. 2026, 21 nov.
-2026". A rejected application is listed too, as "refusée", but greyed out, and can't be picked, unless the set or the
-session is cancelled, since one that's planned or done can't have one, and a new one is planned (see
+A set or a session can come from applications (see [Applications](../../server/sessions.md#applications)): a set from
+one per performer at most, and a session from one. A set's form picks, for each performer, the application of theirs it
+comes from, in their own "Candidature": a compact dropdown, about as tall as the text, on their line in "Artistes", on
+its right, or under their name when both don't fit, e.g. on a phone. It has no label to see, but screen readers name it
+after them, e.g. "Candidature de Aurore". A takeover's form picks the one it comes from in "Candidature". Each offers
+"Aucune candidature" first, then the performer's applications, or the takeover's collective's, newest first, by when
+they were received, each named by when it was received, e.g. "Reçue le 1 septembre 2026", then its status and the first
+few days the artist would like to play, written as [Candidatures](candidatures.md) lists them, e.g. "retenue ·
+14 nov. 2026, 21 nov. 2026". In a performer's dropdown, they're named in short, e.g. "aucune candidature" or "reçue le
+11 nov. 2026". A rejected application is listed too, as "refusée", but greyed out, and can't be picked, unless the set
+or the session is cancelled, since one that's planned or done can't have one, and a new one is planned (see
 [Applications, in Sessions](../../server/sessions.md#applications)).
 
-When there's nothing to pick, the field says why: "Choisissez d'abord les artistes." or "Choisissez d'abord le
-collectif." when none are picked yet, or else "Aucune candidature de cet artiste.", "Aucune candidature de ces
-artistes." or "Aucune candidature de ce collectif.".
+A performer who has no application has no "Candidature": their line only has their name. In a
+takeover's form, when there's nothing to pick, the field says why: "Choisissez d'abord le collectif." when none is
+picked yet, or else "Aucune candidature de ce collectif.". When the server refuses a set's applications anyway, e.g. one
+deleted since the form opened, the form shows its message, as it does for its other fields (see
+[Forms](layout.md#forms)).
 
-Those are the only options: the set's or the session's own application is among them only while it's its performers' or
-its collective's, e.g. not once its artist is taken out of the set.
+Those are the only options: a performer's own application is among them only while it's theirs, and the session's
+while it's its collective's, e.g. not once its artist is taken out of the set, which takes their application with them.
 
-When an artist is added to the performers or taken out of them, or the takeover's collective is picked, the form looks at
-its application:
+When an artist is added to a set's performers, their "Candidature" starts as their application, in a planned set's form,
+a new one's included, when they have exactly one that's new or accepted (see
+[Status, in Applications](../../server/applications.md#status)), and as none otherwise: in a done or cancelled set's
+form, none is picked, since that would make the application done, or accepted. A planned application isn't picked,
+since it's already a planned set's or session's, but it can be picked by hand. Taking a performer out takes their
+application from the set, and the other performers' stay as they are. When the takeover's collective is picked, the
+form looks at its application:
 
-- One that's still theirs stays.
-- In a planned set's or session's form, a new one's included, one that isn't theirs anymore, or none, becomes their
-  application when they have exactly one that's new or accepted (see
-  [Status, in Applications](../../server/applications.md#status)), or else none. A planned application isn't picked,
-  since it's already a planned set's or session's, but it can be picked by hand.
-- In a done or cancelled set's or session's form, one that isn't theirs anymore is taken away, and none is picked, since
-  that would make the application done, or accepted.
+- One that's still its collective's stays.
+- In a planned session's form, a new one's included, one that isn't its collective's anymore, or none, becomes its
+  application when the collective has exactly one that's new or accepted, or else none, as for a set's performer.
+- In a done or cancelled session's form, one that isn't its collective's anymore is taken away, and none is picked.
 
 Reordering the performers changes nothing, and neither does opening the form of a set or a session that's already there,
-since it can be meant to have no application. So the form's application is always its performers' or its collective's,
-as the server needs (see [Applications, in Sessions](../../server/sessions.md#applications)). A session saved as
-another type than a takeover has none, since it has no collective (see [The session form](#the-session-form)).
+since it can be meant to have no application. So the form's applications are always its performers', one each at most,
+or its collective's, as the server needs (see [Applications, in Sessions](../../server/sessions.md#applications)). A
+session saved as another type than a takeover has none, since it has no collective (see
+[The session form](#the-session-form)).
 
 The applications are loaded each time a form opens, along with the artists or the collectives. "Collectif" can't be
-used until the applications are loaded too, since it picks the application (see [Forms](layout.md#forms)). When they can't be loaded, the form says so above it, and only "Aucune candidature"
-and the set's or the session's own application, named by when it was received, can be picked. The form then can't tell
-whose an application is: changing the performers or the collective leaves it as it is, and the server's check is the
-one that counts (see [Forms](layout.md#forms)).
+used until the applications are loaded too, since it picks the application (see [Forms](layout.md#forms)). When they
+can't be loaded, the form says so above it, and only "Aucune candidature" and the set's or the session's own
+applications, named by when they were received, can be picked: each performer's own, in their "Candidature", and
+nothing is picked for a performer who's added. The form then can't tell whose a session's application is: changing the
+collective leaves it as it is, and the server's check is the one that counts (see [Forms](layout.md#forms)).
 
 ## From an application
 
@@ -443,8 +448,8 @@ An application's page leads to a session's page, or to "nouvelle session", with 
 
 - On a session's page, unless the session is cancelled, or, for a resident, isn't theirs, a new set's form opens, filled
   in from the application: its artist as the only performer, and the genres a set takes from them (see
-  [A set's form](#a-sets-form)), its performance types and "autre", and the application itself. The page scrolls to the
-  form, whose heading gets the focus.
+  [A set's form](#a-sets-form)), its performance types and "autre", and the application itself, as the artist's
+  "Candidature". The page scrolls to the form, whose heading gets the focus.
 - On "nouvelle session", an artist's application lists a set, filled in the same way, whose duration isn't known yet. A
   collective's application makes the session its collective's takeover, in place of `?takeover`, with the application
   picked. Above the form, the application's days and time slots are shown as its page shows them, with a link to it,

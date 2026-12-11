@@ -163,7 +163,8 @@ describe('the tools of the API', () => {
   it("take the fields of a POST's body that can be null as optional, and every field of a PATCH's", async () => {
     const { tools } = await apiTools()
     const required = (name: string) => (tools.find((tool) => tool.name === name)!.inputSchema.required as string[]).sort()
-    expect(required('create_set')).toEqual(['genres', 'id', 'otherPerformanceType', 'performanceTypes', 'performers'])
+    // A set's applications are a list, which can't be null: `[]` for none.
+    expect(required('create_set')).toEqual(['applications', 'genres', 'id', 'otherPerformanceType', 'performanceTypes', 'performers'])
     expect(required('create_session')).toEqual(['assignees', 'description', 'durationMinutes', 'name', 'type'])
     // Its sets take theirs as optional too.
     const sets = tools.find((tool) => tool.name === 'create_session')!.inputSchema.properties as { sets: { items: { required: string[] } } }

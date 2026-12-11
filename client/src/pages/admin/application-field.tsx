@@ -4,84 +4,86 @@ import type { Loaded } from '../../api/use-api'
 import type { Application } from '../../application-fields'
 import { Combobox } from '../../combobox'
 import type { ComboboxOption } from '../../combobox'
-import { applicationLink } from '../../session-fields'
 import type { ApplicationLink } from '../../session-fields'
-import { STATUS_LABELS, capitalized, listedDates, receivedOn } from './describe'
+import { STATUS_LABELS, capitalized, listedDates, receivedOn, receivedOnShort } from './describe'
 import { FieldError } from './fields'
 import type { UnpickedProps } from './profile-fields'
 
-// The application a set or a session comes from, in their forms (see "Applications" in
-// docs/design/client/admin/sessions.md).
+// The application a session comes from, or one of those a set comes from, its performer's, in their forms (see
+// "Applications" in docs/design/client/admin/sessions.md).
 
-const NO_APPLICATION: ComboboxOption = { key: '', label: 'Aucune candidature' }
+const NO_APPLICATION = 'aucune candidature'
 
-type ApplicationFieldProps = {
-  // The applications that can be picked, in order: those of the set's performers, or of the takeover's collective.
+type ApplicationFieldProps<Link extends ApplicationLink> = {
+  // The applications that can be picked, in order: those of the takeover's collective, or of the set's performer.
   candidates: Application[]
   // Every application, as they load: until then the field can't be used for a moment.
   applications: Loaded<Application[]>
-  // The set's or the session's application when the form opened, which is offered while the applications load, or
-  // when they couldn't be loaded.
-  own: ApplicationLink | null
+  // The session's application, or the performer's in the set, when the form opened, which is offered while the
+  // applications load, or when they couldn't be loaded.
+  own: Link | null
   // The application picked, or null for none.
-  selected: ApplicationLink | null
+  selected: Link | null
+  // What's picked of an application among `candidates`.
+  linkOf: (application: Application) => Link
   // Whether the set or the session is cancelled: only then can a rejected application be picked, which is greyed out
   // otherwise (see "Applications" in docs/design/server/sessions.md).
   cancelled: boolean
-  // Who an application is for, as its label starts with in a set's form. In a session's, it's the takeover's collective,
-  // which is left out.
-  ownerName?: (application: Application) => string | undefined
-  // What the field says while there's nothing to pick, e.g. before the set has performers, once the applications are
-  // loaded.
-  empty: string
-  onChange: (application: ApplicationLink | null) => void
+  // In a set's form, the performer whose application it is: the field is then a compact one, on their line, without a
+  // label to see, which screen readers name after them, e.g. "Candidature de Aurore", and whose applications are named
+  // in short, e.g. "reçue le 11 nov. 2026".
+  owner?: string
+  // What the field says while there's nothing to pick, e.g. before the takeover has a collective, once the applications
+  // are loaded. A performer's field isn't shown then.
+  empty?: string
+  onChange: (application: Link | null) => void
   error: string | undefined
   onLeave: () => void
 } & UnpickedProps
 
 // The application picked among `candidates`, or none, or among the set's or the session's own and none while the
 // applications load, or when they couldn't be loaded.
-export function ApplicationField({
+export function ApplicationField<Link extends ApplicationLink>({
   candidates,
   applications: loaded,
   own,
   selected,
+  linkOf,
   cancelled,
-  ownerName,
+  owner,
   empty,
   onChange,
   error,
   onLeave,
   onUnpicked,
-}: ApplicationFieldProps) {
+}: ApplicationFieldProps<Link>) {
   const id = useId()
   const applications = loadedValue(loaded)
-  const optionOf = (application: Application): ComboboxOption => {
-    const name = ownerName?.(application)
-    return {
-      key: application.id,
-      label: name ? `${name}, ${receivedOn(application)}` : capitalized(receivedOn(application)),
-      detail: `${STATUS_LABELS[application.status]} · ${listedDates(application.dates)}`,
-      unavailable: application.decision === 'rejected' && !cancelled,
-    }
-  }
+  const compact = owner !== undefined
+  const inCase = (text: string) => (compact ? text : capitalized(text))
+  const nameOf = (link: ApplicationLink) => inCase((compact ? receivedOnShort : receivedOn)(link))
+  const optionOf = (application: Application): ComboboxOption => ({
+    key: application.id,
+    label: nameOf(application),
+    detail: `${STATUS_LABELS[application.status]} · ${listedDates(application.dates)}`,
+    unavailable: application.decision === 'rejected' && !cancelled,
+  })
   // Without the applications, only its own can be picked, named by when it was received.
-  const choices: ApplicationLink[] = applications ? candidates : own ? [own] : []
-  const options = applications ? candidates.map(optionOf) : choices.map((link) => ({ key: link.id, label: capitalized(receivedOn(link)) }))
+  const choices: Link[] = applications ? candidates.map(linkOf) : own ? [own] : []
+  const options = applications ? candidates.map(optionOf) : choices.map((link) => ({ key: link.id, label: nameOf(link) }))
   // Without anything to pick, the field shows what it says instead, unless the applications aren't there, since there
   // might be some.
-  if (options.length > 0 || applications === null) options.unshift(NO_APPLICATION)
+  if (options.length > 0 || applications === null) options.unshift({ key: '', label: inCase(NO_APPLICATION) })
   return (
-    <div className="admin-field">
-      <label htmlFor={id}>Candidature</label>
+    <div className={compact ? 'admin-set-application' : 'admin-field'}>
+      <label htmlFor={id} className={compact ? 'visually-hidden' : undefined}>
+        Candidature{compact && ` de ${owner}`}
+      </label>
       <Combobox
         id={id}
         options={options}
         selected={selected?.id ?? ''}
-        onSelect={(key) => {
-          const link = choices.find((link) => link.id === key)
-          onChange(link ? applicationLink(link) : null)
-        }}
+        onSelect={(key) => onChange(choices.find((link) => link.id === key) ?? null)}
         placeholder={empty}
         onBlur={onLeave}
         unpickedError="Choisissez une candidature dans la liste."

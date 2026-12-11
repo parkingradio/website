@@ -8,7 +8,7 @@ import type { Collective } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter } from '../../combobox'
 import { matching } from '../../combobox-matching'
-import { checkSet, minutesOf, performersApplications, pickedApplication } from '../../session-fields'
+import { checkSet, minutesOf, performersApplications, pickedApplications, setApplicationLink } from '../../session-fields'
 import type { Reference, SessionStatus, SetFields, SetFormValues } from '../../session-fields'
 import { ApplicationField } from './application-field'
 import { leaving, useCheckedForm } from './checked-form'
@@ -34,7 +34,8 @@ type SetFormProps = {
   // The artists the performers are picked from, and whose genres the set takes: when they can't be loaded, the set's
   // performers stay as they are, and its genres as they are when the performers change.
   artists: Loaded<Artist[]>
-  // The applications the set's is picked from: when they can't be loaded, the set's stays as it is.
+  // The applications the set's are picked from: when they can't be loaded, the set's stay as they are, but for those of
+  // the performers who are taken out.
   applications: Loaded<Application[]>
   // The collective of the set's session, for a takeover, or null when it isn't one: when it can't be loaded, the artists
   // are offered as in other sets.
@@ -74,10 +75,10 @@ export function SetForm({
     youtubeVideo: !form.youtubeVideo.trim(),
     videoOffset: !form.videoOffset.trim(),
   }
-  const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm(errors, empty, () => onSubmit(checked.fields!, form))
-
-  const candidates = performersApplications(applications, form.performers)
-  const artistName = (application: Application) => (artists ?? form.performers).find((artist) => artist.id === application.artistId)?.name
+  // Each performer's "Candidature" is a field of its own, e.g. for what's typed in it but not picked.
+  const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm<keyof SetFormValues | ApplicationFieldName>(errors, empty, () =>
+    onSubmit(checked.fields!, form),
+  )
 
   const input = (field: 'soundcloudTrack' | 'youtubeVideo' | 'videoOffset') => ({
     value: form[field],
@@ -94,35 +95,37 @@ export function SetForm({
         takeover={takeover}
         loading={loading}
         onChange={(performers) => {
-          // Its genres become its performers' as they change in any way, unless their genres aren't known, and its
-          // application as an artist is added or taken out, but not as they're reordered.
+          // Its genres become its performers' as they change in any way, unless their genres aren't known, and each
+          // performer who's added is given their application, while those taken out take theirs with them.
           const genres = artists ? performersGenres(performers, artists) : form.genres
-          const application = sameArtists(performers, form.performers)
-            ? form.application
-            : pickedApplication(form.application, applications && performersApplications(applications, performers), status === 'planned')
-          update({ performers, genres, application })
+          update({ performers, genres, applications: pickedApplications(form.applications, form.performers, performers, applications, status === 'planned') })
+        }}
+        applicationOf={(performer) => {
+          const candidates = performersApplications(applications, [performer])
+          // Nothing once it's known that they have none (see "Applications" in docs/design/client/admin/sessions.md).
+          if (applications && candidates.length === 0) return null
+          const field: ApplicationFieldName = `application-${performer.id}`
+          return (
+            <ApplicationField
+              candidates={candidates}
+              applications={loadedApplications}
+              own={performersApplications(initial.applications, [performer])[0] ?? null}
+              selected={performersApplications(form.applications, [performer])[0] ?? null}
+              linkOf={setApplicationLink}
+              cancelled={status === 'cancelled'}
+              owner={performer.name}
+              onChange={(application) =>
+                update({ applications: [...form.applications.filter(({ artistId }) => artistId !== performer.id), ...(application ? [application] : [])] })
+              }
+              error={shown(field)}
+              onLeave={leave(field)}
+              onUnpicked={unpicked(field)}
+            />
+          )
         }}
         error={shown('performers')}
         onLeave={leave('performers')}
         onUnpicked={unpicked('performers')}
-      />
-
-      <ApplicationField
-        candidates={candidates}
-        applications={loadedApplications}
-        own={initial.application}
-        selected={form.application}
-        cancelled={status === 'cancelled'}
-        ownerName={artistName}
-        empty={
-          form.performers.length === 0
-            ? "Choisissez d'abord les artistes."
-            : `Aucune candidature ${form.performers.length === 1 ? 'de cet artiste' : 'de ces artistes'}.`
-        }
-        onChange={(application) => update({ application })}
-        error={shown('application')}
-        onLeave={leave('application')}
-        onUnpicked={unpicked('application')}
       />
 
       <div onBlur={leaving(leave('duration'))}>
@@ -158,8 +161,8 @@ export function SetForm({
   )
 }
 
-// Whether `a` and `b` are the same artists, whatever their order.
-const sameArtists = (a: Reference[], b: Reference[]) => a.length === b.length && a.every(({ id }) => b.some((artist) => artist.id === id))
+// The field of a performer's "Candidature", by their id.
+type ApplicationFieldName = `application-${string}`
 
 // What a set's form starts with, or what it starts with given the artists and the applications, which it then waits
 // for, or null to show nothing.
@@ -216,20 +219,28 @@ export function SetFormWithChoices({
   )
 }
 
-// The set's artists, in order, each of whom can be moved up or down or removed, then the field that picks another one
-// among the other known artists: for a takeover, its collective's first, in its order, marked with its name, which stay
-// first among those that what's typed finds. None of it can be used while what it needs is `loading`.
+// The set's artists, in order, each with what `applicationOf` shows of their application on their line, each of whom
+// can be moved up or down or removed, then the field that picks another one among the other known artists: for a
+// takeover, its collective's first, in its order, marked with its name, which stay first among those that what's typed
+// finds. None of it can be used while what it needs is `loading`.
 function PerformersField({
   performers,
   artists,
   takeover,
   loading,
+  applicationOf,
   onChange,
   error,
   onLeave,
   onUnpicked,
 }: GroupProps<Reference[]> &
-  UnpickedProps & { performers: Reference[]; artists: Artist[] | null; takeover: TakeoverCollective | null; loading: boolean }) {
+  UnpickedProps & {
+    performers: Reference[]
+    artists: Artist[] | null
+    takeover: TakeoverCollective | null
+    loading: boolean
+    applicationOf: (performer: Reference) => ReactNode
+  }) {
   const pickerId = useId()
   const byId = new Map((artists ?? []).map((artist) => [artist.id, artist]))
   // Those of its artists who are among the known artists, e.g. not those deleted since the collective was loaded.
@@ -252,12 +263,18 @@ function PerformersField({
     if (artist) onChange([...performers, { id, name: artist.name }])
   }
   return (
-    <fieldset className="admin-fields" onBlur={leaving(onLeave)}>
+    <fieldset className="admin-fields set-performers" onBlur={leaving(onLeave)}>
       <legend>Artistes</legend>
       <OrderedList
         items={performers}
         keyOf={(performer) => performer.id}
         label={(performer) => performer.name}
+        text={(performer) => (
+          <>
+            {performer.name}
+            {applicationOf(performer)}
+          </>
+        )}
         onChange={onChange}
         nextFocus={pickerId}
         busy={loading}

@@ -30,7 +30,7 @@ request --header "Cookie: ${cookie}" --form-string 'artist={"name":"Rotor"}' "${
 expect_status 200
 rotor="$(body_id)"
 set_json() {
-    printf '{"performers":[{"id":"%s"}],"durationMinutes":60,"performanceTypes":["dj"],"otherPerformanceType":"","genres":[],"soundcloudTrack":"%s","youtubeVideo":"%s","application":null}' \
+    printf '{"performers":[{"id":"%s"}],"durationMinutes":60,"performanceTypes":["dj"],"otherPerformanceType":"","genres":[],"soundcloudTrack":"%s","youtubeVideo":"%s","applications":[]}' \
         "$rotor" "$1" "$2"
 }
 request --header "Cookie: ${cookie}" --form-string \

@@ -30,8 +30,10 @@ export type SetFields = Schema<'SetFields'>
 export type Reference = Schema<'Reference'>
 // An event on RA, by its id and the link to its page, as sessions give it.
 export type RaEventLink = Schema<'SessionLink'>
-// The application a session or a set comes from, by its id and when it was received, as they give it.
+// The application a session comes from, by its id and when it was received, as it gives it, and one a set comes from,
+// with its artist too.
 export type ApplicationLink = Schema<'ApplicationLink'>
+export type SetApplicationLink = Schema<'SetApplicationLink'>
 // A team member, by their id and email, as sessions name their assignees.
 export type TeamMemberReference = Schema<'TeamMemberReference'>
 // Who an application belongs to, by their id.
@@ -40,7 +42,7 @@ type ApplicationOwner = Pick<Schema<'Application'>, 'id' | 'artistId' | 'collect
 // The applications, among `applications`, that a set of `performers` can have, in their order, each performer's on their
 // own, or that a takeover of the collective `takeover` can have (see "Applications" in docs/design/server/sessions.md).
 // None when they couldn't be loaded (null).
-export const performersApplications = <A extends ApplicationOwner>(applications: A[] | null, performers: { id: string }[]) =>
+export const performersApplications = <A extends Pick<ApplicationOwner, 'artistId'>>(applications: A[] | null, performers: { id: string }[]) =>
   performers.flatMap(({ id }) => applications?.filter(({ artistId }) => artistId === id) ?? [])
 export const collectivesApplications = <A extends ApplicationOwner>(applications: A[] | null, takeover: { id: string } | null) =>
   (takeover && applications?.filter(({ collectiveId }) => collectiveId === takeover.id)) ?? []
@@ -381,13 +383,13 @@ export type SetFormValues = {
   youtubeVideo: string
   // Where its track starts in its video, in seconds, as it's typed (see `videoOffsetMs`).
   videoOffset: string
-  // The application it comes from.
-  application: ApplicationLink | null
+  // The applications it comes from, at most one per performer, each one of theirs.
+  applications: SetApplicationLink[]
 }
 
 // A set as far as its form goes, which a set that's saved is, and so is one that's listed in a new session's form (see
 // `ListedSet`).
-export type SetValues = Pick<StudioSet, 'performers' | 'performanceTypes' | 'otherPerformanceType' | 'genres' | 'application' | 'durationMinutes'> & {
+export type SetValues = Pick<StudioSet, 'performers' | 'performanceTypes' | 'otherPerformanceType' | 'genres' | 'applications' | 'durationMinutes'> & {
   soundcloudTrack: { url: string } | null
   youtubeVideo: { url: string } | null
   // Left out for a listed set that's added without one.
@@ -403,7 +405,7 @@ const EMPTY_SET_FORM: SetFormValues = {
   soundcloudTrack: '',
   youtubeVideo: '',
   videoOffset: '',
-  application: null,
+  applications: [],
 }
 
 // Where a set's track starts in its video, in seconds, as the form takes it: e.g. "4,5" or "-4.5", up to a day either way
@@ -440,7 +442,7 @@ export function setFormValues(set: SetValues): SetFormValues {
     soundcloudTrack: set.soundcloudTrack?.url ?? '',
     youtubeVideo: set.youtubeVideo?.url ?? '',
     videoOffset: videoOffsetText(set.youtubeVideoOffsetMs ?? 0),
-    application: set.application,
+    applications: set.applications,
   }
 }
 
@@ -490,7 +492,7 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
       soundcloudTrack: soundcloudTrack || null,
       youtubeVideo: youtubeVideo || null,
       youtubeVideoOffsetMs,
-      application: form.application?.id ?? null,
+      applications: applicationIds(form),
     },
   }
 }
@@ -502,19 +504,23 @@ export function setsMinutes(sets: Pick<StudioSet, 'durationMinutes'>[]): number 
   return sets.reduce((sum, set) => sum + (set.durationMinutes ?? 0), 0)
 }
 
+// The ids of a set's applications, as the server is sent them, in no order: sorted, so that the same ones in another
+// order, e.g. once its performers are reordered, aren't a change (see `changedFields` in pages/admin/checked-form.ts).
+const applicationIds = ({ applications }: Pick<SetFormValues, 'applications'>): string[] => applications.map(({ id }) => id).toSorted()
+
 // A set listed in a new session's form, to be added with it (see "A new session's sets" in
-// docs/design/client/admin/sessions.md): what the server will be sent of it, with its performers and its application as
+// docs/design/client/admin/sessions.md): what the server will be sent of it, with its performers and its applications as
 // they're shown.
-export type ListedSet = Omit<SetFields, 'performers' | 'application'> & { performers: Reference[]; application: ApplicationLink | null }
+export type ListedSet = Omit<SetFields, 'performers' | 'applications'> & { performers: Reference[]; applications: SetApplicationLink[] }
 
 // The set that a set's form, `form`, sends as `fields`, as it's listed.
-export function listedSet(fields: SetFields, form: Pick<SetFormValues, 'performers' | 'application'>): ListedSet {
-  return { ...fields, performers: form.performers, application: form.application }
+export function listedSet(fields: SetFields, form: Pick<SetFormValues, 'performers' | 'applications'>): ListedSet {
+  return { ...fields, performers: form.performers, applications: form.applications }
 }
 
 // What the server is sent of a listed set.
-export function listedSetFields({ performers, application, ...fields }: ListedSet): SetFields {
-  return { ...fields, performers: performers.map(({ id }) => ({ id })), application: application?.id ?? null }
+export function listedSetFields({ performers, applications, ...fields }: ListedSet): SetFields {
+  return { ...fields, performers: performers.map(({ id }) => ({ id })), applications: applicationIds({ applications }) }
 }
 
 // From an application (see "From an application" in docs/design/client/admin/sessions.md).
@@ -522,19 +528,49 @@ export function listedSetFields({ performers, application, ...fields }: ListedSe
 // An application, as a set or a session that comes from it gives it.
 export const applicationLink = ({ id, receivedAt }: Pick<ApplicationLink, 'id' | 'receivedAt'>): ApplicationLink => ({ id, receivedAt })
 
-// The application a set's or a session's form has once its performers or its collective change, from the one it has,
-// `application`, and `candidates`, the applications of its performers or its collective then, or null when they couldn't
-// be loaded, which leaves it as it is (see "Applications" in docs/design/client/admin/sessions.md): the one it has, while
-// it's theirs, or else, for a planned set or session (`planned`), their only one that's new or accepted, if there's only
-// one, or else none.
-export function pickedApplication(
-  application: ApplicationLink | null,
-  candidates: Pick<Schema<'Application'>, 'id' | 'receivedAt' | 'status'>[] | null,
-  planned: boolean,
-): ApplicationLink | null {
-  if (candidates === null || (application && candidates.some(({ id }) => id === application.id))) return application
+// An artist's application, as a set that comes from it gives it.
+export const setApplicationLink = ({ id, receivedAt, artistId }: Pick<Schema<'Application'>, 'id' | 'receivedAt' | 'artistId'>): SetApplicationLink => ({
+  id,
+  receivedAt,
+  artistId: artistId!,
+})
+
+type Candidate = Pick<Schema<'Application'>, 'id' | 'receivedAt' | 'status'>
+
+// The only one of `candidates` that a planned set or session (`planned`) picks once its performers or its collective
+// change: the only one that's new or accepted, if there's only one (see "Applications" in
+// docs/design/client/admin/sessions.md).
+function onlyEligible<A extends Candidate>(candidates: A[], planned: boolean): A | null {
   const eligible = planned ? candidates.filter(({ status }) => status === 'new' || status === 'accepted') : []
-  return eligible.length === 1 ? applicationLink(eligible[0]) : null
+  return eligible.length === 1 ? eligible[0] : null
+}
+
+// The application a session's form has once its collective changes, from the one it has, `application`, and
+// `candidates`, the applications of its collective then, or null when they couldn't be loaded, which leaves it as it is
+// (see "Applications" in docs/design/client/admin/sessions.md): the one it has, while it's the collective's, or else,
+// for a planned session (`planned`), the collective's only one that's new or accepted, if there's only one, or else none.
+export function pickedApplication(application: ApplicationLink | null, candidates: Candidate[] | null, planned: boolean): ApplicationLink | null {
+  if (candidates === null || (application && candidates.some(({ id }) => id === application.id))) return application
+  const picked = onlyEligible(candidates, planned)
+  return picked && applicationLink(picked)
+}
+
+// The applications a set's form has once its performers change from `before` to `performers`, from those it has,
+// `applications`, and `candidates`, every application, or null when they couldn't be loaded (see "Applications" in
+// docs/design/client/admin/sessions.md): those of the performers who stay, and, for each one who's added, in a planned set
+// (`planned`), their only application that's new or accepted, if there's only one. In the order of the performers.
+export function pickedApplications(
+  applications: SetApplicationLink[],
+  before: { id: string }[],
+  performers: { id: string }[],
+  candidates: (Candidate & Pick<Schema<'Application'>, 'artistId'>)[] | null,
+  planned: boolean,
+): SetApplicationLink[] {
+  return performers.flatMap((performer) => {
+    if (before.some(({ id }) => id === performer.id)) return performersApplications(applications, [performer])
+    const picked = candidates && onlyEligible(performersApplications(candidates, [performer]), planned)
+    return picked ? [setApplicationLink(picked)] : []
+  })
 }
 
 // The application whose id is `id`, among `applications`, and its artist, among `artists`, for an artist's, or null for a
@@ -561,9 +597,9 @@ export function setValuesFromApplication(
   application: Pick<Schema<'Application'>, 'id' | 'receivedAt' | 'performanceTypes' | 'otherPerformanceType'>,
   artist: Reference,
   genres: GenreId[],
-): Pick<SetFormValues, 'performers' | 'genres' | 'performanceTypes' | 'otherPerformanceType' | 'application'> {
+): Pick<SetFormValues, 'performers' | 'genres' | 'performanceTypes' | 'otherPerformanceType' | 'applications'> {
   const { performanceTypes, otherPerformanceType } = application
-  return { performers: [artist], genres, performanceTypes, otherPerformanceType, application: applicationLink(application) }
+  return { performers: [artist], genres, performanceTypes, otherPerformanceType, applications: [setApplicationLink({ ...application, artistId: artist.id })] }
 }
 
 // A set listed in a new session's form, filled in from an artist's application, whose duration isn't known yet.

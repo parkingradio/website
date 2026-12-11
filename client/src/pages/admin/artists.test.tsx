@@ -95,7 +95,7 @@ const STUB_SET: StudioSet = {
   youtubeVideo: null,
   youtubeVideoOffsetMs: 0,
   cover: null,
-  application: null,
+  applications: [],
   createdAt: '2026-10-01T16:00:00.000Z',
   createdBy: 'admin@example.com',
   updatedBy: null,
@@ -109,6 +109,7 @@ function stubSession(sets: StudioSet[]): Session {
   return {
     ...STUB_SET,
     id: 'session-1',
+    application: null,
     start: '2026-11-15T02:00:00.000Z',
     durationMinutes: 180,
     end: '2026-11-15T05:00:00.000Z',
@@ -632,7 +633,7 @@ describe('An artist’s page', () => {
     const played: StudioSet = { ...STUB_SET, performers: [...STUB_SET.performers, { id: 'artist-2', name: 'Brume' }], status: 'cancelled' }
     const other: StudioSet = { ...STUB_SET, id: 'set-2', performers: [{ id: 'artist-2', name: 'Brume' }] }
     // Which comes from one of her applications.
-    played.application = { id: 'application-1', receivedAt: '2026-10-05T16:00:00.000Z' }
+    played.applications = [{ id: 'application-1', receivedAt: '2026-10-05T16:00:00.000Z', artistId: 'artist-1' }]
     mockFetch({ ...AURORE_PAGE, '/api/admin/sessions?artist=artist-1': { ok: true, sessions: [stubSession([played, other])] } })
     renderAt('/admin/artistes/artist-1')
 

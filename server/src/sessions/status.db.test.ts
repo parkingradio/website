@@ -50,7 +50,7 @@ const newSet = () => ({
   genres: [],
   soundcloudTrack: null,
   youtubeVideo: null,
-  application: null,
+  applications: [],
 })
 
 // Adds a session with as many sets as `statuses`, then gives each set its status, in order, and returns the session's id
