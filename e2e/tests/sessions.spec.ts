@@ -546,14 +546,12 @@ async function mockRaEvents(page: Page) {
     title: 'GUEST MIXES',
     start,
     end: null,
-    venue: null,
-    city: null,
     lineup: [],
     url: `https://ra.co/events/${id}`,
     flyer: null,
   })
-  const events = { promoterUrl: 'https://ra.co/promoters/183980', upcoming: [], past: [event('1234568', '2026-10-17T21:00:00-04:00'), event('1234567', '2026-10-10T21:00:00-04:00')] }
-  await page.route((url) => url.pathname === '/api/ra-events', (route) => route.fulfill({ json: events }))
+  const events = { ok: true, upcoming: [], past: [event('1234568', '2026-10-17T21:00:00-04:00'), event('1234567', '2026-10-10T21:00:00-04:00')] }
+  await page.route((url) => url.pathname === '/api/admin/ra-events', (route) => route.fulfill({ json: events }))
 }
 
 test("a collective's takeover is added from its page, overnight, with its sets, then moved, one of its sets deleted, cancelled and deleted", async ({ page, isMobile, hasTouch }, testInfo) => {

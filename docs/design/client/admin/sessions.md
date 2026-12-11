@@ -498,6 +498,6 @@ its sets in the way is named without a link.
 - `GET /api/admin/applications`, in both forms, to pick the application they come from, each time the form opens, and
   on "nouvelle session", along with `GET /api/admin/artists`, to find the application of `?application`, and its
   artist.
-- `GET /api/ra-events`, from the year 2000 on, to get every event (see
+- `GET /api/admin/ra-events`, from the year 2000 on, to get every event (see
   [Time ranges](../../server/ra-events.md#time-ranges)), in the session form, to pick the event on RA, each time it
   opens, and on a session's page, to name its event on RA, while it has one.

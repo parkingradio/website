@@ -3143,18 +3143,6 @@
               }
             ]
           },
-          "venue": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "city": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "lineup": {
             "type": "array",
             "items": {
@@ -3176,8 +3164,6 @@
           "title",
           "start",
           "end",
-          "venue",
-          "city",
           "lineup",
           "url",
           "flyer"
@@ -3187,8 +3173,9 @@
       "RaEvents": {
         "type": "object",
         "properties": {
-          "promoterUrl": {
-            "type": "string"
+          "ok": {
+            "type": "boolean",
+            "const": true
           },
           "upcoming": {
             "type": "array",
@@ -3206,7 +3193,7 @@
           }
         },
         "required": [
-          "promoterUrl",
+          "ok",
           "upcoming",
           "past"
         ],
@@ -5517,7 +5504,7 @@
         }
       }
     },
-    "/api/ra-events": {
+    "/api/admin/ra-events": {
       "get": {
         "operationId": "list_ra_events",
         "summary": "Parking Radio's events on Resident Advisor, upcoming and past: every upcoming one and the 20 most recent past ones, or every one that starts in a time range when one is given",
@@ -5556,6 +5543,16 @@
             }
           },
           "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Default Response",
             "content": {
               "application/json": {

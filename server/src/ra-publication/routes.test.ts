@@ -422,14 +422,14 @@ describe('PUT /api/ra-publication/ra-event', () => {
     expect(raEvents.invalidate).toHaveBeenCalledTimes(1)
   })
 
-  it('has GET /api/ra-events read RA again once the event is saved, in the app as the server builds it', async () => {
+  it('has GET /api/admin/ra-events read RA again once the event is saved, in the app as the server builds it', async () => {
     // RA, which lists the event once it's created.
     const created = { ...graphqlEvent, id: '2400123', contentUrl: '/events/2400123' }
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json(raResponse))
     vi.stubGlobal('fetch', fetchMock)
     const app = Fastify({ logger: false })
     await registerRoutes(app, { sessions: store, team: { findMember } } as unknown as Dependencies)
-    const listed = async () => (await app.inject({ method: 'GET', url: '/api/ra-events' })).json().upcoming.map(({ id }: { id: string }) => id)
+    const listed = async () => (await app.inject({ method: 'GET', url: '/api/admin/ra-events', cookies: await sessionCookies() })).json().upcoming.map(({ id }: { id: string }) => id)
     expect(await listed()).toEqual(['2512073'])
     // Within the 2 minutes RA's events are kept.
     fetchMock.mockImplementation(async () => Response.json({ data: { promoter: { ...raResponse.data.promoter, upcoming: [graphqlEvent, created] } } }))

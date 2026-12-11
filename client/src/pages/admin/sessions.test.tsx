@@ -104,18 +104,17 @@ const ARTISTS = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, CYA
 const COLLECTIVES = { '/api/admin/collectives': { ok: true, collectives: [ONDES] }, ...APPLICATIONS }
 
 function raEvent(id: string, title: string, start: string) {
-  return { id, title, start, end: null, venue: null, city: null, lineup: [], url: `https://ra.co/events/${id}`, flyer: null }
+  return { id, title, start, end: null, lineup: [], url: `https://ra.co/events/${id}`, flyer: null }
 }
 
 // Every one of Parking Radio's events, from the year 2000 on.
-const RA_EVENTS_URL = '/api/ra-events?from=2000-01-01T00%3A00-05%3A00'
+const RA_EVENTS_URL = '/api/admin/ra-events?from=2000-01-01T00%3A00-05%3A00'
 
 // RA's events, as the server orders them: the upcoming ones the soonest first, and the past ones the most recent first.
 // The past ones' numbers are close to each other, as Parking Radio's often are.
 const RA_EVENTS = {
   [RA_EVENTS_URL]: {
     ok: true,
-    promoterUrl: 'https://ra.co/promoters/183980',
     upcoming: [raEvent('2300000', 'ONDES TAKEOVER', '2026-12-05T20:00:00-05:00'), raEvent('2400000', 'PLUS TARD', '2027-01-10T20:00:00-05:00')],
     // 23:30 on October 31 in Québec is already November 1 in UTC.
     past: [raEvent('6683745', 'HAUTE RIVE TAKEOVER', '2026-10-31T23:30:00-04:00'), raEvent('6683748', 'PLUS TÔT', '2026-09-01T20:00:00-04:00')],

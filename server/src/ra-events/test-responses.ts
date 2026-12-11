@@ -7,7 +7,7 @@ export const graphqlEvent = {
   startTime: '2026-09-25T18:00:00.000',
   endTime: '2026-09-25T22:00:00.000',
   contentUrl: '/events/2512073',
-  venue: { name: 'Parking.Radio', area: { name: 'Quebec City', ianaTimeZone: 'America/Toronto' } },
+  venue: { area: { ianaTimeZone: 'America/Toronto' } },
   lineup: '<artist id="100001">Nadia Quartz</artist>\u00a0\nDJ ORPHEA\n\nILAN &amp; PAPA V \n',
   artists: [{ name: 'Nadia Quartz' }],
   images: [
@@ -20,7 +20,6 @@ export const graphqlEvent = {
 export const raResponse = {
   data: {
     promoter: {
-      contentUrl: '/promoters/183980',
       upcoming: [graphqlEvent],
       past: [{ ...graphqlEvent, id: '1', contentUrl: '/events/1', venue: null, lineup: null, artists: [{ name: 'Tagged Only' }], images: [], endTime: null }],
     },

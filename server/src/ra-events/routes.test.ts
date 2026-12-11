@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
+import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
+import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { raEventsRoutes, readRaEvents } from './routes.js'
 import type { RaEventsReader } from './routes.js'
 import { graphqlEvent, raResponse } from './test-responses.js'
@@ -13,40 +15,59 @@ let events: RaEventsReader
 async function buildApp() {
   const app = Fastify({ logger: false })
   useZodSchemas(app)
+  await app.register(fastifyCookie)
+  acceptSessions(app)
   events = readRaEvents(app.log)
   await app.register(raEventsRoutes, { events })
   return app
 }
+type App = Awaited<ReturnType<typeof buildApp>>
 
-describe('GET /api/ra-events', () => {
+const URL = '/api/admin/ra-events'
+
+// The events, with the query string `query`, as a team member asks for them.
+const list = async (app: App, query = '') => app.inject({ method: 'GET', url: `${URL}${query}`, cookies: await sessionCookies() })
+
+describe('GET /api/admin/ra-events', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     vi.useFakeTimers({ toFake: ['Date'] })
     fetchMock.mockReset()
+    process.env.JWT_SECRET = 'test-secret'
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    delete process.env.JWT_SECRET
+  })
+
+  it.each(['', '?from=2026-11-14T21:00Z'])('requires a session, before asking RA, whatever the query string: "%s"', async (query) => {
+    fetchMock.mockResolvedValue(Response.json(raResponse))
+    const app = await buildApp()
+
+    const response = await app.inject({ method: 'GET', url: `${URL}${query}` })
+
+    expect(response.statusCode).toBe(401)
+    expect(response.json()).toEqual({ ok: false, error: 'Unauthorized' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it("returns the promoter's upcoming and past events from Resident Advisor", async () => {
     fetchMock.mockResolvedValue(Response.json(raResponse))
     const app = await buildApp()
 
-    const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
+    const response = await list(app)
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({
-      promoterUrl: 'https://ra.co/promoters/183980',
+      ok: true,
       upcoming: [
         {
           id: '2512073',
           title: 'PLEINE LUNE TAKEOVER',
           start: '2026-09-25T18:00:00-04:00',
           end: '2026-09-25T22:00:00-04:00',
-          venue: 'Parking.Radio',
-          city: 'Quebec City',
           lineup: ['Nadia Quartz', 'DJ ORPHEA', 'ILAN & PAPA V'],
           url: 'https://ra.co/events/2512073',
           flyer: 'https://images.ra.co/front.png',
@@ -58,8 +79,6 @@ describe('GET /api/ra-events', () => {
           title: 'PLEINE LUNE TAKEOVER',
           start: '2026-09-25T18:00:00-04:00',
           end: null,
-          venue: null,
-          city: null,
           lineup: ['Tagged Only'],
           url: 'https://ra.co/events/1',
           flyer: null,
@@ -75,7 +94,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json(raResponse))
     const app = await buildApp()
 
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
 
     const [, init] = fetchMock.mock.calls[0]
     const { query, variables } = JSON.parse(init.body)
@@ -89,7 +108,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json(raResponse))
     const app = await buildApp()
 
-    const { upcoming, past } = (await app.inject({ method: 'GET', url: '/api/ra-events' })).json()
+    const { upcoming, past } = (await list(app)).json()
 
     expect(upcoming[0].lineup).toEqual(['Nadia Quartz', 'DJ ORPHEA', 'ILAN & PAPA V'])
     expect(past[0].lineup).toEqual(['Tagged Only'])
@@ -101,7 +120,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
     const app = await buildApp()
 
-    const { upcoming } = (await app.inject({ method: 'GET', url: '/api/ra-events' })).json()
+    const { upcoming } = (await list(app)).json()
 
     expect(upcoming[0].lineup).toEqual(['Tagged Only'])
   })
@@ -112,7 +131,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
     const app = await buildApp()
 
-    const { upcoming } = (await app.inject({ method: 'GET', url: '/api/ra-events' })).json()
+    const { upcoming } = (await list(app)).json()
 
     expect(upcoming[0].lineup).toEqual(['Andrée', 'Léa & Zoë', 'DJ <3', 'R&lt;B', 'Moon\u00a0Child'])
   })
@@ -125,10 +144,10 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
     const app = await buildApp()
 
-    const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
+    const response = await list(app)
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().upcoming[0]).toMatchObject({ end: null, venue: null, city: null, flyer: null, lineup: [] })
+    expect(response.json().upcoming[0]).toMatchObject({ start: '2026-09-25T18:00:00-04:00', end: null, flyer: null, lineup: [] })
   })
 
   it('passes on whatever RA answers that it accepts', async () => {
@@ -139,7 +158,7 @@ describe('GET /api/ra-events', () => {
       startTime: '2026-09-25T18:00',
       endTime: '2026-09-26T02:30:59.999',
       contentUrl: '/',
-      venue: { name: '', area: null },
+      venue: { area: null },
       lineup: '<artist id="1"></artist>\n \n',
       artists: [],
       images: [{ filename: '', type: 'FLYERFRONT' }],
@@ -150,7 +169,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
     const app = await buildApp()
 
-    const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
+    const response = await list(app)
 
     expect(response.statusCode).toBe(200)
     expect(response.json().upcoming).toEqual([
@@ -159,15 +178,13 @@ describe('GET /api/ra-events', () => {
         title: '',
         start: '2026-09-25T18:00:00-04:00',
         end: '2026-09-26T02:30:00-04:00',
-        venue: '',
-        city: null,
         lineup: [],
         url: 'https://ra.co/',
         flyer: '',
       },
     ])
     expect(response.json().past).toEqual([
-      expect.objectContaining({ start: '2026-09-25T18:00:00-04:00', end: null, venue: null, city: null, lineup: [], flyer: null }),
+      expect.objectContaining({ start: '2026-09-25T18:00:00-04:00', end: null, lineup: [], flyer: null }),
     ])
   })
 
@@ -256,7 +273,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockImplementation(async () => raReply())
     const app = await buildApp()
 
-    const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
+    const response = await list(app)
 
     expect(response.statusCode).toBe(503)
     expect(response.json()).toEqual({ ok: false, error: 'Events are unavailable right now' })
@@ -266,13 +283,13 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockImplementation(async () => Response.json(raResponse))
     const app = await buildApp()
 
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
     vi.advanceTimersByTime(90 * 1000)
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(60 * 1000)
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -280,7 +297,7 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockImplementation(async () => Response.json(raResponse))
     const app = await buildApp()
 
-    const responses = await Promise.all([1, 2, 3].map(() => app.inject({ method: 'GET', url: '/api/ra-events' })))
+    const responses = await Promise.all([1, 2, 3].map(() => list(app)))
 
     expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 200])
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -291,31 +308,31 @@ describe('GET /api/ra-events', () => {
     fetchMock.mockImplementation(() => new Promise<Response>((resolve) => answers.push(resolve)))
     const app = await buildApp()
 
-    const first = app.inject({ method: 'GET', url: '/api/ra-events' })
+    const first = list(app)
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     events.invalidate()
     // The request already waiting still gets that fetch's answer, but the next one asks RA again.
     answers[0](Response.json(raResponse))
     expect((await first).statusCode).toBe(200)
     fetchMock.mockImplementation(async () => Response.json(raResponse))
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(200)
+    expect((await list(app)).statusCode).toBe(200)
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
     // Within the 2 minutes, too.
     events.invalidate()
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
+    await list(app)
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('does not fall back on the last good answer when RA fails', async () => {
     fetchMock.mockResolvedValueOnce(Response.json(raResponse))
     const app = await buildApp()
-    await app.inject({ method: 'GET', url: '/api/ra-events' })
+    await list(app)
 
     vi.advanceTimersByTime(3 * 60 * 1000)
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
-    const response = await app.inject({ method: 'GET', url: '/api/ra-events' })
+    const response = await list(app)
 
     expect(response.statusCode).toBe(503)
   })
@@ -323,15 +340,15 @@ describe('GET /api/ra-events', () => {
   it('waits 2 minutes before asking RA again after a failure, then recovers', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
     const app = await buildApp()
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(503)
+    expect((await list(app)).statusCode).toBe(503)
 
     fetchMock.mockResolvedValueOnce(Response.json(raResponse))
     vi.advanceTimersByTime(90 * 1000)
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(503)
+    expect((await list(app)).statusCode).toBe(503)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(60 * 1000)
-    expect((await app.inject({ method: 'GET', url: '/api/ra-events' })).statusCode).toBe(200)
+    expect((await list(app)).statusCode).toBe(200)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -344,14 +361,13 @@ describe('GET /api/ra-events', () => {
       startTime,
       endTime: null,
       contentUrl: `/events/${id}`,
-      venue: { name: 'Somewhere', area: { name: 'Somewhere', ianaTimeZone: zone } },
+      venue: { area: { ianaTimeZone: zone } },
     })
     fetchMock.mockImplementation(async () => Response.json({ data: { promoter: { ...raResponse.data.promoter, upcoming: upcoming.map(toRa), past: past.map(toRa) } } }))
   }
 
-  async function get(url: string) {
-    const app = await buildApp()
-    return app.inject({ method: 'GET', url })
+  async function get(query = '') {
+    return list(await buildApp(), query)
   }
 
   const ids = (events: { id: string }[]) => events.map((event) => event.id)
@@ -367,7 +383,7 @@ describe('GET /api/ra-events', () => {
   ])("gives the start of an event %s as an instant in Québec time, read in its venue's time zone", async (_, zone, local, start) => {
     answer([['1', local, zone]])
 
-    const response = await get('/api/ra-events')
+    const response = await get()
 
     expect(response.json().upcoming[0].start).toBe(start)
   })
@@ -376,14 +392,14 @@ describe('GET /api/ra-events', () => {
     const promoter = {
       ...raResponse.data.promoter,
       upcoming: [
-        { ...graphqlEvent, id: 'paris', startTime: '2026-10-24T22:00', endTime: '2026-10-25T05:00', venue: { name: 'Club', area: { name: 'Paris', ianaTimeZone: 'Europe/Paris' } } },
+        { ...graphqlEvent, id: 'paris', startTime: '2026-10-24T22:00', endTime: '2026-10-25T05:00', venue: { area: { ianaTimeZone: 'Europe/Paris' } } },
         { ...graphqlEvent, id: 'no-venue', venue: null },
-        { ...graphqlEvent, id: 'no-area', venue: { name: 'Club', area: null } },
+        { ...graphqlEvent, id: 'no-area', venue: { area: null } },
       ],
     }
     fetchMock.mockResolvedValue(Response.json({ data: { promoter } }))
 
-    const { upcoming } = (await get('/api/ra-events')).json()
+    const { upcoming } = (await get()).json()
 
     // The clocks go back during the night in Paris.
     expect(upcoming.find((event: { id: string }) => event.id === 'paris')).toMatchObject({ start: '2026-10-24T16:00:00-04:00', end: '2026-10-25T00:00:00-04:00' })
@@ -399,7 +415,7 @@ describe('GET /api/ra-events', () => {
       [['old', '2026-03-29T15:00'], ['recent', '2026-10-31T18:00'], ['middle', '2026-07-01T00:30', 'Europe/Paris'], ['middle-quebec', '2026-06-30T20:00']],
     )
 
-    const { upcoming, past } = (await get('/api/ra-events')).json()
+    const { upcoming, past } = (await get()).json()
 
     expect(ids(upcoming)).toEqual(['paris', 'quebec', 'later'])
     expect(ids(past)).toEqual(['recent', 'middle-quebec', 'middle', 'old'])
@@ -410,7 +426,7 @@ describe('GET /api/ra-events', () => {
   it('only gives the 20 most recent past events, without a time range', async () => {
     answer([['upcoming', '2026-11-14T21:00']], pastDays.toReversed())
 
-    const { upcoming, past } = (await get('/api/ra-events')).json()
+    const { upcoming, past } = (await get()).json()
 
     expect(ids(upcoming)).toEqual(['upcoming'])
     expect(ids(past)).toEqual(pastDays.slice(5).map(([id]) => id).toReversed())
@@ -419,7 +435,7 @@ describe('GET /api/ra-events', () => {
   it('never lists an event both as upcoming and past', async () => {
     answer([['both', '2026-11-14T21:00']], [['both', '2026-11-14T21:00'], ['past', '2026-08-01T18:00']])
 
-    const { upcoming, past } = (await get('/api/ra-events')).json()
+    const { upcoming, past } = (await get()).json()
 
     expect(ids(upcoming)).toEqual(['both'])
     expect(ids(past)).toEqual(['past'])
@@ -435,10 +451,10 @@ describe('GET /api/ra-events', () => {
   ])('gives the events that start in a time range: %s', async (_, query, upcoming, past) => {
     answer([['upcoming-1', '2026-11-14T21:00'], ['upcoming-2', '2026-11-21T21:00']], pastDays.toReversed())
 
-    const response = await get(`/api/ra-events${query}`)
+    const response = await get(query)
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toMatchObject({ promoterUrl: 'https://ra.co/promoters/183980' })
+    expect(response.json()).toMatchObject({ ok: true })
     expect(ids(response.json().upcoming)).toEqual(upcoming)
     expect(ids(response.json().past)).toEqual(past)
   })
@@ -446,7 +462,7 @@ describe('GET /api/ra-events', () => {
   it("compares the time range with the instants events start at, read in their venue's time zone", async () => {
     answer([], [['paris', '2026-08-10T02:00', 'Europe/Paris'], ['quebec', '2026-08-10T02:00']])
 
-    const response = await get('/api/ra-events?from=2026-08-09T20:00-04:00&to=2026-08-09T20:01-04:00')
+    const response = await get('?from=2026-08-09T20:00-04:00&to=2026-08-09T20:01-04:00')
 
     expect(ids(response.json().past)).toEqual(['paris'])
   })
@@ -466,7 +482,7 @@ describe('GET /api/ra-events', () => {
   ])('responds 400 without asking RA when %s', async (_, query, error) => {
     answer([])
 
-    const response = await get(`/api/ra-events${query}`)
+    const response = await get(query)
 
     expect(response.statusCode).toBe(400)
     expect(response.json()).toEqual({ ok: false, error: expect.stringMatching(error) })
@@ -476,7 +492,7 @@ describe('GET /api/ra-events', () => {
   it('responds 503 with a time range too when the events can\'t be read from RA', async () => {
     fetchMock.mockResolvedValue(new Response('nope', { status: 500 }))
 
-    const response = await get('/api/ra-events?from=2026-08-01T00:00-04:00')
+    const response = await get('?from=2026-08-01T00:00-04:00')
 
     expect(response.statusCode).toBe(503)
     expect(response.json()).toEqual({ ok: false, error: 'Events are unavailable right now' })
@@ -487,7 +503,7 @@ describe('GET /api/ra-events', () => {
     const app = await buildApp()
 
     for (const query of ['', '?from=2026-08-01T00:00-04:00', '?to=2026-08-10T00:00-04:00', '?from=2026-08-05T00:00-04:00&to=2026-12-01T00:00-05:00']) {
-      expect((await app.inject({ method: 'GET', url: `/api/ra-events${query}` })).statusCode).toBe(200)
+      expect((await list(app, query)).statusCode).toBe(200)
     }
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })

@@ -5,4 +5,4 @@ import { useApi } from '../../api/use-api'
 const EVERY_RA_EVENT_FROM = '2000-01-01T00:00-05:00'
 
 // Every one of Parking Radio's events, read from RA.
-export const useEveryRaEvent = () => useApi('/api/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
+export const useEveryRaEvent = () => useApi('/api/admin/ra-events', { params: { query: { from: EVERY_RA_EVENT_FROM } } })
