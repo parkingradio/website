@@ -73,9 +73,9 @@ moving along the radio's rotation, is done once.
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so
   callers can take it to mean that there's no session. Each one is for some of the team's [roles](team.md#roles), which
-  the index of the endpoints says (see [Endpoints](#endpoints)): "team" for every role, "staff" for staff and admins,
-  and "admin" for admins only. With the session of a team member whose role it isn't for, it fails with 403, whatever
-  the request sends: `{"ok": false, "error": "Only staff and admins can do this"}`, or
+  the index of the endpoints says (see [The team and apps](#the-team-and-apps)): "team" for every role, "staff" for
+  staff and admins, and "admin" for admins only. With the session of a team member whose role it isn't for, it fails
+  with 403, whatever the request sends: `{"ok": false, "error": "Only staff and admins can do this"}`, or
   `"Only admins can do this"`. "assignee" is for staff and admins, and for residents only about the sessions they're
   assigned to, and their sets (see [Assignees, in Sessions](sessions.md#assignees)): about another session, a resident's
   request fails with 403, `{"ok": false, "error": "Only staff, admins and the session's assignees can do this"}`. That's
@@ -176,16 +176,40 @@ the request failing.
 
 ## Endpoints
 
-Endpoints are public, for the team, with the roles they're for (see [Conventions](#conventions)), for apps, which need a
-connection's token (see [Authorization](mcp.md#authorization)), or need another token: a team member's calendar app
-needs their token in its link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the
-bookmarklet that publishes a session's event on RA needs a token for it (see
-[The token, in Publishing on RA](ra-publication.md#the-token)).
+Every endpoint, by the part of the site it serves.
+
+### The public site
+
+What the public site's pages and the public's calendar apps call, and `GET /healthz`. They're all public.
+
+| Endpoint | What it's for |
+|---|---|
+| [`GET /healthz`](#get-healthz) | Whether the server and its database work |
+| [`GET /api/config`](#get-apiconfig) | Environment-specific values the client needs |
+| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
+| [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | Where to stream a set of the rotation of sets from |
+| [`GET /api/artists/:id`](artists.md#get-apiartistsid) | A public artist's profile |
+| [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | One of the sizes of a photo that a public artist has |
+| [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | A public collective's profile, with its members |
+| [`GET /api/collectives/photos/:image/:size`](collectives.md#get-apicollectivesphotosimagesize) | One of the sizes of a photo that a public collective has |
+| [`POST /api/applications`](applications.md#post-apiapplications) | A new artist or collective applying, with their profile and maybe a photo |
+| [`GET /api/events`](events.md#get-apievents) | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
+| [`GET /api/sets`](events.md#get-apisets) | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded or cancelled, a time range |
+| [`GET /api/sets/:id`](events.md#get-apisetsid) | A public set, with a few of its event's fields |
+| [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | One of the sizes of a flyer that an event has |
+| [`GET /calendar.ics`](events.md#get-calendarics) | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
+
+### The team and apps
+
+What the admin pages call, logging in included, the team's calendars, what the bookmarklet that publishes a session's
+event on RA calls, and what apps call to connect through OAuth and to use the MCP server. They're public, for the team,
+with the roles they're for (see [Conventions](#conventions)), for apps, which need a connection's token (see
+[Authorization](mcp.md#authorization)), or need another token: a team member's calendar app needs their token in its
+link (see [The token, in The team's calendars](team-calendars.md#the-token)), and the bookmarklet needs one for the
+session whose event it publishes (see [The token, in Publishing on RA](ra-publication.md#the-token)).
 
 | Endpoint | Access | What it's for |
 |---|---|---|
-| [`GET /healthz`](#get-healthz) | public | Whether the server and its database work |
-| [`GET /api/config`](#get-apiconfig) | public | Environment-specific values the client needs |
 | [`POST /api/auth/login`](team.md#post-apiauthlogin) | public | Logging in as a team member |
 | [`POST /api/auth/logout`](team.md#post-apiauthlogout) | public | Logging out |
 | [`GET /api/auth/invite`](team.md#get-apiauthinvite) | public | The address an invite is for, while it can be used |
@@ -204,8 +228,6 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`GET /api/admin/connections`](oauth.md#get-apiadminconnections) | team | The logged-in team member's connected apps |
 | [`DELETE /api/admin/connections/:id`](oauth.md#delete-apiadminconnectionsid) | team | Disconnecting one of them |
 | [`POST /mcp`](mcp.md#the-endpoint) | app | The MCP server, for connected apps |
-| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | public | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
-| [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | public | Where to stream a set of the rotation of sets from |
 | [`GET /api/admin/radio/rotation`](radio.md#get-apiadminradiorotation) | staff | The rotation of sets, from the play head, and the sets that are skipped, and why |
 | [`PUT /api/admin/radio/rotation`](radio.md#put-apiadminradiorotation) | staff | Changing the rotation of sets, which changes what's on air right away |
 | [`GET /api/admin/radio/rotation/candidates`](radio.md#get-apiadminradiorotationcandidates) | staff | The sets that can be added to the rotation of sets |
@@ -225,8 +247,6 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`POST /api/admin/artists`](artists.md#post-apiadminartists) | staff | Adding an artist, with or without a photo |
 | [`PATCH /api/admin/artists/:id`](artists.md#patch-apiadminartistsid) | staff | Changing an artist's profile, only the fields it's sent |
 | [`DELETE /api/admin/artists/:id`](artists.md#delete-apiadminartistsid) | staff | Deleting an artist, their photo if no other artist has it, and their applications, which their sets lose, and taking them out of their collectives and their sets |
-| [`GET /api/artists/:id`](artists.md#get-apiartistsid) | public | A public artist's profile |
-| [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | public | One of the sizes of a photo that a public artist has |
 | [`GET /api/admin/collectives`](collectives.md#get-apiadmincollectives) | team | Every collective |
 | [`GET /api/admin/collectives/:id`](collectives.md#get-apiadmincollectivesid) | team | A collective |
 | [`GET /api/admin/collectives/:id/photo`](collectives.md#get-apiadmincollectivesidphoto) | team | A collective's photo, as it was sent, or one of its sizes |
@@ -235,8 +255,6 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`POST /api/admin/collectives`](collectives.md#post-apiadmincollectives) | staff | Adding a collective, with or without a photo, and the members it names |
 | [`PATCH /api/admin/collectives/:id`](collectives.md#patch-apiadmincollectivesid) | staff | Changing a collective's profile or members, only the fields it's sent |
 | [`DELETE /api/admin/collectives/:id`](collectives.md#delete-apiadmincollectivesid) | staff | Deleting a collective without takeovers, its photo if no other collective has it, and its applications, but not its members |
-| [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | public | A public collective's profile, with its members |
-| [`GET /api/collectives/photos/:image/:size`](collectives.md#get-apicollectivesphotosimagesize) | public | One of the sizes of a photo that a public collective has |
 | [`GET /api/admin/applications`](applications.md#get-apiadminapplications) | team | Every application, or an artist's or a collective's: when they're given, only those with one of the statuses and with at least one of their dates in the range of days |
 | [`GET /api/admin/applications/:id`](applications.md#get-apiadminapplicationsid) | team | An application |
 | [`POST /api/admin/applications`](applications.md#post-apiadminapplications) | staff | Creating an application for an artist or a collective |
@@ -244,7 +262,6 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`PUT /api/admin/applications/:id/decision`](applications.md#put-apiadminapplicationsiddecision) | team | Accepting or rejecting an application |
 | [`PUT /api/admin/applications/:id/notes`](applications.md#put-apiadminapplicationsidnotes) | team | Changing what the team notes about an application, for each other |
 | [`DELETE /api/admin/applications/:id`](applications.md#delete-apiadminapplicationsid) | staff | Deleting an application, but not its sets and sessions, which stay without it |
-| [`POST /api/applications`](applications.md#post-apiapplications) | public | A new artist or collective applying, with their profile and maybe a photo |
 | [`GET /api/admin/applications/recipients`](applications.md#get-apiadminapplicationsrecipients) | admin | Who applications from artists are emailed to |
 | [`PUT /api/admin/applications/recipients`](applications.md#put-apiadminapplicationsrecipients) | admin | Choosing who applications from artists are emailed to |
 | [`GET /api/admin/sessions`](sessions.md#get-apiadminsessions) | team | Every session, or those with a set an artist played, or a collective's takeovers, only those that start in a time range when one is given, with their sets |
@@ -266,11 +283,6 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | assignee | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | assignee | Moving a set to another session, which can change both sessions' statuses |
 | [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | assignee | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
-| [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
-| [`GET /api/sets`](events.md#get-apisets) | public | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded or cancelled, a time range |
-| [`GET /api/sets/:id`](events.md#get-apisetsid) | public | A public set, with a few of its event's fields |
-| [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
-| [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 | [`GET /sessions.ics`](team-calendars.md#get-sessionsics) | token | A team member's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
 | [`GET /my-sessions.ics`](team-calendars.md#get-my-sessionsics) | token | A team member's calendar of the sessions they're assigned to, announced or not, from a year back, however far ahead, in iCalendar |
 | [`GET /unavailabilities.ics`](team-calendars.md#get-unavailabilitiesics) | token | A team member's calendar of the unavailabilities, from a year back, in iCalendar, once every calendar feed of unavailabilities has been read, and of those whose last read failed |
