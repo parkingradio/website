@@ -1,8 +1,9 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color, the same in the
    legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light blue, the
-   team member's own with a « ★ », unavailabilities light violet with a dashed violet border, available time green,
-   and conflicts a red frame, inside the border, so that it stays seen. In the legend and the month, sessions outside
-   protected time are striped in the sessions' blue too. */
+   team member's own with a « ★ », unavailabilities violet, darker than the sessions' blue, available time green, and
+   conflicts a red frame, inside a dashed border, so that it stays seen. Sessions that aren't announced have a dashed
+   border, in their text's color, whatever their status. Sessions outside protected time are striped in the sessions'
+   blue too, in the legend, the month, and the kinds' tags of the chosen day and the list. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -12,9 +13,21 @@
 
 .calendar-unavailability,
 .calendar-mark-unavailability {
-  border: 1px dashed #6a3fb5;
-  background: #f1eafb;
+  background: #dccaf5;
   color: #4b2a85;
+}
+
+/* The blocks of the month, the tags of kinds and the legend's swatches have a border, transparent unless it's dashed, for
+   a session that isn't announced, so that they don't move. */
+.calendar-session,
+.calendar-unavailability,
+.calendar-available {
+  border: 1px solid transparent;
+}
+
+.calendar-session.calendar-unannounced {
+  border-style: dashed;
+  border-color: currentColor;
 }
 
 .calendar-available,
@@ -23,15 +36,23 @@
   color: #1b5e2a;
 }
 
-/* Within the border, so that the day's cell, which cuts what overflows, doesn't cut it on phones. */
+/* Within the box, so that the day's cell, which cuts what overflows, doesn't cut it on phones: at its edge, the border
+   being the frame's outer pixel, unless it's dashed, which the frame stays inside. */
 .calendar-conflict {
   box-shadow: inset 0 0 0 2px #c62828;
 }
 
-/* Stripes over the sessions' light blue, which keep the text at 4.5:1 or more,
-   with a conflict's frame or a « ★ » too. */
+.calendar-conflict:is(.calendar-session, .calendar-unavailability):not(.calendar-unannounced) {
+  border-color: #c62828;
+  box-shadow: inset 0 0 0 1px #c62828;
+}
+
+/* Stripes over the sessions' light blue, which keep the text at 4.5:1 or more, with a conflict's frame or a « ★ » too.
+   They stay inside the border, which the blue alone is under, so that they don't look like dashes: a gradient is as
+   large as the box inside the border, unless it repeats. */
 .calendar-unprotected {
   background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(29 79 163 / 40%) 5px 7px);
+  background-repeat: no-repeat;
 }
 
 /* The page's headings other than the sections', without their lines and margins. */
@@ -330,16 +351,13 @@
 
 .calendar-swatch {
   display: inline-block;
+  box-sizing: border-box;
   width: 14px;
   height: 10px;
 }
 
 .calendar-swatch.calendar-conflict {
   background: #fff;
-}
-
-.calendar-swatch.calendar-unprotected {
-  background-color: #e4eefb;
 }
 
 /* The month: seven columns as wide as each other, whatever their days have. */
@@ -367,10 +385,6 @@
   vertical-align: top;
   overflow: hidden;
   cursor: pointer;
-}
-
-.calendar-month td.calendar-day-available {
-  background: #eef8f0;
 }
 
 /* The days of the months before and after are faded out, with what's on them: more than what's done, which is grey. */
@@ -525,15 +539,17 @@
 }
 
 /* Done and cancelled sessions take their status's colors (see admin.css), the « ★ » of the team member's own included,
-   and so does their kind, in the rows of the chosen day and the list. */
+   and so do their kinds' tags, in the rows of the chosen day and the list, and their marks on phones. */
 .calendar-session.admin-status-done,
-.admin-status-done .calendar-session {
+.admin-status-done .calendar-session,
+.calendar-mark-session.calendar-mark-done {
   background: #f0f0f0;
   color: #666;
 }
 
 .calendar-session.admin-status-cancelled,
-.admin-status-cancelled .calendar-session {
+.admin-status-cancelled .calendar-session,
+.calendar-mark-session.calendar-mark-cancelled {
   background: #fff8db;
   color: #8a6d00;
 }
@@ -592,6 +608,7 @@
   line-height: 1.5;
 }
 
+/* A thing's kind, in the rows of the chosen day and the list, in a tag as wide as its words. */
 .calendar-kind {
   align-self: start;
   justify-self: start;
@@ -639,9 +656,9 @@
 }
 
 /* A row of the list, in columns as wide as what they have at most, in the page's monospace font: its day, without its
-   year, its kind, as wide as "indisponible" with its padding and border (see .calendar-kind), so that the kinds start at
-   the same place, and its times in brief, of 17 characters at most but for things of four weeks or more, which wrap,
-   then what it is, which alone wraps otherwise. */
+   year, its kind, as wide as "indisponible" with its padding and its border (see .calendar-kind), so that the kinds
+   start at the same place, and its times in brief, of 17 characters at most but for things of four weeks or more, which
+   wrap, then what it is, which alone wraps otherwise. */
 .admin .calendar-line.calendar-listed {
   --listed-day: 13ch;
   --listed-kind: calc(12ch + 2 * 6px + 2 * 1px);
@@ -698,54 +715,53 @@
     padding: 4px 3px;
   }
 
+  /* With its border within its size, as the legend's swatches have theirs. */
+  .calendar-mark {
+    box-sizing: border-box;
+  }
+
   .calendar-mark,
   .calendar-legend .calendar-swatch {
-    box-sizing: border-box;
     width: 12px;
     height: 12px;
   }
 
-  /* The strokes that tell marks apart have a contrast of at least 3:1, which the pale fills don't: sessions have a blue
-     border, done ones are filled grey, cancelled ones are hollow, and available time is a circle with a border. */
+  /* Each mark looks like its thing does on wider screens, in small, with a border whose contrast is at least 3:1, which
+     the pale fills' isn't: sessions' is blue, grey once done, and brown once cancelled, in the color of the « ★ » of
+     the team member's own, and dashed for those that aren't announced, unavailabilities' violet, and available time is
+     a circle. */
   .calendar-mark-session,
-  .calendar-legend :is(.calendar-session, .calendar-unprotected) {
-    border: 1px solid #1d4fa3;
-  }
-
-  .calendar-mark-session.calendar-mark-done {
-    border-color: #767676;
-    background: #767676;
-  }
-
-  .calendar-mark-session.calendar-mark-cancelled {
-    border: 2px solid #8a6d00;
-    background: none;
-  }
-
-  /* The team member's own sessions are a « ★ » in place of a square: blue, grey once done, and hollow once
-     cancelled. */
-  .calendar-mark-session.calendar-mark-mine {
-    border: none;
-    background: none;
+  .calendar-legend .calendar-session {
+    border: 1px solid;
     color: #1d4fa3;
-    font-size: 17px;
-    line-height: 12px;
+  }
+
+  .calendar-mark-unavailability,
+  .calendar-legend .calendar-unavailability {
+    border: 1px solid #6a3fb5;
+  }
+
+  .calendar-mark-unannounced,
+  .calendar-legend .calendar-unannounced {
+    border-style: dashed;
+  }
+
+  /* Small enough to leave the corners of its square, and their dashes, to be seen. */
+  .calendar-mark-session.calendar-mark-mine {
+    font-size: 9px;
+    line-height: 10px;
     text-align: center;
   }
 
-  .calendar-mark-session.calendar-mark-mine.calendar-mark-done {
-    color: #767676;
-  }
-
-  .calendar-mark-session.calendar-mark-mine.calendar-mark-cancelled {
-    color: #8a6d00;
-  }
-
   /* Sessions outside protected time are striped in the sessions' blue, after the rules above, which would hide the
-     stripes; the « ★ »'s lighter, but at 3:1 at least against the page, and kept off it by a white halo. */
+     stripes, 1px inside their border, so that a dashed one stays seen; the « ★ »'s lighter, but at 3:1 at least against
+     the page, and kept off it by a white halo. */
   .calendar-mark.calendar-mark-unprotected,
   .calendar-legend .calendar-unprotected {
     background-image: repeating-linear-gradient(135deg, var(--stripes, #1d4fa3) 0 1.5px, transparent 1.5px 4px);
+    background-repeat: no-repeat;
+    background-position: 1px 1px;
+    background-size: calc(100% - 2px) calc(100% - 2px);
   }
 
   .calendar-mark-mine.calendar-mark-unprotected {

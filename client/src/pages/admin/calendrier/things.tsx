@@ -1,9 +1,9 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
-import { SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
+import { ANNOUNCED_LABELS, SESSION_STATUS_LABELS, THING_KIND_LABELS } from '../describe'
 import { sessionPath } from '../session-errors'
 import type { SessionStatus, TeamMemberReference } from '../../../session-fields'
-import { MINE } from './model'
+import { MINE, isUnannounced } from './model'
 import type { Thing, UnavailabilityName } from './model'
 
 // A session's title, linking to its page, and its status, unless it's planned, wherever the Calendrier page shows it.
@@ -53,9 +53,17 @@ export function UnavailabilityLabel({ title, calendar }: UnavailabilityName) {
 }
 
 // A thing's kind, "session", "★ session" for the team member's own (`mine`), which screen readers read "ma session", or
-// "indisponible", in its color and with its shape, framed in red when it's in a conflict.
-export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine: boolean; conflict: boolean }) {
-  const classes = ['calendar-kind', `calendar-${kind}`, conflict && 'calendar-conflict']
+// "indisponible", in its color and with its shape, dashed for a session that isn't announced, striped for one outside
+// protected time, framed in red when it's in a conflict that isn't approved (`conflict`).
+export function ThingKind({ thing, mine, conflict }: { thing: Thing; mine: boolean; conflict: boolean }) {
+  const { kind } = thing
+  const classes = [
+    'calendar-kind',
+    `calendar-${kind}`,
+    isUnannounced(thing) && 'calendar-unannounced',
+    thing.kind === 'session' && thing.unprotected && 'calendar-unprotected',
+    conflict && 'calendar-conflict',
+  ]
   return (
     <span className={classes.filter(Boolean).join(' ')}>
       {mine ? (
@@ -68,6 +76,11 @@ export function ThingKind({ kind, mine, conflict }: { kind: Thing['kind']; mine:
       )}
     </span>
   )
+}
+
+// Whether a thing is a session that isn't announced, on a line of its own, "non annoncée", or nothing.
+export function UnannouncedLine({ thing }: { thing: Thing }) {
+  return isUnannounced(thing) && <span className="calendar-note-line">{ANNOUNCED_LABELS.false}</span>
 }
 
 // Who's responsible for a session, on a line of its own: its assignees, in the server's order, "vous" for the team

@@ -5,7 +5,7 @@ import { gridDays, monthOf, quebecDayAndTime, shiftMonth } from '../../quebec-ti
 import { Button } from './button'
 import { useTabShownCount } from '../../api/use-tab-shown'
 import { useReportConflicts } from './conflict-count'
-import { SESSION_STATUS_LABELS, formatMonth } from './describe'
+import { ANNOUNCED_LABELS, SESSION_STATUS_LABELS, formatMonth } from './describe'
 import { useQueryParams } from './list'
 import { ChosenDay } from './calendrier/day'
 import { NewSessionForm } from './calendrier/new-session'
@@ -348,35 +348,51 @@ export function Calendrier() {
   )
 }
 
-// The legend's entries, with their tooltips, and the team member's calendar that each links to, if any: its path, and
-// what its link says it's the calendar of.
+// The legend's entries, with the classes of their looks, as the month's blocks have them, their tooltips, and the team
+// member's calendar that each links to, if any: its path, and what its link says it's the calendar of.
 const LEGEND = [
-  { kind: 'session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
+  { kind: 'session', look: 'calendar-session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
   {
     kind: 'unavailability',
+    look: 'calendar-unavailability',
     name: 'indisponible',
     tip: "Période où le studio n'est pas disponible pour des sessions.",
     calendar: { path: 'unavailabilities', of: 'indisponibilités' },
   },
   {
     kind: 'available',
+    look: 'calendar-available',
     name: 'disponible',
     tip: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     calendar: { path: 'availability', of: 'disponibilités' },
   },
-  { kind: 'conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
-  { kind: 'unprotected', name: 'hors plage protégée', tip: "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.", calendar: null },
+  { kind: 'conflict', look: 'calendar-conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
+  {
+    kind: 'unprotected',
+    look: 'calendar-session calendar-unprotected',
+    name: 'hors plage protégée',
+    tip: "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
+    calendar: null,
+  },
+  {
+    kind: 'unannounced',
+    look: 'calendar-session calendar-unannounced',
+    name: ANNOUNCED_LABELS.false,
+    tip: "Session qui n'est pas annoncée : seule l'équipe la voit.",
+    calendar: null,
+  },
 ] as const
 
-// What sessions, unavailabilities, available time, conflicts and sessions outside protected time are, in tooltips, with
-// their looks, and on narrow screens their marks (see calendrier.css), and the links to the team member's calendars of
-// the sessions, the unavailabilities and the available time once their token is known.
+// What sessions, unavailabilities, available time, conflicts, sessions outside protected time and sessions that aren't
+// announced are, in tooltips, with their looks, and on narrow screens their marks (see calendrier.css), and the links
+// to the team member's calendars of the sessions, the unavailabilities and the available time once their token is
+// known.
 function Legend({ token }: { token: string | null }) {
   return (
     <ul className="calendar-legend" aria-label="Légende">
-      {LEGEND.map(({ kind, name, tip, calendar }) => (
+      {LEGEND.map(({ kind, look, name, tip, calendar }) => (
         <li key={kind}>
-          <span className={`calendar-swatch calendar-${kind}`} />
+          <span className={`calendar-swatch ${look}`} />
           <Button className="calendar-legend-tip" tip={tip}>
             {name}
           </Button>

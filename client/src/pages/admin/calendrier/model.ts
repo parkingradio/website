@@ -146,6 +146,9 @@ export const isMine = (thing: Thing, you: string | undefined): thing is Extract<
 // What the team member's own sessions are called, in place of their kind.
 export const MINE = 'ma session'
 
+// Whether a thing is a session that isn't announced (see "Announced" in docs/design/server/sessions.md).
+export const isUnannounced = (thing: Thing) => thing.kind === 'session' && !thing.announced
+
 // A thing's name alone, without its calendar's: a session's title, or an unavailability's, or its calendar's name when
 // it has none.
 export const nameOf = (thing: NamedThing) => (thing.kind === 'session' ? thing.title : (thing.title ?? thing.calendar))

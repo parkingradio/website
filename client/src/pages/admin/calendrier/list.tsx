@@ -3,7 +3,7 @@ import { formatDayInYear, formatMonth, sessionPerformers } from '../describe'
 import { useLoggedInUser } from '../logged-in'
 import { briefTimes, isMine, nameOf, nothingIn, startDay } from './model'
 import type { ListedMonth, ListedThing, NothingListed } from './model'
-import { SessionAssignees, SessionStatus, ThingKind, UnavailabilityLabel } from './things'
+import { SessionAssignees, SessionStatus, ThingKind, UnannouncedLine, UnavailabilityLabel } from './things'
 
 // The list: the sessions and unavailabilities of the 365 days from today, month by month, each thing once, in columns,
 // and one line for months in a row where nothing is listed (see "The list" in docs/design/client/admin/calendrier.md).
@@ -46,13 +46,13 @@ export function List({ nameId, months, onShowDay }: ListProps) {
 
 // A thing's row, in columns: its day, its kind, its times in brief on that day, then what it is, whether it's a session
 // outside protected time, and each of its conflicts, with the day it starts when it's on another day, then a session's
-// assignees, on a line of their own, which alone wrap.
+// assignees, and whether it isn't announced, on lines of their own, which alone wrap.
 function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing }) {
   const you = useLoggedInUser()?.id
   const performers = thing.kind === 'session' && sessionPerformers(thing)
   return (
     <>
-      <span className="calendar-line-when">{formatDayInYear(day)}</span> <ThingKind kind={thing.kind} mine={isMine(thing, you)} conflict={conflicts.length > 0} />{' '}
+      <span className="calendar-line-when">{formatDayInYear(day)}</span> <ThingKind thing={thing} mine={isMine(thing, you)} conflict={conflicts.length > 0} />{' '}
       <span>{briefTimes(thing, day)}</span>{' '}
       <span className="calendar-line-what">
         {thing.kind === 'session' ? (
@@ -75,6 +75,7 @@ function ListedText({ listed: { day, thing, conflicts } }: { listed: ListedThing
           </Fragment>
         ))}
         {thing.kind === 'session' && <SessionAssignees assignees={thing.assignees} you={you} />}
+        <UnannouncedLine thing={thing} />
       </span>
     </>
   )
