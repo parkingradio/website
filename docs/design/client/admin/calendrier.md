@@ -45,9 +45,8 @@ annoncée" each have a tooltip that says what it is (see [Tooltips](layout.md#to
 - "indisponible": « Période où le studio n'est pas disponible pour des sessions. »
 - "disponible": « Plage protégée pour les sessions, sans session ni indisponibilité. »
 - "conflit": « Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé. »
-- "hors plage protégée": « Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une
-  indisponibilité. »
-- "non annoncée": « Session qui n'est pas annoncée : seule l'équipe la voit. »
+- "hors plage protégée": « Session qui n'est pas dans une plage protégée. »
+- "non annoncée": « Session qui n'est pas annoncée publiquement. »
 
 On narrow screens like phones, the month shows them as marks instead (see [On phones](#on-phones)), and the legend is
 folded behind "légende", with a chevron like "À régler"'s, which unfolds its entries, with their tooltips and links,

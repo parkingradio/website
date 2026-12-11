@@ -637,8 +637,8 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-    'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
-    'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
+    'hors plage protégée': "Session qui n'est pas dans une plage protégée.",
+    'non annoncée': "Session qui n'est pas annoncée publiquement.",
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })

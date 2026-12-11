@@ -358,8 +358,8 @@ describe('Calendrier', () => {
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-        'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
-        'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
+        'hors plage protégée': "Session qui n'est pas dans une plage protégée.",
+        'non annoncée': "Session qui n'est pas annoncée publiquement.",
       }
       // With its look, e.g. the stripes of the sessions outside protected time, or the « ★ » of the team member's own
       // sessions, which screen readers leave out.

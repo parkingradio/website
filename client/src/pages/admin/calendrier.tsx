@@ -380,14 +380,14 @@ const LEGEND: LegendEntry[] = [
     kind: 'unprotected',
     look: 'calendar-session calendar-unprotected',
     name: 'hors plage protégée',
-    tip: "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
+    tip: "Session qui n'est pas dans une plage protégée.",
     calendar: null,
   },
   {
     kind: 'unannounced',
     look: 'calendar-session calendar-unannounced',
     name: ANNOUNCED_LABELS.false,
-    tip: "Session qui n'est pas annoncée : seule l'équipe la voit.",
+    tip: "Session qui n'est pas annoncée publiquement.",
     calendar: null,
   },
 ]
