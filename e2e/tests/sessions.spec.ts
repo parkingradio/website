@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, own, tabToNext, timeField } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -273,7 +273,7 @@ test('a takeover and its set are given the applications they come from in their 
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
-  const set = { performers: [{ id: mine.artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
+  const set = { performers: [{ id: mine.artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
   expect((await page.request.post(`/api/admin/sessions/${id}/sets`, { data: set })).ok()).toBe(true)
   await mockRaEvents(page)
 
@@ -281,18 +281,19 @@ test('a takeover and its set are given the applications they come from in their 
   await page.goto(`/admin/sessions/${id}`)
   await expect(value(page, 'Candidature')).toHaveText('-')
   await page.getByRole('button', { name: 'modifier', exact: true }).click()
-  const picker = page.getByRole('combobox', { name: 'Candidature' })
+  const picker = page.getByRole('combobox', { name: 'Candidature', exact: true })
   await expect(picker).toHaveValue('Aucune candidature')
   await picker.click()
   await page.getByRole('option', { name: /^Reçue le / }).click()
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await expect(value(page, 'Candidature').getByRole('link')).toHaveAttribute('href', `/admin/candidatures/${collectives}`)
 
-  // The set's, among its performer's.
+  // The set's, among its performer's, on their line, named in short.
   const sets = page.getByRole('table', { name: 'Sets' })
+  const setPicker = page.getByRole('combobox', { name: `Candidature de ${mine.artist.name}` })
   await sets.getByRole('button', { name: /^modifier : / }).click()
-  await picker.click()
-  await page.getByRole('option', { name: new RegExp(`^${mine.artist.name}, reçue le `) }).click()
+  await setPicker.click()
+  await page.getByRole('option', { name: /^reçue le / }).click()
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await sets.getByRole('link', { name: /^Candidature reçue le / }).click()
   await expect(page).toHaveURL(`/admin/candidatures/${artists}`)
@@ -304,21 +305,21 @@ test('a takeover and its set are given the applications they come from in their 
 
   // Taken away.
   await sets.getByRole('button', { name: /^modifier : / }).click()
-  await picker.click()
-  await page.getByRole('option', { name: 'Aucune candidature' }).click()
+  await setPicker.click()
+  await page.getByRole('option', { name: 'aucune candidature', exact: true }).click()
   await page.getByRole('button', { name: 'enregistrer' }).click()
   await expect(sets.getByRole('link', { name: /^Candidature/ })).toHaveCount(0)
 
   // Picked again, as the set's only one, once its performer is taken out and added back, though not as its form opens.
   await sets.getByRole('button', { name: /^modifier : / }).click()
-  await expect(picker).toHaveValue('Aucune candidature')
+  await expect(setPicker).toHaveValue('aucune candidature')
   // Once the form has loaded what it picks from, until which its performers can't be taken out.
   const remove = page.getByRole('button', { name: `retirer ${mine.artist.name}` })
   await expect(remove).not.toHaveAttribute('aria-disabled')
   await remove.click()
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()
-  await expect(picker).toHaveValue(new RegExp(`^${mine.artist.name}, reçue le `))
+  await expect(setPicker).toHaveValue(/^reçue le /)
   await page.getByRole('button', { name: 'annuler' }).click()
 
   expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
@@ -375,7 +376,7 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   const newSet = page.getByRole('region', { name: 'Nouveau set' })
   await expect(newSet.getByRole('heading', { name: 'Nouveau set' })).toBeFocused()
   await expect(newSet.getByRole('heading', { name: 'Nouveau set' })).toBeInViewport()
-  await expect(newSet.getByRole('combobox', { name: 'Candidature' })).toHaveValue(new RegExp(`^${mine.artist.name}, reçue le `))
+  await expect(newSet.getByRole('combobox', { name: `Candidature de ${mine.artist.name}` })).toHaveValue(/^reçue le /)
   // An hour, after the first one, whose duration doesn't count.
   await expect(newSet.getByRole('group', { name: 'Durée' }).getByLabel('heures')).toHaveValue('1')
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
@@ -418,7 +419,7 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   await page.goto(`/admin/candidatures/${collectives}`)
   await page.getByRole('link', { name: 'créer une session' }).click()
   await expect(page.getByRole('combobox', { name: 'Collectif' })).toHaveValue(mine.collective.name)
-  await expect(page.getByRole('combobox', { name: 'Candidature' })).toHaveValue(/^Reçue le /)
+  await expect(page.getByRole('combobox', { name: 'Candidature', exact: true })).toHaveValue(/^Reçue le /)
   await dayInput(page, 'Début').fill(otherDay)
   await fillTime(timeField(page, 'Début'), '20:00')
   await fillTime(timeField(page, 'Fin'), '23:00')
@@ -430,6 +431,84 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
 
   for (const path of [sessionPage, takeoverPage]) expect((await page.request.delete(`/api${path}`)).ok()).toBe(true)
   await deleteOwn(page, mine)
+})
+
+test("a set of two artists who applied separately comes from both their applications, which it links to, and which can be linked to it", async ({ page, isMobile }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  // On a phone, each one's "Candidature" goes under their name, within their row.
+  if (isMobile) await page.setViewportSize(NARROW)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const [first, second] = await Promise.all(
+    ['A', 'B'].map(async (letter) => {
+      const name = `Artiste ${letter} e2e ${unique}`
+      const created = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
+      expect(created.ok()).toBe(true)
+      return { name, id: (await created.json()).artist.id as string }
+    }),
+  )
+  const firsts = await addOwnApplication(page, { artistId: first.id, dates: [day] })
+  const seconds = await addOwnApplication(page, { artistId: second.id, dates: [day] })
+  const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
+  const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+  expect(created.ok()).toBe(true)
+  const id: string = (await created.json()).session.id
+
+  // Each one's is picked as they're added, on their line.
+  await page.goto(`/admin/sessions/${id}`)
+  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  const newSet = page.getByRole('region', { name: 'Nouveau set' })
+  const artistPicker = newSet.getByRole('combobox', { name: 'Ajouter un artiste' })
+  for (const { name } of [first, second]) {
+    await artistPicker.fill(name)
+    await newSet.getByRole('option', { name: new RegExp(`^${name}`) }).click()
+    // On their line.
+    const picker = page.getByRole('combobox', { name: `Candidature de ${name}` })
+    await expect(newSet.getByRole('listitem').filter({ has: picker })).toContainText(name)
+    await expect(picker).toHaveValue(/^reçue le /)
+  }
+  expect(await scrollsSideways(page)).toBe(false)
+  await newSet.getByRole('button', { name: 'ajouter le set' }).click()
+  const sets = page.getByRole('table', { name: 'Sets' })
+  for (const [{ name }, application] of [[first, firsts], [second, seconds]] as const) {
+    // Named after its artist, then by when it was received for screen readers.
+    const link = sets.getByRole('link', { name: new RegExp(`^Candidature de ${name}, reçue le `) })
+    await expect(link).toHaveText(`Candidature de ${name}`)
+    await expect(link).toHaveAttribute('href', `/admin/candidatures/${application}`)
+  }
+
+  // Its form, opened on a fresh page, has their rows close together, as in other lists: each one's box, within its item.
+  await page.reload()
+  await sets.getByRole('button', { name: /^modifier : / }).click()
+  const form = page.getByRole('region', { name: `Set de ${first.name} et ${second.name}` })
+  await expect(form.getByRole('combobox', { name: `Candidature de ${second.name}` })).toBeEnabled()
+  const rows = form.getByRole('group', { name: 'Artistes' }).getByRole('listitem').locator(':scope > div')
+  const [above, below] = await Promise.all((await rows.all()).map((row) => row.boundingBox()))
+  expect(below!.y - (above!.y + above!.height)).toBeLessThan(12)
+  await form.getByRole('button', { name: 'annuler' }).click()
+
+  // Both are planned by it.
+  await page.goto(`/admin/candidatures/${seconds}`)
+  await expect(page.getByRole('button', { name: 'planifiée' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('table', { name: 'Sets' }).getByRole('row')).toHaveCount(2)
+
+  // Another of the second artist's, linked to the set from its page, takes that artist's place in it, once confirmed, and
+  // the first artist's stays.
+  const other = await addOwnApplication(page, { artistId: second.id, dates: [day] })
+  await page.goto(`/admin/candidatures/${other}`)
+  await page.getByRole('button', { name: 'lier un set existant' }).click()
+  const setPicker = page.getByRole('combobox', { name: 'Set' })
+  await expect(setPicker).toHaveAttribute('placeholder', 'choisir un set…')
+  await setPicker.click()
+  await page.getByRole('option', { name: new RegExp(`^Set de ${first.name} et ${second.name}`) }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'lier le set' }).click()
+  await expect(page.getByRole('table', { name: 'Sets' }).getByRole('row')).toHaveCount(2)
+  const { session } = await (await page.request.get(`/api/admin/sessions/${id}`)).json()
+  expect(session.sets[0].applications.map(({ id }: { id: string }) => id)).toEqual([firsts, other])
+
+  expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
+  for (const { id } of [first, second]) expect((await page.request.delete(`/api/admin/artists/${id}`)).ok()).toBe(true)
 })
 
 // Adds a collective of the test's own, with an artist of its own whom the server creates with it, through the API, with
@@ -733,7 +812,7 @@ test("a set is moved to another session from its row, which says where it went, 
   const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name: performer }) } })
   expect(artist.ok()).toBe(true)
   const artistId: string = (await artist.json()).artist.id
-  const set = { performers: [{ id: artistId }], durationMinutes: 60, performanceTypes: ['dj'], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
+  const set = { performers: [{ id: artistId }], durationMinutes: 60, performanceTypes: ['dj'], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
   // Two sessions of the test's own, on days of their own, the first with two sets, the second, of an hour, with one.
   const addSession = async (name: string, start: string, durationMinutes: number, sets: object[]) => {
     const fields = { start, durationMinutes, type: 'other', takeover: null, application: null, name, raEvent: null, description: '', assignees: [], sets }

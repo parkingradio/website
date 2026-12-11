@@ -345,9 +345,6 @@ export const sets = pgTable(
     youtubeVideoId: text('youtube_video_id'),
     // Where the set's track starts in its video, in milliseconds, 0 when they're in sync (see SET_FIELDS).
     youtubeVideoOffsetMs: integer('youtube_video_offset_ms').notNull().default(0),
-    // The application the set comes from, which is one of its performers', as the server checks, under the sessions' lock
-    // (see sessions/store.ts). Deleting the application takes it from the set, which stays.
-    applicationId: uuid('application_id').references(() => applications.id, { onDelete: 'set null' }),
     // The email of the team member who last changed the set, and when (null until then). Status changes don't count.
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
@@ -358,7 +355,6 @@ export const sets = pgTable(
     statusUpdatedAt: timestamp('status_updated_at', { withTimezone: true }),
   },
   (table) => [
-    index('sets_application_id_idx').on(table.applicationId),
     // A track, or a video, belongs to at most one set.
     uniqueIndex('sets_soundcloud_track_id_idx').on(table.soundcloudTrackId),
     uniqueIndex('sets_youtube_video_id_idx').on(table.youtubeVideoId),
@@ -390,6 +386,23 @@ export const setPerformers = pgTable(
     // With the artist first, so that it also finds an artist's sets.
     uniqueIndex('set_performers_artist_id_set_id_idx').on(table.artistId, table.setId),
   ],
+)
+
+// The applications each set comes from, in no order: each one of its performers', at most one per performer, as the
+// server checks, under the sessions' lock (see sessions/store.ts), since that spans set_performers and applications.
+// Deleting the set or the application deletes their rows, so the set stays without it. The index on the application
+// finds its sets.
+export const setApplications = pgTable(
+  'set_applications',
+  {
+    setId: uuid('set_id')
+      .notNull()
+      .references(() => sets.id, { onDelete: 'cascade' }),
+    applicationId: uuid('application_id')
+      .notNull()
+      .references(() => applications.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.setId, table.applicationId] }), index('set_applications_application_id_idx').on(table.applicationId)],
 )
 
 // The radio's rotation of sets: its sets, in the order of their positions (see "The rotation of sets" in

@@ -25,16 +25,19 @@ const INVARIANTS: Record<string, SQL> = {
   'A done session has no planned set': sql`
     select sets.id::text from sets join sessions on sessions.id = sets.session_id
     where sessions.status = 'done' and sets.status = 'planned'`,
-  "A set's application is one of its performers'": sql`
-    select sets.id::text from sets join applications on applications.id = sets.application_id
-    where not exists (select from set_performers where set_id = sets.id and artist_id = applications.artist_id)`,
+  "Each of a set's applications is one of its performers'": sql`
+    select set_applications.set_id::text from set_applications join applications on applications.id = set_applications.application_id
+    where not exists (select from set_performers where set_id = set_applications.set_id and artist_id = applications.artist_id)`,
+  'A set has at most one application per performer': sql`
+    select set_applications.set_id::text from set_applications join applications on applications.id = set_applications.application_id
+    group by set_applications.set_id, applications.artist_id having count(*) > 1`,
   "A session's application is that of the collective whose takeover it is": sql`
     select sessions.id::text from sessions join applications on applications.id = sessions.application_id
     where applications.collective_id is distinct from sessions.takeover_id`,
   "A rejected application has no set or session that's planned or done": sql`
     select applications.id::text from applications
     where decision = 'rejected' and (
-      exists (select from sets where application_id = applications.id and status <> 'cancelled')
+      exists (select from set_applications join sets on sets.id = set_id where application_id = applications.id and status <> 'cancelled')
       or exists (select from sessions where application_id = applications.id and status <> 'cancelled'))`,
   // The positions the server keeps them in, which the database's constraints only keep from being repeated.
   "A session's sets are in an order: their positions are 0 to n - 1": sql`

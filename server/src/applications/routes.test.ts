@@ -78,7 +78,11 @@ const store: ApplicationsStore = {
 let linked: StoredSession[] = []
 const sessions: Pick<SessionsStore, 'ofApplications'> = {
   ofApplications: vi.fn<SessionsStore['ofApplications']>(async (ids) =>
-    linked.filter((session) => [session, ...session.sets].some(({ applicationId }) => applicationId !== null && ids.includes(applicationId))),
+    linked.filter(
+      (session) =>
+        (session.applicationId !== null && ids.includes(session.applicationId)) ||
+        session.sets.some((set) => set.applications.some(({ id }) => ids.includes(id))),
+    ),
   ),
 }
 
@@ -167,11 +171,13 @@ function storedSet(changes: Partial<StoredSet>): StoredSet {
     soundcloudTrackUrl: null,
     youtubeVideoId: null,
     youtubeVideoOffsetMs: 0,
-    applicationId: null,
-    application: null,
+    applications: [],
     ...changes,
   }
 }
+
+// What a set that comes from the applications `ids` has of them, as the sessions' store would find it.
+const setLink = (...ids: string[]): Partial<StoredSet> => ({ applications: ids.map((id) => ({ id, receivedAt: new Date(), artistId: 'artist-1' })) })
 
 async function create(app: App, changes: object = {}) {
   return send(app, 'POST', '/api/admin/applications', application(changes))
@@ -495,7 +501,7 @@ describe('applications routes', () => {
       await send(app, 'PUT', '/api/admin/applications/application-2/decision', { decision: 'accepted' })
       await send(app, 'PUT', '/api/admin/applications/application-4/decision', { decision: 'rejected' })
       // Planned by its set, though it's still new.
-      linked = [storedSession({ sets: [storedSet({ applicationId: 'application-3', application: { id: 'application-3', receivedAt: new Date() } })] })]
+      linked = [storedSession({ sets: [storedSet(setLink('application-3'))] })]
 
       expect(await listed(app, 'status=new')).toEqual(['application-5', 'application-1'])
       expect(await listed(app, 'status=planned')).toEqual(['application-3'])
@@ -553,10 +559,11 @@ describe('applications routes', () => {
       const app = await buildApp()
       await create(app)
       await create(app, { artistId: undefined, collectiveId: 'collective-1' })
+      await create(app, { artistId: 'artist-2' })
       const link = (id: string) => ({ applicationId: id, application: { id, receivedAt: new Date() } })
       linked = [
         // A takeover without a date, which comes from the collective's application, with a set that comes from another one.
-        storedSession({ id: 'session-1', ...link('application-2'), sets: [storedSet({ id: 'set-1', ...link('application-3') })] }),
+        storedSession({ id: 'session-1', ...link('application-2'), sets: [storedSet({ id: 'set-1', ...setLink('application-3') })] }),
         // An evening where the artist's set was cancelled, then the one that replaced it, which comes from the same
         // application.
         storedSession({
@@ -567,8 +574,9 @@ describe('applications routes', () => {
           startAt: new Date('2026-11-15T02:00:00Z'),
           sets: [
             storedSet({ id: 'set-2' }),
-            storedSet({ id: 'set-3', position: 1, status: 'cancelled', ...link('application-1') }),
-            storedSet({ id: 'set-4', position: 2, durationMinutes: null, ...link('application-1') }),
+            storedSet({ id: 'set-3', position: 1, status: 'cancelled', ...setLink('application-1') }),
+            // Played by both artists, each of whom it comes from an application of.
+            storedSet({ id: 'set-4', position: 2, durationMinutes: null, ...setLink('application-1', 'application-3') }),
           ],
         }),
       ]
@@ -588,12 +596,15 @@ describe('applications routes', () => {
         sets: [],
         sessions: [{ id: 'session-1', title: 'LES ONDES TAKEOVER', start: null, end: null, durationMinutes: 240, status: 'planned' }],
       })
+      const other = await send(app, 'GET', '/api/admin/applications/application-3')
+      expect(other.json().application.sets.map(({ id }: { id: string }) => id)).toEqual(['set-1', 'set-4'])
       const list = (await send(app, 'GET', '/api/admin/applications')).json().applications
       expect(list.map(({ id, sets, sessions }: { id: string; sets: unknown[]; sessions: unknown[] }) => [id, sets.length, sessions.length])).toEqual([
+        ['application-3', 2, 0],
         ['application-2', 0, 1],
         ['application-1', 2, 0],
       ])
-      expect(sessions.ofApplications).toHaveBeenLastCalledWith(['application-2', 'application-1'])
+      expect(sessions.ofApplications).toHaveBeenLastCalledWith(['application-3', 'application-2', 'application-1'])
     })
   })
 
@@ -698,7 +709,7 @@ describe('applications routes', () => {
     it('responds with the status its sets or sessions give it, whatever was decided', async () => {
       const app = await buildApp()
       await create(app)
-      linked = [storedSession({ sets: [storedSet({ applicationId: 'application-1', application: { id: 'application-1', receivedAt: new Date() } })] })]
+      linked = [storedSession({ sets: [storedSet(setLink('application-1'))] })]
       const response = await send(app, 'PUT', '/api/admin/applications/application-1/decision', { decision: 'accepted' })
       expect(response.json().application).toMatchObject({ status: 'planned', decision: 'accepted', decisionUpdatedBy: 'admin@example.com' })
       expect(rows[0].decision).toBe('accepted')

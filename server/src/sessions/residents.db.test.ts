@@ -40,7 +40,7 @@ async function asResident(method: Method, url: string, payload?: object) {
 
 // A new set, played by the artist `performer`, by their id.
 function newSet(performer: string) {
-  return { performers: [{ id: performer }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null }
+  return { performers: [{ id: performer }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
 }
 
 // Adds a session with a set, as an admin, assigned to `assignees`, and returns their ids.

@@ -959,7 +959,7 @@ describe('A collective’s page', () => {
       youtubeVideo: null,
       youtubeVideoOffsetMs: 0,
       cover: null,
-      application: null,
+      applications: [],
       createdAt: TAKEOVER.createdAt,
       createdBy: TAKEOVER.createdBy,
       updatedBy: null,

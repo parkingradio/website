@@ -7,7 +7,7 @@ import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { NewPhoto } from '../artists/store.js'
 import type { Queryable } from '../db/connection.js'
-import { applications, artists, collectives, sessionAssignees, sessions, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
+import { applications, artists, collectives, sessionAssignees, sessions, setApplications, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
 import { ASSIGNEES_FOR_STAFF, NOT_THE_ASSIGNEE } from '../team/roles.js'
 import { isUuid } from '../db/uuid.js'
 import {
@@ -15,6 +15,7 @@ import {
   NOT_THE_SESSIONS_APPLICATION,
   NOT_THE_SETS_APPLICATION,
   NO_SUCH_APPLICATION,
+  ONE_APPLICATION_PER_PERFORMER,
   NO_SUCH_ARTIST,
   NO_SUCH_COLLECTIVE,
   NO_SUCH_SESSION,
@@ -25,13 +26,14 @@ import type { BrokenRule, SentPerformer, Status } from './fields.js'
 
 // Keeps sessions, their sets and the sets' performers in the database (see docs/design/server/sessions.md).
 
-// The application a set or a session comes from, as they give it.
+// The application a session comes from, as it gives it, and one a set comes from, with its artist.
 export type StoredApplicationLink = { id: string; receivedAt: Date }
+export type StoredSetApplication = StoredApplicationLink & { artistId: string }
 
-// A set, as the database keeps it, with its performers, in order, and its application. Its position is its place among
-// its session's sets, from 0 (see "sets" in db/schema.ts).
+// A set, as the database keeps it, with its performers, in order, and its applications, in the order of their artists
+// among its performers. Its position is its place among its session's sets, from 0 (see "sets" in db/schema.ts).
 export type SetRow = typeof sets.$inferSelect
-export type StoredSet = SetRow & { performers: Reference[]; application: StoredApplicationLink | null }
+export type StoredSet = SetRow & { performers: Reference[]; applications: StoredSetApplication[] }
 
 // A session, as the database keeps it, with the collective whose takeover it is, its application, its assignees, by
 // email, as the team's list has them, and its sets, in order.
@@ -54,8 +56,9 @@ export function flyerColumns(flyer: Pick<NewPhoto, 'key' | 'type'> | null) {
 }
 
 // What's saved of a session, or a set, when it's added or changed: everything but who did it, and its status, a
-// session's flyer (see `flyerColumns`), and a set's position, which the store gives it. A session's assignees, by their
-// ids, without duplicates, in any order, are saved apart from its row.
+// session's flyer (see `flyerColumns`), and a set's position, which the store gives it. A session's assignees, and a
+// set's applications, by their ids, without duplicates, in any order, are saved apart from its row, like a set's
+// performers.
 export type SessionChanges = Pick<
   SessionRow,
   'startAt' | 'durationMinutes' | 'type' | 'name' | 'takeoverId' | 'applicationId' | 'raEventId' | 'description'
@@ -69,10 +72,9 @@ export type SetChanges = Pick<
   | 'soundcloudTrackId'
   | 'soundcloudTrackUrl'
   | 'youtubeVideoId'
-  | 'applicationId'
 > &
   // Left out when a set is added, 0.
-  Partial<Pick<SetRow, 'youtubeVideoOffsetMs'>> & { performers: SentPerformer[] }
+  Partial<Pick<SetRow, 'youtubeVideoOffsetMs'>> & { performers: SentPerformer[]; applicationIds: string[] }
 // Who changes a status, and when, and to what.
 export type StatusChangedBy = { statusUpdatedBy: string; statusUpdatedAt: Date }
 export type StatusChange = StatusChangedBy & { status: Status }
@@ -86,12 +88,12 @@ class Refused extends Error {
 }
 
 // Thrown when a session or a set can't be saved because the takeover's collective, one of its performers, its
-// application, or one of its assignees, doesn't exist. The message says which.
+// applications, or one of its assignees, doesn't exist. The message says which.
 export class NoSuchReference extends Refused {}
 
 // Thrown when a change would make a session or a set break a rule that involves several of its fields, with the fields
-// it doesn't change as they are (see `brokenSessionRule` in sessions/fields.ts, and `checkAnnounced`), its application
-// (see `checkSessionApplication` and `checkSetApplication`), or its assignees (see `checkAssignees`). The message says
+// it doesn't change as they are (see `brokenSessionRule` in sessions/fields.ts, and `checkAnnounced`), its applications
+// (see `checkSessionApplication` and `checkSetApplications`), or its assignees (see `checkAssignees`). The message says
 // which.
 export class BrokenFields extends Refused {}
 
@@ -234,8 +236,8 @@ export type SessionsStore = {
   // done, as whoever adds the set, when they do (see `followSets`). Throws a NoSuchReference, a BrokenFields or a
   // Conflict.
   addSet(sessionId: string, set: NewSet, onlyAssignedTo: string | null): Promise<StoredSession | null>
-  // Changes the set's fields that `changes` has, and its performers when it has them, but not its session (see
-  // `moveSetToSession`), its position or its status. Throws a BrokenFields, a NoSuchReference or a Conflict.
+  // Changes the set's fields that `changes` has, and its performers and its applications when it has them, but not its
+  // session (see `moveSetToSession`), its position or its status. Throws a BrokenFields, a NoSuchReference or a Conflict.
   updateSet(
     id: string,
     changes: Partial<SetChanges> & { updatedBy: string; updatedAt: Date },
@@ -267,37 +269,49 @@ export type SessionsStore = {
   ofApplications(applicationIds: string[]): Promise<StoredSession[]>
 }
 
-// The application with `id`, and when it was received, as a set or a session gives it, or null for none.
+// The application with `id`, and when it was received, as a session gives it, or null for none.
 function storedApplicationLink(id: string | null, receivedAt: Date | null): StoredApplicationLink | null {
   return id === null ? null : { id, receivedAt: receivedAt! }
 }
 
-// The sets of the sessions `sessionIds`, by session, in order, with their performers.
-async function setsOf(db: Queryable, sessionIds: string[]): Promise<Map<string, StoredSet[]>> {
-  const rows = await db
-    .select({ set: sets, receivedAt: applications.receivedAt })
-    .from(sets)
-    .leftJoin(applications, eq(applications.id, sets.applicationId))
-    .where(inArray(sets.sessionId, sessionIds))
-    .orderBy(asc(sets.position))
-  const performers =
-    rows.length === 0
-      ? []
-      : await db
-          .select({ setId: setPerformers.setId, id: artists.id, name: artists.name })
-          .from(setPerformers)
-          .innerJoin(artists, eq(artists.id, setPerformers.artistId))
-          .where(inArray(setPerformers.setId, rows.map(({ set }) => set.id)))
-          .orderBy(asc(setPerformers.position))
-  const performersOf = new Map<string, Reference[]>()
-  for (const { setId, ...performer } of performers) {
-    if (!performersOf.has(setId)) performersOf.set(setId, [])
-    performersOf.get(setId)!.push(performer)
+// `rows`, without their `setId`, by set, in their order.
+function bySet<T extends { setId: string }>(rows: T[]): Map<string, Omit<T, 'setId'>[]> {
+  const found = new Map<string, Omit<T, 'setId'>[]>()
+  for (const { setId, ...row } of rows) {
+    if (!found.has(setId)) found.set(setId, [])
+    found.get(setId)!.push(row)
   }
+  return found
+}
+
+// The sets of the sessions `sessionIds`, by session, in order, with their performers and their applications.
+async function setsOf(db: Queryable, sessionIds: string[]): Promise<Map<string, StoredSet[]>> {
+  const rows = await db.select().from(sets).where(inArray(sets.sessionId, sessionIds)).orderBy(asc(sets.position))
+  if (rows.length === 0) return new Map()
+  const setIds = rows.map(({ id }) => id)
+  const [performers, applicationRows] = await Promise.all([
+    db
+      .select({ setId: setPerformers.setId, id: artists.id, name: artists.name })
+      .from(setPerformers)
+      .innerJoin(artists, eq(artists.id, setPerformers.artistId))
+      .where(inArray(setPerformers.setId, setIds))
+      .orderBy(asc(setPerformers.position)),
+    // In the order of their artists among the performers, which they are (see `checkSetApplications`): a set's
+    // applications are artists'.
+    db
+      .select({ setId: setApplications.setId, id: applications.id, receivedAt: applications.receivedAt, artistId: sql<string>`${applications.artistId}` })
+      .from(setApplications)
+      .innerJoin(applications, eq(applications.id, setApplications.applicationId))
+      .leftJoin(setPerformers, and(eq(setPerformers.setId, setApplications.setId), eq(setPerformers.artistId, applications.artistId)))
+      .where(inArray(setApplications.setId, setIds))
+      .orderBy(asc(setPerformers.position), asc(applications.id)),
+  ])
+  const performersOf = bySet(performers)
+  const applicationsOf = bySet(applicationRows)
   const found = new Map<string, StoredSet[]>()
-  for (const { set, receivedAt } of rows) {
+  for (const set of rows) {
     if (!found.has(set.sessionId)) found.set(set.sessionId, [])
-    found.get(set.sessionId)!.push({ ...set, performers: performersOf.get(set.id) ?? [], application: storedApplicationLink(set.applicationId, receivedAt) })
+    found.get(set.sessionId)!.push({ ...set, performers: performersOf.get(set.id) ?? [], applications: applicationsOf.get(set.id) ?? [] })
   }
   return found
 }
@@ -376,31 +390,33 @@ async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSe
   return set ? { session, set } : null
 }
 
-// Every transaction that writes sessions, sets or their performers takes this lock first, and so do deleting an artist,
-// which writes them too, by deleting the artist's rows in set_performers, and their applications (see below), deleting a
-// collective, which mustn't have takeovers, deleting an application, which takes it from its sets and sessions,
-// revoking a team member, which takes them from the assignees of sessions, changing a team member's role, which
-// mustn't happen along with revoking, or with another one, so that there's always an admin, and changing what the team
-// decided about an application, since a rejected one mustn't have sets or sessions that are planned or done (see
-// artists/store.ts, collectives/store.ts, applications/store.ts and team/store.ts). They're done one at a time, so
-// that:
+// Every transaction that writes sessions, sets, their performers or their applications takes this lock first, and so
+// do deleting an artist, which writes them too, by deleting the artist's rows in set_performers, and their applications
+// (see below), deleting a collective, which mustn't have takeovers, deleting an application, which takes it from its
+// sets and sessions, revoking a team member, which takes them from the assignees of sessions, changing a team member's
+// role, which mustn't happen along with revoking, or with another one, so that there's always an admin, and changing
+// what the team decided about an application, since a rejected one mustn't have sets or sessions that are planned or
+// done (see artists/store.ts, collectives/store.ts, applications/store.ts and team/store.ts). They're done one at a
+// time, so that:
 // - Two sessions that would overlap can't both be inserted into the index of the exclusion constraint sessions_no_overlap,
 //   then each wait for the other to end before it could tell whether they overlap, which Postgres would end as a
 //   deadlock, rather than with the constraint's error. Taking an application from a session rewrites its row, which
 //   checks the constraint again too.
 // - What a write reads can't change until it's done: the rule that spans sessions and sets (a cancelled session only has
-//   cancelled sets), whether the session, the set, the takeover's collective, the performers, the application and the
+//   cancelled sets), whether the session, the set, the takeover's collective, the performers, the applications and the
 //   assignees exist, and so whether the foreign keys hold, rather than failing unexpectedly once they're checked,
 //   without locking their rows, which would keep their profiles from being changed in the meantime, whether a
 //   collective that's deleted has takeovers, the statuses of a session's sets, which its own follows (see `followSets`),
 //   who an application belongs to and whether it's rejected, which its rules are about (see "Applications" in
-//   docs/design/server/sessions.md), whether an application has sets or sessions that are planned or done, which
-//   rejecting it is about, a session's assignees, whom a resident's change is checked against, and a session's sets'
-//   positions and how many there are, which adding, moving and deleting a set work from, so that the positions stay
-//   0 to n - 1 (see "sets" in db/schema.ts).
+//   docs/design/server/sessions.md), a set's performers and its applications, which go together, whether an
+//   application has sets or sessions that are planned or done, which rejecting it is about, a session's assignees, whom
+//   a resident's change is checked against, and a session's sets' positions and how many there are, which adding,
+//   moving and deleting a set work from, so that the positions stay 0 to n - 1 (see "sets" in db/schema.ts).
 // - Deleting a session and deleting an artist can't take the artist's rows in set_performers in opposite orders, and
-//   deadlock. Nor can saving a set or a session, which takes a lock on its application's row to check its foreign key
-//   once its own row is written, and deleting that application, which writes the set's or the session's row once it has
+//   deadlock. Nor can saving a session, which takes a lock on its application's row to check its foreign key once its
+//   own row is written, and deleting that application, which writes the session's row once it has locked its own. Nor
+//   can saving a set's applications, which takes locks on the set's row and theirs to check the foreign keys of
+//   set_applications, and deleting the set, or one of them, which deletes their rows in set_applications once it has
 //   locked its own. Nor can saving a session's assignees, which takes a lock on the session's row and their rows in
 //   users to check the foreign keys of session_assignees, and deleting the session, or revoking one of them, which
 //   deletes their rows in session_assignees once it has locked the session's row or theirs.
@@ -455,17 +471,18 @@ function checkPerformers(tx: Queryable, performers: SentPerformer[]) {
   )
 }
 
-// Who the application `id` belongs to, and what the team decided about it, which stay as they are until the transaction
-// `tx`, which holds the sessions' lock, ends, since deleting it and changing its decision take it too (see
-// `lockSessions`), and its owner doesn't change. Throws a NoSuchReference when there's no such application.
-async function savedApplication(tx: Queryable, id: string): Promise<Pick<typeof applications.$inferSelect, 'artistId' | 'collectiveId' | 'decision'>> {
-  const [found] = isUuid(id)
-    ? await tx
-        .select({ artistId: applications.artistId, collectiveId: applications.collectiveId, decision: applications.decision })
-        .from(applications)
-        .where(eq(applications.id, id))
-    : []
-  if (!found) throw new NoSuchReference(NO_SUCH_APPLICATION)
+// Who the applications `ids`, without duplicates, belong to, and what the team decided about them, which stay as they
+// are until the transaction `tx`, which holds the sessions' lock, ends, since deleting them and changing their decisions
+// take it too (see `lockSessions`), and their owners don't change. Throws a NoSuchReference when one of them doesn't
+// exist.
+async function savedApplications(tx: Queryable, ids: string[]): Promise<Pick<typeof applications.$inferSelect, 'artistId' | 'collectiveId' | 'decision'>[]> {
+  if (ids.length === 0) return []
+  if (!ids.every(isUuid)) throw new NoSuchReference(NO_SUCH_APPLICATION)
+  const found = await tx
+    .select({ artistId: applications.artistId, collectiveId: applications.collectiveId, decision: applications.decision })
+    .from(applications)
+    .where(inArray(applications.id, ids))
+  if (found.length < ids.length) throw new NoSuchReference(NO_SUCH_APPLICATION)
   return found
 }
 
@@ -482,34 +499,54 @@ function breaksRejection({ decision }: { decision: ApplicationDecision }, status
 // BrokenFields.
 async function checkSessionApplication(tx: Queryable, { applicationId, takeoverId, status }: Pick<SessionRow, 'applicationId' | 'takeoverId' | 'status'>) {
   if (applicationId === null) return
-  const application = await savedApplication(tx, applicationId)
+  const [application] = await savedApplications(tx, [applicationId])
   if (application.collectiveId !== takeoverId) throw new BrokenFields(NOT_THE_SESSIONS_APPLICATION)
   if (breaksRejection(application, status)) throw new BrokenFields(REJECTED_APPLICATION)
 }
 
-// Checks that a set's application is that of one of its performers, `performerIds`, once they're checked, and isn't
-// rejected unless the set, with `status`, is cancelled. Throws a NoSuchReference or a BrokenFields.
-async function checkSetApplication(tx: Queryable, applicationId: string, performerIds: string[], status: Status) {
-  const application = await savedApplication(tx, applicationId)
-  if (application.artistId === null || !performerIds.includes(application.artistId)) throw new BrokenFields(NOT_THE_SETS_APPLICATION)
-  if (breaksRejection(application, status)) throw new BrokenFields(REJECTED_APPLICATION)
+// Checks that a set's applications, `applicationIds`, without duplicates, are each one of its performers',
+// `performerIds`, once they're checked, at most one per performer, and that none is rejected unless the set, with
+// `status`, is cancelled, in that order. Throws a NoSuchReference or a BrokenFields.
+async function checkSetApplications(tx: Queryable, applicationIds: string[], performerIds: string[], status: Status) {
+  const found = await savedApplications(tx, applicationIds)
+  if (found.some(({ artistId }) => artistId === null || !performerIds.includes(artistId))) throw new BrokenFields(NOT_THE_SETS_APPLICATION)
+  if (new Set(found.map(({ artistId }) => artistId)).size < found.length) throw new BrokenFields(ONE_APPLICATION_PER_PERFORMER)
+  if (found.some((application) => breaksRejection(application, status))) throw new BrokenFields(REJECTED_APPLICATION)
+}
+
+// Saves `applicationIds`, without duplicates, as applications of the set `setId`, which has none, once they're checked
+// (see `checkSetApplications`).
+async function addSetApplications(tx: Queryable, setId: string, applicationIds: string[]) {
+  if (applicationIds.length > 0) await tx.insert(setApplications).values(applicationIds.map((applicationId) => ({ setId, applicationId })))
+}
+
+// The ids of the applications of the set `setId`, as they're saved.
+async function savedApplicationIds(tx: Queryable, setId: string): Promise<string[]> {
+  const rows = await tx.select({ id: setApplications.applicationId }).from(setApplications).where(eq(setApplications.setId, setId))
+  return rows.map(({ id }) => id)
 }
 
 // Whether the application `id` has a set or a session that's planned or done, which can't change until the transaction
 // `tx`, which holds the sessions' lock, ends.
 export async function isBooked(tx: Queryable, id: string): Promise<boolean> {
-  const booked = (table: typeof sets | typeof sessions) => exists(tx.select().from(table).where(and(eq(table.applicationId, id), ne(table.status, 'cancelled'))))
-  const { rows } = await tx.execute<{ found: boolean }>(sql`select ${or(booked(sets), booked(sessions))} as found`)
+  const set = tx
+    .select()
+    .from(setApplications)
+    .innerJoin(sets, eq(sets.id, setApplications.setId))
+    .where(and(eq(setApplications.applicationId, id), ne(sets.status, 'cancelled')))
+  const session = tx.select().from(sessions).where(and(eq(sessions.applicationId, id), ne(sessions.status, 'cancelled')))
+  const { rows } = await tx.execute<{ found: boolean }>(sql`select ${or(exists(set), exists(session))} as found`)
   return rows[0].found
 }
 
-// Throws a Conflict when a set or a session with the application `applicationId` can't go from status `from` to `to`
-// because that application is rejected, which only happens when it stops being cancelled, since one that isn't can't
-// have a rejected application. In a transaction that holds the sessions' lock, so that the application can't be rejected
-// in the meantime.
-async function checkUncancelled(tx: Queryable, applicationId: string | null, from: Status, to: Status) {
-  if (applicationId === null || from !== 'cancelled' || to === 'cancelled') return
-  if (breaksRejection(await savedApplication(tx, applicationId), to)) throw new Conflict(REJECTED_APPLICATION, null)
+// Throws a Conflict when a set or a session with the applications that `applicationIds` finds can't go from status `from`
+// to `to` because one of them is rejected, which only happens when it stops being cancelled, since one that isn't can't
+// have a rejected application, so they're only looked for then. In a transaction that holds the sessions' lock, so that
+// they can't be rejected in the meantime.
+async function checkUncancelled(tx: Queryable, applicationIds: () => Promise<string[]>, from: Status, to: Status) {
+  if (from !== 'cancelled' || to === 'cancelled') return
+  const found = await savedApplications(tx, await applicationIds())
+  if (found.some((application) => breaksRejection(application, to))) throw new Conflict(REJECTED_APPLICATION, null)
 }
 
 // The ids of the performers of the set `setId`, as they're saved.
@@ -611,15 +648,16 @@ async function closeGap(tx: Queryable, sessionId: string, position: number) {
 async function insertSet(
   tx: Queryable,
   sessionId: string,
-  { performers, ...set }: NewSet,
+  { performers, applicationIds, ...set }: NewSet,
   { added, position }: { added?: Map<string, number>; position?: number } = {},
 ): Promise<string> {
   await checkPerformers(tx, performers)
   // A new set is planned.
-  if (set.applicationId !== null) await checkSetApplication(tx, set.applicationId, idsOf(performers), 'planned')
+  await checkSetApplications(tx, applicationIds, idsOf(performers), 'planned')
   const row = { ...set, sessionId, position: position ?? (await setCount(tx, sessionId)) }
   const [{ id }] = await checkingSetRules(tx, null, row, (savepoint) => savepoint.insert(sets).values(row).returning({ id: sets.id }), added)
   await addPerformers(tx, id, performers)
+  await addSetApplications(tx, id, applicationIds)
   return id
 }
 
@@ -772,7 +810,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         const before = await sessionRow(tx, id)
         if (!before) return null
         checkAssigned(before, onlyAssignedTo)
-        await checkUncancelled(tx, before.applicationId, before.status, change.status)
+        await checkUncancelled(tx, async () => (before.applicationId === null ? [] : [before.applicationId]), before.status, change.status)
         await checkingSessionRules(tx, id, before, (savepoint) => savepoint.update(sessions).set(change).where(eq(sessions.id, id)))
         // Cancelling it cancels its sets that aren't, and marking it done marks those that are planned.
         if (change.status !== 'planned') {
@@ -855,7 +893,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       })
     },
 
-    async updateSet(id, { performers, ...changes }, onlyAssignedTo) {
+    async updateSet(id, { performers, applicationIds, ...changes }, onlyAssignedTo) {
       if (!isUuid(id)) return null
       return db.transaction(async (tx) => {
         await lockSessions(tx)
@@ -873,14 +911,24 @@ export function sessionsStore(db: Queryable): SessionsStore {
         // included, which stay as they are when they're left out.
         const set = changed(before, changes)
         if (performers) await checkPerformers(tx, performers)
-        // Against its new performers, or else those it has.
-        if (set.applicationId !== null) {
-          await checkSetApplication(tx, set.applicationId, performers ? idsOf(performers) : await savedPerformerIds(tx, id), set.status)
+        // Its new applications, or else those it has, against its new performers, or else those it has, when either
+        // changes, since a change keeps its status.
+        if (performers || applicationIds) {
+          await checkSetApplications(
+            tx,
+            applicationIds ?? (await savedApplicationIds(tx, id)),
+            performers ? idsOf(performers) : await savedPerformerIds(tx, id),
+            set.status,
+          )
         }
         await checkingSetRules(tx, id, set, (savepoint) => savepoint.update(sets).set(changes).where(eq(sets.id, id)))
         if (performers) {
           await tx.delete(setPerformers).where(eq(setPerformers.setId, id))
           await addPerformers(tx, id, performers)
+        }
+        if (applicationIds) {
+          await tx.delete(setApplications).where(eq(setApplications.setId, id))
+          await addSetApplications(tx, id, applicationIds)
         }
         return sessionWithId(tx, before.sessionId)
       })
@@ -897,7 +945,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         if (session.status === 'cancelled' && change.status !== 'cancelled') {
           throw new Conflict(SESSION_CANCELLED, await sessionWithId(tx, session.id))
         }
-        await checkUncancelled(tx, set.applicationId, set.status, change.status)
+        await checkUncancelled(tx, () => savedApplicationIds(tx, id), set.status, change.status)
         await tx.update(sets).set(change).where(eq(sets.id, id))
         await followSets(tx, session.id, change)
         return sessionWithId(tx, session.id)
@@ -981,7 +1029,11 @@ export function sessionsStore(db: Queryable): SessionsStore {
     async ofApplications(applicationIds) {
       const ids = applicationIds.filter(isUuid)
       if (ids.length === 0) return []
-      const ofTheirSets = db.select({ id: sets.sessionId }).from(sets).where(inArray(sets.applicationId, ids))
+      const ofTheirSets = db
+        .select({ id: sets.sessionId })
+        .from(sets)
+        .innerJoin(setApplications, eq(setApplications.setId, sets.id))
+        .where(inArray(setApplications.applicationId, ids))
       return sessionsWhere(db, or(inArray(sessions.applicationId, ids), inArray(sessions.id, ofTheirSets)))
     },
   }

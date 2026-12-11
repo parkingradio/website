@@ -4292,15 +4292,12 @@
               "null"
             ]
           },
-          "application": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApplicationLink"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetApplicationLink"
+            },
+            "description": "The applications it comes from, at most one per performer, in the order of their artists among the performers"
           },
           "createdAt": {
             "type": "string",
@@ -4358,7 +4355,7 @@
           "youtubeVideo",
           "youtubeVideoOffsetMs",
           "cover",
-          "application",
+          "applications",
           "createdAt",
           "createdBy",
           "updatedBy",
@@ -4368,6 +4365,29 @@
           "statusUpdatedAt"
         ],
         "additionalProperties": false
+      },
+      "SetApplicationLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "artistId": {
+            "type": "string",
+            "description": "Its artist, one of the performers"
+          }
+        },
+        "required": [
+          "id",
+          "receivedAt",
+          "artistId"
+        ],
+        "additionalProperties": false,
+        "description": "An application the set comes from, when it was received, and its artist"
       },
       "SetFields": {
         "type": "object",
@@ -4485,12 +4505,12 @@
             "minimum": -86400000,
             "maximum": 86400000
           },
-          "application": {
-            "description": "The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none",
-            "type": [
-              "string",
-              "null"
-            ]
+          "applications": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs"
           }
         },
         "required": [
@@ -4501,7 +4521,7 @@
           "genres",
           "soundcloudTrack",
           "youtubeVideo",
-          "application"
+          "applications"
         ],
         "additionalProperties": false
       },
@@ -11360,12 +11380,12 @@
                     "minimum": -86400000,
                     "maximum": 86400000
                   },
-                  "application": {
-                    "description": "The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "applications": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs"
                   }
                 },
                 "additionalProperties": false,

@@ -704,6 +704,18 @@
   white-space: nowrap;
 }
 
+/* The links to the applications a set comes from, when it comes from several, among its links: each on a line of its
+   own, whose next lines, if it wraps, are indented, and which only wraps before its artist's name. */
+.admin-set-application-line {
+  display: block;
+  padding-left: 1ch;
+  text-indent: -1ch;
+}
+
+.admin-set-application-artist {
+  white-space: nowrap;
+}
+
 /* Only a new application's status is bold, rather than its whole row. */
 .admin-status-new .admin-status {
   font-weight: 700;
@@ -1212,6 +1224,82 @@ dl.admin-record {
 /* An item's text, when it's more than its label, e.g. a set of the radio's rotation, with its session. */
 .admin-ordered-text {
   padding-block: 4px;
+}
+
+/* A set's performers in its form, as wide as the form, each with their "Candidature", if any, on their line, on its
+   right, or under their name when both don't fit, e.g. on a phone. Its options open under the performer's whole row,
+   on its right, as wide as they need, up to the row's width. The rows don't widen the form, unlike a fieldset's
+   content by default: they fit it instead, e.g. on a small phone, where the field gets narrower. So they're on a
+   single column, as wide as the form, rather than in columns that wrap, which are as wide as their widest row. */
+.set-performers {
+  min-inline-size: 0;
+}
+
+.set-performers .admin-ordered {
+  flex-wrap: nowrap;
+  align-self: stretch;
+  align-items: stretch;
+}
+
+.set-performers .admin-ordered-item {
+  position: relative;
+}
+
+.set-performers .admin-ordered-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 1rem;
+  min-width: 0;
+}
+
+/* A performer's "Candidature", which is compact: as wide as an application's name, e.g. "reçue le 15 juill. 2026", or
+   narrower when the line is, with its caret inside it, and what's wrong with it on a line of its own. It overflows into
+   its row's padding, like `.admin-status-select`, so that a row is as tall with it as without it. */
+.set-performers .admin-set-application {
+  display: contents;
+}
+
+.set-performers .admin-set-application .combobox {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.admin-form .set-performers .admin-set-application input {
+  min-width: 0;
+  width: 23ch;
+  margin-block: -2px;
+  padding: 1px calc(12px + 0.8rem) 1px 0.4rem;
+  font-size: inherit;
+}
+
+.set-performers .admin-set-application .combobox-caret {
+  position: static;
+  flex-shrink: 0;
+  margin: 0 0.4rem 0 calc(-12px - 0.4rem);
+  transform: none;
+}
+
+.set-performers .admin-set-application .combobox-list {
+  right: -1px;
+  left: auto;
+  width: max-content;
+  max-width: calc(100% + 2px);
+}
+
+.set-performers .admin-set-application .admin-field-error {
+  flex-basis: 100%;
+}
+
+/* At least 16px on a touch screen, where iOS would otherwise zoom into the page when it gets focus. */
+@media (pointer: coarse) {
+  .admin-form .set-performers .admin-set-application input {
+    font-size: 16px;
+  }
 }
 
 /* The handle that drags an item to another place in its list (see sortable.tsx), as tall as the buttons beside it, but

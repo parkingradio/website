@@ -107,11 +107,14 @@ call get_artist "{\"id\":\"${artist}\"}"
 [ "$(sql "select last_used_at > now() - interval '1 minute' from oauth_connections where id = '${connection}'")" = t ] \
     || fail "expected the connection to have been used just now"
 
-echo "  times are given in Québec time, and a new session's or set's fields that can be null can be left out"
+echo "  times are given in Québec time, and a new session's or set's fields that can be null can be left out, but not a set's applications, [] for none"
 call create_session '{"start":"2026-11-14T21:00-05:00","durationMinutes":120,"type":"other","name":"MCP","description":"","assignees":[]}'
 expect_body_contains '\"start\":\"2026-11-14T21:00:00-05:00\",\"end\":\"2026-11-14T23:00:00-05:00\"'
 session="$(sql "select id from sessions where name = 'MCP'")"
 call create_set "{\"id\":\"${session}\",\"performers\":[{\"id\":\"${artist}\"}],\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[]}"
+expect_body_contains '"isError":true'
+expect_body_contains "The applications must be a list of applications' ids"
+call create_set "{\"id\":\"${session}\",\"performers\":[{\"id\":\"${artist}\"}],\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"applications\":[]}"
 expect_body_contains '\"durationMinutes\":null,\"performanceTypes\"'
 expect_body_lacks 'offsetMinutes'
 expect_body_contains '\"soundcloudTrack\":null'
@@ -135,22 +138,23 @@ call list_sessions '{"from":"2026-11-15T03:00+01:00"}'
 expect_body_contains '"isError":true'
 expect_body_contains 'must be a single date and time in Québec time, with the offset from UTC in effect then'
 
-echo "  a set can come from its performer's application, which lists it, and the lists' summaries say so"
+echo "  a set can come from its performers' applications, which list it, and the lists' summaries say so"
 call create_application "{\"artistId\":\"${artist}\",\"dates\":[\"2026-11-14\"],\"timeSlots\":[],\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"details\":\"\"}"
 application="$(sql "select id from applications where artist_id = '${artist}'")"
 set="$(sql "select id from sets where session_id = '${session}'")"
-call update_set "{\"id\":\"${set}\",\"application\":\"${application}\"}"
-expect_body_contains "\\\"application\\\":{\\\"id\\\":\\\"${application}\\\""
+call update_set "{\"id\":\"${set}\",\"applications\":[\"${application}\"]}"
+expect_body_contains "\\\"applications\\\":[{\\\"id\\\":\\\"${application}\\\""
 call list_sessions '{"from":"2026-11-14T21:00-05:00","to":"2026-11-14T21:01-05:00"}'
-# With its duration rather than its times, and after its performers, its application.
+# With its duration rather than its times, and after its performers, its applications, with their artists.
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\",\\\"durationMinutes\\\":null,\\\"status\\\":\\\"planned\\\",\\\"performers\\\""
-expect_body_contains "}],\\\"application\\\":{\\\"id\\\":\\\"${application}\\\""
+expect_body_contains "}],\\\"applications\\\":[{\\\"id\\\":\\\"${application}\\\""
+expect_body_contains "\\\"artistId\\\":\\\"${artist}\\\"}]"
 call list_applications "{\"artist\":\"${artist}\"}"
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\""
 expect_body_contains '\"sessions\":[]'
 
 echo "  a set is moved among its session's sets"
-call create_set "{\"id\":\"${session}\",\"performers\":[{\"id\":\"${artist}\"}],\"durationMinutes\":60,\"performanceTypes\":[],\"otherPerformanceType\":\"\",\"genres\":[]}"
+call create_set "{\"id\":\"${session}\",\"performers\":[{\"id\":\"${artist}\"}],\"durationMinutes\":60,\"performanceTypes\":[],\"otherPerformanceType\":\"\",\"genres\":[],\"applications\":[]}"
 other="$(sql "select id from sets where session_id = '${session}' and id <> '${set}'")"
 call update_set_position "{\"id\":\"${other}\",\"position\":0}"
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${other}\\\""

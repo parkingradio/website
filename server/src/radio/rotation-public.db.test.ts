@@ -73,7 +73,7 @@ async function setUp(): Promise<World> {
       genres: [],
       soundcloudTrack: `https://soundcloud.com/parking/set-${s}-${i}/s-SeCrEt${s}${i}`,
       youtubeVideo: `vid${s}${i}`.padEnd(11, 'x'),
-      application: null,
+      applications: [],
     }))
     const session = JSON.stringify({ start: `2026-10-0${s + 1}T21:00-04:00`, durationMinutes: 600, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets })
     const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session }), cookies: await sessionCookies() })

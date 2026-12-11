@@ -51,7 +51,7 @@ async function createApplication(artistId: string): Promise<string> {
 }
 
 function set(fields: object) {
-  return { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null, ...fields }
+  return { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [], ...fields }
 }
 
 async function createSession(fields: object, sets: object[]) {
@@ -100,11 +100,11 @@ describe('a session added with its sets', () => {
     const application = await createApplication(aurore)
     const response = await createSession({}, [
       set({ performers: [{ id: brume }], durationMinutes: 60 }),
-      set({ performers: [{ id: aurore }, { id: brume }], durationMinutes: 60, application }),
+      set({ performers: [{ id: aurore }, { id: brume }], durationMinutes: 60, applications: [application] }),
       set({ performers: [{ id: aurore }], soundcloudTrack: 'https://soundcloud.com/parkingdotradio/a' }),
       set({ performers: [{ id: brume }], durationMinutes: 30, youtubeVideo: 'aaaaaaaaaaa' }),
       // Sharing the application of another set.
-      set({ performers: [{ id: aurore }], durationMinutes: 60, application }),
+      set({ performers: [{ id: aurore }], durationMinutes: 60, applications: [application] }),
     ])
 
     expect(response.statusCode).toBe(200)
@@ -117,8 +117,8 @@ describe('a session added with its sets', () => {
       'Aurore',
     ])
     expect(sets.map(({ durationMinutes }: { durationMinutes: number | null }) => durationMinutes)).toEqual([60, 60, null, 30, 60])
-    expect(sets[1].application.id).toBe(application)
-    expect(sets[4].application.id).toBe(application)
+    expect(sets[1].applications).toMatchObject([{ id: application, artistId: aurore }])
+    expect(sets[4].applications).toMatchObject([{ id: application, artistId: aurore }])
     expect(sets[2].soundcloudTrack).toEqual({ id: '1', url: 'https://soundcloud.com/parkingdotradio/a' })
     expect(sets.every(({ status }: { status: string }) => status === 'planned')).toBe(true)
     // As the session is read again, which doesn't depend on the order the database happens to return them in.
@@ -138,10 +138,10 @@ describe('a session added with its sets', () => {
     await expectRefused(response, 400, { error: 'A set has at least one performer', setIndex: 2 }, before)
     response = await createSession({}, [valid, set({ performers: [{ id: '00000000-0000-4000-8000-000000000000' }] })])
     await expectRefused(response, 400, { error: 'No such artist', setIndex: 1 }, before)
-    response = await createSession({}, [valid, valid, set({ performers: [{ id: brume }], application: await createApplication(aurore) })])
+    response = await createSession({}, [valid, valid, set({ performers: [{ id: brume }], applications: [await createApplication(aurore)] })])
     // The second one is in the way of the first one before the third one's application is checked.
     await expectRefused(response, 409, { error: "This YouTube video is another set's", session: null, set: null, setIndex: 1, otherSetIndex: 0 }, before)
-    response = await createSession({}, [valid, set({ performers: [{ id: brume }], application: await createApplication(aurore) })])
+    response = await createSession({}, [valid, set({ performers: [{ id: brume }], applications: [await createApplication(aurore)] })])
     await expectRefused(response, 400, { error: NOT_THE_SETS_APPLICATION, setIndex: 1 }, before)
   })
 

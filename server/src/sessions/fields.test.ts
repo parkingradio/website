@@ -27,7 +27,7 @@ function setFields(changes: Record<string, unknown> = {}) {
     genres: [],
     soundcloudTrack: null,
     youtubeVideo: null,
-    application: null,
+    applications: [],
     ...changes,
   }
 }
@@ -266,7 +266,7 @@ describe('SetFields', () => {
         genres: ['ambient', 'techno', 'ambient'],
         soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons?si=x',
         youtubeVideo: 'https://youtu.be/dQw4w9WgXcQ',
-        application: ' Application-1 ',
+        applications: ['Application-1', 'application-2', 'application-1'],
       }),
     ).toEqual({
       performers: [{ id: 'artist-1' }, { id: 'artist-2' }],
@@ -278,15 +278,17 @@ describe('SetFields', () => {
       genres: ['ambient', 'techno'],
       soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
       youtubeVideo: 'dQw4w9WgXcQ',
-      application: 'application-1',
+      // Lower-cased, without duplicates.
+      applications: ['application-1', 'application-2'],
     })
   })
 
-  it('takes null, or a blank string, for no application, and refuses one that is not an id, or that is left out', () => {
-    expect(parse({ application: '' }).application).toBeNull()
-    for (const application of [42, undefined, { id: 'application-1' }]) {
-      expect(setError(setFields({ application })), String(application)).toBe("The application must be an application's id, or null")
+  it('takes an empty list for no applications, and refuses what is not a list of ids, or is left out', () => {
+    expect(parse({ applications: [] }).applications).toEqual([])
+    for (const applications of [null, undefined, 'application-1', [42], [{ id: 'application-1' }]]) {
+      expect(setError(setFields({ applications })), String(applications)).toBe("The applications must be a list of applications' ids")
     }
+    expect(setError({ ...setFields(), application: null })).toBe('Unknown field: `application`')
   })
 
   it('drops performers that are there twice, whatever the case of their ids, and ignores their other fields', () => {

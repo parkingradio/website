@@ -113,15 +113,16 @@ nothing.
 that picks a set the artist plays in, or a takeover of the collective, other than those already from the application,
 and for a resident, only among their own sessions: they're offered as
 [Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set by its own status,
-named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le set" or "lier la
-session" makes the application theirs (see [Applications, in Sessions](../../server/sessions.md#applications)). One
-that's already linked to another application is taken from it, whose status can change too (see
-[Status, in Applications](../../server/applications.md#status)), after confirming, e.g. « Le set de Aurore et Brume,
-HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié à une autre candidature, reçue le 1 septembre 2026. Le lier plutôt
-à celle-ci ? ». Linking one closes the field, and the page then shows the application as the server has it. When there's
-nothing to link, the field says so, « Aucun set de cet artiste à lier. » or « Aucune session de ce collectif à lier. »,
-and for a resident « Aucun set de cet artiste à lier parmi vos sessions. » or « Aucune session de ce collectif à lier
-parmi vos sessions. ».
+named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le set" makes the
+application one of the set's, as its artist's, keeping those of its other performers, and "lier la session" makes it
+the session's (see [Applications, in Sessions](../../server/sessions.md#applications)). A set that already comes from
+another application of the artist's, or a session from another application, is taken from it, whose status can change
+too (see [Status, in Applications](../../server/applications.md#status)), after confirming, which names the artist when
+the set has several performers, e.g. « Le set de Aurore et Brume, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026, est déjà lié
+à une autre candidature de Aurore, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ? ». Linking one closes the
+field, and the page then shows the application as the server has it. When there's nothing to link, the field says so,
+« Aucun set de cet artiste à lier. » or « Aucune session de ce collectif à lier. », and for a resident « Aucun set de
+cet artiste à lier parmi vos sessions. » or « Aucune session de ce collectif à lier parmi vos sessions. ».
 
 The fields of "créer un set", "lier un set existant" and "lier une session existante" get the focus as they open, and
 give it back to the button that opened them as they close, with "annuler" or once a set or a session is linked.

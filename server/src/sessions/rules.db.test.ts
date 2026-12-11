@@ -15,7 +15,7 @@ import { collectivesStore } from '../collectives/store.js'
 import { applicationsRoutes } from '../applications/routes.js'
 import { applicationsSettingsStore } from '../applications/settings.js'
 import { applicationsStore } from '../applications/store.js'
-import { applications, artists, collectives, sessions, setPerformers, sets } from '../db/schema.js'
+import { applications, artists, collectives, sessions, setApplications, setPerformers, sets } from '../db/schema.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { MAX_MINUTES, SESSION_FIELDS, SET_FIELDS } from './fields.js'
@@ -161,20 +161,23 @@ const VIDEO_TAKEN = "This YouTube video is another set's"
 const HAS_TAKEOVERS = 'This collective has takeovers: give them another collective, or another type, first'
 const REJECTED = "A rejected application has no set or session that's planned or done"
 
-// What the team decided about the application of the session or the set `id`, if it has one.
-async function decisionOf({ database }: Context, table: 'sessions' | 'sets', id: string): Promise<string | null> {
+// What the team decided about the application of the session `id`, if it has one, or about those of the set `id`.
+async function decisionsOf({ database }: Context, table: 'sessions' | 'sets', id: string): Promise<string[]> {
   const { rows } = await database.db.execute<{ decision: string }>(
-    sql`select applications.decision from ${sql.identifier(table)} join applications on applications.id = application_id where ${sql.identifier(table)}.id = ${id}`,
+    table === 'sessions'
+      ? sql`select applications.decision from sessions join applications on applications.id = application_id where sessions.id = ${id}`
+      : sql`select applications.decision from set_applications join applications on applications.id = application_id where set_id = ${id}`,
   )
-  return rows[0]?.decision ?? null
+  return rows.map(({ decision }) => decision)
 }
 
-// Checks a 409 that says a session or a set can't stop being cancelled, to `status`, since its application is rejected.
+// Checks a 409 that says a session or a set can't stop being cancelled, to `status`, since one of its applications is
+// rejected.
 async function expectRejected(body: Body, context: Context, table: 'sessions' | 'sets', id: string, status: string) {
   expect(body.session).toBeNull()
   expect(body.set).toBeNull()
   expect(status).not.toBe('cancelled')
-  expect(await decisionOf(context, table, id)).toBe('rejected')
+  expect(await decisionsOf(context, table, id)).toContain('rejected')
 }
 
 // An id that's never one of anything's.
@@ -201,12 +204,16 @@ function rarely<T>(value: fc.Arbitrary<T>): fc.Arbitrary<T | null> {
   return fc.oneof({ arbitrary: fc.constant(null), weight: 2 }, { arbitrary: value, weight: 1 })
 }
 
-// A set's or a session's application: mostly none, or else mostly one that goes with it, an application of one of the
-// set's performers, or of the takeover's collective, which is found when it's sent, or else any application, by its index
-// into them, which may not go with it.
+// A session's application, or one of a set's: mostly one that goes with it, an application of one of the set's
+// performers, or of the takeover's collective, which is found when it's sent, or else any application, by its index into
+// them, which may not go with it. A session mostly has none, and a set mostly none, or else one or two, which can be two
+// of the same performer's.
 type ApplicationArg = { own: boolean; index: number } | null
-const Application: fc.Arbitrary<ApplicationArg> = rarely(
-  fc.record({ own: fc.oneof({ arbitrary: fc.constant(true), weight: 3 }, { arbitrary: fc.constant(false), weight: 1 }), index: fc.nat() }),
+const SomeApplication = fc.record({ own: fc.oneof({ arbitrary: fc.constant(true), weight: 3 }, { arbitrary: fc.constant(false), weight: 1 }), index: fc.nat() })
+const Application: fc.Arbitrary<ApplicationArg> = rarely(SomeApplication)
+const Applications: fc.Arbitrary<ApplicationArg[]> = fc.oneof(
+  { arbitrary: fc.constant<ApplicationArg[]>([]), weight: 2 },
+  { arbitrary: fc.array(SomeApplication, { minLength: 1, maxLength: 2 }), weight: 1 },
 )
 
 // The id of the application that `application` stands for, among those of `owners`, by their ids, when it's one that goes
@@ -295,17 +302,17 @@ const SetFields = fc
     durationMinutes: SetDuration,
     soundcloudTrack: rarely(mostly(fc.constantFrom(...Object.keys(TRACKS).filter((link) => TRACKS[link])), fc.constant(MISSING_TRACK))),
     youtubeVideo: rarely(fc.constantFrom(...VIDEOS)),
-    application: Application,
+    applications: Applications,
   })
 type SetArgs = typeof SetFields extends fc.Arbitrary<infer T> ? T : never
 type NewSessionArgs = { session: SessionArgs; sets: SetArgs[] }
 
-function setBody(context: Context, { performers, application, ...fields }: SetArgs) {
+function setBody(context: Context, { performers, applications, ...fields }: SetArgs) {
   const performerIds = performers.map((index) => pick(context.ids.artists, index))
   return {
     ...fields,
     performers: performerIds.map((id) => ({ id })),
-    application: applicationId(context, application, performerIds),
+    applications: applications.map((application) => applicationId(context, application, performerIds)),
     performanceTypes: [],
     otherPerformanceType: '',
     genres: [],
@@ -609,7 +616,7 @@ const OPERATIONS = {
         expect(decision).toBe('rejected')
         const id = applicationAt(context, application)
         const { rows } = await context.database.db.execute(sql`
-          select from sets where application_id = ${id} and status <> 'cancelled'
+          select from set_applications join sets on sets.id = set_id where application_id = ${id} and status <> 'cancelled'
           union all select from sessions where application_id = ${id} and status <> 'cancelled'`)
         expect(rows.length, 'its sets and sessions that are planned or done').toBeGreaterThan(0)
       },
@@ -668,12 +675,14 @@ async function buildApp(database: TestDatabase) {
 }
 
 // Empties the database, but for 4 artists, 2 collectives, an application of each, the second artist's and the first
-// collective's rejected, and 3 sessions of 4 hours: one announced, one without a date, which is the second collective's
-// takeover, and comes from its application, each with 2 sets, one after the other, the first of which comes from its
-// performer's application, while the second artist's, which is cancelled, comes from theirs, and the first collective's
-// takeover, without a date, cancelled, from its application, without sets. So even short sequences act on sets, on a
-// collective with a takeover, on applications that sets and sessions come from, on an announced session, and on
-// cancelled sets and sessions whose applications are rejected. Returns their ids, in the order they were added.
+// collective's rejected, then a second one of the first artist's, and 3 sessions of 4 hours: one announced, one without
+// a date, which is the second collective's takeover, and comes from its application, each with 2 sets, one after the
+// other, the first of which comes from its performer's application, while the second artist's, which is cancelled, comes
+// from theirs, and the first collective's takeover, without a date, cancelled, from its application, without sets. The
+// very first set is played by the third artist too, and comes from their application as well. So even short sequences act
+// on sets, on a set from several applications, on a collective with a takeover, on applications that sets and sessions
+// come from, on an announced session, and on cancelled sets and sessions whose applications are rejected. Returns their
+// ids, in the order they were added.
 async function reset(database: TestDatabase): Promise<Ids> {
   await database.db.execute(sql`truncate sessions, artists, collectives cascade`)
   const profile = { country: '' as const, city: '', links: {}, phone: '' }
@@ -692,7 +701,11 @@ async function reset(database: TestDatabase): Promise<Ids> {
   const application = { dates: ['2026-11-14'], timeSlots: [], performanceTypes: [], otherPerformanceType: '', details: '' }
   const applicationRows = await database.db
     .insert(applications)
-    .values([...artistIds.map((artistId) => ({ ...application, artistId })), ...collectiveIds.map((collectiveId) => ({ ...application, collectiveId }))])
+    .values([
+      ...artistIds.map((artistId) => ({ ...application, artistId })),
+      ...collectiveIds.map((collectiveId) => ({ ...application, collectiveId })),
+      { ...application, artistId: artistIds[0] },
+    ])
     .returning({ id: applications.id, artistId: applications.artistId, collectiveId: applications.collectiveId })
   const applicationIds = applicationRows.map(({ id, artistId, collectiveId }) => ({ id, owner: (artistId ?? collectiveId)! }))
   const applicationOf = (owner: string) => applicationIds.find((candidate) => candidate.owner === owner)!.id
@@ -712,12 +725,15 @@ async function reset(database: TestDatabase): Promise<Ids> {
   for (const sessionId of sessionIds.slice(0, -1)) {
     for (const position of [0, 1]) {
       const artistId = artistIds[setIds.length % artistIds.length]
+      const performerIds = setIds.length === 0 ? [artistId, artistIds[2]] : [artistId]
       const isRejected = rejected.includes(applicationOf(artistId))
-      const applicationId = position === 0 || isRejected ? applicationOf(artistId) : null
       const status = isRejected ? ('cancelled' as const) : ('planned' as const)
-      const set = { sessionId, position, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], applicationId, status, createdBy: 'seed' }
+      const set = { sessionId, position, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], status, createdBy: 'seed' }
       const [{ id }] = await database.db.insert(sets).values(set).returning({ id: sets.id })
-      await database.db.insert(setPerformers).values({ setId: id, artistId, position: 0 })
+      await database.db.insert(setPerformers).values(performerIds.map((performerId, i) => ({ setId: id, artistId: performerId, position: i })))
+      if (position === 0 || isRejected) {
+        await database.db.insert(setApplications).values(performerIds.map((performerId) => ({ setId: id, applicationId: applicationOf(performerId) })))
+      }
       setIds.push(id)
     }
   }

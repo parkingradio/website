@@ -25,22 +25,30 @@ test('the seeded sets and sessions come from the seeded applications that seed-d
   const describe = ({ names, days }: Link) => `${names}: ${days.join(' ')}`
   const expected = [
     ...SEED_SESSIONS.filter((session) => session.application).map((session) => ({ names: nameOf(session.takeover!), days: session.application! })),
-    ...SEED_SESSIONS.flatMap((session) => session.sets)
-      .filter((set) => set.application)
-      .map((set) => ({ names: set.performers.map(nameOf).join(', '), days: set.application! })),
+    ...SEED_SESSIONS.flatMap((session) => session.sets).flatMap((set) =>
+      (set.applications ?? []).map((days) => ({ names: set.performers.map(nameOf).join(', '), days })),
+    ),
   ].map(({ names, days }) => describe({ names, days: days.map(day) }))
 
   await logIn(page)
   await expect(adminMenu(page)).toBeVisible()
   const { sessions } = await (await page.request.get('/api/admin/sessions')).json()
-  type Item = { application: { id: string } | null }
-  type Found = Item & { id: string; takeover: { id: string; name: string } | null; sets: (Item & { id: string; performers: { id: string; name: string }[] })[] }
+  type Found = {
+    id: string
+    application: { id: string } | null
+    takeover: { id: string; name: string } | null
+    sets: { id: string; applications: { id: string; artistId: string }[]; performers: { id: string; name: string }[] }[]
+  }
   // With the application's id, and the set's or the session's.
   const found: (Link & { id: string; of: string })[] = []
   for (const session of sessions as Found[]) {
     if (session.application) found.push({ id: session.application.id, of: session.id, collectiveId: session.takeover!.id, names: session.takeover!.name, days: [] })
-    for (const { id, application, performers } of session.sets) {
-      if (application) found.push({ id: application.id, of: id, artistIds: performers.map(({ id }) => id), names: performers.map(({ name }) => name).join(', '), days: [] })
+    for (const { id, applications, performers } of session.sets) {
+      for (const application of applications) {
+        found.push({ id: application.id, of: id, artistIds: performers.map(({ id }) => id), names: performers.map(({ name }) => name).join(', '), days: [] })
+      }
+      // At most one per performer.
+      expect(new Set(applications.map(({ artistId }) => artistId)).size).toBe(applications.length)
     }
   }
   // Each one is its collective's, or one of its performers', application, with the days seed-data.ts says.
@@ -79,13 +87,16 @@ test('the seeded applications have the statuses their sets and sessions give the
   expect(status('Clémentine Brûlée', [-30])).toBe('done')
   // Never decided, but played, in its takeover.
   expect(status('Radio Dub Laurentides', [-10])).toBe('done')
-  // Planned, in a takeover without a date, and in SOIRÉE À REVOIR.
+  // Planned, in a takeover without a date, in SOIRÉE À REVOIR, and both of a back-to-back's.
   expect(status('Les Sœurs Ondes', [90])).toBe('planned')
   expect(status('Fréquence Boréale', [60, 61, 62, 67, 68, 69])).toBe('planned')
+  expect(status('Clémentine Brûlée', [30])).toBe('planned')
+  expect(status('Clément Brûlé', [30, 37])).toBe('planned')
   // Whose sets were both cancelled.
   expect(status('Marée Basse', [30, 60])).toBe('accepted')
   // Without sets.
   expect(status('Rosalie Tremblay', [55])).toBe('accepted')
+  expect(status('Clémentine Brûlée', [45, 52])).toBe('new')
   expect(status('Clément Brûlé', [70])).toBe('new')
   expect(status('Kwame Asante', [65])).toBe('rejected')
 })

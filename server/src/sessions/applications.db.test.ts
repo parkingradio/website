@@ -17,13 +17,13 @@ import { collectivesStore } from '../collectives/store.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
-import { NOT_THE_SESSIONS_APPLICATION, NOT_THE_SETS_APPLICATION } from './fields.js'
+import { NOT_THE_SESSIONS_APPLICATION, NOT_THE_SETS_APPLICATION, ONE_APPLICATION_PER_PERFORMER } from './fields.js'
 import { sessionsRoutes } from './routes.js'
 import { sessionsStore } from './store.js'
 import { checkSessionsInvariants } from './test-invariants.js'
 
-// The applications that sets and sessions come from, against a real database: the rules of what a set's or a session's
-// application can be, checked on the set or the session as it would then be, what deleting an application or an artist
+// The applications that sets and sessions come from, against a real database: the rules of what a set's applications or
+// a session's application can be, checked on the set or the session as it would then be, what deleting an application or an artist
 // does to them, what applications list of them, the statuses they give applications, and what a rejected application
 // keeps them from (see "Applications" in docs/design/server/sessions.md, and "Status" in
 // docs/design/server/applications.md).
@@ -61,7 +61,7 @@ async function createSession(fields: object) {
 }
 
 async function addSet(sessionId: string, fields: object) {
-  const set = { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: null, ...fields }
+  const set = { performers: [], durationMinutes: null, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [], ...fields }
   return request('POST', `/api/admin/sessions/${sessionId}/sets`, set)
 }
 
@@ -120,63 +120,80 @@ beforeEach(async () => {
   await database.db.execute(sql`truncate sessions, artists, collectives cascade`)
 })
 
-describe("a set's application", () => {
-  it("is one of its performers' applications, which lists it, with its session", async () => {
+describe("a set's applications", () => {
+  it("are its performers' applications, which list it, with its session, in the order of their artists", async () => {
     const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
-    const applied = await createApplication({ artistId: aurore })
+    const [auroreApplied, brumeApplied] = [await createApplication({ artistId: aurore }), await createApplication({ artistId: brume }, '2026-09-01T12:00-04:00')]
     const session = await sessionId({ name: 'SOIRÉE' })
-    const response = await addSet(session, { performers: [{ id: brume }, { id: aurore }], durationMinutes: 60, application: applied.toUpperCase() })
+    const response = await addSet(session, { performers: [{ id: brume }, { id: aurore }], durationMinutes: 60, applications: [auroreApplied.toUpperCase(), brumeApplied] })
     expect(response.statusCode).toBe(200)
     const set = response.json().session.sets[0]
-    expect(set.application).toEqual({ id: applied, receivedAt: '2026-10-01T12:00:00-04:00' })
-    expect(await application(applied)).toMatchObject({
-      sets: [{ id: set.id, durationMinutes: 60, status: 'planned', session: { id: session, title: 'SOIRÉE', start: '2026-11-14T21:00:00-05:00' } }],
-      sessions: [],
-      // It doesn't count as changing the application.
-      updatedBy: null,
-    })
+    expect(set.applications).toEqual([
+      { id: brumeApplied, receivedAt: '2026-09-01T12:00:00-04:00', artistId: brume },
+      { id: auroreApplied, receivedAt: '2026-10-01T12:00:00-04:00', artistId: aurore },
+    ])
+    for (const id of [auroreApplied, brumeApplied]) {
+      expect(await application(id)).toMatchObject({
+        sets: [{ id: set.id, durationMinutes: 60, status: 'planned', session: { id: session, title: 'SOIRÉE', start: '2026-11-14T21:00:00-05:00' } }],
+        sessions: [],
+        status: 'planned',
+        // It doesn't count as changing the application.
+        updatedBy: null,
+      })
+    }
+    // Reordering the performers reorders them.
+    const reordered = await request('PATCH', `/api/admin/sets/${set.id}`, { performers: [{ id: aurore }, { id: brume }] })
+    expect(reordered.json().session.sets[0].applications.map(({ id }: { id: string }) => id)).toEqual([auroreApplied, brumeApplied])
     await checkSessionsInvariants(database.db)
   })
 
-  it("can't be a collective's application, another artist's, or one that doesn't exist", async () => {
+  it("can't be a collective's application, another artist's, one that doesn't exist, or two of the same performer's", async () => {
     const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const collective = await createCollective('Haute Rive', [{ id: aurore }])
     const session = await sessionId({})
-    const performers = [{ id: aurore }]
-    expectError(await addSet(session, { performers, application: await createApplication({ collectiveId: collective }) }), NOT_THE_SETS_APPLICATION)
-    expectError(await addSet(session, { performers, application: await createApplication({ artistId: brume }) }), NOT_THE_SETS_APPLICATION)
-    expectError(await addSet(session, { performers, application: '00000000-0000-4000-8000-000000000000' }), 'No such application')
-    expectError(await addSet(session, { performers, application: 'not-a-uuid' }), 'No such application')
+    const performers = [{ id: aurore }, { id: brume }]
+    const [auroreApplied, auroreAgain] = [await createApplication({ artistId: aurore }), await createApplication({ artistId: aurore })]
+    expectError(await addSet(session, { performers, applications: [await createApplication({ collectiveId: collective })] }), NOT_THE_SETS_APPLICATION)
+    expectError(await addSet(session, { performers: [{ id: aurore }], applications: [auroreApplied, await createApplication({ artistId: brume })] }), NOT_THE_SETS_APPLICATION)
+    expectError(await addSet(session, { performers, applications: [auroreApplied, '00000000-0000-4000-8000-000000000000'] }), 'No such application')
+    expectError(await addSet(session, { performers, applications: ['not-a-uuid'] }), 'No such application')
+    expectError(await addSet(session, { performers, applications: [auroreApplied, auroreAgain] }), ONE_APPLICATION_PER_PERFORMER)
+    // An application that isn't a performer's is said first.
+    expectError(await addSet(session, { performers: [{ id: brume }], applications: [auroreApplied, auroreAgain] }), NOT_THE_SETS_APPLICATION)
     // A performer that doesn't exist is said first.
-    expectError(await addSet(session, { performers: [{ id: 'not-a-uuid' }], application: 'not-a-uuid' }), 'No such artist')
+    expectError(await addSet(session, { performers: [{ id: 'not-a-uuid' }], applications: ['not-a-uuid'] }), 'No such artist')
     expect((await request('GET', `/api/admin/sessions/${session}`)).json().session.sets).toEqual([])
   })
 
-  it('is checked against the performers it already has when a change only sends it, and the other way around', async () => {
+  it('are checked against the performers it already has when a change only sends them, and the other way around', async () => {
     const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const [auroreApplied, brumeApplied] = [await createApplication({ artistId: aurore }), await createApplication({ artistId: brume })]
     const session = await sessionId({})
     const set = await setId(session, { performers: [{ id: aurore }] })
 
-    expectError(await request('PATCH', `/api/admin/sets/${set}`, { application: brumeApplied }), NOT_THE_SETS_APPLICATION)
-    const linked = await request('PATCH', `/api/admin/sets/${set}`, { application: auroreApplied })
+    expectError(await request('PATCH', `/api/admin/sets/${set}`, { applications: [brumeApplied] }), NOT_THE_SETS_APPLICATION)
+    const linked = await request('PATCH', `/api/admin/sets/${set}`, { applications: [auroreApplied] })
     expect(linked.statusCode).toBe(200)
-    expect(linked.json().session.sets[0]).toMatchObject({ application: { id: auroreApplied }, updatedBy: 'admin@example.com' })
+    expect(linked.json().session.sets[0]).toMatchObject({ applications: [{ id: auroreApplied }], updatedBy: 'admin@example.com' })
 
-    // Its performers alone, which must still have the application's artist.
+    // Its performers alone, which must still have the applications' artists: the server never drops one.
     expectError(await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: brume }] }), NOT_THE_SETS_APPLICATION)
     const both = await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: brume }, { id: aurore }] })
-    expect(both.json().session.sets[0]).toMatchObject({ performers: [{ id: brume }, { id: aurore }], application: { id: auroreApplied } })
-    // Or with another application, or none, in the same request.
-    const replaced = await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: brume }], application: brumeApplied })
-    expect(replaced.json().session.sets[0]).toMatchObject({ performers: [{ id: brume }], application: { id: brumeApplied } })
-    const removed = await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: aurore }], application: null })
-    expect(removed.json().session.sets[0]).toMatchObject({ performers: [{ id: aurore }], application: null })
+    expect(both.json().session.sets[0]).toMatchObject({ performers: [{ id: brume }, { id: aurore }], applications: [{ id: auroreApplied }] })
+    const two = await request('PATCH', `/api/admin/sets/${set}`, { applications: [auroreApplied, brumeApplied] })
+    expect(two.json().session.sets[0].applications).toMatchObject([{ id: brumeApplied }, { id: auroreApplied }])
+    expectError(await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: aurore }] }), NOT_THE_SETS_APPLICATION)
+    // Or without the application of the artist taken out, in the same request.
+    const replaced = await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: brume }], applications: [brumeApplied] })
+    expect(replaced.json().session.sets[0]).toMatchObject({ performers: [{ id: brume }], applications: [{ id: brumeApplied }] })
+    const removed = await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: aurore }], applications: [] })
+    expect(removed.json().session.sets[0]).toMatchObject({ performers: [{ id: aurore }], applications: [] })
 
     // A change that fails leaves the set as it was.
-    await request('PATCH', `/api/admin/sets/${set}`, { application: auroreApplied })
+    await request('PATCH', `/api/admin/sets/${set}`, { applications: [auroreApplied] })
     const before = (await request('GET', `/api/admin/sessions/${session}`)).json().session.sets[0]
     expectError(await request('PATCH', `/api/admin/sets/${set}`, { performers: [{ id: brume }], genres: ['ambient'] }), NOT_THE_SETS_APPLICATION)
+    expectError(await request('PATCH', `/api/admin/sets/${set}`, { applications: [auroreApplied, await createApplication({ artistId: aurore })] }), ONE_APPLICATION_PER_PERFORMER)
     expect((await request('GET', `/api/admin/sessions/${session}`)).json().session.sets[0]).toEqual(before)
     await checkSessionsInvariants(database.db)
   })
@@ -187,10 +204,10 @@ describe("a set's application", () => {
     const later = await sessionId({ start: '2026-11-21T21:00-05:00', name: 'PLUS TARD' })
     const undated = await sessionId({ start: null, name: 'UN JOUR' })
     const first = await sessionId({ name: 'ANNULÉE' })
-    const cancelled = await setId(first, { performers: [{ id: aurore }], application: applied })
+    const cancelled = await setId(first, { performers: [{ id: aurore }], applications: [applied] })
     expect((await request('PUT', `/api/admin/sets/${cancelled}/status`, { status: 'cancelled' })).statusCode).toBe(200)
-    const rebooked = await setId(later, { performers: [{ id: aurore }], durationMinutes: 60, application: applied })
-    const someday = await setId(undated, { performers: [{ id: aurore }], application: applied })
+    const rebooked = await setId(later, { performers: [{ id: aurore }], durationMinutes: 60, applications: [applied] })
+    const someday = await setId(undated, { performers: [{ id: aurore }], applications: [applied] })
 
     const { sets } = await application(applied)
     // In the order of the list of sessions: those without a start first, then the most recent first.
@@ -276,12 +293,12 @@ describe("the application's status", () => {
     expect(await statuses(artists, collectives)).toEqual(['accepted', 'accepted'])
 
     const session = await sessionId({ type: 'takeover', takeover: collective, application: collectives })
-    const set = await setId(session, { performers: [{ id: aurore }], application: artists })
+    const set = await setId(session, { performers: [{ id: aurore }], applications: [artists] })
     expect(await statuses(artists, collectives)).toEqual(['planned', 'planned'])
-    expect((await request('PATCH', `/api/admin/sets/${set}`, { application: null })).statusCode).toBe(200)
+    expect((await request('PATCH', `/api/admin/sets/${set}`, { applications: [] })).statusCode).toBe(200)
     expect((await request('PATCH', `/api/admin/sessions/${session}`, { application: null })).statusCode).toBe(200)
     expect(await statuses(artists, collectives)).toEqual(['accepted', 'accepted'])
-    expect((await request('PATCH', `/api/admin/sets/${set}`, { application: artists })).statusCode).toBe(200)
+    expect((await request('PATCH', `/api/admin/sets/${set}`, { applications: [artists] })).statusCode).toBe(200)
     expect((await request('PATCH', `/api/admin/sessions/${session}`, { application: collectives })).statusCode).toBe(200)
     // Marking the session done marks its set done.
     expect((await request('PUT', `/api/admin/sessions/${session}/status`, { status: 'done' })).statusCode).toBe(200)
@@ -299,12 +316,12 @@ describe("the application's status", () => {
     const status = async () => (await application(applied)).status
     expect(await status()).toBe('new')
     const first = await sessionId({ name: 'PREMIÈRE' })
-    const played = await setId(first, { performers: [{ id: aurore }], application: applied })
+    const played = await setId(first, { performers: [{ id: aurore }], applications: [applied] })
     expect(await status()).toBe('planned')
     expect((await request('PUT', `/api/admin/sets/${played}/status`, { status: 'done' })).statusCode).toBe(200)
     expect(await status()).toBe('done')
     // Booked again, in a session without a date.
-    const again = await setId(await sessionId({ start: null, name: 'UN JOUR' }), { performers: [{ id: aurore }], application: applied })
+    const again = await setId(await sessionId({ start: null, name: 'UN JOUR' }), { performers: [{ id: aurore }], applications: [applied] })
     expect(await status()).toBe('planned')
     expect((await request('PUT', `/api/admin/sets/${again}/status`, { status: 'cancelled' })).statusCode).toBe(200)
     expect(await status()).toBe('done')
@@ -326,7 +343,7 @@ describe('a rejected application', () => {
     const collective = await createCollective('Haute Rive', [{ id: aurore }])
     const [artists, collectives] = [await createApplication({ artistId: aurore }), await createApplication({ collectiveId: collective })]
     const session = await sessionId({ type: 'takeover', takeover: collective, application: collectives })
-    const set = await setId(session, { performers: [{ id: aurore }], application: artists })
+    const set = await setId(session, { performers: [{ id: aurore }], applications: [artists] })
     for (const status of ['planned', 'done']) {
       expect((await request('PUT', `/api/admin/sessions/${session}/status`, { status })).statusCode).toBe(200)
       for (const id of [artists, collectives]) {
@@ -342,7 +359,7 @@ describe('a rejected application', () => {
       expect((await decide(id, 'rejected')).json().application).toMatchObject({ status: 'rejected', decisionUpdatedBy: 'admin@example.com' })
     }
     const { session: kept } = (await request('GET', `/api/admin/sessions/${session}`)).json()
-    expect(kept).toMatchObject({ application: { id: collectives }, sets: [{ id: set, application: { id: artists } }] })
+    expect(kept).toMatchObject({ application: { id: collectives }, sets: [{ id: set, applications: [{ id: artists }] }] })
     await checkSessionsInvariants(database.db)
   })
 
@@ -354,33 +371,34 @@ describe('a rejected application', () => {
     const performers = [{ id: aurore }]
 
     expectError(await createSession({ type: 'takeover', takeover: collective, application: collectives }), REJECTED_APPLICATION)
-    const withSets = await createSession({ sets: [{ performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, application: artists }] })
+    const withSets = await createSession({ sets: [{ performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [artists] }] })
     expect(withSets.statusCode).toBe(400)
     expect(withSets.json()).toEqual({ ok: false, error: REJECTED_APPLICATION, setIndex: 0 })
     const session = await sessionId({ type: 'takeover', takeover: collective })
-    expectError(await addSet(session, { performers, application: artists }), REJECTED_APPLICATION)
+    expectError(await addSet(session, { performers, applications: [artists] }), REJECTED_APPLICATION)
     const set = await setId(session, { performers })
-    expectError(await request('PATCH', `/api/admin/sets/${set}`, { application: artists }), REJECTED_APPLICATION)
+    expectError(await request('PATCH', `/api/admin/sets/${set}`, { applications: [artists] }), REJECTED_APPLICATION)
     expectError(await request('PATCH', `/api/admin/sessions/${session}`, { application: collectives }), REJECTED_APPLICATION)
     expect((await request('PUT', `/api/admin/sets/${set}/status`, { status: 'done' })).statusCode).toBe(200)
-    expectError(await request('PATCH', `/api/admin/sets/${set}`, { application: artists }), REJECTED_APPLICATION)
+    expectError(await request('PATCH', `/api/admin/sets/${set}`, { applications: [artists] }), REJECTED_APPLICATION)
 
     // Once cancelled, they can have it, and be changed with it, e.g. as forms send it back.
     expect((await request('PUT', `/api/admin/sessions/${session}/status`, { status: 'cancelled' })).statusCode).toBe(200)
-    expect((await request('PATCH', `/api/admin/sets/${set}`, { application: artists })).statusCode).toBe(200)
+    expect((await request('PATCH', `/api/admin/sets/${set}`, { applications: [artists] })).statusCode).toBe(200)
     expect((await request('PATCH', `/api/admin/sessions/${session}`, { application: collectives })).statusCode).toBe(200)
-    expect((await request('PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45, application: artists })).statusCode).toBe(200)
+    expect((await request('PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45, applications: [artists] })).statusCode).toBe(200)
     expect((await request('PATCH', `/api/admin/sessions/${session}`, { durationMinutes: 90 })).statusCode).toBe(200)
     expect(await application(artists)).toMatchObject({ status: 'rejected', sets: [{ id: set, status: 'cancelled' }] })
     await checkSessionsInvariants(database.db)
   })
 
   it("keeps its cancelled sets and sessions from being un-cancelled, or marked done, until it isn't rejected anymore, while they can still be moved", async () => {
-    const aurore = await createArtist('Aurore')
+    const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const collective = await createCollective('Haute Rive', [{ id: aurore }])
     const [artists, collectives] = [await createApplication({ artistId: aurore }), await createApplication({ collectiveId: collective })]
     const session = await sessionId({ type: 'takeover', takeover: collective, application: collectives })
-    const set = await setId(session, { performers: [{ id: aurore }], application: artists })
+    // With another performer's application, which isn't rejected.
+    const set = await setId(session, { performers: [{ id: brume }, { id: aurore }], applications: [artists, await createApplication({ artistId: brume })] })
     const other = await sessionId({ start: '2026-11-21T21:00-05:00' })
     const kept = await setId(other, { performers: [{ id: aurore }] })
     expect((await request('PUT', `/api/admin/sessions/${session}/status`, { status: 'cancelled' })).statusCode).toBe(200)
@@ -413,18 +431,18 @@ describe('a rejected application', () => {
     const ways: Record<string, { prepare?: (applied: string) => Promise<void>; book: (applied: string) => Promise<LightMyRequestResponse>; fails: number }> = {
       'un-cancelling its set': {
         prepare: async (applied: string) => {
-          await request('PATCH', `/api/admin/sets/${set}`, { application: applied })
+          await request('PATCH', `/api/admin/sets/${set}`, { applications: [applied] })
           await request('PUT', `/api/admin/sets/${set}/status`, { status: 'cancelled' })
         },
         book: () => request('PUT', `/api/admin/sets/${set}/status`, { status: 'planned' }),
         fails: 409,
       },
       'giving it to a planned set': {
-        book: (applied: string) => request('PATCH', `/api/admin/sets/${set}`, { application: applied }),
+        book: (applied: string) => request('PATCH', `/api/admin/sets/${set}`, { applications: [applied] }),
         fails: 400,
       },
       'adding a set with it': {
-        book: (applied: string) => addSet(session, { performers: [{ id: aurore }], application: applied }),
+        book: (applied: string) => addSet(session, { performers: [{ id: aurore }], applications: [applied] }),
         fails: 400,
       },
     }
@@ -440,7 +458,7 @@ describe('a rejected application', () => {
         }
         await checkSessionsInvariants(database.db)
         // The set is free again for the next run.
-        await request('PATCH', `/api/admin/sets/${set}`, { application: null })
+        await request('PATCH', `/api/admin/sets/${set}`, { applications: [] })
         await request('PUT', `/api/admin/sets/${set}/status`, { status: 'planned' })
       }
     }
@@ -448,33 +466,39 @@ describe('a rejected application', () => {
 })
 
 describe('deleting', () => {
-  it('an application takes it from its sets and sessions, which stay, without counting as a change', async () => {
-    const aurore = await createArtist('Aurore')
+  it('an application takes it from its sets and sessions, which stay, with their other applications, without counting as a change', async () => {
+    const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const collective = await createCollective('Haute Rive', [{ id: aurore }])
     const [artists, collectives] = [await createApplication({ artistId: aurore }), await createApplication({ collectiveId: collective })]
+    const brumeApplied = await createApplication({ artistId: brume })
     const id = await sessionId({ type: 'takeover', takeover: collective, application: collectives })
-    await setId(id, { performers: [{ id: aurore }], application: artists })
+    await setId(id, { performers: [{ id: aurore }, { id: brume }], applications: [artists, brumeApplied] })
 
     expect((await request('DELETE', `/api/admin/applications/${artists}`)).statusCode).toBe(200)
     expect((await request('DELETE', `/api/admin/applications/${collectives}`)).statusCode).toBe(200)
     const { session } = (await request('GET', `/api/admin/sessions/${id}`)).json()
-    expect(session).toMatchObject({ application: null, updatedBy: null, sets: [{ performers: [{ id: aurore }], application: null, updatedBy: null }] })
+    expect(session).toMatchObject({
+      application: null,
+      updatedBy: null,
+      sets: [{ performers: [{ id: aurore }, { id: brume }], applications: [{ id: brumeApplied }], updatedBy: null }],
+    })
+    expect(session.sets[0].applications).toHaveLength(1)
   })
 
-  it("an artist takes their applications from their sets, and a set or a session leaves its application as it is", async () => {
+  it("an artist takes their applications from their sets, and a set or a session leaves its applications as they are", async () => {
     const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const collective = await createCollective('Haute Rive', [{ id: aurore }])
     const [auroreApplied, brumeApplied] = [await createApplication({ artistId: aurore }), await createApplication({ artistId: brume })]
     const collectives = await createApplication({ collectiveId: collective })
     const id = await sessionId({ type: 'takeover', takeover: collective, application: collectives })
-    const kept = await setId(id, { performers: [{ id: aurore }, { id: brume }], application: brumeApplied })
-    const lost = await setId(id, { performers: [{ id: brume }, { id: aurore }], application: auroreApplied })
+    const kept = await setId(id, { performers: [{ id: aurore }, { id: brume }], applications: [brumeApplied, auroreApplied] })
+    const lost = await setId(id, { performers: [{ id: brume }, { id: aurore }], applications: [auroreApplied] })
 
     expect((await request('DELETE', `/api/admin/artists/${aurore}`)).statusCode).toBe(200)
     const { session } = (await request('GET', `/api/admin/sessions/${id}`)).json()
     expect(session.sets).toEqual([
-      expect.objectContaining({ id: kept, application: expect.objectContaining({ id: brumeApplied }) }),
-      expect.objectContaining({ id: lost, application: null }),
+      expect.objectContaining({ id: kept, applications: [expect.objectContaining({ id: brumeApplied })] }),
+      expect.objectContaining({ id: lost, applications: [] }),
     ])
 
     expect((await request('DELETE', `/api/admin/sets/${kept}`)).statusCode).toBe(200)
@@ -490,13 +514,13 @@ describe('deleting', () => {
     for (let i = 0; i < 10; i++) {
       const applied = await createApplication({ artistId: aurore })
       const [linked, deleted] = await Promise.all([
-        request('PATCH', `/api/admin/sets/${set}`, { application: applied }),
+        request('PATCH', `/api/admin/sets/${set}`, { applications: [applied] }),
         request('DELETE', `/api/admin/applications/${applied}`),
       ])
       expect(deleted.statusCode).toBe(200)
       // Either it was given the application, which deleting it then took away, or it found it deleted.
       if (linked.statusCode !== 200) expect(linked.json()).toEqual({ ok: false, error: 'No such application' })
-      expect((await request('GET', `/api/admin/sessions/${session}`)).json().session.sets[0].application).toBeNull()
+      expect((await request('GET', `/api/admin/sessions/${session}`)).json().session.sets[0].applications).toEqual([])
       await checkSessionsInvariants(database.db)
     }
   })

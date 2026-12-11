@@ -2324,7 +2324,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
     cover: null,
-    application: null,
+    applications: [],
     createdAt: '2026-10-01T16:00:00.000Z',
     createdBy: 'admin@example.com',
     updatedBy: null,
@@ -2335,6 +2335,9 @@ describe('Adding or linking a set or a session from an application’s page', ()
     ...fields,
   })
   const OTHER_APPLICATION = { id: 'application-2', receivedAt: '2026-09-01T16:00:00.000Z' }
+  // Another of Aurore's, and one of Brume's.
+  const AURORES_OTHER = { ...OTHER_APPLICATION, artistId: 'artist-1' }
+  const BRUMES = { id: 'application-brume', receivedAt: '2026-08-01T16:00:00.000Z', artistId: 'artist-2' }
   const withSets = (session: Session, ...sets: StudioSet[]): Session => ({ ...session, sets })
 
   // The sessions where Aurore has a set, with all of their sets, as the server lists them.
@@ -2342,8 +2345,8 @@ describe('Adding or linking a set or a session from an application’s page', ()
   const ARTIST_SESSIONS = [
     withSets(session('session-undated', 'SANS DATE', null), setOf('set-undated', [AURORE])),
     // Already the application's.
-    withSets(session('session-linked', 'DÉJÀ', '2026-12-20T01:00:00.000Z'), setOf('set-linked', [AURORE], { application: { id: 'application-1', receivedAt: APPLICATION.receivedAt } })),
-    withSets(session('session-17', 'LE 17', '2026-12-18T01:00:00.000Z'), setOf('set-both', [AURORE, BRUME], { application: OTHER_APPLICATION })),
+    withSets(session('session-linked', 'DÉJÀ', '2026-12-20T01:00:00.000Z'), setOf('set-linked', [AURORE], { applications: [{ id: 'application-1', receivedAt: APPLICATION.receivedAt, artistId: 'artist-1' }] })),
+    withSets(session('session-17', 'LE 17', '2026-12-18T01:00:00.000Z'), setOf('set-both', [AURORE, BRUME], { applications: [AURORES_OTHER, BRUMES] })),
     LE_10,
     // Cancelled, in a planned session.
     withSets(session('session-9', 'LE 9', '2026-12-10T03:00:00.000Z'), setOf('set-cancelled', [AURORE], { status: 'cancelled' })),
@@ -2389,13 +2392,13 @@ describe('Adding or linking a set or a session from an application’s page', ()
     fireEvent.click(linkSet())
     await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Set' })).not.toBeInTheDocument())
     expect(confirm).not.toHaveBeenCalled()
-    expect(requestsTo('PATCH', '/api/admin/sets/set-aurore').map(jsonBody)).toEqual([{ application: 'application-1' }])
+    expect(requestsTo('PATCH', '/api/admin/sets/set-aurore').map(jsonBody)).toEqual([{ applications: ['application-1'] }])
     expect(rows()).toEqual([['jeu. 10 déc. 2026', '1 h', 'LE 10', 'planifié']])
     expect(screen.getByRole('button', { name: 'planifiée' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'lier un set existant' })).toHaveFocus()
   })
 
-  it("takes a set from another application, once that's confirmed", async () => {
+  it("takes a set from another of the artist's applications, once that's confirmed, and keeps the other performers'", async () => {
     mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-both': { ok: true, session: ARTIST_SESSIONS[2] } })
     renderAt('/admin/candidatures/application-1')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
@@ -2405,17 +2408,35 @@ describe('Adding or linking a set or a session from an application’s page', ()
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore et Brume/ }))
     fireEvent.click(linkSet())
     expect(spaced(confirm.mock.lastCall![0]!)).toBe(
-      "Le set de Aurore et Brume, LE 17, jeu. 17 déc. 2026, est déjà lié à une autre candidature, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ?",
+      "Le set de Aurore et Brume, LE 17, jeu. 17 déc. 2026, est déjà lié à une autre candidature de Aurore, reçue le 1 septembre 2026. Le lier plutôt à celle-ci ?",
     )
     expect(requestsTo('PATCH', '/api/admin/sets/set-both')).toHaveLength(0)
     expect(setPicker()).toBeInTheDocument()
 
     fireEvent.click(linkSet())
-    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-both').map(jsonBody)).toEqual([{ application: 'application-1' }]))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-both').map(jsonBody)).toEqual([{ applications: ['application-brume', 'application-1'] }]))
+  })
+
+  it("adds the application to a set that only comes from another performer's, without confirming", async () => {
+    const sessions = [withSets(session('session-17', 'LE 17', '2026-12-18T01:00:00.000Z'), setOf('set-both', [AURORE, BRUME], { applications: [BRUMES] }))]
+    mockFetch({
+      ...LINKING,
+      '/api/admin/sessions?artist=artist-1': { ok: true, total: 1, sessions },
+      'PATCH /api/admin/sets/set-both': { ok: true, session: sessions[0] },
+    })
+    renderAt('/admin/candidatures/application-1')
+    const confirm = vi.spyOn(window, 'confirm')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
+    fireEvent.click(setPicker())
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore et Brume/ }))
+    fireEvent.click(linkSet())
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-both').map(jsonBody)).toEqual([{ applications: ['application-brume', 'application-1'] }]))
+    expect(confirm).not.toHaveBeenCalled()
   })
 
   it('says why a set could not be linked, or why the application could not be shown once it was', async () => {
-    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: false, error: "A set's application is one of its performers'" } })
+    mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: false, error: "Each of a set's applications is one of its performers'" } })
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'lier un set existant' }))
@@ -2423,7 +2444,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^Set de Aurore, LE 10/ }))
     fireEvent.click(linkSet())
     // The field stays open.
-    expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être lié : A set's application is one of its performers'")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être lié : Each of a set's applications is one of its performers'")
     expect(setPicker()).toBeInTheDocument()
 
     mockFetch({ ...LINKING, 'PATCH /api/admin/sets/set-aurore': { ok: true, session: LE_10 }, '/api/admin/applications/application-1': { ok: false, error: 'Boom' } })

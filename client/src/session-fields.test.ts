@@ -4,6 +4,7 @@ import {
   EMPTY_SESSION_FORM,
   findApplication,
   pickedApplication,
+  pickedApplications,
   checkSession,
   checkSet,
   durationOf,
@@ -40,8 +41,9 @@ const TRACKED = {
   statusUpdatedAt: null,
 }
 
-// An application, as a session or a set gives it.
+// An application, as a session gives it, and as a set gives an artist's.
 const link = (id: string) => ({ id, receivedAt: '2026-09-01T16:00:00.000Z' })
+const setLink = (id: string, artistId: string) => ({ ...link(id), artistId })
 
 function studioSet(fields: Partial<StudioSet>): StudioSet {
   return {
@@ -55,7 +57,7 @@ function studioSet(fields: Partial<StudioSet>): StudioSet {
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
     cover: null,
-    application: null,
+    applications: [],
     ...TRACKED,
     ...fields,
   }
@@ -436,7 +438,8 @@ describe('checkSet', () => {
     genres: ['ambient', 'techno'],
     soundcloudTrack: ' https://soundcloud.com/parkingdotradio/3tons ',
     youtubeVideo: '',
-    application: link('application-1'),
+    // Brume's then Aurore's, which are sent in no order: sorted.
+    applications: [setLink('application-2', 'artist-2'), setLink('application-1', 'artist-1')],
   }
 
   it('returns what the server is sent: the ids, the duration, the performance types in order, the other one cleaned up, and the links trimmed', () => {
@@ -450,7 +453,7 @@ describe('checkSet', () => {
         soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
         youtubeVideo: null,
         youtubeVideoOffsetMs: 0,
-        application: 'application-1',
+        applications: ['application-1', 'application-2'],
       },
     })
   })
@@ -512,9 +515,9 @@ describe("a new session's listed sets", () => {
     genres: [],
     soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
     youtubeVideo: 'https://youtu.be/dQw4w9WgXcQ',
-    application: 'application-1',
+    applications: ['application-1'],
   }
-  const listed = listedSet(fields, { performers: [{ id: 'artist-1', name: 'Aurore' }], application: { id: 'application-1', receivedAt: '2026-10-01T12:00:00-04:00' } })
+  const listed = listedSet(fields, { performers: [{ id: 'artist-1', name: 'Aurore' }], applications: [setLink('application-1', 'artist-1')] })
 
   it('are sent as their form sends them', () => {
     expect(listedSetFields(listed)).toEqual(fields)
@@ -536,7 +539,7 @@ describe("a new session's listed sets", () => {
       soundcloudTrack: 'https://soundcloud.com/parkingdotradio/3tons',
       youtubeVideo: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       videoOffset: '',
-      application: { id: 'application-1', receivedAt: '2026-10-01T12:00:00-04:00' },
+      applications: [setLink('application-1', 'artist-1')],
     })
   })
 })
@@ -597,5 +600,40 @@ describe('the application a form picks as its performers or its collective chang
   it("leaves it as it is when the applications couldn't be loaded", () => {
     expect(pickedApplication(link('application-9'), null, true)).toEqual(link('application-9'))
     expect(pickedApplication(null, null, true)).toBeNull()
+  })
+})
+
+describe("the applications a set's form picks as its performers change", () => {
+  const candidate = (id: string, artistId: string, status: Application['status']) => ({ id, receivedAt: '2026-09-01T16:00:00.000Z', artistId, status })
+  const [aurore, brume, cyan] = ['artist-1', 'artist-2', 'artist-3'].map((id) => ({ id }))
+  const CANDIDATES = [
+    candidate('aurore-new', 'artist-1', 'new'),
+    candidate('aurore-done', 'artist-1', 'done'),
+    candidate('brume-accepted', 'artist-2', 'accepted'),
+    candidate('brume-new', 'artist-2', 'new'),
+    candidate('cyan-planned', 'artist-3', 'planned'),
+  ]
+  const kept = [setLink('aurore-done', 'artist-1')]
+
+  it("gives an artist who's added their only new or accepted one, and leaves the others' as they are", () => {
+    expect(pickedApplications([], [], [aurore], CANDIDATES, true)).toEqual([setLink('aurore-new', 'artist-1')])
+    // Even when another performer has none, which they're meant to keep.
+    expect(pickedApplications([], [cyan], [cyan, aurore], CANDIDATES, true)).toEqual([setLink('aurore-new', 'artist-1')])
+    expect(pickedApplications(kept, [aurore], [aurore, cyan], CANDIDATES, true)).toEqual(kept)
+    // Brume has two.
+    expect(pickedApplications(kept, [aurore], [brume, aurore], CANDIDATES, true)).toEqual(kept)
+  })
+
+  it("takes theirs away with an artist who's taken out, and follows the performers' order, without changing as they're reordered", () => {
+    const both = [setLink('brume-new', 'artist-2'), ...kept]
+    expect(pickedApplications(both, [aurore, brume], [aurore], CANDIDATES, true)).toEqual(kept)
+    expect(pickedApplications(both, [aurore, brume], [brume, aurore], CANDIDATES, true)).toEqual(both)
+    expect(pickedApplications(both, [aurore, brume], [aurore, brume], CANDIDATES, true)).toEqual([...kept, setLink('brume-new', 'artist-2')])
+  })
+
+  it("picks none for a set that isn't planned, or when the applications couldn't be loaded", () => {
+    expect(pickedApplications([], [], [aurore], CANDIDATES, false)).toEqual([])
+    expect(pickedApplications(kept, [aurore], [aurore, brume], null, true)).toEqual(kept)
+    expect(pickedApplications(kept, [aurore], [], null, true)).toEqual([])
   })
 })

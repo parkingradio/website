@@ -4852,7 +4852,8 @@ export interface components {
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
-            application: components["schemas"]["ApplicationLink"] | null;
+            /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */
+            applications: components["schemas"]["SetApplicationLink"][];
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
@@ -4861,6 +4862,14 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
             statusUpdatedBy: string | null;
             statusUpdatedAt: string | null;
+        };
+        /** @description An application the set comes from, when it was received, and its artist */
+        SetApplicationLink: {
+            id: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @description Its artist, one of the performers */
+            artistId: string;
         };
         SetFields: {
             /** @description Artists, in order, at least one, once those that are there twice, whatever the case of their ids, are dropped */
@@ -4879,8 +4888,8 @@ export interface components {
             youtubeVideo: string | null;
             /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
             youtubeVideoOffsetMs?: number;
-            /** @description The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none */
-            application: string | null;
+            /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs */
+            applications: string[];
         };
         SetPosition: {
             /** @description The set's new place among its session's `sets`, from 0 for the first, cancelled ones included. Past the last, it goes last */
@@ -7982,8 +7991,8 @@ export interface operations {
                     youtubeVideo?: string | null;
                     /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
                     youtubeVideoOffsetMs?: number;
-                    /** @description The id of the application the set comes from: an artist's, who is one of its performers. Null, or blank, for none */
-                    application?: string | null;
+                    /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs */
+                    applications?: string[];
                 };
             };
         };

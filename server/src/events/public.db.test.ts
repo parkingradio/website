@@ -114,7 +114,7 @@ function set(performers: string[], fields: object = {}) {
     genres: ['techno'],
     soundcloudTrack: null,
     youtubeVideo: null,
-    application: null,
+    applications: [],
     ...fields,
   }
 }

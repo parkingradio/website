@@ -267,7 +267,7 @@ const SUMMARIES: Record<string, Summary> = {
       ...rest,
       sessions: (sessions as JsonObject[]).map((session) => ({
         ...pickOne(session, SESSION_SUMMARY),
-        sets: pick(session.sets, ['id', 'durationMinutes', 'status', 'performers', 'application']),
+        sets: pick(session.sets, ['id', 'durationMinutes', 'status', 'performers', 'applications']),
       })),
     }),
   },

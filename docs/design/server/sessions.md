@@ -69,7 +69,7 @@ whose errors about one of the sets say which it is, by its place in the list of 
 | `soundcloudTrack` | object or null | The set's track on SoundCloud: see [Links](#links) |
 | `youtubeVideo` | object or null | The set's video on YouTube: see [Links](#links) |
 | `youtubeVideoOffsetMs` | number | Where the set's track starts in its video: see [Links](#links) |
-| `application` | object or null | The application the set comes from, one of its performers': see [Applications](#applications) |
+| `applications` | list | The applications the set comes from, at most one per performer, each one of its performers': see [Applications](#applications) |
 
 A set, as the endpoints below return it, also has:
 
@@ -78,7 +78,7 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or its application being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `cover` | string or null | See [Covers](#covers) |
@@ -134,7 +134,7 @@ changing statuses instead (see [Status](#status)). Requests fail with 409 for:
 - adding or changing a session so that it overlaps another one, or un-cancelling it when it would then overlap one,
 - adding a set to a cancelled session, moving a set that isn't cancelled into one, or un-cancelling one of its sets,
 - giving a set a track or a video that's another set's, including another set added in the same request,
-- un-cancelling a set or a session, i.e. marking it planned or done, whose application is rejected (see
+- un-cancelling a set or a session, i.e. marking it planned or done, that has a rejected application (see
   [Applications](#applications)),
 - deleting a collective that has takeovers.
 
@@ -185,7 +185,7 @@ or deleting it, stops it counting.
 
 A new session or set is `"planned"`, then `"done"` once it's been played, or `"cancelled"`, e.g. a set whose artist
 didn't show up. Any status can be changed to any other, except as below, and except that a cancelled set or session
-whose application is rejected stays cancelled (see [Applications](#applications)). Statuses only change when a team
+that has a rejected application stays cancelled (see [Applications](#applications)). Statuses only change when a team
 member:
 
 - changes a session's or a set's status,
@@ -294,43 +294,51 @@ Responses give `takeover` as an object with the collective's `id` and `name`, or
 
 ## Applications
 
-A set or a session can have the application it comes from (see [Applications](applications.md)), e.g. to go from one to
-the other: its `application`, which neither has to have. A set's is an artist's application, whose artist is one of the
-set's performers, and a session's is a collective's application, whose collective is the one whose takeover the session
-is. An application can be several sets' or sessions', e.g. a cancelled set's and the set that replaces it, and it lists
-them (see [Applications](applications.md)). Their statuses make the application's (see
+A set or a session can come from applications (see [Applications](applications.md)), e.g. to go from one to the other,
+which neither has to. A session's is its `application`, a collective's application, whose collective is the one whose
+takeover the session is. A set's are its `applications`, artists' applications, each one of the set's performers', and
+at most one per performer, e.g. those of two artists who applied separately and play together. An application can be
+several sets' or sessions', e.g. a cancelled set's and the set that replaces it, and it lists them (see
+[Applications](applications.md)). Their statuses make the application's (see
 [Status, in Applications](applications.md#status)), while an application never changes theirs.
 
-Requests send `application` as the application's id, or null, or a blank string, when there's none. One that isn't a
-string or null fails with 400 (`"The application must be an application's id, or null"`), and so does a string that
-isn't the id of an application that exists (`"No such application"`), and an application that doesn't go with the set
-(`"A set's application is one of its performers'"`) or the session (`"Only a takeover has an application"`, or `"A
-session's application is that of the collective whose takeover it is"`). These are checked on the set or the session as
-it would then be, after its other fields, the rules between them, and whether its takeover's collective or its
-performers exist. So, in the same request, taking the application's artist out of a set's performers takes sending
-`application` as null, or as an application of one of its other performers, changing a session that has an application
-to another type takes sending `application` as null, and changing its takeover's collective takes sending it as null,
-or as an application of the new collective. A change that only sends `application` is checked against the performers,
-or the type and the collective, that the set or the session already has.
+Requests send a session's `application` as the application's id, or null, or a blank string, when there's none. One
+that isn't a string or null fails with 400 (`"The application must be an application's id, or null"`). They send a
+set's `applications` as a list of applications' ids, in any order, or `[]` for none: an id that's there more than once,
+whatever its case, counts once. One that isn't a list of strings, null included, fails with 400 (`"The applications
+must be a list of applications' ids"`). A string that isn't the id of an application that exists fails with 400 too
+(`"No such application"`), and so does an application that doesn't go with the set (`"Each of a set's applications is
+one of its performers'"`, or `"A set has at most one application per performer"`) or the session (`"Only a takeover has
+an application"`, or `"A session's application is that of the collective whose takeover it is"`), in that order. These
+are checked on the set or the session as it would then be, after its other fields, the rules between them, and whether
+its takeover's collective or its performers exist. So, in the same request, taking an artist out of a set's performers
+takes sending `applications` without their application, changing a session that has an application to another type
+takes sending `application` as null, and changing its takeover's collective takes sending it as null, or as an
+application of the new collective. A change that only sends `applications` or `application` is checked against the
+performers, or the type and the collective, that the set or the session already has. Since a set's `applications`
+replace those it has (see [Changes, in Conventions](README.md#conventions)), giving it another one takes sending those
+it has along with it.
 
 **A rejected application has no set or session that's planned or done** (see
 [Status, in Applications](applications.md#status)). So adding or changing a set or a session so that it has a rejected
 application while it's planned or done fails with 400 (`"A rejected application has no set or session that's planned or
 done"`), like an application that doesn't go with it, which is checked first. A new set or session is planned, and a
-change keeps the status it has, so a cancelled set or session can keep its rejected application, or be given one, and be
+change keeps the status it has, so a cancelled set or session can keep a rejected application, or be given one, and be
 changed with it. It can't be un-cancelled, though: marking it planned or done fails with 409, with that same message,
-and `session` and `set` null (see [Rules](#rules)), until its application is accepted or made new again. Rejecting an
-application fails with 409 while it has a set or a session that's planned or done.
+and `session` and `set` null (see [Rules](#rules)), until it has no rejected application, e.g. once its application is
+accepted or made new again. Rejecting an application fails with 409 while it has a set or a session that's planned or
+done.
 
 These rules hold even for requests sent at the same time.
 
-Deleting an application takes it from its sets and sessions, which stay, without one, and so does deleting an artist,
+Deleting an application takes it from its sets and sessions, which stay, without it, and so does deleting an artist,
 which deletes their applications. A collective with an application that's a session's can't be deleted anyway, since
 the session is its takeover (see [Types and names](#types-and-names)). Deleting a set or a session leaves its
-application as it is.
+applications as they are.
 
-Responses give `application` as an object with the application's `id` and `receivedAt` (see
-[Applications](applications.md)), or null.
+Responses give a session's `application` as an object with the application's `id` and `receivedAt` (see
+[Applications](applications.md)), or null, and a set's `applications` as a list of such objects, each with the id of its
+artist too, `artistId`, in the order of their artists among the set's performers, or `[]` when it has none.
 
 ## Assignees
 
@@ -594,7 +602,7 @@ stay, and so do their applications. Fails with 404 when there's no such session.
 
 Adds a set to a session, as `"planned"`, after its other sets (see [Sets' order](#sets-order)), which makes the session
 planned again if it's done (see [Status](#status)). The request has the set's `performers`, `durationMinutes`,
-`performanceTypes`, `otherPerformanceType`, `genres`, `soundcloudTrack`, `youtubeVideo` and `application`, as above,
+`performanceTypes`, `otherPerformanceType`, `genres`, `soundcloudTrack`, `youtubeVideo` and `applications`, as above,
 none of them left out, and `youtubeVideoOffsetMs`, which can be (see [Links](#links)).
 
 | Response field | Type | |
@@ -606,7 +614,7 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | A field isn't valid, a performer doesn't exist, the application doesn't exist, isn't one of the performers', or is rejected (see [Applications](#applications)), a link isn't one of those above, or SoundCloud shows no track at `soundcloudTrack` |
+| 400 | A field isn't valid, a performer doesn't exist, one of the applications doesn't exist, isn't one of the performers', is another of the same performer's, or is rejected (see [Applications](#applications)), a link isn't one of those above, or SoundCloud shows no track at `soundcloudTrack` |
 | 404 | There's no such session, which is checked before the track is resolved |
 | 409 | The session is cancelled, which is checked before the track is resolved too, or the set's track or its video is another set's, with what's in the way in `session` and `set` (see [Rules](#rules)). Or `soundcloudTrack` has to be resolved and the credentials of the SoundCloud app haven't been entered yet, with both null |
 | 503 | `soundcloudTrack` has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
@@ -632,7 +640,7 @@ track is resolved, and without the 409 for a cancelled session.
 Changes a set's status, and its session's when that makes it done, or planned again (see [Status](#status)), and
 responds like `POST /api/admin/sessions/:id/sets`, with the session as it is then. Fails with 400 if `status` isn't one
 of these values, 404 when there's no such set, or 409 when the set wouldn't be cancelled anymore while its session is,
-with that session in `session`, or else while its application is rejected, with `session` and `set` null (see
+with that session in `session`, or else while it has a rejected application, with `session` and `set` null (see
 [Applications](#applications)).
 
 ## `PUT /api/admin/sets/:id/position`
@@ -674,4 +682,4 @@ once it's found, after its 400.
 Deletes a set, which can make its session done (see [Status](#status)), and takes it out of the radio's rotation (see
 [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)), and responds like
 `POST /api/admin/sessions/:id/sets`, with the session as it is then, without the set. The session's other sets keep their
-order. Its performers stay, and so does its application. Fails with 404 when there's no such set.
+order. Its performers stay, and so do its applications. Fails with 404 when there's no such set.

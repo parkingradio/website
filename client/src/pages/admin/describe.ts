@@ -4,7 +4,7 @@ import type { Application, ApplicationStatus } from '../../application-fields'
 import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDayAndTime } from '../../quebec-time'
+import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDay, quebecDayAndTime } from '../../quebec-time'
 import type { Session, SessionStatus, SessionType, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
@@ -309,6 +309,11 @@ export function listedDates(dates: string[]): string {
 // When an application was received, as the admin pages say it, e.g. "reçue le 28 mars 2026".
 export function receivedOn({ receivedAt }: { receivedAt: string }): string {
   return `reçue le ${dateFormat.format(new Date(receivedAt))}`
+}
+
+// Like `receivedOn`, in short, e.g. "reçue le 11 nov. 2026".
+export function receivedOnShort({ receivedAt }: { receivedAt: string }): string {
+  return `reçue le ${formatShortDay(quebecDay(receivedAt))}`
 }
 
 // `text` with its first letter in upper case, e.g. "Reçue le 28 mars 2026" for "reçue le 28 mars 2026".

@@ -53,13 +53,13 @@ The endpoints below also return these fields:
 | `sessions` | list of objects | The sessions that come from the application, which only a collective's has: see below |
 
 An application can lead to sets, for an artist's, or to sessions, for a collective's, its takeovers (see
-[Applications, in Sessions](sessions.md#applications)). They're linked to it from the set or the session, whose
-`application` it then is, which follows the rules there, and the application lists them, so that each can be found from
-the other. It can be several sets' or sessions', e.g. a cancelled set's and the set that replaces it. Their statuses
-make the application's (see [Status](#status)). Each one is listed with its `id`, `durationMinutes` and `status`, as its
-endpoints give them, in the order of `GET /api/admin/sessions`, then of a session's sets: a session with its `title`,
-`start` and `end` too, and a set with its `session`, an object with its session's `id`, `title` and `start`. Deleting
-an application takes it from its sets and sessions, which stay.
+[Applications, in Sessions](sessions.md#applications)). They're linked to it from the set, as one of its
+`applications`, or from the session, as its `application`, which follow the rules there, and the application lists
+them, so that each can be found from the other. It can be several sets' or sessions', e.g. a cancelled set's and the
+set that replaces it. Their statuses make the application's (see [Status](#status)). Each one is listed with its `id`,
+`durationMinutes` and `status`, as its endpoints give them, in the order of `GET /api/admin/sessions`, then of a
+session's sets: a session with its `title`, `start` and `end` too, and a set with its `session`, an object with its
+session's `id`, `title` and `start`. Deleting an application takes it from its sets and sessions, which stay.
 
 ## Status
 
@@ -87,11 +87,11 @@ sessions (see [Status, in Sessions](sessions.md#status)) whenever it's read: the
   new, accepted ───── reject ─────▶ rejected
 ```
 
-So an application, whether it's new or accepted, is planned by being a planned set's or session's `application` (see
-[Applications, in Sessions](sessions.md#applications)), and done once it's played: never through
-`PUT /api/admin/applications/:id/decision`, which only takes what the team decides. Once its sets and sessions are all
-cancelled, it's accepted, to be booked again. What the team decided can still be changed to `"new"` or `"accepted"`
-while its sets or sessions make it planned or done: it's kept, and shows once they don't anymore.
+So an application, whether it's new or accepted, is planned by being one of a planned set's `applications`, or a
+planned session's `application` (see [Applications, in Sessions](sessions.md#applications)), and done once it's played:
+never through `PUT /api/admin/applications/:id/decision`, which only takes what the team decides. Once its sets and
+sessions are all cancelled, it's accepted, to be booked again. What the team decided can still be changed to `"new"`
+or `"accepted"` while its sets or sessions make it planned or done: it's kept, and shows once they don't anymore.
 
 **A rejected application has no set or session that's planned or done** (see
 [Applications, in Sessions](sessions.md#applications)), even for requests sent at the same time. Rejecting an

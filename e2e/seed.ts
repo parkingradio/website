@@ -347,14 +347,20 @@ async function applicationWithDays(server: Server, owner: { artist: string } | {
   return applications.find((application) => application.dates.join() === dates)?.id ?? null
 }
 
-// The id of the application of one of `performers` whose days are `days`, or null when none of them has one (see
+// The ids of the applications of `performers` whose days are each of `applications`, those that one of them has (see
 // `applicationWithDays`).
-async function performersApplication(server: Server, performers: { id: string }[], days: number[]): Promise<string | null> {
-  for (const { id } of performers) {
-    const found = await applicationWithDays(server, { artist: id }, days)
-    if (found) return found
+async function performersApplications(server: Server, performers: { id: string }[], applications: number[][]): Promise<string[]> {
+  const found: string[] = []
+  for (const days of applications) {
+    for (const { id } of performers) {
+      const application = await applicationWithDays(server, { artist: id }, days)
+      if (application) {
+        found.push(application)
+        break
+      }
+    }
   }
-  return null
+  return found
 }
 
 // Who sessions are assigned to: the seed's team member, or one of the two others.
@@ -428,7 +434,7 @@ async function addSession(
       genres: set.genres ?? [],
       soundcloudTrack: (soundcloud && set.soundcloudTrack) || null,
       youtubeVideo: set.youtubeVideo ?? null,
-      application: set.application ? await performersApplication(server, performers, set.application) : null,
+      applications: await performersApplications(server, performers, set.applications ?? []),
     }
     const { sets } = (await server.call<SessionResponse>('POST', `/api/admin/sessions/${id}/sets`, fields)).session
     // The set just added, the one that wasn't there before.

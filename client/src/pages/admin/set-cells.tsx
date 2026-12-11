@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
+import type { ReactElement } from 'react'
 import { Link } from 'react-router'
-import { setsMinutes } from '../../session-fields'
+import { performersApplications, setsMinutes } from '../../session-fields'
 import type { SetValues, StudioSet } from '../../session-fields'
 import { applicationPath, entryPath, formatDuration, receivedOn } from './describe'
 
@@ -12,19 +13,36 @@ const inNewTab = (newTab: boolean) => (newTab ? { target: '_blank', rel: 'norefe
 
 // Performers, each linking to their page, separated by commas.
 export function Performers({ performers, newTab = false }: { performers: StudioSet['performers']; newTab?: boolean }) {
-  return performers.map((performer, i) => (
-    <Fragment key={performer.id}>
-      {i > 0 && ', '}
-      <Link to={entryPath('artist', performer.id)} {...inNewTab(newTab)}>
+  return joined(
+    performers.map((performer) => (
+      <Link key={performer.id} to={entryPath('artist', performer.id)} {...inNewTab(newTab)}>
         {performer.name}
       </Link>
-    </Fragment>
-  ))
+    )),
+    ', ',
+  )
 }
 
-// A set's links, by the names of their sites, each leading to it, then the application it comes from, if any, leading
-// to its page, and named by when it was received for screen readers.
-export function SetLinks({ set, newTab = false }: { set: Pick<SetValues, 'application' | 'soundcloudTrack' | 'youtubeVideo'>; newTab?: boolean }) {
+// `elements`, each with its key, separated by `separator`.
+const joined = (elements: ReactElement[], separator: string) =>
+  elements.map((element, i) => (
+    <Fragment key={element.key}>
+      {i > 0 && separator}
+      {element}
+    </Fragment>
+  ))
+
+// A set's links, by the names of their sites, each leading to it, then those of the applications it comes from, in the
+// order of its performers, each leading to its page: "Candidature" for a single one, which screen readers name by when
+// it was received, or else each named after its artist, on a line of its own, which only wraps before the artist's
+// name, and which screen readers follow with when it was received.
+export function SetLinks({
+  set,
+  newTab = false,
+}: {
+  set: Pick<SetValues, 'performers' | 'applications' | 'soundcloudTrack' | 'youtubeVideo'>
+  newTab?: boolean
+}) {
   const links = [
     { name: 'SoundCloud', link: set.soundcloudTrack },
     { name: 'YouTube', link: set.youtubeVideo },
@@ -35,20 +53,35 @@ export function SetLinks({ set, newTab = false }: { set: Pick<SetValues, 'applic
         {name}
       </a>
     ))
-  if (set.application) {
-    const label = `Candidature ${receivedOn(set.application)}`
-    links.push(
-      <Link key="application" to={applicationPath(set.application)} aria-label={label} {...inNewTab(newTab)}>
-        Candidature
-      </Link>,
-    )
-  }
-  return links.map((link, i) => (
-    <Fragment key={link.key}>
-      {i > 0 && ' · '}
-      {link}
-    </Fragment>
-  ))
+  const several = set.applications.length > 1
+  // Each one's artist is one of the performers (see "Applications" in docs/design/server/sessions.md).
+  const applications = set.performers.flatMap((performer) =>
+    performersApplications(set.applications, [performer]).map((application) => {
+      const label = several ? `Candidature de ${performer.name}, ${receivedOn(application)}` : `Candidature ${receivedOn(application)}`
+      return (
+        <Link key={application.id} to={applicationPath(application)} aria-label={label} {...inNewTab(newTab)}>
+          {several ? (
+            <>
+              Candidature de <span className="admin-set-application-artist">{performer.name}</span>
+            </>
+          ) : (
+            'Candidature'
+          )}
+        </Link>
+      )
+    }),
+  )
+  if (!several) return joined([...links, ...applications], ' · ')
+  return (
+    <>
+      {joined(links, ' · ')}
+      {applications.map((link) => (
+        <span key={link.key} className="admin-set-application-line">
+          {link}
+        </span>
+      ))}
+    </>
+  )
 }
 
 // What the sets of a session that lasts `durationMinutes` say when they add up to more than it, as a warning, e.g. « ⚠
