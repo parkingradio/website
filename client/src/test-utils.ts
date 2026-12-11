@@ -277,6 +277,24 @@ export function mockListLayout({ widths = [], heights = [] }: ListLayout = {}) {
 }
 
 /**
+ * Does `step`, which is synchronous, with `setTimeout` faked, then runs the timers it started right away, whatever their
+ * delay, rather than waiting for them, e.g. a search started once typing stops. Real timers come back afterwards, which
+ * Testing Library's polling uses: timers that those it ran started in turn are dropped then, and never run. Since that
+ * would also stop faking what a test faked before, e.g. the date, it can't be used while timers are faked.
+ */
+export async function runningTimers(step: () => void) {
+  if (vi.isFakeTimers()) throw new Error("runningTimers can't be used while timers are faked")
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    // A promise would go on after the timers have run, and what it checks along with it.
+    if ((step() as unknown) instanceof Promise) throw new Error('runningTimers takes a synchronous step')
+    await act(() => vi.runOnlyPendingTimersAsync())
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+/**
  * Picks up the item of a list whose handle is `handle` with the keyboard, with the list laid out (see `mockListLayout`).
  * dnd-kit reads the keys' `code`, and only listens for the arrows a moment after the item is picked up, which is waited
  * for.

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { Fragment, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClientRect } from '@dnd-kit/core'
-import { mockListLayout, moveWithKeyboard } from '../../test-utils'
+import { mockListLayout, moveWithKeyboard, runningTimers } from '../../test-utils'
 import { DragHandle, SortableList } from './sortable'
 import { closestVertically } from './sortable-places'
 import { arrayMove, useSortableItem } from './use-sortable'
@@ -211,10 +211,9 @@ describe('A list reordered by dragging', () => {
     const onMove = vi.fn()
     const { rerender } = render(<Letters onMove={onMove} disabled />)
     mockListLayout()
-    // A finger held on the handle for longer than it takes to pick its item up, then lifted.
+    // A finger held on the handle for longer than it takes to pick its item up, which isn't waited for, then lifted.
     const touch = async (letter: string) => {
-      fireEvent.touchStart(handle(letter), { touches: [{ clientX: 10, clientY: 20 }] })
-      await act(() => new Promise((resolve) => setTimeout(resolve, 250)))
+      await runningTimers(() => fireEvent.touchStart(handle(letter), { touches: [{ clientX: 10, clientY: 20 }] }))
       const pickedUp = handle(letter).getAttribute('aria-pressed') === 'true'
       fireEvent.touchEnd(handle(letter), { touches: [] })
       return pickedUp
