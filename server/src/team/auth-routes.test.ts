@@ -1,4 +1,4 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
 import fastifyCookie from '@fastify/cookie'
@@ -74,6 +74,11 @@ const verifyTurnstile = vi.fn<TurnstileVerifier>(async (token) =>
 
 describe('auth routes', () => {
   const originalEnv = { ...process.env }
+  // Hashed once, since hashing takes as long as checking a password does.
+  let correctHash: string
+  beforeAll(async () => {
+    correctHash = await hashPassword('correct-password')
+  })
 
   beforeEach(() => {
     selectResult.rows = []
@@ -115,7 +120,7 @@ describe('auth routes', () => {
 
     it('logs in and sets a session cookie, of the current version of their sessions, when the password matches', async () => {
       selectResult.rows = [
-        { id: 'user-1', email: 'admin@example.com', role: 'staff', passwordHash: await hashPassword('correct-password'), sessionVersion: 2 },
+        { id: 'user-1', email: 'admin@example.com', role: 'staff', passwordHash: correctHash, sessionVersion: 2 },
       ]
       const app = await buildApp()
 
@@ -136,7 +141,7 @@ describe('auth routes', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       const user = { id: 'user-1', email: 'admin@example.com', sessionVersion: 0 }
       const before = await signSessionToken(user, { loggedInAt: nowSeconds() - 20 * DAY })
-      selectResult.rows = [{ ...user, passwordHash: await hashPassword('correct-password') }]
+      selectResult.rows = [{ ...user, passwordHash: correctHash }]
       const app = await buildApp()
 
       const response = await login(app, { email: 'admin@example.com', password: 'correct-password' }, { cookies: { [config.sessionCookie]: before } })
@@ -152,9 +157,9 @@ describe('auth routes', () => {
       const app = await buildApp()
       // Against a hash of the same cost as a team member's, which bcrypt's take as long to check: the first 7
       // characters of a bcrypt hash are its version and its cost, e.g. "$2b$10$".
-      const cost = (await hashPassword('x')).slice(0, 7)
+      const cost = correctHash.slice(0, 7)
       const users = [
-        { id: 'user-1', email: 'admin@example.com', passwordHash: await hashPassword('correct-password') },
+        { id: 'user-1', email: 'admin@example.com', passwordHash: correctHash },
         null,
         { id: 'user-2', email: 'pending@example.com', passwordHash: null },
       ]
@@ -174,7 +179,7 @@ describe('auth routes', () => {
     })
 
     it('returns 400, without looking up the email or checking the password, when Turnstile refuses the token, even an empty one', async () => {
-      selectResult.rows = [{ id: 'user-1', email: 'admin@example.com', passwordHash: await hashPassword('correct-password') }]
+      selectResult.rows = [{ id: 'user-1', email: 'admin@example.com', passwordHash: correctHash }]
       const app = await buildApp()
 
       for (const turnstileToken of ['refused', '']) {
@@ -239,6 +244,14 @@ describe('auth routes', () => {
     })
 
     describe('rate limiting', () => {
+      // Checking a password takes as long as bcrypt makes it, for each attempt, and has nothing to do with the limit.
+      beforeEach(() => {
+        vi.mocked(verifyPassword).mockResolvedValue(false)
+      })
+      afterEach(() => {
+        vi.mocked(verifyPassword).mockReset()
+      })
+
       async function attemptLogin(app: FastifyInstance, clientAddress?: string) {
         return login(app, { email: 'nobody@example.com', password: 'guess' }, { clientAddress })
       }
