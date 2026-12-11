@@ -40,4 +40,10 @@ describe('the stand-in for SoundCloud', () => {
     const [{ link }] = STAND_IN_TRACKS
     expect(await soundCloudStandIn.readTrack(link, '1')).toEqual({ state: 'missing', durationMs: null, secretToken: null })
   })
+
+  it("lists the tracks it knows as any user's, and none it makes up", async () => {
+    const tracks = await soundCloudStandIn.userTracks('soundcloud:users:1')
+    expect(tracks).toEqual(STAND_IN_TRACKS.map(({ id, link, title, createdAt, durationMs }) => ({ id, permalinkUrl: link, title, createdAt: new Date(createdAt), durationMs })))
+    expect(tracks.every(({ createdAt }) => !Number.isNaN(createdAt.getTime()))).toBe(true)
+  })
 })

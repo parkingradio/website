@@ -857,6 +857,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/radio/soundcloud-tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parking Radio's public tracks on SoundCloud, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, and when they were uploaded. There are many: narrow them with the filters, e.g. `linked` false and a few months at a time */
+        get: operations["list_soundcloud_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/on-air": {
         parameters: {
             query?: never;
@@ -1192,6 +1209,23 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/video/youtube-videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The YouTube channel's public videos, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, and when they're dated: when their live started, or when they were published if they weren't lives. There are many: narrow them with the filters, e.g. `linked` false and a few months at a time */
+        get: operations["list_youtube_videos"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4503,6 +4537,19 @@ export interface components {
             /** @constant */
             invalidInvite?: true;
         };
+        LinkedSet: {
+            id: string;
+            status: components["schemas"]["SessionStatus"];
+            /** @description The artists who played, in order */
+            performers: components["schemas"]["Reference"][];
+            session: {
+                id: string;
+                /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+                title: string;
+                /** @description Null while the session's date isn't known */
+                start: string | null;
+            };
+        };
         LiveVideo: {
             /** @description The video's id on YouTube */
             id: string;
@@ -4999,6 +5046,22 @@ export interface components {
                 takeover: components["schemas"]["Reference"] | null;
             };
         };
+        SoundCloudTrack: {
+            /** @description SoundCloud's id for the track, as a set's `soundcloudTrack` has it */
+            id: string;
+            /** @description The track's link, as a set's `soundcloudTrack` has it */
+            url: string;
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it was uploaded to SoundCloud
+             */
+            createdAt: string;
+            /** @description Its length, in milliseconds */
+            durationMs: number;
+            /** @description The set it's linked to, by its id, cancelled ones included, with its status, its performers, and its session's id, title and start, or null when none is */
+            set: components["schemas"]["LinkedSet"] | null;
+        };
         TeamMember: {
             id: string;
             email: string;
@@ -5060,6 +5123,22 @@ export interface components {
             }[];
             /** @description Why the last read of YouTube failed, or null */
             error: string | null;
+        };
+        YouTubeVideo: {
+            /** @description The video's id, as a set's `youtubeVideo` has it */
+            id: string;
+            /** @description The video's link, as a set's `youtubeVideo` has it */
+            url: string;
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it was published on YouTube
+             */
+            publishedAt: string;
+            /** @description When its live started, for a video that was a live, or is one, or null for one that wasn't */
+            liveStartedAt: string | null;
+            /** @description The set it's linked to, by its id, cancelled ones included, with its status, its performers, and its session's id, title and start, or null when none is */
+            set: components["schemas"]["LinkedSet"] | null;
         };
     };
     responses: never;
@@ -5213,6 +5292,75 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_soundcloud_tracks: {
+        parameters: {
+            query?: {
+                /** @description "true" for only the tracks linked to a set, "false" for only those that aren't: both when it's left out */
+                linked?: "true" | "false";
+                /** @description Only the tracks that were uploaded at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
+                from?: string;
+                /** @description Only the tracks that were uploaded before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description How many items the list has */
+                        total: number;
+                        tracks: components["schemas"]["SoundCloudTrack"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5591,6 +5739,75 @@ export interface operations {
             };
             /** @description Default Response */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_youtube_videos: {
+        parameters: {
+            query?: {
+                /** @description "true" for only the videos linked to a set, "false" for only those that aren't: both when it's left out */
+                linked?: "true" | "false";
+                /** @description Only the videos that are dated at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
+                from?: string;
+                /** @description Only the videos that are dated before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description How many items the list has */
+                        total: number;
+                        videos: components["schemas"]["YouTubeVideo"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

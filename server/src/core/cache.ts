@@ -41,3 +41,26 @@ export function cached<T>(
     },
   })
 }
+
+/**
+ * Like `cached`, for what's loaded through a key, e.g. credentials: the outcome is kept for the key it was loaded through,
+ * and another key, as `same` tells them apart, loads anew, dropping what was kept for the one before. A key that's the
+ * same as the one before replaces it, for the loads that follow, e.g. credentials entered again, with a client of their
+ * own.
+ */
+export function cachedFor<K, T>(
+  load: (key: K) => Promise<T>,
+  same: (a: K, b: K) => boolean,
+  expiresAt: (outcome: PromiseSettledResult<T>, startedAt: number) => number,
+): (key: K) => Promise<T> {
+  let last: { key: K; get: () => Promise<T> } | null = null
+  return (key) => {
+    if (last && same(last.key, key)) {
+      last.key = key
+    } else {
+      const entry: { key: K; get: () => Promise<T> } = { key, get: cached(() => load(entry.key), expiresAt) }
+      last = entry
+    }
+    return last.get()
+  }
+}

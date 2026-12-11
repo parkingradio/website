@@ -1,26 +1,29 @@
 # Video
 
 The server reads Parking Radio's YouTube channel to detect its lives, which take over the radio while they last (see
-[On air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees. The videos of sets aren't
-read from YouTube: they're the sets' own links (see [Links, in Sessions](sessions.md#links)).
+[On air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees, and lists its videos, so
+that a set can be given its video by picking it (see [The channel's videos](#the-channels-videos)). A set's video is
+its own link, which isn't checked against YouTube (see [Links, in Sessions](sessions.md#links)).
 
 ## Reading YouTube
 
 The server reads the channel through the YouTube Data API, with a key, both entered on the admin pages (see [The YouTube
-credentials](#the-youtube-credentials)): until they are, no live is detected. It reads YouTube on its own, whether
-anything is asked for or not: about every 30 seconds, through the credentials entered last, and right away when they're
-entered. Each read is of the channel's 20 newest uploads, from which it takes the live and the scheduled lives (see
-[Lives](#lives)). With a key, YouTube only shows public videos, so only public lives, and public scheduled lives, are
-known. The server keeps what it read in memory, and gives what it read last: requests never wait for YouTube, except the
-team endpoints, for the first read through the credentials, while it's under way: until it has ended, e.g. right after
-the server starts, [`GET /api/on-air`](radio.md#get-apion-airupcomingn) gives no live.
+credentials](#the-youtube-credentials)): until they are, no live is detected, and no video is listed. For the lives,
+it reads YouTube on its own, whether anything is asked for or not: about every 30 seconds, through the credentials
+entered last, and right away when they're entered. Each of these reads is of the channel's 20 newest uploads, from which
+it takes the live and the scheduled lives (see [Lives](#lives)). With a key, YouTube only shows public videos, so only
+public lives, and public scheduled lives, are known. The server keeps what it read in memory, and gives what it read
+last: requests never wait for these reads, except the team endpoints, for the first read through the credentials,
+while it's under way: until it has ended, e.g. right after the server starts,
+[`GET /api/on-air`](radio.md#get-apion-airupcomingn) gives no live. The channel's videos are read apart, when they're
+asked for (see [The channel's videos](#the-channels-videos)).
 
-When reading YouTube fails, e.g. because YouTube can't be reached, refuses the key, or uses up its quota, the server
+When a read of the lives fails, e.g. because YouTube can't be reached, refuses the key, or uses up its quota, the server
 goes on with what it read before, except for the live: once a read fails 5 minutes or more after the last one that
 succeeded, there's no live anymore, so that a live that ends while YouTube can't be read doesn't hold the radio. The
 next read that succeeds finds it again if it's still live. YouTube giving a video id that isn't 11 letters, digits, `-`
-or `_` counts as a failed read, since clients put the id in addresses. Only the team sees why the last read failed, in
-the `error` of the credentials and of the live: visitors never see YouTube's errors.
+or `_` counts as a failed read, since clients put the id in addresses. Only the team sees why the last read of the lives
+failed, in the `error` of the credentials and of the live: visitors never see YouTube's errors.
 
 ## Lives
 
@@ -38,6 +41,31 @@ The server logs when it starts detecting a live, and when it stops, e.g. once it
 read for 5 minutes (see [Reading YouTube](#reading-youtube)), with the video's id and when YouTube says the live
 started, so that how long lives take to be detected can be checked.
 
+## The channel's videos
+
+The channel's videos are listed by [`GET /api/admin/video/youtube-videos`](#get-apiadminvideoyoutube-videos). Only
+public videos are listed: an unlisted or private video is never listed, so a set linked to one never appears as a
+video's `set`, and it's still given by its link. Nor are the lives that are only scheduled, which aren't recordings
+yet, while a live that has started is, from then on. A video is dated by when its live started, as YouTube says, or, for
+a video that wasn't a live, when it was published.
+
+The server reads them from YouTube when they're asked for, through the credentials entered last, and keeps the outcome,
+successful or not, for 5 minutes, as long as the credentials stay the same: others read them again. A read costs some of
+the key's daily quota, about 2 units for every 50 videos, and the lives are read with the same quota, about every 30
+seconds: keeping the videos that long keeps them from using it up, at the cost of a video published since being listed
+up to 5 minutes later. A read that fails has the list fail, for those 5 minutes, without changing what's known of the
+lives, or the credentials' `error`, which are only about the reads of the lives.
+
+Each video has the set it's linked to, if any: the set whose `youtubeVideo` has the video's `id`, cancelled ones
+included, since a video belongs to at most one set (see [Rules, in Sessions](sessions.md#rules)). Which set that is
+isn't kept with what's read from YouTube: it's always as the sets are at the request.
+
+There are many videos, more than apps can take at once, so they can be narrowed down: to those linked to a set, or
+those that aren't, and to those dated in a time range. A range is given by `from` and `to`, instants like those
+requests send (see [Times, in Conventions](README.md#conventions)), each with the offset in effect at that time, and
+gives the videos dated at or after `from` and before `to`. `from` alone gives those from then on, and `to` alone those
+before it.
+
 ## The YouTube credentials
 
 The channel's id, found in the [advanced settings](https://www.youtube.com/account_advanced) of its YouTube account, and
@@ -48,16 +76,17 @@ break pasted into it, is refused without being sent anywhere. The key is never s
 be replaced. It never appears in the logs, or in any error.
 
 The server checks them with YouTube before it saves them, so that a typo can't keep lives from being detected, and reads
-YouTube through them right away. With another key for the same channel, it goes on with what it read before until it
-reads YouTube with the new key, while with another channel, it starts over.
+the lives through them right away. With another key for the same channel, it goes on with the lives it read before until
+it reads them with the new key, while with another channel, it starts over.
 
-Their `error` is why the last read of YouTube through them failed, or null when it succeeded, or while none has been
+Their `error` is why the last read of the lives through them failed, or null when it succeeded, or while none has been
 made through them. It's only kept in memory, so it's null after the server restarts, until a read fails.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use a stand-in for YouTube instead, so that nothing
 reaches it (see "YouTube" in the [README](../../../README.md#youtube)): it accepts any credentials in the right format,
 and lives are simulated through endpoints that only exist with the stand-in, with videos of their own, or with a real
-YouTube video, so that the site can play it.
+YouTube video, so that the site can play it. The channel's videos are then a sample of Parking Radio's,
+`STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives that have started.
 
 ## `GET /api/admin/video/credentials`
 
@@ -68,7 +97,7 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error` (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
+| `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error`, why the last read of the lives failed (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
 
 ## `PUT /api/admin/video/credentials`
 
@@ -78,7 +107,7 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | `apiKey` | string | The API key: up to 200 letters, digits, `-` or `_`. Trimmed |
 
 Asks YouTube for the channel with the key, and only if YouTube accepts the key and finds the channel, saves them, reads
-YouTube through them, and responds like `GET /api/admin/video/credentials`: its `error` is that of this read, which
+the lives through them, and responds like `GET /api/admin/video/credentials`: its `error` is that of this read, which
 can fail even though they were saved. Fails with 400 (either one is blank, too long or not in its format, YouTube
 refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses requests for now,
 e.g. its quota is used up).
@@ -99,7 +128,40 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | `credentialsEntered` | boolean | Whether the YouTube credentials have been entered. Until they are, no live is detected |
 | `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-airupcomingn) gives it. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
-| `error` | string or null | Why the last read of YouTube failed, as the credentials' `error` |
+| `error` | string or null | Why the last read of the lives failed, as the credentials' `error` |
 
 Fails with 503 until the server has loaded the credentials since it started, e.g. while the database can't be reached,
 so that it never says they haven't been entered when it doesn't know.
+
+## `GET /api/admin/video/youtube-videos`
+
+Every query parameter can be left out, and the list only has the videos that match all of those given (see
+[The channel's videos](#the-channels-videos)):
+
+| Query parameter | |
+|---|---|
+| `linked` | `true` for only the videos linked to a set, `false` for only those that aren't |
+| `from` | An instant: only the videos dated at that instant or after it |
+| `to` | An instant: only the videos dated before it |
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `total` | number | How many videos `videos` has (see [Conventions](README.md#conventions)) |
+| `videos` | list of videos | The most recent first, by `liveStartedAt`, or `publishedAt` for a video that wasn't a live |
+
+A video has:
+
+| Field | Type | |
+|---|---|---|
+| `id` | string | The video's id, as a set's `youtubeVideo` has it (see [Links, in Sessions](sessions.md#links)) |
+| `url` | string | `https://www.youtube.com/watch?v=<id>`, as a set's `youtubeVideo` has it |
+| `title` | string | |
+| `publishedAt` | string | When it was published on YouTube |
+| `liveStartedAt` | string or null | When its live started, as YouTube says, or null for a video that wasn't a live |
+| `set` | object or null | The set it's linked to, as [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) gives a track's |
+
+Fails with 400 like [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks). Fails
+with 503 until the server has loaded the credentials since it started, like
+[`GET /api/admin/video/live`](#get-apiadminvideolive), until they're entered, or when the videos can't be read from
+YouTube.

@@ -3,7 +3,7 @@
 # Checks the credentials of the SoundCloud app the server reads SoundCloud through, against a real database. Saving them
 # is checked by 033-rotation.sh, with the stand-in for SoundCloud, so this only checks what comes before that:
 # - the endpoints require a session
-# - there are none until they're entered
+# - there are none until they're entered, and Parking Radio's tracks can't be listed until then
 # - credentials that aren't valid are refused before SoundCloud is asked about them
 
 source "$(dirname "$0")/lib.sh"
@@ -28,6 +28,11 @@ sql "delete from soundcloud_credentials" >/dev/null
 request --header "Cookie: ${cookie}" "$URL"
 expect_status 200
 expect_body_contains '{"ok":true,"credentials":null}'
+request "${BASE_URL}/api/admin/radio/soundcloud-tracks"
+expect_status 401
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/radio/soundcloud-tracks"
+expect_status 503
+expect_body '^\{"ok":false,"error":"The credentials of the SoundCloud app have not been entered yet"\}$'
 
 echo "  blank credentials are refused, and can't be checked either"
 request --header "Cookie: ${cookie}" --request PUT --header 'Content-Type: application/json' \

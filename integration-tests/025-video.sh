@@ -4,7 +4,7 @@
 # database, with the stand-in for YouTube that .env.example has the server use (YOUTUBE_STAND_IN), which accepts any
 # credentials in the right format, and simulates lives:
 # - the credentials' endpoints, and the live's, require a session
-# - there are none until they're entered, and no live is detected
+# - there are none until they're entered, and no live is detected, nor video listed
 # - credentials that aren't valid are refused before YouTube is asked about them
 # - a key with a line break in it is refused too, without being quoted in the response or the logs
 # - credentials in the right format are saved, and read through right away
@@ -44,6 +44,11 @@ expect_body_contains '{"ok":true,"credentials":null}'
 request --header "Cookie: ${cookie}" "$LIVE_URL"
 expect_status 200
 expect_body_contains '{"ok":true,"credentialsEntered":false,"live":null,"scheduled":[],"error":null}'
+request "${BASE_URL}/api/admin/video/youtube-videos"
+expect_status 401
+request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/video/youtube-videos"
+expect_status 503
+expect_body '^\{"ok":false,"error":"The YouTube credentials have not been entered yet"\}$'
 
 echo "  a blank key, or a channel id that isn't one, is refused, and can't be checked either"
 request --header "Cookie: ${cookie}" --request PUT --header 'Content-Type: application/json' \

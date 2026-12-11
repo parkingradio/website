@@ -71,7 +71,8 @@ const VideoLive = z
   })
   .meta({ id: 'VideoLive' })
 
-const NOT_LOADED: ApiError = { ok: false, error: 'The YouTube credentials cannot be loaded right now' }
+// What the video's endpoints respond until the credentials are loaded.
+export const NOT_LOADED: ApiError = { ok: false, error: 'The YouTube credentials cannot be loaded right now' }
 
 type VideoOptions = {
   youtube: YouTube

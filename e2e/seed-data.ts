@@ -1,5 +1,6 @@
 import type { components } from '../client/src/api/schema.d.ts'
 import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from '../server/src/radio/stand-in-tracks.ts'
+import { STAND_IN_VIDEOS } from '../server/src/video/stand-in-videos.ts'
 
 // The data seed.ts fills a database with: artists, some with a photo, and their applications, collectives of some of
 // them, with their applications, and sessions and their sets, with the variety the admin pages have to handle. It's the
@@ -697,10 +698,12 @@ export type SeedSession = {
 }
 
 // A set of an hour of a past session, as a DJ, with its track, one of the real ones the stand-in for SoundCloud knows,
-// by the end of its link, "https://soundcloud.com/parkingdotradio/<track>", its video on YouTube, and its genres, if any.
+// by the end of its link, "https://soundcloud.com/parkingdotradio/<track>", its video on YouTube, one of the real ones the
+// stand-in for YouTube lists, and its genres, if any.
 function recorded(performer: string, track: string, youtubeVideo: string, genres: SetFields['genres'] = []): SeedSet {
   const soundcloudTrack = `https://soundcloud.com/parkingdotradio/${track}`
   if (!STAND_IN_TRACKS.some(({ link }) => link === soundcloudTrack)) throw new Error(`${soundcloudTrack} isn't one of STAND_IN_TRACKS`)
+  if (!STAND_IN_VIDEOS.some(({ id }) => id === youtubeVideo)) throw new Error(`${youtubeVideo} isn't one of STAND_IN_VIDEOS`)
   return { performers: [performer], durationMinutes: 60, performanceTypes: ['dj'], genres, youtubeVideo, soundcloudTrack, status: 'done' }
 }
 

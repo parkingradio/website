@@ -423,6 +423,11 @@ Requests send each of these as a string, or null, or a blank string, when there'
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube.
 
+Parking Radio's public tracks and videos, each with the set it's linked to, if any, are listed by
+[`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) and
+[`GET /api/admin/video/youtube-videos`](video.md#get-apiadminvideoyoutube-videos), e.g. to find a set's: a set takes
+their `url` as it is.
+
 Responses give each one as an object, or null when there's none, with an `id` and a `url`:
 
 | Field | `id` | `url` |

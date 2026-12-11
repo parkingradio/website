@@ -31,8 +31,10 @@ export const UPLOADS_READ = 20
 
 const VideoId = z.string().regex(YOUTUBE_VIDEO_ID, 'not a video id')
 
-const PlaylistItems = z.object({
+// A page of a playlist's videos, with the token of the next page, if there's one.
+const PlaylistPage = z.object({
   items: z.array(z.object({ contentDetails: z.object({ videoId: VideoId }) })).optional(),
+  nextPageToken: z.string().min(1).optional(),
 })
 
 // The fields of the videos that are read, which are all YouTube answers with.
@@ -52,6 +54,27 @@ const Videos = z.object({
             actualEndTime: z.iso.datetime({ offset: true }).optional(),
           })
           .optional(),
+      }),
+    )
+    .optional(),
+})
+
+// How many videos a page of a playlist, or a request for videos, has at most, as YouTube allows: either costs a unit. And
+// how many pages are read at most, so that a list that never ends fails rather than being read forever.
+const PAGE_SIZE = 50
+const MAX_PAGES = 100
+
+// What `videos` reads of each video, which is all YouTube answers with.
+const CHANNEL_VIDEO_FIELDS = 'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(actualStartTime))'
+
+const ChannelVideos = z.object({
+  items: z
+    .array(
+      z.object({
+        id: VideoId,
+        snippet: z.object({ title: z.string(), publishedAt: z.iso.datetime({ offset: true }), liveBroadcastContent: z.string() }),
+        status: z.object({ privacyStatus: z.string() }),
+        liveStreamingDetails: z.object({ actualStartTime: z.iso.datetime({ offset: true }).optional() }).optional(),
       }),
     )
     .optional(),
@@ -88,6 +111,10 @@ export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 // What's read of a channel's newest uploads: those that are live, and those that are scheduled.
 export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 
+// A public video of a channel's, as `videos` reads it: when it was published, and when its live started, for a video that
+// was a live, or is one.
+export type ChannelVideo = { id: string; title: string; publishedAt: Date; liveStartedAt: Date | null }
+
 export type YouTube = {
   // The id of the channel's uploads playlist, or null when YouTube finds no such channel. Throws a YouTubeKeyRefused when
   // the key isn't in its format or YouTube refuses it, or another error, e.g. when YouTube can't be reached, or refuses
@@ -96,6 +123,30 @@ export type YouTube = {
   // The UPLOADS_READ newest videos of an uploads playlist. Throws like `channel`, and when a video's id isn't one. `signal`
   // cuts the requests short, besides their timeout.
   uploads(apiKey: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
+  // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
+  // `uploads`, and when there are more pages than there should be.
+  videos(apiKey: string, uploadsPlaylistId: string): Promise<ChannelVideo[]>
+}
+
+// The ids of a page of the videos of an uploads playlist, the newest first, up to `maxResults`, and, when it's `paged`, the
+// token of the next page, if there's one, which `pageToken` then asks for. Null when YouTube finds no such playlist, which
+// is what it answers for the uploads of a channel that has none.
+async function uploadsPage(
+  apiKey: string,
+  playlistId: string,
+  { maxResults, paged = false, pageToken, signal }: { maxResults: number; paged?: boolean; pageToken?: string; signal?: AbortSignal },
+): Promise<{ ids: string[]; nextPageToken?: string } | null> {
+  // Only what's read of the answers (https://developers.google.com/youtube/v3/getting-started#partial), which costs no
+  // more, rather than every video's description, thumbnails and so on.
+  const fields = paged ? 'nextPageToken,items/contentDetails/videoId' : 'items/contentDetails/videoId'
+  const query = { part: 'contentDetails', playlistId, maxResults: String(maxResults), fields, ...(pageToken && { pageToken }) }
+  try {
+    const { items, nextPageToken } = await get(apiKey, 'playlistItems', query, PlaylistPage, signal)
+    return { ids: (items ?? []).map((item) => item.contentDetails.videoId), nextPageToken }
+  } catch (error) {
+    if (error instanceof YouTubeStatusError && error.reason === 'playlistNotFound') return null
+    throw error
+  }
 }
 
 async function get<T>(apiKey: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
@@ -149,18 +200,7 @@ export const youtube: YouTube = {
   },
 
   async uploads(apiKey, uploadsPlaylistId, signal) {
-    let ids: string[] = []
-    try {
-      // Newest first.
-      // Only what's read of the answers (https://developers.google.com/youtube/v3/getting-started#partial), which costs no
-      // more, rather than every video's description, thumbnails and so on.
-      const query = { part: 'contentDetails', playlistId: uploadsPlaylistId, maxResults: String(UPLOADS_READ), fields: 'items/contentDetails/videoId' }
-      const { items } = await get(apiKey, 'playlistItems', query, PlaylistItems, signal)
-      ids = (items ?? []).map((item) => item.contentDetails.videoId)
-    } catch (error) {
-      // What YouTube answers for the uploads of a channel that has none.
-      if (!(error instanceof YouTubeStatusError && error.reason === 'playlistNotFound')) throw error
-    }
+    const ids = (await uploadsPage(apiKey, uploadsPlaylistId, { maxResults: UPLOADS_READ, signal }))?.ids ?? []
     if (ids.length === 0) return { lives: [], scheduled: [] }
 
     const query = { part: 'snippet,liveStreamingDetails', id: ids.join(','), fields: VIDEO_FIELDS }
@@ -177,5 +217,36 @@ export const youtube: YouTube = {
       }
     }
     return { lives, scheduled }
+  },
+
+  async videos(apiKey, uploadsPlaylistId) {
+    const ids: string[] = []
+    let pages = 0
+    let pageToken: string | undefined
+    do {
+      if (pages++ === MAX_PAGES) throw new Error(`YouTube gave more than ${MAX_PAGES} pages of videos`)
+      const page = await uploadsPage(apiKey, uploadsPlaylistId, { maxResults: PAGE_SIZE, paged: true, pageToken })
+      if (!page) {
+        // The uploads can only be missing from the start, when the channel has none.
+        if (pages > 1) throw new Error('YouTube no longer finds the uploads, partway through them')
+        return []
+      }
+      ids.push(...page.ids)
+      pageToken = page.nextPageToken
+    } while (pageToken)
+
+    const items: NonNullable<z.infer<typeof ChannelVideos>['items']> = []
+    for (let start = 0; start < ids.length; start += PAGE_SIZE) {
+      const query = { part: 'snippet,status,liveStreamingDetails', id: ids.slice(start, start + PAGE_SIZE).join(','), fields: CHANNEL_VIDEO_FIELDS }
+      items.push(...((await get(apiKey, 'videos', query, ChannelVideos)).items ?? []))
+    }
+    return items
+      .filter(({ snippet, status }) => status.privacyStatus === 'public' && snippet.liveBroadcastContent !== 'upcoming')
+      .map(({ id, snippet, liveStreamingDetails: details }) => ({
+        id,
+        title: snippet.title,
+        publishedAt: new Date(snippet.publishedAt),
+        liveStartedAt: details?.actualStartTime ? new Date(details.actualStartTime) : null,
+      }))
   },
 }

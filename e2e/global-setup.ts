@@ -7,7 +7,8 @@ import { giveRoles, seed } from './seed.ts'
 // and gives the resident that run.sh creates their role.
 // The servers use the stand-in for SoundCloud, which .env.example sets (see integration-tests/stack.sh). Not with the
 // calendar feed of the stand-in for calendars, whose conflicts would be every test's: the tests fake their own (see
-// `withCalendar` in tests/fixtures.ts).
+// `withCalendar` in tests/fixtures.ts). Nor with YouTube credentials, which the tests of stand-in-lives.spec.ts enter
+// themselves, on the Configuration page.
 export default async function globalSetup(config: FullConfig) {
   const servers = new Set(config.projects.map((project) => project.use.baseURL!))
   await Promise.all(

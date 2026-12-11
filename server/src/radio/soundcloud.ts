@@ -55,6 +55,34 @@ const ReadTrack = z.object({
   secret_uri: SecretUri,
 })
 
+// A track of a user's, as `userTracks` reads it. `sharing` is checked when it's there, though an app's token is only shown
+// public tracks: it isn't required, since its documentation doesn't say that it's always given.
+const UserTrackAnswer = z.object({
+  urn: z.string().regex(TRACK_URN),
+  title: z.string(),
+  permalink_url: z.string(),
+  // E.g. "2026/09/27 19:31:03 +0000".
+  created_at: z
+    .string()
+    .regex(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} \+0000$/, 'not a time as SoundCloud gives them')
+    .transform((time) => new Date(`${time.slice(0, 19).replaceAll('/', '-').replace(' ', 'T')}Z`))
+    .refine((date) => !Number.isNaN(date.getTime()), 'not a time'),
+  duration: z.number().int().positive(),
+  sharing: z.string().optional(),
+})
+
+// A page of a list, which `next_href` follows, until there's none.
+const TracksPage = z.object({ collection: z.array(UserTrackAnswer), next_href: z.string().nullish() })
+
+// How many tracks a page of a user's tracks has, at most, as SoundCloud allows, and how many pages are read at most, so
+// that a list that never ends fails rather than being read forever.
+const TRACKS_PAGE_SIZE = 200
+const MAX_TRACK_PAGES = 50
+
+// A public track of a user's, as `userTracks` gives it: SoundCloud's id for it, its link, as SoundCloud gives it, its
+// title, when it was uploaded, and its length in milliseconds.
+export type UserTrack = { id: string; permalinkUrl: string; title: string; createdAt: Date; durationMs: number }
+
 // Where `/resolve` redirects for a track.
 const TRACK_PATH = /^\/tracks\/soundcloud:tracks:(\d+)$/
 
@@ -210,6 +238,29 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
         if (error instanceof UnexpectedAnswer) return { state: 'unexpected', durationMs: null, secretToken, problem: error.message }
         throw error
       }
+    },
+
+    /**
+     * The public tracks of the user with the URN `userUrn`, e.g. "soundcloud:users:1", which are all an app's token sees,
+     * whatever SoundCloud lets be played of them, page after page. Throws when SoundCloud can't be reached, or answers with
+     * an error or unexpectedly, e.g. with more pages than it should.
+     */
+    async userTracks(userUrn: string): Promise<UserTrack[]> {
+      const query = new URLSearchParams({ access: 'playable,preview,blocked', limit: String(TRACKS_PAGE_SIZE), linked_partitioning: 'true' })
+      let next: string | null | undefined = `${API_ORIGIN}/users/${userUrn}/tracks?${query}`
+      const tracks: UserTrack[] = []
+      for (let pages = 0; next; pages++) {
+        // The token is sent with every page, so only to SoundCloud's API.
+        if (pages === MAX_TRACK_PAGES) throw new UnexpectedAnswer(`SoundCloud gave more than ${MAX_TRACK_PAGES} pages of tracks`)
+        if (new URL(next).origin !== API_ORIGIN) throw new UnexpectedAnswer('SoundCloud gave a next page outside of its API')
+        const page: z.infer<typeof TracksPage> = await getJson(next, TracksPage)
+        for (const { urn, permalink_url, title, created_at, duration, sharing } of page.collection) {
+          if (sharing !== undefined && sharing !== 'public') continue
+          tracks.push({ id: urn.slice('soundcloud:tracks:'.length), permalinkUrl: permalink_url, title, createdAt: created_at, durationMs: duration })
+        }
+        next = page.next_href
+      }
+      return tracks
     },
 
     /** Where a track can be streamed from, without credentials. A private track needs its secret. */

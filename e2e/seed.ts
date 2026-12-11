@@ -27,6 +27,7 @@ type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['c
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
 type CredentialsResponse = paths['/api/admin/radio/credentials']['get']['responses'][200]['content']['application/json']
+type VideoCredentialsResponse = paths['/api/admin/video/credentials']['get']['responses'][200]['content']['application/json']
 type FeedsResponse = paths['/api/admin/calendar/feeds']['get']['responses'][200]['content']['application/json']
 type FeedResponse = paths['/api/admin/calendar/feeds']['post']['responses'][200]['content']['application/json']
 type ConflictsResponse = paths['/api/admin/calendar/conflicts']['get']['responses'][200]['content']['application/json']
@@ -43,6 +44,9 @@ export type SeedOptions = {
   // Whether the server uses the stand-in for SoundCloud (see "SoundCloud" in the README), which finds the sets' tracks
   // there, so that they can have them, and be in the radio's rotation of sets.
   soundcloud?: boolean
+  // Whether the server uses the stand-in for YouTube (see "YouTube" in the README), which then lists its videos as the
+  // channel's, so that sets' videos can be picked among them.
+  youtube?: boolean
   // Whether the server uses the stand-in for calendars (see "Calendar feeds" in the README), which gives the seed's
   // calendar feed, so that its sessions can be in conflict with its unavailabilities.
   calendar?: boolean
@@ -69,9 +73,20 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // With `soundcloud`, the sessions' sets have their tracks, for which it first enters credentials for the stand-in for
 // SoundCloud, unless some are entered, and the radio's rotation of sets is then made those that are in it. With
 // `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same days, whose conflicts with them
-// are approved as it says.
-export async function seed({ url, credentials, team, soundcloud = false, calendar = false }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
+// are approved as it says. With `youtube`, it first enters credentials for the stand-in for YouTube, unless some are
+// entered, whether it seeds the sessions or not.
+export async function seed({
+  url,
+  credentials,
+  team,
+  soundcloud = false,
+  youtube = false,
+  calendar = false,
+}: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
   const server = await logIn(url, credentials)
+  if (youtube && !(await server.call<VideoCredentialsResponse>('GET', '/api/admin/video/credentials')).credentials) {
+    await server.call('PUT', '/api/admin/video/credentials', { channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA', apiKey: 'stand-in' })
+  }
   const there = new Set((await server.call<ArtistsResponse>('GET', '/api/admin/artists')).artists.map(seedKey))
   const seeded: string[] = []
   const skipped: string[] = []
@@ -564,16 +579,19 @@ if (import.meta.main) {
   try {
     // The sets only have their tracks on SoundCloud with the stand-in, which finds them (see "SoundCloud" in the README).
     const soundcloud = process.env.SOUNDCLOUD_STAND_IN === 'true'
+    // And the channel's videos are only listed with the stand-in for YouTube, which only lists those it knows.
+    const youtube = process.env.YOUTUBE_STAND_IN === 'true'
     // Likewise, the sessions' conflicts with a calendar feed's unavailabilities need the stand-in for calendars, which
     // gives the feed (see "Calendar feeds" in the README).
     const calendar = process.env.CALENDAR_STAND_IN === 'true'
     const credentials = await seedLogins(url)
     const team = { staff: SEED_LOGINS.staff, resident: SEED_LOGINS.resident }
-    const { seeded, skipped, sessions } = await seed({ url, credentials, team, soundcloud, calendar })
+    const { seeded, skipped, sessions } = await seed({ url, credentials, team, soundcloud, youtube, calendar })
     console.log(`Logins, each with the password ${SEED_PASSWORD}: ${Object.values(SEED_LOGINS).join(', ')}.`)
     console.log(`Seeded ${seeded.length} artists and collectives, and skipped ${skipped.length} that were already there.`)
     console.log(sessions > 0 ? `Seeded ${sessions} sessions, with their sets.` : 'Seeded no sessions, since there were some already.')
     if (sessions > 0 && !soundcloud) console.log("Their sets have no tracks on SoundCloud, and the radio's rotation of sets is empty, since .env has no SOUNDCLOUD_STAND_IN.")
+    if (!youtube) console.log('Entered no YouTube credentials, since .env has no YOUTUBE_STAND_IN.')
     if (sessions > 0) console.log(calendar ? 'Seeded a calendar feed, whose unavailabilities are in conflict with some of them.' : 'Seeded no calendar feed, since .env has no CALENDAR_STAND_IN.')
   } catch (error) {
     console.error(`seed: ${messageOf(error)}`)

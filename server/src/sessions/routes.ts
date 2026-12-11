@@ -117,6 +117,13 @@ export type SessionBody = z.infer<typeof SessionBody>
 
 const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
 
+// A set's session, as what names the set gives it, e.g. an application's sets: its id, title and start.
+export const SessionReference = SessionBody.pick({ id: true, title: true, start: true })
+
+export function sessionReference(session: Omit<StoredSession, 'sets'>): z.infer<typeof SessionReference> {
+  return { id: session.id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null }
+}
+
 // A set, as the endpoints that give sets on their own return it, with a few of its session's fields.
 const SetWithSession = SetBody.extend({
   session: SessionBody.pick({ id: true, title: true, start: true, status: true, announced: true, takeover: true }).meta({
@@ -273,8 +280,8 @@ function setBody(row: StoredSet): SetBody {
 
 // A set, with a few of its session's fields.
 function setWithSession({ set, session }: StoredSetWithSession): SetWithSession {
-  const { id, status, announced, takeover } = session
-  return { ...setBody(set), session: { id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null, status, announced, takeover } }
+  const { status, announced, takeover } = session
+  return { ...setBody(set), session: { ...sessionReference(session), status, announced, takeover } }
 }
 
 export function sessionBody(row: StoredSession): SessionBody {
@@ -317,7 +324,7 @@ export function conflictBody({ error, session, set }: { error: string; session?:
 // docs/design/server/applications.md).
 const ApplicationSession = SessionBody.pick({ id: true, title: true, start: true, end: true, durationMinutes: true, status: true }).meta({ id: 'ApplicationSession' })
 const ApplicationSet = SetBody.pick({ id: true, durationMinutes: true, status: true })
-  .extend({ session: SessionBody.pick({ id: true, title: true, start: true }).meta({ description: "The set's session" }) })
+  .extend({ session: SessionReference.meta({ description: "The set's session" }) })
   .meta({ id: 'ApplicationSet' })
 export const ApplicationLinks = {
   sets: z
@@ -344,7 +351,7 @@ export function linksByApplication(sessions: StoredSession[]): Map<string, Appli
       const { id, title, start, end, durationMinutes, status } = sessionBody(session)
       of(session.application.id).sessions.push({ id, title, start, end, durationMinutes, status })
     }
-    const ofSession = { id: session.id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null }
+    const ofSession = sessionReference(session)
     for (const set of session.sets) {
       for (const application of set.applications) {
         of(application.id).sets.push({ id: set.id, durationMinutes: set.durationMinutes, status: set.status, session: ofSession })
@@ -472,7 +479,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
           .object({
             artist: SetsQuery.artist.meta({ description: 'Only the sessions with a set this artist played, with all their sets. Not with `takeover`' }),
             takeover: SetsQuery.takeover.meta({ description: "Only this collective's takeovers. Not with `artist`" }),
-            ...startRange('sessions', '. Leaves out those without a start'),
+            ...startRange('sessions', { note: '. Leaves out those without a start' }),
           })
           .refine((query) => query.artist === undefined || query.takeover === undefined, 'Only one of artist and takeover can be given')
           .refine(...fromBeforeTo),
@@ -743,7 +750,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
           .object({
             ...SetsQuery,
             status: repeatable(Status).optional().meta({ description: 'Only the sets with any of these statuses' }),
-            ...startRange('sets of the sessions', '. Leaves out those without a start'),
+            ...startRange('sets of the sessions', { note: '. Leaves out those without a start' }),
           })
           .refine(...fromBeforeTo),
         response: { 200: z.object({ ok: z.literal(true), total: Total, sets: z.array(SetWithSession) }) },
