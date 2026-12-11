@@ -6,7 +6,7 @@ import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from './stand-in-tracks.js'
 // reaches SoundCloud (see "SoundCloud" in the README). It accepts any credentials, and shows a track at any link to one:
 // the tracks of STAND_IN_TRACKS as they are on SoundCloud, and any other with an id and a length made up from its link,
 // the same for its private link. Of a made-up one whose name ends with PREVIEW_SUFFIX, only a preview can be played. It
-// gives no streams, so nothing can be played.
+// gives no streams, so nothing can be played. Every user's tracks are those of STAND_IN_TRACKS, and only those.
 
 // The lengths made up for tracks, in whole seconds, from 40 minutes up to 90.
 const SHORTEST_S = 40 * 60
@@ -39,6 +39,10 @@ export const soundCloudStandIn: SoundCloudClient = {
     // A private link's secret, which streams would take, as SoundCloud gives it.
     const secretToken = /\/(s-[^/]+)$/.exec(link)?.[1] ?? null
     return { state: preview ? 'preview' : 'playable', durationMs, secretToken }
+  },
+
+  async userTracks() {
+    return STAND_IN_TRACKS.map(({ id, link, title, createdAt, durationMs }) => ({ id, permalinkUrl: link, title, createdAt: new Date(createdAt), durationMs }))
   },
 
   async hlsStream() {

@@ -407,4 +407,71 @@ describe('soundCloudClient', () => {
       await expect(client().hlsStream('42', null)).rejects.toThrow()
     })
   })
+
+  describe('userTracks', () => {
+    const TRACKS_URL = 'https://api.soundcloud.com/users/soundcloud:users:7/tracks'
+    const NEXT_URL = 'https://api.soundcloud.com/users/soundcloud:users:7/tracks?limit=200&cursor=2'
+    const other = { ...track, urn: 'soundcloud:tracks:43', title: 'DEUX', permalink_url: 'https://soundcloud.com/parkingdotradio/deux', created_at: '2026/10/02 03:04:05 +0000', duration: 61_000 }
+    const pages = (...answers: object[]) => {
+      let page = 0
+      fakeSoundCloud({ [TRACKS_URL]: () => Response.json(answers[page++]) })
+    }
+
+    it("reads every public track of the user's, page after page, with what SoundCloud lets be played of them or not", async () => {
+      pages({ collection: [track], next_href: NEXT_URL }, { collection: [other], next_href: null })
+
+      expect(await client().userTracks('soundcloud:users:7')).toEqual([
+        { id: '42', permalinkUrl: track.permalink_url, title: '3TONS', createdAt: new Date('2026-09-27T19:31:03Z'), durationMs: 3_874_581 },
+        { id: '43', permalinkUrl: other.permalink_url, title: 'DEUX', createdAt: new Date('2026-10-02T03:04:05Z'), durationMs: 61_000 },
+      ])
+      const urls = fetchMock.mock.calls.map(([url]) => url as string).filter((url) => url.startsWith(TRACKS_URL))
+      expect(urls).toEqual([`${TRACKS_URL}?access=playable%2Cpreview%2Cblocked&limit=200&linked_partitioning=true`, NEXT_URL])
+      expect(authorization()).toBe('OAuth token-1')
+    })
+
+    it('leaves out the tracks that SoundCloud says are private, and keeps those it says nothing of', async () => {
+      const unsaid: Partial<typeof other> = { ...other }
+      delete unsaid.sharing
+      pages({ collection: [privateTrack, unsaid] })
+
+      expect((await client().userTracks('soundcloud:users:7')).map(({ id }) => id)).toEqual(['43'])
+    })
+
+    it('renews a token that SoundCloud rejects between two pages, and reads on', async () => {
+      const soundcloud = client()
+      await soundcloud.hlsStream('42', null)
+      vi.advanceTimersByTime(60 * 1000)
+      fakeSoundCloud({
+        [TRACKS_URL]: () => Response.json({ collection: [track], next_href: NEXT_URL }),
+        [NEXT_URL]: (init) =>
+          new Headers(init.headers).get('authorization') === 'OAuth token-1' ? new Response('', { status: 401 }) : Response.json({ collection: [other] }),
+      })
+
+      expect((await soundcloud.userTracks('soundcloud:users:7')).map(({ id }) => id)).toEqual(['42', '43'])
+      expect(tokenRequests()).toBe(2)
+      expect(authorization()).toBe('OAuth token-2')
+    })
+
+    it.each([
+      ['a track has an upload time that is not one', { collection: [{ ...track, created_at: '2026-09-27T19:31:03Z' }] }, 'created_at'],
+      ['a track has no title', { collection: [{ ...track, title: undefined }] }, 'title'],
+      ['the next page is outside of the API', { collection: [track], next_href: 'https://example.com/tracks?cursor=2' }, 'outside of its API'],
+    ])('fails when %s', async (_, answer, message) => {
+      pages(answer)
+
+      await expect(client().userTracks('soundcloud:users:7')).rejects.toThrow(message)
+    })
+
+    it('fails rather than reading pages forever', async () => {
+      fakeSoundCloud({ [TRACKS_URL]: () => Response.json({ collection: [track], next_href: NEXT_URL }) })
+
+      await expect(client().userTracks('soundcloud:users:7')).rejects.toThrow('more than 50 pages')
+    })
+
+    it('fails when SoundCloud responds with an error status', async () => {
+      fakeSoundCloud({ [TRACKS_URL]: () => new Response('', { status: 500 }) })
+
+      await expect(client().userTracks('soundcloud:users:7')).rejects.toThrow('with 500')
+    })
+  })
 })

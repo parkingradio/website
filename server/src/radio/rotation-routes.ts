@@ -3,9 +3,8 @@ import { z } from 'zod'
 import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
 import { cached } from '../core/cache.js'
 import { PublicSet, publicSet } from '../events/routes.js'
-import { sessionTitle } from '../sessions/fields.js'
 import { setCover, youtubeVideoUrl } from '../sessions/links.js'
-import { SetBody, link, soundcloudTrackLink } from '../sessions/routes.js'
+import { SetBody, link, sessionReference, soundcloudTrackLink } from '../sessions/routes.js'
 import type { StoredSession, StoredSet } from '../sessions/store.js'
 import { SKIP_REASONS, fromHead, isOnAir, upcoming } from './rotation.js'
 import { RotationRefused } from './rotation-store.js'
@@ -109,7 +108,7 @@ function candidate({ set, session }: { set: StoredSet; session: StoredSession })
     soundcloudTrack: soundcloudTrackLink(set),
     youtubeVideo: link(set.youtubeVideoId, youtubeVideoUrl),
     cover: setCover(set.youtubeVideoId),
-    session: { id: session.id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null },
+    session: sessionReference(session),
   }
 }
 

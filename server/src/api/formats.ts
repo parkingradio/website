@@ -196,14 +196,15 @@ export function instantWith(message: string) {
   return dateTimeWith(message).refine((date) => date.getTime() >= EARLIEST_INSTANT && date.getTime() < LATEST_INSTANT, message)
 }
 
-// The query parameters `from` and `to` of a list of `things` by when they start, e.g. "sessions", as Dates: only those
-// that start at `from` or after it, and before `to`. `note` ends their descriptions. They go with `fromBeforeTo`, in a
-// plugin whose errors are its schemas' messages, as they are (see `firstIssue`), since these are whole sentences.
-export function startRange(things: string, note = '') {
+// The query parameters `from` and `to` of a list of `things`, e.g. "sessions", by when they're dated, as Dates: only those
+// dated at `from` or after it, and before `to`. `dated` says how, as a verb phrase, e.g. "start", by default, or "were
+// uploaded" for tracks, and `note` ends their descriptions. They go with `fromBeforeTo`, in a plugin whose errors are its
+// schemas' messages, as they are (see `firstIssue`), since these are whole sentences.
+export function startRange(things: string, { note = '', dated = 'start' }: { note?: string; dated?: string } = {}) {
   const bound = (name: string, when: string, example: string) =>
     instantWith(`\`${name}\` must be a single date and time ${QUEBEC_TIME_RULE}, e.g. "${example}", from the year 2000 to 2999`)
       .optional()
-      .meta({ description: `Only the ${things} that start ${when} this date and time, ${IN_QUEBEC_TIME}, e.g. "${example}"${note}` })
+      .meta({ description: `Only the ${things} that ${dated} ${when} this date and time, ${IN_QUEBEC_TIME}, e.g. "${example}"${note}` })
   return { from: bound('from', 'at or after', '2026-11-09T00:00-05:00'), to: bound('to', 'before', '2026-11-16T00:00-05:00') }
 }
 

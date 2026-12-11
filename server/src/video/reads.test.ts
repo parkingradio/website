@@ -32,7 +32,7 @@ function setUp() {
   let entered: YouTubeCredentials | null = CREDENTIALS
   const load = vi.fn(async () => entered)
   const uploads = vi.fn<YouTube['uploads']>(async () => NO_UPLOADS)
-  const youtube: YouTube = { channel: vi.fn(), uploads }
+  const youtube: YouTube = { channel: vi.fn(), uploads, videos: vi.fn() }
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
   const reads = videoReads({ youtube, credentials: { load, save: vi.fn() }, log })

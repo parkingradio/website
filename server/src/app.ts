@@ -35,9 +35,11 @@ import type { FeaturesStore } from './features/store.js'
 import { rotationRoutes } from './radio/rotation-routes.js'
 import type { RotationStore } from './radio/rotation-store.js'
 import { soundCloudAppRoutes } from './radio/soundcloud-app-routes.js'
+import { soundCloudTracksRoutes } from './radio/soundcloud-tracks.js'
 import type { SoundCloudApp } from './radio/soundcloud-app.js'
 import type { TrackReads } from './radio/track-reads.js'
 import { sessionsRoutes } from './sessions/routes.js'
+import { channelVideosRoutes } from './video/channel-videos.js'
 import type { YouTubeCredentialsStore } from './video/credentials.js'
 import type { VideoReads } from './video/reads.js'
 import { videoRoutes } from './video/routes.js'
@@ -115,8 +117,10 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   const raEvents = readRaEvents(app.log)
   await app.register(raEventsRoutes, { events: raEvents })
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
+  await app.register(soundCloudTracksRoutes, { soundcloud: deps.soundcloud, sessions: deps.sessions })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
+  await app.register(channelVideosRoutes, { youtube: deps.youtube, reads: deps.videoReads, sessions: deps.sessions })
   await app.register(artistsRoutes, { store: deps.artists, photos: deps.photos })
   await app.register(collectivesRoutes, { store: deps.collectives, photos: deps.photos })
   await app.register(applicationsRoutes, { store: deps.applications, settings: deps.applicationsSettings, sessions: deps.sessions })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STAND_IN_VIDEOS } from './stand-in-videos.js'
 import { UPLOADS_READ } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
 
@@ -83,5 +84,41 @@ describe('the stand-in for YouTube', () => {
     expect(lives).toEqual([])
     expect(scheduled).toHaveLength(UPLOADS_READ)
     expect(scheduled.map(({ id }) => id)).not.toContain(first)
+  })
+
+  it("lists its videos as the channel's, and the lives that have started, but not those that are only scheduled", async () => {
+    let now = NOW
+    const standIn = youTubeStandIn(() => now)
+    const asListed = STAND_IN_VIDEOS.map(({ id, title, publishedAt, liveStartedAt }) => ({
+      id,
+      title,
+      publishedAt: new Date(publishedAt),
+      liveStartedAt: new Date(liveStartedAt),
+    }))
+    expect(await standIn.videos(KEY, 'UU')).toEqual(asListed)
+
+    standIn.scheduleLive()
+    const live = standIn.startLive()
+    standIn.endLive()
+    now = new Date(NOW.getTime() + DAY_MS)
+    standIn.scheduleLive()
+
+    expect(await standIn.videos(KEY, 'UU')).toEqual([{ ...live, publishedAt: NOW, liveStartedAt: NOW }, ...asListed])
+  })
+
+  it('lists a video only once, as its newest live, even one of its videos, or one that a live was started with again', async () => {
+    let now = NOW
+    const standIn = youTubeStandIn(() => now)
+    const [first, ...others] = STAND_IN_VIDEOS
+
+    standIn.startLive(first.id)
+    now = new Date(NOW.getTime() - DAY_MS)
+    standIn.startLive(first.id)
+    now = NOW
+    const live = standIn.startLive(first.id)
+
+    const videos = await standIn.videos(KEY, 'UU')
+    expect(videos.filter(({ id }) => id === first.id)).toEqual([{ ...live, publishedAt: NOW, liveStartedAt: NOW }])
+    expect(videos).toHaveLength(others.length + 1)
   })
 })

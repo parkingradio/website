@@ -88,9 +88,10 @@ artists and the collectives that aren't there, by their email, or by their name 
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
 below), it also gives the sets their tracks, entering the stand-in's credentials if none are entered, and fills the
-radio's rotation of sets. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the
-stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of their conflicts, along with
-the sessions.
+radio's rotation of sets. With `YOUTUBE_STAND_IN` (see "YouTube" below), it enters the stand-in's credentials if none
+are entered, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also
+adds a calendar feed of the stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of
+their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,
@@ -106,9 +107,10 @@ your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/depl
 ### SoundCloud
 
 `SOUNDCLOUD_STAND_IN`, which `.env.example` sets, has the server use a stand-in for SoundCloud, so that nothing reaches
-it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-tracks.ts`, and makes up any other, of
-which only a preview plays when its name ends with `-preview`. It gives no streams, so nothing plays: the player shows
-the set on air of the rotation that the seed fills, but can't play it. The integration and browser tests use it too.
+it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-tracks.ts`, which it lists as Parking
+Radio's, and makes up any other, of which only a preview plays when its name ends with `-preview`. It gives no streams,
+so nothing plays: the player shows the set on air of the rotation that the seed fills, but can't play it. The
+integration and browser tests use it too.
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials on the Configuration page.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
 video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde
@@ -128,7 +130,9 @@ are still read as usual. The integration tests use it. It must never be set in a
 ### YouTube
 
 `YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
-accepts any credentials in the right format on the Configuration page, and lives are simulated with:
+accepts any credentials in the right format on the Configuration page, lists the videos of
+`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, and lives are simulated
+with:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live

@@ -16,7 +16,7 @@ export class NoSoundCloudCredentials extends Error {
 }
 
 // The credentials that were entered, and the client that uses them.
-type EnteredApp = { credentials: StoredSoundCloudCredentials; client: SoundCloudClient }
+export type EnteredApp = { credentials: StoredSoundCloudCredentials; client: SoundCloudClient }
 
 export type SoundCloudApp = {
   // Builds a client for SoundCloud that uses the credentials it's given, e.g. to check them.
@@ -26,6 +26,8 @@ export type SoundCloudApp = {
   // The credentials that were entered, or null until they are. They're loaded every time, so that every server picks up
   // a change. Credentials loaded before newer ones were saved, by a request that was already under way, are ignored.
   credentials(): Promise<StoredSoundCloudCredentials | null>
+  // The credentials that were entered, as `credentials` loads them, with their client, or null until they are.
+  entered(): Promise<EnteredApp | null>
   // The client of the credentials that were entered, as `credentials` loads them. Throws a NoSoundCloudCredentials until
   // they are.
   client(): Promise<SoundCloudClient>
@@ -61,6 +63,8 @@ export function soundCloudApp(newClient: SoundCloudApp['newClient'], store: Soun
     },
 
     credentials: async () => (await current())?.credentials ?? null,
+
+    entered: current,
 
     async client() {
       const entered = await current()

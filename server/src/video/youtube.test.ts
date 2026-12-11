@@ -282,4 +282,112 @@ describe('youtube', () => {
       await expect(reading).rejects.toBe(stopping.signal.reason)
     })
   })
+
+  describe('videos', () => {
+    // An id of 11 characters for the video n.
+    const idOf = (n: number) => `video${String(n).padStart(6, '0')}`
+    const video = (id: string, { privacyStatus = 'public', liveBroadcastContent = 'none', actualStartTime = undefined as string | undefined } = {}) => ({
+      kind: 'youtube#video',
+      id,
+      snippet: { title: `Title of ${id}`, publishedAt: '2026-10-01T12:00:00Z', liveBroadcastContent },
+      status: { privacyStatus },
+      ...(actualStartTime && { liveStreamingDetails: { actualStartTime } }),
+    })
+
+    // Answers the pages of the uploads with `pages`, each its videos' ids, and the requests for videos with those of
+    // `videos` they ask for, or public ones that weren't lives.
+    function answers(pages: string[][], videos: ReturnType<typeof video>[] = []) {
+      fetchMock.mockImplementation(async (url) => {
+        const { pathname, searchParams } = new URL(url)
+        if (pathname.endsWith('/playlistItems')) {
+          const page = Number(searchParams.get('pageToken') ?? 0)
+          const next = page + 1 < pages.length ? { nextPageToken: String(page + 1) } : {}
+          return Response.json({ items: pages[page].map((videoId) => ({ contentDetails: { videoId } })), ...next })
+        }
+        const ids = searchParams.get('id')!.split(',')
+        return Response.json({ items: ids.map((id) => videos.find((given) => given.id === id) ?? video(id)) })
+      })
+    }
+
+    const requests = () => fetchMock.mock.calls.map(([url]) => new URL(url))
+
+    it('reads every page of the uploads, then their videos, 50 at a time', async () => {
+      const ids = Array.from({ length: 120 }, (_, n) => idOf(n))
+      answers([ids.slice(0, 50), ids.slice(50, 100), ids.slice(100)])
+
+      expect((await youtube.videos(KEY, UPLOADS)).map(({ id }) => id)).toEqual(ids)
+
+      const [first, second, third, ...videos] = requests()
+      expect(Object.fromEntries(first.searchParams)).toEqual({
+        part: 'contentDetails',
+        playlistId: UPLOADS,
+        maxResults: '50',
+        fields: 'nextPageToken,items/contentDetails/videoId',
+      })
+      expect(second.searchParams.get('pageToken')).toBe('1')
+      expect(third.searchParams.get('pageToken')).toBe('2')
+      expect(videos.map((url) => url.searchParams.get('id')!.split(',').length)).toEqual([50, 50, 20])
+      expect(Object.fromEntries(videos[0].searchParams)).toMatchObject({
+        part: 'snippet,status,liveStreamingDetails',
+        fields: 'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(actualStartTime))',
+      })
+      for (const [url, init] of fetchMock.mock.calls) {
+        expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
+        expect(url).not.toContain(KEY)
+      }
+    })
+
+    it('gives the public videos, with when they were published, and when their live started, but not those that are only scheduled', async () => {
+      answers(
+        [[idOf(1), idOf(2), idOf(3), idOf(4), idOf(5), idOf(6)]],
+        [
+          video(idOf(2), { actualStartTime: '2026-09-30T23:00:00Z' }),
+          video(idOf(3), { privacyStatus: 'unlisted' }),
+          video(idOf(4), { privacyStatus: 'private' }),
+          video(idOf(5), { liveBroadcastContent: 'upcoming' }),
+          video(idOf(6), { liveBroadcastContent: 'live', actualStartTime: '2026-10-01T11:00:00Z' }),
+        ],
+      )
+
+      expect(await youtube.videos(KEY, UPLOADS)).toEqual([
+        { id: idOf(1), title: `Title of ${idOf(1)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: null },
+        { id: idOf(2), title: `Title of ${idOf(2)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: new Date('2026-09-30T23:00:00Z') },
+        { id: idOf(6), title: `Title of ${idOf(6)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: new Date('2026-10-01T11:00:00Z') },
+      ])
+    })
+
+    it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
+      answers([[]])
+      expect(await youtube.videos(KEY, UPLOADS)).toEqual([])
+
+      youtubeAnswers(failure(404, 'playlistNotFound', 'Not found'))
+      expect(await youtube.videos(KEY, UPLOADS)).toEqual([])
+
+      expect(requests().map((url) => url.pathname)).toEqual(['/youtube/v3/playlistItems', '/youtube/v3/playlistItems'])
+    })
+
+    it('fails when YouTube no longer finds the uploads partway through them', async () => {
+      fetchMock.mockImplementation(async (url) =>
+        new URL(url).searchParams.has('pageToken')
+          ? failure(404, 'playlistNotFound', 'Not found')()
+          : Response.json({ items: [{ contentDetails: { videoId: idOf(1) } }], nextPageToken: '1' }),
+      )
+
+      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('partway')
+    })
+
+    it('fails rather than reading pages forever', async () => {
+      fetchMock.mockImplementation(async () => Response.json({ items: [], nextPageToken: 'again' }))
+
+      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('more than 100 pages')
+    })
+
+    it("fails like `uploads` when YouTube refuses requests for now, or a video isn't as expected", async () => {
+      youtubeAnswers(failure(403, 'quotaExceeded', 'The request cannot be completed because you have exceeded your quota.'))
+      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('YouTube refuses requests for now')
+
+      answers([[idOf(1)]], [{ ...video(idOf(1)), snippet: { title: 'No date', liveBroadcastContent: 'none' } } as unknown as ReturnType<typeof video>])
+      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('Unexpected answer from YouTube to /videos')
+    })
+  })
 })
