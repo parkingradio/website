@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { BoundFunctions, queries } from '@testing-library/react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { GENRES, PHOTO_MAX_BYTES } from '../artist-profile'
-import { CONFIG, NEXT_TURNSTILE_TOKEN, TURNSTILE_TOKEN, configWith, requestsTo, turnstile } from '../test-utils'
+import { GENRES, PHOTO_MAX_BYTES, genreName } from '../artist-profile'
+import { CONFIG, NEXT_TURNSTILE_TOKEN, TURNSTILE_TOKEN, configWith, requestsTo, runningTimers, turnstile } from '../test-utils'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
 import { Appliquer } from './appliquer'
@@ -103,27 +103,33 @@ function part(title: string): Queries {
   return within(section(title))
 }
 
+// A genre's button, looked for in its group of genres, whose title is found by its text: a query by role over every
+// genre's button takes tens of milliseconds in jsdom.
+function genre(name: string, scope: Queries = screen) {
+  const group = GENRE_GROUPS.find((each) => each.genres.some((id) => genreName(id) === name))
+  if (!group) throw new Error(`No genre is named ${name}`)
+  return within(scope.getByText(group.name, { selector: 'h3' }).parentElement!).getByRole('button', { name })
+}
+
 // Types `value` in a text field.
 function type(label: string | RegExp, value: string, scope: Queries = screen) {
   fireEvent.change(scope.getByRole('textbox', { name: label }), { target: { value } })
 }
 
-// Types in a search field, then picks an option from its list (which may take a request to show up).
-//
-// The city's suggestions are only searched once the artist stops typing: rather than wait for that, the timer that
-// searches is run right away, whatever its delay. Real timers come back before looking for the option, whose polling
-// uses them. Coming back to real timers also stops faking the date, so this can't be used once the date is faked.
+// Types `value` in the city field `city`, and runs the search it starts once the artist stops typing, if any, rather than
+// waiting for it.
+const typeCity = (city: HTMLElement, value: string) => runningTimers(() => fireEvent.change(city, { target: { value } }))
+
+// Types in a search field, then picks an option from its list (which may take a request to show up), running what
+// either starts, e.g. a search.
 async function pick(label: RegExp, query: string, option: RegExp, scope: Queries = screen) {
   const input = scope.getByRole('combobox', { name: label })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  try {
+  await runningTimers(() => {
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: query } })
-    await act(() => vi.runOnlyPendingTimersAsync())
-  } finally {
-    vi.useRealTimers()
-  }
-  fireEvent.mouseDown(await scope.findByRole('option', { name: option }))
+  })
+  const found = await scope.findByRole('option', { name: option })
+  await runningTimers(() => fireEvent.mouseDown(found))
 }
 
 // Picks Lévis from GeoNames' suggestions, unless given a city to type instead.
@@ -132,9 +138,9 @@ async function fillIn({ city }: { city?: string } = {}) {
   fireEvent.click(artist.getByRole('radio', { name: /^Artiste/ }))
   type(/Nom d'artiste/, 'DJ Test', artist)
   await pick(/^Pays/, 'canada', /^Canada/, artist)
-  if (city) fireEvent.change(artist.getByRole('combobox', { name: /^Ville/ }), { target: { value: city } })
+  if (city) await typeCity(artist.getByRole('combobox', { name: /^Ville/ }), city)
   else await pick(/^Ville/, 'levis', /^Lévis/, artist)
-  fireEvent.click(artist.getByRole('button', { name: 'techno' }))
+  fireEvent.click(genre('techno', artist))
   const presentation = part('Présentation')
   const photo = new File(['fake'], 'presse.jpg', { type: 'image/jpeg' })
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [photo] } })
@@ -153,7 +159,7 @@ async function fillIn({ city }: { city?: string } = {}) {
 // The profile of the nth artist of the collective, when it's shown, whose legend is "Artiste <n>", followed by their name
 // once it's typed.
 function memberProfile(n: number) {
-  return screen.getByRole('group', { name: new RegExp(`^Artiste ${n}( —|$)`) })
+  return part('Le collectif').getByRole('group', { name: new RegExp(`^Artiste ${n}( —|$)`) })
 }
 
 // Picks a photo with the file input in `scope`, which only the button that opens it shows.
@@ -175,7 +181,7 @@ async function fillInMember(n: number, name: string, { photo }: { photo?: File }
   type(/Nom d'artiste/, name, profile)
   await pick(/^Pays/, 'france', /^France/, profile)
   fireEvent.change(profile.getByRole('combobox', { name: /^Ville/ }), { target: { value: 'Lyon' } })
-  fireEvent.click(profile.getByRole('button', { name: 'house' }))
+  fireEvent.click(genre('house', profile))
   if (photo) pickPhoto(element, photo)
   type(/^Bio/, `La bio de ${name}.`, profile)
   type('SoundCloud', name.toLowerCase(), profile)
@@ -183,7 +189,7 @@ async function fillInMember(n: number, name: string, { photo }: { photo?: File }
 
 // The tabs of the collective's artists, and the buttons that add and take them out.
 function memberTabs(): Queries {
-  return within(screen.getByRole('group', { name: 'Artistes du collectif' }))
+  return within(part('Le collectif').getByRole('group', { name: 'Artistes du collectif' }))
 }
 
 // The tab of the nth artist of the collective, with their name and whether their profile is complete.
@@ -746,7 +752,7 @@ describe('Appliquer', () => {
     renderForm()
     await pick(/^Pays/, 'canada', /^Canada/)
     const city = screen.getByLabelText(/^Ville/)
-    fireEvent.change(city, { target: { value: 'levis' } })
+    await typeCity(city, 'levis')
 
     const options = await screen.findAllByRole('option')
     // Parts of a city aren't suggested.
@@ -756,8 +762,7 @@ describe('Appliquer', () => {
 
     // A single letter doesn't search.
     fetchMock.mockClear()
-    fireEvent.change(city, { target: { value: 'l' } })
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+    await typeCity(city, 'l')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -765,7 +770,7 @@ describe('Appliquer', () => {
     renderForm()
     await pick(/^Pays/, 'canada', /^Canada/)
     const city = screen.getByLabelText(/^Ville/)
-    fireEvent.change(city, { target: { value: 'levis' } })
+    await typeCity(city, 'levis')
     await screen.findAllByRole('option')
     fireEvent.keyDown(city, { key: 'Escape' })
     expect(city).toHaveAttribute('aria-expanded', 'false')
@@ -785,15 +790,15 @@ describe('Appliquer', () => {
     const city = screen.getByLabelText(/^Ville/)
     const active = () => document.getElementById(city.getAttribute('aria-activedescendant') ?? '')?.textContent
 
-    fireEvent.change(city, { target: { value: 'levis' } })
+    await typeCity(city, 'levis')
     await screen.findAllByRole('option')
     // None is highlighted until the arrow keys are used.
     expect(city).not.toHaveAttribute('aria-activedescendant')
     fireEvent.keyDown(city, { key: 'ArrowUp' })
     expect(active()).toBe('Lévis-Est')
 
-    fireEvent.change(city, { target: { value: 'levi' } })
-    await waitFor(() => expect(city).not.toHaveAttribute('aria-activedescendant'))
+    await typeCity(city, 'levi')
+    expect(city).not.toHaveAttribute('aria-activedescendant')
     await screen.findAllByRole('option')
     fireEvent.keyDown(city, { key: 'ArrowDown' })
     expect(active()).toBe('Lévis')
@@ -808,7 +813,8 @@ describe('Appliquer', () => {
     })
     renderForm()
     await fillIn({ city: ' Saint-Glinglin ' })
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+    // It was searched.
+    expect(geonamesCalls()).toHaveLength(1)
     expect(screen.getByLabelText(/^Ville/)).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryAllByRole('option')).toHaveLength(0)
 
@@ -1019,7 +1025,6 @@ describe('Appliquer', () => {
     await pick(/^Pays/, 'canada', /^Canada/)
     await pick(/^Ville/, 'levis', /^Lévis/)
     expect(screen.getByLabelText(/^Ville/)).toHaveValue('Lévis')
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
     expect(geonamesCalls()).toHaveLength(1)
   })
 
@@ -1027,10 +1032,12 @@ describe('Appliquer', () => {
     renderForm()
     await pick(/^Pays/, 'canada', /^Canada/)
     const city = screen.getByLabelText(/^Ville/)
-    fireEvent.change(city, { target: { value: 'levis' } })
+    await typeCity(city, 'levis')
     await screen.findAllByRole('option')
-    fireEvent.change(city, { target: { value: 'lev' } })
-    fireEvent.change(city, { target: { value: 'Levis ' } })
+    await runningTimers(() => {
+      fireEvent.change(city, { target: { value: 'lev' } })
+      fireEvent.change(city, { target: { value: 'Levis ' } })
+    })
     await screen.findAllByRole('option')
     expect(geonamesCalls()).toHaveLength(1)
   })
@@ -1041,13 +1048,13 @@ describe('Appliquer', () => {
 
   it('lets the artist pick up to 3 genres, numbered in order', () => {
     renderForm()
-    for (const genre of ['techno', 'acid', 'ambient']) fireEvent.click(screen.getByRole('button', { name: genre }))
+    for (const name of ['techno', 'acid', 'ambient']) fireEvent.click(genre(name))
 
-    expect(screen.getByRole('button', { name: 'acid' })).toHaveAttribute('data-rank', '2')
-    expect(screen.getByRole('button', { name: 'house' })).toBeDisabled()
+    expect(genre('acid')).toHaveAttribute('data-rank', '2')
+    expect(genre('house')).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Enlever techno' }))
-    expect(screen.getByRole('button', { name: 'acid' })).toHaveAttribute('data-rank', '1')
-    expect(screen.getByRole('button', { name: 'house' })).toBeEnabled()
+    expect(genre('acid')).toHaveAttribute('data-rank', '1')
+    expect(genre('house')).toBeEnabled()
   })
 
   it('reduces a pasted address to the profile name, and flags one from the wrong site', () => {

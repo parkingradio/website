@@ -5,7 +5,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo } from '../test-utils'
+import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
 import type { Body } from '../test-utils'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, saveVolume, toggledMute } from './volume'
@@ -1017,8 +1017,12 @@ describe("the radio's picture", () => {
     // YouTube's player is only destroyed once the stream plays.
     expect(first.destroyed).toBe(false)
     expect(first.calls.at(-1)).toMatch(/^cue aurore-vid1 at /)
-    fire('playing')
-    await waitFor(() => expect(first.destroyed).toBe(true))
+    // It's destroyed a moment after, which isn't waited for.
+    await runningTimers(() => {
+      fire('playing')
+      expect(first.destroyed).toBe(false)
+    })
+    expect(first.destroyed).toBe(true)
 
     tabShown('visible')
     expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
