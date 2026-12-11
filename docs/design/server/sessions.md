@@ -54,10 +54,11 @@ A session, as the endpoints below return it, also has:
 ## Sets
 
 Every set belongs to a session: the one it's added to, or added with, or the one it was last moved to (see
-[Sets' order](#sets-order)). Sets aren't listed on their own: they're in their sessions, and the `total` of a list of
-sessions counts sessions, not sets. A session can be added with its sets, all of them or nothing, in a single request,
-whose errors about one of the sets say which it is, by its place in the list of sets sent, from 0, `setIndex` (see
-[`POST /api/admin/sessions`](#post-apiadminsessions)). A set has:
+[Sets' order](#sets-order)). Sets are in their sessions, and are also listed on their own, each with a few of its
+session's fields, e.g. to find an artist's sets, or those of a genre (see [`GET /api/admin/sets`](#get-apiadminsets)).
+The `total` of a list of sessions counts sessions, not sets. A session can be added with its sets, all of them or
+nothing, in a single request, whose errors about one of the sets say which it is, by its place in the list of sets sent,
+from 0, `setIndex` (see [`POST /api/admin/sessions`](#post-apiadminsessions)). A set has:
 
 | Field | Type | |
 |---|---|---|
@@ -230,14 +231,14 @@ one that's planned can have sets that are done.
 
 ## Announced
 
-A session is prepared behind the scenes, then announced, which makes it public, as an event, with its sets, and makes
-public the profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members
-(see [Events](events.md)). Un-announcing it makes them private again, unless something else makes them public, though
-the sizes of photos and flyers that were already fetched can still be shown (see [Photos](artists.md#photos)). A new
-session isn't announced. Whether it's announced doesn't depend on its status, e.g. a cancelled session can stay
-announced. Only a session with a start can be announced, and an announced session's start can't be removed until it's
-un-announced, which it always can be: requests that would leave an announced session without a start fail with 400
-(`"An announced session has a start"`), even when they're sent at the same time.
+A session is prepared behind the scenes, then announced, which makes it public, as an event, with its sets, which are
+then public on their own too, and makes public the profiles and photos of its sets' performers, and of the collective
+whose takeover it is, with its members (see [Events](events.md)). Un-announcing it makes them private again, unless
+something else makes them public, though the sizes of photos and flyers that were already fetched can still be shown
+(see [Photos](artists.md#photos)). A new session isn't announced. Whether it's announced doesn't depend on its status,
+e.g. a cancelled session can stay announced. Only a session with a start can be announced, and an announced session's
+start can't be removed until it's un-announced, which it always can be: requests that would leave an announced session
+without a start fail with 400 (`"An announced session has a start"`), even when they're sent at the same time.
 
 ## Performers
 
@@ -620,6 +621,40 @@ Fails with:
 | 503 | `soundcloudTrack` has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
 
 When it fails, nothing is saved.
+
+## `GET /api/admin/sets`
+
+Every query parameter can be left out, and the list only has the sets that match all of those given:
+
+| Query parameter | |
+|---|---|
+| `artist` | An artist's id: only the sets with that artist among their performers. An unknown artist has none |
+| `takeover` | A collective's id: only the sets of that collective's takeovers. An unknown collective has none |
+| `genre` | A genre, an id of `GENRES` in `server/src/artists/profile.ts`: only the sets with it among their `genres`. It can be given more than once, e.g. `genre=techno&genre=house`, for the sets with any of them |
+| `status` | A status (see [Status](#status)): only the sets with that status. It can be given more than once, for the sets with any of them |
+| `recorded` | `true` for only the sets with a `soundcloudTrack` or a `youtubeVideo`, `false` for only those with neither |
+| `from` | An instant (see [Times, in Conventions](README.md#conventions)): only the sets of the sessions that start at that instant or after it, which leaves out those without a start |
+| `to` | An instant: only the sets of the sessions that start before it, which leaves out those without a start |
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `total` | number | How many sets `sets` has (see [Conventions](README.md#conventions)) |
+| `sets` | list of sets | Whatever their status, each with `session`, its session's `id`, `title`, `start`, `status`, `announced` and `takeover`. In the order of their sessions, as [`GET /api/admin/sessions`](#get-apiadminsessions) gives them, then in their order within each one (see [Sets' order](#sets-order)) |
+
+Fails with 400 if a query parameter other than `genre` and `status` is given more than once, if a `genre` isn't one of
+`GENRES`, if a `status` isn't one of the statuses, if `recorded` isn't `true` or `false`, if `from` or `to` is empty or
+isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999, in UTC, or if `from`
+isn't before `to`.
+
+## `GET /api/admin/sets/:id`
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `set` | set | With `session`, as [`GET /api/admin/sets`](#get-apiadminsets) gives it |
+
+Fails with 404 when there's no such set.
 
 ## `PATCH /api/admin/sets/:id`
 

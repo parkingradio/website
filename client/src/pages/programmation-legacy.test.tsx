@@ -20,7 +20,7 @@ function publicEvent(fields: Partial<Schema<'Event'>> & Pick<Schema<'Event'>, 'i
 const lineupOf = (names: string[]) => names.map((name) => ({ id: name.toLowerCase(), name }))
 
 // A set of a public event, played by these artists, unless it's cancelled.
-function publicSet(names: string[], cancelled = false): Schema<'EventSet'> {
+function eventSet(names: string[], cancelled = false): Schema<'EventSet'> {
   return {
     id: names.join('-'),
     performers: names.map((name) => ({ id: name.toLowerCase(), name })),
@@ -31,6 +31,7 @@ function publicSet(names: string[], cancelled = false): Schema<'EventSet'> {
     cancelled,
     soundcloudTrack: null,
     youtubeVideo: null,
+    youtubeVideoOffsetMs: 0,
     cover: null,
   }
 }
@@ -49,7 +50,7 @@ const events: Schema<'Events'> = {
       flyer: { 320: '/api/events/flyers/mixes/w320.v2.webp', 1280: '/api/events/flyers/mixes/w1280.v2.webp' },
       raEvent: 'https://ra.co/events/2201001',
       // Brume plays twice, and Dune's set is cancelled.
-      sets: [publicSet(['Aurore', 'Brume']), publicSet(['Dune'], true), publicSet(['Brume', 'Cyan'])],
+      sets: [eventSet(['Aurore', 'Brume']), eventSet(['Dune'], true), eventSet(['Brume', 'Cyan'])],
       lineup: lineupOf(['Aurore', 'Brume', 'Cyan']),
     }),
     publicEvent({ id: 'meetup', title: 'SYNTH MEETUPS', type: 'synth-meetup', start: '2026-10-07T18:00:00-04:00', end: '2026-10-07T21:00:00-04:00' }),
@@ -62,7 +63,7 @@ const events: Schema<'Events'> = {
       end: '2026-10-10T22:00:00-04:00',
       cancelled: true,
       raEvent: 'https://ra.co/events/2201002',
-      sets: [publicSet(['Écume'], true)],
+      sets: [eventSet(['Écume'], true)],
     }),
     publicEvent({
       id: 'cancelled-meetup',
@@ -81,7 +82,7 @@ const events: Schema<'Events'> = {
       type: 'live-performance',
       start: '2026-09-05T20:00:00-04:00',
       end: '2026-09-05T21:00:00-04:00',
-      sets: [publicSet(['Ondine'])],
+      sets: [eventSet(['Ondine'])],
       lineup: lineupOf(['Ondine']),
     }),
   ],

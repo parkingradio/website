@@ -12,9 +12,9 @@ function publicEvent(fields: Partial<PublicEvent> & Pick<PublicEvent, 'id' | 'st
 const lineupOfNames = (names: string[]): Schema<'Reference'>[] => names.map((name) => ({ id: name, name }))
 
 // A cancelled set of an event, played by these artists.
-function publicSet(names: string[]): Schema<'EventSet'> {
+function eventSet(names: string[]): Schema<'EventSet'> {
   const performers = lineupOfNames(names)
-  return { id: names.join('-'), performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], cancelled: true, soundcloudTrack: null, youtubeVideo: null, cover: null }
+  return { id: names.join('-'), performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], cancelled: true, soundcloudTrack: null, youtubeVideo: null, youtubeVideoOffsetMs: 0, cover: null }
 }
 
 const ids = (events: PublicEvent[]) => events.map((event) => event.id)
@@ -35,7 +35,7 @@ describe('searching', () => {
   })
 
   it('searches the performers of the sets of a cancelled event, which its line shows', () => {
-    const cancelled = publicEvent({ id: 'cancelled', type: 'takeover', start: '2026-10-06T21:00:00-04:00', cancelled: true, sets: [publicSet(['Écume'])] })
+    const cancelled = publicEvent({ id: 'cancelled', type: 'takeover', start: '2026-10-06T21:00:00-04:00', cancelled: true, sets: [eventSet(['Écume'])] })
     expect(ids(filtered([...events, cancelled], searchedWords('ecume'), new Set()))).toEqual(['cancelled'])
   })
 
@@ -90,7 +90,7 @@ describe('lineupOf', () => {
   it('gives the performers of all the sets of a cancelled event, cancelled ones included, each once, or else its title', () => {
     const start = '2026-10-01T18:00:00-04:00'
     // Its sets are all cancelled, so its lineup is empty, and Brume plays twice.
-    const sets = [publicSet(['Aurore', 'Brume']), publicSet(['Brume', 'Cyan'])]
+    const sets = [eventSet(['Aurore', 'Brume']), eventSet(['Brume', 'Cyan'])]
     expect(lineupOf(publicEvent({ id: 'takeover', type: 'takeover', start, cancelled: true, sets }))).toEqual({ kind: 'names', names: ['Aurore', 'Brume', 'Cyan'] })
     expect(lineupOf(publicEvent({ id: 'meetup', title: 'SYNTH MEETUPS', type: 'synth-meetup', start, cancelled: true }))).toEqual({ kind: 'names', names: ['SYNTH MEETUPS'] })
     expect(lineupOf(publicEvent({ id: 'mixes', title: 'GUEST MIXES', start, cancelled: true }))).toEqual({ kind: 'names', names: ['GUEST MIXES'] })

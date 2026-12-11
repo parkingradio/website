@@ -47,7 +47,7 @@ export function stubTurnstile() {
 }
 
 // A set on air on the rotation of sets, as `GET /api/on-air` gives it, for tests to change what they need of.
-export const ON_AIR_SET: Schema<'OnAirSet'> = {
+export const ON_AIR_SET: Schema<'PublicSet'> = {
   id: 'set',
   performers: [{ id: 'artist', name: 'Aurore' }],
   durationMinutes: 60,

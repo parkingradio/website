@@ -49,7 +49,7 @@ export function onAirLive(live: Schema<'LiveVideo'>): Live {
 }
 
 /** Who played a set of the rotation of sets: its performers, or its session's title when it has none anymore. */
-export function setArtist(set: Schema<'OnAirSet'>): string {
+export function setArtist(set: Schema<'PublicSet'>): string {
   return set.performers.map(({ name }) => name).join(' / ') || set.session.title
 }
 

@@ -47,8 +47,8 @@ describe('the tools of the API', () => {
         'list_team_members',
         ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced', 'update_session_notes'],
         ...['delete_session_flyer', 'delete_session'],
-        ...['create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
-        ...['list_events', 'get_public_artist', 'get_public_collective'],
+        ...['list_sets', 'get_set', 'create_set', 'update_set', 'update_set_status', 'update_set_position', 'update_set_session', 'delete_set'],
+        ...['list_events', 'list_public_sets', 'get_public_set', 'get_public_artist', 'get_public_collective'],
         ...['get_calendar', 'list_calendar_feeds', 'refresh_calendar_feeds'],
         ...['list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval'],
       ].sort(),
@@ -88,6 +88,7 @@ describe('the tools of the API', () => {
     const areas = Object.fromEntries(tools.map(({ name, description }) => [name, /area `([\w-]+)`/.exec(description)![1]]))
     expect(areas).toMatchObject({
       ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
+      ...{ list_sets: 'sessions', get_set: 'sessions', list_public_sets: 'events', get_public_set: 'events' },
       ...{ list_events: 'events', get_public_artist: 'artists', get_public_collective: 'collectives', list_calendar_feeds: 'calendar', refresh_calendar_feeds: 'calendar' },
       get_calendar: 'calendar',
       list_calendar_conflicts: 'calendar',
@@ -120,6 +121,8 @@ describe('the tools of the API', () => {
     expect(description('get_calendar')).toContain(
       'Gives a summary of each session, without its sets: `get_session` gives all of a session, and `list_sessions`, whose `from` and `to` are instants, not days,',
     )
+    expect(description('list_sets')).toContain('Gives a summary of each one: `get_set` gives all of it.')
+    expect(description('list_public_sets')).toContain('Gives a summary of each one: `get_public_set` gives all of it.')
     expect(description('list_events')).toContain(
       "Gives a summary of each event, with its lineup rather than its sets: an event has its session's id, and `get_session` gives all of that session.",
     )
@@ -135,6 +138,14 @@ describe('the tools of the API', () => {
       to: { type: 'string', format: 'date', description: expect.stringContaining('included') },
     })
     expect(listApplications.inputSchema.required).toEqual([])
+    // Sets are listed by any of a few genres, and the team's by some of their statuses too, but the public's by whether
+    // they're cancelled.
+    const listSets = tools.find(({ name }) => name === 'list_sets')!
+    const listPublicSets = tools.find(({ name }) => name === 'list_public_sets')!
+    expect(listSets.inputSchema.properties).toMatchObject({ genre: { type: 'array' }, status: { type: 'array', items: { enum: ['planned', 'done', 'cancelled'] } } })
+    expect(listSets.inputSchema.properties).not.toHaveProperty('cancelled')
+    expect(listPublicSets.inputSchema.properties).toMatchObject({ genre: { type: 'array' }, cancelled: { enum: ['true', 'false'] } })
+    expect(listPublicSets.inputSchema.properties).not.toHaveProperty('status')
   })
 
   it('only name tools that exist in their descriptions', async () => {

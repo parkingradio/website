@@ -157,7 +157,13 @@ describe('GET /api/events', () => {
     const takeover = await createSession(
       FUTURE(10),
       [
-        set([brume, ana], { soundcloudTrack: 'https://soundcloud.com/parking/public-set', youtubeVideo: 'dQw4w9WgXcQ', otherPerformanceType: 'Synthé', durationMinutes: null }),
+        set([brume, ana], {
+          soundcloudTrack: 'https://soundcloud.com/parking/public-set',
+          youtubeVideo: 'dQw4w9WgXcQ',
+          youtubeVideoOffsetMs: 4500,
+          otherPerformanceType: 'Synthé',
+          durationMinutes: null,
+        }),
         set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', genres: [] }),
         set([ana], { performanceTypes: ['live-performance', 'dj'] }),
       ],
@@ -200,6 +206,7 @@ describe('GET /api/events', () => {
               cancelled: false,
               soundcloudTrack: { id: 'track:https://soundcloud.com/parking/public-set', url: 'https://soundcloud.com/parking/public-set' },
               youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+              youtubeVideoOffsetMs: 4500,
               cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
             },
             {
@@ -213,6 +220,7 @@ describe('GET /api/events', () => {
               // Its private link is a secret.
               soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
               youtubeVideo: null,
+              youtubeVideoOffsetMs: 0,
               cover: null,
             },
             {
@@ -225,6 +233,7 @@ describe('GET /api/events', () => {
               cancelled: false,
               soundcloudTrack: null,
               youtubeVideo: null,
+              youtubeVideoOffsetMs: 0,
               cover: null,
             },
           ],
@@ -265,6 +274,101 @@ describe('GET /api/events', () => {
     expect((await get('/api/events')).json()).toMatchObject({ upcoming: [{ id: ids[2] }, { id: ids[3] }], past: [{ id: ids[1] }, { id: ids[0] }] })
     const ranged = await get(`/api/events?from=${encodeURIComponent('2020-01-11T00:00-05:00')}&to=${encodeURIComponent(FUTURE(11))}`)
     expect(ranged.json()).toMatchObject({ upcoming: [{ id: ids[2] }], past: [{ id: ids[1] }] })
+  })
+})
+
+describe('GET /api/sets', () => {
+  it('gives the sets of the announced sessions, cancelled ones included, each with a few of its event\'s fields, and nothing that is not public', async () => {
+    const [ana, cyan] = [await createArtist('Ana'), await createArtist('Cyan')]
+    const ondes = await createCollective('Les Ondes', [ana])
+    const takeover = await createSession(
+      PAST(10),
+      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1' })],
+      { type: 'takeover', takeover: ondes },
+    )
+    await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
+    await createSession(PAST(11), [set([cyan])], { announced: false })
+    const cancelled = await createSession(PAST(9), [set([cyan])])
+    await admin('PUT', `/api/admin/sessions/${cancelled.id}/status`, { status: 'cancelled' })
+
+    const response = await get('/api/sets')
+    expect(response.statusCode).toBe(200)
+    const event = { id: takeover.id, title: 'LES ONDES TAKEOVER', start: '2020-01-10T21:00:00-05:00', takeover: { id: ondes, name: 'Les Ondes' } }
+    expect(response.json()).toEqual({
+      ok: true,
+      sets: [
+        {
+          id: takeover.sets[0].id,
+          performers: [{ id: ana, name: 'Ana' }],
+          durationMinutes: 60,
+          performanceTypes: ['dj'],
+          otherPerformanceType: '',
+          genres: ['techno'],
+          cancelled: false,
+          soundcloudTrack: null,
+          youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+          youtubeVideoOffsetMs: -4500,
+          cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+          session: event,
+        },
+        {
+          id: takeover.sets[1].id,
+          performers: [{ id: cyan, name: 'Cyan' }],
+          durationMinutes: 60,
+          performanceTypes: ['dj'],
+          otherPerformanceType: '',
+          genres: ['techno'],
+          cancelled: true,
+          // Its private link is a secret.
+          soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
+          youtubeVideo: null,
+          youtubeVideoOffsetMs: 0,
+          cover: null,
+          session: event,
+        },
+        // The set of a cancelled event is cancelled with it.
+        expect.objectContaining({ id: cancelled.sets[0].id, cancelled: true, session: expect.objectContaining({ id: cancelled.id }) }),
+      ],
+    })
+    // As each one is on its own.
+    for (const listed of response.json().sets) expect((await get(`/api/sets/${listed.id}`)).json()).toEqual({ ok: true, set: listed })
+  })
+
+  it('leaves out a set once its session is un-announced, or once it is moved to a session that is not announced', async () => {
+    const ana = await createArtist('Ana')
+    const session = await createSession(PAST(10), [set([ana]), set([ana])])
+    const other = await createSession(PAST(11), [set([ana])])
+    const hidden = await createSession(PAST(12), [], { announced: false })
+    const ids = async () => (await get('/api/sets')).json().sets.map(({ id }: { id: string }) => id)
+    expect(await ids()).toEqual([other.sets[0].id, ...session.sets.map(({ id }) => id)])
+
+    // Moved to another event, it goes after its sets.
+    await admin('PUT', `/api/admin/sets/${session.sets[0].id}/session`, { session: other.id })
+    expect(await ids()).toEqual([other.sets[0].id, session.sets[0].id, session.sets[1].id])
+    expect((await get(`/api/sets/${session.sets[0].id}`)).json().set.session.id).toBe(other.id)
+
+    await admin('PUT', `/api/admin/sets/${session.sets[0].id}/session`, { session: hidden.id })
+    expect(await ids()).toEqual([other.sets[0].id, session.sets[1].id])
+    await announce(other.id, false)
+    expect(await ids()).toEqual([session.sets[1].id])
+    for (const id of [session.sets[0].id, other.sets[0].id]) {
+      expect(await get(`/api/sets/${id}`)).toMatchObject({ statusCode: 404, body: JSON.stringify({ ok: false, error: 'No such set' }) })
+    }
+  })
+})
+
+describe('GET /api/sets/:id', () => {
+  it('finds a public set by its id, whatever its case, and no set otherwise', async () => {
+    const ana = await createArtist('Ana')
+    const session = await createSession(PAST(10), [set([ana])])
+    const { id } = session.sets[0]
+    const found = (await get(`/api/sets/${id.toUpperCase()}`)).json()
+    expect(found).toMatchObject({ ok: true, set: { id, session: { id: session.id } } })
+    for (const unknown of [NOBODY, 'not-a-uuid']) {
+      const response = await get(`/api/sets/${unknown}`)
+      expect(response.statusCode, unknown).toBe(404)
+      expect(response.json()).toEqual({ ok: false, error: 'No such set' })
+    }
   })
 })
 

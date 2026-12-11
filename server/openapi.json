@@ -2154,6 +2154,12 @@
               }
             ]
           },
+          "youtubeVideoOffsetMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+          },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
             "type": [
@@ -2200,6 +2206,7 @@
           "otherPerformanceType",
           "genres",
           "youtubeVideo",
+          "youtubeVideoOffsetMs",
           "cover",
           "cancelled",
           "soundcloudTrack"
@@ -2599,7 +2606,7 @@
                 "type": "object",
                 "properties": {
                   "set": {
-                    "$ref": "#/components/schemas/OnAirSet"
+                    "$ref": "#/components/schemas/PublicSet"
                   },
                   "startedAt": {
                     "type": "string",
@@ -2631,7 +2638,7 @@
               "type": "object",
               "properties": {
                 "set": {
-                  "$ref": "#/components/schemas/OnAirSet"
+                  "$ref": "#/components/schemas/PublicSet"
                 },
                 "startsAt": {
                   "type": "string",
@@ -2659,200 +2666,6 @@
           "live",
           "current",
           "upcoming"
-        ],
-        "additionalProperties": false
-      },
-      "OnAirSet": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "performers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Reference"
-            },
-            "description": "The artists who played, in order"
-          },
-          "durationMinutes": {
-            "description": "Null while it isn't known",
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "performanceTypes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "dj",
-                "vinyl",
-                "live-performance",
-                "rap",
-                "full-band"
-              ]
-            }
-          },
-          "otherPerformanceType": {
-            "type": "string"
-          },
-          "genres": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "house",
-                "deep-house",
-                "tech-house",
-                "afro-house",
-                "amapiano",
-                "disco",
-                "nu-disco",
-                "italo",
-                "techno",
-                "hard-techno",
-                "minimal",
-                "acid",
-                "electro",
-                "trance",
-                "ebm-industrial",
-                "drum-and-bass",
-                "jungle",
-                "breakbeat",
-                "uk-garage",
-                "dubstep",
-                "bass",
-                "footwork-juke",
-                "baile-funk",
-                "hip-hop",
-                "rap",
-                "trap",
-                "rnb",
-                "funk-soul",
-                "jazz",
-                "reggae-dub",
-                "dancehall",
-                "reggaeton-latin",
-                "afrobeat",
-                "cumbia",
-                "ambient",
-                "downtempo",
-                "experimental",
-                "noise",
-                "leftfield",
-                "pop",
-                "indie-rock",
-                "punk",
-                "synthwave",
-                "hardcore-gabber"
-              ]
-            }
-          },
-          "youtubeVideo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SessionLink"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cover": {
-            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "cancelled": {
-            "type": "boolean"
-          },
-          "soundcloudTrack": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "url": {
-                    "description": "Null when the link is a private link, which is a secret",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "id",
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "youtubeVideoOffsetMs": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
-          },
-          "session": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string",
-                "description": "What the session is called: its name, or else the one its type gives it. Never empty"
-              },
-              "start": {
-                "type": "string",
-                "format": "date-time",
-                "description": "The session's start"
-              },
-              "takeover": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Reference"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The collective whose takeover the session is, which only takeovers have"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "start",
-              "takeover"
-            ],
-            "additionalProperties": false,
-            "description": "Its session's id, title, start and takeover, as its event gives them"
-          }
-        },
-        "required": [
-          "id",
-          "performers",
-          "durationMinutes",
-          "performanceTypes",
-          "otherPerformanceType",
-          "genres",
-          "youtubeVideo",
-          "cover",
-          "cancelled",
-          "soundcloudTrack",
-          "youtubeVideoOffsetMs",
-          "session"
         ],
         "additionalProperties": false
       },
@@ -3008,6 +2821,200 @@
           "links",
           "members",
           "photo"
+        ],
+        "additionalProperties": false
+      },
+      "PublicSet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "performers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "description": "The artists who played, in order"
+          },
+          "durationMinutes": {
+            "description": "Null while it isn't known",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "performanceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dj",
+                "vinyl",
+                "live-performance",
+                "rap",
+                "full-band"
+              ]
+            }
+          },
+          "otherPerformanceType": {
+            "type": "string"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "house",
+                "deep-house",
+                "tech-house",
+                "afro-house",
+                "amapiano",
+                "disco",
+                "nu-disco",
+                "italo",
+                "techno",
+                "hard-techno",
+                "minimal",
+                "acid",
+                "electro",
+                "trance",
+                "ebm-industrial",
+                "drum-and-bass",
+                "jungle",
+                "breakbeat",
+                "uk-garage",
+                "dubstep",
+                "bass",
+                "footwork-juke",
+                "baile-funk",
+                "hip-hop",
+                "rap",
+                "trap",
+                "rnb",
+                "funk-soul",
+                "jazz",
+                "reggae-dub",
+                "dancehall",
+                "reggaeton-latin",
+                "afrobeat",
+                "cumbia",
+                "ambient",
+                "downtempo",
+                "experimental",
+                "noise",
+                "leftfield",
+                "pop",
+                "indie-rock",
+                "punk",
+                "synthwave",
+                "hardcore-gabber"
+              ]
+            }
+          },
+          "youtubeVideo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "youtubeVideoOffsetMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+          },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "soundcloudTrack": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "Null when the link is a private link, which is a secret",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "description": "What the session is called: its name, or else the one its type gives it. Never empty"
+              },
+              "start": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The session's start"
+              },
+              "takeover": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Reference"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The collective whose takeover the session is, which only takeovers have"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "start",
+              "takeover"
+            ],
+            "additionalProperties": false,
+            "description": "Its session's id, title, start and takeover, as its event gives them"
+          }
+        },
+        "required": [
+          "id",
+          "performers",
+          "durationMinutes",
+          "performanceTypes",
+          "otherPerformanceType",
+          "genres",
+          "youtubeVideo",
+          "youtubeVideoOffsetMs",
+          "cover",
+          "cancelled",
+          "soundcloudTrack",
+          "session"
         ],
         "additionalProperties": false
       },
@@ -4559,6 +4566,255 @@
           "ok",
           "url",
           "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "SetWithSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "performers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "description": "The artists who played, in order"
+          },
+          "durationMinutes": {
+            "description": "Null while it isn't known",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "performanceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dj",
+                "vinyl",
+                "live-performance",
+                "rap",
+                "full-band"
+              ]
+            }
+          },
+          "otherPerformanceType": {
+            "type": "string"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "house",
+                "deep-house",
+                "tech-house",
+                "afro-house",
+                "amapiano",
+                "disco",
+                "nu-disco",
+                "italo",
+                "techno",
+                "hard-techno",
+                "minimal",
+                "acid",
+                "electro",
+                "trance",
+                "ebm-industrial",
+                "drum-and-bass",
+                "jungle",
+                "breakbeat",
+                "uk-garage",
+                "dubstep",
+                "bass",
+                "footwork-juke",
+                "baile-funk",
+                "hip-hop",
+                "rap",
+                "trap",
+                "rnb",
+                "funk-soul",
+                "jazz",
+                "reggae-dub",
+                "dancehall",
+                "reggaeton-latin",
+                "afrobeat",
+                "cumbia",
+                "ambient",
+                "downtempo",
+                "experimental",
+                "noise",
+                "leftfield",
+                "pop",
+                "indie-rock",
+                "punk",
+                "synthwave",
+                "hardcore-gabber"
+              ]
+            }
+          },
+          "soundcloudTrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+          },
+          "youtubeVideo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "youtubeVideoOffsetMs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+          },
+          "cover": {
+            "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetApplicationLink"
+            },
+            "description": "The applications it comes from, at most one per performer, in the order of their artists among the performers"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "statusUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statusUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "description": "What the session is called: its name, or else the one its type gives it. Never empty"
+              },
+              "start": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null while the session's date isn't known"
+              },
+              "status": {
+                "$ref": "#/components/schemas/SessionStatus"
+              },
+              "announced": {
+                "type": "boolean",
+                "description": "Whether it is announced, which makes it public, as an event, with its sets, and makes public the profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members"
+              },
+              "takeover": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Reference"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The collective whose takeover the session is, which only takeovers have"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "start",
+              "status",
+              "announced",
+              "takeover"
+            ],
+            "additionalProperties": false,
+            "description": "Its session's id, title, start, status, whether it is announced, and takeover"
+          }
+        },
+        "required": [
+          "id",
+          "performers",
+          "durationMinutes",
+          "performanceTypes",
+          "otherPerformanceType",
+          "genres",
+          "soundcloudTrack",
+          "youtubeVideo",
+          "youtubeVideoOffsetMs",
+          "cover",
+          "applications",
+          "createdAt",
+          "createdBy",
+          "updatedBy",
+          "updatedAt",
+          "status",
+          "statusUpdatedBy",
+          "statusUpdatedAt",
+          "session"
         ],
         "additionalProperties": false
       },
@@ -11250,7 +11506,290 @@
         }
       }
     },
+    "/api/admin/sets": {
+      "get": {
+        "operationId": "list_sets",
+        "summary": "Every set, of any session, with a few of its session's fields, or only those that match the filters given, in the order of their sessions, the most recent first, then in their order within each one",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "artist",
+            "required": false,
+            "description": "Only the sets with this artist among their performers. An unknown artist has none"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "takeover",
+            "required": false,
+            "description": "Only the sets of this collective's takeovers. An unknown collective has none"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "house",
+                  "deep-house",
+                  "tech-house",
+                  "afro-house",
+                  "amapiano",
+                  "disco",
+                  "nu-disco",
+                  "italo",
+                  "techno",
+                  "hard-techno",
+                  "minimal",
+                  "acid",
+                  "electro",
+                  "trance",
+                  "ebm-industrial",
+                  "drum-and-bass",
+                  "jungle",
+                  "breakbeat",
+                  "uk-garage",
+                  "dubstep",
+                  "bass",
+                  "footwork-juke",
+                  "baile-funk",
+                  "hip-hop",
+                  "rap",
+                  "trap",
+                  "rnb",
+                  "funk-soul",
+                  "jazz",
+                  "reggae-dub",
+                  "dancehall",
+                  "reggaeton-latin",
+                  "afrobeat",
+                  "cumbia",
+                  "ambient",
+                  "downtempo",
+                  "experimental",
+                  "noise",
+                  "leftfield",
+                  "pop",
+                  "indie-rock",
+                  "punk",
+                  "synthwave",
+                  "hardcore-gabber"
+                ]
+              }
+            },
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "description": "Only the sets with any of these genres among their genres"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "recorded",
+            "required": false,
+            "description": "\"true\" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, \"false\" for only those with neither: both when it is left out"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SessionStatus"
+              }
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Only the sets with any of these statuses"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "description": "Only the sets of the sessions that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. \"2026-11-09T00:00-05:00\". Leaves out those without a start"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "description": "Only the sets of the sessions that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. \"2026-11-16T00:00-05:00\". Leaves out those without a start"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many items the list has"
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SetWithSession"
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "total",
+                    "sets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/sets/{id}": {
+      "get": {
+        "operationId": "get_set",
+        "summary": "A set, with a few of its session's fields",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "set": {
+                      "$ref": "#/components/schemas/SetWithSession"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "set"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "operationId": "update_set",
         "summary": "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session",
@@ -12259,6 +12798,265 @@
             }
           },
           "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sets": {
+      "get": {
+        "operationId": "list_public_sets",
+        "summary": "The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
+        "tags": [
+          "Events"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "artist",
+            "required": false,
+            "description": "Only the sets with this artist among their performers. An unknown artist has none"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "takeover",
+            "required": false,
+            "description": "Only the sets of this collective's takeovers. An unknown collective has none"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "house",
+                  "deep-house",
+                  "tech-house",
+                  "afro-house",
+                  "amapiano",
+                  "disco",
+                  "nu-disco",
+                  "italo",
+                  "techno",
+                  "hard-techno",
+                  "minimal",
+                  "acid",
+                  "electro",
+                  "trance",
+                  "ebm-industrial",
+                  "drum-and-bass",
+                  "jungle",
+                  "breakbeat",
+                  "uk-garage",
+                  "dubstep",
+                  "bass",
+                  "footwork-juke",
+                  "baile-funk",
+                  "hip-hop",
+                  "rap",
+                  "trap",
+                  "rnb",
+                  "funk-soul",
+                  "jazz",
+                  "reggae-dub",
+                  "dancehall",
+                  "reggaeton-latin",
+                  "afrobeat",
+                  "cumbia",
+                  "ambient",
+                  "downtempo",
+                  "experimental",
+                  "noise",
+                  "leftfield",
+                  "pop",
+                  "indie-rock",
+                  "punk",
+                  "synthwave",
+                  "hardcore-gabber"
+                ]
+              }
+            },
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "description": "Only the sets with any of these genres among their genres"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "recorded",
+            "required": false,
+            "description": "\"true\" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, \"false\" for only those with neither: both when it is left out"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "cancelled",
+            "required": false,
+            "description": "\"true\" for only the cancelled sets, \"false\" for only those that are not: both when it is left out"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "description": "Only the sets of the events that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. \"2026-11-09T00:00-05:00\""
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "description": "Only the sets of the events that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. \"2026-11-16T00:00-05:00\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicSet"
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "sets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sets/{id}": {
+      "get": {
+        "operationId": "get_public_set",
+        "summary": "A public set, a set of one of Parking Radio's events, with a few of its event's fields",
+        "tags": [
+          "Events"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "set": {
+                      "$ref": "#/components/schemas/PublicSet"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "set"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {

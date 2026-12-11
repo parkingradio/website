@@ -158,6 +158,8 @@ describe('what the rotation of sets makes public', () => {
           expect(rotation.current?.setId ?? null).toBe(current?.set.id ?? null)
           // From the play head.
           if (current) expect(rotation.sets[0].id).toBe(current.set.id)
+          // As the public set it is.
+          if (current) expect((await app.inject({ method: 'GET', url: `/api/sets/${current.set.id}` })).json()).toEqual({ ok: true, set: current.set })
         }
       }),
       { numRuns: numberFromEnv('FC_NUM_RUNS') ?? 20, seed: numberFromEnv('FC_SEED'), path: process.env.FC_PATH },

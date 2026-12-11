@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LAST_DAY, YEAR_DAYS, addDays, dayStart, daysBetween, quebecDay, queryDay, yearBack } from '../api/formats.js'
-import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { ApiError, Timestamp, Total, firstIssue, objectError, trueOrFalse, zodRoutes } from '../api/schemas.js'
 import { Status } from '../sessions/fields.js'
 import { SessionBody } from '../sessions/routes.js'
 import type { SessionsStore } from '../sessions/store.js'
@@ -23,10 +23,7 @@ const ConflictsQuery = z.object({
     'to',
     `The last day, in Québec, included, e.g. "2027-10-31": at most ${MAX_DAYS} days from \`from\`, both included, or, when it is left out, ${YEAR_DAYS - 1} days after \`from\`, or ${LAST_DAY} if that is earlier`,
   ).optional(),
-  approved: z
-    .enum(['true', 'false'], { error: '`approved` must be true or false' })
-    .optional()
-    .meta({ description: '"true" for only the approved conflicts, "false" for only those that are not: both when it is left out' }),
+  approved: trueOrFalse('approved').meta({ description: '"true" for only the approved conflicts, "false" for only those that are not: both when it is left out' }),
 })
 
 const ConflictSession = z
@@ -145,7 +142,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
           const id = conflictId(subject(conflict))
           return conflictBody(conflict, id, approved.get(id) ?? null)
         })
-        .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === (request.query.approved === 'true'))
+        .filter(({ approval }) => request.query.approved === undefined || (approval !== null) === request.query.approved)
       return { ok: true as const, from, to, feeds: withReads.map(({ feed, read }) => feedBody(feed, read)), total: conflicts.length, conflicts }
     },
   )

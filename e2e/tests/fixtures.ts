@@ -408,7 +408,7 @@ export async function withLive(page: Page, live: Schemas['LiveVideo'] | null): P
 // A set of the tests' own, rather than one of the rotation's, which other tests change, for a page to have on air, e.g.
 // with `page.route`: its track starts 4.5 seconds into its video.
 export const FILMED_VIDEO = 'e2eVideo001'
-export const FILMED_SET: Schemas['OnAirSet'] = {
+export const FILMED_SET: Schemas['PublicSet'] = {
   id: '00000000-0000-4000-8000-0000000e2e01',
   performers: [{ id: '00000000-0000-4000-8000-0000000e2e02', name: 'Aurore' }],
   durationMinutes: 60,

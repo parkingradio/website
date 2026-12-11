@@ -1,10 +1,11 @@
-import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from 'drizzle-orm'
+import { and, arrayOverlaps, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
 import { forgetApprovalsNoLongerOverlapping } from '../calendar/approvals.js'
 import type { NotesChange, Reference, TeamMemberReference } from '../api/schemas.js'
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
+import type { GenreId } from '../artists/profile.js'
 import type { NewPhoto } from '../artists/store.js'
 import type { Queryable } from '../db/connection.js'
 import { applications, artists, collectives, sessionAssignees, sessions, setApplications, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
@@ -44,6 +45,8 @@ export type StoredSession = SessionRow & {
   assignees: TeamMemberReference[]
   sets: StoredSet[]
 }
+// A set, with its session.
+export type StoredSetWithSession = { set: StoredSet; session: StoredSession }
 // A session's row, with its assignees.
 type AssignedSessionRow = SessionRow & Pick<StoredSession, 'assignees'>
 // A session without its sets, which the calendar only counts (see `forCalendar`).
@@ -267,6 +270,57 @@ export type SessionsStore = {
   // The sessions that come from one of the applications `applicationIds`, or that have a set that does, in the order of
   // `list`, with all their sets.
   ofApplications(applicationIds: string[]): Promise<StoredSession[]>
+  // The sets that match `filter` (see `setsWhere`), of any session, each with its session.
+  listSets(filter: SetsFilter): Promise<StoredSetWithSession[]>
+  // The set, with its session.
+  getSetWithSession(id: string): Promise<StoredSetWithSession | null>
+}
+
+// What lists of sets can be narrowed to: the sets that match all of those given. `artist` and `takeover` are the ids of
+// an artist among their performers, and of the collective whose takeover their session is, `genres` and `statuses` are
+// those they have any of, `recorded` whether they have a track or a video, `cancelled` whether they're cancelled, and
+// `from` and `to` the range their session starts in, which leaves out the sessions without a start.
+export type SetsFilter = {
+  artist?: string
+  takeover?: string
+  genres?: GenreId[]
+  statuses?: Status[]
+  recorded?: boolean
+  cancelled?: boolean
+  from?: Date
+  to?: Date
+}
+
+// The sets that match `filter`, and `where`, a condition on them and their sessions, each with its session: those of the
+// sessions without a start first, then the others, in the order of `list`, then each session's sets in their order.
+// None when the artist or the collective of `filter` isn't a UUID, since there's no such artist or collective.
+export async function setsWhere(db: Queryable, filter: SetsFilter, where?: SQL): Promise<StoredSetWithSession[]> {
+  const { artist, takeover, genres, statuses, recorded, cancelled, from, to } = filter
+  if ((artist !== undefined && !isUuid(artist)) || (takeover !== undefined && !isUuid(takeover))) return []
+  const conditions: (SQL | undefined)[] = [where]
+  if (artist !== undefined) {
+    conditions.push(inArray(sets.id, db.select({ id: setPerformers.setId }).from(setPerformers).where(eq(setPerformers.artistId, artist))))
+  }
+  if (takeover !== undefined) conditions.push(eq(sessions.takeoverId, takeover))
+  if (genres?.length) conditions.push(arrayOverlaps(sets.genres, genres))
+  if (statuses?.length) conditions.push(inArray(sets.status, statuses))
+  if (recorded !== undefined) {
+    const isRecorded = or(isNotNull(sets.soundcloudTrackId), isNotNull(sets.youtubeVideoId))!
+    conditions.push(recorded ? isRecorded : not(isRecorded))
+  }
+  if (cancelled !== undefined) conditions.push(cancelled ? eq(sets.status, 'cancelled') : ne(sets.status, 'cancelled'))
+  // A session without a start matches neither, since comparing null gives null.
+  if (from !== undefined) conditions.push(gte(sessions.startAt, from))
+  if (to !== undefined) conditions.push(lt(sessions.startAt, to))
+  const matching = await db
+    .select({ id: sets.id, sessionId: sets.sessionId })
+    .from(sets)
+    .innerJoin(sessions, eq(sessions.id, sets.sessionId))
+    .where(and(...conditions))
+  if (matching.length === 0) return []
+  const ids = new Set(matching.map(({ id }) => id))
+  const ofSessions = await sessionsWhere(db, inArray(sessions.id, [...new Set(matching.map(({ sessionId }) => sessionId))]))
+  return ofSessions.flatMap((session) => session.sets.filter((set) => ids.has(set.id)).map((set) => ({ set, session })))
 }
 
 // The application with `id`, and when it was received, as a session gives it, or null for none.
@@ -383,10 +437,10 @@ async function sessionWithId(db: Queryable, id: string): Promise<StoredSession |
   return (await sessionsWhere(db, eq(sessions.id, id)))[0] ?? null
 }
 
-// The set with `id`, and its session.
-async function setWithId(db: Queryable, id: string): Promise<{ session: StoredSession; set: StoredSet } | null> {
+// The set with `id`, whatever its case, and its session.
+export async function setWithId(db: Queryable, id: string): Promise<StoredSetWithSession | null> {
   const [session] = await sessionsWhere(db, inArray(sessions.id, db.select({ id: sets.sessionId }).from(sets).where(eq(sets.id, id))))
-  const set = session?.sets.find((set) => set.id === id)
+  const set = session?.sets.find((set) => set.id === id.toLowerCase())
   return set ? { session, set } : null
 }
 
@@ -1035,6 +1089,12 @@ export function sessionsStore(db: Queryable): SessionsStore {
         .innerJoin(setApplications, eq(setApplications.setId, sets.id))
         .where(inArray(setApplications.applicationId, ids))
       return sessionsWhere(db, or(inArray(sessions.applicationId, ids), inArray(sessions.id, ofTheirSets)))
+    },
+
+    listSets: (filter) => setsWhere(db, filter),
+
+    async getSetWithSession(id) {
+      return isUuid(id) ? setWithId(db, id) : null
     },
   }
 }
