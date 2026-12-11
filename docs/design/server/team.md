@@ -31,8 +31,8 @@ Every team member is an admin, staff or a resident:
 
 Whatever their role, every team member can list the team, e.g. to see who sessions are assigned to, has their own
 logged-in sessions and calendar links, and sees and disconnects their connected apps. Which roles each endpoint is for
-is in the index of the endpoints (see [Endpoints](README.md#endpoints)), and what apps can do depends on the role too
-(see [Scopes, in OAuth](oauth.md#scopes)).
+is in the index of the endpoints (see [The team and apps](README.md#the-team-and-apps)), and what apps can do depends
+on the role too (see [Scopes, in OAuth](oauth.md#scopes)).
 
 A team member's role is read at each request, so changing it takes effect right away, for their logged-in sessions and
 their connections too, which don't end, except for the connections that hold a scope the new role can't grant. Once
