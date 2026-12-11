@@ -355,10 +355,15 @@ export function formatQuebecDay(instant: string): string {
   return quebecDayFormat(new Date(instant))
 }
 
-// An event read from RA, by its title and the day it starts on in Québec, e.g. "GUEST MIXES, sam. 14 nov. 2026", as the
-// session form's picker names it.
+// Something read from RA, SoundCloud or YouTube, by its title and its day in Québec, e.g. "GUEST MIXES, sam. 14 nov.
+// 2026", as the forms' pickers name it.
+export function titleAndDay(title: string, instant: string): string {
+  return `${title}, ${formatQuebecDay(instant)}`
+}
+
+// An event read from RA, by its title and the day it starts on, as the session form's picker names it.
 export function raEventName({ title, start }: Pick<Schema<'RaEvent'>, 'title' | 'start'>): string {
-  return `${title}, ${formatQuebecDay(start)}`
+  return titleAndDay(title, start)
 }
 
 // E.g. "1 h", "1 h 30" or "45 min".
@@ -501,6 +506,14 @@ export function setTitle(set: Pick<StudioSet, 'performers'>): string {
 // HAUTE RIVE TAKEOVER, sam. 14 nov. 2026".
 export function setName(set: Pick<StudioSet, 'performers'>, session?: Pick<Session, 'title' | 'start'>): string {
   return [setTitle(set), ...(session ? [sessionName(session)] : [])].join(', ')
+}
+
+// The set that a track or a video is linked to (see "A set's form" in docs/design/client/admin/sessions.md), named as
+// outside its session's page, or as on it when it's of the session whose id is `here`, with "(annulé)" when it's
+// cancelled, e.g. "Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026 (annulé)".
+export function linkedSetName(set: Schema<'LinkedSet'>, here: string | null): string {
+  const name = setName(set, set.session.id === here ? undefined : set.session)
+  return set.status === 'cancelled' ? `${name} (annulé)` : name
 }
 
 // A set as it's named within a sentence on its session's page, e.g. "le set de Aurore", or "le set" once its performers

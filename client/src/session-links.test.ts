@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSoundcloudTrackLink, raEventId, youtubeVideoId } from './session-links'
+import { raEventId, soundcloudTrackLink, youtubeVideoId } from './session-links'
 
 // The client's copies of the server's rules for links, which must agree with them (see server/src/sessions/links.test.ts).
 
@@ -58,14 +58,14 @@ describe('youtubeVideoId', () => {
   })
 })
 
-describe('isSoundcloudTrackLink', () => {
+describe('soundcloudTrackLink', () => {
   it.each([
-    'https://soundcloud.com/parkingdotradio/3tons',
-    'https://www.soundcloud.com/parkingdotradio/3tons/',
-    'http://m.soundcloud.com/parkingdotradio/3tons?si=abc&utm_source=x',
-    'https://soundcloud.com/parkingdotradio/3tons/s-AbC123?si=abc',
-  ])('takes %s', (sent) => {
-    expect(isSoundcloudTrackLink(sent)).toBe(true)
+    ['https://soundcloud.com/parkingdotradio/3tons', 'https://soundcloud.com/parkingdotradio/3tons'],
+    ['https://www.soundcloud.com/parkingdotradio/3tons/', 'https://soundcloud.com/parkingdotradio/3tons'],
+    ['http://m.soundcloud.com/parkingdotradio/3tons?si=abc&utm_source=x', 'https://soundcloud.com/parkingdotradio/3tons'],
+    ['https://soundcloud.com/parkingdotradio/3tons/s-AbC123?si=abc', 'https://soundcloud.com/parkingdotradio/3tons/s-AbC123'],
+  ])('reduces %s', (sent, link) => {
+    expect(soundcloudTrackLink(sent)).toBe(link)
   })
 
   it.each([
@@ -75,7 +75,6 @@ describe('isSoundcloudTrackLink', () => {
     ['a link to another site', 'https://example.com/parkingdotradio/3tons'],
     ['something that is not a link', 'parkingdotradio/3tons'],
   ])('refuses %s', (_, sent) => {
-    expect(isSoundcloudTrackLink(sent)).toBe(false)
+    expect(soundcloudTrackLink(sent)).toBeNull()
   })
 })
-

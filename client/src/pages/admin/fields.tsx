@@ -21,6 +21,21 @@ export function FieldError({ message, alert = false }: { message: string | null 
   ) : null
 }
 
+// The link to what a search field picked, e.g. a set's track, under it, on a single line that's kept while nothing is
+// picked, so that picking something as the field is left, e.g. for a button under it, doesn't move that button away
+// from the pointer (see "Search fields" in docs/design/client/admin/layout.md).
+export function PickedLink({ href }: { href: string | null }) {
+  return (
+    <p className="admin-hint admin-picked-link">
+      {href && (
+        <a href={href} target="_blank" rel="noreferrer">
+          {href}
+        </a>
+      )}
+    </p>
+  )
+}
+
 // A field with its label around it, and what's wrong with it under it.
 export function Labeled({ label, error, children }: { label: string; error: string | null | undefined; children: ReactNode }) {
   return (

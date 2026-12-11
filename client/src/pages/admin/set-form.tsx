@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadedValue, mapLoaded, useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
@@ -17,6 +17,9 @@ import { DurationField, FieldError, FormActions, Labeled, PerformanceTypesField 
 import { OrderedList } from './ordered-list'
 import { ApplicationsFailure, ArtistsFailure, TakeoverFailure } from './profile-details'
 import { GenresField } from './profile-fields'
+import { SOUNDCLOUD, YOUTUBE, trackRecording, videoRecording } from './recording-choices'
+import type { Recording } from './recording-choices'
+import { RecordingField } from './recording-field'
 import type { GroupProps, UnpickedProps } from './profile-fields'
 
 // A form for a set of a session, to add a set or change one. Like the artist form (see artist-form.tsx), each field is
@@ -40,6 +43,13 @@ type SetFormProps = {
   // The collective of the set's session, for a takeover, or null when it isn't one: when it can't be loaded, the artists
   // are offered as in other sets.
   takeover: Loaded<TakeoverCollective> | null
+  // Parking Radio's tracks on SoundCloud and the YouTube channel's videos, which its track and its video are picked
+  // from, or given by their links.
+  tracks: Loaded<Recording[]>
+  videos: Loaded<Recording[]>
+  // The set's id, and its session's, which a set listed in a new session's form doesn't have yet.
+  setId: string | null
+  sessionId: string | null
   // The set's status, which a new one has as planned.
   status?: SessionStatus
   submitLabel: string
@@ -53,6 +63,10 @@ export function SetForm({
   artists: loadedArtists,
   applications: loadedApplications,
   takeover: loadedTakeover,
+  tracks,
+  videos,
+  setId,
+  sessionId,
   status = 'planned',
   submitLabel,
   onSubmit,
@@ -80,11 +94,15 @@ export function SetForm({
     onSubmit(checked.fields!, form),
   )
 
-  const input = (field: 'soundcloudTrack' | 'youtubeVideo' | 'videoOffset') => ({
+  const recording = (field: 'soundcloudTrack' | 'youtubeVideo') => ({
     value: form[field],
-    'aria-invalid': shown(field) ? true : undefined,
-    onChange: (event: { target: { value: string } }) => update({ [field]: event.target.value }),
-    onBlur: leave(field),
+    own: initial[field],
+    setId,
+    sessionId,
+    onChange: (link: string) => update({ [field]: link }),
+    error: shown(field),
+    onLeave: leave(field),
+    onUnpicked: unpicked(field),
   })
 
   return (
@@ -143,16 +161,19 @@ export function SetForm({
 
       <GenresField genres={form.genres} onChange={(genres) => update({ genres })} error={shown('genres')} onLeave={leave('genres')} foldable />
 
-      <Labeled label="SoundCloud" error={shown('soundcloudTrack')}>
-        <input {...input('soundcloudTrack')} type="url" placeholder="https://soundcloud.com/…" />
-      </Labeled>
+      <RecordingField kind={SOUNDCLOUD} recordings={tracks} {...recording('soundcloudTrack')} />
 
-      <Labeled label="YouTube" error={shown('youtubeVideo')}>
-        <input {...input('youtubeVideo')} type="url" placeholder="https://www.youtube.com/watch?v=…" />
-      </Labeled>
+      <RecordingField kind={YOUTUBE} recordings={videos} {...recording('youtubeVideo')} />
 
       <Labeled label="Décalage de la vidéo" error={shown('videoOffset')}>
-        <input {...input('videoOffset')} inputMode="decimal" placeholder="0" />
+        <input
+          value={form.videoOffset}
+          aria-invalid={shown('videoOffset') ? true : undefined}
+          onChange={(event) => update({ videoOffset: event.target.value })}
+          onBlur={leave('videoOffset')}
+          inputMode="decimal"
+          placeholder="0"
+        />
       </Labeled>
       <p className="admin-hint">Où la piste commence dans la vidéo, en secondes&nbsp;: négatif quand la vidéo commence après la piste.</p>
 
@@ -168,11 +189,11 @@ type ApplicationFieldName = `application-${string}`
 // for, or null to show nothing.
 export type InitialSet = SetFormValues | ((loaded: { artists: Artist[] | null; applications: Application[] | null }) => SetFormValues | null)
 
-// A set's form, under the heading `title`, and what `children` say of the set, with every artist and application to pick
-// from, loaded each time it opens, so that they're current, and its session's `takeover` collective, if it's a takeover,
-// which it doesn't wait for (see "Forms" in docs/design/client/admin/layout.md), unless it starts from the artists and
-// the applications. When they can't be loaded, it says so. With `reveal`, it's brought into view once it shows, its
-// heading focused.
+// A set's form, under the heading `title`, and what `children` say of the set, with every artist and application to
+// pick from, and Parking Radio's tracks and videos, loaded each time it opens, so that they're current, and its
+// session's `takeover` collective, if it's a takeover, which it doesn't wait for (see "Forms" in
+// docs/design/client/admin/layout.md), unless it starts from the artists and the applications. When they can't be
+// loaded, it says so. With `reveal`, it's brought into view once it shows, its heading focused.
 export function SetFormWithChoices({
   title,
   children,
@@ -180,7 +201,7 @@ export function SetFormWithChoices({
   takeover,
   reveal = false,
   ...props
-}: Omit<SetFormProps, 'artists' | 'applications' | 'initial'> & {
+}: Omit<SetFormProps, 'artists' | 'applications' | 'initial' | 'tracks' | 'videos'> & {
   title: string
   children?: ReactNode
   initial: InitialSet
@@ -188,6 +209,11 @@ export function SetFormWithChoices({
 }) {
   const artists = mapLoaded(useApi('/api/admin/artists'), (value) => value.artists)
   const applications = mapLoaded(useApi('/api/admin/applications'), (value) => value.applications)
+  // Kept between renders, since their fields search them.
+  const loadedTracks = useApi('/api/admin/radio/soundcloud-tracks')
+  const tracks = useMemo(() => mapLoaded(loadedTracks, (value) => value.tracks.map(trackRecording)), [loadedTracks])
+  const loadedVideos = useApi('/api/admin/video/youtube-videos')
+  const videos = useMemo(() => mapLoaded(loadedVideos, (value) => value.videos.map(videoRecording)), [loadedVideos])
   const headingId = useId()
   const values =
     typeof initial !== 'function'
@@ -214,7 +240,7 @@ export function SetFormWithChoices({
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
       {takeover?.kind === 'error' && <TakeoverFailure message={takeover.message} />}
-      <SetForm {...props} initial={values} artists={artists} applications={applications} takeover={takeover} />
+      <SetForm {...props} initial={values} artists={artists} applications={applications} takeover={takeover} tracks={tracks} videos={videos} />
     </section>
   )
 }

@@ -218,12 +218,15 @@ and the arrow keys and the mouse move it. Enter, Tab, or a click on an option pi
 its name in the field, so that typing looks for another one. Tab moves on instead, without picking anything while
 nothing is typed and the arrow keys haven't moved the highlight since the last keystroke, e.g. once the list is only
 opened, so that going through a form with the keyboard doesn't pick an option by accident. Leaving the field any other
-way, e.g. by clicking elsewhere, picks the option whose name is exactly what's typed, whatever its case and accents.
-Otherwise what's typed stays, and is an error (see [Forms](#forms)), until an option is picked, or Escape drops it and
-shows the option picked again. Leaving the field with nothing typed keeps the option picked. A button that would act
-without what's typed in a search field, e.g. one that creates a set from the application picked, or the rotation's
-« enregistrer », can't be used while that field has what's typed but not picked, and its tooltip says so (see
-[Controls that can't be used](#controls-that-cant-be-used)).
+way, e.g. by clicking elsewhere, picks the option whose name is exactly what's typed, whatever its case and accents, or,
+in a field that takes links, e.g. a set's « SoundCloud », the option that the link typed stands for. Otherwise what's
+typed stays, and is an error (see [Forms](#forms)), until an option is picked, Escape drops it and shows the option
+picked again, or it's changed to what leaving the field would pick, or to nothing. Leaving the field with nothing typed
+keeps the option picked. A field that links to the option picked, e.g. a session's « Événement RA », does so on a single
+line under it, kept while none is picked, so that picking one as the field is left, e.g. by clicking a button under it,
+doesn't move that button. A button that would act without what's typed in a search field, e.g. one that creates a set
+from the application picked, or the rotation's « enregistrer », can't be used while that field has what's typed but not
+picked, and its tooltip says so (see [Controls that can't be used](#controls-that-cant-be-used)).
 
 ## Forms
 

@@ -1127,6 +1127,8 @@ function OpenSet({
       title={set ? setTitle(set) : 'Nouveau set'}
       initial={opened ?? (application ? setFromApplication(application, session) : newSetFormValues(session))}
       takeover={takeover}
+      setId={set?.id ?? null}
+      sessionId={session.id}
       status={set?.status}
       reveal={application !== undefined}
       submitLabel={set ? 'enregistrer' : 'ajouter le set'}

@@ -26,14 +26,14 @@ import {
   typeName,
 } from '../../session-fields'
 import type { ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType, TeamMemberReference } from '../../session-fields'
-import { raEventId } from '../../session-links'
+import { raEventId, withScheme } from '../../session-links'
 import { TIME_SLOTS } from '../../time-slots'
 import type { TimeSlot, TimeSlotId } from '../../time-slots'
 import { ApplicationField } from './application-field'
 import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
-import { SESSION_TYPE_LABELS, collectiveOption, formatDuration, formatQuebecDay, teamMemberName } from './describe'
-import { DurationField, FieldError, FormActions, Labeled, TimeInput, TypedInput } from './fields'
+import { SESSION_TYPE_LABELS, collectiveOption, formatDuration, raEventName, teamMemberName } from './describe'
+import { DurationField, FieldError, FormActions, Labeled, PickedLink, TimeInput, TypedInput } from './fields'
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
@@ -564,21 +564,28 @@ function raEventChoices(loaded: Loaded<Schema<'RaEvents'>>, own: RaEventLink | n
     // Its number is searched exactly, like the others'.
     choices.set(own.id, { event: own, searched: ['Événement RA'] })
   }
-  options.push(...read.map((event) => ({ key: event.id, label: `${event.title}, ${formatQuebecDay(event.start)}`, detail: `n° ${event.id}` })))
-  // As the lists are searched, by title and day, and, when only digits are typed, by its number too, or part of it,
-  // exactly, since Parking Radio's are close to each other. Or by a link to its page, with or without its `https://`.
-  const filter: ComboboxFilter = (options, query) => {
+  options.push(...read.map((event) => ({ key: event.id, label: raEventName(event), detail: `n° ${event.id}` })))
+  // A link to its page, with or without its `https://`, stands for the event, which leaving the field picks, or finds
+  // nothing when it isn't offered. Only what's typed as a link is taken as one: a bare number is searched as a number.
+  const linked = (query: string) => {
     const typed = query.trim()
-    const digits = /^\d+$/.test(typed)
-    // Only what's typed as a link is taken as one: a bare number is searched as a number, below.
-    const linked = digits ? null : raEventId(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`)
-    if (linked) return options.filter((option) => option.key === linked)
+    return /^\d+$/.test(typed) ? null : raEventId(withScheme(typed))
+  }
+  const typedOption = (query: string) => {
+    const id = linked(query)
+    return (id && options.find((option) => option.key === id)) || null
+  }
+  // As the lists are searched, by title and day, and, when only digits are typed, by its number too, or part of it,
+  // exactly, since Parking Radio's are close to each other.
+  const filter: ComboboxFilter = (options, query) => {
+    if (linked(query)) return []
+    const typed = query.trim()
     const found = search(options, typed, (option) => choices.get(option.key)?.searched ?? [option.label])
-    if (!digits) return found
+    if (!/^\d+$/.test(typed)) return found
     const searched = new Set(found)
     return options.filter((option) => searched.has(option) || option.key.includes(typed))
   }
-  return { options, choices, filter }
+  return { options, choices, filter, typedOption }
 }
 
 // The event on RA, picked among Parking Radio's events, or the session's own (`own`), or none, with a link to its page.
@@ -592,7 +599,7 @@ function RaEventField({
   onUnpicked,
 }: GroupProps<RaEventLink | null> & UnpickedProps & { event: RaEventLink | null; own: RaEventLink | null; raEvents: Loaded<Schema<'RaEvents'>> }) {
   const id = useId()
-  const { options, choices, filter } = useMemo(() => raEventChoices(loaded, own), [loaded, own])
+  const { options, choices, filter, typedOption } = useMemo(() => raEventChoices(loaded, own), [loaded, own])
   return (
     <div className="admin-field">
       <label htmlFor={id}>Événement RA</label>
@@ -602,6 +609,7 @@ function RaEventField({
         selected={event?.id ?? ''}
         onSelect={(key) => onChange(choices.get(key)?.event ?? null)}
         filter={filter}
+        typedOption={typedOption}
         placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement…'}
         onBlur={onLeave}
         unpickedError="Choisissez un événement RA dans la liste."
@@ -609,13 +617,7 @@ function RaEventField({
         invalid={!!error}
       />
       <FieldError message={error} />
-      {event && (
-        <p className="admin-hint">
-          <a href={event.url} target="_blank" rel="noreferrer">
-            {event.url}
-          </a>
-        </p>
-      )}
+      <PickedLink href={event?.url ?? null} />
       {loaded.kind === 'error' && <p className="admin-hint">Les événements n'ont pas pu être lus sur RA&nbsp;: {loaded.message.replace(/\.$/, '')}.</p>}
     </div>
   )
