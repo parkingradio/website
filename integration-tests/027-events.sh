@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# The public events, artists and collectives, in the server's Docker image: they're served without a session, once a
-# session is announced, with its flyer, at one of its sizes, and the calendar feed has it. What's public is tested against
-# a real database by the server's own tests (server/src/events/public.db.test.ts), the feed itself by
+# The public events, their sets, artists and collectives, in the server's Docker image: they're served without a
+# session, once a session is announced, with its flyer, at one of its sizes, and the calendar feed has it. What's public
+# is tested against a real database by the server's own tests (server/src/events/public.db.test.ts), the feed itself by
 # server/src/events/calendar.test.ts, and the sizes of flyers by 028-photo-sizes.sh.
 
 source "$(dirname "$0")/lib.sh"
@@ -30,15 +30,22 @@ request --header "Cookie: ${cookie}" --form "flyer=@${FILES}/flyer.jpg" --form-s
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"
+set_id="$(printf '%s' "$BODY" | grep -o '"sets":\[{"id":"[^"]*"' | cut -d'"' -f6)"
+readonly RANGE='from=2990-03-01T00:00-05:00&to=2990-03-02T00:00-05:00'
 
 echo "  a session that isn't announced, its artist and its collective aren't public"
 for url in "/api/artists/${aube}" "/api/collectives/${marees}" "${flyer}/w320.v2.webp" "${flyer}/w1280.v2.webp"; do
     request "${BASE_URL}${url}"
     expect_status 404
 done
-request "${BASE_URL}/api/events?from=2990-03-01T00:00-05:00&to=2990-03-02T00:00-05:00"
+request "${BASE_URL}/api/events?${RANGE}"
 expect_status 200
 expect_body '^\{"ok":true,"upcoming":\[\],"past":\[\]\}$'
+request "${BASE_URL}/api/sets?${RANGE}"
+expect_status 200
+expect_body '^\{"ok":true,"sets":\[\]\}$'
+request "${BASE_URL}/api/sets/${set_id}"
+expect_status 404
 request "${BASE_URL}/calendar.ics"
 expect_status 200
 expect_body_lacks "UID:${session}@parking.radio"
@@ -46,12 +53,23 @@ expect_body_lacks "UID:${session}@parking.radio"
 echo "  once it's announced, they're served to anyone, its flyer included"
 json PUT "${BASE_URL}/api/admin/sessions/${session}/announced" '{"announced":true}'
 expect_status 200
-request "${BASE_URL}/api/events?from=2990-03-01T00:00-05:00&to=2990-03-02T00:00-05:00"
+request "${BASE_URL}/api/events?${RANGE}"
 expect_status 200
 expect_body_contains "\"upcoming\":[{\"id\":\"${session}\",\"title\":\"LES MARÉES TAKEOVER\""
 expect_body_contains "\"flyer\":{\"320\":\"${flyer}/w320.v2.webp\",\"1280\":\"${flyer}/w1280.v2.webp\"}"
 expect_body_contains "\"lineup\":[{\"id\":\"${aube}\",\"name\":\"Aube\"}]"
-expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"cover":"https://i.ytimg.com/vi/eVeNtSvId01/maxresdefault.jpg"'
+expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"youtubeVideoOffsetMs":0,"cover":"https://i.ytimg.com/vi/eVeNtSvId01/maxresdefault.jpg"'
+echo "  and so are its sets, on their own"
+request "${BASE_URL}/api/sets?${RANGE}&recorded=true"
+expect_status 200
+expect_body "^\\{\"ok\":true,\"sets\":\\[\\{\"id\":\"${set_id}\","
+expect_body_contains "\"session\":{\"id\":\"${session}\",\"title\":\"LES MARÉES TAKEOVER\",\"start\":\"2990-03-01T21:00:00-05:00\",\"takeover\":{\"id\":\"${marees}\",\"name\":\"Les Marées\"}}"
+request "${BASE_URL}/api/sets?${RANGE}&recorded=false"
+expect_status 200
+expect_body '^\{"ok":true,"sets":\[\]\}$'
+request "${BASE_URL}/api/sets/${set_id}"
+expect_status 200
+expect_body "^\\{\"ok\":true,\"set\":\\{\"id\":\"${set_id}\","
 request "${BASE_URL}/api/artists/${aube}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"artist\":\\{\"id\":\"${aube}\",\"name\":\"Aube\","

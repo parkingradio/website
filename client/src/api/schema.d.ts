@@ -2335,6 +2335,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every set, of any session, with a few of its session's fields, or only those that match the filters given, in the order of their sessions, the most recent first, then in their order within each one */
+        get: operations["list_sets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sets/{id}": {
         parameters: {
             query?: never;
@@ -2342,7 +2359,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** A set, with a few of its session's fields */
+        get: operations["get_set"];
         put?: never;
         post?: never;
         /** Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done */
@@ -2728,6 +2746,40 @@ export interface paths {
         };
         /** Parking Radio's public events, which are its announced sessions, upcoming and past: every upcoming one and the 20 most recent past ones, or every one that starts in a time range when one is given */
         get: operations["list_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order */
+        get: operations["list_public_sets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A public set, a set of one of Parking Radio's events, with a few of its event's fields */
+        get: operations["get_public_set"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4417,6 +4469,8 @@ export interface components {
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
             youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
             cancelled: boolean;
@@ -4527,7 +4581,7 @@ export interface components {
             live: components["schemas"]["LiveVideo"] | null;
             /** @description The set on air of the rotation, which goes on during a live, or null when the rotation is off air */
             current: {
-                set: components["schemas"]["OnAirSet"];
+                set: components["schemas"]["PublicSet"];
                 /** Format: date-time */
                 startedAt: string;
                 /** @description How long it lasts, in milliseconds: its track's length */
@@ -4535,46 +4589,12 @@ export interface components {
             } | null;
             /** @description The sets that come next, each with when it goes on air if nothing changes until then. Empty when the radio is off air */
             upcoming: {
-                set: components["schemas"]["OnAirSet"];
+                set: components["schemas"]["PublicSet"];
                 /** Format: date-time */
                 startsAt: string;
                 /** @description How long it lasts, in milliseconds: its track's length */
                 durationMs: number;
             }[];
-        };
-        OnAirSet: {
-            id: string;
-            /** @description The artists who played, in order */
-            performers: components["schemas"]["Reference"][];
-            /** @description Null while it isn't known */
-            durationMinutes: number | null;
-            performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
-            otherPerformanceType: string;
-            genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
-            cover: string | null;
-            cancelled: boolean;
-            soundcloudTrack: {
-                id: string;
-                /** @description Null when the link is a private link, which is a secret */
-                url: string | null;
-            } | null;
-            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
-            youtubeVideoOffsetMs: number;
-            /** @description Its session's id, title, start and takeover, as its event gives them */
-            session: {
-                id: string;
-                /** @description What the session is called: its name, or else the one its type gives it. Never empty */
-                title: string;
-                /**
-                 * Format: date-time
-                 * @description The session's start
-                 */
-                start: string;
-                /** @description The collective whose takeover the session is, which only takeovers have */
-                takeover: components["schemas"]["Reference"] | null;
-            };
         };
         /** @enum {string} */
         PerformanceTypeId: "dj" | "vinyl" | "live-performance" | "rap" | "full-band";
@@ -4606,6 +4626,40 @@ export interface components {
                 320: string;
                 1280: string;
             } | null;
+        };
+        PublicSet: {
+            id: string;
+            /** @description The artists who played, in order */
+            performers: components["schemas"]["Reference"][];
+            /** @description Null while it isn't known */
+            durationMinutes: number | null;
+            performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
+            otherPerformanceType: string;
+            genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+            youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            youtubeVideoOffsetMs: number;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
+            cancelled: boolean;
+            soundcloudTrack: {
+                id: string;
+                /** @description Null when the link is a private link, which is a secret */
+                url: string | null;
+            } | null;
+            /** @description Its session's id, title, start and takeover, as its event gives them */
+            session: {
+                id: string;
+                /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+                title: string;
+                /**
+                 * Format: date-time
+                 * @description The session's start
+                 */
+                start: string;
+                /** @description The collective whose takeover the session is, which only takeovers have */
+                takeover: components["schemas"]["Reference"] | null;
+            };
         };
         RadioCredentials: {
             /** @constant */
@@ -4904,6 +4958,46 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        SetWithSession: {
+            id: string;
+            /** @description The artists who played, in order */
+            performers: components["schemas"]["Reference"][];
+            /** @description Null while it isn't known */
+            durationMinutes: number | null;
+            performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
+            otherPerformanceType: string;
+            genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            soundcloudTrack: components["schemas"]["SessionLink"] | null;
+            youtubeVideo: components["schemas"]["SessionLink"] | null;
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            youtubeVideoOffsetMs: number;
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            cover: string | null;
+            /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */
+            applications: components["schemas"]["SetApplicationLink"][];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            updatedBy: string | null;
+            updatedAt: string | null;
+            status: components["schemas"]["SessionStatus"];
+            statusUpdatedBy: string | null;
+            statusUpdatedAt: string | null;
+            /** @description Its session's id, title, start, status, whether it is announced, and takeover */
+            session: {
+                id: string;
+                /** @description What the session is called: its name, or else the one its type gives it. Never empty */
+                title: string;
+                /** @description Null while the session's date isn't known */
+                start: string | null;
+                status: components["schemas"]["SessionStatus"];
+                /** @description Whether it is announced, which makes it public, as an event, with its sets, and makes public the profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members */
+                announced: boolean;
+                /** @description The collective whose takeover the session is, which only takeovers have */
+                takeover: components["schemas"]["Reference"] | null;
+            };
         };
         TeamMember: {
             id: string;
@@ -7900,6 +7994,136 @@ export interface operations {
             };
         };
     };
+    list_sets: {
+        parameters: {
+            query?: {
+                /** @description Only the sets with this artist among their performers. An unknown artist has none */
+                artist?: string;
+                /** @description Only the sets of this collective's takeovers. An unknown collective has none */
+                takeover?: string;
+                /** @description Only the sets with any of these genres among their genres */
+                genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+                /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
+                recorded?: "true" | "false";
+                /** @description Only the sets with any of these statuses */
+                status?: components["schemas"]["SessionStatus"][];
+                /** @description Only the sets of the sessions that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00". Leaves out those without a start */
+                from?: string;
+                /** @description Only the sets of the sessions that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00". Leaves out those without a start */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        /** @description How many items the list has */
+                        total: number;
+                        sets: components["schemas"]["SetWithSession"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        set: components["schemas"]["SetWithSession"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     delete_set: {
         parameters: {
             query?: never;
@@ -8349,6 +8573,116 @@ export interface operations {
             };
             /** @description Default Response */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_public_sets: {
+        parameters: {
+            query?: {
+                /** @description Only the sets with this artist among their performers. An unknown artist has none */
+                artist?: string;
+                /** @description Only the sets of this collective's takeovers. An unknown collective has none */
+                takeover?: string;
+                /** @description Only the sets with any of these genres among their genres */
+                genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+                /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
+                recorded?: "true" | "false";
+                /** @description "true" for only the cancelled sets, "false" for only those that are not: both when it is left out */
+                cancelled?: "true" | "false";
+                /** @description Only the sets of the events that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
+                from?: string;
+                /** @description Only the sets of the events that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        sets: components["schemas"]["PublicSet"][];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_public_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        set: components["schemas"]["PublicSet"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

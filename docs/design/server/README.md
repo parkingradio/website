@@ -259,12 +259,16 @@ bookmarklet that publishes a session's event on RA needs a token for it (see
 | [`PUT /api/admin/sessions/:id/notes`](sessions.md#put-apiadminsessionsidnotes) | assignee | Changing what the team notes about a session, for each other |
 | [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | staff | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
 | [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | assignee | Adding a set to a session, which can make it planned again |
+| [`GET /api/admin/sets`](sessions.md#get-apiadminsets) | team | Every set, with a few of its session's fields, or only those that match the filters given: an artist, a takeover's collective, genres, statuses, whether it's recorded, a time range |
+| [`GET /api/admin/sets/:id`](sessions.md#get-apiadminsetsid) | team | A set, with a few of its session's fields |
 | [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | assignee | Changing a set, only the fields it's sent |
 | [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | assignee | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | assignee | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | assignee | Moving a set to another session, which can change both sessions' statuses |
 | [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | assignee | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
 | [`GET /api/events`](events.md#get-apievents) | public | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
+| [`GET /api/sets`](events.md#get-apisets) | public | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded or cancelled, a time range |
+| [`GET /api/sets/:id`](events.md#get-apisetsid) | public | A public set, with a few of its event's fields |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | public | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | public | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 | [`GET /sessions.ics`](team-calendars.md#get-sessionsics) | token | A team member's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |

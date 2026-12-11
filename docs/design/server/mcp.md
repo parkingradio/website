@@ -69,9 +69,9 @@ There's no rate limit (see [Conventions](README.md#conventions)).
 
 Each tool does what one endpoint does, as the connection's user, with its arguments as the request, and gives back the
 endpoint's response: e.g. what it changes has that team member's email in `updatedBy`. The tools are those of the team
-endpoints, `GET /api/on-air`, and the public `GET /api/events`, `GET /api/artists/:id` and `GET /api/collectives/:id`,
-e.g. to check that a session is public once it's announced, and so are its artists' and its collective's profiles,
-except:
+endpoints, `GET /api/on-air`, and the public `GET /api/events`, `GET /api/sets`, `GET /api/sets/:id`,
+`GET /api/artists/:id` and `GET /api/collectives/:id`, e.g. to check that a session is public once it's announced, and
+so are its sets, and its artists' and its collective's profiles, except:
 
 - The endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
@@ -110,13 +110,13 @@ Each tool's name is its endpoint's operation id in `server/openapi.json`, in sna
 `create`, `update`, `delete`, or another one for what the others don't say, e.g. `preview`), then what it acts on, then
 the field it changes, if it only changes one, e.g. `list_sessions` for `GET /api/admin/sessions`, `create_set` for
 `POST /api/admin/sessions/:id/sets`, or `update_set_status` for `PUT /api/admin/sets/:id/status`. The tools of the
-public profiles are `get_public_artist` and `get_public_collective`, since `get_artist` and `get_collective` are those
-of the team endpoints. A tool's description starts by pointing to its area's rules in `read_documentation`, e.g. "Once
-per conversation, before using it, read the rules with `read_documentation`, area `sessions`.": the area whose document
-has its endpoint. Then it's its endpoint's summary, which says what it does, including what else it changes, e.g.
-"Deletes an artist, their photo and their applications, and takes them out of their collectives and their sets". It
-also has a title in French, which team members see when an app asks them to confirm a change, e.g. "Supprimer un
-artiste".
+public profiles are `get_public_artist` and `get_public_collective`, and those of the public sets `list_public_sets` and
+`get_public_set`, since `get_artist`, `get_collective`, `list_sets` and `get_set` are those of the team endpoints. A
+tool's description starts by pointing to its area's rules in `read_documentation`, e.g. "Once per conversation, before
+using it, read the rules with `read_documentation`, area `sessions`.": the area whose document has its endpoint. Then
+it's its endpoint's summary, which says what it does, including what else it changes, e.g. "Deletes an artist, their
+photo and their applications, and takes them out of their collectives and their sets". It also has a title in French,
+which team members see when an app asks them to confirm a change, e.g. "Supprimer un artiste".
 
 ### Arguments
 
@@ -142,11 +142,11 @@ A tool that succeeds gives the endpoint's response, as JSON, without spaces. One
 the status and the error, with all its fields, e.g. the `session` and `set` in the way of a 409 (see
 [Rules](sessions.md#rules)). There are two exceptions.
 
-**Summaries.** The tools that list artists, collectives, applications, sessions and events give a summary of each one,
-and `get_calendar` of each of its sessions, with the rest of their endpoint's response as it is, e.g. its `total`, so
-that their lists fit in what apps take as they grow, e.g. about 150,000 characters in claude.ai. Their descriptions say
-so, and which tool gives all of one, e.g. `get_session`. A summary has these fields of the full item, with the same names
-and shapes:
+**Summaries.** The tools that list artists, collectives, applications, sessions, sets and events give a summary of each
+one, and `get_calendar` of each of its sessions, with the rest of their endpoint's response as it is, e.g. its `total`,
+so that their lists fit in what apps take as they grow, e.g. about 150,000 characters in claude.ai. Their descriptions
+say so, and which tool gives all of one, e.g. `get_session`. A summary has these fields of the full item, with the same
+names and shapes:
 
 | Endpoint | Fields |
 |---|---|
@@ -154,8 +154,10 @@ and shapes:
 | `GET /api/admin/collectives` | `id`, `name`, `country`, `city` and `members` |
 | `GET /api/admin/applications` | `id`, `artistId`, `collectiveId`, `receivedAt`, `status`, `dates`, `sets` and `sessions`, and `name`, the name of its artist or collective, which the tool looks up |
 | `GET /api/admin/sessions` | `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignees`, `status`, `announced` and `sets`, each with its `id`, `durationMinutes`, `status`, `performers` and `applications` |
+| `GET /api/admin/sets` | `id`, `performers`, `durationMinutes`, `genres`, `status`, `soundcloudTrack`, `youtubeVideo` and `session` |
 | `GET /api/admin/calendar` | `sessions` and `undatedSessions`, each with `id`, `start`, `end`, `durationMinutes`, `type`, `title`, `takeover`, `application`, `assignees`, `status` and `announced`: the summary of `GET /api/admin/sessions` without `sets` |
 | `GET /api/events` | `upcoming` and `past`, each with `id`, `title`, `type`, `start`, `end`, `cancelled`, `raEvent`, `takeover` and `lineup`. An event has its session's id, and `get_session` gives all of that session |
+| `GET /api/sets` | `id`, `performers`, `durationMinutes`, `genres`, `cancelled`, `soundcloudTrack`, `youtubeVideo` and `session` |
 
 **Contact details.** The email and the phone of artists and collectives are never in what tools give, whether they
 succeed or fail: whatever a tool gives is sent to the model's provider, and these are people's personal contact details.

@@ -6,8 +6,8 @@ import { OFF_AIR, ON_AIR_SET, mockFetch, requestsTo } from '../../test-utils'
 import { RotationBanner } from './rotation-banner'
 
 // A set of the rotation of sets of guest mixes, played by `performers`.
-const set = (id: string, ...performers: string[]): Schema<'OnAirSet'> => ({ ...ON_AIR_SET, id, performers: performers.map((name) => ({ id: name, name })) })
-const aired = (onAir: Schema<'OnAirSet'>) => ({ set: onAir, startsAt: '2026-10-23T21:00:00.000Z', durationMs: 3_600_000 })
+const set = (id: string, ...performers: string[]): Schema<'PublicSet'> => ({ ...ON_AIR_SET, id, performers: performers.map((name) => ({ id: name, name })) })
+const aired = (onAir: Schema<'PublicSet'>) => ({ set: onAir, startsAt: '2026-10-23T21:00:00.000Z', durationMs: 3_600_000 })
 
 function renderBanner() {
   return render(

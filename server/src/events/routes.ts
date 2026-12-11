@@ -1,22 +1,32 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { RECENT_PAST_EVENTS, fromBeforeTo, startRange } from '../api/formats.js'
-import { Reference, Timestamp, firstIssue, zodRoutes } from '../api/schemas.js'
+import { ApiError, ById, Reference, Timestamp, firstIssue, trueOrFalse, zodRoutes } from '../api/schemas.js'
 import { PublicSizes, publicSizeRoute, publicSizes, sendPublicSize } from '../artists/photo-form.js'
 import type { Photos } from '../artists/store.js'
 import { effectiveDescription } from '../sessions/descriptions.js'
 import { after, sessionTitle } from '../sessions/fields.js'
 import { lineup } from '../sessions/lineup.js'
 import { isPrivateTrackLink, raEventUrl, setCover, youtubeVideoUrl } from '../sessions/links.js'
-import { SessionBody, SetBody, link } from '../sessions/routes.js'
-import type { StoredSession, StoredSet } from '../sessions/store.js'
+import { SessionBody, SetBody, SetsQuery, link } from '../sessions/routes.js'
+import type { StoredSession, StoredSet, StoredSetWithSession } from '../sessions/store.js'
 import type { EventsStore } from './store.js'
 
-// The public schedule: the events, which are the announced sessions, with their sets, and their flyers (see
-// docs/design/server/events.md). Their calendar feed is in calendar.ts.
+// The public schedule: the events, which are the announced sessions, with their sets, their sets on their own, and their
+// flyers (see docs/design/server/events.md). Their calendar feed is in calendar.ts.
 
 // A set of an event, as the public sees it.
-export const EventSet = SetBody.pick({ id: true, performers: true, durationMinutes: true, performanceTypes: true, otherPerformanceType: true, genres: true, youtubeVideo: true, cover: true })
+export const EventSet = SetBody.pick({
+  id: true,
+  performers: true,
+  durationMinutes: true,
+  performanceTypes: true,
+  otherPerformanceType: true,
+  genres: true,
+  youtubeVideo: true,
+  youtubeVideoOffsetMs: true,
+  cover: true,
+})
   .extend({
     cancelled: z.boolean(),
     soundcloudTrack: z
@@ -42,6 +52,12 @@ export const Event = SessionBody.pick({ id: true, title: true, type: true, takeo
   })
   .meta({ id: 'Event' })
 export type Event = z.infer<typeof Event>
+
+// A set of an event on its own, as the public sees it: as its event gives it, with a few of its event's fields.
+export const PublicSet = EventSet.extend({
+  session: Event.pick({ id: true, title: true, start: true, takeover: true }).meta({ description: "Its session's id, title, start and takeover, as its event gives them" }),
+}).meta({ id: 'PublicSet' })
+type PublicSet = z.infer<typeof PublicSet>
 
 const Events = z
   .object({
@@ -69,8 +85,14 @@ export function eventSet(row: StoredSet): EventSet {
     soundcloudTrack:
       row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: isPrivateTrackLink(row.soundcloudTrackUrl!) ? null : row.soundcloudTrackUrl },
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
+    youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     cover: setCover(row.youtubeVideoId),
   }
+}
+
+export function publicSet({ set, session }: StoredSetWithSession): PublicSet {
+  // Its session is an event, so it has a start (see `sessions_announced` in db/schema.ts).
+  return { ...eventSet(set), session: { id: session.id, title: sessionTitle(session), start: session.startAt!.toISOString(), takeover: session.takeover } }
 }
 
 // An event always has a start (see `sessions_announced` in db/schema.ts).
@@ -117,6 +139,50 @@ export async function eventsRoutes(app: FastifyInstance, { store, photos }: Even
     async (request) => {
       const { upcoming, past } = await store.list({ ...request.query, now: new Date() })
       return { ok: true as const, upcoming: upcoming.map(event), past: past.map(event) }
+    },
+  )
+
+  api.get(
+    '/api/sets',
+    {
+      config: { tool: { title: 'Voir les sets publics' } },
+      schema: {
+        operationId: 'list_public_sets',
+        summary:
+          "The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
+        tags: ['Events'],
+        querystring: z
+          .object({
+            ...SetsQuery,
+            cancelled: trueOrFalse('cancelled').meta({ description: '"true" for only the cancelled sets, "false" for only those that are not: both when it is left out' }),
+            ...startRange('sets of the events'),
+          })
+          .refine(...fromBeforeTo),
+        response: { 200: z.object({ ok: z.literal(true), sets: z.array(PublicSet) }) },
+      },
+    },
+    async (request) => {
+      const { genre, ...filter } = request.query
+      return { ok: true as const, sets: (await store.sets({ ...filter, genres: genre })).map(publicSet) }
+    },
+  )
+
+  api.get(
+    '/api/sets/:id',
+    {
+      config: { tool: { title: 'Voir un set public' } },
+      schema: {
+        operationId: 'get_public_set',
+        summary: "A public set, a set of one of Parking Radio's events, with a few of its event's fields",
+        tags: ['Events'],
+        params: ById,
+        response: { 200: z.object({ ok: z.literal(true), set: PublicSet }), 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const found = await store.getSet(request.params.id)
+      if (!found) return reply.status(404).send({ ok: false as const, error: 'No such set' })
+      return { ok: true as const, set: publicSet(found) }
     },
   )
 

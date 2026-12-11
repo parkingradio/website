@@ -9,6 +9,8 @@ import { artistsStore } from '../artists/store.js'
 import { NO_PHOTOS } from '../artists/test-photos.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
+import { eventsRoutes } from '../events/routes.js'
+import { eventsStore } from '../events/store.js'
 import { sessionsRoutes } from '../sessions/routes.js'
 import { sessionsStore } from '../sessions/store.js'
 import { rotationRoutes } from './rotation-routes.js'
@@ -19,11 +21,12 @@ import type { SoundCloudClient } from './soundcloud.js'
 import { trackReads } from './track-reads.js'
 import type { TrackReads } from './track-reads.js'
 
-// For the tests of the rotation of sets against a real database (*.db.test.ts): a database of their own, and an app with
-// the routes of the rotation, and those of sessions and artists, which its sets are added and changed through, and a fake
-// SoundCloud, which reads tracks with `readTrack` while `entered` says that the credentials of the SoundCloud app are
-// entered, and gives their streams with `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each
-// link is its own track, whose id is the link without its secret.
+// For the tests of the rotation of sets against a real database (*.db.test.ts): a database of their own, and an app
+// with the routes of the rotation, those of sessions and artists, which its sets are added and changed through, those
+// of the events, which give the public sets that it puts on air, and a fake SoundCloud, which reads tracks with
+// `readTrack` while `entered` says that the credentials of the SoundCloud app are entered, and gives their streams with
+// `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each link is its own track, whose id is
+// the link without its secret.
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
@@ -42,6 +45,7 @@ export async function rotationTestApp(
   const resolveTrack = async (link: string) => `track:${link.replace(/\/s-[^/]+$/, '')}`
   await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack })
   await app.register(artistsRoutes, { store: artistsStore(database.db), photos: NO_PHOTOS })
+  await app.register(eventsRoutes, { store: eventsStore(database.db), photos: NO_PHOTOS })
   const client = { readTrack, hlsStream }
   const soundcloud = {
     client: async () => {

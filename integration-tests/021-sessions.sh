@@ -6,11 +6,12 @@
 # kept in order, with their names, types and takeovers, and the names they give, which follow their collective's, the
 # checks that take the database (artists and collectives that exist), starts kept as instants and sets kept in their
 # order, even while they're moved, added and deleted at the same time, or moved to another session, sessions listed
-# those without a start first, then the most recent first, by artist, by takeover and by when they
-# start, the rules of sessions (sessions don't overlap, a video or a track in at most one set, a cancelled session only
-# has cancelled sets, and a takeover has a collective, which can't be deleted), with what's in the way in their 409s,
-# including while other transactions change sessions, sets that add up to more than their session, a set's own track not being resolved again, what deleting an artist does to sets, and making a session a
-# collective's takeover, or changing a set, while that collective, or one of its performers, is deleted, the applications
+# those without a start first, then the most recent first, by artist, by takeover and by when they start, sets listed
+# on their own, the rules of sessions (sessions don't overlap, a video or a track in at most one set, a cancelled
+# session only has cancelled sets, and a takeover has a collective, which can't be deleted), with what's in the way in
+# their 409s, including while other transactions change sessions, sets that add up to more than their session, a set's
+# own track not being resolved again, what deleting an artist does to sets, and making a session a collective's
+# takeover, or changing a set, while that collective, or one of its performers, is deleted, the applications
 # sets and sessions come from, which applications list, their rules, and deleting them, even while a set is given one,
 # what a rejected application keeps its sets and sessions from, even while they change,
 # announcing a session, and its notes, which don't count as changing it.
@@ -568,6 +569,29 @@ done
 for query in "artist=${ana}&artist=${brume}" "takeover=${ondes}&takeover=${ondes}" "artist=${ana}&takeover=${ondes}"; do
     json GET "${SESSIONS}?${query}"
     expect_status 400
+done
+
+echo "  sets are listed on their own, with a few of their session's fields, in its order, by artist and status, and read one by one"
+json GET "${SETS}?artist=${ana}&status=planned&status=done&status=cancelled"
+expect_status 200
+expect_body_contains '"total":3,"sets":['
+[ "$(set_ids)" = "${opening} ${second} ${unplaced} " ] || { _show_body; fail "expected Ana's sets, in their order"; }
+expect_body_contains "\"session\":{\"id\":\"${first}\","
+json GET "${SETS}?artist=${NOBODY}"
+expect_status 200
+expect_body '^\{"ok":true,"total":0,"sets":\[\]\}$'
+for query in status=maybe genre=nope recorded=yes "artist=${ana}&artist=${brume}"; do
+    json GET "${SETS}?${query}"
+    expect_status 400
+done
+json GET "${SETS}/${opening}"
+expect_status 200
+expect_body "^\\{\"ok\":true,\"set\":\\{\"id\":\"${opening}\","
+expect_body_contains "\"session\":{\"id\":\"${first}\","
+for set in "$NOBODY" not-a-uuid; do
+    json GET "${SETS}/${set}"
+    expect_status 404
+    expect_body_contains '"error":"No such set"'
 done
 
 echo "  sessions are listed by when they start, from \`from\`, included, to \`to\`, excluded, by artist and by takeover too"

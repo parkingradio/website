@@ -3,9 +3,9 @@ import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
-import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, notesBody, notesChange, notesFields, notesOf, objectError, zodRoutes } from '../api/schemas.js'
+import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, notesBody, notesChange, notesFields, notesOf, objectError, repeatable, trueOrFalse, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
-import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
+import { GENRES, PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
 import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../artists/store.js'
 import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
@@ -30,7 +30,7 @@ import {
 import type { SessionFields } from './fields.js'
 import { raEventUrl, setCover, youtubeVideoUrl } from './links.js'
 import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
-import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredApplicationLink, StoredSession, StoredSet } from './store.js'
+import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredApplicationLink, StoredSession, StoredSet, StoredSetWithSession } from './store.js'
 
 // The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
 // (see docs/design/server/sessions.md).
@@ -116,6 +116,34 @@ export const SessionBody = z
 export type SessionBody = z.infer<typeof SessionBody>
 
 const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
+
+// A set, as the endpoints that give sets on their own return it, with a few of its session's fields.
+const SetWithSession = SetBody.extend({
+  session: SessionBody.pick({ id: true, title: true, start: true, status: true, announced: true, takeover: true }).meta({
+    description: "Its session's id, title, start, status, whether it is announced, and takeover",
+  }),
+}).meta({ id: 'SetWithSession' })
+type SetWithSession = z.infer<typeof SetWithSession>
+
+// The query parameters that the lists of sets, the team's and the public's, take alike (see "GET /api/admin/sets" in
+// docs/design/server/sessions.md, and "GET /api/sets" in events.md), along with the range their sessions start in (see
+// `startRange`).
+export const SetsQuery = {
+  artist: z
+    .string({ error: 'The artist must be a single id' })
+    .optional()
+    .meta({ description: 'Only the sets with this artist among their performers. An unknown artist has none' }),
+  takeover: z
+    .string({ error: 'The takeover must be a single id' })
+    .optional()
+    .meta({ description: "Only the sets of this collective's takeovers. An unknown collective has none" }),
+  genre: repeatable(z.enum(GENRES, { error: '`genre` must be an id of artists\' genres, e.g. "techno"' }))
+    .optional()
+    .meta({ description: 'Only the sets with any of these genres among their genres' }),
+  recorded: trueOrFalse('recorded').meta({
+    description: '"true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out',
+  }),
+}
 
 // What moving a set to another session responds: both sessions, since the one it leaves can change too.
 const MovedSetResponse = z
@@ -241,6 +269,12 @@ function setBody(row: StoredSet): SetBody {
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     ...tracked(row),
   }
+}
+
+// A set, with a few of its session's fields.
+function setWithSession({ set, session }: StoredSetWithSession): SetWithSession {
+  const { id, status, announced, takeover } = session
+  return { ...setBody(set), session: { id, title: sessionTitle(session), start: session.startAt?.toISOString() ?? null, status, announced, takeover } }
 }
 
 export function sessionBody(row: StoredSession): SessionBody {
@@ -436,14 +470,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         tags: ['Sessions'],
         querystring: z
           .object({
-            artist: z
-              .string({ error: 'The artist must be a single id' })
-              .optional()
-              .meta({ description: 'Only the sessions with a set this artist played, with all their sets. Not with `takeover`' }),
-            takeover: z
-              .string({ error: 'The takeover must be a single id' })
-              .optional()
-              .meta({ description: "Only this collective's takeovers. Not with `artist`" }),
+            artist: SetsQuery.artist.meta({ description: 'Only the sessions with a set this artist played, with all their sets. Not with `takeover`' }),
+            takeover: SetsQuery.takeover.meta({ description: "Only this collective's takeovers. Not with `artist`" }),
             ...startRange('sessions', '. Leaves out those without a start'),
           })
           .refine((query) => query.artist === undefined || query.takeover === undefined, 'Only one of artist and takeover can be given')
@@ -699,6 +727,51 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       if ('error' in saved) return fail(reply, saved)
       const set = { ...saved, createdBy: request.user!.email }
       return saving(reply, NO_SUCH_SESSION_ERROR, () => store.addSet(session.id, set, onlyAssignedTo))
+    },
+  )
+
+  api.get(
+    '/api/admin/sets',
+    {
+      config: { access: 'team', tool: { title: 'Lister les sets' } },
+      schema: {
+        operationId: 'list_sets',
+        summary:
+          "Every set, of any session, with a few of its session's fields, or only those that match the filters given, in the order of their sessions, the most recent first, then in their order within each one",
+        tags: ['Sessions'],
+        querystring: z
+          .object({
+            ...SetsQuery,
+            status: repeatable(Status).optional().meta({ description: 'Only the sets with any of these statuses' }),
+            ...startRange('sets of the sessions', '. Leaves out those without a start'),
+          })
+          .refine(...fromBeforeTo),
+        response: { 200: z.object({ ok: z.literal(true), total: Total, sets: z.array(SetWithSession) }) },
+      },
+    },
+    async (request) => {
+      const { genre, status, ...filter } = request.query
+      const sets = (await store.listSets({ ...filter, genres: genre, statuses: status })).map(setWithSession)
+      return { ok: true as const, total: sets.length, sets }
+    },
+  )
+
+  api.get(
+    '/api/admin/sets/:id',
+    {
+      config: { access: 'team', tool: { title: 'Voir un set' } },
+      schema: {
+        operationId: 'get_set',
+        summary: "A set, with a few of its session's fields",
+        tags: ['Sessions'],
+        params: ById,
+        response: { 200: z.object({ ok: z.literal(true), set: SetWithSession }), 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const found = await store.getSetWithSession(request.params.id)
+      if (!found) return reply.status(404).send(NO_SUCH_SET)
+      return { ok: true as const, set: setWithSession(found) }
     },
   )
 

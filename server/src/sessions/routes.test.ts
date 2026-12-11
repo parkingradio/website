@@ -190,6 +190,13 @@ const store: SessionsStore = {
   ofApplications: async () => [],
   forCalendar: async () => ({ given: [], others: [] }),
   counted: async () => [],
+  // Every set, whatever the filter: what it picks is tested against a real database (see sets.db.test.ts).
+  listSets: vi.fn<SessionsStore['listSets']>(async () => rows.flatMap((session) => session.sets.map((set) => ({ set, session })))),
+  getSetWithSession: async (id) => {
+    const session = sessionOf(id)
+    const set = session?.sets.find((set) => set.id === id)
+    return set ? { set, session: session! } : null
+  },
 }
 
 // Sessions' flyers, as the bucket would keep them.
@@ -293,6 +300,8 @@ describe('sessions routes', () => {
       app.inject({ method: 'GET', url: '/api/admin/sessions?artist=a&artist=b' }),
       app.inject({ method: 'GET', url: '/api/admin/sessions?from=x' }),
       app.inject({ method: 'GET', url: '/api/admin/sessions/session-1' }),
+      app.inject({ method: 'GET', url: '/api/admin/sets?genre=nope' }),
+      app.inject({ method: 'GET', url: '/api/admin/sets/set-1' }),
       app.inject({ method: 'POST', url: '/api/admin/sessions', payload: { start: 'x' } }),
       app.inject({ method: 'PATCH', url: '/api/admin/sessions/session-1', payload: { start: 'x' } }),
       app.inject({ method: 'PUT', url: '/api/admin/sessions/session-1/flyer', ...multipartBody({ flyer: JPEG }) }),
@@ -1157,6 +1166,83 @@ describe('sessions routes', () => {
       const response = await send(app, 'GET', '/api/admin/sessions/session-9')
       expect(response.statusCode).toBe(404)
       expect(response.json()).toEqual({ ok: false, error: 'No such session' })
+    })
+  })
+
+  describe('GET /api/admin/sets', () => {
+    it('lists the sets, each with a few of its session\'s fields, for every role', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      await createSession(app, { type: 'guest-mixes', takeover: null, start: null })
+      await addSet(app, 'session-3', { soundcloudTrack: null })
+      for (const cookies of [await sessionCookies(), await sessionCookies(RESIDENT)]) {
+        const response = await app.inject({ method: 'GET', url: '/api/admin/sets', cookies })
+        expect(response.statusCode).toBe(200)
+        const { ok, total, sets } = response.json()
+        expect({ ok, total, ids: sets.map((row: { id: string }) => row.id) }).toEqual({ ok: true, total: 2, ids: ['set-2', 'set-4'] })
+        expect(sets[0]).toMatchObject({ performers: [{ id: 'artist-1', name: 'Ana' }, { id: 'artist-2', name: 'Brume' }], status: 'planned', applications: [], createdBy: 'admin@example.com' })
+        expect(sets[0].session).toEqual({
+          id: 'session-1',
+          title: 'HAUTE RIVE TAKEOVER',
+          start: '2026-11-14T21:00:00-05:00',
+          status: 'planned',
+          announced: false,
+          takeover: { id: 'collective-1', name: 'Les Ondes' },
+        })
+        expect(sets[1].session).toMatchObject({ id: 'session-3', start: null, takeover: null })
+      }
+    })
+
+    it('gives the store the filters, genres, statuses and booleans as such, with a time range', async () => {
+      const app = await buildApp()
+      const from = new Date('2026-11-09T05:00:00Z')
+      for (const [query, filter] of [
+        ['', {}],
+        ['artist=artist-1&takeover=collective-1', { artist: 'artist-1', takeover: 'collective-1' }],
+        ['genre=techno', { genres: ['techno'] }],
+        ['genre=techno&genre=house', { genres: ['techno', 'house'] }],
+        ['status=done', { statuses: ['done'] }],
+        ['status=done&status=cancelled', { statuses: ['done', 'cancelled'] }],
+        ['recorded=true', { recorded: true }],
+        ['recorded=false&from=2026-11-09T00:00-05:00', { recorded: false, from }],
+        // Only the public list takes it.
+        ['cancelled=true', {}],
+      ] as const) {
+        const response = await send(app, 'GET', `/api/admin/sets?${query}`)
+        expect(response.statusCode, query).toBe(200)
+        expect(store.listSets, query).toHaveBeenLastCalledWith(filter)
+      }
+    })
+
+    it('refuses filters given more than once, or that are not among their values, and bad time ranges', async () => {
+      const app = await buildApp()
+      for (const [query, error] of [
+        ['artist=a&artist=b', 'The artist must be a single id'],
+        ['takeover=a&takeover=b', 'The takeover must be a single id'],
+        ['genre=nope', '`genre` must be an id of artists\' genres, e.g. "techno"'],
+        ['genre=techno&genre=nope', '`genre` must be an id of artists\' genres, e.g. "techno"'],
+        ['status=maybe', 'The status must be one of planned, done, cancelled'],
+        ['recorded=yes', '`recorded` must be true or false'],
+        ['recorded=true&recorded=false', '`recorded` must be true or false'],
+        ['from=2026-11-09T00:00-05:00&to=2026-11-09T00:00-05:00', '`from` must be before `to`'],
+      ]) {
+        const response = await send(app, 'GET', `/api/admin/sets?${query}`)
+        expect(response.statusCode, query).toBe(400)
+        expect(response.json(), query).toEqual({ ok: false, error })
+      }
+      expect(store.listSets).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('GET /api/admin/sets/:id', () => {
+    it('returns the set, with a few of its session\'s fields, or 404', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      const found = (await send(app, 'GET', '/api/admin/sets/set-2')).json().set
+      expect(found).toMatchObject({ id: 'set-2', youtubeVideoOffsetMs: 0, session: { id: 'session-1', announced: false } })
+      const response = await send(app, 'GET', '/api/admin/sets/set-9')
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ ok: false, error: 'No such set' })
     })
   })
 

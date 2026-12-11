@@ -235,7 +235,11 @@ const SESSION_SUMMARY = ['id', 'start', 'end', 'durationMinutes', 'type', 'title
 // The fields of an event's summary.
 const EVENT_SUMMARY = ['id', 'title', 'type', 'start', 'end', 'cancelled', 'raEvent', 'takeover', 'lineup']
 
-// What the tools that list artists, collectives, applications, sessions and events give of each one, and `get_calendar`
+// The fields of a set's summary, and of a public set's.
+const SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'status', 'soundcloudTrack', 'youtubeVideo', 'session']
+const PUBLIC_SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'cancelled', 'soundcloudTrack', 'youtubeVideo', 'session']
+
+// What the tools that list artists, collectives, applications, sessions, sets and events give of each one, and `get_calendar`
 // of each of its sessions, so that their lists fit in what apps take as they grow: these fields of the full item, as they
 // are. Their descriptions say so, and which tool gives all of one: for `list_<items>`, `get_<item>`, unless it `says`
 // otherwise.
@@ -270,6 +274,12 @@ const SUMMARIES: Record<string, Summary> = {
         sets: pick(session.sets, ['id', 'durationMinutes', 'status', 'performers', 'applications']),
       })),
     }),
+  },
+  list_sets: {
+    summarize: async ({ sets, ...rest }) => ({ ...rest, sets: pick(sets, SET_SUMMARY) }),
+  },
+  list_public_sets: {
+    summarize: async ({ sets, ...rest }) => ({ ...rest, sets: pick(sets, PUBLIC_SET_SUMMARY) }),
   },
   get_calendar: {
     says:

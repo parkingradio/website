@@ -37,6 +37,14 @@ const EVENT = {
   ...{ raEvent: null, takeover: null, lineup: [{ id: 'a', name: 'Aurore' }] },
 }
 
+// What the tools give of a set, the team's and the public's: its summary.
+const SET = {
+  ...{ id: 's', performers: [{ id: 'a', name: 'Aurore' }], durationMinutes: 60, genres: ['techno'], soundcloudTrack: { id: '1', url: null }, youtubeVideo: null },
+  session: { id: 'e', title: 'GUEST MIXES', start: '2026-11-24T21:00:00-05:00', takeover: null },
+}
+// The rest of a set, which the summaries leave out.
+const REST_OF_SET = { performanceTypes: ['dj'], otherPerformanceType: '', youtubeVideoOffsetMs: 0, cover: null }
+
 // The profile of the tests' multipart route, like an artist's.
 const Profile = z.object({ name: z.string(), email: z.string().nullable(), phone: z.string() })
 let saved: z.infer<typeof Profile>
@@ -203,6 +211,17 @@ async function buildApp(logs?: string[], environment = 'test') {
         const full = { ...EVENT, description: 'Long', flyer: { w320: '/api/events/flyers/x/w320.webp' }, sets: [{ id: 'set' }] }
         return { ok: true, upcoming: [full], past: [{ ...full, id: 'p', cancelled: true, lineup: [] }] }
       },
+    )
+    // Like the sets, the team's and the public's, which are summarized without the details of their performance.
+    api.get(
+      '/api/admin/sets',
+      { config: { access: 'team', tool: { title: 'Lister les sets' } }, schema: { operationId: 'list_sets', summary: 'The sets' } },
+      async () => ({ ok: true, total: 1, sets: [{ ...SET, ...REST_OF_SET, status: 'done', applications: [], createdBy: 'a@example.com' }] }),
+    )
+    api.get(
+      '/api/sets',
+      { config: { tool: { title: 'Voir les sets publics' } }, schema: { operationId: 'list_public_sets', summary: 'The public sets' } },
+      async () => ({ ok: true, sets: [{ ...SET, ...REST_OF_SET, cancelled: false }] }),
     )
   })
   await app.register(mcpRoutes, { store: store as unknown as OAuthStore, issuer: ISSUER, routes, environment })
@@ -473,7 +492,7 @@ describe('the MCP server', () => {
       const tools = response.json().result.tools as { name: string; title: string; description: string; annotations: object; inputSchema: object }[]
       expect(tools.map(({ name }) => name)).toEqual([
         ...['get_thing', 'update_thing', 'delete_thing', 'get_secret', 'get_artist', 'create_artist', 'update_artist', 'update_session', 'create_times', 'create_things', 'list_artists', 'get_calendar'],
-        'list_events',
+        ...['list_events', 'list_sets', 'list_public_sets'],
         'read_documentation',
       ])
       const get = tools.find(({ name }) => name === 'get_thing')!
@@ -642,6 +661,12 @@ describe('the MCP server', () => {
     it('summarize the events, upcoming and past, with their lineup but not their sets, description or flyer', async () => {
       const app = await buildApp()
       expect((await call(app, 'list_events')).body).toEqual({ ok: true, upcoming: [EVENT], past: [{ ...EVENT, id: 'p', cancelled: true, lineup: [] }] })
+    })
+
+    it('summarize the sets, the team\'s with their status, and the public\'s with whether they\'re cancelled', async () => {
+      const app = await buildApp()
+      expect((await call(app, 'list_sets')).body).toEqual({ ok: true, total: 1, sets: [{ ...SET, status: 'done' }] })
+      expect((await call(app, 'list_public_sets')).body).toEqual({ ok: true, sets: [{ ...SET, cancelled: false }] })
     })
 
     it("read the rules of an area, from the server's design documents", async () => {

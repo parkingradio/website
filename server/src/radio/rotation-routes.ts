@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
 import { cached } from '../core/cache.js'
-import { Event, EventSet, eventSet } from '../events/routes.js'
+import { PublicSet, publicSet } from '../events/routes.js'
 import { sessionTitle } from '../sessions/fields.js'
 import { setCover, youtubeVideoUrl } from '../sessions/links.js'
 import { SetBody, link, soundcloudTrackLink } from '../sessions/routes.js'
@@ -30,14 +30,6 @@ const READ_NEW_TRACKS_MS = 8 * 1000
 
 const SkipReason = z.enum(SKIP_REASONS).meta({ id: 'RotationSkipReason' })
 
-// A set on the radio, as the public sees it: as its event gives it, with where its track starts in its video, and a few of
-// its event's fields.
-const OnAirSet = EventSet.extend({
-  youtubeVideoOffsetMs: SetBody.shape.youtubeVideoOffsetMs,
-  session: Event.pick({ id: true, title: true, start: true, takeover: true }).meta({ description: "Its session's id, title, start and takeover, as its event gives them" }),
-}).meta({ id: 'OnAirSet' })
-type OnAirSet = z.infer<typeof OnAirSet>
-
 const DurationMs = z.number().int().positive().meta({ description: "How long it lasts, in milliseconds: its track's length" })
 
 const OnAirNow = z
@@ -45,10 +37,10 @@ const OnAirNow = z
     ok: z.literal(true),
     live: LiveVideo.nullable().meta({ description: "The YouTube channel's live, which is on the radio rather than `current` while there's one, or null" }),
     current: z
-      .object({ set: OnAirSet, startedAt: Timestamp, durationMs: DurationMs })
+      .object({ set: PublicSet, startedAt: Timestamp, durationMs: DurationMs })
       .nullable()
       .meta({ description: 'The set on air of the rotation, which goes on during a live, or null when the rotation is off air' }),
-    upcoming: z.array(z.object({ set: OnAirSet, startsAt: Timestamp, durationMs: DurationMs })).meta({
+    upcoming: z.array(z.object({ set: PublicSet, startsAt: Timestamp, durationMs: DurationMs })).meta({
       description: 'The sets that come next, each with when it goes on air if nothing changes until then. Empty when the radio is off air',
     }),
   })
@@ -107,11 +99,6 @@ const RotationError = ApiError.extend({
 const UPCOMING_ERROR = `\`upcoming\` must be a whole number from 0 to ${MAX_UPCOMING}`
 const NOT_IN_ROTATION = { ok: false as const, error: 'Not a set of the rotation that can be played' }
 const NOT_A_CANDIDATE = { ok: false as const, error: 'Not a set that can be added to the rotation' }
-
-function onAirSet({ set, session }: { set: StoredSet; session: StoredSession }): OnAirSet {
-  // Its session is announced, so it has a start (see `sessions_announced` in db/schema.ts).
-  return { ...eventSet(set), youtubeVideoOffsetMs: set.youtubeVideoOffsetMs, session: { id: session.id, title: sessionTitle(session), start: session.startAt!.toISOString(), takeover: session.takeover } }
-}
 
 // The fields are listed one by one, so that a field added to sets doesn't end up here unless it's added.
 function candidate({ set, session }: { set: StoredSet; session: StoredSession }): RotationCandidate {
@@ -217,9 +204,9 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
       return {
         ok: true as const,
         live,
-        current: { set: onAirSet(onAir), startedAt: iso(saved.startedAt), durationMs: onAir.durationMs! },
+        current: { set: publicSet(onAir), startedAt: iso(saved.startedAt), durationMs: onAir.durationMs! },
         upcoming: upcoming(rotation.entries, saved, count).map(({ entry, startsAt }) => ({
-          set: onAirSet(entry),
+          set: publicSet(entry),
           startsAt: iso(startsAt),
           durationMs: entry.durationMs!,
         })),

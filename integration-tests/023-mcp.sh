@@ -190,6 +190,20 @@ expect_body_lacks '"isError"'
 call list_events '{"from":"2026-11-14T21:00-05:00","to":"2026-11-14T21:01-05:00"}'
 expect_body_contains "\\\"upcoming\\\":[],\\\"past\\\":[{\\\"id\\\":\\\"${session}\\\",\\\"title\\\":\\\"MCP\\\",\\\"type\\\":\\\"other\\\",\\\"start\\\":\\\"2026-11-14T21:00:00-05:00\\\",\\\"end\\\":\\\"2026-11-14T23:00:00-05:00\\\",\\\"cancelled\\\":false,\\\"raEvent\\\":null,\\\"takeover\\\":null,\\\"lineup\\\":[]}]"
 
+echo "  its sets are listed as summaries, the team's with their status, and the public's with whether they're cancelled"
+call create_set "{\"id\":\"${session}\",\"performers\":[{\"id\":\"${artist}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"applications\":[]}"
+set="$(sql "select id from sets where session_id = '${session}'")"
+call list_sets "{\"artist\":\"${artist}\",\"status\":[\"planned\"],\"from\":\"2026-11-14T21:00-05:00\",\"to\":\"2026-11-14T21:01-05:00\"}"
+expect_body_contains "\\\"total\\\":1,\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\",\\\"performers\\\":"
+expect_body_contains '\"status\":\"planned\"'
+expect_body_contains "\\\"session\\\":{\\\"id\\\":\\\"${session}\\\""
+expect_body_lacks 'performanceTypes'
+call list_public_sets '{"from":"2026-11-14T21:00-05:00","to":"2026-11-14T21:01-05:00","recorded":"false"}'
+expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\",\\\"performers\\\":"
+expect_body_contains '\"cancelled\":false'
+expect_body_lacks '\"status\"'
+expect_body_lacks 'performanceTypes'
+
 call delete_session_flyer "{\"id\":\"${session}\"}"
 expect_body_contains '\"description\":\"Par MCP.\",\"effectiveDescription\":\"Par MCP.\",\"hasFlyer\":false'
 call delete_session "{\"id\":\"${session}\"}"

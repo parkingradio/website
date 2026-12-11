@@ -4,11 +4,13 @@ import { RECENT_PAST_EVENTS } from '../api/formats.js'
 import { keyNamed } from '../artists/keys.js'
 import type { Queryable } from '../db/connection.js'
 import { collectiveMembers, sessions, setPerformers, sets } from '../db/schema.js'
-import { endsAfter, hasEnded, sessionsWhere } from '../sessions/store.js'
-import type { StoredSession } from '../sessions/store.js'
+import { isUuid } from '../db/uuid.js'
+import { endsAfter, hasEnded, sessionsWhere, setWithId, setsWhere } from '../sessions/store.js'
+import type { SetsFilter, StoredSession, StoredSetWithSession } from '../sessions/store.js'
 
-// What's public: the events, which are the announced sessions, and the artists and collectives they make public (see
-// docs/design/server/events.md, and "Public profiles" in artists.md and collectives.md).
+// What's public: the events, which are the announced sessions, their sets, which are public on their own too, and the
+// artists and collectives they make public (see docs/design/server/events.md, and "Public profiles" in artists.md and
+// collectives.md).
 
 // Whether a session is an event.
 const isEvent = eq(sessions.announced, true)
@@ -39,7 +41,8 @@ export function isPublicArtist(db: Queryable, artistId: AnyColumn): SQL {
   return sql`(${exists(performer)} or ${exists(member)})`
 }
 
-// The events, as sessions, with their sets. Upcoming and past are worked out from `now`, the time of the request.
+// The events, as sessions, with their sets, and their sets on their own. Upcoming and past are worked out from `now`, the
+// time of the request.
 export type EventsStore = {
   // Those that start at or after `from` and before `to`, when they're given, split into those whose end hasn't passed,
   // the soonest first, and those whose end has, the most recent first: only the RECENT_PAST_EVENTS most recent without
@@ -51,6 +54,11 @@ export type EventsStore = {
   feed(since: Date): Promise<StoredSession[]>
   // The key of the flyer named `name` (see `photoName` in artists/keys.ts) that an event has, or null when none has it.
   getFlyer(name: string): Promise<string | null>
+  // The sets of the events that match `filter` (see `setsWhere` in sessions/store.ts), each with its event, the most
+  // recent event first.
+  sets(filter: Omit<SetsFilter, 'statuses'>): Promise<StoredSetWithSession[]>
+  // The set, with its event, or null when its session isn't an event.
+  getSet(id: string): Promise<StoredSetWithSession | null>
 }
 
 export function eventsStore(db: Queryable): EventsStore {
@@ -69,5 +77,12 @@ export function eventsStore(db: Queryable): EventsStore {
     feed: (since) => sessionsWhere(db, and(isEvent, endsAfter(since))),
 
     getFlyer: (name) => keyNamed(db, sessions.flyerKey, 'sessions', name, isEvent),
+
+    sets: (filter) => setsWhere(db, filter, isEvent),
+
+    async getSet(id) {
+      const found = isUuid(id) ? await setWithId(db, id) : null
+      return found?.session.announced ? found : null
+    },
   }
 }

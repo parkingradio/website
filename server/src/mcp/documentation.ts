@@ -39,7 +39,8 @@ export const isArea = (name: unknown): name is Area => (AREAS as readonly unknow
 // The area whose rules an endpoint follows, by its path: that of the document that has it.
 export function areaOf(url: string): Area | undefined {
   const name = /^\/api\/(?:admin\/)?([a-z-]+)/.exec(url)?.[1]
-  if (name === 'sets') return 'sessions'
+  // The public sets are those of the events.
+  if (name === 'sets') return url.startsWith('/api/admin/') ? 'sessions' : 'events'
   if (name === 'on-air') return 'radio'
   if (name === 'team-members') return 'team'
   return isArea(name) ? name : undefined

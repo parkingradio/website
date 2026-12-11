@@ -60,6 +60,7 @@ const events: Schema<'Events'> = {
           cancelled: true,
           soundcloudTrack: null,
           youtubeVideo: null,
+          youtubeVideoOffsetMs: 0,
           cover: null,
         },
       ],

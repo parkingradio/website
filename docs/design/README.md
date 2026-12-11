@@ -39,7 +39,7 @@ design: when they disagree, these documents still win.
 | [Collectives](server/collectives.md) | Collectives, their members, their photos, and their public profiles |
 | [Applications](server/applications.md) | Artists' and collectives' applications, applying through the form, and the emails about them |
 | [Sessions](server/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings on SoundCloud and YouTube |
-| [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, and their calendar feed |
+| [Events](server/events.md) | The public schedule: the announced sessions, as events, with their sets, which are also public on their own, and their calendar feed |
 | [Calendar](server/calendar.md) | The studio's calendar, with its conflicts, which the team approves when they're expected, its available time, the unavailabilities that keep sessions out of the studio, the holds that protect its time for sessions, and the calendar feeds they're read from |
 | [The team's calendars](server/team-calendars.md) | The team's calendars of the sessions, or only theirs, the unavailabilities and the available time, which they subscribe to in their calendar apps, and the token in their links |
 | [The team](server/team.md) | Who can log in to the admin pages, their roles, invites and logged-in sessions |

@@ -63,13 +63,13 @@ vi.mock('../video/youtube-api', async (importOriginal) => ({
 }))
 
 // A takeover that started at 21 h in Québec on April 19, which was already April 20 in UTC.
-const TAKEOVER: Schema<'OnAirSet'>['session'] = {
+const TAKEOVER: Schema<'PublicSet'>['session'] = {
   id: 'haute-rive',
   title: 'HAUTE RIVE TAKEOVER',
   start: '2026-04-20T01:00:00.000Z',
   takeover: { id: 'collective', name: 'Haute Rive' },
 }
-const AURORE: Schema<'OnAirSet'> = {
+const AURORE: Schema<'PublicSet'> = {
   ...ON_AIR_SET,
   id: 'aurore',
   performers: [
@@ -78,18 +78,18 @@ const AURORE: Schema<'OnAirSet'> = {
   ],
   session: TAKEOVER,
 }
-const CYAN: Schema<'OnAirSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
+const CYAN: Schema<'PublicSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
 
 const SETS_URL = '/api/on-air?upcoming=0'
 const SERVER_FAILS = { ok: false, error: 'Boom' }
 const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
 // What's on air: `set`, which started `secondsAgo` seconds ago, and lasts `durationMs`.
-function airing(set: Schema<'OnAirSet'>, secondsAgo: number, durationMs = 60 * 60 * 1000) {
+function airing(set: Schema<'PublicSet'>, secondsAgo: number, durationMs = 60 * 60 * 1000) {
   return { ok: true, current: { set, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), durationMs }, upcoming: [] }
 }
 
-function setStream(set: Schema<'OnAirSet'>, expiresAt = IN_AN_HOUR()) {
+function setStream(set: Schema<'PublicSet'>, expiresAt = IN_AN_HOUR()) {
   return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
 }
 
@@ -724,7 +724,7 @@ describe('the player', () => {
   it('keeps what changed of the set it plays when it plays it again, after a pause or once its stream stopped working', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const startedAt = new Date(Date.now() - 60 * 1000).toISOString()
-    const answer = (set: Schema<'OnAirSet'>) => ({ ok: true, current: { set, startedAt, durationMs: 60 * 60 * 1000 }, upcoming: [] })
+    const answer = (set: Schema<'PublicSet'>) => ({ ok: true, current: { set, startedAt, durationMs: 60 * 60 * 1000 }, upcoming: [] })
     mockSets({ onAir: answer(AURORE) })
     renderSite()
     await playing('aurore')
@@ -761,13 +761,13 @@ describe('the player', () => {
 
 describe("the radio's picture", () => {
   // AURORE, filmed: its track starts 4.5 seconds into its video.
-  const FILMED: Schema<'OnAirSet'> = {
+  const FILMED: Schema<'PublicSet'> = {
     ...AURORE,
     youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
     youtubeVideoOffsetMs: 4500,
     cover: 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg',
   }
-  const CYAN_FILMED: Schema<'OnAirSet'> = {
+  const CYAN_FILMED: Schema<'PublicSet'> = {
     ...CYAN,
     youtubeVideo: { id: 'cyan-video1', url: 'https://www.youtube.com/watch?v=cyan-video1' },
     cover: 'https://i.ytimg.com/vi/cyan-video1/maxresdefault.jpg',
@@ -1341,7 +1341,7 @@ describe("the radio's picture", () => {
 describe('during a live', () => {
   // The channel's live, which started at 21 h 04 in Québec on November 30.
   const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
-  const FILMED: Schema<'OnAirSet'> = {
+  const FILMED: Schema<'PublicSet'> = {
     ...AURORE,
     youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
     youtubeVideoOffsetMs: 4500,

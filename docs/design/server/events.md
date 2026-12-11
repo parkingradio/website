@@ -2,9 +2,10 @@
 
 Parking Radio's public schedule. Publicly, an **event** is an announced [session](sessions.md), with its sets: what's
 played at the studio, once the team has made it public (see [Announced](sessions.md#announced)). It has the session's
-id. The events are also a calendar feed, which calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)).
-The admin side keeps calling them sessions. They have nothing to do with RA events, Parking Radio's events on Resident
-Advisor, which the server reads from there (see [RA events](ra-events.md)).
+id. Its sets are also public on their own (see [Public sets](#public-sets)). The events are also a calendar feed, which
+calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)). The admin side keeps calling them sessions.
+They have nothing to do with RA events, Parking Radio's events on Resident Advisor, which the server reads from there
+(see [RA events](ra-events.md)).
 
 ## What's public
 
@@ -41,13 +42,17 @@ A set of an event has:
 | `cancelled` | boolean | Whether the set is cancelled |
 | `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track, like those of the radio's rotation, which aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
 | `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
+| `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
+
+A set of an event is also public on its own, as a **public set**: a set of an event, as above, with `session`, its
+session's `id`, `title`, `start` and `takeover`, as its event gives them.
 
 Nothing else is public: not who added or changed a session or a set, their statuses, other than whether they're
 cancelled, nor their applications.
 
-The radio's rotation of sets only puts sets of events on air, and gives them as events do, with a few of their event's
-fields (see [`GET /api/on-air`, in Radio](radio.md#get-apion-airupcomingn)), so it never makes anything else public.
+The radio's rotation of sets only puts sets of events on air, and gives them as public sets (see
+[`GET /api/on-air`, in Radio](radio.md#get-apion-airupcomingn)), so it never makes anything else public.
 
 ## Upcoming and past
 
@@ -60,6 +65,16 @@ ones. With one, it gives every event that starts in that range, split into upcom
 given by `from` and `to`, instants like those requests send (see [Times, in Conventions](README.md#conventions)), and
 gives the events that start at or after `from` and before `to`: `from` alone gives those from then on, and `to` alone
 those before it. To go through past events, ask for a range, e.g. a few months at a time.
+
+## Public sets
+
+[`GET /api/sets`](#get-apisets) gives every public set, cancelled ones included, those of the most recent event first
+(by `start`, then by when its session was added), and each event's sets in their order (see
+[Sets' order, in Sessions](sessions.md#sets-order)). It can give only those that match all of the filters it's given:
+an artist among their performers, the collective whose takeover their event is, any of the genres it's given among
+their `genres`, whether they're recorded, i.e. have a `soundcloudTrack`, even one whose `url` is null, or a
+`youtubeVideo`, whether they're cancelled, and a time range, `from` and `to`, like the events', which is about their
+event's `start`.
 
 ## `GET /api/events`
 
@@ -78,6 +93,39 @@ Every query parameter can be left out (see [Upcoming and past](#upcoming-and-pas
 
 Fails with 400 if a query parameter is given more than once, if `from` or `to` is empty or isn't an instant with
 Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`.
+
+## `GET /api/sets`
+
+Every query parameter can be left out, and the list only has the public sets that match all of those given (see
+[Public sets](#public-sets)):
+
+| Query parameter | |
+|---|---|
+| `artist` | An artist's id: only the sets with that artist among their performers. An unknown artist has none |
+| `takeover` | A collective's id: only the sets of that collective's takeovers. An unknown collective has none |
+| `genre` | A genre, an id of `GENRES` in `server/src/artists/profile.ts`: only the sets with it among their `genres`. It can be given more than once, e.g. `genre=techno&genre=house`, for the sets with any of them |
+| `recorded` | `true` for only the sets with a `soundcloudTrack`, even one whose `url` is null, or a `youtubeVideo`, `false` for only those with neither |
+| `cancelled` | `true` for only the cancelled sets, `false` for only those that aren't |
+| `from` | An instant: only the sets of the events that start at that instant or after it |
+| `to` | An instant: only the sets of the events that start before it |
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `sets` | list of public sets | Every one that matches, in the order of [Public sets](#public-sets) |
+
+Fails with 400 if a query parameter other than `genre` is given more than once, if a `genre` isn't one of `GENRES`, if
+`recorded` or `cancelled` isn't `true` or `false`, if `from` or `to` is empty or isn't an instant with Québec's offset
+then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`.
+
+## `GET /api/sets/:id`
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `set` | public set | |
+
+Fails with 404 when there's no such set, or when its session isn't announced.
 
 ## `GET /api/events/flyers/:image/:size`
 

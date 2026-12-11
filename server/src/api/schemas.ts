@@ -96,6 +96,14 @@ export function repeatable<Item extends z.ZodType>(item: Item) {
   return z.preprocess((sent) => (typeof sent === 'string' ? [sent] : sent), z.array(item))
 }
 
+// A query parameter that's "true" or "false", as a boolean, or left out, whose error names it, `name`.
+export function trueOrFalse(name: string) {
+  return z
+    .enum(['true', 'false'], { error: `\`${name}\` must be true or false` })
+    .transform((sent) => sent === 'true')
+    .optional()
+}
+
 // Plain text on several lines, e.g. a session's description, whose error is `error`: each \r\n or \r becomes \n, and it's
 // trimmed, but its spaces and line breaks are kept, then up to `maxLength` characters. Empty for none.
 export function multilineText(maxLength: number, error: string) {
