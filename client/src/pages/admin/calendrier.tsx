@@ -348,71 +348,91 @@ export function Calendrier() {
   )
 }
 
-// The legend's entries, with the classes of their looks, as the month's blocks have them, their tooltips, and the team
-// member's calendar that each links to, if any: its path, and what its link says it's the calendar of.
-const LEGEND = [
-  { kind: 'session', look: 'calendar-session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'sessions' } },
+// The legend's entries: their looks, as the month's blocks have them, their swatch's mark, if any, their tooltips, and
+// the team member's calendar each links to, if any.
+type LegendEntry = { kind: string; look: string; mark?: string; name: string; tip: string; calendar: { path: string; of: string } | null }
+const LEGEND: LegendEntry[] = [
+  { kind: 'session', look: 'calendar-session', name: 'session', tip: 'Toutes les sessions qui ont une date.', calendar: { path: 'sessions', of: 'des sessions' } },
+  {
+    kind: 'mine',
+    look: 'calendar-session calendar-mine',
+    mark: '★',
+    name: 'mes sessions',
+    tip: 'Session dont vous êtes responsable.',
+    calendar: { path: 'my-sessions', of: 'de mes sessions' },
+  },
   {
     kind: 'unavailability',
     look: 'calendar-unavailability',
     name: 'indisponible',
     tip: "Période où le studio n'est pas disponible pour des sessions.",
-    calendar: { path: 'unavailabilities', of: 'indisponibilités' },
+    calendar: { path: 'unavailabilities', of: 'des indisponibilités' },
   },
   {
     kind: 'available',
     look: 'calendar-available',
     name: 'disponible',
     tip: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
-    calendar: { path: 'availability', of: 'disponibilités' },
+    calendar: { path: 'availability', of: 'des disponibilités' },
   },
   { kind: 'conflict', look: 'calendar-conflict', name: 'conflit', tip: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.', calendar: null },
   {
     kind: 'unprotected',
     look: 'calendar-session calendar-unprotected',
     name: 'hors plage protégée',
-    tip: "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
+    tip: "Session qui n'est pas dans une plage protégée.",
     calendar: null,
   },
   {
     kind: 'unannounced',
     look: 'calendar-session calendar-unannounced',
     name: ANNOUNCED_LABELS.false,
-    tip: "Session qui n'est pas annoncée : seule l'équipe la voit.",
+    tip: "Session qui n'est pas annoncée publiquement.",
     calendar: null,
   },
-] as const
+]
 
-// What sessions, unavailabilities, available time, conflicts, sessions outside protected time and sessions that aren't
-// announced are, in tooltips, with their looks, and on narrow screens their marks (see calendrier.css), and the links
-// to the team member's calendars of the sessions, the unavailabilities and the available time once their token is
-// known.
+// What each kind of thing is, in tooltips, with its look, and on narrow screens its mark (see calendrier.css), and the
+// links to the team member's calendars once their token is known. Narrow screens fold it behind "légende", until it's
+// unfolded, while wider screens don't show that button.
 function Legend({ token }: { token: string | null }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
   return (
-    <ul className="calendar-legend" aria-label="Légende">
-      {LEGEND.map(({ kind, look, name, tip, calendar }) => (
-        <li key={kind}>
-          <span className={`calendar-swatch ${look}`} />
-          <Button className="calendar-legend-tip" tip={tip}>
-            {name}
-          </Button>
-          {calendar !== null && token !== null && <SubscribeLink calendar={calendar} token={token} />}
-        </li>
-      ))}
-      {/* Which only narrow screens need, whose month doesn't write sessions' status. */}
-      {(['done', 'cancelled'] as const).map((status) => (
-        <li key={status} className="calendar-legend-narrow">
-          <span className={`calendar-mark calendar-mark-session calendar-mark-${status}`} /> {SESSION_STATUS_LABELS[status]}
-        </li>
-      ))}
-    </ul>
+    <>
+      <button type="button" className="calendar-legend-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+        légende
+        <span aria-hidden="true" className="calendar-issues-chevron">
+          {open ? '⌄' : '›'}
+        </span>
+      </button>
+      <ul id={listId} className={open ? 'calendar-legend calendar-legend-open' : 'calendar-legend'} aria-label="Légende">
+        {LEGEND.map(({ kind, look, mark, name, tip, calendar }) => (
+          <li key={kind}>
+            <span className={`calendar-swatch ${look}`} aria-hidden="true">
+              {mark}
+            </span>
+            <Button className="calendar-legend-tip" tip={tip}>
+              {name}
+            </Button>
+            {calendar !== null && token !== null && <SubscribeLink calendar={calendar} token={token} />}
+          </li>
+        ))}
+        {/* Which only narrow screens need, whose month doesn't write sessions' status. */}
+        {(['done', 'cancelled'] as const).map((status) => (
+          <li key={status} className="calendar-legend-narrow">
+            <span className={`calendar-mark calendar-mark-session calendar-mark-${status}`} /> {SESSION_STATUS_LABELS[status]}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
-// A link to one of the team member's calendars, at `path`, the calendar of `of`, which opens the calendar app (see
-// docs/design/server/team-calendars.md): a calendar with a plus.
+// A link to one of the team member's calendars, at `path`, the calendar `of` what it has, e.g. « des sessions », which
+// opens the calendar app (see docs/design/server/team-calendars.md): a calendar with a plus.
 function SubscribeLink({ calendar: { path, of }, token }: { calendar: { path: string; of: string }; token: string }) {
-  const name = `s'abonner au calendrier des ${of}`
+  const name = `s'abonner au calendrier ${of}`
   return (
     <a className="calendar-subscribe" href={`webcal://${window.location.host}/${path}.ics?token=${token}`} aria-label={name} title={name}>
       <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">

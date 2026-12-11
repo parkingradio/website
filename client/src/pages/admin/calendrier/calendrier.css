@@ -318,8 +318,14 @@
   gap: 0.35rem;
 }
 
-/* A link to one of the team member's calendars, after "session", "indisponible" and "disponible": an icon as large as
-   the legend's text, in its grey, in a target as large as a finger needs, which overlaps what's around it rather than
+/* "légende", which folds the legend on narrow screens (see below), and which wider screens don't show: the legend's
+   text, with "À régler"'s chevron, in a target as large as a finger needs. */
+.admin .calendar-legend-toggle {
+  display: none;
+}
+
+/* A link to one of the team member's calendars, after the legend's entries that have one: an icon as large as the
+   legend's text, in its grey, in a target as large as a finger needs, which overlaps what's around it rather than
    spacing the legend out. */
 .admin .calendar-subscribe {
   display: inline-flex;
@@ -358,6 +364,15 @@
 
 .calendar-swatch.calendar-conflict {
   background: #fff;
+}
+
+/* The « ★ » of the team member's own sessions' marks on phones (see below), and of their swatch in the legend: small
+   enough to leave the corners of its square, and their dashes, to be seen. */
+.calendar-mark-session.calendar-mark-mine,
+.calendar-legend .calendar-mine {
+  font-size: 9px;
+  line-height: 10px;
+  text-align: center;
 }
 
 /* The month: seven columns as wide as each other, whatever their days have. */
@@ -438,9 +453,9 @@
 }
 
 /* The focus of the page's own controls: the days' numbers, their "+", the groups' headings and the rows of "À régler",
-   the rows of the list, the legend's links and words, and "À régler"'s first row. */
+   the rows of the list, the legend's button, links and words, and "À régler"'s first row. */
 .admin :is(.calendar-number, .calendar-add, .calendar-group-toggle, .calendar-line, .calendar-subscribe,
-    .calendar-legend-tip, .calendar-issues-header):focus-visible {
+    .calendar-legend-toggle, .calendar-legend-tip, .calendar-issues-header):focus-visible {
   outline: 2px solid #1d4fa3;
 }
 
@@ -707,6 +722,24 @@
     display: flex;
   }
 
+  .admin .calendar-legend-toggle,
+  .admin .calendar-legend-toggle:hover {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    margin-top: 0.5rem;
+    padding: 0 5px 0 0;
+    border: none;
+    background: none;
+    color: #666;
+    font-size: 12px;
+  }
+
+  .calendar-legend:not(.calendar-legend-open) {
+    display: none;
+  }
+
   .calendar-marks {
     display: flex;
     flex-wrap: wrap;
@@ -744,13 +777,6 @@
   .calendar-mark-unannounced,
   .calendar-legend .calendar-unannounced {
     border-style: dashed;
-  }
-
-  /* Small enough to leave the corners of its square, and their dashes, to be seen. */
-  .calendar-mark-session.calendar-mark-mine {
-    font-size: 9px;
-    line-height: 10px;
-    text-align: center;
   }
 
   /* Sessions outside protected time are striped in the sessions' blue, after the rules above, which would hide the

@@ -354,14 +354,19 @@ describe('Calendrier', () => {
       const legend = screen.getByRole('list', { name: 'Légende' })
       const tips = {
         session: 'Toutes les sessions qui ont une date.',
+        'mes sessions': 'Session dont vous êtes responsable.',
         indisponible: "Période où le studio n'est pas disponible pour des sessions.",
         disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
         conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-        'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
-        'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
+        'hors plage protégée': "Session qui n'est pas dans une plage protégée.",
+        'non annoncée': "Session qui n'est pas annoncée publiquement.",
       }
-      // With its look, e.g. the stripes of the sessions outside protected time.
+      // With its look, e.g. the stripes of the sessions outside protected time, or the « ★ » of the team member's own
+      // sessions, which screen readers leave out.
       expect(legend.querySelectorAll('.calendar-swatch.calendar-unprotected')).toHaveLength(1)
+      const mine = legend.querySelector('.calendar-swatch.calendar-session.calendar-mine')!
+      expect(mine).toHaveTextContent('★')
+      expect(mine).toHaveAttribute('aria-hidden', 'true')
       expect(within(legend).getAllByRole('button').map((button) => button.textContent)).toEqual(Object.keys(tips))
       for (const [name, tip] of Object.entries(tips)) {
         const button = within(legend).getByRole('button', { name })
@@ -369,6 +374,25 @@ describe('Calendrier', () => {
         fireEvent.click(button)
         expect(path()).toBe('/admin/calendrier')
       }
+    })
+
+    it('folds the legend behind "légende", which narrow screens alone show, until it\'s unfolded', async () => {
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR })
+      renderAt('/admin/calendrier')
+      await loaded()
+
+      const toggle = screen.getByRole('button', { name: 'légende' })
+      const legend = screen.getByRole('list', { name: 'Légende' })
+      // Folded when the page opens, which calendrier.css hides on narrow screens.
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle).toHaveAttribute('aria-controls', legend.id)
+      expect(legend).not.toHaveClass('calendar-legend-open')
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(legend).toHaveClass('calendar-legend-open')
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(legend).not.toHaveClass('calendar-legend-open')
     })
   })
 
@@ -2157,35 +2181,38 @@ describe('Calendrier', () => {
 
 describe("Calendrier's links to the team member's calendars", () => {
   const legend = () => screen.getByRole('list', { name: 'Légende' })
-  const link = (calendar: string) => within(legend()).getByRole('link', { name: `s'abonner au calendrier des ${calendar}` })
+  const link = (calendar: string) => within(legend()).getByRole('link', { name: `s'abonner au calendrier ${calendar}` })
   const webcal = (calendar: string) => `webcal://${location.host}/${calendar}.ics?token=${TOKEN}`
 
-  it('are in the legend, after "session", "indisponible" and "disponible", read once whatever the view or the month', async () => {
+  it('are in the legend, after "session", "mes sessions", "indisponible" and "disponible", read once whatever the view or the month', async () => {
     mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
     renderAt('/admin/calendrier')
 
-    await waitFor(() => link('sessions'))
-    expect(link('sessions')).toHaveAttribute('href', webcal('sessions'))
-    expect(link('sessions')).toHaveAttribute('title', "s'abonner au calendrier des sessions")
-    expect(link('indisponibilités')).toHaveAttribute('href', webcal('unavailabilities'))
-    expect(link('indisponibilités')).toHaveAttribute('title', "s'abonner au calendrier des indisponibilités")
-    expect(link('disponibilités')).toHaveAttribute('href', webcal('availability'))
-    expect(link('disponibilités')).toHaveAttribute('title', "s'abonner au calendrier des disponibilités")
-    // Only "session", "indisponible" and "disponible" have one.
+    await waitFor(() => link('des sessions'))
+    for (const [of, path] of [
+      ['des sessions', 'sessions'],
+      ['de mes sessions', 'my-sessions'],
+      ['des indisponibilités', 'unavailabilities'],
+      ['des disponibilités', 'availability'],
+    ]) {
+      expect(link(of)).toHaveAttribute('href', webcal(path))
+      expect(link(of)).toHaveAttribute('title', `s'abonner au calendrier ${of}`)
+    }
+    // Only "session", "mes sessions", "indisponible" and "disponible" have one.
     expect(
       within(legend())
         .getAllByRole('listitem')
         .map((item) => within(item).queryByRole('link') !== null),
-    ).toEqual([true, true, true, false, false, false, false, false])
+    ).toEqual([true, true, true, true, false, false, false, false, false])
 
     // Not read again when the month or the view changes.
     fireEvent.click(screen.getByRole('button', { name: 'mois suivant' }))
     await waitFor(() => expect(requestsTo('GET', DECEMBER)).toHaveLength(1))
-    expect(link('sessions')).toBeInTheDocument()
+    expect(link('des sessions')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'liste' }))
     await waitFor(() => expect(requestsTo('GET', LIST)).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'mois' }))
-    expect(link('indisponibilités')).toHaveAttribute('href', webcal('unavailabilities'))
+    expect(link('des indisponibilités')).toHaveAttribute('href', webcal('unavailabilities'))
     expect(requestsTo('GET', TOKEN_URL)).toHaveLength(1)
   })
 

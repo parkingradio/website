@@ -615,15 +615,30 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
   const legend = page.getByRole('list', { name: 'Légende' })
   const tooltip = page.getByRole('tooltip')
 
+  // On phones, it's folded behind "légende", as large as a finger needs, until that's tapped. Wider screens don't show
+  // that button.
+  const toggle = page.getByRole('button', { name: 'légende' })
+  if (isMobile) {
+    await expect(legend).toBeHidden()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(fingerSized((await toggle.boundingBox())!)).toBe(true)
+    await toggle.tap()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  } else {
+    await expect(toggle).toBeHidden()
+  }
+  await expect(legend).toBeVisible()
+
   // Once the links to the team member's calendars, which move the words, are there.
-  await expect(legend.getByRole('link')).toHaveCount(3)
+  await expect(legend.getByRole('link')).toHaveCount(4)
   const tips = {
     session: 'Toutes les sessions qui ont une date.',
+    'mes sessions': 'Session dont vous êtes responsable.',
     indisponible: "Période où le studio n'est pas disponible pour des sessions.",
     disponible: 'Plage protégée pour les sessions, sans session ni indisponibilité.',
     conflit: 'Une session et une indisponibilité qui se chevauchent, sauf si le conflit a été approuvé.',
-    'hors plage protégée': "Session à venir dont une partie n'est ni dans une plage protégée, ni pendant une indisponibilité.",
-    'non annoncée': "Session qui n'est pas annoncée : seule l'équipe la voit.",
+    'hors plage protégée': "Session qui n'est pas dans une plage protégée.",
+    'non annoncée': "Session qui n'est pas annoncée publiquement.",
   }
   for (const [name, tip] of Object.entries(tips)) {
     const button = legend.getByRole('button', { name, exact: true })
@@ -636,11 +651,11 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     }
   }
 
-  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. session's, over "conflit".
+  // On phones, tapping a tooltip only hides it, even where it covers another word, e.g. indisponible's, over "conflit".
   if (isMobile) {
     const conflit = legend.getByRole('button', { name: 'conflit' })
     await conflit.evaluate((word) => word.addEventListener('click', () => (word.dataset.clicked = '')))
-    await legend.getByRole('button', { name: 'session' }).tap()
+    await legend.getByRole('button', { name: 'indisponible' }).tap()
     const [tip, center] = [(await tooltip.boundingBox())!, await centerOf(conflit)]
     expect(overlap(tip, { ...center, width: 0, height: 0 }), 'the tooltip covers "conflit"').toBe(true)
     await tooltip.tap({ position: { x: center.x - tip.x, y: center.y - tip.y } })
@@ -652,13 +667,18 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
   // legend's next row.
   if (isMobile) {
     const boxes = await Promise.all((await legend.locator('button, a').all()).map(async (target) => (await target.boundingBox())!))
-    expect(boxes.map(fingerSized)).toEqual(Array(9).fill(true))
+    expect(boxes.map(fingerSized)).toEqual(Array(11).fill(true))
     for (const [i, box] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(overlap(box, other)).toBe(false)
   }
 
-  // Each calendar's path, and what it's the calendar of, which its link and its name say.
-  for (const [path, of] of [['sessions', 'sessions'], ['unavailabilities', 'indisponibilités'], ['availability', 'disponibilités']]) {
-    const icon = legend.getByRole('link', { name: `s'abonner au calendrier des ${of}` })
+  // Each calendar's path, what its link says it's the calendar of, and its name.
+  for (const [path, of, name] of [
+    ['sessions', 'des sessions', 'sessions'],
+    ['my-sessions', 'de mes sessions', 'mes sessions'],
+    ['unavailabilities', 'des indisponibilités', 'indisponibilités'],
+    ['availability', 'des disponibilités', 'disponibilités'],
+  ]) {
+    const icon = legend.getByRole('link', { name: `s'abonner au calendrier ${of}` })
     await expect(icon).toBeVisible()
     const link = new URL((await icon.getAttribute('href'))!)
     expect([link.protocol, link.host, link.pathname]).toEqual(['webcal:', new URL(baseURL!).host, `/${path}.ics`])
@@ -667,7 +687,7 @@ test("the legend says what each kind is, in tooltips, and links to the team memb
     expect(response.status()).toBe(200)
     const body = await response.text()
     // The stack doesn't say which environment the server is, so it's development.
-    expect(body).toContain(`X-WR-CALNAME:Parking Radio (development) · ${of}`)
+    expect(body).toContain(`X-WR-CALNAME:Parking Radio (development) · ${name}`)
     if (path === 'sessions') expect(body).toContain('SUMMARY:[UNANNOUNCED] ')
   }
   expect(await scrollsSideways(page)).toBe(false)

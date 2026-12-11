@@ -7,7 +7,7 @@ import { isUuid } from '../db/uuid.js'
 import { endsAfter, sessionsWhere } from '../sessions/store.js'
 import type { StoredSession } from '../sessions/store.js'
 
-// The tokens of the team's calendars, and the sessions of their calendar of sessions (see
+// The tokens of the team's calendars, and the sessions of their calendars of sessions (see
 // docs/design/server/team-calendars.md). Each team member's token is in their row, so that revoking them, which deletes
 // it, makes their links stop working.
 

@@ -17,6 +17,8 @@ import type { TeamCalendarsStore } from './store.js'
 const TOKEN = 'a'.repeat(64)
 // The team member whose token it is.
 const ADMIN = 'admin-1'
+// A session that only the team member `assigneeId` is assigned to.
+const assigned = (id: string, assigneeId: string) => storedSession({ id, assignees: [{ id: assigneeId, email: `${assigneeId}@example.com` }] })
 
 const store = {
   token: vi.fn<TeamCalendarsStore['token']>(async () => TOKEN),
@@ -82,7 +84,7 @@ async function buildApp() {
   return app
 }
 
-const PATHS = ['/sessions.ics', '/unavailabilities.ics', '/availability.ics']
+const PATHS = ['/sessions.ics', '/my-sessions.ics', '/unavailabilities.ics', '/availability.ics']
 
 // An event read from a feed.
 const span = (start: string, end: string, { title = '', wholeDay = false } = {}) => ({ start: new Date(start), end: new Date(end), wholeDay, title })
@@ -151,11 +153,20 @@ describe('GET /sessions.ics', () => {
 
   it("shows the team member whose token it is as busy during the sessions they're assigned to", async () => {
     const app = await buildApp()
-    const assigned = (id: string, assigneeId: string) => storedSession({ id, assignees: [{ id: assigneeId, email: `${assigneeId}@example.com` }] })
     store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
     const body = (await app.inject({ method: 'GET', url: `/sessions.ics?token=${TOKEN}` })).body
     expect(body).toMatch(/UID:session-session-1@parking\.radio\r\n(.+\r\n)*?TRANSP:OPAQUE\r\n/)
     expect(body).toMatch(/UID:session-session-2@parking\.radio\r\n(.+\r\n)*?TRANSP:TRANSPARENT\r\n/)
+  })
+})
+
+describe('GET /my-sessions.ics', () => {
+  it('has the sessions of /sessions.ics that the team member whose token it is is assigned to', async () => {
+    const app = await buildApp()
+    store.sessions.mockResolvedValueOnce([assigned('session-1', ADMIN), assigned('session-2', 'admin-2')])
+    const body = (await app.inject({ method: 'GET', url: `/my-sessions.ics?token=${TOKEN}` })).body
+    expect(body).toContain('UID:my-session-session-1@parking.radio\r\n')
+    expect(body).not.toContain('session-2')
   })
 })
 

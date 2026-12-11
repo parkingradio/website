@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ICAL from 'ical.js'
 import type { StoredSession } from '../sessions/store.js'
 import { storedSession as session, storedSet as set } from '../sessions/test-rows.js'
-import { availabilityCalendar, unavailabilitiesCalendar, sessionsCalendar } from './calendars.js'
+import { availabilityCalendar, mySessionsCalendar, unavailabilitiesCalendar, sessionsCalendar } from './calendars.js'
 import type { CalendarOptions, FeedWithRead } from './calendars.js'
 
 // The team's calendars, as iCalendar (see docs/design/server/team-calendars.md). An iCalendar parser, ical.js, reads
@@ -13,6 +13,8 @@ const NOW = new Date('2026-11-19T15:30:00Z')
 const OPTIONS: CalendarOptions = { siteOrigin: SITE, environment: 'production', now: NOW }
 // The team member whose calendar of sessions it is.
 const ADMIN = 'admin-1'
+// What a session they're assigned to has.
+const ASSIGNED = { assignees: [{ id: ADMIN, email: 'admin-1@example.com' }] }
 
 // The events of a calendar, as a parser reads them.
 function vevents(body: string) {
@@ -59,31 +61,29 @@ describe('sessionsCalendar', () => {
 
   it("shows the team member as busy during the sessions they're assigned to, unless they're cancelled, and free during the others", () => {
     const transp = (fields: Partial<StoredSession>) => onlyEvent(fields).value('transp')
-    const assigned = { assignees: [{ id: ADMIN, email: 'admin-1@example.com' }] }
-    expect(transp(assigned)).toBe('OPAQUE')
+    expect(transp(ASSIGNED)).toBe('OPAQUE')
     // Along with others.
-    expect(transp({ assignees: [{ id: 'admin-0', email: 'admin-0@example.com' }, ...assigned.assignees] })).toBe('OPAQUE')
-    expect(transp({ ...assigned, status: 'done', announced: false })).toBe('OPAQUE')
-    expect(transp({ ...assigned, status: 'cancelled' })).toBe('TRANSPARENT')
+    expect(transp({ assignees: [{ id: 'admin-0', email: 'admin-0@example.com' }, ...ASSIGNED.assignees] })).toBe('OPAQUE')
+    expect(transp({ ...ASSIGNED, status: 'done', announced: false })).toBe('OPAQUE')
+    expect(transp({ ...ASSIGNED, status: 'cancelled' })).toBe('TRANSPARENT')
     expect(transp({ assignees: [{ id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('TRANSPARENT')
     expect(transp({})).toBe('TRANSPARENT')
     // Its description doesn't say who's assigned.
-    expect(onlyEvent(assigned).value('description')).not.toMatch(/admin-1/)
+    expect(onlyEvent(ASSIGNED).value('description')).not.toMatch(/admin-1/)
   })
 
   it("marks the sessions the team member is assigned to with a ★, before everything else, even when they're cancelled", () => {
     const summary = (fields: Partial<StoredSession>) => onlyEvent(fields).value('summary')
-    const assigned = { assignees: [{ id: ADMIN, email: 'admin-1@example.com' }] }
-    expect(summary(assigned)).toBe('★ GUEST MIXES')
-    expect(summary({ assignees: [...assigned.assignees, { id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('★ GUEST MIXES')
-    expect(summary({ ...assigned, announced: false })).toBe('★ [UNANNOUNCED] GUEST MIXES')
-    expect(summary({ ...assigned, status: 'cancelled', name: 'LES NUITS BASSES TAKEOVER' })).toBe('★ [CANCELLED] LES NUITS BASSES TAKEOVER')
+    expect(summary(ASSIGNED)).toBe('★ GUEST MIXES')
+    expect(summary({ assignees: [...ASSIGNED.assignees, { id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('★ GUEST MIXES')
+    expect(summary({ ...ASSIGNED, announced: false })).toBe('★ [UNANNOUNCED] GUEST MIXES')
+    expect(summary({ ...ASSIGNED, status: 'cancelled', name: 'LES NUITS BASSES TAKEOVER' })).toBe('★ [CANCELLED] LES NUITS BASSES TAKEOVER')
     expect(summary({ assignees: [{ id: 'admin-2', email: 'admin-2@example.com' }] })).toBe('GUEST MIXES')
     // Folded between characters, never inside the ★'s octets.
-    const long = sessionsCalendar([session({ ...assigned, name: 'X'.repeat(64) })], ADMIN, OPTIONS)
+    const long = sessionsCalendar([session({ ...ASSIGNED, name: 'X'.repeat(64) })], ADMIN, OPTIONS)
     // SUMMARY:, then the ★, of 3 octets, and a space: 12 octets, then 63 X, which make 75.
     expect(long).toContain(`\r\nSUMMARY:★ ${'X'.repeat(63)}\r\n X\r\n`)
-    expect(onlyEvent({ ...assigned, name: 'X'.repeat(64) }).value('summary')).toBe(`★ ${'X'.repeat(64)}`)
+    expect(onlyEvent({ ...ASSIGNED, name: 'X'.repeat(64) }).value('summary')).toBe(`★ ${'X'.repeat(64)}`)
   })
 
   it('marks a cancelled session, then one that is not announced, before its title', () => {
@@ -101,6 +101,34 @@ describe('sessionsCalendar', () => {
     const description = (fields: Partial<StoredSession>) => onlyEvent(fields).value('description')
     expect(description({ type: 'synth-meetup' })).toMatch(/^OPEN JAM\n\n./)
     expect(description({ type: 'synth-meetup', status: 'cancelled' })).not.toMatch(/OPEN JAM/)
+  })
+})
+
+describe('mySessionsCalendar', () => {
+  it("is named after the team member's sessions", () => {
+    expect(mySessionsCalendar([], ADMIN, OPTIONS)).toContain('\r\nNAME:Parking Radio · mes sessions\r\nX-WR-CALNAME:Parking Radio · mes sessions\r\n')
+  })
+
+  it('has only the sessions the team member is assigned to, along with others or not, with UIDs of their own, without a ★', () => {
+    const rows = [
+      session(ASSIGNED),
+      session({ id: 'session-2', assignees: [{ id: 'admin-0', email: 'admin-0@example.com' }, ...ASSIGNED.assignees] }),
+      session({ id: 'session-3', assignees: [{ id: 'admin-2', email: 'admin-2@example.com' }] }),
+      session({ id: 'session-4' }),
+    ]
+    const events = vevents(mySessionsCalendar(rows, ADMIN, OPTIONS))
+    expect(events.map(({ value }) => value('uid'))).toEqual(['my-session-session-1@parking.radio', 'my-session-session-2@parking.radio'])
+    expect(events.map(({ value }) => value('summary'))).toEqual(['GUEST MIXES', 'GUEST MIXES'])
+  })
+
+  it("shows the team member as busy during their sessions, unless they're cancelled, which stay", () => {
+    const of = (fields: Partial<StoredSession>) => {
+      const { value } = vevents(mySessionsCalendar([session({ ...ASSIGNED, ...fields })], ADMIN, OPTIONS))[0]
+      return { status: value('status'), transp: value('transp') }
+    }
+    expect(of({})).toEqual({ status: null, transp: 'OPAQUE' })
+    expect(of({ status: 'done', announced: false })).toEqual({ status: null, transp: 'OPAQUE' })
+    expect(of({ status: 'cancelled' })).toEqual({ status: 'CANCELLED', transp: 'TRANSPARENT' })
   })
 })
 

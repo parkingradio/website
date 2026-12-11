@@ -7,7 +7,7 @@ import type { CalendarFeedsStore } from '../calendar/feeds.js'
 import { calendarInputs } from '../calendar/inputs.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore } from '../sessions/store.js'
-import { availabilityCalendar, sessionsCalendar, unavailabilitiesCalendar } from './calendars.js'
+import { availabilityCalendar, mySessionsCalendar, sessionsCalendar, unavailabilitiesCalendar } from './calendars.js'
 import type { TeamCalendarsStore } from './store.js'
 
 // The team's calendars, and the token in their links (see docs/design/server/team-calendars.md). The calendars aren't
@@ -57,13 +57,19 @@ export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, 
 
   const sendCalendar = (reply: FastifyReply, body: string) => reply.type('text/calendar; charset=utf-8').send(body)
 
-  app.get('/sessions.ics', { onSend: noStore }, async (request, reply) => {
+  // The calendar that `calendarOf` makes of the sessions that end after a year back, for the team member whose token it
+  // is.
+  const sessionsFeed = (calendarOf: typeof sessionsCalendar) => async (request: FastifyRequest, reply: FastifyReply) => {
     const userId = await authorized(request, reply)
     if (userId === null) return reply
     const now = new Date()
     const rows = await store.sessions(yearBack(now))
-    return sendCalendar(reply, sessionsCalendar(rows, userId, { siteOrigin, environment, now }))
-  })
+    return sendCalendar(reply, calendarOf(rows, userId, { siteOrigin, environment, now }))
+  }
+
+  app.get('/sessions.ics', { onSend: noStore }, sessionsFeed(sessionsCalendar))
+
+  app.get('/my-sessions.ics', { onSend: noStore }, sessionsFeed(mySessionsCalendar))
 
   app.get('/unavailabilities.ics', { onSend: noStore }, async (request, reply) => {
     if ((await authorized(request, reply)) === null) return reply
