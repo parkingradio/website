@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { afterAll, afterEach, beforeEach, vi } from 'vitest'
+import type { TestContext } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { mockFetch, stubTurnstile } from './test-utils'
 
@@ -27,6 +28,20 @@ if (!('showModal' in HTMLDialogElement.prototype)) {
     },
   })
 }
+
+// A test that times out keeps running in the background, sharing React's act() scope, the stubbed `fetch`, the clock
+// and the DOM with the tests after it, which can then fail for no reason of their own (e.g. render nothing, once an
+// act() scope is left open). So a file stops at its first timeout, of a test or of one of its hooks: the tests after
+// it are skipped, but not the one that timed out when it's retried. Registered first, so that a skipped test sets up
+// nothing.
+let abandoned: TestContext['task'] | undefined
+beforeEach(({ task, signal, skip, onTestFinished }) => {
+  if (abandoned && abandoned !== task) skip(`"${abandoned.name}" timed out and may still be running`)
+  // Once every hook has run, even when one of them fails. The signal is the test's, whichever attempt times out.
+  onTestFinished(() => {
+    if (signal.aborted) abandoned ??= task
+  })
+})
 
 beforeEach(() => {
   // ConfigProvider fetches /api/config on mount, so every test that renders it needs that request

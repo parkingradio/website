@@ -67,9 +67,11 @@ function sentParts() {
   }
 }
 
+// The button is found by its text, like the parts' titles (see `section`).
 async function send() {
+  const button = screen.getByText('envoyer ma candidature', { selector: 'button' })
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'envoyer ma candidature' }))
+    fireEvent.click(button)
   })
 }
 
@@ -91,10 +93,14 @@ const CALENDAR_DAY = /^\w{3} \d+ \p{L}+ \d{4}$/u
 
 type Queries = BoundFunctions<typeof queries>
 
-// The part of the form with this title, to look for its fields in. A query over the whole form takes tens of milliseconds
-// in jsdom, which goes through the whole page for the labels and styles of each of its many buttons (genres, days).
+// The part of the form with this title, whose title is found by its text: a query by role over the whole form takes
+// tens of milliseconds in jsdom, which goes through the whole page for the labels and styles of each of its many
+// buttons (genres, days).
+const section = (title: string) => screen.getByText(title, { selector: 'h2' }).closest('section')!
+
+// The part of the form with this title, to look for its fields in.
 function part(title: string): Queries {
-  return within(screen.getByRole('heading', { level: 2, name: title }).closest('section')!)
+  return within(section(title))
 }
 
 // Types `value` in a text field.
@@ -570,7 +576,7 @@ describe('Appliquer', () => {
     const artist = part("L'artiste")
     fireEvent.click(artist.getByRole('radio', { name: /^Artiste/ }))
     await pick(/^Pays/, 'canada', /^Canada/, artist)
-    const alone = prompts(["L'artiste", 'Présentation'].map((title) => screen.getByRole('heading', { level: 2, name: title }).closest('section')!))
+    const alone = prompts(["L'artiste", 'Présentation'].map(section))
     expect(alone).toEqual(
       expect.arrayContaining([
         'nom de la ville',
