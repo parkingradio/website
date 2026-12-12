@@ -179,18 +179,22 @@ Once a migration has succeeded, though, an older image may not work with the dat
 migration to apply, but its queries can need what the migration removed. For instance, after `0004_collectives`, which
 removes artists' `kind` and `members`, every query an older server makes on artists fails. That's also the case when a
 handover rolls back, or the site is brought back by hand, after the new server migrated the database. A problem found
-after such a migration is fixed forward, with a new image. Before deploying a migration that removes something older
-images need, take a manual snapshot of the database, and wait for it to be ready:
+after such a migration is fixed forward, with a new image.
+
+As a last resort, the database can be restored from its automated backups to any second within the last 7 days. This
+creates a new database instance outside Terraform, which has to be swapped in by hand, and loses what was written since.
+To undo a deploy's migrations, restore it to the time logged on the `starting the stack and waiting for /healthz` line
+in the earliest handover log of the deploy that applied them (the workflow's `Terraform apply` step, or the terminal).
+At that second, the old stack has stopped and the new server hasn't started yet (see
+[How a deploy hands over](#how-a-deploy-hands-over)).
 
 ```sh
-aws rds create-db-snapshot --db-instance-identifier parking-radio-production \
-                           --db-snapshot-identifier parking-radio-production-before-<what>
-aws rds wait db-snapshot-available --db-snapshot-identifier parking-radio-production-before-<what>
+export AWS_PROFILE=your-aws-profile
+aws rds restore-db-instance-to-point-in-time --region us-east-1 --restore-time <time>                      \
+                                             --source-db-instance-identifier parking-radio-production          \
+                                             --target-db-instance-identifier parking-radio-production-restored \
+                                             --db-subnet-group-name parking-radio-production --no-publicly-accessible
 ```
-
-Restoring that snapshot, or restoring the database to a point in time within the 7 days of automated backups, is a last
-resort rather than a way to roll back: either one creates a new database instance, outside Terraform, which then has to
-be swapped in by hand.
 
 ## Creating admins
 
