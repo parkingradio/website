@@ -23,10 +23,12 @@ test('Programmation lists the announced sessions by month, with a line each, and
   await expect(flyer).toHaveJSProperty('naturalWidth', 320)
   if (isMobile) {
     await expect(meetup.getByRole('link')).toHaveText('RA →', { useInnerText: true })
-    // The flyer, beside the lineup, the title and the times, is no taller than them.
-    const [flyerBox, mainBox, timesBox] = [await meetup.locator('.flyer').boundingBox(), await meetup.locator('.main').boundingBox(), await meetup.locator('.times').boundingBox()]
-    expect(flyerBox!.x + flyerBox!.width).toBeLessThanOrEqual(mainBox!.x)
-    expect(flyerBox!.y + flyerBox!.height).toBeLessThanOrEqual(timesBox!.y + timesBox!.height)
+    // The flyer is under the date, in its column, left of the lineup.
+    const [flyerBox, dateBox, mainBox] = await Promise.all(['.flyer', '.date', '.main'].map(async (part) => (await meetup.locator(part).boundingBox())!))
+    expect(flyerBox.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height)
+    expect(flyerBox.x).toBeLessThan(dateBox.x + dateBox.width)
+    expect(dateBox.x).toBeLessThan(flyerBox.x + flyerBox.width)
+    expect(flyerBox.x + flyerBox.width).toBeLessThanOrEqual(mainBox.x)
   } else {
     await expect(meetup.getByRole('link')).toHaveText('voir sur RA →', { useInnerText: true })
   }

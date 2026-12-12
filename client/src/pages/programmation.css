@@ -650,10 +650,9 @@
   display: none;
 }
 
-/* Narrower, the days of the week scroll sideways, and each event's line has its date, then its flyer, then three rows: its
-   lineup, with its link next to it, its tags, and its times. The flyer is a larger square than on wider screens, but no
-   taller than the three rows. The calendar follows this width with a query that has to stay equal to it (NARROW in
-   programmation/calendar.tsx). */
+/* Narrower, the days of the week scroll sideways, and each event's line has its date, with its flyer under it, then three
+   rows: its lineup, with its link next to it, its tags, and its times. The calendar follows this width with a query that
+   has to stay equal to it (NARROW in programmation/calendar.tsx). */
 @media (max-width: 800px) {
   .programmation .week > ol {
     display: flex;
@@ -672,16 +671,18 @@
   }
 
   .programmation .event {
-    /* The date as wide as the widest, e.g. "mer 14", and narrower gaps than on wider screens, to leave the lineup room. */
-    grid-template-columns: 3rem var(--flyer) minmax(0, 1fr) auto;
+    /* The flyer fills the date's column, under the date. When the date and the flyer are taller than the three rows, the
+       last row takes the difference, under the times, so that the rows keep their spacing. */
+    grid-template-columns: var(--flyer) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
     grid-template-areas:
-      'date flyer main ra'
-      'date flyer tags tags'
-      'date flyer times times';
-    column-gap: 10px;
-    row-gap: 4px;
+      'date main ra'
+      'date tags tags'
+      'date times times';
+    row-gap: var(--row-gap);
     padding-block: 10px;
-    --flyer: 48px;
+    --flyer: 3.5rem;
+    --row-gap: 4px;
   }
 
   .programmation .event .date {
@@ -689,9 +690,12 @@
     align-self: start;
   }
 
+  /* Under the date's line, as far from it as the rows are from each other, even on the lines without a date, so that the
+     flyers line up down the list. */
   .programmation .event .flyer {
-    grid-area: flyer;
+    grid-area: date;
     align-self: start;
+    margin-top: calc(1lh + var(--row-gap));
   }
 
   .programmation .event .main {
@@ -704,6 +708,7 @@
 
   .programmation .event .times {
     grid-area: times;
+    align-self: start;
     justify-self: start;
     color: #666;
   }
