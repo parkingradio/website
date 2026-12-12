@@ -182,11 +182,12 @@ handover rolls back, or the site is brought back by hand, after the new server m
 after such a migration is fixed forward, with a new image.
 
 As a last resort, the database can be restored from its automated backups to any second within the last 7 days. This
-creates a new database instance outside Terraform, which has to be swapped in by hand, and loses what was written since.
-To undo a deploy's migrations, restore it to the time logged on the `starting the stack and waiting for /healthz` line
-in the earliest handover log of the deploy that applied them (the workflow's `Terraform apply` step, or the terminal).
-At that second, the old stack has stopped and the new server hasn't started yet (see
-[How a deploy hands over](#how-a-deploy-hands-over)).
+creates a new database instance outside Terraform, which has to be swapped in by hand (e.g. it needs the database's
+security group, `parking-radio-production-rds`), and loses what was written since. To undo migrations, restore it to
+the time logged on the `starting the stack and waiting for /healthz` line of the earliest handover that started a server
+with them, in its deploy's log (the workflow's `Terraform apply` step, or the terminal). By then, the old stack had
+stopped and the new server hadn't started (see [How a deploy hands over](#how-a-deploy-hands-over)). An image from
+before the migrations has to be deployed too: a server that has them applies them again when it starts.
 
 ```sh
 export AWS_PROFILE=your-aws-profile
