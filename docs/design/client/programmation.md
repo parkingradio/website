@@ -90,7 +90,9 @@ one line, with:
   after the event, e.g. "voir sur RA : SYNTH MEETUPS, samedi 3 octobre 2026".
 
 A cancelled event stays listed, crossed out, with an "annulé" tag. Tags aren't links. On narrow screens like phones,
-the flyer is left out, the title and the times go under the lineup, and the link, on the lineup's line, reads "RA →".
+the title and the times go under the lineup, and the link, on the lineup's line, reads "RA →". The flyer goes under the
+date, as wide as the date's column, and just as far down on the lines that leave the date out, so that the flyers line
+up down the list.
 
 ## Calendrier
 

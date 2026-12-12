@@ -13,18 +13,23 @@ test('Programmation lists the announced sessions by month, with a line each, and
   await withFeature(page, 'nouvelle-programmation')
   await page.goto('/programmation')
 
-  // The synth meetup in two days, which has an event on RA and a flyer, which the server serves, and isn't on a phone.
+  // The synth meetup in two days, which has an event on RA and a flyer, which the server serves.
   const meetup = page.locator('li.event').filter({ has: page.getByRole('link', { name: `voir sur RA : SYNTH MEETUPS, ${longDay(2)}` }) })
   await expect(meetup.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2403003')
   await expect(meetup.locator('.lineup')).toHaveText('OPEN JAM')
   const flyer = meetup.locator('.flyer img')
   await expect(flyer).toHaveAttribute('src', /^\/api\/events\/flyers\/[0-9a-f]{64}\/w320\.v2\.webp$/)
+  await flyer.scrollIntoViewIfNeeded()
+  await expect(flyer).toHaveJSProperty('naturalWidth', 320)
   if (isMobile) {
-    await expect(flyer).toBeHidden()
     await expect(meetup.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+    // The flyer is under the date, as wide as its column, left of the lineup.
+    const [flyerBox, dateBox, mainBox] = await Promise.all(['.flyer', '.date', '.main'].map(async (part) => (await meetup.locator(part).boundingBox())!))
+    expect(flyerBox.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height)
+    expect(flyerBox.x).toBeCloseTo(dateBox.x, 0)
+    expect(flyerBox.width).toBeCloseTo(dateBox.width, 0)
+    expect(flyerBox.x + flyerBox.width).toBeLessThanOrEqual(mainBox.x)
   } else {
-    await flyer.scrollIntoViewIfNeeded()
-    await expect(flyer).toHaveJSProperty('naturalWidth', 320)
     await expect(meetup.getByRole('link')).toHaveText('voir sur RA →', { useInnerText: true })
   }
   // The title in lowercase, and the lineup in capitals.
@@ -115,6 +120,7 @@ test('Programmation shows the events a month at a time in « calendrier », with
     const line = page.locator('.calendar-events li.event').filter({ hasText: 'OPEN JAM' })
     await expect(line.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2403003')
     await expect(line.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+    await expect(line.locator('.flyer img')).toBeVisible()
   } else {
     const meetup = month.getByRole('cell', { name: new RegExp(`^${longDay(2)}`) }).locator('li').filter({ hasText: 'OPEN JAM' })
     await expect(meetup).toContainText('18 h')
