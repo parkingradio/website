@@ -690,8 +690,8 @@
     align-self: start;
   }
 
-  /* Under the date's line, as far from it as the rows are from each other, even on the lines without a date, so that the
-     flyers line up down the list. */
+  /* Under the date's line, whose font the flyer shares, as far from it as the rows are from each other, even on the lines
+     without a date, so that the flyers line up down the list. */
   .programmation .event .flyer {
     grid-area: date;
     align-self: start;
