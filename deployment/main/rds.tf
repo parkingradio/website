@@ -1,8 +1,7 @@
 # This file provisions the Postgres database that the app talks to. It is a private RDS instance
 # only accessible by the app instance.
 #
-# It is backed up automatically and can be restored to any second within the last 7 days (see
-# "Database migrations" in docs/deployment.md).
+# It is backed up automatically and can be restored to any second within the last 7 days.
 #
 # In production, the database can't be deleted without first turning off deletion protection, and
 # deleting it takes a final snapshot and keeps the automated backups. This requires manual steps

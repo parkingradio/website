@@ -181,13 +181,11 @@ removes artists' `kind` and `members`, every query an older server makes on arti
 handover rolls back, or the site is brought back by hand, after the new server migrated the database. A problem found
 after such a migration is fixed forward, with a new image.
 
-As a last resort, the database can be restored from its automated backups to any second within the last 7 days. This
-creates a new database instance outside Terraform, which has to be swapped in by hand (e.g. it needs the database's
-security group, `parking-radio-production-rds`), and loses what was written since. To undo migrations, restore it to
-the time logged on the `starting the stack and waiting for /healthz` line of the earliest handover that started a server
-with them, in its deploy's log (the workflow's `Terraform apply` step, or the terminal). By then, the old stack had
-stopped and the new server hadn't started (see [How a deploy hands over](#how-a-deploy-hands-over)). An image from
-before the migrations has to be deployed too: a server that has them applies them again when it starts.
+As a last resort, the database can be restored to any second within the last 7 days. This creates a new database
+instance outside Terraform, which has to be swapped in by hand, and loses what was written since. To undo migrations,
+restore it to the time on the `starting the stack and waiting for /healthz` line of the earliest handover that started a
+server with them, and not a second later, since the log's times are rounded down. An image from before the migrations
+has to be deployed too: a newer server applies them again.
 
 ```sh
 export AWS_PROFILE=your-aws-profile
