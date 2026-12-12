@@ -24,7 +24,8 @@ test('Programmation lists the announced sessions by month, with a line each, and
   if (isMobile) {
     await expect(meetup.getByRole('link')).toHaveText('RA →', { useInnerText: true })
     // The flyer, beside the lineup, the title and the times, is no taller than them.
-    const [flyerBox, timesBox] = [await meetup.locator('.flyer').boundingBox(), await meetup.locator('.times').boundingBox()]
+    const [flyerBox, mainBox, timesBox] = [await meetup.locator('.flyer').boundingBox(), await meetup.locator('.main').boundingBox(), await meetup.locator('.times').boundingBox()]
+    expect(flyerBox!.x + flyerBox!.width).toBeLessThanOrEqual(mainBox!.x)
     expect(flyerBox!.y + flyerBox!.height).toBeLessThanOrEqual(timesBox!.y + timesBox!.height)
   } else {
     await expect(meetup.getByRole('link')).toHaveText('voir sur RA →', { useInnerText: true })
