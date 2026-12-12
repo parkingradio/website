@@ -95,8 +95,13 @@ test('the seeded sessions are listed, searched and filtered, and on the pages of
   await sets.getByRole('link', { name: 'Kwame Asante', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Kwame Asante', exact: true })).toBeVisible()
   const his = page.getByRole('table', { name: 'Sets' })
-  await expect(rowsOf(his, 'ONDE COMMUNE TAKEOVER').getByRole('cell').nth(1)).toHaveText('1 h')
+  // After its cover, its day and its session.
+  await expect(rowsOf(his, 'ONDE COMMUNE TAKEOVER').getByRole('cell').nth(3)).toHaveText('1 h')
   await expect(his.locator(`a[href="${sessionPage}"]`)).toHaveCount(1)
+  // Whose day leads to the set's own page.
+  await rowsOf(his, 'ONDE COMMUNE TAKEOVER').locator('a[href^="/admin/sets/"]').click()
+  await expect(page.getByRole('heading', { level: 1, name: /^Set de Kwame Asante, ONDE COMMUNE TAKEOVER, / })).toBeVisible()
+  await page.goBack()
   await expect(his).not.toContainText('Clémentine Brûlée')
 
   // And so does the page of the collective whose takeover it is.

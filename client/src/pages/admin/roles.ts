@@ -48,6 +48,7 @@ export const isAssigned = (session: { assignees: { id: string }[] }, id: string 
 export const SECTIONS: readonly { path: string; label: string; only?: { role: Restricted; page: PageName } }[] = [
   { path: '/admin/candidatures', label: 'candidatures' },
   { path: '/admin/sessions', label: 'sessions' },
+  { path: '/admin/sets', label: 'sets' },
   { path: '/admin/artistes', label: 'artistes' },
   { path: '/admin/rotation', label: 'rotation radio', only: { role: 'staff', page: 'Rotation' } },
   { path: '/admin/direct', label: 'en direct', only: { role: 'staff', page: 'Direct' } },

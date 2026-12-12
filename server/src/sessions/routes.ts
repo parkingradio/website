@@ -126,8 +126,8 @@ export function sessionReference(session: Omit<StoredSession, 'sets'>): z.infer<
 
 // A set, as the endpoints that give sets on their own return it, with a few of its session's fields.
 const SetWithSession = SetBody.extend({
-  session: SessionBody.pick({ id: true, title: true, start: true, status: true, announced: true, takeover: true }).meta({
-    description: "Its session's id, title, start, status, whether it is announced, and takeover",
+  session: SessionBody.pick({ id: true, title: true, start: true, status: true, announced: true, takeover: true, assignees: true }).meta({
+    description: "Its session's id, title, start, status, whether it is announced, takeover, and assignees",
   }),
 }).meta({ id: 'SetWithSession' })
 type SetWithSession = z.infer<typeof SetWithSession>
@@ -280,8 +280,8 @@ function setBody(row: StoredSet): SetBody {
 
 // A set, with a few of its session's fields.
 function setWithSession({ set, session }: StoredSetWithSession): SetWithSession {
-  const { status, announced, takeover } = session
-  return { ...setBody(set), session: { ...sessionReference(session), status, announced, takeover } }
+  const { status, announced, takeover, assignees } = session
+  return { ...setBody(set), session: { ...sessionReference(session), status, announced, takeover, assignees } }
 }
 
 export function sessionBody(row: StoredSession): SessionBody {

@@ -72,6 +72,14 @@ export function ApplicationsFailure({ message }: { message: string }) {
   )
 }
 
+export function SetsFailure({ message }: { message: string }) {
+  return (
+    <p className="admin-error" role="alert">
+      Les sets n'ont pas pu être chargés&nbsp;: {message}
+    </p>
+  )
+}
+
 export function SessionsFailure({ message }: { message: string }) {
   return (
     <p className="admin-error" role="alert">

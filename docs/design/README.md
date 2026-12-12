@@ -69,6 +69,7 @@ design: when they disagree, these documents still win.
 | [Calendrier](client/admin/calendrier.md) | The studio's calendar: sessions and unavailabilities, its available time, their conflicts, which the team approves when they're expected, the sessions outside protected time, the sessions without an assignee, and the sessions without a date |
 | [Candidatures](client/admin/candidatures.md) | Going through applications |
 | [Sessions](client/admin/sessions.md) | Sessions at the studio and their sets: who runs them, who played, when, and their recordings |
+| [Sets](client/admin/sets.md) | The sets on their own, whatever their session, and each one's page, where it's changed, moved or deleted |
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |

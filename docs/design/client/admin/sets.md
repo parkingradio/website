@@ -1,0 +1,120 @@
+# Sets
+
+At `/admin/sets`: the sets on their own, whatever their session (see
+[Sets, in Sessions](../../server/sessions.md#sets)), e.g. to find those played but not recorded yet. A set's status is
+shown as "planifié", "joué" or "annulé", and its rows are colored by status (see
+[Status colors](layout.md#status-colors)). Sets are named as outside their session's page, with their session's title
+and day, e.g. "Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026" (see [Names, in Sessions](sessions.md#names)).
+
+## The list
+
+The section lists the sets, each with:
+
+- Its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a plain grey box of the
+  same size when it has none, like [Rotation radio](rotation.md)'s, though smaller, so that the list fits beside the
+  menu on a laptop's screen. Screen readers skip it, since the row names the set.
+- Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)).
+- Its session's title ("Session"), linking to the session's page.
+- "Durée", "Artistes", "Prestation", "Genres", "Liens" and "Statut", as a session's set rows show them (see
+  [A session's page](sessions.md#a-sessions-page)). Its status is a dropdown that changes it as soon as another status
+  is picked, without confirming, as in the list of sessions (see [The list, in Sessions](sessions.md#the-list)): only
+  the dropdown that changed is locked while it's saved, and when the status can't be changed, the list says why above
+  it, naming the set, and its row keeps its status. A resident can't use the dropdowns of the sets of the sessions that
+  aren't theirs, and nobody can un-cancel the set of a cancelled session (see
+  [Status, in Sessions](../../server/sessions.md#status)): its dropdown can't be used, and says « La session est
+  annulée : on ne peut pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+
+Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
+opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). Another group of buttons,
+"Enregistrement", shows only the sets that are recorded ("enregistrés"), i.e. that have a track on SoundCloud or a video
+on YouTube (see [Links, in Sessions](../../server/sessions.md#links)), or those that aren't ("non enregistrés"), or
+both ("tous"), which it opens on, and which its address leaves out (`recorded=true`, `recorded=false`, or nothing). A
+set whose status no longer matches what the buttons show leaves the list as soon as that's saved. With "tous", it
+stays.
+
+A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
+genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
+"samedi 14 novembre 2026", which "14 nov" finds), or "date à déterminer". The buttons of each group count the sets that
+the search, and the other group's buttons, find. Clicking "Date" (`date`, by session, as the list of sessions sorts them
+by date, a session's sets in their order either way), "Session" (`session`, by its title), "Artistes" (`artists`, by
+their performers' names, in order) or "Statut" (`status`: planifié, joué, then annulé) sorts the list by that column,
+and clicking it again sorts it the other way around. The list opens by date, the earliest first in "planifiés", and the
+latest first with another status or "tous", as the list of sessions does.
+
+## A set's page
+
+Clicking a set opens it at `/admin/sets/<id>`, with the list's parameters in its address (see
+[Going through a list](layout.md#going-through-a-list)), titled as it's called (see
+[Names, in Sessions](sessions.md#names)). Under the title, it says who added it and when, and who last changed it and
+when, if anyone did. From top to bottom, it then shows:
+
+- "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
+  It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,
+  and say « La session est annulée : on ne peut pas rétablir le set. » (see
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status can change its
+  session's (see [Status, in Sessions](../../server/sessions.md#status)).
+- "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
+  "déplacer", which opens the panel that moves the set to another session under it (see
+  [Moving it to another session](#moving-it-to-another-session)).
+- "Set": the set's details, which "modifier" changes in a form in their place (see
+  [A set's form, in Sessions](sessions.md#a-sets-form)):
+  - "Durée": how long it lasts.
+  - "Artistes": its performers, each linking to their page, or "-" once they've all been deleted.
+  - "Prestation": its performance types.
+  - "Genres": its genres.
+  - "SoundCloud" and "YouTube": its track and its video, each linking to it, showing its address, or "-" when it has
+    none.
+  - "Décalage de la vidéo": where its track starts in its video, in seconds, e.g. "4,5 s", or "-4,5 s" when the video
+    starts after the track (see [Links, in Sessions](../../server/sessions.md#links)).
+  - "Pochette": its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), in 16:9, or "-" when it has
+    none.
+  - "Candidatures": the applications it comes from, in the order of the performers, each linking to its page, and named
+    after its artist and by when it was received, e.g. "Aurore, reçue le 1 septembre 2026", or "-" when there are none.
+
+  Saving the form closes it, and the details then show the set as it was saved.
+- "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does. Its artists, and the
+  applications it comes from, stay, which the page says of those it has, e.g. « Le set sera supprimé pour de bon. Ses
+  artistes et ses candidatures restent. ».
+
+Once a change is saved that leaves the set's session with sets that add up to more than it, e.g. a longer set, the page
+warns of it at the top of "Session", above its session (see [Warnings](layout.md#warnings)), naming the session and
+linking to it, e.g. « ⚠ Les sets de HAUTE RIVE TAKEOVER, sam. 14 nov. 2026 durent 4 h 58, plus que la session (4 h). »,
+counting them as a session's page does (see [A session's page](sessions.md#a-sessions-page)), until another change is
+saved.
+
+A resident only changes the sets of the sessions they're assigned to (see
+[Assignees](../../server/sessions.md#assignees)). On the page of another session's set, they can't use its status's
+buttons, "déplacer", "modifier" or « supprimer le set », which say « Les résidents ne peuvent modifier que les sessions
+qui leur sont attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+
+Only one form is open at a time on a set's page, the set's or the panel that moves it: opening one closes the other,
+losing what wasn't saved.
+
+What's in the way of a change is named, and linked to, as [Errors, in Sessions](sessions.md#errors) says, the set's own
+session included, since a set's page isn't its session's.
+
+### Moving it to another session
+
+"déplacer" opens the panel that moves the set to another session right under it, whose field, options, and errors are
+those of [Moving a set to another session, in Sessions](sessions.md#moving-a-set-to-another-session). "annuler" closes
+it, and gives the focus back to "déplacer". Once the set is moved, the page shows it in the session it went to, its
+title included, with a notice at the top of "Session" that says which session it left, linking to it, until a form
+opens, or another change is saved, and the focus goes back to "déplacer".
+
+## Going through the list
+
+Above a set's title, "← sets" leads back to the list, and « ← précédente » and « suivante → » go through it (see
+[Going through a list](layout.md#going-through-a-list)). When the list of sets can't be loaded, the page says so in
+place of « précédente » and « suivante ».
+
+## Endpoints
+
+- `GET /api/admin/sets`, for the list, and on a set's page, for « précédente » and « suivante », and
+  `PUT /api/admin/sets/:id/status`, to change a set's status from the list.
+- `GET /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`, `PATCH /api/admin/sets/:id` and
+  `DELETE /api/admin/sets/:id`, for a set's page.
+- `GET /api/admin/sessions`, in the panel that moves the set to another session, each time it opens, and
+  `PUT /api/admin/sets/:id/session`, to move it.
+- `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and
+  `GET /api/admin/video/youtube-videos`, in the set's form, and `GET /api/admin/collectives/:id`, for a takeover's set,
+  each time the form opens, as on a session's page (see [Endpoints, in Sessions](sessions.md#endpoints)).

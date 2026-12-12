@@ -11,6 +11,7 @@ import { artistsStore } from '../artists/store.js'
 import { NO_PHOTOS } from '../artists/test-photos.js'
 import { collectivesRoutes } from '../collectives/routes.js'
 import { collectivesStore } from '../collectives/store.js'
+import { users } from '../db/schema.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { eventsRoutes } from '../events/routes.js'
@@ -49,7 +50,7 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  await database.db.execute(sql`truncate sessions, artists, collectives cascade`)
+  await database.db.execute(sql`truncate sessions, artists, collectives, users cascade`)
 })
 
 // A team member's request, which has to succeed.
@@ -128,7 +129,13 @@ describe('GET /api/admin/sets', () => {
   it('gives every set, whatever its status, with a few of its session\'s fields, as the session gives it', async () => {
     const ana = await createArtist('Ana')
     const ondes = await createCollective('Les Ondes', [ana])
-    const session = await createSession(DAY(10), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/private/s-Secret1' })], { type: 'takeover', takeover: ondes })
+    // A team member who has chosen their password, whom the session is assigned to.
+    const [louis] = await database.db.insert(users).values({ email: 'louis@example.com', passwordHash: 'hash', role: 'resident' }).returning({ id: users.id })
+    const session = await createSession(DAY(10), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/private/s-Secret1' })], {
+      type: 'takeover',
+      takeover: ondes,
+      assignees: [louis.id],
+    })
     await admin('PUT', `/api/admin/sets/${session.sets[0].id}/status`, { status: 'cancelled' })
     const undated = await createSession(null, [set([ana])])
 
@@ -137,14 +144,24 @@ describe('GET /api/admin/sets', () => {
     const sessions = [(await admin('GET', `/api/admin/sessions/${undated.id}`)).session, (await admin('GET', `/api/admin/sessions/${session.id}`)).session]
     // The sessions without a start first, and the set as the session gives it, its private link included.
     expect(sets).toEqual(
-      sessions.map(({ sets: [set], id, title, start, status, announced, takeover }) => ({ ...set, session: { id, title, start, status, announced, takeover } })),
+      sessions.map(({ sets: [set], id, title, start, status, announced, takeover, assignees }) => ({
+        ...set,
+        session: { id, title, start, status, announced, takeover, assignees },
+      })),
     )
     expect(sets[1]).toMatchObject({
       status: 'cancelled',
       soundcloudTrack: { url: 'https://soundcloud.com/parking/private/s-Secret1' },
-      session: { title: 'LES ONDES TAKEOVER', start: '2026-01-10T21:00:00-05:00', status: 'planned', announced: false, takeover: { id: ondes, name: 'Les Ondes' } },
+      session: {
+        title: 'LES ONDES TAKEOVER',
+        start: '2026-01-10T21:00:00-05:00',
+        status: 'planned',
+        announced: false,
+        takeover: { id: ondes, name: 'Les Ondes' },
+        assignees: [{ id: louis.id, email: 'louis@example.com' }],
+      },
     })
-    expect(sets[0].session.start).toBeNull()
+    expect(sets[0].session).toMatchObject({ start: null, assignees: [] })
 
     for (const listed of sets) expect(await admin('GET', `/api/admin/sets/${listed.id.toUpperCase()}`)).toEqual({ ok: true, set: listed })
   })

@@ -36,6 +36,7 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Calendrier](calendrier.md)
 - [Candidatures](candidatures.md)
 - [Sessions](sessions.md)
+- [Sets](sets.md)
 - [Artistes](artistes.md)
 - [Rotation radio](rotation.md), for staff and admins
 - [En direct](direct.md), for staff and admins
@@ -73,10 +74,10 @@ e.g. "mer. 2 déc.", so that lines only break between times, durations and days,
 
 ## Searching lists
 
-The lists of artists and collectives, of applications and of sessions (see [Artistes](artistes.md),
-[Candidatures](candidatures.md) and [Sessions](sessions.md)), find the entries that have every word searched for, on its
-own or in a longer word (e.g. "mar" in "mardi"), in any of the fields searched, whatever their case and accents, with
-"œ" and "æ" the same as "oe" and "ae", and allowing for about one typo every 5 letters.
+The lists of artists and collectives, of applications, of sessions and of sets (see [Artistes](artistes.md),
+[Candidatures](candidatures.md), [Sessions](sessions.md) and [Sets](sets.md)), find the entries that have every word
+searched for, on its own or in a longer word (e.g. "mar" in "mardi"), in any of the fields searched, whatever their case
+and accents, with "œ" and "æ" the same as "oe" and "ae", and allowing for about one typo every 5 letters.
 
 A day of the month with a month or a weekday next to it, before or after it, or a weekday on one side and a month on the
 other (e.g. "26 déc", "déc 26", "sam 26" or "sam. 26 déc."), with or without the year after them, is searched as a date,
@@ -89,12 +90,12 @@ Tuesdays the 5th, but "mar 5 jan" only Tuesday, January 5th, and "jeu 5 mar" Thu
 "1er" or "01". Words are read from left to right, so "déc 26 janv 3" is the dates "déc 26" and "janv 3", and "3 déc 26"
 the date "3 déc", then the word "26".
 
-The search and the order are kept in the page's address, along with the status of applications or sessions, and whether
-sessions are announced, so that going back to a list from one of its entries with the browser's back button finds it as
-it was. The address's parameters are `search` (what's searched for), `sort` (the column the list is sorted by, as each
-page names it), `order` (`asc` or `desc`, which only counts along with `sort`), `status` (as the server names it, e.g.
-`accepted`, or `all` for every status) and `announced` (see [Sessions](sessions.md#the-list)). A value the page doesn't
-know is ignored, as if the parameter weren't there.
+The search and the order are kept in the page's address, along with the status of applications, sessions or sets, and
+whether sessions are announced or sets recorded, so that going back to a list from one of its entries with the browser's
+back button finds it as it was. The address's parameters are `search` (what's searched for), `sort` (the column the list
+is sorted by, as each page names it), `order` (`asc` or `desc`, which only counts along with `sort`), `status` (as the
+server names it, e.g. `accepted`, or `all` for every status), `announced` (see [Sessions](sessions.md#the-list)) and
+`recorded` (see [Sets](sets.md#the-list)). A value the page doesn't know is ignored, as if the parameter weren't there.
 
 Without `status`, a list that has statuses shows its default view, which its page names; picking that status with its
 button gives the same view. Without `sort`, a list is in the order its page gives, for the status shown when it has
@@ -103,16 +104,17 @@ otherwise.
 
 ## Going through a list
 
-The pages of applications and of sessions go through the list they were opened from (see
-[Going through the list, in Candidatures](candidatures.md#going-through-the-list) and
-[in Sessions](sessions.md#going-through-the-list)). The list's links to them give, in their address, its status, even
-for its default view, and its other parameters (see [Searching lists](#searching-lists)). When such a page's address has
-a status the list knows, the link back to the list above its title, e.g. "← candidatures", shows the list with the
-list's parameters, and « ← précédente » and « suivante → » lead to the entries before and after this one in that list,
-keeping the list's parameters in their address, with this one's place between them, e.g. « 3 / 12 » (« 3 sur 12 » for
-screen readers, which also describes the two arrows). The first one's « précédente » and the last one's « suivante »
-can't be used (see [Controls that can't be used](#controls-that-cant-be-used)). Without such a status, e.g. from another
-section's page, the link back shows the list as it opens, and the page has nothing else to go through it.
+The pages of applications, of sessions and of sets go through the list they were opened from (see
+[Going through the list, in Candidatures](candidatures.md#going-through-the-list),
+[in Sessions](sessions.md#going-through-the-list) and [in Sets](sets.md#going-through-the-list)). The list's links to
+them give, in their address, its status, even for its default view, and its other parameters (see
+[Searching lists](#searching-lists)). When such a page's address has a status the list knows, the link back to the list
+above its title, e.g. "← candidatures", shows the list with the list's parameters, and « ← précédente » and
+« suivante → » lead to the entries before and after this one in that list, keeping the list's parameters in their
+address, with this one's place between them, e.g. « 3 / 12 » (« 3 sur 12 » for screen readers, which also describes the
+two arrows). The first one's « précédente » and the last one's « suivante » can't be used (see
+[Controls that can't be used](#controls-that-cant-be-used)). Without such a status, e.g. from another section's page,
+the link back shows the list as it opens, and the page has nothing else to go through it.
 
 The list is the one when the page opens: the entry keeps its place in the list's order even when the list doesn't show
 it, e.g. once an application has been accepted while going through the new ones. Other entries that have left it are
