@@ -10,7 +10,6 @@ import {
   applicationLink,
   assigneeIds,
   checkSession,
-  checkSet,
   collectivesApplications,
   findApplication,
   listedSetFields,
@@ -19,7 +18,6 @@ import {
   newSetFormValues,
   pickedApplication,
   sessionFormValues,
-  setFormValues,
   setValuesFromApplication,
 } from '../../session-fields'
 import type { ListedSet, Session, SessionFields, SessionStatus, StudioSet } from '../../session-fields'
@@ -56,26 +54,26 @@ import {
   setDuration,
   setInSentence,
   setName,
-  setTitle,
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
 import { useCantAssign, useLoggedInUser, useNotForResidents, useNotTheirs } from './logged-in'
-import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort } from './list'
+import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort, withStatus } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { Notes } from './notes'
+import { ErrorMessage } from './error-message'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { isAssigned } from './roles'
 import { NewSessionLink } from './new-session-link'
-import { failure, newSessionPath, sessionPath } from './session-errors'
+import { failure, newSessionPath, sessionPath, setPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings, MoveSet } from './session-picker'
 import type { MovedSet } from './session-picker'
 import type { SessionFormProps } from './session-form'
 import { Performers, SetLinks, SetsTooLong } from './set-cells'
-import { SetFormWithChoices } from './set-form'
+import { SetEditForm, SetFormWithChoices, WithTakeover } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
 import { useEveryRaEvent } from './use-every-ra-event'
@@ -104,8 +102,7 @@ const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEF
 const ANNOUNCED_FILTERS: readonly Announced[] = ['true', 'false']
 const ANNOUNCED_CHOICES: readonly Announced[] = ['false', 'true']
 const announcedOf = (session: Session): Announced => (session.announced ? 'true' : 'false')
-// Those of `sessions` with `status`, or that are `announced` or not, or all of them for null.
-const withStatus = (sessions: Session[], status: SessionStatus | null) => (status ? sessions.filter((session) => session.status === status) : sessions)
+// Those of `sessions` that are `announced` or not, or all of them for null.
 const withAnnounced = (sessions: Session[], announced: Announced | null) =>
   announced ? sessions.filter((session) => announcedOf(session) === announced) : sessions
 // Why a session can't be announced, if it can't (see "Announced" in docs/design/server/sessions.md).
@@ -255,65 +252,9 @@ export function OwnSessions({
   )
 }
 
-// The sets an artist played, whatever their status, among the sets of `sessions`, with their session.
-function artistSets(sessions: Session[], artistId: string): { set: StudioSet; session: Session }[] {
-  return sessions.flatMap((session) => session.sets.filter((set) => set.performers.some((performer) => performer.id === artistId)).map((set) => ({ set, session })))
-}
-
-// The sets of an artist, on their page, with their session, linking to it, where they're only shown.
-export function OwnSets({ sessions, artistId }: { sessions: Loaded<{ sessions: Session[] }>; artistId: string }) {
-  const headingId = useId()
-  const sets = sessions.kind === 'loaded' ? artistSets(sessions.value.sessions, artistId) : []
-  return (
-    <>
-      <h2 id={headingId}>Sets</h2>
-      {sessions.kind === 'error' && <SessionsFailure message={sessions.message} />}
-      {sessions.kind === 'loaded' &&
-        (sets.length === 0 ? (
-          <p className="admin-placeholder">Aucun set.</p>
-        ) : (
-          <table className="admin-table" aria-labelledby={headingId}>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Durée</th>
-                <th>Session</th>
-                <th>Artistes</th>
-                <th>Prestation</th>
-                <th>Genres</th>
-                <th>Liens</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sets.map(({ set, session }) => (
-                <tr key={set.id} className={`admin-status-${set.status}`}>
-                  <td className="admin-day">{sessionDay(session)}</td>
-                  <td className="admin-day">{setDuration(set)}</td>
-                  <td>
-                    <Link to={sessionPath(session)}>{session.title}</Link>
-                  </td>
-                  <td>
-                    <Performers performers={set.performers} />
-                  </td>
-                  <td>{describePerformanceTypes(set)}</td>
-                  <td>{genreNames(set.genres)}</td>
-                  <td>
-                    <SetLinks set={set} />
-                  </td>
-                  <td>{SET_STATUS_LABELS[set.status]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ))}
-    </>
-  )
-}
-
-// The sets that come from an artist's application, on its page, with their sessions, linking to them, like the artist's
-// sets on their page (see `OwnSets`). They're changed on their sessions' pages, but "créer un set" adds another one, and
-// "lier un set existant" links one to the application, which then goes to `onLinked` as it is then.
+// The sets that come from an artist's application, on its page, each linking to its page, with their sessions, linking
+// to them. They're changed on their pages, but "créer un set" adds another one, and "lier un set existant" links one to
+// the application, which then goes to `onLinked` as it is then.
 export function ApplicationSets({ application, onLinked }: { application: Application; onLinked: (application: Application) => void }) {
   const headingId = useId()
   const { sets } = application
@@ -336,7 +277,9 @@ export function ApplicationSets({ application, onLinked }: { application: Applic
           <tbody>
             {sets.map((set) => (
               <tr key={set.id} className={`admin-status-${set.status}`}>
-                <td className="admin-day">{sessionDay(set.session)}</td>
+                <td className="admin-day">
+                  <Link to={setPath(set)}>{sessionDay(set.session)}</Link>
+                </td>
                 <td className="admin-day">{setDuration(set)}</td>
                 <td>
                   <Link to={sessionPath(set.session)}>{set.session.title}</Link>
@@ -474,16 +417,6 @@ function SessionsList() {
         <SessionsTable sessions={listed} sorting={sorting} changes={changes} linkQuery={address.query} />
       )}
     </>
-  )
-}
-
-function ErrorMessage({ error }: { error: ReactNode }) {
-  return (
-    error && (
-      <p className="admin-error" role="alert">
-        {error}
-      </p>
-    )
   )
 }
 
@@ -734,8 +667,9 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   }
 
   const cancelled = session.status === 'cancelled'
-  // The set whose panel that moves it to another session is open, if any.
+  // The set whose panel that moves it to another session is open, if any, and the one whose form is open.
   const moving = open?.kind === 'move' ? session.sets.find((set) => set.id === open.id) : undefined
+  const editing = open?.kind === 'set' && open.id !== null ? session.sets.find((set) => set.id === open.id) : undefined
   return (
     <>
       <h1>{session.title}</h1>
@@ -921,12 +855,25 @@ function LoadedSession({ loaded }: { loaded: Session }) {
           onDelete={removeSet}
         />
       )}
-      {open?.kind === 'set' && (
-        <OpenSet
-          // Afresh for each set, and for a new one filled in from an application or not.
-          key={open.id ?? (open.application ? 'application' : 'new')}
+      {editing && (
+        <SetEditForm
+          key={editing.id}
+          set={editing}
+          takeoverId={session.takeover?.id ?? null}
+          here={session.id}
+          onCancel={close}
+          onSaved={(saved) => (saved ? changed(saved) : openForm(null))}
+        >
+          <p className="admin-meta">{byWhom('Ajouté', editing.createdBy, editing.createdAt)}</p>
+          {editing.updatedBy && <p className="admin-meta">{byWhom('Modifié', editing.updatedBy, editing.updatedAt)}</p>}
+          {editing.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', editing.statusUpdatedBy, editing.statusUpdatedAt)}</p>}
+        </SetEditForm>
+      )}
+      {open?.kind === 'set' && open.id === null && (
+        <NewSet
+          // Afresh for a new one filled in from an application or not.
+          key={open.application ? 'application' : 'new'}
           session={session}
-          set={session.sets.find((set) => set.id === open.id) ?? null}
           application={open.application}
           onClose={close}
           onChanged={changed}
@@ -936,7 +883,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         <MoveSet
           key={moving.id}
           set={moving}
-          session={session}
+          from={session.id}
           onCancel={() => {
             // Back to the button that opened it.
             focusNext.current = { id: moving.id, action: 'move' }
@@ -1104,67 +1051,38 @@ function SetRow({
   )
 }
 
-// The form of a set of `session`, or of a new one when `set` is null, under its sets, which can be filled in from the
-// application whose id is `application`. A set's form also says who added it and changed it.
-function OpenSet({
+// The form of a new set of `session`, under its sets, which can be filled in from the application whose id is
+// `application`.
+function NewSet({
   session,
-  set,
   application,
   onClose,
   onChanged,
 }: {
   session: Session
-  set: StudioSet | null
   application?: string
   onClose: () => void
   onChanged: (session: Session) => void
 }) {
-  // The set as it was when its form opened, when this mounted, which the form starts from, and compares with (see
-  // `changedFields`).
-  const [opened] = useState(() => set && setFormValues(set))
   const form = (takeover: Loaded<TakeoverCollective> | null) => (
     <SetFormWithChoices
-      title={set ? setTitle(set) : 'Nouveau set'}
-      initial={opened ?? (application ? setFromApplication(application, session) : newSetFormValues(session))}
+      title="Nouveau set"
+      initial={application ? setFromApplication(application, session) : newSetFormValues(session)}
       takeover={takeover}
-      setId={set?.id ?? null}
-      sessionId={session.id}
-      status={set?.status}
+      setId={null}
+      here={session.id}
       reveal={application !== undefined}
-      submitLabel={set ? 'enregistrer' : 'ajouter le set'}
+      submitLabel="ajouter le set"
       onCancel={onClose}
       onSubmit={async (fields) => {
-        const changes = opened ? changedFields(fields, checkSet(opened).fields) : fields
-        // A set saved without changes, which closes its form as saving it does.
-        if (!changes) {
-          onChanged(session)
-          return null
-        }
-        const result = set
-          ? await api.PATCH('/api/admin/sets/{id}', { params: { path: { id: set.id } }, body: changes })
-          : await api.POST('/api/admin/sessions/{id}/sets', { params: { path: { id: session.id } }, body: fields })
-        if (!result.ok) return failure(set ? "Le set n'a pas pu être enregistré" : "Le set n'a pas pu être ajouté", result, session.id)
+        const result = await api.POST('/api/admin/sessions/{id}/sets', { params: { path: { id: session.id } }, body: fields })
+        if (!result.ok) return failure("Le set n'a pas pu être ajouté", result, session.id)
         onChanged(result.session)
         return null
       }}
-    >
-      {set && (
-        <>
-          <p className="admin-meta">{byWhom('Ajouté', set.createdBy, set.createdAt)}</p>
-          {set.updatedBy && <p className="admin-meta">{byWhom('Modifié', set.updatedBy, set.updatedAt)}</p>}
-          {set.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', set.statusUpdatedBy, set.statusUpdatedAt)}</p>}
-        </>
-      )}
-    </SetFormWithChoices>
+    />
   )
   return session.takeover ? <WithTakeover id={session.takeover.id}>{form}</WithTakeover> : form(null)
-}
-
-// What `children` render with a takeover's collective, whose artists its sets' forms offer first, loaded each time it
-// shows.
-function WithTakeover({ id, children }: { id: string; children: (takeover: Loaded<TakeoverCollective>) => ReactNode }) {
-  const loaded = useApi('/api/admin/collectives/{id}', { params: { path: { id } } })
-  return children(mapLoaded(loaded, (value) => value.collective))
 }
 
 // What the session's form sends of `session`, as the server saves it.

@@ -2,11 +2,12 @@ import { Fragment } from 'react'
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { performersApplications, setsMinutes } from '../../session-fields'
-import type { SetValues, StudioSet } from '../../session-fields'
-import { applicationPath, entryPath, formatDuration, receivedOn } from './describe'
+import type { Session, SetValues, StudioSet } from '../../session-fields'
+import { applicationPath, entryPath, formatDuration, receivedOn, sessionName } from './describe'
+import { sessionPath } from './session-errors'
 
-// What the lists of sets show, their rows and what they say of the sets together, on a session's page and in a new
-// session's form.
+// What the lists of sets show, their rows and what they say of the sets together, on a session's page, in a new
+// session's form, in the section of sets, and in the radio's rotation.
 
 // What a link opens, with `newTab`: the page it links to, in a new tab, e.g. so that a form that isn't saved isn't left.
 const inNewTab = (newTab: boolean) => (newTab ? { target: '_blank', rel: 'noreferrer' } : {})
@@ -86,14 +87,31 @@ export function SetLinks({
 
 // What the sets of a session that lasts `durationMinutes` say when they add up to more than it, as a warning, e.g. « ⚠
 // Les sets durent 4 h 58, plus que la session (1 h). », or nothing, which is also the case while the session's duration
-// isn't known.
-export function SetsTooLong({ sets, durationMinutes }: { sets: Pick<StudioSet, 'durationMinutes'>[]; durationMinutes: number | null }) {
+// isn't known. Outside the session's page, it names the `session`, linking to it, e.g. « ⚠ Les sets de HAUTE RIVE
+// TAKEOVER, sam. 14 nov. 2026 durent 4 h 58, plus que la session (4 h). ».
+export function SetsTooLong({
+  sets,
+  durationMinutes,
+  session,
+}: {
+  sets: Pick<StudioSet, 'durationMinutes'>[]
+  durationMinutes: number | null
+  session?: Pick<Session, 'id' | 'title' | 'start'>
+}) {
   const minutes = setsMinutes(sets)
   if (durationMinutes === null || minutes <= durationMinutes) return null
   return (
     <p className="admin-notice admin-warning" role="status">
       {/* With U+FE0E, so that phones don't draw it as a colored emoji. */}
-      {'\u26a0\ufe0e'} Les sets durent {formatDuration(minutes)}, plus que la session ({formatDuration(durationMinutes)}).
+      {'\u26a0\ufe0e'} Les sets{session && <> de <Link to={sessionPath(session)}>{sessionName(session)}</Link></>} durent {formatDuration(minutes)}, plus
+      que la session ({formatDuration(durationMinutes)}).
     </p>
   )
+}
+
+// A set's cover, small, in 16:9, or a plain box of the same size when it has none, so that the rows of a list line up. It's
+// decorative, since what's around it names the set.
+export function SetCover({ cover }: { cover: string | null }) {
+  // Lazily, since the lists can be long, and the covers are YouTube's large size.
+  return cover ? <img className="admin-cover" src={cover} alt="" loading="lazy" /> : <span className="admin-cover" />
 }

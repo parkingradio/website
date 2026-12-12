@@ -571,7 +571,7 @@ for query in "artist=${ana}&artist=${brume}" "takeover=${ondes}&takeover=${ondes
     expect_status 400
 done
 
-echo "  sets are listed on their own, with a few of their session's fields, in its order, by artist and status, and read one by one"
+echo "  sets are listed on their own, with a few of their session's fields, its assignees included, in its order, by artist and status, and read one by one"
 json GET "${SETS}?artist=${ana}&status=planned&status=done&status=cancelled"
 expect_status 200
 expect_body_contains '"total":3,"sets":['
@@ -588,6 +588,8 @@ json GET "${SETS}/${opening}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"set\":\\{\"id\":\"${opening}\","
 expect_body_contains "\"session\":{\"id\":\"${first}\","
+# With its session's assignees, which it has none of: the set itself has no such field.
+expect_body_contains '"assignees":[]'
 for set in "$NOBODY" not-a-uuid; do
     json GET "${SETS}/${set}"
     expect_status 404

@@ -111,7 +111,7 @@ const GENRES = [
 ]
 
 // The cover of each row of `rows`: its URL, or null for the plain box of a set without one.
-const coversOf = (rows: Element[]) => rows.map((row) => row.querySelector('.rotation-cover')!.getAttribute('src'))
+const coversOf = (rows: Element[]) => rows.map((row) => row.querySelector('.admin-cover')!.getAttribute('src'))
 // C, without a video, so without a cover.
 const WITHOUT_COVER: RadioRotation = { ...ROTATION, sets: [B, { ...C, youtubeVideo: null, cover: null }, A, K] }
 const COVERS = [B.cover, null, A.cover, K.cover]
@@ -249,7 +249,7 @@ describe('Rotation', () => {
       const sets = within(list()).getAllByRole('listitem').filter((row) => row.matches('[data-set]'))
       expect(coversOf(sets)).toEqual(COVERS)
       // After when it goes on air, before what the set is.
-      expect(sets[0].querySelector(':scope > .rotation-set-lead > .rotation-set-time + .rotation-cover')).not.toBeNull()
+      expect(sets[0].querySelector(':scope > .rotation-set-lead > .rotation-set-time + .admin-cover')).not.toBeNull()
       expect(sets[0].querySelector(':scope > .rotation-set-lead + .rotation-set')).not.toBeNull()
       expect(within(list()).queryAllByRole('img')).toEqual([])
     })

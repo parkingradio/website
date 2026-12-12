@@ -5032,7 +5032,7 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
             statusUpdatedBy: string | null;
             statusUpdatedAt: string | null;
-            /** @description Its session's id, title, start, status, whether it is announced, and takeover */
+            /** @description Its session's id, title, start, status, whether it is announced, takeover, and assignees */
             session: {
                 id: string;
                 /** @description What the session is called: its name, or else the one its type gives it. Never empty */
@@ -5044,6 +5044,8 @@ export interface components {
                 announced: boolean;
                 /** @description The collective whose takeover the session is, which only takeovers have */
                 takeover: components["schemas"]["Reference"] | null;
+                /** @description The team members who are responsible for running the session, by email, or none */
+                assignees: components["schemas"]["TeamMemberReference"][];
             };
         };
         SoundCloudTrack: {

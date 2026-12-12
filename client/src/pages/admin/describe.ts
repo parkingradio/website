@@ -5,7 +5,7 @@ import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDay, quebecDayAndTime } from '../../quebec-time'
-import type { Session, SessionStatus, SessionType, StudioSet } from '../../session-fields'
+import type { Session, SessionStatus, SessionType, SetWithSession, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
 
@@ -15,12 +15,22 @@ import { compareText } from './list'
 export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = { planned: 'planifiée', done: 'jouée', cancelled: 'annulée' }
 export const SESSION_STATUS_PLURALS: Record<SessionStatus, string> = { planned: 'planifiées', done: 'jouées', cancelled: 'annulées' }
 export const SET_STATUS_LABELS: Record<SessionStatus, string> = { planned: 'planifié', done: 'joué', cancelled: 'annulé' }
+export const SET_STATUS_PLURALS: Record<SessionStatus, string> = { planned: 'planifiés', done: 'joués', cancelled: 'annulés' }
 
 // Whether a session is announced, as the list of sessions has it in its address (`announced`), and the same in the
 // plural, for the list's filters.
 export type Announced = 'true' | 'false'
 export const ANNOUNCED_LABELS: Record<Announced, string> = { true: 'annoncée', false: 'non annoncée' }
 export const ANNOUNCED_PLURALS: Record<Announced, string> = { true: 'annoncées', false: 'non annoncées' }
+
+// Whether a set is recorded, as the list of sets has it in its address (`recorded`), in the plural, for its filters (see
+// `isRecorded`).
+export type Recorded = 'true' | 'false'
+export const RECORDED_PLURALS: Record<Recorded, string> = { true: 'enregistrés', false: 'non enregistrés' }
+
+// Whether a set is recorded: whether it has a track or a video (see "GET /api/admin/sets" in
+// docs/design/server/sessions.md).
+export const isRecorded = (set: Pick<StudioSet, 'soundcloudTrack' | 'youtubeVideo'>): Recorded => (set.soundcloudTrack || set.youtubeVideo ? 'true' : 'false')
 
 // A session's type.
 export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
@@ -460,6 +470,19 @@ export function teamMemberName({ id, email }: { id: string; email: string }, you
 // What a set of `session` is searched by: its own performers, and its session's other fields (see `sessionSearchFields`).
 export function setSearchFields(set: StudioSet, session: Session): string[] {
   return searchFieldsWith(session, [set])
+}
+
+// What a set on its own is searched by: its performers, its genres, its performance types, and its session's title, its
+// takeover's collective, and its day, written out (see `sessionSearchFields`).
+export function setOnItsOwnSearchFields(set: SetWithSession): string[] {
+  return [
+    ...set.performers.map((performer) => performer.name),
+    ...set.genres.map(genreName),
+    describePerformanceTypes(set),
+    set.session.title,
+    set.session.takeover?.name ?? '',
+    sessionLongDay(set.session),
+  ].filter(Boolean)
 }
 
 function searchFieldsWith(session: Session, sets: StudioSet[]): string[] {

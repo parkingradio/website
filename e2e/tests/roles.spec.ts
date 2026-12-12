@@ -5,7 +5,7 @@ import { test, expect, admin, adminMenu, logIn, own, resident } from './fixtures
 
 test("a resident sees the sections that are for them, doesn't find the others, and doesn't add or change artists or applications", async ({ page }) => {
   await logIn(page, resident)
-  await expect(adminMenu(page).getByRole('link')).toHaveText([/^calendrier/, 'candidatures', 'sessions', 'artistes', 'intégrations'])
+  await expect(adminMenu(page).getByRole('link')).toHaveText([/^calendrier/, 'candidatures', 'sessions', 'sets', 'artistes', 'intégrations'])
 
   await page.goto('/admin/configuration')
   await expect(page.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeVisible()

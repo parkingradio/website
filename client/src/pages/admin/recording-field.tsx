@@ -14,7 +14,7 @@ export function RecordingField({
   own,
   recordings: loaded,
   setId,
-  sessionId,
+  here,
   onChange,
   error,
   onLeave,
@@ -26,12 +26,13 @@ export function RecordingField({
     own: string
     recordings: Loaded<Recording[]>
     setId: string | null
-    sessionId: string | null
+    // The session whose page this is, if it's one, whose sets are named without it.
+    here: string | null
   }) {
   const id = useId()
   const { options, filter, typedOption, unpickedError } = useMemo(
-    () => recordingChoices(kind, loaded, value, own, setId, sessionId),
-    [kind, loaded, value, own, setId, sessionId],
+    () => recordingChoices(kind, loaded, value, own, setId, here),
+    [kind, loaded, value, own, setId, here],
   )
   return (
     <div className="admin-field">

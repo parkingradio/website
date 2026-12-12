@@ -36,13 +36,13 @@ anything changed since, and cancelling it shows the profile as it was saved. Und
 like in [Candidatures](candidatures.md), with a button to create another one, which residents can't use. Since they're
 all the artist's, the list doesn't show the artist, their city or genres, and since they're few, it can't be searched,
 filtered or sorted. Their statuses aren't dropdowns: those that the team decides are only shown. Under them, the sets
-they played, whatever their status, but not the other sets of the same sessions, are listed like a session's sets (see
-[A session's page](sessions.md#a-sessions-page)), with their session's day ("Date") and title ("Session", see
-[Names](sessions.md#names)), linking to its page, but without being changed there: their status is only shown. Sets are
-added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted either. At
-the bottom, the artist can be deleted for good, with their photo, if they have one, and applications, after confirming.
-They're then taken out of their collectives and their sets, which stay, which the page says of those they have.
-Residents can't use « supprimer l'artiste » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+they played, whatever their status, but not the other sets of the same sessions, are listed like in [Sets](sets.md),
+with their covers, each one's day linking to its page, but without being changed there: their status is only shown.
+Sets are added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted
+either. At the bottom, the artist can be deleted for good, with their photo, if they have one, and applications, after
+confirming. They're then taken out of their collectives and their sets, which stay, which the page says of those they
+have. Residents can't use « supprimer l'artiste » (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## A collective's page
 
@@ -117,7 +117,7 @@ removed. Each one is either:
 - `GET /api/admin/artists/:id/photo?width=1280`, for their photo, on their page and in their form, which links to
   `GET /api/admin/artists/:id/photo`, the photo as it was sent (see [Photos](../../server/artists.md#photos)).
 - `GET /api/admin/applications?artist=<id>`, for their applications.
-- `GET /api/admin/sessions?artist=<id>`, for their sets.
+- `GET /api/admin/sets?artist=<id>`, for their sets.
 - `POST /api/admin/artists`, for "ajouter un artiste".
 - `GET /api/admin/collectives/:id`, `PATCH /api/admin/collectives/:id`, `PUT /api/admin/collectives/:id/photo`,
   `DELETE /api/admin/collectives/:id/photo` and `DELETE /api/admin/collectives/:id`, for a collective's page.

@@ -1548,7 +1548,7 @@ describe('An application’s page', () => {
     expect(requestsTo('DELETE', '/api/admin/applications/application-1')).toHaveLength(0)
   })
 
-  it('lists the sets that come from it, with their sessions, linking to them, which stay once it is deleted', async () => {
+  it('lists the sets that come from it, each linking to its page and to its session’s, which stay once it is deleted', async () => {
     const session = (id: string, title: string, start: string | null) => ({ id, title, start })
     const sets = [
       // In a session without a date, one whose duration is known, and one whose isn't.
@@ -1570,6 +1570,8 @@ describe('An application’s page', () => {
       ['sam. 14 nov. 2026', '1 h', 'GUEST MIXES', 'annulé'],
     ])
     expect(within(table).getAllByRole('link', { name: 'ONDES TAKEOVER' })[0]).toHaveAttribute('href', '/admin/sessions/session-1')
+    // Each one's day links to its page.
+    expect(within(table).getAllByRole('link', { name: 'date à déterminer' }).map((link) => link.getAttribute('href'))).toEqual(['/admin/sets/set-1', '/admin/sets/set-2'])
     expect(within(table).getAllByRole('row')[3]).toHaveClass('admin-status-cancelled')
     expect(screen.getByText(/^La candidature sera supprimée/)).toHaveTextContent(
       "La candidature sera supprimée pour de bon. L'artiste reste. Les sets associés restent.",

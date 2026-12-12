@@ -645,7 +645,7 @@ Every query parameter can be left out, and the list only has the sets that match
 |---|---|---|
 | `ok` | `true` | |
 | `total` | number | How many sets `sets` has (see [Conventions](README.md#conventions)) |
-| `sets` | list of sets | Whatever their status, each with `session`, its session's `id`, `title`, `start`, `status`, `announced` and `takeover`. In the order of their sessions, as [`GET /api/admin/sessions`](#get-apiadminsessions) gives them, then in their order within each one (see [Sets' order](#sets-order)) |
+| `sets` | list of sets | Whatever their status, each with `session`, its session's `id`, `title`, `start`, `status`, `announced`, `takeover` and `assignees`, e.g. to tell which sets a resident can change (see [Assignees](#assignees)). In the order of their sessions, as [`GET /api/admin/sessions`](#get-apiadminsessions) gives them, then in their order within each one (see [Sets' order](#sets-order)) |
 
 Fails with 400 if a query parameter other than `genre` and `status` is given more than once, if a `genre` isn't one of
 `GENRES`, if a `status` isn't one of the statuses, if `recorded` isn't `true` or `false`, if `from` or `to` is empty or

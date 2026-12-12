@@ -53,6 +53,7 @@ describe('Admin pages', () => {
       ['calendrier', '/admin/calendrier'],
       ['candidatures', '/admin/candidatures'],
       ['sessions', '/admin/sessions'],
+      ['sets', '/admin/sets'],
       ['artistes', '/admin/artistes'],
       ['rotation radio', '/admin/rotation'],
       ['en direct', '/admin/direct'],
@@ -203,13 +204,13 @@ describe('What each role sees', () => {
     mockFetch({ '/api/admin/me': loggedInAs('resident') })
     const resident = renderAt('/admin/integrations')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
-    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations'])
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'sets', 'artistes', 'intégrations'])
     resident.unmount()
 
     mockFetch({ '/api/admin/me': loggedInAs('staff') })
     renderAt('/admin/integrations')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
-    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
+    expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'sets', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
   })
 
   // « Page introuvable », as for an unknown address under /admin, next to the menu.
@@ -276,7 +277,7 @@ describe('What each role sees', () => {
 
     mockFetch({ '/api/admin/me': loggedInAs('resident'), ...NO_CONNECTIONS })
     fireEvent.click(within(adminMenu()).getByRole('link', { name: 'intégrations' }))
-    await waitFor(() => expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'artistes', 'intégrations']))
+    await waitFor(() => expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'sets', 'artistes', 'intégrations']))
     expect(within(adminMenu()).getByText('resident@example.com')).toBeInTheDocument()
   })
 
