@@ -579,12 +579,14 @@
   /* The times and the link to RA have the same width on every line, whether it has a link or not, so that the columns
      line up from one month to the next: the widest times, e.g. "23 h 30 – 2 h 30", and the link, in characters of the
      line's monospaced font. */
-  grid-template-columns: 4rem 32px minmax(0, 1fr) minmax(0, 1.4fr) 17ch 16ch;
+  grid-template-columns: 4rem var(--flyer) minmax(0, 1fr) minmax(0, 1.4fr) 17ch 16ch;
   align-items: center;
   column-gap: 14px;
   padding: 4px 0;
   border-bottom: 1px solid #ddd;
   font-size: 12px;
+  /* The flyer's size, which the narrow layout makes larger. */
+  --flyer: 32px;
 }
 
 .programmation .event .date .day {
@@ -594,7 +596,7 @@
 .programmation .event .flyer {
   display: block;
   box-sizing: border-box;
-  width: 32px;
+  width: var(--flyer);
   aspect-ratio: 1;
   border: 1px solid #ddd;
   background: #f2f2f2;
@@ -615,7 +617,8 @@
   align-items: center;
   justify-content: center;
   color: #aaa;
-  font-size: 6px;
+  /* In proportion to the flyer: 6 px at 32 px. */
+  font-size: calc(var(--flyer) * 6 / 32);
   line-height: 1.2;
   text-align: center;
 }
@@ -647,8 +650,9 @@
   display: none;
 }
 
-/* Narrower, the days of the week scroll sideways, and each event's flyer is left out, with its title and times under its
-   lineup, and its link next to it. The calendar follows this width with a query that has to stay equal to it (NARROW in
+/* Narrower, the days of the week scroll sideways, and each event's line has its date, then its flyer, then three rows: its
+   lineup, with its link next to it, its tags, and its times. The flyer is a larger square than on wider screens, but no
+   taller than the three rows. The calendar follows this width with a query that has to stay equal to it (NARROW in
    programmation/calendar.tsx). */
 @media (max-width: 800px) {
   .programmation .week > ol {
@@ -668,13 +672,16 @@
   }
 
   .programmation .event {
-    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    /* The date as wide as the widest, e.g. "mer 14", and narrower gaps than on wider screens, to leave the lineup room. */
+    grid-template-columns: 3rem var(--flyer) minmax(0, 1fr) auto;
     grid-template-areas:
-      'date main ra'
-      'date tags tags'
-      'date times times';
+      'date flyer main ra'
+      'date flyer tags tags'
+      'date flyer times times';
+    column-gap: 10px;
     row-gap: 4px;
     padding-block: 10px;
+    --flyer: 48px;
   }
 
   .programmation .event .date {
@@ -683,7 +690,8 @@
   }
 
   .programmation .event .flyer {
-    display: none;
+    grid-area: flyer;
+    align-self: start;
   }
 
   .programmation .event .main {
