@@ -92,17 +92,6 @@ export function annotateOnce(annotation: { type: string; description: string }) 
 // The engine of the page's browser, e.g. "webkit".
 export const engineOf = (page: Page) => page.context().browser()!.browserType().name()
 
-// Has the test's report link to the site's issue `issue`.
-const linkIssue = (issue: number) => annotateOnce({ type: 'issue', description: `https://github.com/parkingradio/website/issues/${issue}` })
-
-// Expects the test to fail in WebKit, because of the site's issue `issue`, which its report links to. Once the issue is
-// fixed, the test passes in WebKit, which fails it, so that the fix removes the marker.
-export function failsInWebKit(page: Page, issue: number, why: string) {
-  if (engineOf(page) !== 'webkit') return
-  linkIssue(issue)
-  test.fail(true, `#${issue}: ${why}`)
-}
-
 // Stands in for Turnstile's script, which the browser can't load from Cloudflare in these tests: each widget vouches for
 // the visitor right away, with Cloudflare's test token, then marks its element (see `turnstileVouched`). The server still
 // checks the token with Cloudflare, whose test secret key, the server's in these tests, accepts it.

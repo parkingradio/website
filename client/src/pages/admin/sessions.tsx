@@ -38,11 +38,9 @@ import {
   byWhom,
   capitalized,
   compareStarts,
-  describePerformanceTypes,
   entryPath,
   flyerUrl,
   formatDuration,
-  genreNames,
   performersGenres,
   raEventKept,
   receivedOn,
@@ -71,7 +69,7 @@ import { failure, newSessionPath, sessionPath, setPath } from './session-errors'
 import { SessionForm } from './session-form'
 import { ApplicationBookings } from './session-picker'
 import type { SessionFormProps } from './session-form'
-import { Performers, SetLinks, SetsTooLong } from './set-cells'
+import { Performers, SetCells, SetsTooLong } from './set-cells'
 import { SetFormWithChoices, WithTakeover } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
@@ -896,13 +894,7 @@ function SetRow({
           →
         </TooltipLink>
       </td>
-      <td className="admin-day">{setDuration(set)}</td>
-      <td>{set.performers.length > 0 ? <Performers performers={set.performers} /> : MISSING}</td>
-      <td>{describePerformanceTypes(set)}</td>
-      <td>{genreNames(set.genres)}</td>
-      <td>
-        <SetLinks set={set} />
-      </td>
+      <SetCells set={set} />
       <td>
         {cancelled ? (
           SET_STATUS_LABELS[set.status]

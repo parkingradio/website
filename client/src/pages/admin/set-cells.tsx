@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { performersApplications, setsMinutes } from '../../session-fields'
 import type { Session, SetValues, StudioSet } from '../../session-fields'
-import { applicationPath, entryPath, formatDuration, receivedOn, sessionName } from './describe'
+import { MISSING, applicationPath, describePerformanceTypes, entryPath, formatDuration, genreNames, receivedOn, sessionName, setDuration } from './describe'
 import { sessionPath } from './session-errors'
 
 // What the lists of sets show, their rows and what they say of the sets together, on a session's page, in a new
@@ -11,6 +11,23 @@ import { sessionPath } from './session-errors'
 
 // What a link opens, with `newTab`: the page it links to, in a new tab, e.g. so that a form that isn't saved isn't left.
 const inNewTab = (newTab: boolean) => (newTab ? { target: '_blank', rel: 'noreferrer' } : {})
+
+// A set's "Durée", "Artistes", "Prestation", "Genres" and "Liens", as cells of its row (see "A session's page" in
+// docs/design/client/admin/sessions.md). With `newTab`, its links open in a new tab. Its duration never breaks across
+// lines, unless `durationWraps`, e.g. "à déterminer" in a list with more columns, so that it fits.
+export function SetCells({ set, newTab = false, durationWraps = false }: { set: SetValues; newTab?: boolean; durationWraps?: boolean }) {
+  return (
+    <>
+      <td className={durationWraps ? undefined : 'admin-day'}>{setDuration(set)}</td>
+      <td>{set.performers.length > 0 ? <Performers performers={set.performers} newTab={newTab} /> : MISSING}</td>
+      <td>{describePerformanceTypes(set)}</td>
+      <td>{genreNames(set.genres)}</td>
+      <td>
+        <SetLinks set={set} newTab={newTab} />
+      </td>
+    </>
+  )
+}
 
 // Performers, each linking to their page, separated by commas.
 export function Performers({ performers, newTab = false }: { performers: StudioSet['performers']; newTab?: boolean }) {
@@ -37,7 +54,7 @@ const joined = (elements: ReactElement[], separator: string) =>
 // order of its performers, each leading to its page: "Candidature" for a single one, which screen readers name by when
 // it was received, or else each named after its artist, on a line of its own, which only wraps before the artist's
 // name, and which screen readers follow with when it was received.
-export function SetLinks({
+function SetLinks({
   set,
   newTab = false,
 }: {
