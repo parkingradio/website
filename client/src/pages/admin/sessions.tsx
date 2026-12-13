@@ -496,9 +496,9 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const you = useLoggedInUser()
   // Why a set's status couldn't be changed, or its new place saved.
   const [setsError, setSetsError] = useState<ReactNode>(null)
-  // What gets the focus once what had it is gone: the session's assignees, once « m'attribuer » added the team member
-  // to them, or « Publier sur RA », once the panel it opened is closed.
-  const focusNext = useRef<'assignee' | 'publish' | null>(null)
+  // The id of what gets the focus once what had it is gone: the session's assignees, once « m'attribuer » added the team
+  // member to them, or « Publier sur RA », once the panel it opened is closed.
+  const focusNext = useRef<string | null>(null)
   const assigneeId = useId()
   const publishId = useId()
   // A layout effect, which React runs in the commit that removes what had the focus, rather than a passive one, which it
@@ -507,7 +507,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   useLayoutEffect(() => {
     const next = focusNext.current
     focusNext.current = null
-    if (next) document.getElementById(next === 'assignee' ? assigneeId : publishId)?.focus()
+    if (next) document.getElementById(next)?.focus()
   })
   const navigate = useNavigate()
   const address = useSessionsAddress()
@@ -529,11 +529,6 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     setSetsError(null)
   }
   const close = () => showForm(null)
-  // A change that the server answered with the session as it is now, which closes the form.
-  const changed = (session: Session) => {
-    setSession(session)
-    openForm(null)
-  }
 
   const changeStatus = async (status: SessionStatus) => {
     if (!confirmStatus(session, status)) return
@@ -569,7 +564,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         : await api.PATCH('/api/admin/sessions/{id}', { params, body: { assignees: [...assigneeIds(read.session.assignees), you.id] } })
     setAssigning(false)
     if (result.ok) {
-      focusNext.current = 'assignee'
+      focusNext.current = assigneeId
       setSession(result.session)
     } else setAssignError(failure("La session n'a pas pu vous être attribuée", result, session.id))
   }
@@ -762,7 +757,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
                       session={session}
                       onCancel={() => {
                         // Back to the button that opened it.
-                        focusNext.current = 'publish'
+                        focusNext.current = publishId
                         close()
                       }}
                     />
@@ -799,7 +794,10 @@ function LoadedSession({ loaded }: { loaded: Session }) {
           session={session}
           application={open.application}
           onClose={close}
-          onChanged={changed}
+          onAdded={(session) => {
+            setSession(session)
+            openForm(null)
+          }}
         />
       )}
 
@@ -925,17 +923,17 @@ function SetRow({
 }
 
 // The form of a new set of `session`, under its sets, which can be filled in from the application whose id is
-// `application`.
+// `application`. Once the set is added, the session as the server then has it goes to `onAdded`.
 function NewSet({
   session,
   application,
   onClose,
-  onChanged,
+  onAdded,
 }: {
   session: Session
   application?: string
   onClose: () => void
-  onChanged: (session: Session) => void
+  onAdded: (session: Session) => void
 }) {
   const form = (takeover: Loaded<TakeoverCollective> | null) => (
     <SetFormWithChoices
@@ -950,7 +948,7 @@ function NewSet({
       onSubmit={async (fields) => {
         const result = await api.POST('/api/admin/sessions/{id}/sets', { params: { path: { id: session.id } }, body: fields })
         if (!result.ok) return failure("Le set n'a pas pu être ajouté", result, session.id)
-        onChanged(result.session)
+        onAdded(result.session)
         return null
       }}
     />

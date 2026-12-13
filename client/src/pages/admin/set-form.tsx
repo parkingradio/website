@@ -49,10 +49,10 @@ type SetFormProps = {
   // from, or given by their links.
   tracks: Loaded<Recording[]>
   videos: Loaded<Recording[]>
-  // The set's id, which a set listed in a new session's form doesn't have yet, and the session whose page the form is on,
-  // if it's one, whose sets it names without their session (see "Names" in docs/design/client/admin/sessions.md).
+  // The set's id, which a new set doesn't have yet, and the session whose page the form is on, if it's one, whose sets
+  // it names without their session (see "Names" in docs/design/client/admin/sessions.md).
   setId: string | null
-  here: string | null
+  here?: string | null
   // The set's status, which a new one has as planned.
   status?: SessionStatus
   submitLabel: string
@@ -69,7 +69,7 @@ export function SetForm({
   tracks,
   videos,
   setId,
-  here,
+  here = null,
   status = 'planned',
   submitLabel,
   onSubmit,
@@ -355,7 +355,6 @@ export function SetEditForm({
       initial={opened}
       takeover={takeover}
       setId={set.id}
-      here={null}
       status={set.status}
       submitLabel="enregistrer"
       onCancel={onCancel}
