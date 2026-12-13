@@ -69,11 +69,10 @@ import { isAssigned } from './roles'
 import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath, setPath } from './session-errors'
 import { SessionForm } from './session-form'
-import { ApplicationBookings, MoveSet } from './session-picker'
-import type { MovedSet } from './session-picker'
+import { ApplicationBookings } from './session-picker'
 import type { SessionFormProps } from './session-form'
 import { Performers, SetLinks, SetsTooLong } from './set-cells'
-import { SetEditForm, SetFormWithChoices, WithTakeover } from './set-form'
+import { SetFormWithChoices, WithTakeover } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
 import { useEveryRaEvent } from './use-every-ra-event'
@@ -82,7 +81,8 @@ import type { SessionChanges } from './use-session-changes'
 import { arrayMove, useSortableItem } from './use-sortable'
 
 // The sessions section: every session, whose status and announcement are changed from its row, each one's page, where
-// those and the session are changed, or it's deleted, and so are its sets, and adding one.
+// those and the session are changed, or it's deleted, sets are added to it, and its sets are reordered and their status
+// changed, and adding one.
 
 function BackToSessions({ to = '/admin/sessions' }: { to?: string }) {
   return (
@@ -462,16 +462,10 @@ function SessionListNavigation({ id, session }: { id: string; session: Session |
   )
 }
 
-// The one form open on a session's page, if any: its notes' field, the session's, its event on RA's, a set's, by its id,
-// or a new one's (null), which can be filled in from an application, by its id (see "From an application" in
-// docs/design/client/admin/sessions.md), or the panel that moves a set to another session, by the set's id.
-type OpenForm =
-  | { kind: 'notes' }
-  | { kind: 'session' }
-  | { kind: 'raEvent' }
-  | { kind: 'set'; id: string | null; application?: string }
-  | { kind: 'move'; id: string }
-  | null
+// The one form open on a session's page, if any: its notes' field, the session's, its event on RA's, or a new set's,
+// which can be filled in from an application, by its id (see "From an application" in
+// docs/design/client/admin/sessions.md). Its sets are changed on their own pages.
+type OpenForm = { kind: 'notes' } | { kind: 'session' } | { kind: 'raEvent' } | { kind: 'newSet'; application?: string } | null
 
 function LoadedSession({ loaded }: { loaded: Session }) {
   // The session as the last change left it, which replaces the one loaded, but for its notes (see `Notes`).
@@ -488,7 +482,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [unchanged, setUnchanged] = useState<Partial<SessionFields>>()
   const [open, setOpen] = useState<OpenForm>(() => {
     const application = searchParams.get('application')
-    return application && session.status !== 'cancelled' && !notTheirs ? { kind: 'set', id: null, application } : null
+    return application && session.status !== 'cancelled' && !notTheirs ? { kind: 'newSet', application } : null
   })
   const [busy, setBusy] = useState(false)
   // Why the session's status couldn't be changed, or why it couldn't be deleted.
@@ -499,28 +493,20 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const [assigning, setAssigning] = useState(false)
   const [assignError, setAssignError] = useState<ReactNode>(null)
   const you = useLoggedInUser()
-  // Why a set's status couldn't be changed, or why it couldn't be moved or deleted.
+  // Why a set's status couldn't be changed, or its new place saved.
   const [setsError, setSetsError] = useState<ReactNode>(null)
-  // The set that was just moved to another session, and that session, as the server answered, which the page says.
-  const [moved, setMoved] = useState<{ set: StudioSet; to: Session } | null>(null)
-  const setsHeadingId = useId()
-  // What gets the focus once a set is deleted, or moved to another session, since its row is gone, or once the panel
-  // that moves it is closed: a set's button, by the set's id and what the button does, or the heading of the sets. Or
-  // the session's assignees, once « m'attribuer », which is gone then, added the team member to them. Or « Publier sur
-  // RA », once the panel it opened is closed.
-  const focusNext = useRef<{ id: string; action: 'move' | 'delete' } | 'heading' | 'assignee' | 'publish' | null>(null)
+  // What gets the focus once what had it is gone: the session's assignees, once « m'attribuer » added the team member
+  // to them, or « Publier sur RA », once the panel it opened is closed.
+  const focusNext = useRef<'assignee' | 'publish' | null>(null)
   const assigneeId = useId()
   const publishId = useId()
-  // A layout effect, which React runs in the commit that removes the ×, rather than a passive one, which it runs in a later
-  // task when the update follows a request: the focus never falls back to the page in between. After every commit, since
-  // it only does something once `focusNext` is set.
+  // A layout effect, which React runs in the commit that removes what had the focus, rather than a passive one, which it
+  // runs in a later task when the update follows a request: the focus never falls back to the page in between. After
+  // every commit, since it only does something once `focusNext` is set.
   useLayoutEffect(() => {
     const next = focusNext.current
     focusNext.current = null
-    if (next === 'heading') document.getElementById(setsHeadingId)?.focus()
-    else if (next === 'assignee') document.getElementById(assigneeId)?.focus()
-    else if (next === 'publish') document.getElementById(publishId)?.focus()
-    else if (next) document.querySelector<HTMLElement>(`[data-set="${next.id}"][data-action="${next.action}"]`)?.focus()
+    if (next) document.getElementById(next === 'assignee' ? assigneeId : publishId)?.focus()
   })
   const navigate = useNavigate()
   const address = useSessionsAddress()
@@ -533,18 +519,13 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     params.delete('application')
     setSearchParams(params, { replace: true })
   }
-  // Opening a form, or closing one once it's saved, also clears what the page said went wrong, or that a set was moved.
+  // Opening a form, or closing one once it's saved, also clears what the page said went wrong.
   const openForm = (form: OpenForm) => {
     showForm(form)
     setError(null)
     setAnnouncedError(null)
     setAssignError(null)
-    clearSetsMessages()
-  }
-  // What the page says above the sets, which changing one of them clears.
-  const clearSetsMessages = () => {
     setSetsError(null)
-    setMoved(null)
   }
   const close = () => showForm(null)
   // A change that the server answered with the session as it is now, which closes the form.
@@ -562,7 +543,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     if (!result.ok) return setError(failure("Le statut n'a pas pu être changé", result, session.id))
     setSession(result.session)
     // Sets can't be added to a cancelled session.
-    if (status === 'cancelled' && open?.kind === 'set' && open.id === null) close()
+    if (status === 'cancelled' && open?.kind === 'newSet') close()
   }
 
   const changeAnnounced = async (announced: Announced) => {
@@ -594,7 +575,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
   const changeSetStatus = async (set: StudioSet, status: SessionStatus) => {
     setBusy(true)
-    clearSetsMessages()
+    setSetsError(null)
     const result = await api.PUT('/api/admin/sets/{id}/status', { params: { path: { id: set.id } }, body: { status } })
     setBusy(false)
     if (result.ok) setSession(result.session)
@@ -611,45 +592,15 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     // handle, which is only aria-disabled while the move is saved, keeps the focus.
     setSession(moved)
     setBusy(true)
-    clearSetsMessages()
+    setSetsError(null)
     const result = await api.PUT('/api/admin/sets/{id}/position', { params: { path: { id: set.id } }, body: { position: to } })
     setBusy(false)
     // Like the page's other answers, the server's replaces the session, whichever came last. Only putting the set back is
-    // skipped when another answer replaced the session meanwhile, e.g. a set's form saved, which already has the sets in
+    // skipped when another answer replaced the session meanwhile, e.g. a new set added, which already has the sets in
     // their order: the session as it was before would visibly undo that save.
     if (result.ok) return setSession(result.session)
     setSession((current) => (current === moved ? before : current))
     setSetsError(failure(`Le set «\u00a0${setName(set)}\u00a0» n'a pas pu être déplacé`, result, session.id))
-  }
-
-  // The focus goes to the next set's button that does `action`, or the previous one's, or else to the heading of the sets,
-  // once `set` is gone.
-  const focusAfterRemoving = (set: StudioSet, action: 'move' | 'delete') => {
-    const index = session.sets.findIndex((other) => other.id === set.id)
-    const next = session.sets[index + 1] ?? session.sets[index - 1]
-    focusNext.current = next ? { id: next.id, action } : 'heading'
-  }
-
-  // Once a set is moved to another session, the page shows the session it left, as the server then has it, which can be
-  // done now that the set is gone, and says where the set went.
-  const movedSet = (set: StudioSet, { session: to, previousSession }: MovedSet) => {
-    focusAfterRemoving(set, 'move')
-    setSession(previousSession)
-    openForm(null)
-    setMoved({ set, to })
-  }
-
-  const removeSet = async (set: StudioSet) => {
-    if (!window.confirm(`Supprimer définitivement ce set (${setName(set)}) ?`)) return
-    setBusy(true)
-    clearSetsMessages()
-    const result = await api.DELETE('/api/admin/sets/{id}', { params: { path: { id: set.id } } })
-    setBusy(false)
-    if (!result.ok) return setSetsError(failure(`Le set «\u00a0${setName(set)}\u00a0» n'a pas pu être supprimé`, result, session.id))
-    focusAfterRemoving(set, 'delete')
-    // As the server has it then, which can be done now that the set is gone, without its form, or the panel that moved it.
-    setSession(result.session)
-    setOpen((open) => (open && 'id' in open && open.id === set.id ? null : open))
   }
 
   const remove = async () => {
@@ -667,9 +618,6 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   }
 
   const cancelled = session.status === 'cancelled'
-  // The set whose panel that moves it to another session is open, if any, and the one whose form is open.
-  const moving = open?.kind === 'move' ? session.sets.find((set) => set.id === open.id) : undefined
-  const editing = open?.kind === 'set' && open.id !== null ? session.sets.find((set) => set.id === open.id) : undefined
   return (
     <>
       <h1>{session.title}</h1>
@@ -827,49 +775,23 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         </>
       )}
 
-      <h2 id={setsHeadingId} tabIndex={-1}>
-        Sets
-      </h2>
+      <h2>Sets</h2>
       <div className="admin-toolbar">
         <Button
           unavailable={notTheirs ?? (cancelled ? 'La session est annulée\u00a0: on ne peut pas lui ajouter de set.' : null)}
-          onClick={() => openForm({ kind: 'set', id: null })}
+          onClick={() => openForm({ kind: 'newSet' })}
         >
           ajouter un set
         </Button>
       </div>
       <ErrorMessage error={setsError} />
-      {moved && <MovedNotice {...moved} />}
       <SetsTooLong sets={session.sets} durationMinutes={session.durationMinutes} />
       {session.sets.length === 0 ? (
         <p className="admin-placeholder">Aucun set.</p>
       ) : (
-        <SetsTable
-          session={session}
-          busy={busy}
-          notTheirs={notTheirs}
-          onStatus={changeSetStatus}
-          onMove={moveSet}
-          onMoveTo={(set) => openForm({ kind: 'move', id: set.id })}
-          onEdit={(set) => openForm({ kind: 'set', id: set.id })}
-          onDelete={removeSet}
-        />
+        <SetsTable session={session} busy={busy} notTheirs={notTheirs} onStatus={changeSetStatus} onMove={moveSet} />
       )}
-      {editing && (
-        <SetEditForm
-          key={editing.id}
-          set={editing}
-          takeoverId={session.takeover?.id ?? null}
-          here={session.id}
-          onCancel={close}
-          onSaved={(saved) => (saved ? changed(saved) : openForm(null))}
-        >
-          <p className="admin-meta">{byWhom('Ajouté', editing.createdBy, editing.createdAt)}</p>
-          {editing.updatedBy && <p className="admin-meta">{byWhom('Modifié', editing.updatedBy, editing.updatedAt)}</p>}
-          {editing.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', editing.statusUpdatedBy, editing.statusUpdatedAt)}</p>}
-        </SetEditForm>
-      )}
-      {open?.kind === 'set' && open.id === null && (
+      {open?.kind === 'newSet' && (
         <NewSet
           // Afresh for a new one filled in from an application or not.
           key={open.application ? 'application' : 'new'}
@@ -879,19 +801,6 @@ function LoadedSession({ loaded }: { loaded: Session }) {
           onChanged={changed}
         />
       )}
-      {moving && (
-        <MoveSet
-          key={moving.id}
-          set={moving}
-          from={session.id}
-          onCancel={() => {
-            // Back to the button that opened it.
-            focusNext.current = { id: moving.id, action: 'move' }
-            close()
-          }}
-          onMoved={(result) => movedSet(moving, result)}
-        />
-      )}
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
@@ -899,15 +808,6 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         supprimer la session
       </Button>
     </>
-  )
-}
-
-// Where a set was just moved to, linking to that session.
-function MovedNotice({ set, to }: { set: StudioSet; to: Session }) {
-  return (
-    <p className="admin-notice" role="status">
-      {capitalized(setInSentence(set))} a été déplacé dans la session <Link to={sessionPath(to)}>{sessionName(to)}</Link>.
-    </p>
   )
 }
 
@@ -924,18 +824,15 @@ function deleteText(session: Session): string {
 }
 
 // A session's sets, in their order, each with a handle that drags it to another place among them (see sortable.tsx), its
-// status as a dropdown that changes it, a button that opens the panel that moves it to another session, one that opens
-// its form, and one that deletes it. The sets of a cancelled session can't be un-cancelled: their statuses are written
-// out instead, and the table says why above them, once.
+// status as a dropdown that changes it, and a link to its page, where it's changed, moved or deleted. The sets of a
+// cancelled session can't be un-cancelled: their statuses are written out instead, and the table says why above them,
+// once.
 function SetsTable({
   session,
   busy,
   notTheirs,
   onStatus,
   onMove,
-  onMoveTo,
-  onEdit,
-  onDelete,
 }: {
   session: Session
   busy: boolean
@@ -943,9 +840,6 @@ function SetsTable({
   notTheirs: string | null
   onStatus: (set: StudioSet, status: SessionStatus) => Promise<void>
   onMove: (from: number, to: number) => void
-  onMoveTo: (set: StudioSet) => void
-  onEdit: (set: StudioSet) => void
-  onDelete: (set: StudioSet) => void
 }) {
   const cancelled = session.status === 'cancelled'
   return (
@@ -968,17 +862,7 @@ function SetsTable({
           </thead>
           <tbody>
             {session.sets.map((set) => (
-              <SetRow
-                key={set.id}
-                set={set}
-                cancelled={cancelled}
-                busy={busy}
-                notTheirs={notTheirs}
-                onStatus={(status) => onStatus(set, status)}
-                onMoveTo={() => onMoveTo(set)}
-                onEdit={() => onEdit(set)}
-                onDelete={() => onDelete(set)}
-              />
+              <SetRow key={set.id} set={set} cancelled={cancelled} busy={busy} notTheirs={notTheirs} onStatus={(status) => onStatus(set, status)} />
             ))}
           </tbody>
         </table>
@@ -994,9 +878,6 @@ function SetRow({
   busy,
   notTheirs,
   onStatus,
-  onMoveTo,
-  onEdit,
-  onDelete,
 }: {
   set: StudioSet
   // Whether its session is cancelled, which writes its status out.
@@ -1004,9 +885,6 @@ function SetRow({
   busy: boolean
   notTheirs: string | null
   onStatus: (status: SessionStatus) => Promise<void>
-  onMoveTo: () => void
-  onEdit: () => void
-  onDelete: () => void
 }) {
   const { ref, style, dragging, handle } = useSortableItem(set.id)
   return (
@@ -1037,15 +915,9 @@ function SetRow({
         )}
       </td>
       <td>
-        <Button data-set={set.id} data-action="move" aria-label={`déplacer : ${setName(set)}`} unavailable={notTheirs} onClick={onMoveTo}>
-          déplacer
-        </Button>{' '}
-        <Button aria-label={`modifier : ${setName(set)}`} unavailable={notTheirs} onClick={onEdit}>
-          modifier
-        </Button>{' '}
-        <Button data-set={set.id} data-action="delete" aria-label={`supprimer : ${setName(set)}`} unavailable={notTheirs} busy={busy} onClick={onDelete}>
-          ×
-        </Button>
+        <Link to={setPath(set)} aria-label={`ouvrir : ${setName(set)}`}>
+          →
+        </Link>
       </td>
     </tr>
   )

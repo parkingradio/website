@@ -137,6 +137,23 @@ const CANCELLED: Session = {
   sets: [studioSet('set-7', { performers: [{ id: 'artist-3', name: 'Cyan' }], durationMinutes: 60, status: 'cancelled' })],
 }
 
+// The next Saturday, from 21:00 to 22:00 in Québec, with a set of an hour, which sets can be moved to.
+const NEXT: Session = {
+  ...SOIREE,
+  id: 'session-5',
+  start: '2026-11-22T02:00:00.000Z',
+  end: '2026-11-22T03:00:00.000Z',
+  name: 'SOIRÉE SUIVANTE',
+  title: 'SOIRÉE SUIVANTE',
+  status: 'planned',
+  sets: [studioSet('set-8', { performers: [{ id: 'artist-2', name: 'Brume' }], durationMinutes: 60 })],
+}
+
+// Every session, as the server lists them, which the panel that moves a set offers, but for the set's own.
+const MOVE_SESSIONS = { ok: true, total: 5, sessions: [UNDATED, NEXT, ONDES, SOIREE, CANCELLED] }
+// The panel's « déplacer », rather than the button that opens it.
+const moveButton = () => within(screen.getByRole('heading', { level: 3 }).closest('section')!).getByRole('button', { name: 'déplacer' })
+
 // As the server lists them: the sets of the session without a date first, then those of the others, the latest first,
 // each session's in their order.
 const SESSIONS = [UNDATED, ONDES, SOIREE, CANCELLED]
@@ -505,13 +522,11 @@ describe("A set's page", () => {
   })
 
   it('moves the set to another session, then shows it there, says which session it left, and warns when that one is too long', async () => {
-    // The next Saturday, from 21:00 to 22:00 in Québec, with a set of an hour.
-    const NEXT: Session = { ...SOIREE, id: 'session-5', start: '2026-11-22T02:00:00.000Z', end: '2026-11-22T03:00:00.000Z', name: 'SOIRÉE SUIVANTE', title: 'SOIRÉE SUIVANTE', status: 'planned', sets: [studioSet('set-8', { performers: [{ id: 'artist-2', name: 'Brume' }], durationMinutes: 60 })] }
     const moved = { ...ONDES.sets[0], updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
     mockFetch({
       ...PAGES,
       ...FORM,
-      '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, NEXT, ONDES, SOIREE, CANCELLED] },
+      '/api/admin/sessions': MOVE_SESSIONS,
       'PUT /api/admin/sets/set-1/session': {
         ok: true,
         session: { ...NEXT, sets: [...NEXT.sets, moved] },
@@ -543,8 +558,7 @@ describe("A set's page", () => {
     fireEvent.click(move)
     fireEvent.click(await screen.findByRole('combobox', { name: 'Session' }))
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
-    const panel = within(screen.getByRole('heading', { level: 3 }).closest('section')!)
-    fireEvent.click(panel.getByRole('button', { name: 'déplacer' }))
+    fireEvent.click(moveButton())
 
     await title('SOIRÉE SUIVANTE : Aurore et Brume')
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
@@ -584,6 +598,16 @@ describe("A set's page", () => {
     expect(requestsTo('DELETE', '/api/admin/sets/set-1')).toHaveLength(1)
   })
 
+  it("shows its session's page once it's deleted when it wasn't opened from the list, e.g. from that page", async () => {
+    mockFetch({ ...PAGES, 'DELETE /api/admin/sets/set-1': { ok: true, session: { ...ONDES, sets: ONDES.sets.slice(1) } } })
+    renderAt('/admin/sets/set-1')
+
+    await title('ONDES TAKEOVER : Aurore et Brume')
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
+    await waitFor(() => expect(path()).toBe('/admin/sessions/session-1'))
+  })
+
   it("can't be changed by a resident when its session isn't theirs, but can when it is", async () => {
     const theirs = setsWithSession({ ...SOIREE, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })[0]
     mockFetch({ ...PAGES, '/api/admin/me': loggedInAs('resident'), '/api/admin/sets/set-6': { ok: true, set: theirs } })
@@ -607,6 +631,110 @@ describe("A set's page", () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être chargé : No such set")
     expect(screen.getByRole('link', { name: '← sets' })).toHaveAttribute('href', '/admin/sets')
+  })
+})
+
+describe('Moving a set to another session, from its page', () => {
+  const MOVE_PAGES = { ...PAGES, '/api/admin/sessions': MOVE_SESSIONS }
+  const picker = () => screen.getByRole('combobox', { name: 'Session' })
+  // What each option the open field shows says: a session's title and day, then its times.
+  const options = () => screen.queryAllByRole('option').map((option) => spaced(option.textContent))
+
+  // Opens the page of the set whose id is `id`, then the panel that moves it, once its sessions are loaded.
+  async function openPanel(id: string) {
+    renderAt(`/admin/sets/${id}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'déplacer' }))
+    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
+  }
+
+  it('only offers a resident their own sessions', async () => {
+    const mine = (session: Session): Session => ({ ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
+    mockFetch({
+      ...MOVE_PAGES,
+      '/api/admin/me': loggedInAs('resident'),
+      '/api/admin/sets/set-1': { ok: true, set: setsWithSession(mine(ONDES))[0] },
+      '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, mine(NEXT), mine(ONDES), SOIREE, CANCELLED] },
+    })
+    await openPanel('set-1')
+
+    fireEvent.click(picker())
+    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
+  })
+
+  it("offers the other sessions, the planned ones first, searched as the list is, and can't move the set until one is picked", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-1')
+
+    expect(moveButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(moveButton()).toHaveAccessibleDescription("Choisissez d'abord une session.")
+    // The planned ones in the order of the list of sessions' default view, then the others, in the order of its « toutes »
+    // view, with their status.
+    fireEvent.click(picker())
+    expect(options()).toEqual([
+      'SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h',
+      'GUEST MIXES, date à déterminer3 h 00 min',
+      'SOIRÉE, ven. 2 oct. 202620 h – 21 h · jouée',
+      'LIVE PERFORMANCE, lun. 31 août 202620 h – 21 h · annulée',
+    ])
+    fireEvent.change(picker(), { target: { value: 'samedi' } })
+    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it("can't move the set while what's typed isn't picked, which the field says", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-1')
+
+    fireEvent.change(picker(), { target: { value: 'samedi' } })
+    fireEvent.keyDown(picker(), { key: 'Enter' })
+    fireEvent.change(picker(), { target: { value: 'zz' } })
+    fireEvent.blur(picker())
+    expect(screen.getByText('Choisissez une session dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
+    expectUnavailable(moveButton(), 'Choisissez une session dans la liste.')
+    fireEvent.click(moveButton())
+    expect(requestsTo('PUT', '/api/admin/sets/set-1/session')).toEqual([])
+  })
+
+  it("can't move a set that isn't cancelled to a cancelled session, which it says, but can to a played one", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-2')
+
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
+    expect(moveButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(moveButton()).toHaveAccessibleDescription('La session est annulée\u00a0: on ne peut pas y déplacer le set.')
+    fireEvent.click(moveButton())
+    expect(requestsTo('PUT', '/api/admin/sets/set-2/session')).toHaveLength(0)
+    // A session that's played can be picked.
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE,/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('moves a cancelled set to a cancelled session, and says why the server refused, in the panel, which stays open', async () => {
+    mockFetch({ ...MOVE_PAGES, 'PUT /api/admin/sets/set-3/session': { ok: false, error: 'This session is cancelled', session: CANCELLED, set: null } })
+    await openPanel('set-3')
+
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(moveButton())
+    // Naming the session in the way, linked.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/^Le set « Set » n'a pas pu être déplacé dans une autre session : This session is cancelled \(LIVE PERFORMANCE, lun\. 31 août 2026\)$/)
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-4')
+    expect(screen.getByRole('heading', { level: 3, name: 'Déplacer le set' })).toBeInTheDocument()
+  })
+
+  it("says when the sessions can't be loaded", async () => {
+    mockFetch({ ...MOVE_PAGES, '/api/admin/sessions': { ok: false, error: 'Boom' } })
+    renderAt('/admin/sets/set-2')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'déplacer' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les sessions n'ont pas pu être chargées : Boom"))
+    fireEvent.click(picker())
+    expect(options()).toEqual([])
   })
 })
 

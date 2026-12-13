@@ -40,7 +40,8 @@ way around. The list opens by date, the earliest first in "planifiés", and the 
 ## A set's page
 
 Clicking a set opens it at `/admin/sets/<id>`, with the list's parameters in its address (see
-[Going through a list](layout.md#going-through-a-list)), titled by its session's title, without its day, then its
+[Going through a list](layout.md#going-through-a-list)), as does its "→" on its session's page, without them (see
+[A session's page, in Sessions](sessions.md#a-sessions-page)), titled by its session's title, without its day, then its
 performers, e.g. "HAUTE RIVE TAKEOVER : Aurore, Brume et Écume" (see [Names, in Sessions](sessions.md#names)). Under the
 title, it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
 
@@ -68,9 +69,10 @@ title, it says who added it and when, and who last changed it and when, if anyon
     after its artist and by when it was received, e.g. "Aurore, reçue le 1 septembre 2026", or "-" when there are none.
 
   Saving the form closes it, and the details then show the set as it was saved.
-- "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does. Its artists, and the
-  applications it comes from, stay, which the page says of those it has, e.g. « Le set sera supprimé pour de bon. Ses
-  artistes et ses candidatures restent. ».
+- "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does when the page goes
+  through it (see [Going through the list](#going-through-the-list)), or else its session's page, e.g. when it was opened
+  from there. Its artists, and the applications it comes from, stay, which the page says of those it has, e.g. « Le set
+  sera supprimé pour de bon. Ses artistes et ses candidatures restent. ».
 
 Once a change is saved that leaves the set's session with sets that add up to more than it, e.g. a longer set, the page
 warns of it at the top of "Session", above its session (see [Warnings](layout.md#warnings)), naming the session and
@@ -91,11 +93,24 @@ session included, since a set's page isn't its session's.
 
 ### Moving it to another session
 
-"déplacer" opens the panel that moves the set to another session right under it, whose field, options, and errors are
-those of [Moving a set to another session, in Sessions](sessions.md#moving-a-set-to-another-session). "annuler" closes
-it, and gives the focus back to "déplacer". Once the set is moved, the page shows it in the session it went to, its
-title included, with a notice at the top of "Session" that says which session it left, linking to it, until a form
-opens, or another change is saved, and the focus goes back to "déplacer".
+"déplacer" opens the panel that moves the set to another session right under it, titled after the set, e.g. « Déplacer
+le set de Aurore » (see [Sets' order, in Sessions](../../server/sessions.md#sets-order)). Its field, "Session", which
+gets the focus, offers every other session, or for a resident every other session of theirs, loaded when the panel
+opens: first the planned ones, in the order of the list of sessions' default view, then the others, done or cancelled,
+in the order of its "toutes" view (see [The list, in Sessions](sessions.md#the-list)). Each one is named as sessions are
+among others (see [Names, in Sessions](sessions.md#names)), with its times in short, and its status unless it's
+planned. The field searches them as the list of sessions does, and the panel says when they can't be loaded.
+
+The panel's "déplacer" moves the set there, after its sets. It can't be used until a session is picked, nor while the
+session picked is cancelled and the set isn't, saying why (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)): only cancelled sets can be moved into a cancelled
+session, and moving a set never changes its status (see [Status, in Sessions](../../server/sessions.md#status)).
+"annuler" closes the panel, and gives the focus back to "déplacer". When the set can't be moved, the panel stays open
+and says why, naming what's in the way as the page's other errors do.
+
+Once the set is moved, the page shows it in the session it went to, its title included, with a notice at the top of
+"Session" that says which session it left, linking to it, until a form opens, or another change is saved, and the focus
+goes back to "déplacer".
 
 ## Going through the list
 

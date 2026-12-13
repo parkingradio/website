@@ -112,7 +112,7 @@ nothing.
 "lier un set existant", in "Sets", and "lier une session existante", in "Sessions", open a field like "créer un set"'s
 that picks a set the artist plays in, or a takeover of the collective, other than those already from the application,
 and for a resident, only among their own sessions: they're offered as
-[Moving a set to another session](sessions.md#moving-a-set-to-another-session) offers sessions, a set by its own status,
+[Moving it to another session, in Sets](sets.md#moving-it-to-another-session) offers sessions, a set by its own status,
 named as in [Names](sessions.md#names), and searched by their performers and their session. "lier le set" makes the
 application one of the set's, as its artist's, keeping those of its other performers, and "lier la session" makes it
 the session's (see [Applications, in Sessions](../../server/sessions.md#applications)). A set that already comes from

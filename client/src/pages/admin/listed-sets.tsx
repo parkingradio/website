@@ -47,7 +47,7 @@ export function ListedSets({
 }) {
   const headingId = useId()
   // What gets the focus once a set is taken out of the list, since its × is gone: another set's ×, by its key, or the
-  // heading of the sets, as on a session's page.
+  // heading of the sets.
   const focusNext = useRef<number | 'heading' | null>(null)
   useLayoutEffect(() => {
     const next = focusNext.current

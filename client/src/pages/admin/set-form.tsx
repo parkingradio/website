@@ -192,21 +192,19 @@ type ApplicationFieldName = `application-${string}`
 // for, or null to show nothing.
 export type InitialSet = SetFormValues | ((loaded: { artists: Artist[] | null; applications: Application[] | null }) => SetFormValues | null)
 
-// A set's form, under the heading `title`, and what `children` say of the set, with every artist and application to
-// pick from, and Parking Radio's tracks and videos, loaded each time it opens, so that they're current, and its
-// session's `takeover` collective, if it's a takeover, which it doesn't wait for (see "Forms" in
-// docs/design/client/admin/layout.md), unless it starts from the artists and the applications. When they can't be
+// A set's form, under the heading `title`, with every artist and application to pick from, and Parking Radio's tracks
+// and videos, loaded each time it opens, so that they're current, and its session's `takeover` collective, if it's a
+// takeover, which it doesn't wait for (see "Forms" in docs/design/client/admin/layout.md), unless it starts from the
+// artists and the applications. When they can't be
 // loaded, it says so. With `reveal`, it's brought into view once it shows, its heading focused.
 export function SetFormWithChoices({
   title,
-  children,
   initial,
   takeover,
   reveal = false,
   ...props
 }: Omit<SetFormProps, 'artists' | 'applications' | 'initial' | 'tracks' | 'videos'> & {
   title: string
-  children?: ReactNode
   initial: InitialSet
   reveal?: boolean
 }) {
@@ -239,7 +237,6 @@ export function SetFormWithChoices({
       <h3 id={headingId} tabIndex={reveal ? -1 : undefined}>
         {title}
       </h3>
-      {children}
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {applications.kind === 'error' && <ApplicationsFailure message={applications.message} />}
       {takeover?.kind === 'error' && <TakeoverFailure message={takeover.message} />}
@@ -335,22 +332,18 @@ export function WithTakeover({ id, children }: { id: string; children: (takeover
   return children(mapLoaded(loaded, (value) => value.collective))
 }
 
-// The form of `set`, whose session is the takeover of the collective whose id is `takeoverId`, if it's one, under the
-// heading of its name, with what `children` say of the set, which saves what was changed in it (see `changedFields`). Once
-// it's saved, the session as the server then has it, with the set, goes to `onSaved`, or null when nothing was changed,
-// which only closes the form. It's on the page of the session whose id is `here`, if it's one (see `SetForm`).
+// The form of `set`, on its page, whose session is the takeover of the collective whose id is `takeoverId`, if it's one,
+// under the heading of its name, which saves what was changed in it (see `changedFields`). Once it's saved, the session
+// as the server then has it, with the set, goes to `onSaved`, or null when nothing was changed, which only closes the
+// form.
 export function SetEditForm({
   set,
   takeoverId,
-  here,
-  children,
   onCancel,
   onSaved,
 }: {
   set: StudioSet
   takeoverId: string | null
-  here: string | null
-  children?: ReactNode
   onCancel: () => void
   onSaved: (session: Session | null) => void
 }) {
@@ -362,7 +355,7 @@ export function SetEditForm({
       initial={opened}
       takeover={takeover}
       setId={set.id}
-      here={here}
+      here={null}
       status={set.status}
       submitLabel="enregistrer"
       onCancel={onCancel}
@@ -373,13 +366,11 @@ export function SetEditForm({
           return null
         }
         const result = await api.PATCH('/api/admin/sets/{id}', { params: { path: { id: set.id } }, body: changes })
-        if (!result.ok) return failure("Le set n'a pas pu être enregistré", result, here)
+        if (!result.ok) return failure("Le set n'a pas pu être enregistré", result)
         onSaved(result.session)
         return null
       }}
-    >
-      {children}
-    </SetFormWithChoices>
+    />
   )
   return takeoverId ? <WithTakeover id={takeoverId}>{form}</WithTakeover> : form(null)
 }

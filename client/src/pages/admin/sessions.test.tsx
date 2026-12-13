@@ -5,8 +5,9 @@ import App from '../../app'
 import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
+import { setsWithSession } from '../../session-fields'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, focusedOnceSeen, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -846,6 +847,20 @@ const PAGE = { ...LOGGED_IN, ...RECORDINGS, '/api/admin/sessions/session-1': { o
 const setsTable = () => screen.getByRole('table', { name: 'Sets' })
 // What the sets say when they add up to more than their session, if they do.
 const tooLong = () => spaced(screen.queryByText(/Les sets durent /)?.textContent ?? null)
+// Opens a new set's form, on a session's page, and waits until its artists can be picked, once what it picks from is
+// loaded, unless `usable` is false, e.g. when the artists can't be loaded.
+async function openNew({ usable = true } = {}) {
+  fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
+  await screen.findByRole('heading', { name: 'Nouveau set' })
+  if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
+}
+
+// Picks the artist named `name` in the open set's form.
+function pick(name: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'Ajouter un artiste' }))
+  fireEvent.mouseDown(screen.getByRole('option', { name: new RegExp(`^${name}`) }))
+}
+
 // What the session's record says for `label`.
 const value = (label: string) =>
   [...screen.getByLabelText('Session').querySelectorAll(':scope > dt')].find((term) => term.textContent === label)!.nextElementSibling as HTMLElement
@@ -870,10 +885,17 @@ describe("A session's page", () => {
     expect(within(value('Événement RA')).getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/6683745')
 
     expect(rows(setsTable())).toEqual([
-      ['1 h', 'Aurore, Brume', 'DJ', 'techno', 'SoundCloud · YouTube', 'planifié', 'déplacer modifier ×'],
-      ['1 h 30', 'Cyan', 'Performance Live, autre : Synthé', 'ambient', 'Candidature', 'joué', 'déplacer modifier ×'],
-      ['1 h', '-', '', '-', '', 'annulé', 'déplacer modifier ×'],
+      ['1 h', 'Aurore, Brume', 'DJ', 'techno', 'SoundCloud · YouTube', 'planifié', '→'],
+      ['1 h 30', 'Cyan', 'Performance Live, autre : Synthé', 'ambient', 'Candidature', 'joué', '→'],
+      ['1 h', '-', '', '-', '', 'annulé', '→'],
     ])
+    // Each one links to its page, where it's changed, named as on its session's page.
+    expect(within(setsTable()).getAllByRole('link', { name: /^ouvrir : / }).map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
+      ['ouvrir : Set de Aurore et Brume', '/admin/sets/set-1'],
+      ['ouvrir : Set de Cyan', '/admin/sets/set-2'],
+      ['ouvrir : Set', '/admin/sets/set-3'],
+    ])
+    expect(within(setsTable()).queryAllByRole('button', { name: /^(déplacer|modifier|supprimer)/ })).toEqual([])
     const first = within(setsTable()).getAllByRole('row')[1]
     expect(within(first).getByRole('link', { name: 'Aurore' })).toHaveAttribute('href', '/admin/artistes/artist-1')
     expect(within(first).getByRole('link', { name: 'YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
@@ -890,6 +912,22 @@ describe("A session's page", () => {
     expect(setRows[1]).toHaveClass('admin-status-done')
     expect(setRows[2]).toHaveClass('admin-status-cancelled')
     expect(screen.getByText('La session et ses sets seront supprimés pour de bon. Leurs artistes et le collectif de son takeover restent.')).toBeInTheDocument()
+  })
+
+  it("names a set's applications after their artists in its row's links when it comes from several", async () => {
+    const both = [
+      { id: 'application-3', receivedAt: '2026-08-15T16:00:00.000Z', artistId: 'artist-1' },
+      { id: 'application-4', receivedAt: '2026-08-20T16:00:00.000Z', artistId: 'artist-2' },
+    ]
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, sets: [{ ...SET, applications: both }, ...SESSION.sets.slice(1)] } } })
+    renderAt('/admin/sessions/session-1')
+
+    await screen.findByRole('table', { name: 'Sets' })
+    const links = within(setsTable()).getAllByRole('link', { name: /^Candidature de/ })
+    expect(links.map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
+      ['Candidature de Aurore', 'Candidature de Aurore, reçue le 15 août 2026', '/admin/candidatures/application-3'],
+      ['Candidature de Brume', 'Candidature de Brume, reçue le 20 août 2026', '/admin/candidatures/application-4'],
+    ])
   })
 
   it('shows its description, faded out when it is the one its type gives it, and its flyer, or that it has none', async () => {
@@ -1255,10 +1293,10 @@ describe("A session's page", () => {
     const other = screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })
     other.focus()
     fireEvent.change(other, { target: { value: 'planned' } })
-    const edit = screen.getByRole('button', { name: 'modifier : Set de Cyan' })
-    edit.focus()
+    const open = screen.getByRole('link', { name: 'ouvrir : Set de Cyan' })
+    open.focus()
     await waitFor(() => expect(other).toBeEnabled())
-    expect(edit).toHaveFocus()
+    expect(open).toHaveFocus()
   })
 
   it("shows only the server's message when it names nothing in the way", async () => {
@@ -2070,7 +2108,7 @@ describe("A session's page", () => {
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ start: '2026-11-14T18:00-05:00', durationMinutes: 240 })
   })
 
-  it('says when its sets add up to more than the session, cancelled ones included, and no longer once one is deleted', async () => {
+  it('says when its sets add up to more than the session, cancelled ones included, once one is added', async () => {
     // Until 23:00, with sets of 2 h 15, a cancelled one included, and one whose duration isn't known.
     const [first, , cancelled] = SESSION.sets
     const crowded: Session = {
@@ -2085,21 +2123,27 @@ describe("A session's page", () => {
       ],
     }
     const withoutDune = { ...crowded, sets: crowded.sets.filter((set) => set.id !== 'set-4') }
-    mockFetch({ ...LOGGED_IN, '/api/admin/sessions/session-1': { ok: true, session: crowded }, 'DELETE /api/admin/sets/set-4': { ok: true, session: withoutDune } })
+    mockFetch({
+      ...PAGE,
+      ...ARTISTS,
+      '/api/admin/sessions/session-1': { ok: true, session: withoutDune },
+      'POST /api/admin/sessions/session-1/sets': { ok: true, session: crowded },
+    })
     renderAt('/admin/sessions/session-1')
 
     await screen.findByRole('table', { name: 'Sets' })
+    expect(tooLong()).toBeNull()
+
+    // With Dune's set, as the server then has the session.
+    await openNew()
+    pick('Aurore')
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    await waitFor(() => expect(rows(setsTable())).toHaveLength(4))
     expect(tooLong()).toBe('\u26a0\ufe0e Les sets durent 2 h 15, plus que la session (2 h).')
     const warning = screen.getByText(/Les sets durent /)
     expect(warning).toHaveAttribute('role', 'status')
     expect(warning).toHaveClass('admin-warning')
     expect(rows(setsTable()).map((row) => row[0])).toEqual(['1 h', '45 min', '30 min', 'à déterminer'])
-
-    // Without Dune's set, as the server then has the session.
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Dune' }))
-    await waitFor(() => expect(rows(setsTable())).toHaveLength(3))
-    expect(tooLong()).toBeNull()
   })
 
   it('says nothing of its sets when they add up to no more than the session', async () => {
@@ -2143,7 +2187,7 @@ describe("A session's page", () => {
     expect(rows(setsTable()).map((row) => row[1])).toEqual(['Aurore, Brume', 'Cyan', '-'])
 
     // Moved down two places, to the end, where it shows while that's saved, with a single request. Its handle keeps the
-    // focus, greyed out, like the others, and the sets' other controls can't be used, until it's saved.
+    // focus, greyed out, like the others, and the sets' statuses can't be changed, until it's saved.
     await moveWithKeyboard(handle, 2)
     expect(rows(setsTable()).map((row) => row[1])).toEqual(['Cyan', '-', 'Aurore, Brume'])
     expect(requestsTo('PUT', '/api/admin/sets/set-1/position').map(jsonBody)).toEqual([{ position: 2 }])
@@ -2151,7 +2195,6 @@ describe("A session's page", () => {
     expect(handle).toHaveFocus()
     for (const each of screen.getAllByRole('button', { name: /^réordonner : / })) expect(each).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })).toBeDisabled()
-    expectBusy(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
     // Picking it up again does nothing.
     await moveWithKeyboard(handle, -1)
     expect(rows(setsTable()).map((row) => row[1])).toEqual(['Cyan', '-', 'Aurore, Brume'])
@@ -2193,40 +2236,37 @@ describe("A session's page", () => {
   })
 
   it("doesn't put a set back over what the server answered for another change while its place was saved", async () => {
-    const [first, cyan, cancelled] = SESSION.sets
-    const changed = { ...SESSION, sets: [first, { ...cyan, durationMinutes: 45 }, cancelled] }
-    mockFetch({ ...PAGE, ...ARTISTS, 'PUT /api/admin/sets/set-1/position': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-2': { ok: true, session: changed } })
+    const added = { ...SESSION, sets: [...SESSION.sets, studioSet('set-9', { performers: [{ id: 'artist-3', name: 'Cyan' }], durationMinutes: 30 })] }
+    mockFetch({ ...PAGE, ...ARTISTS, 'PUT /api/admin/sets/set-1/position': { ok: false, error: 'Boom' }, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: added } })
     const answer = holdMoves()
     renderAt('/admin/sessions/session-1')
 
     await screen.findByRole('table', { name: 'Sets' })
     await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner : Set de Aurore et Brume' }), 1)
-    // The set of Cyan saved from its form meanwhile.
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
-    const duration = within(screen.getByRole('group', { name: 'Durée' }))
-    fireEvent.change(duration.getByLabelText('heures'), { target: { value: '0' } })
-    fireEvent.change(duration.getByLabelText('minutes'), { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(rows(setsTable()).map((row) => row.slice(0, 2))).toEqual([['1 h', 'Aurore, Brume'], ['45 min', 'Cyan'], ['1 h', '-']]))
+    // A set added meanwhile, after the others, in their order as the server has them.
+    await openNew()
+    pick('Cyan')
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    const performers = () => rows(setsTable()).map((row) => row[1])
+    await waitFor(() => expect(performers()).toEqual(['Aurore, Brume', 'Cyan', '-', 'Cyan']))
 
     answer()
     expect(await screen.findByRole('alert')).toHaveTextContent(/n'a pas pu être déplacé : Boom$/)
-    expect(rows(setsTable()).map((row) => row.slice(0, 2))).toEqual([['1 h', 'Aurore, Brume'], ['45 min', 'Cyan'], ['1 h', '-']])
+    expect(performers()).toEqual(['Aurore, Brume', 'Cyan', '-', 'Cyan'])
   })
 
-  it("has one form open at a time, the session's or a set's", async () => {
+  it("has one form open at a time, the session's or a new set's", async () => {
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, ...ARTISTS })
     renderAt('/admin/sessions/session-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
+    expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     expect(await screen.findByLabelText('Nom')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
     expect(await screen.findByRole('heading', { name: 'Nouveau set' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Nom')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
@@ -2337,7 +2377,7 @@ describe("A session's page", () => {
     expect(screen.getByText('Deux micros.')).toBeInTheDocument()
   })
 
-  it("closes the notes when the session or a set is changed, and the other way around, losing what wasn't saved, since only one form is open at a time", async () => {
+  it("closes the notes when the session is changed or a set added, and the other way around, losing what wasn't saved, since only one form is open at a time", async () => {
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, ...ARTISTS })
     renderAt('/admin/sessions/session-1')
 
@@ -2350,12 +2390,12 @@ describe("A session's page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
     expect(screen.queryByLabelText('Nom')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('')
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
+    expect(await screen.findByRole('heading', { level: 3, name: 'Nouveau set' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
-    expect(screen.queryByRole('heading', { level: 3, name: 'Set de Cyan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: 'Nouveau set' })).not.toBeInTheDocument()
   })
 
   it("keeps the session's form open when the notes' save answers after it opened, and gives the focus back to the notes only when they're closed", async () => {
@@ -2461,16 +2501,14 @@ describe("A session's page", () => {
       },
       '/api/admin/sessions/session-1': { ok: true, session: mine },
       'DELETE /api/admin/sessions/session-1/flyer': { ok: true, session: { ...mine, hasFlyer: false } },
-      'DELETE /api/admin/sets/set-1': { ok: true, session: { ...mine, sets: mine.sets.filter(({ id }) => id !== 'set-1') } },
-      '/api/admin/sessions': { ok: true, sessions: [] },
     })
     renderAt('/admin/sessions/session-1')
 
     const set = 'Set de Aurore et Brume'
-    for (const name of ['planifiée', 'non annoncée', 'ajouter une note', 'ajouter un set', `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) {
+    for (const name of ['planifiée', 'non annoncée', 'ajouter une note', 'ajouter un set', `réordonner : ${set}`]) {
       expectUsable(await screen.findByRole('button', { name }))
     }
-    expectUsable(screen.getByRole('button', { name: `réordonner : ${set}` }))
+    expectUsable(screen.getByRole('combobox', { name: `Statut : ${set}` }))
     expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), 'Les résidents ne peuvent pas supprimer une session.')
 
     expect(value('Responsables')).toHaveTextContent(/^resident@example.com \(vous\), staff@example.com$/)
@@ -2486,11 +2524,6 @@ describe("A session's page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('DELETE', '/api/admin/sessions/session-1/flyer')).toHaveLength(1))
     expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toEqual([])
-
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: `supprimer : ${set}` }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: `supprimer : ${set}` })).toBeNull())
-    expect(requestsTo('DELETE', '/api/admin/sets/set-1')).toHaveLength(1)
   })
 
   it("greys out for residents what changes a session that isn't theirs, saying why, without saying it otherwise", async () => {
@@ -2504,9 +2537,7 @@ describe("A session's page", () => {
       expectUnavailable(await screen.findByRole('button', { name }), why)
     }
     for (const set of ['Set de Aurore et Brume', 'Set de Cyan']) {
-      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) {
-        expectUnavailable(screen.getByRole('button', { name }), why)
-      }
+      expectUnavailable(screen.getByRole('button', { name: `réordonner : ${set}` }), why)
       expectUnavailable(screen.getByRole('combobox', { name: `Statut : ${set}` }), why)
     }
     expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), 'Les résidents ne peuvent pas supprimer une session.')
@@ -2514,12 +2545,10 @@ describe("A session's page", () => {
     expect(document.body).not.toHaveTextContent(/attribuée\./)
 
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    fireEvent.click(screen.getByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
     expect(screen.queryByRole('button', { name: 'enregistrer' })).toBeNull()
-    expect(screen.queryByRole('combobox', { name: 'Session' })).toBeNull()
   })
 
-  it("lets staff change a session that isn't theirs, and delete it and its sets", async () => {
+  it("lets staff change a session that isn't theirs, and delete it", async () => {
     const others = { ...SESSION, raEvent: null, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] }
     mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('staff'), '/api/admin/sessions/session-1': { ok: true, session: others } })
     renderAt('/admin/sessions/session-1')
@@ -2530,7 +2559,7 @@ describe("A session's page", () => {
     // Only for the rules.
     expectUnavailable(screen.getByRole('button', { name: 'Publier sur RA' }), 'La session est terminée.')
     for (const set of ['Set de Aurore et Brume', 'Set de Cyan']) {
-      for (const name of [`réordonner : ${set}`, `déplacer : ${set}`, `modifier : ${set}`, `supprimer : ${set}`]) expectUsable(screen.getByRole('button', { name }))
+      expectUsable(screen.getByRole('button', { name: `réordonner : ${set}` }))
       expectUsable(screen.getByRole('combobox', { name: `Statut : ${set}` }))
     }
     expectUsable(screen.getByRole('button', { name: 'supprimer la session' }))
@@ -2997,17 +3026,16 @@ describe("A session's event on RA", () => {
 describe("A set's form", () => {
   const SET_PAGE = { ...PAGE, ...ARTISTS }
 
-  // Opens a new set's form, and waits until its artists can be picked, once what it picks from is loaded, unless `usable`
-  // is false, e.g. when the artists can't be loaded.
-  async function openNew({ usable = true } = {}) {
-    fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
-    await screen.findByRole('heading', { name: 'Nouveau set' })
+  // Opens the page of `session`'s set whose id is `id`, with `mocks` along with SET_PAGE's, then its form, and waits until
+  // its artists can be picked, unless `usable` is false. A set's own form is on its page (see "A set's page" in
+  // docs/design/client/admin/sets.md).
+  async function openSet(id: string, { session = SESSION, mocks = {}, usable = true }: { session?: Session; mocks?: Parameters<typeof mockFetch>[0]; usable?: boolean } = {}) {
+    const set = setsWithSession(session).find((each) => each.id === id)!
+    mockFetch({ ...SET_PAGE, ...mocks, [`/api/admin/sets/${id}`]: { ok: true, set } })
+    renderAt(`/admin/sets/${id}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('button', { name: 'enregistrer' })
     if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
-  }
-
-  function pick(name: string) {
-    fireEvent.click(screen.getByRole('combobox', { name: 'Ajouter un artiste' }))
-    fireEvent.mouseDown(screen.getByRole('option', { name: new RegExp(`^${name}`) }))
   }
 
   // The hours and minutes of the set's duration in its form.
@@ -3104,11 +3132,7 @@ describe("A set's form", () => {
 
   it("opens a set with its genres as they are, which become its performers' once they change, even none, and even when it's done", async () => {
     const artists = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, { ...CYAN, genres: [] }] } }
-    mockFetch({ ...SET_PAGE, ...artists, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    await openSet('set-2', { mocks: { ...artists, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } } })
     // Not its performer's, who has none.
     expect(foldedGenres()).toBe('ambient')
     pick('Aurore')
@@ -3141,16 +3165,11 @@ describe("A set's form", () => {
   })
 
   it('changes a set, its duration included, even when the sets then add up to more than the session', async () => {
-    mockFetch({ ...SET_PAGE, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    await openSet('set-2', { mocks: { 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } } })
     expect(durationValues()).toEqual(['1', '30'])
     expect(screen.getByLabelText('Performance Live')).toBeChecked()
     expect(screen.getByLabelText('Autre')).toHaveValue('Synthé')
     expect(foldedGenres()).toBe('ambient')
-    expect(screen.getByText(/^Ajouté par admin@example.com le/)).toBeInTheDocument()
 
     expect(screen.getByLabelText('Décalage de la vidéo')).toHaveValue('')
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '5' } })
@@ -3165,11 +3184,10 @@ describe("A set's form", () => {
   it("opens without waiting for its lists, its artists and its application greyed out until they're loaded, while the rest can be filled in", async () => {
     const artists = held()
     const applications = held()
-    mockFetch({ ...PAGE, '/api/admin/artists': artists.body, '/api/admin/applications': applications.body, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    await openSet('set-2', {
+      mocks: { '/api/admin/artists': artists.body, '/api/admin/applications': applications.body, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } },
+      usable: false,
+    })
     const picker = screen.getByRole('combobox', { name: 'Ajouter un artiste' })
     expect(picker).toBeDisabled()
     // Rather than saying that the artists couldn't be loaded.
@@ -3202,34 +3220,17 @@ describe("A set's form", () => {
     })
   })
 
-  it('sends nothing, and only closes the form, when a set is saved without changes', async () => {
-    mockFetch(SET_PAGE)
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
-    fireEvent.change(screen.getByLabelText('Autre'), { target: { value: ' Synthé ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Cyan' })).not.toBeInTheDocument())
-    expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(0)
-  })
-
   it.each([
     ['as it opened', () => {}, []],
     ['with another field changed', () => fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '12' } }), [{ youtubeVideoOffsetMs: 12000 }]],
   ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
     // Another team member changed its duration and its other performance type meanwhile, which its status's answer shows.
     const changed: Session = { ...SESSION, sets: [SET, { ...CYAN_SET, status: 'planned', durationMinutes: 120, otherPerformanceType: 'Modulaire' }, SESSION.sets[2]] }
-    mockFetch({ ...SET_PAGE, 'PUT /api/admin/sets/set-2/status': { ok: true, session: changed }, 'PATCH /api/admin/sets/set-2': { ok: true, session: changed } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
-    const status = screen.getByRole('combobox', { name: 'Statut : Set de Cyan' })
-    fireEvent.change(status, { target: { value: 'planned' } })
-    await waitFor(() => expect(status).toBeEnabled())
-    expect(status).toHaveValue('planned')
+    await openSet('set-2', { mocks: { 'PUT /api/admin/sets/set-2/status': { ok: true, session: changed }, 'PATCH /api/admin/sets/set-2': { ok: true, session: changed } } })
+    // Its status's buttons can still be used while its form is open.
+    const planned = within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'planifié' })
+    fireEvent.click(planned)
+    await waitFor(() => expect(planned).toHaveAttribute('aria-pressed', 'true'))
     change()
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
@@ -3325,16 +3326,8 @@ describe("A set's form", () => {
         .filter((option) => option.getAttribute('aria-disabled') === 'true')
         .map((option) => spaced(option.textContent))
 
-    async function openAuroreAndBrume() {
-      fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-      await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
-    }
-
     it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, and keeps the set's own", async () => {
-      mockFetch({ ...SET_PAGE, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } })
-      renderAt('/admin/sessions/session-1')
-
-      await openAuroreAndBrume()
+      await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
       // Its own track, by its title and the day it was uploaded, though it was renamed since it was given to it.
       await waitFor(() => expect(shown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026'))
       expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
@@ -3343,8 +3336,8 @@ describe("A set's form", () => {
         'Aucune piste SoundCloud',
         'CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026',
         'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026',
-        // Another set of this session, named as on its page.
-        'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan',
+        // Another set of this session, named with it, since the set's page isn't the session's.
+        'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026',
         'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
         'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
       ])
@@ -3445,15 +3438,13 @@ describe("A set's form", () => {
 
     it("keeps the set's own links, and takes others, until the lists are read, or when they can't be, which they say", async () => {
       const videos = held()
-      mockFetch({
-        ...SET_PAGE,
-        '/api/admin/radio/soundcloud-tracks': { ok: false, error: 'The credentials of the SoundCloud app have not been entered yet' },
-        '/api/admin/video/youtube-videos': videos.body,
-        'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION },
+      await openSet('set-1', {
+        mocks: {
+          '/api/admin/radio/soundcloud-tracks': { ok: false, error: 'The credentials of the SoundCloud app have not been entered yet' },
+          '/api/admin/video/youtube-videos': videos.body,
+          'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION },
+        },
       })
-      renderAt('/admin/sessions/session-1')
-
-      await openAuroreAndBrume()
       // Without saying to paste a link, which the server would read from SoundCloud, which it can't either.
       const failed = await screen.findByText(/^Les pistes n'ont pas pu être lues sur SoundCloud/)
       expect(spaced(failed.textContent)).toBe("Les pistes n'ont pas pu être lues sur SoundCloud : The credentials of the SoundCloud app have not been entered yet.")
@@ -3545,91 +3536,17 @@ describe("A set's form", () => {
   })
 
   it('takes a performer again to change a set whose performers were all deleted', async () => {
-    mockFetch(SET_PAGE)
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set' }))
-    await screen.findByRole('heading', { name: 'Set' })
+    await openSet('set-3')
     expect(durationValues()).toEqual(['1', '0'])
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     expect(await screen.findByText('Choisissez au moins un artiste.')).toBeInTheDocument()
     expect(requestsTo('PATCH', '/api/admin/sets/set-3')).toHaveLength(0)
   })
 
-  it("deletes a set with the × of its row once confirmed, closing its form if it's open, or says why it couldn't", async () => {
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /supprimer le set/ })).not.toBeInTheDocument()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
-    expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement ce set (Set de Cyan) ?')
-    expect(requestsTo('DELETE', '/api/admin/sets/set-2')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
-    // The focus goes to the next set's ×, in the commit that removes the row.
-    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(2))).toBe(screen.getByRole('button', { name: 'supprimer : Set' }))
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
-
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-3': { ok: false, error: 'Boom' } })
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Le set « Set » n'a pas pu être supprimé : Boom")
-    expect(rows(setsTable())).toHaveLength(2)
-  })
-
-  it("moves the focus to the previous set's × once the last one is deleted, or to the heading once there are none", async () => {
-    const two = { ...SESSION, sets: [SET, CYAN_SET] }
-    mockFetch({
-      ...SET_PAGE,
-      '/api/admin/sessions/session-1': { ok: true, session: two },
-      'DELETE /api/admin/sets/set-2': { ok: true, session: { ...two, sets: [SET] } },
-      'DELETE /api/admin/sets/set-1': { ok: true, session: { ...two, sets: [] } },
-    })
-    renderAt('/admin/sessions/session-1')
-
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(await screen.findByRole('button', { name: 'supprimer : Set de Cyan' }))
-    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(1))).toBe(
-      screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Aurore et Brume' }))
-    expect(await focusedOnceSeen(() => screen.getByText('Aucun set.'))).toBe(screen.getByRole('heading', { level: 2, name: 'Sets' }))
-  })
-
-  it('shows the session as the server has it once a set is deleted, which can make it jouée', async () => {
-    const [, cyan, cancelled] = SESSION.sets
-    const played = { ...SESSION, status: 'done' as const, statusUpdatedBy: 'admin@example.com', statusUpdatedAt: '2026-11-15T04:00:00.000Z', sets: [cyan, cancelled] }
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-1': { ok: true, session: played } })
-    renderAt('/admin/sessions/session-1')
-
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-    fireEvent.click(await screen.findByRole('button', { name: 'supprimer : Set de Aurore et Brume' }))
-    await waitFor(() => expect(rows(setsTable())).toHaveLength(2))
-    expect(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'jouée' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/^Statut changé par admin@example.com le/)).toBeInTheDocument()
-  })
-
-  it("closes the form of a set opened while it's being deleted, rather than showing a new set's", async () => {
-    mockFetch({ ...SET_PAGE, 'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } } })
-    renderAt('/admin/sessions/session-1')
-
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(await screen.findByRole('button', { name: 'supprimer : Set de Cyan' }))
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
-    await waitFor(() => expect(rows(setsTable())).toHaveLength(2))
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
-  })
-
   it("picks each performer's application among their own, which goes with them once they're taken out", async () => {
     // Brume's is planned already, so that it isn't picked as she's added back.
     const applications = APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, status: 'planned' as const } : each))
-    mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: 4, applications }, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-    expect(await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })).toBeInTheDocument()
+    await openSet('set-1', { mocks: { '/api/admin/applications': { ok: true, total: 4, applications }, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
     // On each one's line, without a label to see.
     for (const name of ['Aurore', 'Brume']) {
       expect(applicationPicker(name).closest('.admin-ordered-text')).toHaveTextContent(new RegExp(`^${name}`))
@@ -3667,19 +3584,7 @@ describe("A set's form", () => {
       { id: 'application-4', receivedAt: '2026-08-20T16:00:00.000Z', artistId: 'artist-2' },
     ]
     const session = { ...SESSION, sets: [{ ...SET, applications: both }, ...SESSION.sets.slice(1)] }
-    mockFetch({ ...SET_PAGE, '/api/admin/sessions/session-1': { ok: true, session }, 'PATCH /api/admin/sets/set-1': { ok: true, session } })
-    renderAt('/admin/sessions/session-1')
-
-    // Its links name each one after its artist.
-    await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' })
-    const links = within(setsTable()).getAllByRole('link', { name: /^Candidature de/ })
-    expect(links.map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
-      ['Candidature de Aurore', 'Candidature de Aurore, reçue le 15 août 2026', '/admin/candidatures/application-3'],
-      ['Candidature de Brume', 'Candidature de Brume, reçue le 20 août 2026', '/admin/candidatures/application-4'],
-    ])
-
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    await openSet('set-1', { session, mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session } } })
     await waitFor(() => expect(applicationPicker('Aurore')).toBeEnabled())
     expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
     expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
@@ -3687,8 +3592,7 @@ describe("A set's form", () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore et Brume' })).not.toBeInTheDocument())
     expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(0)
 
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
     fireEvent.click(applicationPicker('Brume'))
     fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
@@ -3709,11 +3613,7 @@ describe("A set's form", () => {
 
   // Opens the form of the set of Aurore and Brume, with its session and its sets that have `status`, and Brume's applications.
   async function openWithRejected(status: Session['status']) {
-    const session = { ...SESSION, status, sets: SESSION.sets.map((set) => ({ ...set, status })) }
-    mockFetch({ ...SET_PAGE, ...WITH_REJECTED, '/api/admin/sessions/session-1': { ok: true, session } })
-    renderAt('/admin/sessions/session-1')
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+    await openSet('set-1', { session: withStatus(SESSION, status), mocks: WITH_REJECTED })
     await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
     fireEvent.click(applicationPicker('Brume'))
   }
@@ -3794,11 +3694,7 @@ describe("A set's form", () => {
   })
 
   it.each(['done', 'cancelled'] as const)("takes a %s set's application away with its artist, and picks none for an artist who's added", async (status) => {
-    mockFetch({ ...SET_PAGE, '/api/admin/sessions/session-1': { ok: true, session: withStatus(SESSION, status) } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    await screen.findByRole('heading', { name: 'Set de Cyan' })
+    await openSet('set-2', { session: withStatus(SESSION, status) })
     expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     // Not Aurore's, though it's her only one.
     pick('Aurore')
@@ -3815,11 +3711,7 @@ describe("A set's form", () => {
     ['done', 'aucune candidature'],
     ['cancelled', 'aucune candidature'],
   ] as const)("doesn't pick a %s set's applications as its form opens, nor once an artist is added unless it's planned", async (status, picked) => {
-    mockFetch({ ...LOGGED_IN, ...ARTISTS, '/api/admin/sessions/session-2': { ok: true, session: withStatus(UNDATED, status) } })
-    renderAt('/admin/sessions/session-2')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Brume' }))
-    await screen.findByRole('heading', { name: 'Set de Brume' })
+    await openSet('set-4', { session: withStatus(UNDATED, status) })
     // Not Brume's only one, since the set can be meant to have none.
     await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
     expect(applicationValue('Brume')).toBe('aucune candidature')
@@ -3829,11 +3721,7 @@ describe("A set's form", () => {
   })
 
   it('picks no application for a cancelled set in a planned session', async () => {
-    mockFetch(SET_PAGE)
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set' }))
-    await screen.findByRole('heading', { name: 'Set' })
+    await openSet('set-3')
     pick('Aurore')
     expect(applicationValue('Aurore')).toBe('aucune candidature')
   })
@@ -3861,11 +3749,8 @@ describe("A set's form", () => {
   })
 
   it("keeps each performer's own application when the applications could not be loaded, which it says, and lets it be removed", async () => {
-    mockFetch({ ...PAGE, ...ARTISTS, '/api/admin/applications': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'modifier : Set de Cyan' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Les candidatures n'ont pas pu être chargées : Boom")
+    await openSet('set-2', { mocks: { '/api/admin/applications': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } } })
+    expect(screen.getByRole('alert')).toHaveTextContent("Les candidatures n'ont pas pu être chargées : Boom")
     expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
     pick('Aurore')
     expect(applicationValue('Aurore')).toBe('aucune candidature')
@@ -3879,16 +3764,17 @@ describe("A set's form", () => {
   })
 
   it('says when the artists could not be loaded', async () => {
-    mockFetch({ ...PAGE, ...APPLICATIONS, '/api/admin/artists': { ok: false, error: 'Boom' } })
+    mockFetch({ ...SET_PAGE, '/api/admin/artists': { ok: false, error: 'Boom' } })
     renderAt('/admin/sessions/session-1')
 
     await openNew({ usable: false })
     expect(await screen.findByRole('alert')).toHaveTextContent("Les artistes n'ont pas pu être chargés : Boom")
     expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeDisabled()
+  })
 
-    // Its performers' genres aren't known: taking one out leaves the set's as they are.
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Aurore et Brume' }))
-    await screen.findByRole('heading', { name: 'Set de Aurore et Brume' })
+  it("keeps a set's performers when the artists could not be loaded, and its genres as they are once one is taken out", async () => {
+    // Its performers' genres aren't known.
+    await openSet('set-1', { mocks: { '/api/admin/artists': { ok: false, error: 'Boom' } }, usable: false })
     // Once the artists couldn't be loaded.
     await waitFor(() => expectUsable(screen.getByRole('button', { name: 'retirer Brume' })))
     fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
@@ -3977,191 +3863,6 @@ describe("A set's form", () => {
       expect(options()).toEqual(['Auroreaurore@example.com', 'Brumebrume@example.com', 'Cyancyan@example.com', 'Le Brumele brume@example.com'])
       expect(requestsTo('GET', '/api/admin/collectives/collective-1')).toEqual([])
     })
-  })
-})
-
-describe('Moving a set to another session', () => {
-  // The next Saturday, from 21:00 to 22:00 in Québec, with a set of an hour, which is planned.
-  const NEXT: Session = {
-    ...UNDATED,
-    id: 'session-5',
-    start: '2026-11-22T02:00:00.000Z',
-    end: '2026-11-22T03:00:00.000Z',
-    durationMinutes: 60,
-    name: 'SOIRÉE SUIVANTE',
-    title: 'SOIRÉE SUIVANTE',
-    sets: [studioSet('set-7', { performers: [{ id: 'artist-2', name: 'Brume' }], durationMinutes: 60 })],
-  }
-  const CANCELLED = SESSIONS[3]
-  const MOVE_PAGE = { ...PAGE, ...ARTISTS, '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, NEXT, ...SESSIONS.slice(1)] } }
-  const picker = () => screen.getByRole('combobox', { name: 'Session' })
-  const go = () => screen.getByRole('button', { name: 'déplacer' })
-  const notice = () => screen.queryByText(/a été déplacé dans la session/)
-
-  it("only offers a resident their own sessions", async () => {
-    const mine = (session: Session) => ({ ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
-    mockFetch({
-      ...MOVE_PAGE,
-      '/api/admin/me': loggedInAs('resident'),
-      '/api/admin/sessions/session-1': { ok: true, session: mine(SESSION) },
-      '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, mine(NEXT), mine(SESSION), ...SESSIONS.slice(2)] },
-    })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
-    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-    fireEvent.click(picker())
-    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
-  })
-
-  it('picks the session among the others, the planned ones first, moves the set there, and says where it went, the focus on the next set', async () => {
-    const left = { ...SESSION, status: 'done' as const, sets: [CYAN_SET, SESSION.sets[2]] }
-    mockFetch({ ...MOVE_PAGE, 'PUT /api/admin/sets/set-1/session': { ok: true, session: { ...NEXT, sets: [...NEXT.sets, SET] }, previousSession: left } })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
-    expect(screen.getByRole('heading', { level: 3, name: 'Déplacer le set de Aurore et Brume' })).toBeInTheDocument()
-    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-    expect(picker()).toHaveFocus()
-    expect(go()).toHaveAttribute('aria-disabled', 'true')
-    expect(go()).toHaveAccessibleDescription("Choisissez d'abord une session.")
-
-    // Not the session itself: the planned ones in the order of the list's default view, then the others, in the order
-    // of its « toutes » view, with their status.
-    fireEvent.click(picker())
-    expect(options()).toEqual([
-      'SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h',
-      'GUEST MIXES, date à déterminer3 h 00 min',
-      'SOIRÉE, ven. 2 oct. 202620 h – 21 h · jouée',
-      'LIVE PERFORMANCE, lun. 31 août 202620 h – 21 h · annulée',
-    ])
-    // Searched as the list of sessions is.
-    fireEvent.change(picker(), { target: { value: 'samedi' } })
-    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
-    expect(go()).not.toHaveAttribute('aria-disabled')
-    fireEvent.click(go())
-
-    // The focus goes to the next set's « déplacer », in the commit that removes the row.
-    expect(await focusedOnceSeen(() => expect(rows(setsTable())).toHaveLength(2))).toBe(screen.getByRole('button', { name: 'déplacer : Set de Cyan' }))
-    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
-    // The session it left, as the server then has it, which is now jouée.
-    expect(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'jouée' })).toHaveAttribute('aria-pressed', 'true')
-    expect(notice()).toHaveTextContent(/^Le set de Aurore et Brume a été déplacé dans la session SOIRÉE SUIVANTE, sam\. 21 nov\. 2026\.$/)
-    expect(within(notice()!).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-5')
-    // It doesn't say that the sets of the session the set went to now add up to more than it: that session's page does.
-    expect(screen.queryByText(/⚠/)).not.toBeInTheDocument()
-
-    // Until another form opens.
-    fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
-    expect(notice()).not.toBeInTheDocument()
-  })
-
-  it("can't move the set while what's typed isn't picked, which the field says", async () => {
-    mockFetch(MOVE_PAGE)
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Aurore et Brume' }))
-    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-    fireEvent.change(picker(), { target: { value: 'samedi' } })
-    fireEvent.keyDown(picker(), { key: 'Enter' })
-    fireEvent.change(picker(), { target: { value: 'zz' } })
-    fireEvent.blur(picker())
-    expect(screen.getByText('Choisissez une session dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
-    expectUnavailable(go(), 'Choisissez une session dans la liste.')
-    fireEvent.click(go())
-    expect(requestsTo('PUT', '/api/admin/sets/set-1/session')).toEqual([])
-  })
-
-  it("moves the focus to the previous set's « déplacer » once the last one is moved, or to the heading once there are none", async () => {
-    const two = { ...SESSION, sets: [SET, CYAN_SET] }
-    mockFetch({
-      ...MOVE_PAGE,
-      '/api/admin/sessions/session-1': { ok: true, session: two },
-      'PUT /api/admin/sets/set-2/session': { ok: true, session: { ...NEXT, sets: [...NEXT.sets, CYAN_SET] }, previousSession: { ...two, sets: [SET] } },
-      'PUT /api/admin/sets/set-1/session': { ok: true, session: { ...NEXT, sets: [...NEXT.sets, CYAN_SET, SET] }, previousSession: { ...two, sets: [] } },
-    })
-    renderAt('/admin/sessions/session-1')
-
-    for (const [name, next] of [
-      ['Set de Cyan', () => screen.getByRole('button', { name: 'déplacer : Set de Aurore et Brume' })],
-      ['Set de Aurore et Brume', () => screen.getByRole('heading', { level: 2, name: 'Sets' })],
-    ] as const) {
-      fireEvent.click(await screen.findByRole('button', { name: `déplacer : ${name}` }))
-      await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-      fireEvent.click(picker())
-      fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
-      fireEvent.click(go())
-      expect(await focusedOnceSeen(() => expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument())).toBe(next())
-      expect(notice()).toBeInTheDocument()
-    }
-  })
-
-  it("can't move a set that isn't cancelled to a cancelled session, which it says, but moves a cancelled one, and says why the server refused", async () => {
-    mockFetch({
-      ...MOVE_PAGE,
-      'PUT /api/admin/sets/set-3/session': { ok: false, error: 'This session is cancelled', session: CANCELLED, set: null },
-    })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Cyan' }))
-    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-    fireEvent.click(picker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
-    expect(go()).toHaveAttribute('aria-disabled', 'true')
-    expect(go()).toHaveAccessibleDescription('La session est annulée : on ne peut pas y déplacer le set.')
-    fireEvent.click(go())
-    expect(requestsTo('PUT', '/api/admin/sets/set-2/session')).toHaveLength(0)
-    // A session that's played can be picked.
-    fireEvent.click(picker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE,/ }))
-    expect(go()).not.toHaveAttribute('aria-disabled')
-
-    // Closed, the focus goes back to the button that opened it.
-    fireEvent.click(screen.getByRole('button', { name: 'annuler' }))
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'déplacer : Set de Cyan' })).toHaveFocus()
-
-    fireEvent.click(screen.getByRole('button', { name: 'déplacer : Set' }))
-    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
-    fireEvent.click(picker())
-    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
-    expect(go()).not.toHaveAttribute('aria-disabled')
-    fireEvent.click(go())
-    // In the panel, which stays open, naming the session in the way, linked.
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(
-      /^Le set « Set » n'a pas pu être déplacé dans une autre session : This session is cancelled \(LIVE PERFORMANCE, lun\. 31 août 2026\)$/,
-    )
-    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-4')
-    expect(screen.getByRole('heading', { level: 3, name: 'Déplacer le set' })).toBeInTheDocument()
-    expect(rows(setsTable())).toHaveLength(3)
-  })
-
-  it("is one of the forms open one at a time, closed once its set is deleted, and says when the sessions can't be loaded", async () => {
-    mockFetch({
-      ...MOVE_PAGE,
-      '/api/admin/sessions': { ok: false, error: 'Boom' },
-      'DELETE /api/admin/sets/set-2': { ok: true, session: { ...SESSION, sets: SESSION.sets.filter(({ id }) => id !== 'set-2') } },
-    })
-    renderAt('/admin/sessions/session-1')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'déplacer : Set de Cyan' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les sessions n'ont pas pu être chargées : Boom"))
-    fireEvent.click(picker())
-    expect(options()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'modifier : Set de Cyan' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Session' })).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'déplacer : Set de Cyan' }))
-    expect(screen.getByRole('heading', { level: 3, name: 'Déplacer le set de Cyan' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 3, name: 'Set de Cyan' })).not.toBeInTheDocument()
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: 'supprimer : Set de Cyan' }))
-    await waitFor(() => expect(rows(setsTable())).toHaveLength(2))
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
 })
 

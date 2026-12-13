@@ -153,16 +153,15 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     name by when it was received, e.g. "Candidature reçue le 1 septembre 2026", or else "Candidature de Aurore" for
     each, on a line of its own, which screen readers name "Candidature de Aurore, reçue le 1 septembre 2026".
   - "Statut": its status, as a dropdown that changes it as soon as another status is picked, without confirming.
-  - "déplacer", which opens the panel that moves it to another session (see
-    [Moving a set to another session](#moving-a-set-to-another-session)).
-  - "modifier", which opens its form (see [A set's form](#a-sets-form)).
-  - "×", which deletes it for good, after confirming.
+  - "→", a link to the set's page, where it's changed, moved to another session or deleted (see
+    [A set's page, in Sets](sets.md#a-sets-page)), which screen readers name after the set, e.g. "ouvrir : Set de
+    Aurore".
 
-  Changing a set's status, adding one, moving one to another session or deleting one can change the session's status
-  (see [Status](../../server/sessions.md#status)).
+  Changing a set's status or adding one can change the session's status (see
+  [Status](../../server/sessions.md#status)).
 
-  When a status can't be changed, a set's new place can't be saved, or a set can't be deleted, the section says why
-  above the sets, naming the set. A set whose status couldn't be changed keeps it, and one whose place couldn't be saved
+  When a status can't be changed, or a set's new place can't be saved, the section says why above the sets, naming the
+  set. A set whose status couldn't be changed keeps it, and one whose place couldn't be saved
   goes back to where it was.
   "ajouter un set" opens the form of a new set.
 
@@ -182,16 +181,15 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 
 A resident only changes the sessions they're assigned to (see [Assignees](../../server/sessions.md#assignees)). On
 another session's page, they can't use what changes it, its status's and its announcement's buttons, "modifier" or
-"ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles, statuses, "déplacer",
-"modifier" and "×", and "ajouter un set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
+"ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles and statuses, and "ajouter un
+set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
 attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they
 can't use "m'attribuer", which says « Les résidents ne peuvent pas changer les responsables d'une session. », nor
 « supprimer la session », « Les résidents ne peuvent pas supprimer une session. ».
 
 Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
-RA (see [Creating its event on RA](#creating-its-event-on-ra)), a set's, or the panel that moves a set to another
-session (see [Moving a set to another session](#moving-a-set-to-another-session)): opening one closes the other, losing
-what wasn't saved. Deleting a set closes its form, or its panel, if it's open.
+RA (see [Creating its event on RA](#creating-its-event-on-ra)), or a new set's: opening one closes the other, losing
+what wasn't saved.
 
 The page's address's `?application` (see [From an application](#from-an-application)) stays in it until the team member
 opens a form or closes one, the one it opened included, whether it's saved or cancelled. It's then removed from the
@@ -318,12 +316,14 @@ When the collectives can't be loaded, the form says so: the session's collective
 
 ### A new session's sets
 
-After its fields, a new session's form has its sets, which are only sent with it. They're added, changed and listed as
-on a session's page (see [A set's form](#a-sets-form)), except that:
+After its fields, a new session's form has its sets, which are only sent with it. They're added in a set's form, as on
+a session's page (see [A set's form](#a-sets-form)), except that:
 
-- Their rows have no status, nor "déplacer", and they're in the order they're added in, which dragging them changes.
-  "×" takes a set out of the list, without confirming. Their links open in a new tab. Once the session's times are
-  valid, the list says when the sets add up to more than the session, with the same warning as a session's page.
+- Their rows show what a session's set rows show (see [A session's page](#a-sessions-page)), but for "Statut" and the
+  link to the set's page, with "modifier", which opens the set's form under them, and "×", which takes the set out of
+  the list, without confirming. They're in the order they're added in, which dragging them changes. Their links open
+  in a new tab. Once the session's times are valid, the list says when the sets add up to more than the session, with
+  the same warning as a session's page.
 - While the session's times aren't valid, its duration isn't known: a new set then lasts an hour by default. A new
   set's form keeps the duration it opened with, even once the session's times change.
 - A takeover's collective, whose artists its sets' forms list first, is the one the session's form has picked: an open
@@ -333,10 +333,9 @@ on a session's page (see [A set's form](#a-sets-form)), except that:
 
 ## A set's form
 
-On a session's page, a set's form opens under the sets, as a new one's ("ajouter le set") or a set's ("enregistrer"),
-and "annuler" closes it. A set's form there also says who added it and when, who last changed it and who last changed
-its status, and when. A set is also changed from its own page (see [A set's page, in Sets](sets.md#a-sets-page)). From
-top to bottom, the form has:
+A new set's form opens under the sets of a session's page ("ajouter le set"), and a set's own on its page
+("enregistrer", see [A set's page, in Sets](sets.md#a-sets-page)). "annuler" closes it. From top to bottom, the form
+has:
 
 - "Artistes": the performers, in order, at least one, which can be reordered and removed like a collective's artists
   (see [Adding a collective](artistes.md#adding-a-collective)), each picked from the artists of
@@ -347,10 +346,10 @@ top to bottom, the form has:
   [Types and names](../../server/sessions.md#types-and-names)). While a name is typed, the collective's artists it finds
   still come first. Performers can't be created by typing a name: they're added in Artistes first.
 - "Durée": how long the set lasts, in hours and minutes (see [Times](../../server/sessions.md#times)), or empty while it
-  isn't known. It doesn't check that the sets still add up to no more than the session: the list of sets warns of it
-  (see [A session's page](#a-sessions-page)). A new set, which goes after the session's other sets, lasts an hour by
-  default, or what's left of the session after its sets, cancelled ones included, if that's less. When the session's
-  sets fill it, "Durée" starts empty.
+  isn't known. It doesn't check that the sets still add up to no more than the session: the session's page warns of it
+  (see [A session's page](#a-sessions-page)), and so does the set's page once it's saved. A new set, which goes after
+  the session's other sets, lasts an hour by default, or what's left of the session after its sets, cancelled ones
+  included, if that's less. When the session's sets fill it, "Durée" starts empty.
 - "Prestation": what the performers do, picked from the same list as the application form's (see
   [Candidatures](candidatures.md)), and "Autre", in a few words.
 - "Genres": the set's genres, in order, e.g. "house, techno", or "-", and "modifier", which unfolds the tags to click,
@@ -388,31 +387,6 @@ When the artists can't be loaded, the form says so: the set's performers stay, b
 them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, its collective is
 loaded along with them, and "Artistes" can't be used until it's loaded too, since it lists the collective's artists first
 (see [Forms](layout.md#forms)): when it can't be, the form says so, and lists the artists as in other sets.
-
-## Moving a set to another session
-
-On a session's page, a set's "déplacer" opens a panel under the sets, titled after the set, that moves it to another
-session (see [Sets' order](../../server/sessions.md#sets-order)), as it does on the set's own page (see
-[Moving it to another session, in Sets](sets.md#moving-it-to-another-session)). Its field, "Session", which gets the
-focus, offers every other session, or for a resident every other session of theirs, loaded when the panel opens: first
-the planned ones, in the order of the list's default view, then the others, done or cancelled, in the order of its
-"toutes" view (see [The list](#the-list)). Each one is named as sessions are among others (see [Names](#names)), with
-its times in short, and its status unless it's planned. The field searches them as the list does, and the panel says
-when they can't be loaded.
-
-"déplacer" moves the set there, after its sets. It can't be used until a session is picked, nor while the session picked
-is cancelled and the set isn't, saying why (see [Controls that can't be used](layout.md#controls-that-cant-be-used)):
-only cancelled sets can be moved into a cancelled session, and moving a set never changes its status (see
-[Status](../../server/sessions.md#status)). "annuler" closes the panel, and gives the focus back to the set's
-"déplacer".
-
-Once the set is moved, a session's page stays on the session it left, as the server then has it, without the set, and
-its status can have changed. The focus goes to the next set's "déplacer", or else the previous one's, or else the
-heading of the sets. Above the sets, a notice says where the set went, linking to that session, until a form opens, or
-another set is changed. That session's page says when its sets then add up to more than it.
-
-When the set can't be moved, the panel stays open and says why, naming what's in the way as the other errors do (see
-[Errors](#errors)).
 
 ## Applications
 
@@ -508,9 +482,8 @@ its sets in the way is named without a link.
   `GET /api/admin/sessions/:id/flyer`, the flyer as it was sent (see [Flyers](../../server/sessions.md#flyers)).
 - `POST /api/admin/sessions/:id/ra-publication`, for « Ouvrir RA », in the panel that publishes its event on RA.
 - `POST /api/admin/sessions`, for "nouvelle session".
-- `POST /api/admin/sessions/:id/sets`, `PATCH /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`,
-  `PUT /api/admin/sets/:id/position`, `PUT /api/admin/sets/:id/session` and `DELETE /api/admin/sets/:id`, for its sets,
-  and `GET /api/admin/sessions`, in the panel that moves a set to another session, each time it opens.
+- `POST /api/admin/sessions/:id/sets`, `PUT /api/admin/sets/:id/status` and `PUT /api/admin/sets/:id/position`, for its
+  sets.
 - `GET /api/admin/sessions/:id`, then `PATCH /api/admin/sessions/:id`, for "m'attribuer", with the session's assignees
   and the team member's id, which the admin pages have (see [Admin](layout.md)).
 - `GET /api/admin/team-members`, in the session form, to pick its assignees, each time it opens.

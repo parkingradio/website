@@ -365,7 +365,8 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     clearMessages()
     const result = await api.DELETE('/api/admin/sets/{id}', { params })
     if (result.ok) {
-      navigate(address.listPath)
+      // To the list it was opened from, or else to its session's page, e.g. from there.
+      navigate(address.given ? address.listPath : sessionPath(set.session))
     } else {
       setBusy(false)
       setDeleteError(failure("Le set n'a pas pu être supprimé", result))
@@ -424,7 +425,6 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
         <SetEditForm
           set={set}
           takeoverId={set.session.takeover?.id ?? null}
-          here={null}
           onCancel={closeEdit}
           onSaved={(session) => {
             if (session) setAnswered(session)
