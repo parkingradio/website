@@ -388,7 +388,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     expect(screen.getByText(/^Ajouté par/)).toHaveTextContent(/^Ajouté par admin@example\.com le 1 octobre 2026/)
     expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example\.com le 2 octobre 2026/)
     expect(statuses().getByRole('button', { name: 'planifié' })).toHaveAttribute('aria-pressed', 'true')
@@ -417,7 +417,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-3')
 
-    await title('Set, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER')
     expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '0 s', Pochette: '-', Candidatures: '-' })
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent(/^Le set sera supprimé pour de bon\.$/)
   })
@@ -432,7 +432,7 @@ describe("A set's page", () => {
     })
     const { unmount } = renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     const confirm = vi.spyOn(window, 'confirm')
     fireEvent.click(statuses().getByRole('button', { name: 'joué' }))
     await waitFor(() => expect(statuses().getByRole('button', { name: 'joué' })).toHaveAttribute('aria-pressed', 'true'))
@@ -443,7 +443,7 @@ describe("A set's page", () => {
 
     // What's in the way is named outside its session's page, and linked to.
     renderAt('/admin/sets/set-2')
-    await title('Cyan, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Cyan')
     fireEvent.click(statuses().getByRole('button', { name: 'planifié' }))
     const alert = await screen.findByRole('alert')
     expect(spaced(alert.textContent)).toBe("Le statut n'a pas pu être changé : The session is cancelled (LIVE PERFORMANCE, lun. 31 août 2026)")
@@ -455,7 +455,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-7')
 
-    await title('Cyan, LIVE PERFORMANCE')
+    await title('LIVE PERFORMANCE : Cyan')
     for (const name of ['planifié', 'joué']) expectUnavailable(statuses().getByRole('button', { name }), 'La session est annulée : on ne peut pas rétablir le set.')
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
@@ -469,7 +469,7 @@ describe("A set's page", () => {
     })
     renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     // Saved without changes, it sends nothing, and only closes, the focus back on « modifier ».
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     fireEvent.click(await screen.findByRole('button', { name: 'enregistrer' }))
@@ -494,7 +494,7 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, ...FORM })
     renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     const field = await screen.findByRole('combobox', { name: 'SoundCloud' })
     await waitFor(() => expect(field).toHaveAttribute('placeholder', expect.not.stringMatching(/chargement/)))
@@ -520,7 +520,7 @@ describe("A set's page", () => {
     })
     renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     // Only one form at a time.
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     await screen.findByRole('button', { name: 'enregistrer' })
@@ -546,7 +546,7 @@ describe("A set's page", () => {
     const panel = within(screen.getByRole('heading', { level: 3 }).closest('section')!)
     fireEvent.click(panel.getByRole('button', { name: 'déplacer' }))
 
-    await title('Aurore et Brume, SOIRÉE SUIVANTE')
+    await title('SOIRÉE SUIVANTE : Aurore et Brume')
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'déplacer' })).toHaveFocus()
@@ -567,14 +567,14 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, 'DELETE /api/admin/sets/set-1': { ok: true, session: { ...ONDES, sets: ONDES.sets.slice(1) } }, 'DELETE /api/admin/sets/set-2': { ok: false, error: 'Boom' } })
     const { unmount } = renderAt('/admin/sets/set-2?status=all')
 
-    await title('Cyan, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Cyan')
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être supprimé : Boom")
     unmount()
 
     renderAt('/admin/sets/set-1?status=all&search=ondes')
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
     expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement ce set (Set de Aurore et Brume) ?')
@@ -589,7 +589,7 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, '/api/admin/me': loggedInAs('resident'), '/api/admin/sets/set-6': { ok: true, set: theirs } })
     const { unmount } = renderAt('/admin/sets/set-1')
 
-    await title('Aurore et Brume, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Aurore et Brume')
     const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
     for (const button of [...statuses().getAllByRole('button'), ...['déplacer', 'modifier', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))]) {
       expectUnavailable(button, why)
@@ -597,7 +597,7 @@ describe("A set's page", () => {
     unmount()
 
     renderAt('/admin/sets/set-6')
-    await title('Brume, SOIRÉE')
+    await title('SOIRÉE : Brume')
     for (const name of ['déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
   })
 
@@ -630,14 +630,14 @@ describe('Going through the list from a set’s page', () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-2?status=all')
 
-    await title('Cyan, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Cyan')
     expect(await position()).toHaveTextContent('4 / 7')
     expect(href('← précédente')).toBe('/admin/sets/set-1?status=all')
     expect(href('suivante →')).toBe('/admin/sets/set-3?status=all')
     expect(href('← sets')).toBe('/admin/sets?status=all')
 
     fireEvent.click(screen.getByRole('link', { name: 'suivante →' }))
-    await title('Set, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER')
     expect(path()).toBe('/admin/sets/set-3?status=all')
     expect(await position()).toHaveTextContent('5 / 7')
     await waitFor(() => expect(screen.getByRole('link', { name: 'suivante →' })).toHaveFocus())
@@ -647,7 +647,7 @@ describe('Going through the list from a set’s page', () => {
     mockFetch(PAGES)
     const { unmount } = renderAt('/admin/sets/set-2')
 
-    await title('Cyan, ONDES TAKEOVER')
+    await title('ONDES TAKEOVER : Cyan')
     expect(href('← sets')).toBe('/admin/sets')
     expect(screen.queryByRole('link', { name: /précédente|suivante/ })).not.toBeInTheDocument()
     unmount()

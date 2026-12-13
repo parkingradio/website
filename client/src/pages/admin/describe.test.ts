@@ -209,10 +209,10 @@ describe('names and times of sessions and sets', () => {
     expect(setInSentence({ performers: [] })).toBe('le set')
   })
 
-  it("title a set's page by its performers, then its session's title, without its day", () => {
-    expect(setPageTitle(performers('Aurore', 'Brume', 'Écume'), { title: 'HAUTE RIVE' })).toBe('Aurore, Brume et Écume, HAUTE RIVE')
-    expect(setPageTitle(performers('Aurore'), { title: 'HAUTE RIVE' })).toBe('Aurore, HAUTE RIVE')
-    expect(setPageTitle(performers(), { title: 'HAUTE RIVE' })).toBe('Set, HAUTE RIVE')
+  it("title a set's page by its session's title, without its day, then its performers, if any, after a colon that stays on the first line", () => {
+    expect(setPageTitle(performers('Aurore', 'Brume', 'Écume'), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE\u00a0: Aurore, Brume et Écume')
+    expect(setPageTitle(performers('Aurore'), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE\u00a0: Aurore')
+    expect(setPageTitle(performers(), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE')
   })
 
   it("list a session's performers, set by set, leaving out the sets without any", () => {

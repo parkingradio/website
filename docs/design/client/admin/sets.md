@@ -40,9 +40,9 @@ way around. The list opens by date, the earliest first in "planifiés", and the 
 ## A set's page
 
 Clicking a set opens it at `/admin/sets/<id>`, with the list's parameters in its address (see
-[Going through a list](layout.md#going-through-a-list)), titled by its performers and its session's title, without its
-day, e.g. "Aurore, Brume et Écume, HAUTE RIVE TAKEOVER" (see [Names, in Sessions](sessions.md#names)). Under the title,
-it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
+[Going through a list](layout.md#going-through-a-list)), titled by its session's title, without its day, then its
+performers, e.g. "HAUTE RIVE TAKEOVER : Aurore, Brume et Écume" (see [Names, in Sessions](sessions.md#names)). Under the
+title, it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
   It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,

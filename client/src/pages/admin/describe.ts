@@ -520,10 +520,12 @@ export function setTitle(set: Pick<StudioSet, 'performers'>): string {
   return names ? `Set de ${names}` : 'Set'
 }
 
-// A set's page's title: its performers, or "Set" once they're all deleted, then its session's title, without its day,
-// e.g. "Aurore et Brume, HAUTE RIVE TAKEOVER".
+// A set's page's title: its session's title, without its day, then its performers after a colon that a no-break space
+// keeps on the first line, e.g. "HAUTE RIVE TAKEOVER : Aurore et Brume", or the session's title alone once they're all
+// deleted.
 export function setPageTitle(set: Pick<StudioSet, 'performers'>, session: Pick<Session, 'title'>): string {
-  return `${performerNames(set) || 'Set'}, ${session.title}`
+  const names = performerNames(set)
+  return names ? `${session.title}\u00a0: ${names}` : session.title
 }
 
 // A set as it's named on its session's page, e.g. "Set de Aurore", or outside it, with its session, e.g. "Set de Aurore,
