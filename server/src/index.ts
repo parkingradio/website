@@ -14,6 +14,7 @@ import { soundCloudClient } from './radio/soundcloud.js'
 import { soundCloudStandIn } from './radio/soundcloud-stand-in.js'
 import { soundCloudApp } from './radio/soundcloud-app.js'
 import { soundCloudCredentialsStore } from './radio/soundcloud-credentials.js'
+import { soundCloudAccountStore } from './radio/soundcloud-account.js'
 import { rotationStore } from './radio/rotation-store.js'
 import { trackReads } from './radio/track-reads.js'
 import { youTubeCredentialsStore } from './video/credentials.js'
@@ -99,6 +100,7 @@ await registerRoutes(app, {
   siteOrigin: config.siteOrigin,
   environment: config.environment,
   soundcloud,
+  soundcloudAccount: soundCloudAccountStore(db),
   rotation,
   trackReads: rotationTrackReads,
   youtube: youtubeClient,

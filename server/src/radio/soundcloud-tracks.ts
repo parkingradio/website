@@ -8,13 +8,11 @@ import type { SessionsStore } from '../sessions/store.js'
 import type { SoundCloudClient } from './soundcloud.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
+import { NO_ACCOUNT } from './soundcloud-account.js'
+import type { SoundCloudAccountStore } from './soundcloud-account.js'
 
 // Parking Radio's public tracks on SoundCloud, read through the SoundCloud app, each with the set it's linked to, if any
 // (see "Parking Radio's tracks" in docs/design/server/radio.md).
-
-// Parking Radio's account on SoundCloud, https://soundcloud.com/parkingdotradio, by its URN, which stays the same if the
-// account is renamed.
-export const PARKING_RADIO_ON_SOUNDCLOUD = 'soundcloud:users:1677037676'
 
 // How long the outcome of a read, successful or not, is kept.
 export const TRACKS_KEPT_FOR_MS = 2 * 60 * 1000
@@ -33,10 +31,10 @@ type Track = Omit<z.infer<typeof SoundCloudTrack>, 'set'>
 
 const UNAVAILABLE: ApiError = { ok: false, error: "SoundCloud's tracks cannot be read right now" }
 
-// Parking Radio's tracks, read through `client`, with their links reduced as sets keep them (see "Links" in
-// docs/design/server/sessions.md): a link that can't be is unexpected.
-async function readTracks(client: SoundCloudClient): Promise<Track[]> {
-  return (await client.userTracks(PARKING_RADIO_ON_SOUNDCLOUD)).map(({ id, permalinkUrl, title, createdAt, durationMs }) => {
+// The tracks of the account with the URN `userUrn`, Parking Radio's, read through `client`, with their links reduced as
+// sets keep them (see "Links" in docs/design/server/sessions.md): a link that can't be is unexpected.
+async function readTracks(client: SoundCloudClient, userUrn: string): Promise<Track[]> {
+  return (await client.userTracks(userUrn)).map(({ id, permalinkUrl, title, createdAt, durationMs }) => {
     const url = soundcloudTrackLink(permalinkUrl)
     if (!url) throw new Error(`SoundCloud gave a track whose link isn't one: ${id}`)
     return { id, url, title, createdAt: createdAt.toISOString(), durationMs }
@@ -45,20 +43,27 @@ async function readTracks(client: SoundCloudClient): Promise<Track[]> {
 
 export async function soundCloudTracksRoutes(
   app: FastifyInstance,
-  { soundcloud, sessions }: { soundcloud: SoundCloudApp; sessions: Pick<SessionsStore, 'listSets'> },
+  {
+    soundcloud,
+    account,
+    sessions,
+  }: { soundcloud: SoundCloudApp; account: Pick<SoundCloudAccountStore, 'load'>; sessions: Pick<SessionsStore, 'listSets'> },
 ) {
   const api = zodRoutes(app)
   // The messages of the time range's schemas are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
-  // What was read through the credentials entered last, or null when it failed, kept for TRACKS_KEPT_FOR_MS: other
-  // credentials read them again.
+  // What was read through the credentials entered last, of the account entered last, or null when it failed, kept for
+  // TRACKS_KEPT_FOR_MS: other credentials, or another account, read them again.
   const tracks = cachedFor(
-    ({ client }: EnteredApp) =>
-      readTracks(client).catch((error: unknown) => {
+    ({ entered: { client }, userUrn }: { entered: EnteredApp; userUrn: string }) =>
+      readTracks(client, userUrn).catch((error: unknown) => {
         app.log.error(error, "Failed to read Parking Radio's tracks from SoundCloud")
         return null
       }),
-    (a, b) => a.credentials.clientId === b.credentials.clientId && a.credentials.clientSecret === b.credentials.clientSecret,
+    (a, b) =>
+      a.userUrn === b.userUrn &&
+      a.entered.credentials.clientId === b.entered.credentials.clientId &&
+      a.entered.credentials.clientSecret === b.entered.credentials.clientSecret,
     (_, startedAt) => startedAt + TRACKS_KEPT_FOR_MS,
   )
 
@@ -78,7 +83,9 @@ export async function soundCloudTracksRoutes(
     async (request, reply) => {
       const entered = await soundcloud.entered()
       if (!entered) return reply.status(503).send({ ok: false, error: NO_CREDENTIALS })
-      const read = await tracks(entered)
+      const entry = await account.load()
+      if (!entry) return reply.status(503).send({ ok: false, error: NO_ACCOUNT })
+      const read = await tracks({ entered, userUrn: entry.userUrn })
       if (!read) return reply.status(503).send(UNAVAILABLE)
       const listed = recordingsList(read, (track) => track.createdAt, await linkedSets(sessions, (set) => set.soundcloudTrackId), request.query)
       return { ok: true as const, total: listed.length, tracks: listed }

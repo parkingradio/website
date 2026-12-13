@@ -33,6 +33,7 @@ const ENTERED: YouTubeCredentials = {
   channelId: CHANNEL_ID,
   apiKey: 'the-key',
   uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA',
+  handle: '@parkingdotradio',
   updatedBy: 'someone@example.com',
   updatedAt: new Date(NOW - 48 * 60 * MINUTE),
 }
@@ -92,7 +93,7 @@ describe('video routes', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     process.env.JWT_SECRET = 'test-secret'
-    channel.mockReset().mockResolvedValue({ uploadsPlaylistId: 'UU_other-channel-0123456' })
+    channel.mockReset().mockResolvedValue({ uploadsPlaylistId: 'UU_other-channel-0123456', handle: '@otherchannel' })
     uploads.mockReset().mockResolvedValue(live)
     entered = ENTERED
     load.mockReset().mockImplementation(async () => entered)
@@ -121,7 +122,7 @@ describe('video routes', () => {
 
       expect(response).toEqual({
         ok: true,
-        credentials: { channelId: CHANNEL_ID, updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt), error: null },
+        credentials: { channelId: CHANNEL_ID, handle: '@parkingdotradio', updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt), error: null },
       })
       expect(JSON.stringify(response)).not.toContain('the-key')
     })
@@ -165,7 +166,7 @@ describe('video routes', () => {
       expect(channel).not.toHaveBeenCalled()
     })
 
-    it('saves the credentials, trimmed, with the uploads of the channel, once YouTube accepts the key and finds the channel', async () => {
+    it("saves the credentials, trimmed, with the channel's uploads and handle, once YouTube accepts the key and finds the channel", async () => {
       entered = null
       const app = await buildApp()
 
@@ -174,16 +175,28 @@ describe('video routes', () => {
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({
         ok: true,
-        credentials: { channelId: OTHER_CHANNEL_ID, updatedBy: 'admin@example.com', updatedAt: '2026-10-01T08:00:00-04:00', error: null },
+        credentials: { channelId: OTHER_CHANNEL_ID, handle: '@otherchannel', updatedBy: 'admin@example.com', updatedAt: '2026-10-01T08:00:00-04:00', error: null },
       })
       expect(channel).toHaveBeenCalledExactlyOnceWith('new-key', OTHER_CHANNEL_ID)
       expect(save).toHaveBeenCalledExactlyOnceWith({
         channelId: OTHER_CHANNEL_ID,
         apiKey: 'new-key',
         uploadsPlaylistId: 'UU_other-channel-0123456',
+        handle: '@otherchannel',
         updatedBy: 'admin@example.com',
         updatedAt: new Date(NOW),
       })
+      expect((await credentials(app)).credentials.handle).toBe('@otherchannel')
+    })
+
+    it('saves them for a channel without a handle, and reads the handle again when the same ones are entered again', async () => {
+      const app = await buildApp()
+      channel.mockResolvedValue({ uploadsPlaylistId: ENTERED.uploadsPlaylistId, handle: null })
+      expect((await put(app, { channelId: CHANNEL_ID, apiKey: 'the-key' })).json().credentials.handle).toBeNull()
+
+      channel.mockResolvedValue({ uploadsPlaylistId: ENTERED.uploadsPlaylistId, handle: '@renamed' })
+      expect((await put(app, { channelId: CHANNEL_ID, apiKey: 'the-key' })).json().credentials.handle).toBe('@renamed')
+      expect((await credentials(app)).credentials.handle).toBe('@renamed')
     })
 
     it('reads YouTube right away through them', async () => {

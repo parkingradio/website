@@ -120,7 +120,7 @@ echo "  staff see the SoundCloud app, which the rotation needs, but not the rest
 cookie="$staff_cookie"
 json GET "${BASE_URL}/api/admin/radio/credentials"
 expect_status 200
-for endpoint in video/credentials chat/discord applications/recipients features calendar/feeds; do
+for endpoint in video/credentials radio/soundcloud-account chat/discord applications/recipients features calendar/feeds; do
     json GET "${BASE_URL}/api/admin/${endpoint}"
     expect_refused 'Only admins can do this'
 done

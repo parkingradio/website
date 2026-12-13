@@ -10,12 +10,12 @@ import { SAVED_SECRET } from '../describe'
 
 // How long each credential can be. The server's schema says so too (see `Credential` in server/src/api/schemas.ts), and
 // decides.
-const CREDENTIAL_MAX_LENGTH = 200
+export const CREDENTIAL_MAX_LENGTH = 200
 
 // The credentials as typed: the one that's shown, and the secret.
 export type TypedCredentials = { id: string; secret: string }
 
-type Outcome<Value> = ({ ok: true } & Value) | { ok: false; error: string }
+export type Outcome<Value> = ({ ok: true } & Value) | { ok: false; error: string }
 
 type Props<Saved> = {
   // The credentials that are saved, as the server describes them, or null until they're entered.
@@ -34,11 +34,13 @@ type Props<Saved> = {
   save: (typed: TypedCredentials) => Promise<Outcome<{ credentials: Saved | null }>>
   // What's said of the credentials that are saved, e.g. who changed them, or of there being none.
   status: (saved: Saved | null) => ReactNode
+  // Called with what's saved once they're saved, e.g. for what needs them.
+  onSaved?: (saved: Saved | null) => void
   // What the credentials are and where they're found.
   children: ReactNode
 }
 
-export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, nouns, service, check, save, status, children }: Props<Saved>) {
+export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, nouns, service, check, save, status, onSaved, children }: Props<Saved>) {
   const [saved, setSaved] = useState(loaded)
   const [id, setId] = useState(savedId)
   const [secret, setSecret] = useState('')
@@ -78,6 +80,7 @@ export function CredentialsForm<Saved>({ saved: loaded, savedId, labels, nouns, 
     setBusy(false)
     if (result.ok) {
       setSaved(result.credentials)
+      onSaved?.(result.credentials)
       setSecret('')
       setOutcome({ ok: true })
     } else {

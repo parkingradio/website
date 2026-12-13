@@ -6,6 +6,8 @@
 # - the token sets the session's event on RA, once, while it has none, as its team member, after which it no longer
 #   gives the event
 # - RA's pages can read it, after a preflight, and it's never kept
+# - its media links are Parking Radio's YouTube channel, by its handle, and its SoundCloud account, as they're saved, each
+#   left out until it is, which this check enters itself, through the stand-ins, rather than relying on 015 and 025
 # - choosing a new password, or being revoked, ends the token, and deleting the session makes it give 404
 # - the tokens are never logged
 # What's refused, the event's content, and what the flyer looks like, are tested by the server's own tests
@@ -67,7 +69,22 @@ json DELETE "${BASE_URL}/api/admin/sessions/${ended}"
 expect_status 200
 
 echo "  a token gives the session's event, as RA takes it, to RA's pages, and it's never kept"
+# Without media links, until they're saved, whatever other checks saved (e.g. 015-soundcloud-credentials.sh and
+# 025-video.sh).
+sql "delete from soundcloud_account" >/dev/null
+sql "update youtube_credentials set handle = null" >/dev/null
 token="$(token)"
+request --header "Authorization: Bearer ${token}" "$URL"
+expect_status 200
+expect_body_contains '"playerLinks":[],"submissionSource":"SUBMITEVENTPAGE"}}'
+json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in"}'
+expect_status 200
+json PUT "${BASE_URL}/api/admin/radio/soundcloud-account" '{"account":"parkingdotradio"}'
+expect_status 200
+request --header "Authorization: Bearer ${token}" "$URL"
+expect_body_contains '"playerLinks":[{"sourceId":"https://soundcloud.com/parkingdotradio"}],'
+json PUT "${BASE_URL}/api/admin/video/credentials" '{"channelId":"UCvMw4qUIPPwkcZmBRRS0vNA","apiKey":"AIza-integration-ra-publication"}'
+expect_status 200
 request --header "Authorization: Bearer ${token}" --header 'Origin: https://fr.ra.co' "$URL"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"environment\":\"[a-z]+\",\"session\":\"${session}\",\"hasFlyer\":false,\"event\":\\{\"title\":\"NUIT BRUME\",\"startTime\":\"2100-11-14T21:00:00.000\",\"endTime\":\"2100-11-15T01:00:00.000\",\"lineup\":\"Brume\",\"venueId\":\"288529\",\"promoterIds\":\\[\"183980\"\\],\"content\":\"Une nuit.\","

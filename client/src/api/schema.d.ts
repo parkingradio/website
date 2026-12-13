@@ -857,6 +857,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/radio/soundcloud-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parking Radio's account on SoundCloud, whose tracks are listed, and which its events on RA link to */
+        get: operations["get_soundcloud_account"];
+        /** Entering Parking Radio's account on SoundCloud, once SoundCloud finds it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The account's name, or a link to it. Trimmed, then between 1 and 200 characters */
+                        account: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SoundCloudAccount"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/radio/soundcloud-tracks": {
         parameters: {
             query?: never;
@@ -4793,7 +4891,7 @@ export interface components {
                 title: string;
                 url: string;
             }[];
-            /** @description The event's media links on RA: Parking Radio's YouTube and SoundCloud */
+            /** @description The event's media links on RA: Parking Radio's YouTube channel, by its handle, then its SoundCloud account, each left out while it isn't known, so empty while neither is */
             playerLinks: {
                 sourceId: string;
             }[];
@@ -5048,6 +5146,17 @@ export interface components {
                 assignees: components["schemas"]["TeamMemberReference"][];
             };
         };
+        SoundCloudAccount: {
+            /** @constant */
+            ok: true;
+            account: {
+                /** @description Its link, as SoundCloud gave it when it was entered */
+                url: string;
+                updatedBy: string;
+                /** Format: date-time */
+                updatedAt: string;
+            } | null;
+        };
         SoundCloudTrack: {
             /** @description SoundCloud's id for the track, as a set's `soundcloudTrack` has it */
             id: string;
@@ -5097,6 +5206,8 @@ export interface components {
             ok: true;
             credentials: {
                 channelId: string;
+                /** @description The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none */
+                handle: string | null;
                 updatedBy: string;
                 /** Format: date-time */
                 updatedAt: string;
@@ -5272,6 +5383,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadioCredentials"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_soundcloud_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundCloudAccount"];
                 };
             };
             /** @description Default Response */

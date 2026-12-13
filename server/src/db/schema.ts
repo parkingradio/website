@@ -70,6 +70,20 @@ export const soundcloudCredentials = pgTable(
   (table) => [check('soundcloud_credentials_single_row', sql`${table.id} = 1`)],
 )
 
+// Parking Radio's account on SoundCloud, as entered on the admin pages, once SoundCloud found it. There is only ever one
+// row, and none until it's been entered.
+export const soundcloudAccount = pgTable(
+  'soundcloud_account',
+  {
+    id: smallint('id').primaryKey().default(1),
+    userUrn: text('user_urn').notNull(), // SoundCloud's URN for the account, e.g. soundcloud:users:1, which a rename keeps
+    url: text('url').notNull(), // its link, as SoundCloud gave it when it was entered
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed it
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [check('soundcloud_account_single_row', sql`${table.id} = 1`)],
+)
+
 // The YouTube channel the server reads the lives from, and the API key it reads it with, as entered on the admin pages.
 // There is only ever one row, and none until they've been entered.
 export const youtubeCredentials = pgTable(
@@ -79,6 +93,7 @@ export const youtubeCredentials = pgTable(
     channelId: text('channel_id').notNull(),
     apiKey: text('api_key').notNull(),
     uploadsPlaylistId: text('uploads_playlist_id').notNull(), // the channel's uploads, read with the channel when it was entered
+    handle: text('handle'), // the channel's handle, e.g. @parkingdotradio, read with it, or null when it has none
     updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },

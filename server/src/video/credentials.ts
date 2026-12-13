@@ -7,6 +7,8 @@ export type YouTubeCredentials = {
   apiKey: string
   // The channel's uploads, read with the channel when the credentials were checked.
   uploadsPlaylistId: string
+  // The channel's handle, e.g. "@parkingdotradio", read with it when the credentials were checked, or null when it has none.
+  handle: string | null
   // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
@@ -27,6 +29,7 @@ export function youTubeCredentialsStore(db: Queryable): YouTubeCredentialsStore 
             channelId: row.channelId,
             apiKey: row.apiKey,
             uploadsPlaylistId: row.uploadsPlaylistId,
+            handle: row.handle,
             updatedBy: row.updatedBy,
             updatedAt: row.updatedAt,
           }

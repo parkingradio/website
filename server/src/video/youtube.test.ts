@@ -31,15 +31,30 @@ describe('youtube', () => {
   })
 
   describe('channel', () => {
-    it("reads the channel's uploads, sending the key in a header rather than in the URL", async () => {
-      youtubeAnswers(() => Response.json({ items: [{ id: CHANNEL_ID, contentDetails: { relatedPlaylists: { uploads: UPLOADS, likes: '' } } }] }))
+    it("reads the channel's uploads and handle in a single request, sending the key in a header rather than in the URL", async () => {
+      const channel = { snippet: { customUrl: '@parkingdotradio' }, contentDetails: { relatedPlaylists: { uploads: UPLOADS, likes: '' } } }
+      youtubeAnswers(() => Response.json({ items: [channel] }))
 
-      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS })
+      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle: '@parkingdotradio' })
 
+      expect(fetchMock).toHaveBeenCalledOnce()
       const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe(`https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${CHANNEL_ID}`)
+      expect(url).toBe(
+        `https://www.googleapis.com/youtube/v3/channels?${new URLSearchParams({ part: 'snippet,contentDetails', id: CHANNEL_ID, fields: 'items(snippet/customUrl,contentDetails/relatedPlaylists/uploads)' })}`,
+      )
       expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
       expect(url).not.toContain(KEY)
+    })
+
+    it.each([
+      ['in any script', '@パーキング', '@パーキング'],
+      ['without one', undefined, null],
+      ['with an older custom address rather than a handle', 'parkingradio', null],
+      ['with something that is not one', '@parking radio', null],
+    ])("reads the channel's handle %s", async (_, customUrl, handle) => {
+      youtubeAnswers(() => Response.json({ items: [{ snippet: { customUrl }, contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }] }))
+
+      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle })
     })
 
     it('encodes the channel id in the query', async () => {
@@ -48,7 +63,7 @@ describe('youtube', () => {
       await youtube.channel(KEY, 'UC&part=snippet')
 
       expect(lastUrl().searchParams.getAll('id')).toEqual(['UC&part=snippet'])
-      expect(lastUrl().searchParams.getAll('part')).toEqual(['contentDetails'])
+      expect(lastUrl().searchParams.getAll('part')).toEqual(['snippet,contentDetails'])
     })
 
     it('is null when YouTube finds no such channel', async () => {
@@ -58,7 +73,7 @@ describe('youtube', () => {
     })
 
     it('fails when YouTube answers with more than one channel', async () => {
-      const channel = { contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }
+      const channel = { snippet: {}, contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }
       youtubeAnswers(() => Response.json({ items: [channel, channel] }))
 
       await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow(/^Unexpected answer from YouTube to \/channels: /)

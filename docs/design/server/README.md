@@ -235,8 +235,10 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`GET /api/admin/radio/credentials`](radio.md#get-apiadminradiocredentials) | staff | The SoundCloud app the server reads SoundCloud through |
 | [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials) | admin | Entering the credentials of that SoundCloud app |
 | [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck) | admin | Whether SoundCloud accepts credentials, without saving them |
+| [`GET /api/admin/radio/soundcloud-account`](radio.md#get-apiadminradiosoundcloud-account) | admin | Parking Radio's account on SoundCloud, whose tracks are listed, and which its events on RA link to |
+| [`PUT /api/admin/radio/soundcloud-account`](radio.md#put-apiadminradiosoundcloud-account) | admin | Entering Parking Radio's account on SoundCloud, once SoundCloud finds it |
 | [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) | team | Parking Radio's public tracks on SoundCloud, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, a time range |
-| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, and why the last read failed, if it did |
+| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, its handle, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
 | [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |

@@ -211,6 +211,15 @@ describe('The bookmarklet', () => {
     expect(creations()).toEqual([])
   })
 
+  it('shows « - » for the media links while the site knows none, and creates the event without any', async () => {
+    answers.publication = () => Response.json({ ...PUBLICATION, event: { ...EVENT_INPUT, playerLinks: [] } })
+    run()
+    expect(await screen.findByText('Liens média')).toBeInTheDocument()
+    expect(panel()).toHaveTextContent('Liens média-')
+    await createOnRa()
+    expect(created()).toEqual({ ...EVENT_INPUT, playerLinks: [] })
+  })
+
   it('shows what it is given as text', async () => {
     const promotionalLinks = [{ title: '<img src=x onerror=alert(2)>', url: 'javascript:alert(3)' }]
     answers.publication = () => Response.json({ ...PUBLICATION, event: { ...EVENT_INPUT, title: '<img src=x onerror=alert(1)>', promotionalLinks } })

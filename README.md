@@ -87,11 +87,11 @@ to each of them, one to the resident along with `admin@example.com`, and some to
 artists and the collectives that aren't there, by their email, or by their name for those without one, so to seed an
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
-below), it also gives the sets their tracks, entering the stand-in's credentials if none are entered, and fills the
-radio's rotation of sets. With `YOUTUBE_STAND_IN` (see "YouTube" below), it enters the stand-in's credentials if none
-are entered, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also
-adds a calendar feed of the stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of
-their conflicts, along with the sessions.
+below), it also gives the sets their tracks, entering the stand-in's credentials, and Parking Radio's account,
+`parkingdotradio`, if none are entered, and fills the radio's rotation of sets. With `YOUTUBE_STAND_IN` (see "YouTube"
+below), it enters the stand-in's credentials if none are entered, so that the channel's videos are listed. With
+`CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities
+during some of the upcoming sessions, and approves one of their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,
@@ -107,11 +107,12 @@ your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/depl
 ### SoundCloud
 
 `SOUNDCLOUD_STAND_IN`, which `.env.example` sets, has the server use a stand-in for SoundCloud, so that nothing reaches
-it: it accepts any credentials, knows the tracks of `server/src/radio/stand-in-tracks.ts`, which it lists as Parking
-Radio's, and makes up any other, of which only a preview plays when its name ends with `-preview`. It gives no streams,
-so nothing plays: the player shows the set on air of the rotation that the seed fills, but can't play it. The
-integration and browser tests use it too.
-To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials on the Configuration page.
+it: it accepts any credentials, finds an account at any name, knows the tracks of `server/src/radio/stand-in-tracks.ts`,
+which it lists as any account's, Parking Radio's included, and makes up any other, of which only a preview plays when
+its name ends with `-preview`. It gives no streams, so nothing plays: the player shows the set on air of the rotation
+that the seed fills, but can't play it. The integration and browser tests use it too.
+To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials, then Parking Radio's
+account, on the Configuration page.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
 video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde
 Commune's sets out of the rotation, since their tracks and videos are made up. Nothing here serves it to a phone: to try
@@ -131,8 +132,8 @@ are still read as usual. The integration tests use it. It must never be set in a
 
 `YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
 accepts any credentials in the right format on the Configuration page, lists the videos of
-`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, and lives are simulated
-with:
+`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, gives every channel the
+handle `@parkingdotradio`, and lives are simulated with:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live
@@ -140,7 +141,9 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
-It must never be set in a deployment, where anyone could then start a live.
+It must never be set in a deployment, where anyone could then start a live. The channel's handle is read when the
+credentials are saved, so a database whose credentials were saved before handles were read has none until they're
+saved again.
 
 ### Several checkouts
 

@@ -15,18 +15,25 @@ function raLineup(session: SessionBody): string {
   return session.type === 'synth-meetup' ? SYNTH_MEETUP_LINEUP : session.title
 }
 
-// Parking Radio's links, and its media links, which every one of its events on RA has.
+// Parking Radio's links, which every one of its events on RA has.
 const RA_PROMOTIONAL_LINKS = [
   { title: 'parking.radio', url: 'https://parking.radio' },
   { title: 'instagram', url: 'https://www.instagram.com/parking.radio' },
 ]
-const RA_PLAYER_LINKS = [{ sourceId: 'https://www.youtube.com/@parkingdotradio' }, { sourceId: 'https://soundcloud.com/parkingdotradio' }]
+
+// Parking Radio's media links, as they're known: its YouTube channel, by its handle, e.g. "@parkingdotradio", and its
+// SoundCloud account's link, each left out while it isn't known. Always a list, even an empty one, since the bookmarklet
+// takes a field that's missing for one RA changed.
+export function raPlayerLinks({ youtubeHandle, soundcloudUrl }: { youtubeHandle?: string | null; soundcloudUrl?: string }) {
+  const links = [youtubeHandle && `https://www.youtube.com/${youtubeHandle}`, soundcloudUrl]
+  return links.filter((link): link is string => !!link).map((sourceId) => ({ sourceId }))
+}
 
 // `instant` in Québec time, without its offset, to the millisecond, as RA takes it, e.g. "2026-11-20T21:00:00.000".
 const raTime = (instant: string) => `${inQuebecTime(instant).slice(0, 'YYYY-MM-DDTHH:MM:SS'.length)}.000`
 
-// The event of `session`, which starts at `start` and ends at `end`.
-export function raEventInput(session: SessionBody, start: string, end: string) {
+// The event of `session`, which starts at `start` and ends at `end`, with Parking Radio's media links, `playerLinks`.
+export function raEventInput(session: SessionBody, start: string, end: string, playerLinks: { sourceId: string }[]) {
   return {
     title: session.title,
     startTime: raTime(start),
@@ -36,7 +43,7 @@ export function raEventInput(session: SessionBody, start: string, end: string) {
     promoterIds: [RA_PROMOTER_ID],
     content: session.effectiveDescription,
     promotionalLinks: RA_PROMOTIONAL_LINKS,
-    playerLinks: RA_PLAYER_LINKS,
+    playerLinks,
     submissionSource: 'SUBMITEVENTPAGE' as const,
   }
 }

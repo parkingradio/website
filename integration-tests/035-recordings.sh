@@ -3,7 +3,7 @@
 # Parking Radio's tracks on SoundCloud and the YouTube channel's videos, against a real database, with the stand-ins for
 # SoundCloud and YouTube that .env.example has the server use (SOUNDCLOUD_STAND_IN and YOUTUBE_STAND_IN), which list the
 # tracks of server/src/radio/stand-in-tracks.ts and the videos of server/src/video/stand-in-videos.ts:
-# - once the credentials are entered, they're listed, the most recent first
+# - once the credentials, and Parking Radio's account, are entered, they're listed, the most recent first
 # - each one has the set it's linked to, if any, but a set's private or made-up track, or its made-up video, isn't listed
 # - they're narrowed down to those linked to a set, or those dated in a time range, which has to be one
 # What's refused before the credentials are entered is checked by 015-soundcloud-credentials.sh and 025-video.sh.
@@ -21,8 +21,10 @@ readonly MADE_UP_TRACK='https://soundcloud.com/parkingdotradio/integration-recor
 
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 
-echo "  once the credentials are entered, they're listed, the most recent first"
+echo "  once the credentials, and Parking Radio's account, are entered, they're listed, the most recent first"
 json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in"}'
+expect_status 200
+json PUT "${BASE_URL}/api/admin/radio/soundcloud-account" '{"account":"parkingdotradio"}'
 expect_status 200
 json PUT "${BASE_URL}/api/admin/video/credentials" '{"channelId":"UCvMw4qUIPPwkcZmBRRS0vNA","apiKey":"AIza-integration-recordings"}'
 expect_status 200

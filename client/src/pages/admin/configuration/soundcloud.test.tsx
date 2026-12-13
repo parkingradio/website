@@ -1,7 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { expectBusy, expectUnavailable, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { SoundCloudCredentials } from './soundcloud'
+
+const ACCOUNT_URL = '/api/admin/radio/soundcloud-account'
+const NO_ACCOUNT = { ok: true, account: null }
+
+// What the server answers, with no account, unless `bodies` say otherwise.
+const mock = (bodies: Parameters<typeof mockFetch>[0]) => mockFetch({ [ACCOUNT_URL]: NO_ACCOUNT, ...bodies })
 
 describe('The SoundCloud app', () => {
   const URL = '/api/admin/radio/credentials'
@@ -14,7 +20,8 @@ describe('The SoundCloud app', () => {
   const clientId = () => screen.getByRole('textbox', { name: 'Client ID' })
   const clientSecret = () => screen.getByLabelText('Client secret')
   const verifyButton = () => screen.getByRole('button', { name: 'vérifier' })
-  const saveButton = () => screen.getByRole('button', { name: 'enregistrer' })
+  // Of the credentials' form, rather than the account's.
+  const saveButton = () => within(clientId().closest('form')!).getByRole('button', { name: 'enregistrer' })
   const verified = () => screen.queryByRole('status', { name: 'Identifiants acceptés par SoundCloud' })
   const saved = () => screen.queryByRole('status', { name: 'Identifiants enregistrés' })
   const VERIFY_FIRST = "Vérifiez d'abord les identifiants."
@@ -25,7 +32,7 @@ describe('The SoundCloud app', () => {
   }
 
   it('shows who entered the credentials, the client ID, and dots for the secret, which is never sent back', async () => {
-    mockFetch({ [URL]: ENTERED })
+    mock({ [URL]: ENTERED })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toHaveValue('client-id'))
@@ -42,7 +49,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('says that the radio is off air until the credentials are entered', async () => {
-    mockFetch(NONE)
+    mock(NONE)
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(screen.getByText(/Aucun identifiant/)).toBeInTheDocument())
@@ -52,7 +59,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('verifies the credentials once both are typed, and only then lets them be saved', async () => {
-    mockFetch({ ...NONE, ...ACCEPTED })
+    mock({ ...NONE, ...ACCEPTED })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -77,7 +84,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('has to verify the credentials again once they are changed', async () => {
-    mockFetch({ ...NONE, ...ACCEPTED })
+    mock({ ...NONE, ...ACCEPTED })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -93,7 +100,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('saves verified credentials, and says so until they are changed again', async () => {
-    mockFetch({ ...NONE, ...ACCEPTED, [`PUT ${URL}`]: ENTERED })
+    mock({ ...NONE, ...ACCEPTED, [`PUT ${URL}`]: ENTERED })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -118,7 +125,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('says why the credentials could not be verified, and keeps what was typed', async () => {
-    mockFetch({ [URL]: ENTERED, [`POST ${CHECK_URL}`]: { ok: false, error: 'SoundCloud refused these credentials' } })
+    mock({ [URL]: ENTERED, [`POST ${CHECK_URL}`]: { ok: false, error: 'SoundCloud refused these credentials' } })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -137,7 +144,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('no longer says why the credentials could not be verified once they are, e.g. after fixing them on the service', async () => {
-    mockFetch({ ...NONE, [`POST ${CHECK_URL}`]: { ok: false, error: 'SoundCloud refused these credentials' } })
+    mock({ ...NONE, [`POST ${CHECK_URL}`]: { ok: false, error: 'SoundCloud refused these credentials' } })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -146,7 +153,7 @@ describe('The SoundCloud app', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('SoundCloud refused these credentials'))
 
     // The same credentials, verified again.
-    mockFetch({ ...NONE, ...ACCEPTED })
+    mock({ ...NONE, ...ACCEPTED })
     fireEvent.click(verifyButton())
 
     await waitFor(() => expect(verified()).toHaveTextContent('✓'))
@@ -155,7 +162,7 @@ describe('The SoundCloud app', () => {
   })
 
   it('says why verified credentials could not be saved', async () => {
-    mockFetch({ ...NONE, ...ACCEPTED, [`PUT ${URL}`]: { ok: false, error: 'The credentials cannot be checked with SoundCloud' } })
+    mock({ ...NONE, ...ACCEPTED, [`PUT ${URL}`]: { ok: false, error: 'The credentials cannot be checked with SoundCloud' } })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(clientId()).toBeInTheDocument())
@@ -174,10 +181,106 @@ describe('The SoundCloud app', () => {
   })
 
   it('says when the credentials could not be loaded', async () => {
-    mockFetch({ [URL]: { ok: false, error: 'Boom' } })
+    mock({ [URL]: { ok: false, error: 'Boom' } })
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les identifiants SoundCloud n'ont pas pu être chargés : Boom"))
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+})
+
+describe("Parking Radio's account", () => {
+  const CREDENTIALS = { '/api/admin/radio/credentials': { ok: true, credentials: { clientId: 'client-id', updatedBy: 'admin@example.com', updatedAt: '2026-10-07T16:30:00.000Z' } } }
+  const ENTERED = { ok: true, account: { url: 'https://soundcloud.com/parkingdotradio', updatedBy: 'admin@example.com', updatedAt: '2026-10-08T16:30:00.000Z' } }
+
+  const account = () => screen.getByRole('textbox', { name: 'Compte' })
+  const saveButton = () => within(account().closest('form')!).getByRole('button', { name: 'enregistrer' })
+  const saved = () => screen.queryByRole('status', { name: 'Compte enregistré' })
+  const ENTER_CREDENTIALS = "Entrez d'abord les identifiants de l'application SoundCloud."
+
+  it('shows the account, linking to it, and who entered it, under its own subheading', async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: ENTERED })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(account()).toHaveValue('https://soundcloud.com/parkingdotradio'))
+    expect(screen.getByRole('heading', { level: 3, name: 'Compte Parking Radio' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio' })).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio')
+    expect(screen.getByText(/Changé par admin@example.com le 8 octobre 2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Aucun compte/)).not.toBeInTheDocument()
+    expectUsable(saveButton())
+  })
+
+  it("says what's missing until it's entered", async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: NO_ACCOUNT })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() =>
+      expect(screen.getByText(/^Aucun compte/)).toHaveTextContent(
+        'Aucun compte : les pistes ne peuvent pas être proposées aux sets, et les événements créés sur RA ne lient pas à SoundCloud.',
+      ),
+    )
+    expect(account()).toHaveValue('')
+  })
+
+  it('saves the name or link typed, then shows the account as SoundCloud gives it', async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: NO_ACCOUNT, [`PUT ${ACCOUNT_URL}`]: ENTERED })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(account()).toBeInTheDocument())
+    fireEvent.change(account(), { target: { value: 'ParkingDotRadio' } })
+    fireEvent.click(saveButton())
+    expectBusy(saveButton())
+
+    await waitFor(() => expect(saved()).toHaveTextContent('✓'))
+    expect(requestsTo('PUT', ACCOUNT_URL).map(jsonBody)).toEqual([{ account: 'ParkingDotRadio' }])
+    expect(account()).toHaveValue('https://soundcloud.com/parkingdotradio')
+    expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio' })).toBeInTheDocument()
+
+    fireEvent.change(account(), { target: { value: 'other' } })
+    expect(saved()).not.toBeInTheDocument()
+  })
+
+  it('says why it could not be saved, and keeps what was typed', async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: ENTERED, [`PUT ${ACCOUNT_URL}`]: { ok: false, error: 'SoundCloud shows no account there' } })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(account()).toBeInTheDocument())
+    fireEvent.change(account(), { target: { value: 'nobody-here' } })
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le compte n'a pas pu être enregistré : SoundCloud shows no account there"))
+    expect(account()).toHaveValue('nobody-here')
+    expect(saved()).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio' })).toBeInTheDocument()
+  })
+
+  it("can't be saved until the credentials are entered, which it's found through, and can be once they are", async () => {
+    mockFetch({
+      '/api/admin/radio/credentials': { ok: true, credentials: null },
+      [ACCOUNT_URL]: NO_ACCOUNT,
+      'POST /api/admin/radio/credentials/check': { ok: true },
+      'PUT /api/admin/radio/credentials': CREDENTIALS['/api/admin/radio/credentials'],
+    })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(account()).toBeInTheDocument())
+    expectUnavailable(saveButton(), ENTER_CREDENTIALS)
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Client ID' }), { target: { value: 'client-id' } })
+    fireEvent.change(screen.getByLabelText('Client secret'), { target: { value: 'client-secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'vérifier' }))
+    const credentialsForm = screen.getByRole('textbox', { name: 'Client ID' }).closest('form')!
+    await waitFor(() => expectUsable(within(credentialsForm).getByRole('button', { name: 'enregistrer' })))
+    fireEvent.click(within(credentialsForm).getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expectUsable(saveButton()))
+  })
+
+  it('says when it could not be loaded', async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: { ok: false, error: 'Boom' } })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le compte SoundCloud n'a pas pu être chargé : Boom"))
+    expect(screen.queryByRole('textbox', { name: 'Compte' })).not.toBeInTheDocument()
   })
 })

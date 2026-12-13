@@ -3398,7 +3398,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "The event's media links on RA: Parking Radio's YouTube and SoundCloud"
+            "description": "The event's media links on RA: Parking Radio's YouTube channel, by its handle, then its SoundCloud account, each left out while it isn't known, so empty while neither is"
           },
           "submissionSource": {
             "type": "string",
@@ -4881,6 +4881,49 @@
         ],
         "additionalProperties": false
       },
+      "SoundCloudAccount": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Its link, as SoundCloud gave it when it was entered"
+                  },
+                  "updatedBy": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "url",
+                  "updatedBy",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "account"
+        ],
+        "additionalProperties": false
+      },
       "SoundCloudTrack": {
         "type": "object",
         "properties": {
@@ -5061,6 +5104,13 @@
                   "channelId": {
                     "type": "string"
                   },
+                  "handle": {
+                    "description": "The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "updatedBy": {
                     "type": "string"
                   },
@@ -5078,6 +5128,7 @@
                 },
                 "required": [
                   "channelId",
+                  "handle",
                   "updatedBy",
                   "updatedAt",
                   "error"
@@ -6217,6 +6268,156 @@
             }
           },
           "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/radio/soundcloud-account": {
+      "get": {
+        "operationId": "get_soundcloud_account",
+        "summary": "Parking Radio's account on SoundCloud, whose tracks are listed, and which its events on RA link to",
+        "tags": [
+          "Radio"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundCloudAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Entering Parking Radio's account on SoundCloud, once SoundCloud finds it",
+        "tags": [
+          "Radio"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The account's name, or a link to it. Trimmed, then between 1 and 200 characters"
+                  }
+                },
+                "required": [
+                  "account"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundCloudAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {

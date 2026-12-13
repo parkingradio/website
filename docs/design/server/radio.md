@@ -98,7 +98,8 @@ sets end, and when the live ends, the radio is back on the set on air by then, w
 ## The SoundCloud app
 
 The server reads the tracks of the rotation's sets and of the sets that can be added to it, gets the streams of the
-tracks it plays, resolves the links to the tracks of [sets](sessions.md#links), and lists Parking Radio's tracks (see
+tracks it plays, resolves the links to the tracks of [sets](sessions.md#links), resolves Parking Radio's account (see
+[Parking Radio's account](#parking-radios-account)), and lists its tracks (see
 [Parking Radio's tracks](#parking-radios-tracks)), through a SoundCloud app, whose
 credentials (a client ID and a secret) are found in the apps of the SoundCloud account it belongs to. They're kept in the
 database rather than set when the site is deployed, so that they can be changed without deploying it again. Its secret
@@ -108,21 +109,35 @@ The server checks credentials with SoundCloud before it saves them, so that a ty
 reads the tracks of the rotation through them within a minute (see [Reading the tracks](#reading-the-tracks)).
 
 In development and in tests, `SOUNDCLOUD_STAND_IN` has the server use a stand-in for SoundCloud instead, so that nothing
-reaches it (see "SoundCloud" in the [README](../../../README.md#soundcloud)): it accepts any credentials, and shows a
-track at any link to one, but gives no streams. Parking Radio's tracks are then those it knows as they are on
-SoundCloud, `STAND_IN_TRACKS` in `server/src/radio/stand-in-tracks.ts`.
+reaches it (see "SoundCloud" in the [README](../../../README.md#soundcloud)): it accepts any credentials, shows a
+track at any link to one, and an account at any name, but gives no streams. Every account's tracks, Parking Radio's
+included, are then those it knows as they are on SoundCloud, `STAND_IN_TRACKS` in
+`server/src/radio/stand-in-tracks.ts`.
+
+## Parking Radio's account
+
+Parking Radio's account on SoundCloud, whose tracks are listed (see [Parking Radio's tracks](#parking-radios-tracks)),
+and which its events on RA link to (see [The event, in Publishing on RA](ra-publication.md#the-event)). It's entered on
+the admin pages, as its name, e.g. `parkingdotradio`, or a link to it, e.g. `https://soundcloud.com/parkingdotradio`,
+which is read like an artist's SoundCloud link (see [Artists](artists.md)): a link to one of its tracks or playlists
+gives the account. It's kept in the database, so that it can be changed without deploying the site again.
+
+The server resolves it through the SoundCloud app before it saves it, so it can only be entered once the app's
+credentials are, and changing those credentials doesn't change it. It keeps SoundCloud's id for the account, which its
+tracks are listed by, so that they still are when it's renamed, and its link, as SoundCloud gave it then, which is what
+RA's events link to: once the account is renamed, that link is out of date until the account is entered again.
 
 ## Parking Radio's tracks
 
-Parking Radio's tracks are those of its SoundCloud account, `https://soundcloud.com/parkingdotradio`, which
-[`GET /api/admin/radio/soundcloud-tracks`](#get-apiadminradiosoundcloud-tracks) lists, so that a set can be given its
+Parking Radio's tracks are those of its SoundCloud account (see [Parking Radio's account](#parking-radios-account)),
+which [`GET /api/admin/radio/soundcloud-tracks`](#get-apiadminradiosoundcloud-tracks) lists, so that a set can be given its
 track by picking it (see [Links, in Sessions](sessions.md#links)). Only public tracks are listed, since SoundCloud only
 shows those to the SoundCloud app they're read through (see [The SoundCloud app](#the-soundcloud-app)): a private track
 is never listed, so a set linked to one never appears as a track's `set`, and it's still given by its private link.
 
 The server reads them from SoundCloud when they're asked for, and keeps the outcome, successful or not, for 2 minutes,
 so SoundCloud is asked at most that often, and they're at most 2 minutes old, as long as the credentials of the
-SoundCloud app stay the same: others read them again. Until those credentials are entered, they can't be read.
+SoundCloud app and the account stay the same: others read them again. Until both are entered, they can't be read.
 
 Each track has the set it's linked to, if any: the set whose `soundcloudTrack` has the track's `id`, cancelled ones
 included, since a track belongs to at most one set (see [Rules, in Sessions](sessions.md#rules)). Which set that is
@@ -267,6 +282,31 @@ Takes the same request as `PUT /api/admin/radio/credentials`, and asks SoundClou
 same way, but doesn't save them: it responds `{"ok": true}` when SoundCloud accepts them, and fails like `PUT`
 otherwise. This lets credentials be verified before they're saved.
 
+## `GET /api/admin/radio/soundcloud-account`
+
+Parking Radio's account on SoundCloud (see [Parking Radio's account](#parking-radios-account)).
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `account` | object or null | The account's `url`, its link as SoundCloud gave it when it was entered, e.g. `https://soundcloud.com/parkingdotradio`, and who last changed it (`updatedBy`, a team member's email) and when (`updatedAt`). Null until it's entered: until then, Parking Radio's tracks can't be listed, and its events on RA don't link to it |
+
+## `PUT /api/admin/radio/soundcloud-account`
+
+| Request field | Type | |
+|---|---|---|
+| `account` | string | The account's name, or a link to it, up to 200 characters. Trimmed |
+
+Resolves the account through the SoundCloud app, and only if SoundCloud shows one there, saves it, and responds like
+`GET /api/admin/radio/soundcloud-account`, with it. Fails, in this order, with:
+
+| Status | When |
+|---|---|
+| 400 | `account` is blank, too long, or neither an account's name nor a link to one (`"Not a SoundCloud account's name or link"`) |
+| 409 | The credentials of the SoundCloud app haven't been entered yet |
+| 400 | SoundCloud shows no account there (`"SoundCloud shows no account there"`) |
+| 503 | SoundCloud can't be reached, or answers unexpectedly |
+
 ## `GET /api/admin/radio/soundcloud-tracks`
 
 Every query parameter can be left out, and the list only has the tracks that match all of those given (see
@@ -297,5 +337,5 @@ A track has:
 
 Fails with 400 if a query parameter is given more than once, if `linked` isn't `true` or `false`, if `from` or `to` is
 empty or isn't an instant with Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't before
-`to`. Fails with 503 until the credentials of the SoundCloud app are entered, or when the tracks can't be read from
-SoundCloud.
+`to`. Fails with 503 until the credentials of the SoundCloud app and Parking Radio's account are entered, or when the
+tracks can't be read from SoundCloud.

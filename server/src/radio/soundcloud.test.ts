@@ -265,6 +265,50 @@ describe('soundCloudClient', () => {
     })
   })
 
+  describe('resolveUser', () => {
+    const LINK = 'https://soundcloud.com/parkingdotradio'
+    const USER_URL = 'https://api.soundcloud.com/users/soundcloud:users:1677037676'
+    const user = { kind: 'user', urn: 'soundcloud:users:1677037676', username: 'parking.radio', permalink_url: 'https://soundcloud.com/parkingdotradio' }
+    const resolveTo = (location: string | null, status = 302, answer: Route = () => Response.json(user)) =>
+      fakeSoundCloud({ [RESOLVE_URL]: () => new Response(null, { status, headers: location ? { location } : {} }), [USER_URL]: answer })
+
+    it('returns the URN and the link of the user a link leads to, read where SoundCloud redirects', async () => {
+      resolveTo(USER_URL)
+
+      expect(await client().resolveUser(LINK)).toEqual({ urn: 'soundcloud:users:1677037676', url: 'https://soundcloud.com/parkingdotradio' })
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([TOKEN_URL, `${RESOLVE_URL}?url=${encodeURIComponent(LINK)}`, USER_URL])
+      expect(authorization()).toBe('OAuth token-1')
+    })
+
+    it.each([
+      ['SoundCloud shows nothing at the link', null, 404],
+      ['the link is to a track', 'https://api.soundcloud.com/tracks/soundcloud:tracks:42', 302],
+      ['the link is to a playlist', PLAYLIST_URL, 302],
+      ['SoundCloud redirects outside of the API', 'https://example.com/users/soundcloud:users:1', 302],
+    ])('returns null when %s', async (_, location, status) => {
+      resolveTo(location, status)
+
+      expect(await client().resolveUser(LINK)).toBeNull()
+      expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain(USER_URL)
+    })
+
+    it.each([
+      ['a link that is not its page on soundcloud.com', { ...user, permalink_url: 'https://soundcloud.com/parkingdotradio/tracks' }],
+      ['another user', { ...user, urn: 'soundcloud:users:2' }],
+      ['no URN', { ...user, urn: undefined }],
+    ])('fails when SoundCloud gives the user with %s', async (_, answer) => {
+      resolveTo(USER_URL, 302, () => Response.json(answer))
+
+      await expect(client().resolveUser(LINK)).rejects.toThrow(/SoundCloud/)
+    })
+
+    it('fails when SoundCloud responds with an error status', async () => {
+      resolveTo(USER_URL, 302, () => new Response(null, { status: 500 }))
+
+      await expect(client().resolveUser(LINK)).rejects.toThrow('SoundCloud responded to /users/soundcloud:users:1677037676 with 500')
+    })
+  })
+
   describe('readTrack', () => {
     const TRACK_URL = 'https://api.soundcloud.com/tracks/soundcloud:tracks:42'
     const LINK = 'https://soundcloud.com/parkingdotradio/3tons'

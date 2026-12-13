@@ -36,6 +36,8 @@ import { rotationRoutes } from './radio/rotation-routes.js'
 import type { RotationStore } from './radio/rotation-store.js'
 import { soundCloudAppRoutes } from './radio/soundcloud-app-routes.js'
 import { soundCloudTracksRoutes } from './radio/soundcloud-tracks.js'
+import { soundCloudAccountRoutes } from './radio/soundcloud-account.js'
+import type { SoundCloudAccountStore } from './radio/soundcloud-account.js'
 import type { SoundCloudApp } from './radio/soundcloud-app.js'
 import type { TrackReads } from './radio/track-reads.js'
 import { sessionsRoutes } from './sessions/routes.js'
@@ -67,8 +69,9 @@ export type Dependencies = {
   siteOrigin: string
   // Which deployment the server is, e.g. "production" (see config.environment).
   environment: string
-  // The SoundCloud app, which the radio and sessions share (see radio/soundcloud-app.ts).
+  // The SoundCloud app, which the radio and sessions share (see radio/soundcloud-app.ts), and Parking Radio's account.
   soundcloud: SoundCloudApp
+  soundcloudAccount: SoundCloudAccountStore
   // The radio's rotation of sets, and the reads of its tracks.
   rotation: RotationStore
   trackReads: TrackReads
@@ -117,7 +120,8 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   const raEvents = readRaEvents(app.log)
   await app.register(raEventsRoutes, { events: raEvents })
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
-  await app.register(soundCloudTracksRoutes, { soundcloud: deps.soundcloud, sessions: deps.sessions })
+  await app.register(soundCloudAccountRoutes, { soundcloud: deps.soundcloud, account: deps.soundcloudAccount })
+  await app.register(soundCloudTracksRoutes, { soundcloud: deps.soundcloud, account: deps.soundcloudAccount, sessions: deps.sessions })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
   await app.register(channelVideosRoutes, { youtube: deps.youtube, reads: deps.videoReads, sessions: deps.sessions })
@@ -132,7 +136,15 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
     sendEmail: deps.sendEmail,
   })
   await app.register(sessionsRoutes, { store: deps.sessions, photos: deps.photos, resolveTrack: (link) => deps.soundcloud.resolveTrack(link) })
-  await app.register(raPublicationRoutes, { store: deps.sessions, team: deps.team, photos: deps.photos, environment: deps.environment, raEvents })
+  await app.register(raPublicationRoutes, {
+    store: deps.sessions,
+    team: deps.team,
+    photos: deps.photos,
+    environment: deps.environment,
+    raEvents,
+    youtubeCredentials: deps.youtubeCredentials,
+    soundcloudAccount: deps.soundcloudAccount,
+  })
   await app.register(eventsRoutes, { store: deps.events, photos: deps.photos })
   await app.register(calendarRoutes, { store: deps.events, siteOrigin: deps.siteOrigin })
   await app.register(calendarFeedsRoutes, { feeds: deps.calendarFeeds, reads: deps.calendarReads })

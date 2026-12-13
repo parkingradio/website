@@ -13,6 +13,8 @@ import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { RA_ORIGIN } from '../ra-events/ra.js'
 import { graphqlEvent, raResponse } from '../ra-events/test-responses.js'
+import type { SoundCloudAccount } from '../radio/soundcloud-account.js'
+import type { YouTubeCredentials } from '../video/credentials.js'
 import { raPublicationRoutes } from './routes.js'
 import { signRaPublicationToken } from './token.js'
 
@@ -46,6 +48,11 @@ const findMember = vi.fn<TeamStore['findMember']>(async (id) => {
   if (id === RESIDENT.id) return { email: RESIDENT.email, sessionVersion: 0, role: 'resident' }
   return version === null ? null : { email: TEST_ADMIN.email, sessionVersion: version, role: 'admin' }
 })
+// Parking Radio's YouTube channel's handle and SoundCloud account's link, as they're saved, or null while they aren't.
+let handle: string | null
+let soundcloudUrl: string | null
+const youtubeCredentials = { load: async () => ({ handle }) as YouTubeCredentials }
+const soundcloudAccount = { load: async () => (soundcloudUrl === null ? null : ({ url: soundcloudUrl } as SoundCloudAccount)) }
 // Where the flyers are kept: FLYER_KEY is a PNG of 3000 × 1500 pixels.
 const photos = memoryPhotos()
 const FLYER_KEY = 'sessions/flyer.png'
@@ -57,6 +64,8 @@ beforeEach(async () => {
   vi.setSystemTime(new Date('2026-06-01T12:00:00Z'))
   process.env.JWT_SECRET = 'test-secret'
   rows = [session()]
+  handle = '@parkingdotradio'
+  soundcloudUrl = 'https://soundcloud.com/parkingdotradio'
   photos.stored.set(FLYER_KEY, await testImage('png', 3000, 1500))
 })
 
@@ -80,7 +89,15 @@ async function buildApp(environment = 'production') {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   app.decorate('loginSessions', { findMember })
-  await app.register(raPublicationRoutes, { store: store as unknown as SessionsStore, team: { findMember }, photos, environment, raEvents })
+  await app.register(raPublicationRoutes, {
+    store: store as unknown as SessionsStore,
+    team: { findMember },
+    photos,
+    environment,
+    raEvents,
+    youtubeCredentials,
+    soundcloudAccount,
+  })
   return app
 }
 type App = Awaited<ReturnType<typeof buildApp>>
@@ -205,6 +222,22 @@ describe('GET /api/ra-publication', () => {
         submissionSource: 'SUBMITEVENTPAGE',
       },
     })
+  })
+
+  it("has Parking Radio's media links as they're saved, leaving out those that aren't known", async () => {
+    const app = await buildApp()
+    const token = await tokenFor(app)
+    const playerLinks = async () => (await publication(app, token)).json().event.playerLinks
+
+    handle = '@パーキング'
+    soundcloudUrl = 'https://soundcloud.com/parking-radio'
+    expect(await playerLinks()).toEqual([{ sourceId: 'https://www.youtube.com/@パーキング' }, { sourceId: 'https://soundcloud.com/parking-radio' }])
+    handle = null
+    expect(await playerLinks()).toEqual([{ sourceId: 'https://soundcloud.com/parking-radio' }])
+    soundcloudUrl = null
+    expect(await playerLinks()).toEqual([])
+    handle = '@parkingdotradio'
+    expect(await playerLinks()).toEqual([{ sourceId: 'https://www.youtube.com/@parkingdotradio' }])
   })
 
   it('says whether the session has a flyer', async () => {

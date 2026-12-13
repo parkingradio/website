@@ -273,7 +273,7 @@
       paragraph([label('Line-up'), lines(input.lineup)]),
       paragraph([label('Description'), lines(input.content || '-')]),
       paragraph([label('Liens promotionnels'), lines(input.promotionalLinks.map(({ title, url }) => `${title} : ${url}`).join('\n'))]),
-      paragraph([label('Liens média'), lines(input.playerLinks.map(({ sourceId }) => sourceId).join('\n'))]),
+      paragraph([label('Liens média'), lines(input.playerLinks.map(({ sourceId }) => sourceId).join('\n') || '-')]),
       notLoaded
         ? inRed(`Le flyer n’a pas pu être chargé : ${reason(notLoaded)}. L’événement sera créé sans flyer : ajoutez-le à la main sur RA.`)
         : paragraph([label('Flyer'), flyer ? flyerPreview(flyer) : lines('Pas de flyer')]),

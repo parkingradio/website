@@ -28,7 +28,7 @@ session de TEST. ».
 3. The bookmarklet gets the event and its flyer from the site, checks RA, then shows the event: the RA account it's
    logged in as, the title, the start and the end, as the site writes them (see
    [Dates, times and durations](../architecture.md#dates-times-and-durations)), the venue's name as RA has it, the
-   lineup, the description, the links and the media links, the flyer, or « Pas de flyer » when the session has none,
+   lineup, the description, the links and the media links, or « - » when there are none, the flyer, or « Pas de flyer » when the session has none,
    then, outside production, the warning that the event will be created on RA all the same. « Créer sur RA » sends the
    flyer to RA and creates the event with it, and « Annuler », or the panel's ×, closes it without creating anything.
 4. Once the event is created, the bookmarklet shows its link, saves it as the session's event (see
