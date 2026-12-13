@@ -426,11 +426,11 @@ function LinkPicker({
   )
 }
 
-// The other sessions a set of `session` can be moved to: first the planned ones, then the others, each with its status
-// unless it's planned (see `plannedFirst`).
-function moveOptions(sessions: Session[], session: Session): ComboboxOption[] {
+// The sessions other than the one whose id is `from` that a set of it can be moved to: first the planned ones, then the
+// others, each with its status unless it's planned (see `plannedFirst`).
+function moveOptions(sessions: Session[], from: string): ComboboxOption[] {
   return plannedFirst(
-    sessions.filter((other) => other.id !== session.id),
+    sessions.filter((other) => other.id !== from),
     (other) => other.status,
     (other) => other,
   ).map((other) => withStatus(sessionOption(other), other.status, SESSION_STATUS_LABELS))
@@ -438,17 +438,17 @@ function moveOptions(sessions: Session[], session: Session): ComboboxOption[] {
 
 export type MovedSet = { session: Session; previousSession: Session }
 
-// The panel that moves `set`, of `session`, to another session, picked among every other one the team member can
-// change, e.g. a resident's own, loaded each time it opens, whose field gets the focus as it opens. What the server
-// answers once it's moved goes to `onMoved`. When it can't be moved, the panel says why.
+// The panel that moves `set`, of the session whose id is `from`, to another session, picked among every other one the
+// team member can change, e.g. a resident's own, loaded each time it opens, whose field gets the focus as it opens.
+// What the server answers once it's moved goes to `onMoved`. When it can't be moved, the panel says why.
 export function MoveSet({
   set,
-  session,
+  from,
   onCancel,
   onMoved,
 }: {
   set: StudioSet
-  session: Session
+  from: string
   onCancel: () => void
   onMoved: (moved: MovedSet) => void
 }) {
@@ -462,7 +462,7 @@ export function MoveSet({
 
   // Kept from one render to the next, so that the field doesn't search them again on every render (see combobox.tsx).
   const sessions = useChangeable(loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS)
-  const options = useMemo(() => moveOptions(sessions, session), [sessions, session])
+  const options = useMemo(() => moveOptions(sessions, from), [sessions, from])
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
   const target = sessions.find((other) => other.id === picked) ?? null
   // What the field says once it's left with what's typed but not picked, which the button then says too.
@@ -477,7 +477,7 @@ export function MoveSet({
     setError(null)
     const result = await api.PUT('/api/admin/sets/{id}/session', { params: { path: { id: set.id } }, body: { session: target!.id } })
     setBusy(false)
-    if (!result.ok) return setError(failure(`Le set «\u00a0${setName(set)}\u00a0» n'a pas pu être déplacé dans une autre session`, result, session.id))
+    if (!result.ok) return setError(failure(`Le set «\u00a0${setName(set)}\u00a0» n'a pas pu être déplacé dans une autre session`, result))
     onMoved(result)
   }
 

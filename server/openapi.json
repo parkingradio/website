@@ -4836,6 +4836,13 @@
                   }
                 ],
                 "description": "The collective whose takeover the session is, which only takeovers have"
+              },
+              "assignees": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TeamMemberReference"
+                },
+                "description": "The team members who are responsible for running the session, by email, or none"
               }
             },
             "required": [
@@ -4844,10 +4851,11 @@
               "start",
               "status",
               "announced",
-              "takeover"
+              "takeover",
+              "assignees"
             ],
             "additionalProperties": false,
-            "description": "Its session's id, title, start, status, whether it is announced, and takeover"
+            "description": "Its session's id, title, start, status, whether it is announced, takeover, and assignees"
           }
         },
         "required": [

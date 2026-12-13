@@ -10,6 +10,11 @@ export function sessionPath(session: Pick<Session, 'id'>): string {
   return `/admin/sessions/${session.id}`
 }
 
+// The address of a set's page (see docs/design/client/admin/sets.md).
+export function setPath(set: Pick<StudioSet, 'id'>): string {
+  return `/admin/sets/${set.id}`
+}
+
 // The address of "nouvelle session", as the takeover of a collective, or from an application, by their ids (see "The
 // session form" and "From an application" in docs/design/client/admin/sessions.md).
 export function newSessionPath(from: { takeover?: string; application?: string } = {}): string {
@@ -24,7 +29,7 @@ export function newSessionPath(from: { takeover?: string; application?: string }
 export function failure(
   what: string,
   result: { error: string; session?: Session | null; set?: StudioSet | null },
-  here?: string,
+  here?: string | null,
   named: ReactNode = null,
 ): ReactNode {
   const { session, set } = result

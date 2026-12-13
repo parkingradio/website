@@ -58,12 +58,12 @@ when, if anyone did. From top to bottom, it then shows:
   candidature. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Sets", for an artist's application, or "Sessions", for a collective's: the sets or sessions that come from it (see
   [Applications, in Sessions](../../server/sessions.md#applications)), in the server's order. Each row shows the day
-  ("Date") and the status ("Statut"). A set also shows its session's title ("Session"), which links to the session's
-  page, and its duration ("Durée"). A session shows its times ("Heure"), and its own title ("Nom"), and its day links to
-  its page. Times are written in short (see [Times](sessions.md#times)), and durations as everywhere else (see
-  [Dates, times and durations](../architecture.md#dates-times-and-durations)). When there are none, the section says so.
-  They're changed on their sessions' pages, but others can be added from here, or linked to the application (see
-  [Adding or linking sets and sessions](#adding-or-linking-sets-and-sessions)).
+  ("Date"), which links to the set's or the session's page, and the status ("Statut"). A set also shows its session's
+  title ("Session"), which links to the session's page, and its duration ("Durée"). A session shows its times ("Heure"),
+  and its own title ("Nom"). Times are written in short (see [Times](sessions.md#times)), and durations as everywhere
+  else (see [Dates, times and durations](../architecture.md#dates-times-and-durations)). When there are none, the
+  section says so. They're changed on their own pages, but others can be added from here, or linked to the application
+  (see [Adding or linking sets and sessions](#adding-or-linking-sets-and-sessions)).
 - "Supprimer": deletes the application for good, after confirming, then shows the list as "← candidatures" does. The
   artist or the collective stays, and so do the sets or sessions that come from it. When there are some, the page says
   « Les sets associés restent. » or « Les sessions associées restent. ». Residents can't use « supprimer la

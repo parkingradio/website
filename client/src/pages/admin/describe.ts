@@ -5,7 +5,7 @@ import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDay, quebecDayAndTime } from '../../quebec-time'
-import type { Session, SessionStatus, SessionType, StudioSet } from '../../session-fields'
+import type { Session, SessionStatus, SessionType, SetWithSession, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
 
@@ -15,6 +15,7 @@ import { compareText } from './list'
 export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = { planned: 'planifiée', done: 'jouée', cancelled: 'annulée' }
 export const SESSION_STATUS_PLURALS: Record<SessionStatus, string> = { planned: 'planifiées', done: 'jouées', cancelled: 'annulées' }
 export const SET_STATUS_LABELS: Record<SessionStatus, string> = { planned: 'planifié', done: 'joué', cancelled: 'annulé' }
+export const SET_STATUS_PLURALS: Record<SessionStatus, string> = { planned: 'planifiés', done: 'joués', cancelled: 'annulés' }
 
 // Whether a session is announced, as the list of sessions has it in its address (`announced`), and the same in the
 // plural, for the list's filters.
@@ -462,6 +463,19 @@ export function setSearchFields(set: StudioSet, session: Session): string[] {
   return searchFieldsWith(session, [set])
 }
 
+// What a set on its own is searched by: its performers, its genres, its performance types, and its session's title, its
+// takeover's collective, and its day, written out (see `sessionSearchFields`).
+export function setOnItsOwnSearchFields(set: SetWithSession): string[] {
+  return [
+    ...set.performers.map((performer) => performer.name),
+    ...set.genres.map(genreName),
+    describePerformanceTypes(set),
+    set.session.title,
+    set.session.takeover?.name ?? '',
+    sessionLongDay(set.session),
+  ].filter(Boolean)
+}
+
 function searchFieldsWith(session: Session, sets: StudioSet[]): string[] {
   return [
     session.title,
@@ -497,9 +511,21 @@ export function sessionPerformers(session: Pick<Session, 'sets'>): string {
     .join(' · ')
 }
 
+// A set's performers, e.g. "Aurore, Brume et Écume", or "" once they're all deleted.
+const performerNames = (set: Pick<StudioSet, 'performers'>) => enumerate(set.performers.map((performer) => performer.name))
+
 // What a set is called: e.g. "Set de Aurore, Brume et Écume", or "Set" once its performers are all deleted.
 export function setTitle(set: Pick<StudioSet, 'performers'>): string {
-  return set.performers.length > 0 ? `Set de ${enumerate(set.performers.map((performer) => performer.name))}` : 'Set'
+  const names = performerNames(set)
+  return names ? `Set de ${names}` : 'Set'
+}
+
+// A set's page's title: its session's title, without its day, then its performers after a colon that a no-break space
+// keeps on the first line, e.g. "HAUTE RIVE TAKEOVER : Aurore et Brume", or the session's title alone once they're all
+// deleted.
+export function setPageTitle(set: Pick<StudioSet, 'performers'>, session: Pick<Session, 'title'>): string {
+  const names = performerNames(set)
+  return names ? `${session.title}\u00a0: ${names}` : session.title
 }
 
 // A set as it's named on its session's page, e.g. "Set de Aurore", or outside it, with its session, e.g. "Set de Aurore,
@@ -519,6 +545,6 @@ export function linkedSetName(set: Schema<'LinkedSet'>, here: string | null): st
 // A set as it's named within a sentence on its session's page, e.g. "le set de Aurore", or "le set" once its performers
 // are all deleted, or with `article`, e.g. "du set de Aurore".
 export function setInSentence(set: Pick<StudioSet, 'performers'>, article: 'le' | 'du' = 'le'): string {
-  const names = set.performers.map((performer) => performer.name)
-  return `${article} set${names.length > 0 ? ` de ${enumerate(names)}` : ''}`
+  const names = performerNames(set)
+  return `${article} set${names ? ` de ${names}` : ''}`
 }

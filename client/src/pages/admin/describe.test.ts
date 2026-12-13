@@ -20,6 +20,7 @@ import {
   sessionPerformers,
   setInSentence,
   setName,
+  setPageTitle,
   setTitle,
   shortTimes,
 } from './describe'
@@ -179,6 +180,8 @@ describe('dates and times', () => {
 
 describe('names and times of sessions and sets', () => {
   const session = { start: null, end: null, durationMinutes: 150, title: 'GUEST MIXES' }
+  // A set with performers named `names`.
+  const performers = (...names: string[]) => ({ performers: names.map((name) => ({ id: name, name })) })
 
   it("are a session's duration while its date isn't known, and a set's duration, which sets have rather than times", () => {
     expect(sessionDay(session)).toBe('date à déterminer')
@@ -206,8 +209,13 @@ describe('names and times of sessions and sets', () => {
     expect(setInSentence({ performers: [] })).toBe('le set')
   })
 
+  it("title a set's page by its session's title, without its day, then its performers, if any, after a colon that stays on the first line", () => {
+    expect(setPageTitle(performers('Aurore', 'Brume', 'Écume'), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE\u00a0: Aurore, Brume et Écume')
+    expect(setPageTitle(performers('Aurore'), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE\u00a0: Aurore')
+    expect(setPageTitle(performers(), { title: 'HAUTE RIVE' })).toBe('HAUTE RIVE')
+  })
+
   it("list a session's performers, set by set, leaving out the sets without any", () => {
-    const performers = (...names: string[]) => ({ performers: names.map((name) => ({ id: name, name })) })
     expect(sessionPerformers({ sets: [performers('Aurore', 'Brume'), performers(), performers('Cyan')] as Session['sets'] })).toBe('Aurore, Brume · Cyan')
     expect(sessionPerformers({ sets: [] })).toBe('')
   })

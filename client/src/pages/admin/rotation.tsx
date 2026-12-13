@@ -15,7 +15,7 @@ import { OrderedList } from './ordered-list'
 import { useSorting } from './use-sortable'
 import { sessionPath } from './session-errors'
 import { useFocusBack } from './use-form-opened-by'
-import { Performers } from './set-cells'
+import { Performers, SetCover } from './set-cells'
 import { Button } from './button'
 import { FieldError } from './fields'
 import { SectionLink } from './section-link'
@@ -240,8 +240,7 @@ function SetLead({ startsAt, cover }: { startsAt: number | null; cover: string |
   return (
     <div className="rotation-set-lead">
       <span className="rotation-set-time">{startsAt !== null && formatQuebecTime(startsAt)}</span>
-      {/* Lazily, since the list can be long, and the covers are YouTube's large size. */}
-      {cover ? <img className="rotation-cover" src={cover} alt="" loading="lazy" /> : <span className="rotation-cover" />}
+      <SetCover cover={cover} />
     </div>
   )
 }

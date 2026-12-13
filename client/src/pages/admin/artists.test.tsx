@@ -5,7 +5,7 @@ import type { Application } from '../../application-fields'
 import App from '../../app'
 import type { Artist, Profile } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import type { Session, StudioSet } from '../../session-fields'
+import type { SetWithSession, StudioSet } from '../../session-fields'
 import { expectUnavailable, expectUsable, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -83,7 +83,7 @@ const ONDES: Collective = {
 }
 
 // What team members can leave out of a profile, as it's saved when they do.
-// A set, and its session, for the lists of an artist's sets.
+// A set, for the lists of an artist's sets.
 const STUB_SET: StudioSet = {
   id: 'set-1',
   performers: [{ id: 'artist-1', name: 'Aurore' }],
@@ -105,30 +105,19 @@ const STUB_SET: StudioSet = {
   statusUpdatedAt: null,
 }
 
-function stubSession(sets: StudioSet[]): Session {
+// `set`, as the lists of sets give it, in a session of Ondes's takeovers.
+function withSession(set: StudioSet): SetWithSession {
   return {
-    ...STUB_SET,
-    id: 'session-1',
-    application: null,
-    start: '2026-11-15T02:00:00.000Z',
-    durationMinutes: 180,
-    end: '2026-11-15T05:00:00.000Z',
-    type: 'takeover',
-    takeover: { id: 'collective-1', name: 'Ondes' },
-    name: '',
-    title: 'ONDES TAKEOVER',
-    raEvent: null,
-    description: '',
-    effectiveDescription: 'LIVE STREAMING FROM QUÉBEC CITY. SPACE OPEN TO PUBLIC',
-    hasFlyer: false,
-    assignees: [],
-    sets,
-    announced: false,
-    announcedUpdatedBy: null,
-    announcedUpdatedAt: null,
-    notes: '',
-    notesUpdatedBy: null,
-    notesUpdatedAt: null,
+    ...set,
+    session: {
+      id: 'session-1',
+      title: 'ONDES TAKEOVER',
+      start: '2026-11-14T21:00:00-05:00',
+      status: 'planned',
+      announced: false,
+      takeover: { id: 'collective-1', name: 'Ondes' },
+      assignees: [],
+    },
   }
 }
 
@@ -466,7 +455,7 @@ describe('An artist’s page', () => {
     ...LOGGED_IN,
     '/api/admin/artists/artist-1': { ok: true, artist: AURORE },
     '/api/admin/applications?artist=artist-1': { ok: true, applications: APPLICATIONS },
-    '/api/admin/sessions?artist=artist-1': { ok: true, sessions: [] },
+    '/api/admin/sets?artist=artist-1': { ok: true, total: 0, sets: [] },
   }
 
   it('lists their applications, without sorting them since there are few, or the columns about the artist', async () => {
@@ -541,7 +530,7 @@ describe('An artist’s page', () => {
       ...LOGGED_IN,
       '/api/admin/artists/artist-1': { ok: true, artist: { ...AURORE, ...LEFT_OUT } },
       '/api/admin/applications?artist=artist-1': { ok: true, applications: [] },
-      '/api/admin/sessions?artist=artist-1': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-1': { ok: true, total: 0, sets: [] },
     })
     renderAt('/admin/artistes/artist-1')
 
@@ -605,7 +594,7 @@ describe('An artist’s page', () => {
       ...LOGGED_IN,
       '/api/admin/artists/artist-2': { ok: true, artist: BRUME },
       '/api/admin/applications?artist=artist-2': { ok: true, applications: [] },
-      '/api/admin/sessions?artist=artist-2': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-2': { ok: true, total: 0, sets: [] },
     })
     renderAt('/admin/artistes/artist-2')
 
@@ -628,27 +617,41 @@ describe('An artist’s page', () => {
     expect(screen.getByText(/seront supprimés pour de bon/)).toHaveTextContent("L'artiste sera aussi retiré de ses collectifs, qui restent.")
   })
 
-  it("lists the sets they played, but not their sessions' other sets, only showing them, and says that deleting them takes them out", async () => {
-    // Cancelled, and with another artist, in a session that has another artist's set too.
-    const played: StudioSet = { ...STUB_SET, performers: [...STUB_SET.performers, { id: 'artist-2', name: 'Brume' }], status: 'cancelled' }
-    const other: StudioSet = { ...STUB_SET, id: 'set-2', performers: [{ id: 'artist-2', name: 'Brume' }] }
+  it('lists the sets they played, with their sessions, linking to them, only showing them, and says that deleting them takes them out', async () => {
+    // Cancelled, and with another artist, with a cover.
+    const played: StudioSet = {
+      ...STUB_SET,
+      performers: [...STUB_SET.performers, { id: 'artist-2', name: 'Brume' }],
+      status: 'cancelled',
+      cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+    }
     // Which comes from one of her applications.
     played.applications = [{ id: 'application-1', receivedAt: '2026-10-05T16:00:00.000Z', artistId: 'artist-1' }]
-    mockFetch({ ...AURORE_PAGE, '/api/admin/sessions?artist=artist-1': { ok: true, sessions: [stubSession([played, other])] } })
+    mockFetch({ ...AURORE_PAGE, '/api/admin/sets?artist=artist-1': { ok: true, total: 1, sets: [withSession(played)] } })
     renderAt('/admin/artistes/artist-1')
 
     const table = await screen.findByRole('table', { name: 'Sets' })
-    expect(
-      within(table)
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => within(row).getAllByRole('cell').map((cell) => spaced(cell.textContent))),
-    ).toEqual([['sam. 14 nov. 2026', '1 h', 'ONDES TAKEOVER', 'Aurore, Brume', 'DJ', '-', 'Candidature', 'annulé']])
+    const [row] = within(table).getAllByRole('row').slice(1)
+    expect(within(row).getAllByRole('cell').map((cell) => spaced(cell.textContent))).toEqual([
+      '',
+      'sam. 14 nov. 2026',
+      'ONDES TAKEOVER',
+      '1 h',
+      'Aurore, Brume',
+      'DJ',
+      '-',
+      'Candidature',
+      'annulé',
+    ])
+    // Its cover, small, which screen readers skip.
+    expect(row.querySelector('img.admin-cover')).toHaveAttribute('src', played.cover)
+    expect(row.querySelector('img.admin-cover')).toHaveAttribute('alt', '')
+    expect(within(table).getByRole('link', { name: /^sam\.\s14\snov\.\s2026$/ })).toHaveAttribute('href', '/admin/sets/set-1')
     expect(within(table).getByRole('link', { name: 'Candidature reçue le 5 octobre 2026' })).toHaveAttribute('href', '/admin/candidatures/application-1')
-    expect(within(table).getAllByRole('row')[1]).toHaveClass('admin-status-cancelled')
+    expect(row).toHaveClass('admin-status-cancelled')
     expect(within(table).getByRole('link', { name: 'ONDES TAKEOVER' })).toHaveAttribute('href', '/admin/sessions/session-1')
     expect(within(table).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /set/ })).not.toBeInTheDocument()
+    expect(within(table).queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.getByText(/seront supprimés pour de bon/)).toHaveTextContent("L'artiste sera aussi retiré de ses sets, qui restent.")
   })
 
@@ -660,7 +663,7 @@ describe('An artist’s page', () => {
     mockFetch({
       ...AURORE_PAGE,
       '/api/admin/artists/artist-1': { ok: true, artist: { ...AURORE, collectives } },
-      '/api/admin/sessions?artist=artist-1': { ok: true, sessions: sets.length > 0 ? [stubSession(sets.map(({ id }) => ({ ...STUB_SET, id })))] : [] },
+      '/api/admin/sets?artist=artist-1': { ok: true, total: sets.length, sets: sets.map(({ id }) => withSession({ ...STUB_SET, id })) },
     })
     renderAt('/admin/artistes/artist-1')
 
@@ -978,7 +981,7 @@ describe('Deleting an artist before their applications are loaded', () => {
       ...LOGGED_IN,
       '/api/admin/artists/artist-1': { ok: true, artist: AURORE },
       '/api/admin/applications?artist=artist-1': { ok: false, error: 'Boom' },
-      '/api/admin/sessions?artist=artist-1': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-1': { ok: true, total: 0, sets: [] },
     })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
     renderAt('/admin/artistes/artist-1')
@@ -998,7 +1001,7 @@ describe('Adding an artist', () => {
       'POST /api/admin/artists': { ok: true, artist: added },
       '/api/admin/artists/artist-3': { ok: true, artist: added },
       '/api/admin/applications?artist=artist-3': { ok: true, applications: [] },
-      '/api/admin/sessions?artist=artist-3': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-3': { ok: true, total: 0, sets: [] },
     })
     renderAt('/admin/artistes/nouveau')
 
@@ -1050,7 +1053,7 @@ describe('Adding an artist', () => {
       'POST /api/admin/artists': { ok: true, artist: added },
       '/api/admin/artists/artist-3': { ok: true, artist: added },
       '/api/admin/applications?artist=artist-3': { ok: true, applications: [] },
-      '/api/admin/sessions?artist=artist-3': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-3': { ok: true, total: 0, sets: [] },
     })
     renderAt('/admin/artistes/nouveau')
 
@@ -1180,7 +1183,7 @@ describe('Adding an artist', () => {
       'POST /api/admin/artists': { ok: true, artist: added },
       '/api/admin/artists/artist-3': { ok: true, artist: added },
       '/api/admin/applications?artist=artist-3': { ok: true, applications: [] },
-      '/api/admin/sessions?artist=artist-3': { ok: true, sessions: [] },
+      '/api/admin/sets?artist=artist-3': { ok: true, total: 0, sets: [] },
     })
     renderAt('/admin/artistes/nouveau')
 

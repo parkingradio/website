@@ -332,7 +332,8 @@
   width: 4.5rem;
 }
 
-.rotation-cover {
+/* A set's cover, small, in 16:9 (see `SetCover` in set-cells.tsx), e.g. in the rotation, or in a list of sets. */
+.admin-cover {
   display: block;
   width: 64px;
   aspect-ratio: 16 / 9;
@@ -704,6 +705,21 @@
   white-space: nowrap;
 }
 
+/* The lists of sets, which have more columns than the others: closer together, with smaller covers, and the names of
+   the artists of their applications' links wrapping too, so that the list fits beside the menu on a laptop's screen. */
+.admin-sets-table th,
+.admin-sets-table td {
+  padding-right: 0.5rem;
+}
+
+.admin-sets-table .admin-cover {
+  width: 48px;
+}
+
+.admin-sets-table .admin-set-application-artist {
+  white-space: normal;
+}
+
 /* The links to the applications a set comes from, when it comes from several, among its links: each on a line of its
    own, whose next lines, if it wraps, are indented, and which only wraps before its artist's name. */
 .admin-set-application-line {
@@ -825,6 +841,13 @@ select.admin-status-select {
   width: 200px;
   max-width: 100%;
   border: 1px solid #ddd;
+}
+
+/* A set's cover, on its page, cropped to 16:9 like YouTube's thumbnails (see `SetRecord` in sets.tsx). */
+.admin-record img.admin-set-cover {
+  width: 320px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
 
 /* The photo in an artist's form, with the button that takes it away in its corner. */

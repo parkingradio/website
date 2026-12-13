@@ -8,7 +8,7 @@ import type { Collective } from '../../collective-profile'
 import { ArtistForm } from './artist-form'
 import { changedFields, savedFields } from './checked-form'
 import { OwnApplications } from './applications'
-import { OwnSets } from './sessions'
+import { OwnSets } from './sets'
 import { KIND_LABELS, addedBy, artistEntry, byWhom, collectiveEntry, deletedWith, comparePlaces, entryPath, genreNames, place } from './describe'
 import type { Entry } from './describe'
 import { compareText, search, useSearchQuery, useSort } from './list'
@@ -122,7 +122,7 @@ const sentProfile = (artist: Artist) => checkProfile(artist, { lenient: true }).
 function ArtistById({ id }: { id: string }) {
   const loaded = useApi('/api/admin/artists/{id}', { params: { path: { id } } })
   const applications = useApi('/api/admin/applications', { params: { query: { artist: id } } })
-  const sessions = useApi('/api/admin/sessions', { params: { query: { artist: id } } })
+  const sets = useApi('/api/admin/sets', { params: { query: { artist: id } } })
   // The artist as the last change left them, which replaces the one loaded.
   const [changed, setChanged] = useState<Artist | null>(null)
   const [editing, setEditing] = useState(false)
@@ -179,8 +179,7 @@ function ArtistById({ id }: { id: string }) {
   // What deleting the artist takes them out of, once it's known that they have some.
   const takenOutOf = [
     ...(artist.collectives.length > 0 ? ['ses collectifs'] : []),
-    // The sessions where they played a set.
-    ...(sessions.kind === 'loaded' && sessions.value.sessions.length > 0 ? ['ses sets'] : []),
+    ...(sets.kind === 'loaded' && sets.value.sets.length > 0 ? ['ses sets'] : []),
   ]
   const remove = async () => {
     if (!window.confirm(`Supprimer définitivement ${deletedWith(artist.name, artist.hasPhoto, count)} ?`)) return
@@ -217,7 +216,7 @@ function ArtistById({ id }: { id: string }) {
 
       <OwnApplications applications={applications} newPath={`/admin/candidatures/nouvelle?artist=${artist.id}`} />
 
-      <OwnSets sessions={sessions} artistId={artist.id} />
+      <OwnSets sets={sets} />
 
       <h2>Supprimer</h2>
       <p>

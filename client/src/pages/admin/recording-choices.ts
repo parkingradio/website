@@ -84,8 +84,8 @@ export const YOUTUBE: RecordingKind = {
 // those read, the most recent first, as the server gives them. The set's own track or video, which is linked to the set
 // whose id is `setId`, keeps the set's link, so that picking it again isn't a change, even when its link changed since,
 // e.g. once the track was renamed. Those linked to another set can't be picked, and are marked with its name, as named
-// on the page of the session whose id is `sessionId`.
-export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]>, value: string, own: string, setId: string | null, sessionId: string | null) {
+// on the page of the session whose id is `here`, if it's one.
+export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]>, value: string, own: string, setId: string | null, here: string | null) {
   const read = loaded.kind === 'loaded' ? loaded.value : []
   const listed = read.map((recording) => {
     const { set } = recording
@@ -93,7 +93,7 @@ export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]
     const option: ComboboxOption = {
       key: set !== null && !elsewhere && own ? own : recording.url,
       label: titleAndDay(recording.title, recording.dated),
-      detail: elsewhere ? linkedSetName(set, sessionId) : null,
+      detail: elsewhere ? linkedSetName(set, here) : null,
       unavailable: elsewhere,
     }
     return { option, recording }

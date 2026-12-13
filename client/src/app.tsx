@@ -42,6 +42,8 @@ function App() {
               <Route path="sessions" element={<AdminPage page="SessionsPage" />} />
               <Route path="sessions/nouvelle" element={<AdminPage page="NewSessionPage" />} />
               <Route path="sessions/:id" element={<AdminPage page="SessionPage" />} />
+              <Route path="sets" element={<AdminPage page="SetsPage" />} />
+              <Route path="sets/:id" element={<AdminPage page="SetPage" />} />
               <Route path="artistes" element={<AdminPage page="ArtistsPage" />} />
               <Route path="artistes/nouveau" element={<AdminPage page="NewArtistPage" />} />
               <Route path="artistes/:id" element={<AdminPage page="ArtistPage" />} />

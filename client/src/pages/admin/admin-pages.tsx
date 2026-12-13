@@ -9,6 +9,7 @@ import { ApplicationPage, ApplicationsPage, NewApplicationPage } from './applica
 import { ArtistPage, ArtistsPage, NewArtistPage } from './artists'
 import { CollectivePage, NewCollectivePage } from './collectives'
 import { NewSessionPage, SessionPage, SessionsPage } from './sessions'
+import { SetPage, SetsPage } from './sets'
 import { Integrations } from './integrations'
 import { Configuration } from './configuration'
 import { useSees } from './logged-in'
@@ -30,6 +31,8 @@ const pages = {
   SessionsPage,
   NewSessionPage,
   SessionPage,
+  SetsPage,
+  SetPage,
   ArtistsPage,
   NewArtistPage,
   ArtistPage,

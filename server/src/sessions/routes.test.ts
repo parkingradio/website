@@ -1188,6 +1188,7 @@ describe('sessions routes', () => {
           status: 'planned',
           announced: false,
           takeover: { id: 'collective-1', name: 'Les Ondes' },
+          assignees: [],
         })
         expect(sets[1].session).toMatchObject({ id: 'session-3', start: null, takeover: null })
       }

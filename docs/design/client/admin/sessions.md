@@ -19,8 +19,10 @@ day follows, e.g. "HAUTE RIVE TAKEOVER, sam. 14 nov. 2026".
 
 A set is called by its performers, e.g. "Set de Aurore, Brume et Écume", or "Set" once they're all deleted. Where it's
 named outside its session's page, e.g. in an error, its session's title and day follow, e.g. "Set de Aurore, HAUTE RIVE
-TAKEOVER, sam. 14 nov. 2026". Within a sentence, it's "le set de Aurore", or "le set" once its performers are all
-deleted.
+TAKEOVER, sam. 14 nov. 2026", but for its own page's title (see [A set's page, in Sets](sets.md#a-sets-page)): its
+session's title, without its day, then its performers, after a colon that a no-break space before it keeps on the first
+line, e.g. "HAUTE RIVE TAKEOVER : Aurore, Brume et Écume", or its session's title alone once they're all deleted. Within
+a sentence, it's "le set de Aurore", or "le set" once its performers are all deleted.
 
 ## Times
 
@@ -331,8 +333,9 @@ on a session's page (see [A set's form](#a-sets-form)), except that:
 
 ## A set's form
 
-A set's form opens under the sets, as a new one's ("ajouter le set") or a set's ("enregistrer"), and "annuler" closes
-it. A set's form also says who added it and when, who last changed it and who last changed its status, and when. From
+On a session's page, a set's form opens under the sets, as a new one's ("ajouter le set") or a set's ("enregistrer"),
+and "annuler" closes it. A set's form there also says who added it and when, who last changed it and who last changed
+its status, and when. A set is also changed from its own page (see [A set's page, in Sets](sets.md#a-sets-page)). From
 top to bottom, the form has:
 
 - "Artistes": the performers, in order, at least one, which can be reordered and removed like a collective's artists
@@ -388,13 +391,14 @@ loaded along with them, and "Artistes" can't be used until it's loaded too, sinc
 
 ## Moving a set to another session
 
-A set's "déplacer" opens a panel under the sets, titled after the set, that moves it to another session (see
-[Sets' order](../../server/sessions.md#sets-order)). Its field, "Session", which gets the focus, offers every other
-session, or for a resident every other session of theirs, loaded when the panel opens: first the planned ones, in the
-order of the list's default view, then the others, done or cancelled, in the order of its "toutes" view (see
-[The list](#the-list)). Each one is named as sessions are among others (see [Names](#names)), with its times in short,
-and its status unless it's planned. The field searches them as the list does, and the panel says when they can't be
-loaded.
+On a session's page, a set's "déplacer" opens a panel under the sets, titled after the set, that moves it to another
+session (see [Sets' order](../../server/sessions.md#sets-order)), as it does on the set's own page (see
+[Moving it to another session, in Sets](sets.md#moving-it-to-another-session)). Its field, "Session", which gets the
+focus, offers every other session, or for a resident every other session of theirs, loaded when the panel opens: first
+the planned ones, in the order of the list's default view, then the others, done or cancelled, in the order of its
+"toutes" view (see [The list](#the-list)). Each one is named as sessions are among others (see [Names](#names)), with
+its times in short, and its status unless it's planned. The field searches them as the list does, and the panel says
+when they can't be loaded.
 
 "déplacer" moves the set there, after its sets. It can't be used until a session is picked, nor while the session picked
 is cancelled and the set isn't, saying why (see [Controls that can't be used](layout.md#controls-that-cant-be-used)):
@@ -402,10 +406,10 @@ only cancelled sets can be moved into a cancelled session, and moving a set neve
 [Status](../../server/sessions.md#status)). "annuler" closes the panel, and gives the focus back to the set's
 "déplacer".
 
-Once the set is moved, the page stays on the session it left, as the server then has it, without the set, and its status
-can have changed. The focus goes to the next set's "déplacer", or else the previous one's, or else the heading of the
-sets. Above the sets, a notice says where the set went, linking to that session, until a form opens, or another set is
-changed. That session's page says when its sets then add up to more than it.
+Once the set is moved, a session's page stays on the session it left, as the server then has it, without the set, and
+its status can have changed. The focus goes to the next set's "déplacer", or else the previous one's, or else the
+heading of the sets. Above the sets, a notice says where the set went, linking to that session, until a form opens, or
+another set is changed. That session's page says when its sets then add up to more than it.
 
 When the set can't be moved, the panel stays open and says why, naming what's in the way as the other errors do (see
 [Errors](#errors)).

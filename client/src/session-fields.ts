@@ -21,6 +21,8 @@ import type { TimeSlot, TimeSlotId } from './time-slots'
 export type Session = Schema<'Session'>
 // A set, as the endpoints return it. Not `Set`, which is JavaScript's.
 export type StudioSet = Schema<'Set'>
+// A set on its own, with a few of its session's fields, as the lists of sets give it.
+export type SetWithSession = Schema<'SetWithSession'>
 export type SessionStatus = Schema<'SessionStatus'>
 export type SessionType = Schema<'SessionType'>
 // A session's fields, as adding one sends them without its sets, and as changing one sends them.
@@ -619,4 +621,11 @@ export function shownSet(set: ListedSet): SetValues & Pick<StudioSet, 'status'> 
     youtubeVideo: videoId ? { url: youtubeVideoUrl(videoId) } : null,
     status: 'planned',
   }
+}
+
+// The sets of `session`, as the server answers a change of one of them, each with the fields of the session that a set on
+// its own has (see `SetWithSession`).
+export function setsWithSession(session: Session): SetWithSession[] {
+  const { id, title, start, status, announced, takeover, assignees } = session
+  return session.sets.map((set) => ({ ...set, session: { id, title, start, status, announced, takeover, assignees } }))
 }

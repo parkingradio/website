@@ -2,11 +2,12 @@ import { useSearchParams } from 'react-router'
 import Fuse from 'fuse.js'
 import { normalize } from '../../normalize'
 
-// What the lists of artists and collectives, of applications and of sessions share: a field that searches them, and
-// columns that sort them. Both are kept in the URL, like the applications' and the sessions' status, so that going back
-// to a list from one of its entries with the browser finds it as it was, and the pages of applications and of sessions go
-// through the list they were opened from (see "Going through a list" in docs/design/client/admin/layout.md). The field,
-// the columns' headers and précédente and suivante are in list-controls.tsx.
+// What the lists of artists and collectives, of applications, of sessions and of sets share: a field that searches
+// them, and columns that sort them. Both are kept in the URL, like the status of applications, sessions and sets, so
+// that going back to a list from one of its entries with the browser finds it as it was, and the pages of applications,
+// of sessions and of sets go through the list they were opened from (see "Going through a list" in
+// docs/design/client/admin/layout.md). The field, the columns' headers and précédente and suivante are in
+// list-controls.tsx.
 
 // The entries that have every word of `query` in one of their `fields`, whatever its case, accents and ligatures, e.g.
 // "soeurs" for "Sœurs" (see normalize), and allowing for a typo or so, e.g. "monreal" for "Montréal". A date counts as
@@ -111,6 +112,10 @@ function readDates(words: string[]): { dates: RegExp[]; others: string[] } {
   }
   return { dates, others }
 }
+
+// Those of `entries` with `status`, or all of them for null, e.g. what a list's status buttons show.
+export const withStatus = <T extends { status: string }>(entries: T[], status: T['status'] | null): T[] =>
+  status ? entries.filter((entry) => entry.status === status) : entries
 
 // A column a list can be sorted by. `compare` puts entries in ascending order. Sorting by the column starts in
 // descending order if `descendingFirst`, e.g. for dates, most recent first.
