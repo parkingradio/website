@@ -4,41 +4,14 @@ import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
-import type { Session, StudioSet } from '../../session-fields'
-import { expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced, visibleText } from '../../test-utils'
+import type { Session } from '../../session-fields'
+import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced, visibleText } from '../../test-utils'
+import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
 const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
-
-const TRACKED = {
-  createdAt: '2026-10-01T16:00:00.000Z',
-  createdBy: 'admin@example.com',
-  updatedBy: null,
-  updatedAt: null,
-  status: 'planned' as const,
-  statusUpdatedBy: null,
-  statusUpdatedAt: null,
-}
-
-function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
-  return {
-    id,
-    performers: [],
-    durationMinutes: null,
-    performanceTypes: [],
-    otherPerformanceType: '',
-    genres: [],
-    soundcloudTrack: null,
-    youtubeVideo: null,
-    youtubeVideoOffsetMs: 0,
-    cover: null,
-    applications: [],
-    ...TRACKED,
-    ...fields,
-  }
-}
 
 const COVER = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'
 
@@ -136,6 +109,23 @@ const CANCELLED: Session = {
   status: 'cancelled',
   sets: [studioSet('set-7', { performers: [{ id: 'artist-3', name: 'Cyan' }], durationMinutes: 60, status: 'cancelled' })],
 }
+
+// The next Saturday, from 21:00 to 22:00 in Québec, with a set of an hour, which sets can be moved to.
+const NEXT: Session = {
+  ...SOIREE,
+  id: 'session-5',
+  start: '2026-11-22T02:00:00.000Z',
+  end: '2026-11-22T03:00:00.000Z',
+  name: 'SOIRÉE SUIVANTE',
+  title: 'SOIRÉE SUIVANTE',
+  status: 'planned',
+  sets: [studioSet('set-8', { performers: [{ id: 'artist-2', name: 'Brume' }], durationMinutes: 60 })],
+}
+
+// Every session, as the server lists them, which the panel that moves a set offers, but for the set's own.
+const MOVE_SESSIONS = { ok: true, total: 5, sessions: [UNDATED, NEXT, ONDES, SOIREE, CANCELLED] }
+// The panel's « déplacer », rather than the button that opens it.
+const moveButton = () => within(screen.getByRole('heading', { level: 3 }).closest('section')!).getByRole('button', { name: 'déplacer' })
 
 // As the server lists them: the sets of the session without a date first, then those of the others, the latest first,
 // each session's in their order.
@@ -460,58 +450,50 @@ describe("A set's page", () => {
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
 
-  it('changes the set in a form in place of its details, sending only what changed, then warns when its session’s sets add up to more than it', async () => {
-    const longer = { ...ONDES.sets[0], durationMinutes: 180, updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
+  it('changes the set in a form in place of its details, starting from the set, sending only what changed, then warns when its session’s sets add up to more than it', async () => {
+    const longer = { ...ONDES.sets[1], durationMinutes: 210, youtubeVideoOffsetMs: -4500, updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
     mockFetch({
       ...PAGES,
       ...FORM,
-      'PATCH /api/admin/sets/set-1': { ok: true, session: { ...ONDES, sets: [longer, ...ONDES.sets.slice(1)] } },
+      'PATCH /api/admin/sets/set-2': { ok: true, session: { ...ONDES, sets: [ONDES.sets[0], longer, ONDES.sets[2]] } },
     })
-    renderAt('/admin/sets/set-1')
+    renderAt('/admin/sets/set-2')
 
-    await title('ONDES TAKEOVER : Aurore et Brume')
+    await title('ONDES TAKEOVER : Cyan')
     // Saved without changes, it sends nothing, and only closes, the focus back on « modifier ».
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     fireEvent.click(await screen.findByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toHaveFocus())
-    expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(0)
+    expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Aurore et Brume' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Set de Cyan' })).toBeInTheDocument()
     expect(screen.queryByRole('term')).not.toBeInTheDocument()
-    fireEvent.change(within(screen.getByRole('group', { name: 'Durée' })).getByLabelText('heures'), { target: { value: '3' } })
+    expect(durationValues()).toEqual(['1', '30'])
+    expect(screen.getByLabelText('Performance Live')).toBeChecked()
+    expect(screen.getByLabelText('Autre')).toHaveValue('Synthé')
+    expect(foldedGenres()).toBe('ambient')
+    expect(screen.getByLabelText('Décalage de la vidéo')).toHaveValue('')
+    fireEvent.change(duration().getByLabelText('heures'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '-4,5' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
+    // Even though the sets then add up to more than the session.
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toHaveFocus())
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ durationMinutes: 180 })
-    expect(details().Durée).toBe('3 h')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ durationMinutes: 210, youtubeVideoOffsetMs: -4500 })
+    expect(details().Durée).toBe('3 h 30')
     const warning = screen.getByText(/^⚠/)
     expect(spaced(warning.textContent)).toBe('⚠︎ Les sets de ONDES TAKEOVER, sam. 14 nov. 2026 durent 5 h 30, plus que la session (4 h).')
     expect(within(warning).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-1')
   })
 
-  it("names another set of the same session in its form's tracks with its session, since the page isn't the session's", async () => {
-    mockFetch({ ...PAGES, ...FORM })
-    renderAt('/admin/sets/set-1')
-
-    await title('ONDES TAKEOVER : Aurore et Brume')
-    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    const field = await screen.findByRole('combobox', { name: 'SoundCloud' })
-    await waitFor(() => expect(field).toHaveAttribute('placeholder', expect.not.stringMatching(/chargement/)))
-    fireEvent.click(field)
-    const taken = await screen.findByRole('option', { name: /^CYAN \| ONDES TAKEOVER/ })
-    expect(spaced(taken.textContent)).toBe('CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026')
-    expect(taken).toHaveAttribute('aria-disabled', 'true')
-  })
-
   it('moves the set to another session, then shows it there, says which session it left, and warns when that one is too long', async () => {
-    // The next Saturday, from 21:00 to 22:00 in Québec, with a set of an hour.
-    const NEXT: Session = { ...SOIREE, id: 'session-5', start: '2026-11-22T02:00:00.000Z', end: '2026-11-22T03:00:00.000Z', name: 'SOIRÉE SUIVANTE', title: 'SOIRÉE SUIVANTE', status: 'planned', sets: [studioSet('set-8', { performers: [{ id: 'artist-2', name: 'Brume' }], durationMinutes: 60 })] }
     const moved = { ...ONDES.sets[0], updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
     mockFetch({
       ...PAGES,
       ...FORM,
-      '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, NEXT, ONDES, SOIREE, CANCELLED] },
+      '/api/admin/sessions': MOVE_SESSIONS,
       'PUT /api/admin/sets/set-1/session': {
         ok: true,
         session: { ...NEXT, sets: [...NEXT.sets, moved] },
@@ -543,8 +525,7 @@ describe("A set's page", () => {
     fireEvent.click(move)
     fireEvent.click(await screen.findByRole('combobox', { name: 'Session' }))
     fireEvent.mouseDown(await screen.findByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
-    const panel = within(screen.getByRole('heading', { level: 3 }).closest('section')!)
-    fireEvent.click(panel.getByRole('button', { name: 'déplacer' }))
+    fireEvent.click(moveButton())
 
     await title('SOIRÉE SUIVANTE : Aurore et Brume')
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
@@ -584,6 +565,16 @@ describe("A set's page", () => {
     expect(requestsTo('DELETE', '/api/admin/sets/set-1')).toHaveLength(1)
   })
 
+  it("shows its session's page once it's deleted when it wasn't opened from the list, e.g. from that page", async () => {
+    mockFetch({ ...PAGES, 'DELETE /api/admin/sets/set-1': { ok: true, session: { ...ONDES, sets: ONDES.sets.slice(1) } } })
+    renderAt('/admin/sets/set-1')
+
+    await title('ONDES TAKEOVER : Aurore et Brume')
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
+    await waitFor(() => expect(path()).toBe('/admin/sessions/session-1'))
+  })
+
   it("can't be changed by a resident when its session isn't theirs, but can when it is", async () => {
     const theirs = setsWithSession({ ...SOIREE, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })[0]
     mockFetch({ ...PAGES, '/api/admin/me': loggedInAs('resident'), '/api/admin/sets/set-6': { ok: true, set: theirs } })
@@ -607,6 +598,432 @@ describe("A set's page", () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être chargé : No such set")
     expect(screen.getByRole('link', { name: '← sets' })).toHaveAttribute('href', '/admin/sets')
+  })
+})
+
+describe('Moving a set to another session, from its page', () => {
+  const MOVE_PAGES = { ...PAGES, '/api/admin/sessions': MOVE_SESSIONS }
+  const picker = () => screen.getByRole('combobox', { name: 'Session' })
+  // What each option the open field shows says: a session's title and day, then its times.
+  const options = () => screen.queryAllByRole('option').map((option) => spaced(option.textContent))
+
+  // Opens the page of the set whose id is `id`, then the panel that moves it, once its sessions are loaded.
+  async function openPanel(id: string) {
+    renderAt(`/admin/sets/${id}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'déplacer' }))
+    await waitFor(() => expect(picker()).toHaveAttribute('placeholder', 'choisir une session…'))
+  }
+
+  it('only offers a resident their own sessions', async () => {
+    const mine = (session: Session): Session => ({ ...session, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
+    mockFetch({
+      ...MOVE_PAGES,
+      '/api/admin/me': loggedInAs('resident'),
+      '/api/admin/sets/set-1': { ok: true, set: setsWithSession(mine(ONDES))[0] },
+      '/api/admin/sessions': { ok: true, total: 5, sessions: [UNDATED, mine(NEXT), mine(ONDES), SOIREE, CANCELLED] },
+    })
+    await openPanel('set-1')
+
+    fireEvent.click(picker())
+    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
+  })
+
+  it("offers the other sessions, the planned ones first, searched as the list is, and can't move the set until one is picked", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-1')
+
+    expect(moveButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(moveButton()).toHaveAccessibleDescription("Choisissez d'abord une session.")
+    // The planned ones in the order of the list of sessions' default view, then the others, in the order of its « toutes »
+    // view, with their status.
+    fireEvent.click(picker())
+    expect(options()).toEqual([
+      'SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h',
+      'GUEST MIXES, date à déterminer3 h 00 min',
+      'SOIRÉE, ven. 2 oct. 202620 h – 21 h · jouée',
+      'LIVE PERFORMANCE, lun. 31 août 202620 h – 21 h · annulée',
+    ])
+    fireEvent.change(picker(), { target: { value: 'samedi' } })
+    expect(options()).toEqual(['SOIRÉE SUIVANTE, sam. 21 nov. 202621 h – 22 h'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE SUIVANTE/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it("can't move the set while what's typed isn't picked, which the field says", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-1')
+
+    fireEvent.change(picker(), { target: { value: 'samedi' } })
+    fireEvent.keyDown(picker(), { key: 'Enter' })
+    fireEvent.change(picker(), { target: { value: 'zz' } })
+    fireEvent.blur(picker())
+    expect(screen.getByText('Choisissez une session dans la liste.', { selector: '.admin-field-error' })).toBeInTheDocument()
+    expectUnavailable(moveButton(), 'Choisissez une session dans la liste.')
+    fireEvent.click(moveButton())
+    expect(requestsTo('PUT', '/api/admin/sets/set-1/session')).toEqual([])
+  })
+
+  it("can't move a set that isn't cancelled to a cancelled session, which it says, but can to a played one", async () => {
+    mockFetch(MOVE_PAGES)
+    await openPanel('set-2')
+
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
+    expect(moveButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(moveButton()).toHaveAccessibleDescription('La session est annulée\u00a0: on ne peut pas y déplacer le set.')
+    fireEvent.click(moveButton())
+    expect(requestsTo('PUT', '/api/admin/sets/set-2/session')).toHaveLength(0)
+    // A session that's played can be picked.
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^SOIRÉE,/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('moves a cancelled set to a cancelled session, and says why the server refused, in the panel, which stays open', async () => {
+    mockFetch({ ...MOVE_PAGES, 'PUT /api/admin/sets/set-3/session': { ok: false, error: 'This session is cancelled', session: CANCELLED, set: null } })
+    await openPanel('set-3')
+
+    fireEvent.click(picker())
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^LIVE PERFORMANCE/ }))
+    expect(moveButton()).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(moveButton())
+    // Naming the session in the way, linked.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/^Le set « Set » n'a pas pu être déplacé dans une autre session : This session is cancelled \(LIVE PERFORMANCE, lun\. 31 août 2026\)$/)
+    expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-4')
+    expect(screen.getByRole('heading', { level: 3, name: 'Déplacer le set' })).toBeInTheDocument()
+  })
+
+  it("says when the sessions can't be loaded", async () => {
+    mockFetch({ ...MOVE_PAGES, '/api/admin/sessions': { ok: false, error: 'Boom' } })
+    renderAt('/admin/sets/set-2')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'déplacer' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les sessions n'ont pas pu être chargées : Boom"))
+    fireEvent.click(picker())
+    expect(options()).toEqual([])
+  })
+})
+
+// A set's form as it changes a set, on its page, with what it picks from as on a session's page, where new sets are added
+// in it (see "A set's form" in sessions.test.tsx).
+describe("A set's form, on its page", () => {
+  // Opens the page of `session`'s set whose id is `id`, with `mocks` along with SET_PAGE's, then its form, and waits until
+  // its artists can be picked, unless `usable` is false.
+  async function openSet(id: string, { session = SESSION, mocks = {}, usable = true }: { session?: Session; mocks?: Parameters<typeof mockFetch>[0]; usable?: boolean } = {}) {
+    const set = setsWithSession(session).find((each) => each.id === id)!
+    mockFetch({ ...SET_PAGE, ...mocks, [`/api/admin/sets/${id}`]: { ok: true, set } })
+    renderAt(`/admin/sets/${id}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByRole('button', { name: 'enregistrer' })
+    if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
+  }
+
+  it("opens a set with its genres as they are, which become its performers' once they change, even none, and even when it's done", async () => {
+    const artists = { '/api/admin/artists': { ok: true, artists: [AURORE, BRUME, { ...CYAN, genres: [] }] } }
+    await openSet('set-2', { mocks: { ...artists, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } } })
+    // Not its performer's, who has none.
+    expect(foldedGenres()).toBe('ambient')
+    pick('Aurore')
+    expect(foldedGenres()).toBe('techno, acid')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
+    expect(foldedGenres()).toBe('-')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
+    // Its performers are as they were: only its genres changed.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ genres: [] })
+  })
+
+  it("opens without waiting for its lists, its artists and its application greyed out until they're loaded, while the rest can be filled in", async () => {
+    const artists = held()
+    const applications = held()
+    await openSet('set-2', {
+      mocks: { '/api/admin/artists': artists.body, '/api/admin/applications': applications.body, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } },
+      usable: false,
+    })
+    const picker = screen.getByRole('combobox', { name: 'Ajouter un artiste' })
+    expect(picker).toBeDisabled()
+    // Rather than saying that the artists couldn't be loaded.
+    expect(picker).toHaveAttribute('placeholder', 'choisir un artiste…')
+    expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(screen.getByRole('button', { name: 'réordonner Cyan' })).toHaveAttribute('aria-disabled', 'true')
+    // Its own, named in short by when it was received.
+    expect(applicationPicker('Cyan')).toBeDisabled()
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    fireEvent.change(duration().getByLabelText('heures'), { target: { value: '2' } })
+    pasteLink('SoundCloud', 'https://soundcloud.com/parkingdotradio/cyan')
+
+    await applications.answer(APPLICATIONS['/api/admin/applications'])
+    expect(applicationPicker('Cyan')).toBeEnabled()
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    // Until the artists are loaded too, since the performers give the set its genres.
+    expect(picker).toBeDisabled()
+    expectBusy(screen.getByRole('button', { name: 'retirer Cyan' }))
+    await artists.answer(ARTISTS['/api/admin/artists'])
+    expect(picker).toBeEnabled()
+    expectUsable(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(screen.getByRole('button', { name: 'réordonner Cyan' })).not.toHaveAttribute('aria-disabled')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({
+      durationMinutes: 150,
+      soundcloudTrack: 'https://soundcloud.com/parkingdotradio/cyan',
+    })
+  })
+
+  it.each([
+    ['as it opened', () => {}, []],
+    ['with another field changed', () => fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '12' } }), [{ youtubeVideoOffsetMs: 12000 }]],
+  ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
+    // Another team member changed its duration and its other performance type meanwhile, which its status's answer shows.
+    const changed: Session = { ...SESSION, sets: [SET, { ...CYAN_SET, status: 'planned', durationMinutes: 120, otherPerformanceType: 'Modulaire' }, SESSION.sets[2]] }
+    await openSet('set-2', { mocks: { 'PUT /api/admin/sets/set-2/status': { ok: true, session: changed }, 'PATCH /api/admin/sets/set-2': { ok: true, session: changed } } })
+    // Its status's buttons can still be used while its form is open.
+    const planned = within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'planifié' })
+    fireEvent.click(planned)
+    await waitFor(() => expect(planned).toHaveAttribute('aria-pressed', 'true'))
+    change()
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Cyan' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sets/set-2').map(jsonBody)).toEqual(sent)
+  })
+
+  describe('its track and its video', () => {
+    it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, and keeps the set's own", async () => {
+      await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
+      // Its own track, by its title and the day it was uploaded, though it was renamed since it was given to it.
+      await waitFor(() => expect(recordingShown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026'))
+      expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
+      fireEvent.click(recordingField('SoundCloud'))
+      expect(options()).toEqual([
+        'Aucune piste SoundCloud',
+        'CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026',
+        'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026',
+        // Another set of this session, named with it, since the set's page isn't the session's.
+        'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026',
+        'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+        'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
+      ])
+      expect(unavailableOptions()).toEqual(options().slice(3))
+      // Which picks nothing: the field still shows its own, while the list is open.
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^BRUME \| parking\.radio/ }))
+      expect(spaced(recordingField('SoundCloud').placeholder)).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026')
+      // None, then its own again, which is no change.
+      fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune piste SoundCloud' }))
+      expect(recordingShown('SoundCloud')).toBe('Aucune piste SoundCloud')
+      expect(screen.queryByRole('link', { name: /^https:\/\/soundcloud\.com/ })).not.toBeInTheDocument()
+      fireEvent.click(recordingField('SoundCloud'))
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^AURORE & BRUME/ }))
+
+      // A live is dated by when it started, and another video by when it was published.
+      expect(recordingShown('YouTube')).toBe('AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026')
+      fireEvent.click(recordingField('YouTube'))
+      expect(options()).toEqual([
+        'Aucune vidéo YouTube',
+        'CYAN | parking.radio | 2026.11.14, sam. 14 nov. 2026',
+        'AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026',
+        'ENTREVUE AVEC BRUME, dim. 1 nov. 2026',
+        'BRUME | parking.radio | 2026.10.02, ven. 2 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+      ])
+      expect(unavailableOptions()).toEqual(options().slice(4))
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^ENTREVUE AVEC BRUME/ }))
+      expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=BBBBBBBBBBB' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: 'https://www.youtube.com/watch?v=BBBBBBBBBBB' })
+    })
+
+    it("keeps the set's own links, and takes others, until the lists are read, or when they can't be, which they say", async () => {
+      const videos = held()
+      await openSet('set-1', {
+        mocks: {
+          '/api/admin/radio/soundcloud-tracks': { ok: false, error: 'The credentials of the SoundCloud app have not been entered yet' },
+          '/api/admin/video/youtube-videos': videos.body,
+          'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION },
+        },
+      })
+      // Without saying to paste a link, which the server would read from SoundCloud, which it can't either.
+      const failed = await screen.findByText(/^Les pistes n'ont pas pu être lues sur SoundCloud/)
+      expect(spaced(failed.textContent)).toBe("Les pistes n'ont pas pu être lues sur SoundCloud : The credentials of the SoundCloud app have not been entered yet.")
+      expect(recordingField('SoundCloud')).toHaveValue('https://soundcloud.com/parkingdotradio/ondes')
+      fireEvent.click(recordingField('SoundCloud'))
+      expect(options()).toEqual(['Aucune piste SoundCloud', 'https://soundcloud.com/parkingdotradio/ondes'])
+      fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
+
+      expect(recordingField('YouTube')).toHaveAttribute('placeholder', 'chargement des vidéos…')
+      expect(recordingField('YouTube')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+      pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
+      expect(recordingField('YouTube')).toHaveValue('https://www.youtube.com/watch?v=EEEEEEEEEEE')
+      fireEvent.click(recordingField('YouTube'))
+      expect(options()).toEqual(['Aucune vidéo YouTube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=EEEEEEEEEEE'])
+      fireEvent.keyDown(recordingField('YouTube'), { key: 'Escape' })
+      await videos.answer({ ok: false, error: "YouTube's videos cannot be read right now" })
+      const notRead = screen.getByText(/^Les vidéos n'ont pas pu être lues sur YouTube/)
+      expect(spaced(notRead.textContent)).toBe("Les vidéos n'ont pas pu être lues sur YouTube : YouTube's videos cannot be read right now. Collez le lien de la vidéo.")
+
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE' })
+    })
+  })
+
+  it('takes a performer again to change a set whose performers were all deleted', async () => {
+    await openSet('set-3')
+    expect(durationValues()).toEqual(['1', '0'])
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    expect(await screen.findByText('Choisissez au moins un artiste.')).toBeInTheDocument()
+    expect(requestsTo('PATCH', '/api/admin/sets/set-3')).toHaveLength(0)
+  })
+
+  it("picks each performer's application among their own, which goes with them once they're taken out", async () => {
+    // Brume's is planned already, so that it isn't picked as she's added back.
+    const applications = APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, status: 'planned' as const } : each))
+    await openSet('set-1', { mocks: { '/api/admin/applications': { ok: true, total: 4, applications }, 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
+    // On each one's line, without a label to see.
+    for (const name of ['Aurore', 'Brume']) {
+      expect(applicationPicker(name).closest('.admin-ordered-text')).toHaveTextContent(new RegExp(`^${name}`))
+      expect((applicationPicker(name) as HTMLInputElement).labels![0]).toHaveClass('visually-hidden')
+      expect(applicationPicker(name)).toHaveValue('aucune candidature')
+    }
+    // Their own, each named in short by when it was received, with its status and dates.
+    fireEvent.click(applicationPicker('Aurore'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 15\saoût\s2026/ }))
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    fireEvent.click(applicationPicker('Brume'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 20 août 2026planifiée · 5 déc. 2026'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 20\saoût\s2026/ }))
+
+    // Taking Aurore out of the set takes hers away, and leaves Brume's.
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Aurore' }))
+    expect(screen.queryByRole('combobox', { name: 'Candidature de Aurore' })).not.toBeInTheDocument()
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    // Adding her back picks hers again, as her only new one.
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    // In no order.
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toMatchObject({
+      performers: [{ id: 'artist-2' }, { id: 'artist-1' }],
+      applications: ['application-3', 'application-4'],
+    })
+  })
+
+  it('sends nothing for a set of several applications that is saved as it opened, and only what changed otherwise', async () => {
+    const both = [
+      { id: 'application-3', receivedAt: '2026-08-15T16:00:00.000Z', artistId: 'artist-1' },
+      { id: 'application-4', receivedAt: '2026-08-20T16:00:00.000Z', artistId: 'artist-2' },
+    ]
+    const session = { ...SESSION, sets: [{ ...SET, applications: both }, ...SESSION.sets.slice(1)] }
+    await openSet('set-1', { session, mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session } } })
+    await waitFor(() => expect(applicationPicker('Aurore')).toBeEnabled())
+    expect(applicationValue('Aurore')).toBe('reçue le 15 août 2026')
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore et Brume' })).not.toBeInTheDocument())
+    expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    fireEvent.click(applicationPicker('Brume'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ applications: ['application-3'] })
+  })
+
+  // As Brume's application is rejected.
+  const WITH_REJECTED = {
+    '/api/admin/applications': {
+      ok: true,
+      total: APPLICATIONS_LIST.length,
+      applications: APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, status: 'rejected', decision: 'rejected' } : each)),
+    },
+  }
+  const brumes = () => screen.getByRole('option', { name: /^reçue le 20\saoût\s2026/ })
+
+  // Opens the form of the set of Aurore and Brume, with its session and its sets that have `status`, and Brume's applications.
+  async function openWithRejected(status: Session['status']) {
+    await openSet('set-1', { session: withStatus(SESSION, status), mocks: WITH_REJECTED })
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    fireEvent.click(applicationPicker('Brume'))
+  }
+
+  it("greys out its performers' rejected applications, which a planned set can't have", async () => {
+    await openWithRejected('planned')
+    expect(brumes()).toHaveTextContent('refusée')
+    expect(brumes()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.mouseDown(brumes())
+    expect(screen.getByRole('listbox')).toBeVisible()
+  })
+
+  it("lets a cancelled set have its performers' rejected applications", async () => {
+    await openWithRejected('cancelled')
+    expect(brumes()).not.toHaveAttribute('aria-disabled')
+    fireEvent.mouseDown(brumes())
+    expect(applicationValue('Brume')).toBe('reçue le 20 août 2026')
+  })
+
+  it.each(['done', 'cancelled'] as const)("takes a %s set's application away with its artist, and picks none for an artist who's added", async (status) => {
+    await openSet('set-2', { session: withStatus(SESSION, status) })
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    // Not Aurore's, though it's her only one.
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(screen.queryByRole('combobox', { name: 'Candidature de Cyan' })).not.toBeInTheDocument()
+    fireEvent.click(applicationPicker('Aurore'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 15 août 2026nouvelle · 14 nov. 2026, 21 nov. 2026, 28 nov. 2026 (+1)'])
+  })
+
+  it.each([
+    ['planned', 'reçue le 15 août 2026'],
+    ['done', 'aucune candidature'],
+    ['cancelled', 'aucune candidature'],
+  ] as const)("doesn't pick a %s set's applications as its form opens, nor once an artist is added unless it's planned", async (status, picked) => {
+    await openSet('set-4', { session: withStatus(UNDATED, status) })
+    // Not Brume's only one, since the set can be meant to have none.
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    expect(applicationValue('Brume')).toBe('aucune candidature')
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe(picked)
+    expect(applicationValue('Brume')).toBe('aucune candidature')
+  })
+
+  it('picks no application for a cancelled set in a planned session', async () => {
+    await openSet('set-3')
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+  })
+
+  it("keeps each performer's own application when the applications could not be loaded, which it says, and lets it be removed", async () => {
+    await openSet('set-2', { mocks: { '/api/admin/applications': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-2': { ok: true, session: SESSION } } })
+    expect(screen.getByRole('alert')).toHaveTextContent("Les candidatures n'ont pas pu être chargées : Boom")
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    pick('Aurore')
+    expect(applicationValue('Aurore')).toBe('aucune candidature')
+    expect(applicationValue('Cyan')).toBe('reçue le 2 sept. 2026')
+    fireEvent.click(applicationPicker('Cyan'))
+    expect(options()).toEqual(['aucune candidature', 'reçue le 2 sept. 2026'])
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toMatchObject({ applications: [] })
+  })
+
+  it("keeps a set's performers when the artists could not be loaded, and its genres as they are once one is taken out", async () => {
+    // Its performers' genres aren't known.
+    await openSet('set-1', { mocks: { '/api/admin/artists': { ok: false, error: 'Boom' } }, usable: false })
+    // Once the artists couldn't be loaded.
+    await waitFor(() => expectUsable(screen.getByRole('button', { name: 'retirer Brume' })))
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
+    expect(foldedGenres()).toBe('techno')
   })
 })
 

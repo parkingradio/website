@@ -356,3 +356,10 @@ export function clearUnreadable(input: HTMLElement) {
   delete (input as { validity?: ValidityState }).validity
   fireEvent.keyUp(input, { key: 'Backspace' })
 }
+
+/** Focuses `element` as the keyboard does, which jsdom doesn't tell from a click's focus for `:focus-visible`. */
+export function keyboardFocus(element: HTMLElement) {
+  const matches = element.matches.bind(element)
+  vi.spyOn(element, 'matches').mockImplementation((selectors) => selectors === ':focus-visible' || matches(selectors))
+  act(() => element.focus())
+}

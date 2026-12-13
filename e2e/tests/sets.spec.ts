@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect, adminMenu, logIn, own, resident } from './fixtures.ts'
+import { test, expect, adminMenu, logIn, own, resident, setFormLoaded } from './fixtures.ts'
 
 // The sets on their own: their list, and each one's page, where it's changed, moved and deleted, with sessions and sets of
 // the tests' own (see `own`), which the list's search finds. What the list shows, and in which order, is checked by the
@@ -65,9 +65,15 @@ test("a set's page, opened from the list, goes through it, then moves the set to
 
     // Half an hour long, which is all that's sent.
     await page.getByRole('button', { name: 'modifier', exact: true }).click()
+    // Typed once the form has what it picks from: what's typed while it arrives sometimes never reaches its field in
+    // WebKit (#491).
+    await setFormLoaded(page)
     const hours = page.getByRole('group', { name: 'Durée' }).getByLabel('heures')
     await hours.fill('0')
-    await page.getByRole('group', { name: 'Durée' }).getByLabel('minutes').fill('30')
+    await expect(hours).toHaveValue('0')
+    const minutes = page.getByRole('group', { name: 'Durée' }).getByLabel('minutes')
+    await minutes.fill('30')
+    await expect(minutes).toHaveValue('30')
     await page.getByRole('button', { name: 'enregistrer' }).click()
     await expect(page.getByLabel('Set', { exact: true }).locator(':scope > dt', { hasText: /^Durée$/ }).locator('+ dd')).toHaveText('30 min')
     await expect(page.getByText(/^\u26a0\ufe0e Les sets de .* durent 1\sh\s30, plus que la session \(1\sh\)\.$/)).toBeVisible()

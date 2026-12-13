@@ -7,7 +7,7 @@ import type { Application } from '../../application-fields'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter, ComboboxOption } from '../../combobox'
 import { quebecDayAndTime } from '../../quebec-time'
-import type { ApplicationLink, Session, SessionStatus, StudioSet } from '../../session-fields'
+import type { ApplicationLink, Session, SessionStatus, SetWithSession } from '../../session-fields'
 import { Button } from './button'
 import { FieldError } from './fields'
 import {
@@ -37,8 +37,7 @@ import { useFocusBack } from './use-form-opened-by'
 //   docs/design/client/admin/sessions.md).
 // - On an application's page, "lier un set existant" or "lier une session existante", the set or the session to link to
 //   the application (see "Adding or linking sets and sessions" in docs/design/client/admin/candidatures.md).
-// - On a session's page, the session to move one of its sets to (see "Moving a set to another session" in
-//   docs/design/client/admin/sessions.md).
+// - On a set's page, the session to move it to (see "Moving it to another session" in docs/design/client/admin/sets.md).
 // Each one only offers the sessions the team member can change, e.g. a resident's own, or their sets.
 
 // A session, as the fields offer it: by its title and its day, with its times in short.
@@ -436,19 +435,17 @@ function moveOptions(sessions: Session[], from: string): ComboboxOption[] {
   ).map((other) => withStatus(sessionOption(other), other.status, SESSION_STATUS_LABELS))
 }
 
-export type MovedSet = { session: Session; previousSession: Session }
+type MovedSet = { session: Session; previousSession: Session }
 
-// The panel that moves `set`, of the session whose id is `from`, to another session, picked among every other one the
-// team member can change, e.g. a resident's own, loaded each time it opens, whose field gets the focus as it opens.
-// What the server answers once it's moved goes to `onMoved`. When it can't be moved, the panel says why.
+// The panel that moves `set` to another session than its own, picked among every other one the team member can change,
+// e.g. a resident's own, loaded each time it opens, whose field gets the focus as it opens. What the server answers
+// once it's moved goes to `onMoved`. When it can't be moved, the panel says why.
 export function MoveSet({
   set,
-  from,
   onCancel,
   onMoved,
 }: {
-  set: StudioSet
-  from: string
+  set: SetWithSession
   onCancel: () => void
   onMoved: (moved: MovedSet) => void
 }) {
@@ -462,6 +459,7 @@ export function MoveSet({
 
   // Kept from one render to the next, so that the field doesn't search them again on every render (see combobox.tsx).
   const sessions = useChangeable(loaded.kind === 'loaded' ? loaded.value.sessions : NO_SESSIONS)
+  const from = set.session.id
   const options = useMemo(() => moveOptions(sessions, from), [sessions, from])
   const filter = useMemo(() => sessionFilter(sessions), [sessions])
   const target = sessions.find((other) => other.id === picked) ?? null

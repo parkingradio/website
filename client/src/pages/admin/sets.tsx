@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
-import { STATUSES, performersApplications, setsWithSession, videoOffsetText } from '../../session-fields'
+import { STATUSES, checkSet, performersApplications, setFormValues, setsWithSession, videoOffsetText } from '../../session-fields'
 import type { Session, SessionStatus, SetWithSession } from '../../session-fields'
 import { Button } from './button'
 import {
@@ -28,13 +28,15 @@ import {
 import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort, withStatus } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
+import { changedFields } from './checked-form'
 import { useNotTheirs } from './logged-in'
 import { ErrorMessage } from './error-message'
 import { SetsFailure } from './profile-details'
 import { failure, sessionPath, setPath } from './session-errors'
 import { MoveSet } from './session-picker'
-import { Performers, SetCover, SetLinks, SetsTooLong } from './set-cells'
-import { SetEditForm } from './set-form'
+import { Performers, SetCells, SetCover, SetsTooLong } from './set-cells'
+import { SetFormWithChoices, WithTakeover } from './set-form'
+import type { TakeoverCollective } from './set-form'
 import { useFocusBack } from './use-form-opened-by'
 
 // The sets section: every set, whatever its session, whose status is changed from its row, and each one's page, where
@@ -160,13 +162,7 @@ function SetsAcrossSessions({
             <td>
               <Link to={sessionPath(set.session)}>{set.session.title}</Link>
             </td>
-            <td>{setDuration(set)}</td>
-            <td>{set.performers.length > 0 ? <Performers performers={set.performers} /> : MISSING}</td>
-            <td>{describePerformanceTypes(set)}</td>
-            <td>{genreNames(set.genres)}</td>
-            <td>
-              <SetLinks set={set} />
-            </td>
+            <SetCells set={set} durationWraps />
             <td>
               {changes ? (
                 <StatusSelect
@@ -365,7 +361,8 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     clearMessages()
     const result = await api.DELETE('/api/admin/sets/{id}', { params })
     if (result.ok) {
-      navigate(address.listPath)
+      // To the list it was opened from, or else to its session's page, e.g. from there.
+      navigate(address.given ? address.listPath : sessionPath(set.session))
     } else {
       setBusy(false)
       setDeleteError(failure("Le set n'a pas pu être supprimé", result))
@@ -409,7 +406,6 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       {open === 'move' && (
         <MoveSet
           set={set}
-          from={set.session.id}
           onCancel={closeMove}
           onMoved={({ session, previousSession }) => {
             setAnswered(session)
@@ -423,8 +419,6 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       {open === 'set' ? (
         <SetEditForm
           set={set}
-          takeoverId={set.session.takeover?.id ?? null}
-          here={null}
           onCancel={closeEdit}
           onSaved={(session) => {
             if (session) setAnswered(session)
@@ -450,6 +444,38 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       </Button>
     </>
   )
+}
+
+// The form of `set`, in place of its details, under the heading of its name, which saves what was changed in it (see
+// `changedFields`). Once it's saved, its session as the server then has it, with the set, goes to `onSaved`, or null when
+// nothing was changed, which only closes the form.
+function SetEditForm({ set, onCancel, onSaved }: { set: SetWithSession; onCancel: () => void; onSaved: (session: Session | null) => void }) {
+  // The set as it was when its form opened, when this mounted, which the form starts from, and compares with.
+  const [opened] = useState(() => setFormValues(set))
+  const form = (takeover: Loaded<TakeoverCollective> | null) => (
+    <SetFormWithChoices
+      title={setTitle(set)}
+      initial={opened}
+      takeover={takeover}
+      setId={set.id}
+      status={set.status}
+      submitLabel="enregistrer"
+      onCancel={onCancel}
+      onSubmit={async (fields) => {
+        const changes = changedFields(fields, checkSet(opened).fields)
+        if (!changes) {
+          onSaved(null)
+          return null
+        }
+        const result = await api.PATCH('/api/admin/sets/{id}', { params: { path: { id: set.id } }, body: changes })
+        if (!result.ok) return failure("Le set n'a pas pu être enregistré", result)
+        onSaved(result.session)
+        return null
+      }}
+    />
+  )
+  const { takeover } = set.session
+  return takeover ? <WithTakeover id={takeover.id}>{form}</WithTakeover> : form(null)
 }
 
 // A set's details, under its `name`.

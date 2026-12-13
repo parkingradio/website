@@ -162,6 +162,10 @@ Tapping the tooltip only hides it: what's under it isn't tapped. Escape hides it
 focused. Screen readers read it as the control's description. Only controls that do nothing else when they're clicked
 have one.
 
+A link that shows only a symbol, e.g. a set's "→" on its session's page, can have one too, e.g. « Ouvrir le set », which
+shows while it's hovered with a mouse, or has the keyboard's focus, but not on touch screens, where tapping it only
+follows it. Screen readers skip it, since the link's name already says where it leads.
+
 ## Controls that can't be used
 
 A control that a rule keeps from being used, e.g. "ajouter un set" while a session is cancelled, stays where it is,

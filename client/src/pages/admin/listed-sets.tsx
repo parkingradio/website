@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import type { ListedSet, SetValues } from '../../session-fields'
 import { listedSet, newSetFormValues, setFormValues, shownSet } from '../../session-fields'
-import { MISSING, describePerformanceTypes, genreNames, setDuration, setName, setTitle } from './describe'
-import { Performers, SetLinks, SetsTooLong } from './set-cells'
+import { setName, setTitle } from './describe'
+import { SetCells, SetsTooLong } from './set-cells'
 import { SetFormWithChoices } from './set-form'
 import type { TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
@@ -47,7 +47,7 @@ export function ListedSets({
 }) {
   const headingId = useId()
   // What gets the focus once a set is taken out of the list, since its × is gone: another set's ×, by its key, or the
-  // heading of the sets, as on a session's page.
+  // heading of the sets.
   const focusNext = useRef<number | 'heading' | null>(null)
   useLayoutEffect(() => {
     const next = focusNext.current
@@ -129,7 +129,6 @@ export function ListedSets({
           initial={open.index === null ? newSetFormValues({ durationMinutes, sets }) : setFormValues(shownSet(sets[open.index]))}
           takeover={takeover && { kind: 'loaded', value: takeover }}
           setId={null}
-          here={null}
           submitLabel={open.index === null ? 'ajouter le set' : 'enregistrer'}
           onCancel={() => onOpen(null)}
           onSubmit={async (fields, form) => {
@@ -152,14 +151,8 @@ function ListedSetRow({ id, set, busy, onEdit, onRemove }: { id: number; set: Se
       <td>
         <DragHandle handle={handle} label={`réordonner : ${setName(set)}`} />
       </td>
-      <td className="admin-day">{setDuration(set)}</td>
       {/* Its links open in a new tab, so that the form isn't left. */}
-      <td>{set.performers.length > 0 ? <Performers performers={set.performers} newTab /> : MISSING}</td>
-      <td>{describePerformanceTypes(set)}</td>
-      <td>{genreNames(set.genres)}</td>
-      <td>
-        <SetLinks set={set} newTab />
-      </td>
+      <SetCells set={set} newTab />
       <td>
         <Button aria-label={`modifier : ${setName(set)}`} busy={busy} onClick={onEdit}>
           modifier

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import type { FormEvent } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { keyboardFocus } from '../../test-utils'
 import { Button } from './button'
 
 const tooltip = () => screen.getByRole('tooltip', { hidden: true })
@@ -10,13 +11,6 @@ const tooltip = () => screen.getByRole('tooltip', { hidden: true })
 function tap(element: HTMLElement, pointerType: 'touch' | 'mouse' = 'touch') {
   fireEvent.pointerDown(element, { pointerType })
   fireEvent.click(element)
-}
-
-// Focuses `element` as the keyboard does, which jsdom doesn't tell from a click's focus for `:focus-visible`.
-function keyboardFocus(element: HTMLElement) {
-  const matches = element.matches.bind(element)
-  vi.spyOn(element, 'matches').mockImplementation((selectors) => selectors === ':focus-visible' || matches(selectors))
-  act(() => element.focus())
 }
 
 describe('Button', () => {

@@ -803,8 +803,8 @@ select.admin-status-select {
   color: inherit;
 }
 
-/* A tooltip (see button.tsx), placed by its button, over the rest of the page, though not over the navigation bar or
-   the player's bar (see .page). */
+/* A tooltip (see use-tooltip.tsx), placed by its control, over the rest of the page, though not over the navigation bar
+   or the player's bar (see .page). */
 .admin-tooltip {
   position: fixed;
   z-index: 20;
@@ -1336,14 +1336,19 @@ dl.admin-record {
 
 /* The handle that drags an item to another place in its list (see sortable.tsx), as tall as the buttons beside it, but
    without their border. Only the handle starts a drag, so that swiping elsewhere scrolls the page, and holding it on a
-   touch screen doesn't select text or open the browser's menu. As specific as the buttons of `.admin-chosen`, after them. */
-.admin button.admin-handle {
+   touch screen doesn't select text or open the browser's menu. As specific as the buttons of `.admin-chosen`, after them.
+   A link that only shows a symbol, e.g. a set's "→" (see tooltip-link.tsx), is as big, so that it's as easy to hit. */
+.admin button.admin-handle,
+.admin a.admin-symbol-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   vertical-align: middle;
   padding-inline: 6px;
   border-color: transparent;
+}
+
+.admin button.admin-handle {
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
@@ -1361,15 +1366,32 @@ dl.admin-record {
   cursor: default;
 }
 
+/* The rest of a button's box (see `.admin button`), and a handle's width. In a table's row, its padding and border
+   overflow into its cell's, like buttons'. */
+.admin a.admin-symbol-link {
+  box-sizing: border-box;
+  min-width: 24px;
+  padding-block: 4.5px;
+  border-width: 1px;
+  border-style: solid;
+}
+
+.admin-table-controls td a.admin-symbol-link {
+  margin-block: calc(-4.5px - 1px);
+}
+
 /* Big enough for a finger. In a table's row, whose cells are aligned at their top, it's centered on the first line of
-   the others as far as its cell's padding allows, rather than overlapping the next row's handle. */
+   the others as far as its cell's padding allows, rather than overlapping the next row's handle. So is a link that
+   only shows a symbol. */
 @media (pointer: coarse) {
-  .admin button.admin-handle {
+  .admin button.admin-handle,
+  .admin a.admin-symbol-link {
     min-width: 40px;
     min-height: 40px;
   }
 
-  .admin-table-controls td button.admin-handle {
+  .admin-table-controls td button.admin-handle,
+  .admin-table-controls td a.admin-symbol-link {
     margin-block: max(calc((1lh - 40px) / 2), -0.5rem);
   }
 }
