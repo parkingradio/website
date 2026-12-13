@@ -9,14 +9,12 @@ import type { Session, SessionStatus, SetWithSession } from '../../session-field
 import { Button } from './button'
 import {
   MISSING,
-  RECORDED_PLURALS,
   SET_STATUS_LABELS,
   SET_STATUS_PLURALS,
   byWhom,
   capitalized,
   describePerformanceTypes,
   genreNames,
-  isRecorded,
   receivedOn,
   applicationPath,
   sessionDay,
@@ -24,10 +22,10 @@ import {
   setDuration,
   setName,
   setOnItsOwnSearchFields,
+  setPageTitle,
   setTitle,
 } from './describe'
-import type { Recorded } from './describe'
-import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort, withStatus } from './list'
+import { compareText, listedWith, search, useListAddress, useSearchQuery, useSort, withStatus } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { useNotTheirs } from './logged-in'
@@ -53,13 +51,8 @@ function BackToSets({ to }: { to: string }) {
 // What the list of sets opens on.
 const DEFAULT_STATUS: SessionStatus = 'planned'
 
-// The list of sets as the address says (see `useListAddress`), whose filters also include `recorded`.
-const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STATUS, ['recorded'])
-
-// The list's filters of recorded sets, after "tous".
-const RECORDED_FILTERS: readonly Recorded[] = ['true', 'false']
-// Those of `sets` that are `recorded` or not, or all of them for null.
-const withRecorded = (sets: SetWithSession[], recorded: Recorded | null) => (recorded ? sets.filter((set) => isRecorded(set) === recorded) : sets)
+// The list of sets as the address says (see `useListAddress`).
+const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STATUS)
 
 // Why a set of a cancelled session can't be given another status (see "Status" in docs/design/server/sessions.md).
 const CANT_RESTORE = 'La session est annulée\u00a0: on ne peut pas rétablir le set.'
@@ -233,28 +226,24 @@ function useSetList() {
   const sets = useApi('/api/admin/sets')
   const { query } = useSearchQuery()
   const address = useSetsAddress()
-  const [recorded, setRecorded] = useQueryFilter('recorded', RECORDED_FILTERS)
   const ranks = sessionRanks(sets.kind === 'loaded' ? sets.value.sets : [])
   const sorting = useSort(setColumns(address.status, ranks), 'date')
   return {
     sets,
     address,
-    recorded,
-    setRecorded,
     sorting,
     list(all: SetWithSession[], kept?: SetWithSession) {
       const found = search(all, query, setOnItsOwnSearchFields)
-      const shown = new Set(withStatus(withRecorded(found, recorded), address.status))
+      const shown = new Set(withStatus(found, address.status))
       return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
     },
   }
 }
 
-// The sets with the status in the `status` query parameter, the default view without one, or every set, and those that
-// are recorded, or not, as the `recorded` query parameter says, or those of them that the search finds. Each filter's
-// buttons count the sets that the search and the other filter find.
+// The sets with the status in the `status` query parameter, the default view without one, or every set, or those of
+// them that the search finds, which the status buttons count.
 function SetsList() {
-  const { sets, address, recorded, setRecorded, sorting, list } = useSetList()
+  const { sets, address, sorting, list } = useSetList()
   const changes = useSetChanges()
 
   if (sets.kind === 'error') return <SetsFailure message={sets.message} />
@@ -262,13 +251,9 @@ function SetsList() {
 
   const all = changes.current(sets.value.sets)
   const { found, listed } = list(all)
-  // What the search finds with each filter, which the other one's buttons count.
-  const foundRecorded = withRecorded(found, recorded)
-  const foundWithStatus = withStatus(found, address.status)
   let empty = 'Aucun set ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucun set.'
-  else if (listed.length === 0 && withStatus(withRecorded(all, recorded), address.status).length === 0)
-    empty = recorded ? 'Aucun set ne correspond à ces filtres.' : 'Aucun set avec ce statut.'
+  else if (listed.length === 0 && withStatus(all, address.status).length === 0) empty = 'Aucun set avec ce statut.'
   return (
     <>
       <StatusFilters
@@ -276,17 +261,8 @@ function SetsList() {
         statuses={STATUSES}
         labels={SET_STATUS_PLURALS}
         status={address.status}
-        count={(status) => withStatus(foundRecorded, status).length}
+        count={(status) => withStatus(found, status).length}
         onChange={address.setStatus}
-      />
-      <StatusFilters
-        label="Enregistrement"
-        all="tous"
-        statuses={RECORDED_FILTERS}
-        labels={RECORDED_PLURALS}
-        status={recorded}
-        count={(recorded) => withRecorded(foundWithStatus, recorded).length}
-        onChange={setRecorded}
       />
       <ErrorMessage error={changes.error} />
       {listed.length === 0 ? (
@@ -399,7 +375,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const name = setName(set, set.session)
   return (
     <>
-      <h1>{name}</h1>
+      <h1>{setPageTitle(set, set.session)}</h1>
       <p className="admin-meta">{byWhom('Ajouté', set.createdBy, set.createdAt)}</p>
       {set.updatedBy && <p className="admin-meta">{byWhom('Modifié', set.updatedBy, set.updatedAt)}</p>}
 

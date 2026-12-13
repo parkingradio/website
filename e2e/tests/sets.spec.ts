@@ -41,8 +41,8 @@ test("a set's page, opened from the list, goes through it, then moves the set to
 
     // The first one's page, then the next one, its session's second set.
     await rows.first().locator('a[href^="/admin/sets/"]').click()
-    const name = new RegExp(`^Set de ${performer}, E2E ${unique} DÉPART, `)
-    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    // Titled by its performers and its session, without its day.
+    await expect(page.getByRole('heading', { level: 1, name: `${performer}, E2E ${unique} DÉPART`, exact: true })).toBeVisible()
     await expect(page.getByText('1 / 2')).toBeVisible()
     await page.getByRole('link', { name: 'suivante →' }).click()
     await expect(page.getByText('2 / 2')).toBeVisible()
@@ -57,7 +57,7 @@ test("a set's page, opened from the list, goes through it, then moves the set to
     await picker.fill(`${unique} ARRIVÉE`)
     await page.getByRole('option', { name: new RegExp(`^E2E ${unique} ARRIVÉE, `) }).click()
     await page.getByRole('region', { name: `Déplacer le set de ${performer}` }).getByRole('button', { name: 'déplacer', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^Set de ${performer}, E2E ${unique} ARRIVÉE, `) })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: `${performer}, E2E ${unique} ARRIVÉE`, exact: true })).toBeVisible()
     await expect(page.getByText(/a été déplacé de la session/)).toContainText(`E2E ${unique} DÉPART`)
     await expect(page.getByText(new RegExp(`^\\u26a0\\ufe0e Les sets de E2E ${unique} ARRIVÉE, .* durent 2\\sh, plus que la session \\(1\\sh\\)\\.$`))).toBeVisible()
     const moved = await page.request.get(`/api/admin/sets/${leaving.sets[1].id}`)

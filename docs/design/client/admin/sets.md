@@ -1,10 +1,10 @@
 # Sets
 
 At `/admin/sets`: the sets on their own, whatever their session (see
-[Sets, in Sessions](../../server/sessions.md#sets)), e.g. to find those played but not recorded yet. A set's status is
-shown as "planifié", "joué" or "annulé", and its rows are colored by status (see
-[Status colors](layout.md#status-colors)). Sets are named as outside their session's page, with their session's title
-and day, e.g. "Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026" (see [Names, in Sessions](sessions.md#names)).
+[Sets, in Sessions](../../server/sessions.md#sets)). A set's status is shown as "planifié", "joué" or "annulé", and its
+rows are colored by status (see [Status colors](layout.md#status-colors)). Sets are named as outside their session's
+page, with their session's title and day, e.g. "Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026" (see
+[Names, in Sessions](sessions.md#names)), but for a set's page's title.
 
 ## The list
 
@@ -25,28 +25,24 @@ The section lists the sets, each with:
   annulée : on ne peut pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
-opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). Another group of buttons,
-"Enregistrement", shows only the sets that are recorded ("enregistrés"), i.e. that have a track on SoundCloud or a video
-on YouTube (see [Links, in Sessions](../../server/sessions.md#links)), or those that aren't ("non enregistrés"), or
-both ("tous"), which it opens on, and which its address leaves out (`recorded=true`, `recorded=false`, or nothing). A
-set whose status no longer matches what the buttons show leaves the list as soon as that's saved. With "tous", it
-stays.
+opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
+matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays.
 
 A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
 genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
-"samedi 14 novembre 2026", which "14 nov" finds), or "date à déterminer". The buttons of each group count the sets that
-the search, and the other group's buttons, find. Clicking "Date" (`date`, by session, as the list of sessions sorts them
-by date, a session's sets in their order either way), "Session" (`session`, by its title), "Artistes" (`artists`, by
-their performers' names, in order) or "Statut" (`status`: planifié, joué, then annulé) sorts the list by that column,
-and clicking it again sorts it the other way around. The list opens by date, the earliest first in "planifiés", and the
-latest first with another status or "tous", as the list of sessions does.
+"samedi 14 novembre 2026", which "14 nov" finds), or "date à déterminer". The buttons count the sets that the search
+finds. Clicking "Date" (`date`, by session, as the list of sessions sorts them by date, a session's sets in their order
+either way), "Session" (`session`, by its title), "Artistes" (`artists`, by their performers' names, in order) or
+"Statut" (`status`: planifié, joué, then annulé) sorts the list by that column, and clicking it again sorts it the other
+way around. The list opens by date, the earliest first in "planifiés", and the latest first with another status or
+"tous", as the list of sessions does.
 
 ## A set's page
 
 Clicking a set opens it at `/admin/sets/<id>`, with the list's parameters in its address (see
-[Going through a list](layout.md#going-through-a-list)), titled as it's called (see
-[Names, in Sessions](sessions.md#names)). Under the title, it says who added it and when, and who last changed it and
-when, if anyone did. From top to bottom, it then shows:
+[Going through a list](layout.md#going-through-a-list)), titled by its performers and its session's title, without its
+day, e.g. "Aurore, Brume et Écume, HAUTE RIVE TAKEOVER" (see [Names, in Sessions](sessions.md#names)). Under the title,
+it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
   It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,

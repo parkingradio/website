@@ -100,7 +100,7 @@ test('the seeded sessions are listed, searched and filtered, and on the pages of
   await expect(his.locator(`a[href="${sessionPage}"]`)).toHaveCount(1)
   // Whose day leads to the set's own page.
   await rowsOf(his, 'ONDE COMMUNE TAKEOVER').locator('a[href^="/admin/sets/"]').click()
-  await expect(page.getByRole('heading', { level: 1, name: /^Set de Kwame Asante, ONDE COMMUNE TAKEOVER, / })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Kwame Asante, ONDE COMMUNE TAKEOVER', exact: true })).toBeVisible()
   await page.goBack()
   await expect(his).not.toContainText('Clémentine Brûlée')
 

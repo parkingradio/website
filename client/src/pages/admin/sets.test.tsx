@@ -205,7 +205,6 @@ describe('The list of sets', () => {
     expect(within(first).getByRole('link', { name: 'SoundCloud' })).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio/ondes')
     expect(within(first).getByRole('link', { name: 'Candidature reçue le 1 septembre 2026' })).toHaveAttribute('href', '/admin/candidatures/application-1')
     expect(counts('Statut')).toEqual(['tous (7)', 'planifiés (3)', 'joués (2)', 'annulés (2)'])
-    expect(counts('Enregistrement')).toEqual(['tous (3)', 'enregistrés (1)', 'non enregistrés (2)'])
     expect(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: 'planifiés (3)' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -258,31 +257,27 @@ describe('The list of sets', () => {
     expect(rows().map((row) => row[8])).toEqual(['planifié', 'planifié', 'planifié', 'joué', 'joué', 'annulé', 'annulé'])
   })
 
-  it('lists only the recorded sets, or the others, once picked, each group of buttons counting what the other one and the search find', async () => {
+  it('lists only the sets with the status picked, its buttons counting what the search finds', async () => {
     mockFetch(LIST)
     renderAt('/admin/sets?status=all')
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    const recorded = within(await screen.findByRole('group', { name: 'Enregistrement' }))
-    expect(counts('Enregistrement')).toEqual(['tous (7)', 'enregistrés (2)', 'non enregistrés (5)'])
-    expect(recorded.getByRole('button', { name: 'tous (7)' })).toHaveAttribute('aria-pressed', 'true')
-    // The sets played but not recorded yet.
-    fireEvent.click(recorded.getByRole('button', { name: 'non enregistrés (5)' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^joués/ }))
-    expect(path()).toBe('/admin/sets?status=done&recorded=false')
-    expect(listed()).toEqual(['ven. 2 oct. 2026 Brume'])
-    expect(counts('Statut')).toEqual(['tous (5)', 'planifiés (2)', 'joués (1)', 'annulés (2)'])
-    expect(counts('Enregistrement')).toEqual(['tous (2)', 'enregistrés (1)', 'non enregistrés (1)'])
+    expect(path()).toBe('/admin/sets?status=done')
+    expect(listed()).toEqual(['sam. 14 nov. 2026 Cyan', 'ven. 2 oct. 2026 Brume'])
 
-    await expectSearch('cyan', [])
+    await expectSearch('aurore', [])
     expect(screen.getByText('Aucun set ne correspond à la recherche.')).toBeInTheDocument()
-    expect(counts('Enregistrement')).toEqual(['tous (1)', 'enregistrés (1)', 'non enregistrés (0)'])
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher' }), { target: { value: '' } })
-    fireEvent.click(recorded.getByRole('button', { name: /^enregistrés/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^annulés/ }))
-    expect(screen.getByText('Aucun set ne correspond à ces filtres.')).toBeInTheDocument()
+    expect(counts('Statut')).toEqual(['tous (1)', 'planifiés (1)', 'joués (0)', 'annulés (0)'])
+    // The status is the list's only filter.
+    expect(screen.getAllByRole('group')).toHaveLength(1)
+  })
 
-    fireEvent.click(recorded.getByRole('button', { name: /^tous/ }))
-    expect(path()).toBe('/admin/sets?status=cancelled')
+  it('says when no set has the status picked', async () => {
+    mockFetch({ ...LIST, '/api/admin/sets': { ok: true, total: 1, sets: SETS.filter((set) => set.status === 'planned') } })
+    renderAt('/admin/sets?status=cancelled')
+
+    expect(await screen.findByText('Aucun set avec ce statut.')).toBeInTheDocument()
   })
 
   it('searches the sets by performer, genre, performance type, session, takeover, and day, written out', async () => {
@@ -393,7 +388,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     expect(screen.getByText(/^Ajouté par/)).toHaveTextContent(/^Ajouté par admin@example\.com le 1 octobre 2026/)
     expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example\.com le 2 octobre 2026/)
     expect(statuses().getByRole('button', { name: 'planifié' })).toHaveAttribute('aria-pressed', 'true')
@@ -422,7 +417,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-3')
 
-    await title('Set, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Set, ONDES TAKEOVER')
     expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '0 s', Pochette: '-', Candidatures: '-' })
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent(/^Le set sera supprimé pour de bon\.$/)
   })
@@ -437,7 +432,7 @@ describe("A set's page", () => {
     })
     const { unmount } = renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     const confirm = vi.spyOn(window, 'confirm')
     fireEvent.click(statuses().getByRole('button', { name: 'joué' }))
     await waitFor(() => expect(statuses().getByRole('button', { name: 'joué' })).toHaveAttribute('aria-pressed', 'true'))
@@ -448,7 +443,7 @@ describe("A set's page", () => {
 
     // What's in the way is named outside its session's page, and linked to.
     renderAt('/admin/sets/set-2')
-    await title('Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Cyan, ONDES TAKEOVER')
     fireEvent.click(statuses().getByRole('button', { name: 'planifié' }))
     const alert = await screen.findByRole('alert')
     expect(spaced(alert.textContent)).toBe("Le statut n'a pas pu être changé : The session is cancelled (LIVE PERFORMANCE, lun. 31 août 2026)")
@@ -460,7 +455,7 @@ describe("A set's page", () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-7')
 
-    await title('Set de Cyan, LIVE PERFORMANCE, lun. 31 août 2026')
+    await title('Cyan, LIVE PERFORMANCE')
     for (const name of ['planifié', 'joué']) expectUnavailable(statuses().getByRole('button', { name }), 'La session est annulée : on ne peut pas rétablir le set.')
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
@@ -474,7 +469,7 @@ describe("A set's page", () => {
     })
     renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     // Saved without changes, it sends nothing, and only closes, the focus back on « modifier ».
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     fireEvent.click(await screen.findByRole('button', { name: 'enregistrer' }))
@@ -499,7 +494,7 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, ...FORM })
     renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     const field = await screen.findByRole('combobox', { name: 'SoundCloud' })
     await waitFor(() => expect(field).toHaveAttribute('placeholder', expect.not.stringMatching(/chargement/)))
@@ -525,7 +520,7 @@ describe("A set's page", () => {
     })
     renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     // Only one form at a time.
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     await screen.findByRole('button', { name: 'enregistrer' })
@@ -551,7 +546,7 @@ describe("A set's page", () => {
     const panel = within(screen.getByRole('heading', { level: 3 }).closest('section')!)
     fireEvent.click(panel.getByRole('button', { name: 'déplacer' }))
 
-    await title('Set de Aurore et Brume, SOIRÉE SUIVANTE, sam. 21 nov. 2026')
+    await title('Aurore et Brume, SOIRÉE SUIVANTE')
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/session')[0])).toEqual({ session: 'session-5' })
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'déplacer' })).toHaveFocus()
@@ -572,14 +567,14 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, 'DELETE /api/admin/sets/set-1': { ok: true, session: { ...ONDES, sets: ONDES.sets.slice(1) } }, 'DELETE /api/admin/sets/set-2': { ok: false, error: 'Boom' } })
     const { unmount } = renderAt('/admin/sets/set-2?status=all')
 
-    await title('Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Cyan, ONDES TAKEOVER')
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Le set n'a pas pu être supprimé : Boom")
     unmount()
 
     renderAt('/admin/sets/set-1?status=all&search=ondes')
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: 'supprimer le set' }))
     expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement ce set (Set de Aurore et Brume) ?')
@@ -594,7 +589,7 @@ describe("A set's page", () => {
     mockFetch({ ...PAGES, '/api/admin/me': loggedInAs('resident'), '/api/admin/sets/set-6': { ok: true, set: theirs } })
     const { unmount } = renderAt('/admin/sets/set-1')
 
-    await title('Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Aurore et Brume, ONDES TAKEOVER')
     const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
     for (const button of [...statuses().getAllByRole('button'), ...['déplacer', 'modifier', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))]) {
       expectUnavailable(button, why)
@@ -602,7 +597,7 @@ describe("A set's page", () => {
     unmount()
 
     renderAt('/admin/sets/set-6')
-    await title('Set de Brume, SOIRÉE, ven. 2 oct. 2026')
+    await title('Brume, SOIRÉE')
     for (const name of ['déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
   })
 
@@ -619,16 +614,15 @@ describe('Going through the list from a set’s page', () => {
   const position = () => screen.findByText(/^\d+ \/ \d+$/)
   const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
 
-  it('is where the links of the list lead, which keep its status, even for the default view, whether they are recorded, its search and its order', async () => {
+  it('is where the links of the list lead, which keep its status, even for the default view, its search and its order', async () => {
     mockFetch(PAGES)
     renderAt('/admin/sets')
 
     expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toHaveAttribute('href', '/admin/sets/set-1?status=planned')
-    fireEvent.click(screen.getByRole('button', { name: /^non enregistrés/ }))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher' }), { target: { value: 'brume' } })
     fireEvent.click(screen.getByRole('button', { name: 'Session' }))
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'date à déterminer' })).toHaveAttribute('href', '/admin/sets/set-4?status=planned&recorded=false&search=brume&sort=session&order=asc'),
+      expect(screen.getByRole('link', { name: 'date à déterminer' })).toHaveAttribute('href', '/admin/sets/set-4?status=planned&search=brume&sort=session&order=asc'),
     )
   })
 
@@ -636,14 +630,14 @@ describe('Going through the list from a set’s page', () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-2?status=all')
 
-    await title('Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Cyan, ONDES TAKEOVER')
     expect(await position()).toHaveTextContent('4 / 7')
     expect(href('← précédente')).toBe('/admin/sets/set-1?status=all')
     expect(href('suivante →')).toBe('/admin/sets/set-3?status=all')
     expect(href('← sets')).toBe('/admin/sets?status=all')
 
     fireEvent.click(screen.getByRole('link', { name: 'suivante →' }))
-    await title('Set, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Set, ONDES TAKEOVER')
     expect(path()).toBe('/admin/sets/set-3?status=all')
     expect(await position()).toHaveTextContent('5 / 7')
     await waitFor(() => expect(screen.getByRole('link', { name: 'suivante →' })).toHaveFocus())
@@ -653,7 +647,7 @@ describe('Going through the list from a set’s page', () => {
     mockFetch(PAGES)
     const { unmount } = renderAt('/admin/sets/set-2')
 
-    await title('Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026')
+    await title('Cyan, ONDES TAKEOVER')
     expect(href('← sets')).toBe('/admin/sets')
     expect(screen.queryByRole('link', { name: /précédente|suivante/ })).not.toBeInTheDocument()
     unmount()

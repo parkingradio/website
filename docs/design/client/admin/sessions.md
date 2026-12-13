@@ -19,8 +19,9 @@ day follows, e.g. "HAUTE RIVE TAKEOVER, sam. 14 nov. 2026".
 
 A set is called by its performers, e.g. "Set de Aurore, Brume et Écume", or "Set" once they're all deleted. Where it's
 named outside its session's page, e.g. in an error, its session's title and day follow, e.g. "Set de Aurore, HAUTE RIVE
-TAKEOVER, sam. 14 nov. 2026". Within a sentence, it's "le set de Aurore", or "le set" once its performers are all
-deleted.
+TAKEOVER, sam. 14 nov. 2026", but for its own page's title (see [A set's page, in Sets](sets.md#a-sets-page)): its
+performers, or "Set" once they're all deleted, then its session's title, without its day, e.g. "Aurore, Brume et Écume,
+HAUTE RIVE TAKEOVER". Within a sentence, it's "le set de Aurore", or "le set" once its performers are all deleted.
 
 ## Times
 

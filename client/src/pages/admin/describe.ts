@@ -23,15 +23,6 @@ export type Announced = 'true' | 'false'
 export const ANNOUNCED_LABELS: Record<Announced, string> = { true: 'annoncée', false: 'non annoncée' }
 export const ANNOUNCED_PLURALS: Record<Announced, string> = { true: 'annoncées', false: 'non annoncées' }
 
-// Whether a set is recorded, as the list of sets has it in its address (`recorded`), in the plural, for its filters (see
-// `isRecorded`).
-export type Recorded = 'true' | 'false'
-export const RECORDED_PLURALS: Record<Recorded, string> = { true: 'enregistrés', false: 'non enregistrés' }
-
-// Whether a set is recorded: whether it has a track or a video (see "GET /api/admin/sets" in
-// docs/design/server/sessions.md).
-export const isRecorded = (set: Pick<StudioSet, 'soundcloudTrack' | 'youtubeVideo'>): Recorded => (set.soundcloudTrack || set.youtubeVideo ? 'true' : 'false')
-
 // A session's type.
 export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
   'guest-mixes': 'Guest mixes',
@@ -520,9 +511,19 @@ export function sessionPerformers(session: Pick<Session, 'sets'>): string {
     .join(' · ')
 }
 
+// A set's performers, e.g. "Aurore, Brume et Écume", or "" once they're all deleted.
+const performerNames = (set: Pick<StudioSet, 'performers'>) => enumerate(set.performers.map((performer) => performer.name))
+
 // What a set is called: e.g. "Set de Aurore, Brume et Écume", or "Set" once its performers are all deleted.
 export function setTitle(set: Pick<StudioSet, 'performers'>): string {
-  return set.performers.length > 0 ? `Set de ${enumerate(set.performers.map((performer) => performer.name))}` : 'Set'
+  const names = performerNames(set)
+  return names ? `Set de ${names}` : 'Set'
+}
+
+// A set's page's title: its performers, or "Set" once they're all deleted, then its session's title, without its day,
+// e.g. "Aurore et Brume, HAUTE RIVE TAKEOVER".
+export function setPageTitle(set: Pick<StudioSet, 'performers'>, session: Pick<Session, 'title'>): string {
+  return `${performerNames(set) || 'Set'}, ${session.title}`
 }
 
 // A set as it's named on its session's page, e.g. "Set de Aurore", or outside it, with its session, e.g. "Set de Aurore,
@@ -542,6 +543,6 @@ export function linkedSetName(set: Schema<'LinkedSet'>, here: string | null): st
 // A set as it's named within a sentence on its session's page, e.g. "le set de Aurore", or "le set" once its performers
 // are all deleted, or with `article`, e.g. "du set de Aurore".
 export function setInSentence(set: Pick<StudioSet, 'performers'>, article: 'le' | 'du' = 'le'): string {
-  const names = set.performers.map((performer) => performer.name)
-  return `${article} set${names.length > 0 ? ` de ${enumerate(names)}` : ''}`
+  const names = performerNames(set)
+  return `${article} set${names ? ` de ${names}` : ''}`
 }
