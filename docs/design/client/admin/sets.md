@@ -40,10 +40,11 @@ way around. The list opens by date, the earliest first in "planifiés", and the 
 ## A set's page
 
 Clicking a set opens it at `/admin/sets/<id>`, with the list's parameters in its address (see
-[Going through a list](layout.md#going-through-a-list)), as does its "→" on its session's page, without them (see
-[A session's page, in Sessions](sessions.md#a-sessions-page)), titled by its session's title, without its day, then its
-performers, e.g. "HAUTE RIVE TAKEOVER : Aurore, Brume et Écume" (see [Names, in Sessions](sessions.md#names)). Under the
-title, it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it then shows:
+[Going through a list](layout.md#going-through-a-list)). Its "→" on its session's page opens it too, without them (see
+[A session's page, in Sessions](sessions.md#a-sessions-page)). It's titled by its session's title, without its day, then
+its performers, e.g. "HAUTE RIVE TAKEOVER : Aurore, Brume et Écume" (see [Names, in Sessions](sessions.md#names)).
+Under the title, it says who added it and when, and who last changed it and when, if anyone did. From top to bottom, it
+then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
   It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,
@@ -94,15 +95,16 @@ session included, since a set's page isn't its session's.
 ### Moving it to another session
 
 "déplacer" opens the panel that moves the set to another session right under it, titled after the set, e.g. « Déplacer
-le set de Aurore » (see [Sets' order, in Sessions](../../server/sessions.md#sets-order)). Its field, "Session", which
-gets the focus, offers every other session, or for a resident every other session of theirs, loaded when the panel
-opens: first the planned ones, in the order of the list of sessions' default view, then the others, done or cancelled,
-in the order of its "toutes" view (see [The list, in Sessions](sessions.md#the-list)). Each one is named as sessions are
-among others (see [Names, in Sessions](sessions.md#names)), with its times in short, and its status unless it's
-planned. The field searches them as the list of sessions does, and the panel says when they can't be loaded.
+le set de Aurore ». Its field, "Session", which gets the focus, offers every other session, or for a resident every
+other session of theirs, loaded when the panel opens: first the planned ones, in the order of the list of sessions'
+default view, then the others, done or cancelled, in the order of its "toutes" view (see
+[The list, in Sessions](sessions.md#the-list)). Each one is named as sessions are among others (see
+[Names, in Sessions](sessions.md#names)), with its times in short, and its status unless it's planned. The field
+searches them as the list of sessions does, and the panel says when they can't be loaded.
 
-The panel's "déplacer" moves the set there, after its sets. It can't be used until a session is picked, nor while the
-session picked is cancelled and the set isn't, saying why (see
+The panel's "déplacer" moves the set there, after its sets (see
+[Sets' order, in Sessions](../../server/sessions.md#sets-order)). It can't be used until a session is picked, nor while
+the session picked is cancelled and the set isn't, saying why (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)): only cancelled sets can be moved into a cancelled
 session, and moving a set never changes its status (see [Status, in Sessions](../../server/sessions.md#status)).
 "annuler" closes the panel, and gives the focus back to "déplacer". When the set can't be moved, the panel stays open

@@ -75,14 +75,15 @@ import { Performers, SetLinks, SetsTooLong } from './set-cells'
 import { SetFormWithChoices, WithTakeover } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
+import { TooltipLink } from './tooltip-link'
 import { useEveryRaEvent } from './use-every-ra-event'
 import { confirmAnnouncing, confirmStatus, useSessionChanges } from './use-session-changes'
 import type { SessionChanges } from './use-session-changes'
 import { arrayMove, useSortableItem } from './use-sortable'
 
-// The sessions section: every session, whose status and announcement are changed from its row, each one's page, where
-// those and the session are changed, or it's deleted, sets are added to it, and its sets are reordered and their status
-// changed, and adding one.
+// The sessions section: every session, whose status and announcement are changed from its row, and each one's page,
+// where those and the session are changed, or it's deleted, and where sets are added to it, reordered, and their status
+// changed.
 
 function BackToSessions({ to = '/admin/sessions' }: { to?: string }) {
   return (
@@ -823,10 +824,10 @@ function deleteText(session: Session): string {
   return `${deleted} Leurs artistes${takeover ? ` et ${takeover}` : ''} restent.`
 }
 
-// A session's sets, in their order, each with a handle that drags it to another place among them (see sortable.tsx), its
-// status as a dropdown that changes it, and a link to its page, where it's changed, moved or deleted. The sets of a
-// cancelled session can't be un-cancelled: their statuses are written out instead, and the table says why above them,
-// once.
+// A session's sets, in their order, each with a handle that drags it to another place among them (see sortable.tsx), a
+// link to its page, where it's changed, moved or deleted, right after it, so that it shows on a phone without scrolling
+// the table, and its status as a dropdown that changes it. The sets of a cancelled session can't be un-cancelled: their
+// statuses are written out instead, and the table says why above them, once.
 function SetsTable({
   session,
   busy,
@@ -851,13 +852,13 @@ function SetsTable({
           <thead>
             <tr>
               <th aria-label="Ordre" />
+              <th aria-label="Page" />
               <th>Durée</th>
               <th>Artistes</th>
               <th>Prestation</th>
               <th>Genres</th>
               <th>Liens</th>
               <th>Statut</th>
-              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -892,6 +893,11 @@ function SetRow({
       <td>
         <DragHandle handle={handle} label={`réordonner : ${setName(set)}`} unavailable={notTheirs} />
       </td>
+      <td>
+        <TooltipLink to={setPath(set)} className="admin-symbol-link" aria-label={`ouvrir : ${setName(set)}`} tip="Ouvrir le set">
+          →
+        </TooltipLink>
+      </td>
       <td className="admin-day">{setDuration(set)}</td>
       <td>{set.performers.length > 0 ? <Performers performers={set.performers} /> : MISSING}</td>
       <td>{describePerformanceTypes(set)}</td>
@@ -913,11 +919,6 @@ function SetRow({
             onChange={onStatus}
           />
         )}
-      </td>
-      <td>
-        <Link to={setPath(set)} aria-label={`ouvrir : ${setName(set)}`}>
-          →
-        </Link>
       </td>
     </tr>
   )

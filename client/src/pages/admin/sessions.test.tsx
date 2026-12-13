@@ -323,11 +323,12 @@ function renderAt(path: string) {
 const rows = (table: HTMLElement | null = screen.queryByRole('table')) =>
   (table ? within(table).queryAllByRole('row') : [])
     .slice(1)
-    // A dropdown by the option it shows. Not the cell with the handle that reorders the rows, which shows nothing else.
+    // A dropdown by the option it shows. Not the cells with the handle that reorders the rows, and the link to a set's
+    // page, which show nothing else.
     .map((row) =>
       within(row)
         .getAllByRole('cell')
-        .filter((cell) => !cell.querySelector('.admin-handle'))
+        .filter((cell) => !cell.querySelector('.admin-handle, .admin-symbol-link'))
         .map((cell) => cell.querySelector('select')?.selectedOptions[0].textContent ?? spaced(visibleText(cell))),
     )
 const days = () => rows().map((row) => row[0])
@@ -885,16 +886,20 @@ describe("A session's page", () => {
     expect(within(value('Événement RA')).getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/6683745')
 
     expect(rows(setsTable())).toEqual([
-      ['1 h', 'Aurore, Brume', 'DJ', 'techno', 'SoundCloud · YouTube', 'planifié', '→'],
-      ['1 h 30', 'Cyan', 'Performance Live, autre : Synthé', 'ambient', 'Candidature', 'joué', '→'],
-      ['1 h', '-', '', '-', '', 'annulé', '→'],
+      ['1 h', 'Aurore, Brume', 'DJ', 'techno', 'SoundCloud · YouTube', 'planifié'],
+      ['1 h 30', 'Cyan', 'Performance Live, autre : Synthé', 'ambient', 'Candidature', 'joué'],
+      ['1 h', '-', '', '-', '', 'annulé'],
     ])
-    // Each one links to its page, where it's changed, named as on its session's page.
-    expect(within(setsTable()).getAllByRole('link', { name: /^ouvrir : / }).map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
-      ['ouvrir : Set de Aurore et Brume', '/admin/sets/set-1'],
-      ['ouvrir : Set de Cyan', '/admin/sets/set-2'],
-      ['ouvrir : Set', '/admin/sets/set-3'],
+    // Each one links to its page, where it's changed, named as on its session's page, with a "→" right after its handle.
+    const opens = within(setsTable()).getAllByRole('link', { name: /^ouvrir : / })
+    expect(opens.map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
+      ['→', 'ouvrir : Set de Aurore et Brume', '/admin/sets/set-1'],
+      ['→', 'ouvrir : Set de Cyan', '/admin/sets/set-2'],
+      ['→', 'ouvrir : Set', '/admin/sets/set-3'],
     ])
+    expect(within(within(setsTable()).getAllByRole('row')[1]).getAllByRole('cell')[1]).toContainElement(opens[0])
+    // With a tooltip, which isn't its description (see tooltip-link.test.tsx).
+    expect(within(opens[0].parentElement!).getByRole('tooltip', { hidden: true })).toHaveTextContent(/^Ouvrir le set$/)
     expect(within(setsTable()).queryAllByRole('button', { name: /^(déplacer|modifier|supprimer)/ })).toEqual([])
     const first = within(setsTable()).getAllByRole('row')[1]
     expect(within(first).getByRole('link', { name: 'Aurore' })).toHaveAttribute('href', '/admin/artistes/artist-1')
@@ -2528,7 +2533,14 @@ describe("A session's page", () => {
 
   it("greys out for residents what changes a session that isn't theirs, saying why, without saying it otherwise", async () => {
     const theirs = { ...SESSION, raEvent: null, assignees: [{ id: 'staff-id', email: 'staff@example.com' }] }
-    mockFetch({ ...PAGE, ...RA_EVENTS, '/api/admin/me': loggedInAs('resident'), '/api/admin/sessions/session-1': { ok: true, session: theirs } })
+    const cyan = setsWithSession(theirs).find((set) => set.id === 'set-2')
+    mockFetch({
+      ...PAGE,
+      ...RA_EVENTS,
+      '/api/admin/me': loggedInAs('resident'),
+      '/api/admin/sessions/session-1': { ok: true, session: theirs },
+      '/api/admin/sets/set-2': { ok: true, set: cyan },
+    })
     // Not even from an application.
     renderAt('/admin/sessions/session-1?application=application-2')
 
@@ -2546,6 +2558,10 @@ describe("A session's page", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
     expect(screen.queryByRole('button', { name: 'enregistrer' })).toBeNull()
+
+    // But they open its sets' pages, since viewing them isn't restricted.
+    fireEvent.click(screen.getByRole('link', { name: 'ouvrir : Set de Cyan' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /^ONDES TAKEOVER\u00a0: Cyan$/ })).toBeInTheDocument()
   })
 
   it("lets staff change a session that isn't theirs, and delete it", async () => {

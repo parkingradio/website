@@ -410,7 +410,6 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       {open === 'move' && (
         <MoveSet
           set={set}
-          from={set.session.id}
           onCancel={closeMove}
           onMoved={({ session, previousSession }) => {
             setAnswered(session)

@@ -267,6 +267,16 @@ export async function fillTime(field: Locator, time: string) {
   await field.getByRole('spinbutton').first().pressSequentially(time.replace(':', ''))
 }
 
+// Waits until a set's form, within `scope`, has what it picks from: the artists and the applications, and for a takeover
+// its collective, which « Ajouter un artiste » waits for, and Parking Radio's tracks and videos, or that they couldn't be
+// read, which their fields' placeholders say. What's typed in the form while they arrive sometimes never reaches its
+// field in WebKit (#491).
+export async function setFormLoaded(scope: Page | Locator) {
+  await expect(scope.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled()
+  await expect(scope.getByRole('combobox', { name: 'SoundCloud' })).toHaveAttribute('placeholder', /^choisir une piste/)
+  await expect(scope.getByRole('combobox', { name: 'YouTube' })).toHaveAttribute('placeholder', /^choisir une vidéo/)
+}
+
 // Presses Tab to move the focus on to the next control, buttons too. WebKit on macOS, like Safari, only tabs to buttons
 // with keyboard navigation turned on (System Settings › Keyboard), or with Option-Tab, which this presses there.
 export const tabToNext = (page: Page) => page.keyboard.press(engineOf(page) === 'webkit' ? 'Alt+Tab' : 'Tab')

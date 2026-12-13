@@ -144,6 +144,11 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 - "Sets": its sets, in their order (see [Sets' order](../../server/sessions.md#sets-order)). Each set is a row with:
   - A handle, by which it's dragged to another place among the session's sets (see [Reordering](layout.md#reordering)),
     even while the session is cancelled. It shows there as soon as it's dropped, while that's saved.
+  - "→", a link to the set's page, where it's changed, moved to another session or deleted (see
+    [A set's page, in Sets](sets.md#a-sets-page)), which screen readers name after the set, e.g. "ouvrir : Set de
+    Aurore", with the tooltip « Ouvrir le set » (see [Tooltips](layout.md#tooltips)). It's as big as the handle, so that
+    it's as easy to hit, and right after it, so that it shows on a phone without scrolling the sets sideways (see
+    [Tables](layout.md#tables)).
   - "Durée": its duration.
   - "Artistes": its performers, each linking to their page, or "-" once they've all been deleted.
   - "Prestation": its performance types.
@@ -153,16 +158,12 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     name by when it was received, e.g. "Candidature reçue le 1 septembre 2026", or else "Candidature de Aurore" for
     each, on a line of its own, which screen readers name "Candidature de Aurore, reçue le 1 septembre 2026".
   - "Statut": its status, as a dropdown that changes it as soon as another status is picked, without confirming.
-  - "→", a link to the set's page, where it's changed, moved to another session or deleted (see
-    [A set's page, in Sets](sets.md#a-sets-page)), which screen readers name after the set, e.g. "ouvrir : Set de
-    Aurore".
 
   Changing a set's status or adding one can change the session's status (see
   [Status](../../server/sessions.md#status)).
 
   When a status can't be changed, or a set's new place can't be saved, the section says why above the sets, naming the
-  set. A set whose status couldn't be changed keeps it, and one whose place couldn't be saved
-  goes back to where it was.
+  set. A set whose status couldn't be changed keeps it, and one whose place couldn't be saved goes back to where it was.
   "ajouter un set" opens the form of a new set.
 
   While the session is cancelled, "ajouter un set" can't be used, and says « La session est annulée : on ne peut pas lui
@@ -182,10 +183,10 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 A resident only changes the sessions they're assigned to (see [Assignees](../../server/sessions.md#assignees)). On
 another session's page, they can't use what changes it, its status's and its announcement's buttons, "modifier" or
 "ajouter une note" of its notes, its "modifier", « Publier sur RA », its sets' handles and statuses, and "ajouter un
-set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont
-attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they
-can't use "m'attribuer", which says « Les résidents ne peuvent pas changer les responsables d'une session. », nor
-« supprimer la session », « Les résidents ne peuvent pas supprimer une session. ».
+set", which say « Les résidents ne peuvent modifier que les sessions qui leur sont attribuées. » (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)). Whatever the session, they can't use
+"m'attribuer", which says « Les résidents ne peuvent pas changer les responsables d'une session. », nor « supprimer la
+session », « Les résidents ne peuvent pas supprimer une session. ».
 
 Only one form is open at a time on a session's page, the field of its notes, the session's, the panel of its event on
 RA (see [Creating its event on RA](#creating-its-event-on-ra)), or a new set's: opening one closes the other, losing
@@ -384,9 +385,10 @@ and the field says when they couldn't be read. "YouTube" then says to paste the 
 check against YouTube, but "SoundCloud" doesn't: the server reads a set's new track from SoundCloud.
 
 When the artists can't be loaded, the form says so: the set's performers stay, but others can't be picked, and changing
-them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, its collective is
-loaded along with them, and "Artistes" can't be used until it's loaded too, since it lists the collective's artists first
-(see [Forms](layout.md#forms)): when it can't be, the form says so, and lists the artists as in other sets.
+them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, or its sets' pages, its
+collective is loaded along with them, and "Artistes" can't be used until it's loaded too, since it lists the
+collective's artists first (see [Forms](layout.md#forms)): when it can't be, the form says so, and lists the artists as
+in other sets.
 
 ## Applications
 

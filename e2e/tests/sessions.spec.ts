@@ -1,16 +1,17 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, setFormLoaded, tabToNext, timeField } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
 
 // The rows of a page or a table that have `text`, and what a page says of `label`.
 const rowsOf = (within: Page | Locator, text: string) => within.getByRole('row').filter({ hasText: text })
-// A set's duration and its status, in its row, whose first cell has the handle that reorders the sets.
-const durationOf = (row: Locator) => row.getByRole('cell').nth(1)
-const statusOf = (row: Locator) => row.getByRole('cell').nth(6)
+// A set's duration and its status, in its row on a session's page, whose first cells have the handle that reorders the
+// sets, then the link to the set's page.
+const durationOf = (row: Locator) => row.getByRole('cell').nth(2)
+const statusOf = (row: Locator) => row.getByRole('cell').nth(7)
 // What the session's record says for `label`, or the set's, on its page.
 const value = (page: Page, label: string, record: 'Session' | 'Set' = 'Session') =>
   page.getByLabel(record, { exact: true }).locator(':scope > dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd')
@@ -246,6 +247,8 @@ test("a takeover's set form offers its collective's artists first, in its order,
   await expect(page.getByRole('heading', { level: 1, name: 'BÉTON 140 : Mathis et Rosalie', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'modifier', exact: true }).click()
   const set = page.getByRole('region', { name: 'Set de Mathis et Rosalie' })
+  // Typed in once it has what it picks from (see `setFormLoaded`).
+  await setFormLoaded(set)
   const picker = set.getByRole('combobox', { name: 'Ajouter un artiste' })
   await picker.click()
   // Not Mathis and Rosalie, who are in the set.
@@ -324,10 +327,10 @@ test('a takeover and its set are given the applications they come from in their 
   // Picked again, as the set's only one, once its performer is taken out and added back, though not as its form opens.
   await edit.click()
   await expect(setPicker).toHaveValue('aucune candidature')
-  // Once the form has loaded what it picks from, until which its performers can't be taken out.
-  const remove = page.getByRole('button', { name: `retirer ${mine.artist.name}` })
-  await expect(remove).not.toHaveAttribute('aria-disabled')
-  await remove.click()
+  // Once the form has loaded what it picks from, until which its performers can't be taken out, and before typing in it
+  // (see `setFormLoaded`).
+  await setFormLoaded(page)
+  await page.getByRole('button', { name: `retirer ${mine.artist.name}` }).click()
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()
   await expect(setPicker).toHaveValue(/^reçue le /)
@@ -356,6 +359,8 @@ test("a set's track is picked among Parking Radio's, or given by its link, and s
   await page.goto(`/admin/sets/${(await added.json()).session.sets[0].id}`)
   const edit = page.getByRole('button', { name: 'modifier', exact: true })
   await edit.click()
+  // Typed in once it has what it picks from (see `setFormLoaded`).
+  await setFormLoaded(page)
   const track = page.getByRole('combobox', { name: 'SoundCloud' })
   const video = page.getByRole('combobox', { name: 'YouTube' })
   await expect(track).toHaveValue('Aucune piste SoundCloud')
@@ -422,7 +427,8 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   const reminder = page.getByRole('region', { name: 'Candidature' })
   await expect(reminder.getByRole('listitem')).toHaveText([longDay(day)])
   await expect(reminder).toContainText('20 h – 23 h')
-  await expect(durationOf(rowsOf(sets, mine.artist.name))).toHaveText('à déterminer')
+  // Right after its handle, since a new session's sets have no link to their pages.
+  await expect(rowsOf(sets, mine.artist.name).getByRole('cell').nth(1)).toHaveText('à déterminer')
   await expect(rowsOf(sets, mine.artist.name)).toContainText('DJ, autre : Synthé')
   await dayInput(page, 'Début').fill(day)
   await fillTime(timeField(page, 'Début'), '20:00')
@@ -456,7 +462,8 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(page).toHaveURL(sessionPage)
   await expect(sets.getByRole('row')).toHaveCount(3)
-  const durations = sets.getByRole('row').locator('td:nth-child(2)')
+  // Their third cells, after their handles and their links to their pages (see `durationOf`).
+  const durations = sets.getByRole('row').locator('td:nth-child(3)')
   await expect(durations).toHaveText(['à déterminer', '1 h'])
   // The first one moved down with the keyboard, where it shows as soon as it's dropped, while that's saved: the server's
   // answer is held back meanwhile. Its handle, greyed out until then, keeps the focus throughout, though the row is put

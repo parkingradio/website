@@ -195,8 +195,8 @@ export type InitialSet = SetFormValues | ((loaded: { artists: Artist[] | null; a
 // A set's form, under the heading `title`, with every artist and application to pick from, and Parking Radio's tracks
 // and videos, loaded each time it opens, so that they're current, and its session's `takeover` collective, if it's a
 // takeover, which it doesn't wait for (see "Forms" in docs/design/client/admin/layout.md), unless it starts from the
-// artists and the applications. When they can't be
-// loaded, it says so. With `reveal`, it's brought into view once it shows, its heading focused.
+// artists and the applications. When they can't be loaded, it says so. With `reveal`, it's brought into view once it
+// shows, its heading focused.
 export function SetFormWithChoices({
   title,
   initial,
