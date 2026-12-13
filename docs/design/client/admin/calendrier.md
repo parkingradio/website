@@ -21,10 +21,9 @@ and sessions that aren't announced each have their own look, which the legend gi
   from their words, and before their kind elsewhere, « ★ session ». Screen readers read "ma session" as their kind, in
   place of the « ★ » and "session", in the month too. Other team members' sessions don't say whose they are in the
   month: the chosen day and the list do.
-- Unavailabilities are darker than sessions, so that they're told apart by more than their hue. An unavailability is
-  named by its title, then the name of its feed, its calendar, e.g. « Airbnb », « Séjours », or by its calendar's name
-  alone, as it's written, when it has no title, e.g. « Calendrier de l'équipe ». Its title is cut short in the month,
-  after two lines.
+- An unavailability is named by its title, then the name of its feed, its calendar, e.g. « Airbnb », « Séjours », or
+  by its calendar's name alone, as it's written, when it has no title, e.g. « Calendrier de l'équipe ». Its title is cut
+  short in the month, after two lines.
 - Available time says "disponible" or "dispo …" (see [Availability](#availability)).
 - Sessions that aren't announced (see [Announced](../../server/sessions.md#announced)), whatever their status, past ones
   too, have a dashed border, in their text's color, and "non annoncée", which the chosen day and the list write, and

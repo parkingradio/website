@@ -1,9 +1,9 @@
 /* The Calendrier page (see docs/design/client/admin/calendrier.md). Each kind of thing has its color, the same in the
    legend, the month, the chosen day and the list, and in the marks of the month on phones: sessions light blue, the
-   team member's own with a « ★ », unavailabilities violet, darker than the sessions' blue, available time green, and
-   conflicts a red frame, inside a dashed border, so that it stays seen. Sessions that aren't announced have a dashed
-   border, in their text's color, whatever their status. Sessions outside protected time are striped in the sessions'
-   blue too, in the legend, the month, and the kinds' tags of the chosen day and the list. */
+   team member's own with a « ★ », unavailabilities light violet, available time green, and conflicts a red frame,
+   inside a dashed border, so that it stays seen. Sessions that aren't announced have a dashed border, in their text's
+   color, whatever their status. Sessions outside protected time are striped in the sessions' blue too, in the legend,
+   the month, and the kinds' tags of the chosen day and the list. */
 
 .calendar-session,
 .calendar-mark-session {
@@ -13,7 +13,7 @@
 
 .calendar-unavailability,
 .calendar-mark-unavailability {
-  background: #dccaf5;
+  background: #f1eafb;
   color: #4b2a85;
 }
 
