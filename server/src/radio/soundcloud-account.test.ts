@@ -72,7 +72,7 @@ describe("Parking Radio's account on SoundCloud", () => {
   })
 
   it.each([
-    ['its name', ' parkingdotradio '],
+    ['its name, in any case', ' ParkingDotRadio '],
     ['a link to it', 'https://soundcloud.com/parkingdotradio'],
     ['a link to it without https://', 'm.soundcloud.com/parkingdotradio/'],
     ['a link to one of its tracks', 'https://soundcloud.com/parkingdotradio/3tons?si=abc'],

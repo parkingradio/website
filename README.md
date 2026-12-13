@@ -141,9 +141,7 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
-It must never be set in a deployment, where anyone could then start a live. The channel's handle is read when the
-credentials are saved, so a database whose credentials were saved before handles were read has none until they're
-saved again.
+It must never be set in a deployment, where anyone could then start a live.
 
 ### Several checkouts
 

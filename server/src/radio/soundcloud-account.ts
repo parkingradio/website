@@ -63,6 +63,9 @@ function accountResponse(account: SoundCloudAccount | null): SoundCloudAccountRe
 
 const SOUNDCLOUD = linkSite('soundcloud')
 
+// What's sent for the account: its name, or a link to it, trimmed, and as long as credentials can be.
+const SentAccount = Credential.meta({ description: `The account's name, or a link to it. ${Credential.description}` })
+
 export async function soundCloudAccountRoutes(
   app: FastifyInstance,
   { soundcloud, account: store }: { soundcloud: SoundCloudApp; account: SoundCloudAccountStore },
@@ -92,13 +95,14 @@ export async function soundCloudAccountRoutes(
       schema: {
         summary: "Entering Parking Radio's account on SoundCloud, once SoundCloud finds it",
         tags: ['Radio'],
-        body: z.object({ account: Credential.meta({ description: `The account's name, or a link to it. ${Credential.description}` }) }),
+        body: z.object({ account: SentAccount }),
         response: { 200: SoundCloudAccountResponse, 400: ApiError, 409: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
-      // Read like an artist's SoundCloud link, but its errors are the artists' own, in French.
-      const name = parseLink(SOUNDCLOUD, request.body.account).value
+      // Read like an artist's SoundCloud link, but with an error of its own: parseLink's errors are meant for artists, in
+      // French, while this endpoint's are in English.
+      const name = parseLink(SOUNDCLOUD, request.body.account).value?.toLowerCase()
       if (!name) return reply.status(400).send({ ok: false, error: "Not a SoundCloud account's name or link" })
 
       // It's found through the SoundCloud app.

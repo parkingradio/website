@@ -46,6 +46,12 @@ describe('youtube', () => {
       expect(url).not.toContain(KEY)
     })
 
+    it("reads no handle when YouTube leaves out the channel's snippet, which only has what was asked of it", async () => {
+      youtubeAnswers(() => Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }] }))
+
+      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle: null })
+    })
+
     it.each([
       ['in any script', '@パーキング', '@パーキング'],
       ['without one', undefined, null],

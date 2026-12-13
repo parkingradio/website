@@ -90,9 +90,16 @@ function AccountForm({ loaded, credentialsEntered }: { loaded: Account; credenti
   // Whether the account was just saved, or why it couldn't be, until it's changed again.
   const [outcome, setOutcome] = useState<Outcome<object> | null>(null)
 
+  // Why it can't be saved yet, if it can't (see docs/design/client/admin/configuration.md).
+  const unavailable = !credentialsEntered
+    ? "Entrez d'abord les identifiants de l'application SoundCloud."
+    : typed.trim() === ''
+      ? 'Entrez le compte.'
+      : null
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!credentialsEntered) return
+    if (unavailable) return
     setBusy(true)
     const result = await api.PUT('/api/admin/radio/soundcloud-account', { body: { account: typed } })
     setBusy(false)
@@ -135,11 +142,10 @@ function AccountForm({ loaded, credentialsEntered }: { loaded: Account; credenti
               setTyped(event.target.value)
               setOutcome(null)
             }}
-            required
           />
         </label>
         <div className="admin-row">
-          <Button type="submit" busy={busy} unavailable={credentialsEntered ? null : "Entrez d'abord les identifiants de l'application SoundCloud."}>
+          <Button type="submit" busy={busy} unavailable={unavailable}>
             enregistrer
           </Button>
           {outcome?.ok === true && (

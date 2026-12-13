@@ -240,6 +240,21 @@ describe("Parking Radio's account", () => {
     expect(saved()).not.toBeInTheDocument()
   })
 
+  it('can only be saved once something is typed', async () => {
+    mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: NO_ACCOUNT })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(account()).toBeInTheDocument())
+    expectUnavailable(saveButton(), 'Entrez le compte.')
+    fireEvent.change(account(), { target: { value: '  ' } })
+    expectUnavailable(saveButton(), 'Entrez le compte.')
+    fireEvent.submit(account().closest('form')!)
+    expect(requestsTo('PUT', ACCOUNT_URL)).toEqual([])
+
+    fireEvent.change(account(), { target: { value: 'parkingdotradio' } })
+    expectUsable(saveButton())
+  })
+
   it('says why it could not be saved, and keeps what was typed', async () => {
     mockFetch({ ...CREDENTIALS, [ACCOUNT_URL]: ENTERED, [`PUT ${ACCOUNT_URL}`]: { ok: false, error: 'SoundCloud shows no account there' } })
     render(<SoundCloudCredentials />)
@@ -264,6 +279,9 @@ describe("Parking Radio's account", () => {
     render(<SoundCloudCredentials />)
 
     await waitFor(() => expect(account()).toBeInTheDocument())
+    expectUnavailable(saveButton(), ENTER_CREDENTIALS)
+    // Whatever is typed.
+    fireEvent.change(account(), { target: { value: 'parkingdotradio' } })
     expectUnavailable(saveButton(), ENTER_CREDENTIALS)
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Client ID' }), { target: { value: 'client-id' } })

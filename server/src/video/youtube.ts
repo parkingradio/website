@@ -29,7 +29,8 @@ const Channels = z.object({
   items: z
     .array(
       z.object({
-        snippet: z.object({ customUrl: z.string().optional() }),
+        // Without it when the channel has no custom URL, since only that's asked for.
+        snippet: z.object({ customUrl: z.string().optional() }).optional(),
         contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }),
       }),
     )
@@ -214,7 +215,7 @@ export const youtube: YouTube = {
     const { items } = await get(apiKey, 'channels', query, Channels)
     const channel = items?.[0]
     if (!channel) return null
-    const { customUrl } = channel.snippet
+    const customUrl = channel.snippet?.customUrl
     return { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads, handle: customUrl && HANDLE.test(customUrl) ? customUrl : null }
   },
 

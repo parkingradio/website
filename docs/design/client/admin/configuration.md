@@ -50,7 +50,8 @@ Under that, a form replaces it: "Compte", filled in with the account's link, whi
 "enregistrer", which saves it once SoundCloud finds it, with a check mark like the credentials'. There's no "vérifier":
 the account isn't a secret, and its link, as SoundCloud gives it, shows once it's saved, so that it can be checked.
 Until the credentials are entered, "enregistrer" says « Entrez d'abord les identifiants de l'application SoundCloud. »,
-since the account is found through them.
+since the account is found through them, and once they are, while "Compte" is blank, « Entrez le compte. » (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## Connexion YouTube
 
@@ -60,9 +61,9 @@ advanced settings of its YouTube account, linking to them (`https://www.youtube.
 the credentials of a Google Cloud project, linking to them (`https://console.cloud.google.com/apis/credentials`),
 restricted to the YouTube Data API v3. It shows which team member last changed them, and when, or, until they're
 entered, that no live is detected. Once they are, it shows the channel's handle, linking to the channel, which the
-events created on RA link to, or, when it has none (see [The YouTube credentials](../../server/video.md#the-youtube-credentials)),
-that they don't link to YouTube until the credentials are entered again with a channel that has one. When the last read
-of YouTube failed, it says why.
+events created on RA link to, or, when it has none (see
+[The YouTube credentials](../../server/video.md#the-youtube-credentials)), that they don't link to YouTube until the
+credentials are entered again with a channel that has one. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
 one, and the key, whose field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier"

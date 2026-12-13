@@ -82,17 +82,18 @@ it reads them with the new key, while with another channel, it starts over.
 When it checks them, it also reads the channel's handle, e.g. `@parkingdotradio`, and keeps it with them, as it was
 then: Parking Radio's events on RA link to the channel by its handle, never by its id (see
 [The event, in Publishing on RA](ra-publication.md#the-event)). Once the channel's handle changes, the one kept is out of
-date until the credentials are entered again. A channel that YouTube gives no handle for, one that starts with `@`, has
-none.
+date until the credentials are entered again. The handle is the channel's custom URL, as YouTube gives it: when it
+doesn't start with `@`, or the channel has none, the channel has no handle.
 
 Their `error` is why the last read of the lives through them failed, or null when it succeeded, or while none has been
 made through them. It's only kept in memory, so it's null after the server restarts, until a read fails.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use a stand-in for YouTube instead, so that nothing
 reaches it (see "YouTube" in the [README](../../../README.md#youtube)): it accepts any credentials in the right format,
-for any channel, whose handle is `@parkingdotradio`, and lives are simulated through endpoints that only exist with the stand-in, with videos of their own, or with a real
-YouTube video, so that the site can play it. The channel's videos are then a sample of Parking Radio's,
-`STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives that have started.
+for any channel, whose handle is `@parkingdotradio`, and lives are simulated through endpoints that only exist with the
+stand-in, with videos of their own, or with a real YouTube video, so that the site can play it. The channel's videos are
+then a sample of Parking Radio's, `STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives
+that have started.
 
 ## `GET /api/admin/video/credentials`
 
@@ -113,11 +114,10 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | `apiKey` | string | The API key: up to 200 letters, digits, `-` or `_`. Trimmed |
 
 Asks YouTube for the channel with the key, and only if YouTube accepts the key and finds the channel, saves them, with
-the channel's handle, reads
-the lives through them, and responds like `GET /api/admin/video/credentials`: its `error` is that of this read, which
-can fail even though they were saved. Fails with 400 (either one is blank, too long or not in its format, YouTube
-refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses requests for now,
-e.g. its quota is used up).
+the channel's handle, reads the lives through them, and responds like `GET /api/admin/video/credentials`: its `error` is
+that of this read, which can fail even though they were saved. Fails with 400 (either one is blank, too long or not in
+its format, YouTube refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses
+requests for now, e.g. its quota is used up).
 
 ## `POST /api/admin/video/credentials/check`
 
