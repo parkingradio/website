@@ -189,7 +189,8 @@ out for them, saying « Les résidents ne peuvent modifier que les sessions qui 
 saying it otherwise, and the fields that pick a session to change, e.g. the one that moves a set to another session,
 only offer theirs. An application's « modifier » says instead what residents can change of it (see
 [Candidatures](candidatures.md)). Why residents can't use a control takes precedence over why a rule keeps it from
-being used, e.g. a cancelled session's.
+being used, e.g. a cancelled session's, and a control that residents can't use at all, whatever the session, says so
+even about another session, or its sets, e.g. a set's ℗pick buttons (see [Sets](sets.md#a-sets-page)).
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip, whatever the role.

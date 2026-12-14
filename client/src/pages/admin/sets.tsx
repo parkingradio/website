@@ -62,6 +62,9 @@ const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STA
 // The list's filter of staff picks, after "tous", and the buttons that make a set one, or not.
 const STAFF_PICK_FILTERS: readonly 'true'[] = ['true']
 const STAFF_PICK_CHOICES: readonly StaffPick[] = ['false', 'true']
+// What names those buttons, on a set's page, and the list's filter of staff picks.
+const STAFF_PICK_GROUP = '℗pick'
+const STAFF_PICKS_FILTER = '℗picks'
 const staffPickOf = (set: SetWithSession): StaffPick => (set.staffPick ? 'true' : 'false')
 // Those of `sets` that are staff picks, or all of them for null.
 const withStaffPick = (sets: SetWithSession[], staffPick: 'true' | null) => (staffPick ? sets.filter((set) => set.staffPick) : sets)
@@ -283,7 +286,7 @@ function SetsList() {
         onChange={address.setStatus}
       />
       <StatusFilters
-        label={STAFF_PICK_PLURALS.true}
+        label={STAFF_PICKS_FILTER}
         all="tous"
         statuses={STAFF_PICK_FILTERS}
         labels={STAFF_PICK_PLURALS}
@@ -433,7 +436,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       <ErrorMessage error={statusError} />
       {/* Whether it's a staff pick, under its status. */}
       <StatusButtons
-        label={STAFF_PICK_LABELS.true}
+        label={STAFF_PICK_GROUP}
         statuses={STAFF_PICK_CHOICES}
         labels={STAFF_PICK_LABELS}
         status={staffPickOf(set)}

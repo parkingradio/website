@@ -457,9 +457,9 @@ Apps use `cover` rather than making it from the video, since where covers come f
 ## Staff picks
 
 The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. Any set can be one,
-whatever its status, and whether its session is announced or not, e.g. a cancelled set. Only staff and admins choose
-them, with [`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). Whether a set is one is public, along
-with the rest of the set, once its session is announced (see [Public sets, in Events](events.md#public-sets)).
+whatever its status, and whether its session is announced or not. Only staff and admins choose them, with
+[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). Whether a set is one is public, along with the
+rest of the set, once its session is announced (see [Public sets, in Events](events.md#public-sets)).
 
 ## Events on RA
 

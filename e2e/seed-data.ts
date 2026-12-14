@@ -660,7 +660,7 @@ export type SeedSet = Pick<SetFields, 'durationMinutes'> &
     // Whether it's in the radio's rotation of sets, in the order the sets come in here.
     rotation?: boolean
     // Whether it's one of the team's staff picks, its ℗picks.
-    staffPick?: true
+    staffPick?: boolean
     // The applications the set comes from, each one of its performers', at most one per performer, each by its days
     // (see `SeedApplication`), which tell it from their other applications.
     applications?: number[][]

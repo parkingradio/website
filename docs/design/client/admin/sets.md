@@ -31,8 +31,8 @@ Buttons above the list show only the sets with a status, or all of them ("tous")
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
 matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. Another group of buttons,
 "℗picks", shows only the ℗picks ("℗picks"), or every set ("tous"), which it opens on, and which its address leaves out
-(`staffPick=true`, or nothing), whatever their status. The buttons of each group count the sets that the search, and
-the other group's buttons, find.
+(`staffPick=true`, or nothing). The buttons of each group count the sets that the search, and the other group's
+buttons, find.
 
 A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
 genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
