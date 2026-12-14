@@ -13,8 +13,8 @@ The section lists the sets, each with:
 
 - Its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a plain grey box of the
   same size when it has none, like [Rotation radio](rotation.md)'s, though smaller, so that the list fits beside the
-  menu on a laptop's screen. A ℗pick's has a small "℗" badge in its corner. Screen readers skip it, since the row names
-  the set.
+  menu on a laptop's screen. A ℗pick's has a "℗" in its top-left corner, white on a black square just big enough for
+  it. Screen readers skip it, since the row names the set.
 - Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)), which screen readers read
   with "℗pick" after it for a ℗pick, since they skip its cover's badge.
 - Its session's title ("Session"), linking to the session's page.
@@ -29,10 +29,11 @@ The section lists the sets, each with:
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
-matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. Another group of buttons,
-"℗picks", shows only the ℗picks ("℗picks"), or every set ("tous"), which it opens on, and which its address leaves out
-(`staffPick=true`, or nothing). The buttons of each group count the sets that the search, and the other group's
-buttons, find.
+matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. On the same row, set apart
+from them, or under them when there's no room, a toggle button, "℗picks", shows only the ℗picks while it's on (see
+[Toggle buttons](layout.md#toggle-buttons)). It's off when the list opens, and the address has `staffPick=true` while
+it's on, and leaves it out otherwise. The status buttons count the sets that the search and the toggle find, and the
+toggle counts the ℗picks that the search and the status buttons find, e.g. "℗picks (4)".
 
 A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
 genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
@@ -56,9 +57,9 @@ then shows:
   and say « La session est annulée : on ne peut pas rétablir le set. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status can change its
   session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise, whether the set is a
-  ℗pick, as "pas un ℗pick" and "℗pick", and which team member last changed it, and when, whatever its status or its
-  session's. Each says why it couldn't be changed under its own buttons. Residents can't use the ℗pick's buttons, which
-  say « Les résidents ne peuvent pas choisir les ℗picks. » (see
+  ℗pick, as a toggle button, "℗pick", on while it is (see [Toggle buttons](layout.md#toggle-buttons)), and which team
+  member last changed it, and when, whatever its status or its session's. It says why it couldn't be changed under it,
+  apart from the status. Residents can't use "℗pick", which says « Les résidents ne peuvent pas choisir les ℗picks. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see

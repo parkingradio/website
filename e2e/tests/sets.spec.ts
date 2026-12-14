@@ -106,10 +106,10 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
     // The second one's page, which makes it a ℗pick, without changing it.
     await rows.nth(1).locator('a[href^="/admin/sets/"]').click()
     await expect(page.getByText('2 / 3')).toBeVisible()
-    const staffPick = page.getByRole('group', { name: '℗pick' })
-    await expect(staffPick.getByRole('button', { name: 'pas un ℗pick' })).toHaveAttribute('aria-pressed', 'true')
-    await staffPick.getByRole('button', { name: '℗pick', exact: true }).click()
-    await expect(staffPick.getByRole('button', { name: '℗pick', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    const staffPick = page.getByRole('button', { name: '℗pick', exact: true })
+    await expect(staffPick).toHaveAttribute('aria-pressed', 'false')
+    await staffPick.click()
+    await expect(staffPick).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText(`℗pick changé par ${admin.email} le `, { exact: false })).toBeVisible()
     const saved = (await (await page.request.get(`/api/admin/sets/${session.sets[1].id}`)).json()).set
     expect(saved).toMatchObject({ staffPick: true, staffPickUpdatedBy: admin.email, updatedBy: null })
@@ -119,7 +119,10 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(1).locator('.admin-staff-pick-badge')).toHaveText('℗')
     await expect(rows.nth(1).getByRole('link', { name: /, ℗pick$/ })).toBeVisible()
-    await page.getByRole('group', { name: '℗picks' }).getByRole('button', { name: '℗picks (1)' }).click()
+    const picks = page.getByRole('button', { name: '℗picks (1)' })
+    await expect(picks).toHaveAttribute('aria-pressed', 'false')
+    await picks.click()
+    await expect(picks).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(1)
     expect(new URL(page.url()).searchParams.get('staffPick')).toBe('true')
     await rows.first().locator('a[href^="/admin/sets/"]').click()
@@ -159,9 +162,7 @@ test("a resident changes the sets of the sessions assigned to them, from the lis
     await page.goto(`/admin/sets/${session.sets[0].id}`)
     await expect(page.getByRole('button', { name: 'modifier', exact: true })).not.toHaveAttribute('aria-disabled')
     // But they don't choose the ℗picks, even among their own sets.
-    for (const button of await page.getByRole('group', { name: '℗pick' }).getByRole('button').all()) {
-      await expect(button).toHaveAccessibleDescription('Les résidents ne peuvent pas choisir les ℗picks.')
-    }
+    await expect(page.getByRole('button', { name: '℗pick', exact: true })).toHaveAccessibleDescription('Les résidents ne peuvent pas choisir les ℗picks.')
     await page.goto(`/admin/sets/${other.sets[0].id}`)
     for (const name of ['modifier', 'déplacer', 'supprimer le set']) {
       await expect(page.getByRole('button', { name, exact: true })).toHaveAccessibleDescription(why)

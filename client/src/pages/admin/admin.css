@@ -73,8 +73,10 @@
 
 /* A status button that isn't pressed is only grey when hovered, so that only the status its entry has is black, even
    while the one just clicked is still hovered, e.g. when saving it fails (see list-controls.tsx). Likewise for the time
-   slots that fill a session's times in (see session-form.tsx). */
-.admin .admin-status-buttons button:not([aria-pressed='true']):hover {
+   slots that fill a session's times in (see session-form.tsx), and for a toggle button that's off, so that it doesn't
+   look on just after it's turned off (see button.tsx). */
+.admin .admin-status-buttons button:not([aria-pressed='true']):hover,
+.admin button.admin-toggle:not([aria-pressed='true']):hover {
   background: #ddd;
   color: #1c1c1c;
 }
@@ -342,7 +344,7 @@
   background: #eee;
 }
 
-/* A staff pick's cover, with its "℗" in its corner. */
+/* A staff pick's cover, with its "℗" in its top-left corner, in a square just big enough for it. */
 .admin-cover-frame {
   position: relative;
   display: block;
@@ -351,11 +353,14 @@
 
 .admin-staff-pick-badge {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  padding: 0 3px;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
   font-size: 0.75rem;
-  line-height: 1.25;
+  line-height: 1;
   color: #fff;
   background: #000;
 }
@@ -598,11 +603,22 @@
 
 /* Under the heading, what to do with what's below: add to it, filter it, change it. */
 .admin-toolbar,
-.admin-filters {
+.admin-filters,
+.admin-filter-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 1.5rem;
+}
+
+/* Status buttons followed by another filter, e.g. the list of sets' ℗picks toggle, on the same row, set apart from them,
+   or under them when there's no room. */
+.admin-filter-row {
+  column-gap: 1.25rem;
+}
+
+.admin-filter-row > .admin-filters {
+  margin-top: 0;
 }
 
 /* At the other end of the toolbar from its button, and looking like the forms' inputs, only as tall as the button. */

@@ -147,6 +147,14 @@ picked (see [Controls that can't be used](#controls-that-cant-be-used)), e.g. an
 and the others only turn grey while hovered, rather than black like other buttons, so that the one just clicked doesn't
 look picked when the entry doesn't get that status, e.g. when saving it fails.
 
+## Toggle buttons
+
+A toggle button, e.g. a set's "℗pick" (see [Sets](sets.md#a-sets-page)), is a single button that's on or off, which
+clicking turns off or on. It's black while it's on, as status buttons show the status an entry has (see
+[Status colors](#status-colors)), and white while it's off, turning only grey while hovered, so that it doesn't look on
+right after it's turned off. Screen readers read it as a toggle button, pressed or not. Greyed out (see
+[Controls that can't be used](#controls-that-cant-be-used)), it still shows whether it's on.
+
 ## Warnings
 
 A warning, about something that's probably a mistake but that doesn't prevent anything, e.g. a session's sets that add up
@@ -190,7 +198,7 @@ saying it otherwise, and the fields that pick a session to change, e.g. the one 
 only offer theirs. An application's « modifier » says instead what residents can change of it (see
 [Candidatures](candidatures.md)). Why residents can't use a control takes precedence over why a rule keeps it from
 being used, e.g. a cancelled session's, and a control that residents can't use at all, whatever the session, says so
-even about another session, or its sets, e.g. a set's ℗pick buttons (see [Sets](sets.md#a-sets-page)).
+even about another session, or its sets, e.g. a set's "℗pick" (see [Sets](sets.md#a-sets-page)).
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip, whatever the role.

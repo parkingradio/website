@@ -138,9 +138,10 @@ const LIST = list(SETS)
 const PAGES = pages(SETS)
 // The same, with the staff picks, the ℗picks, among them: a planned set, a played one, and a cancelled one.
 const PICKED = ['set-1', 'set-2', 'set-7']
-const PICKED_PAGES = pages(
-  SETS.map((set) => (PICKED.includes(set.id) ? { ...set, staffPick: true, staffPickUpdatedBy: 'staff@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' } : set)),
+const PICKED_SETS = SETS.map((set) =>
+  PICKED.includes(set.id) ? { ...set, staffPick: true, staffPickUpdatedBy: 'staff@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' } : set,
 )
+const PICKED_PAGES = pages(PICKED_SETS)
 
 function CurrentPath() {
   const location = useLocation()
@@ -170,6 +171,8 @@ const listed = () => rows().map((row) => `${row[1]} ${row[4]}`)
 // What the buttons of the group named `name` say, with how many sets each one shows.
 const counts = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((button) => button.textContent)
 const path = () => screen.getByTestId('path').textContent
+// The list's toggle of ℗picks, named with its count.
+const picksToggle = () => screen.getByRole('button', { name: /^℗picks \(\d+\)$/ })
 // Waits for a set's page, titled `name`.
 const title = (name: string) => waitFor(() => expect(screen.getByRole('heading', { level: 1, name: named(name) })).toBeInTheDocument())
 
@@ -266,8 +269,8 @@ describe('The list of sets', () => {
     await expectSearch('aurore', [])
     expect(screen.getByText('Aucun set ne correspond à la recherche.')).toBeInTheDocument()
     expect(counts('Statut')).toEqual(['tous (1)', 'planifiés (1)', 'joués (0)', 'annulés (0)'])
-    // Whatever the status, the ℗picks' group counts what the search finds.
-    expect(counts('℗picks')).toEqual(['tous (0)', '℗picks (0)'])
+    // The ℗picks' toggle counts what the search finds with the status.
+    expect(picksToggle()).toHaveTextContent('℗picks (0)')
   })
 
   it('says when no set has the status picked', async () => {
@@ -324,15 +327,19 @@ describe('The ℗picks, in the list of sets', () => {
     expect(undated.querySelector('.admin-staff-pick-badge')).not.toBeInTheDocument()
   })
 
-  it('shows only them, whatever their status, which their links keep, each group counting what the search and the other one find', async () => {
+  it('shows only them while their toggle is on, whatever their status, which their links keep, the toggle and the status buttons each counting what the search and the other find', async () => {
     mockFetch(PICKED_PAGES)
     renderAt('/admin/sets?status=all')
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
-    expect(counts('℗picks')).toEqual(['tous (7)', '℗picks (3)'])
-    expect(within(screen.getByRole('group', { name: '℗picks' })).getByRole('button', { name: 'tous (7)' })).toHaveAttribute('aria-pressed', 'true')
+    // A single button, off, on the status buttons' row, but not among them.
+    expect(picksToggle()).toHaveTextContent('℗picks (3)')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(picksToggle().closest('.admin-filter-row')).toBe(screen.getByRole('group', { name: 'Statut' }).parentElement)
+    expect(screen.getByRole('group', { name: 'Statut' })).not.toContainElement(picksToggle())
 
-    fireEvent.click(within(screen.getByRole('group', { name: '℗picks' })).getByRole('button', { name: '℗picks (3)' }))
+    fireEvent.click(picksToggle())
     expect(path()).toBe('/admin/sets?status=all&staffPick=true')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'true')
     expect(listed()).toEqual(['sam. 14 nov. 2026, ℗pick Aurore, Brume', 'sam. 14 nov. 2026, ℗pick Cyan', 'lun. 31 août 2026, ℗pick Cyan'])
     expect(counts('Statut')).toEqual(['tous (3)', 'planifiés (1)', 'joués (1)', 'annulés (1)'])
     expect(screen.getByRole('link', { name: named('lun. 31 août 2026, ℗pick') })).toHaveAttribute('href', '/admin/sets/set-7?status=all&staffPick=true')
@@ -340,14 +347,15 @@ describe('The ℗picks, in the list of sets', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^planifiés/ }))
     expect(path()).toBe('/admin/sets?status=planned&staffPick=true')
     expect(listed()).toEqual(['sam. 14 nov. 2026, ℗pick Aurore, Brume'])
-    expect(counts('℗picks')).toEqual(['tous (3)', '℗picks (1)'])
+    expect(picksToggle()).toHaveTextContent('℗picks (1)')
     await expectSearch('cyan', [])
-    expect(counts('℗picks')).toEqual(['tous (1)', '℗picks (0)'])
+    expect(picksToggle()).toHaveTextContent('℗picks (0)')
     expect(counts('Statut')).toEqual(['tous (2)', 'planifiés (0)', 'joués (1)', 'annulés (1)'])
 
-    // "tous" leaves it out of the address.
-    fireEvent.click(within(screen.getByRole('group', { name: '℗picks' })).getByRole('button', { name: /^tous/ }))
+    // Turned off, it leaves the address.
+    fireEvent.click(picksToggle())
     expect(path()).toBe('/admin/sets?status=planned&search=cyan')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'false')
     expect(listed()).toEqual(['date à déterminer Cyan'])
   })
 
@@ -437,7 +445,7 @@ describe("A set's page", () => {
   // What the set's details say, by their labels.
   const details = () => Object.fromEntries(screen.getAllByRole('term').map((term) => [term.textContent, spaced(visibleText(term.nextElementSibling!))]))
   const statuses = () => within(screen.getByRole('group', { name: 'Statut' }))
-  const staffPick = () => within(screen.getByRole('group', { name: '℗pick' }))
+  const staffPick = () => screen.getByRole('button', { name: '℗pick' })
 
   it('says who added it and changed it, its status, its session, linking to it, and everything about it', async () => {
     mockFetch(PAGES)
@@ -509,23 +517,29 @@ describe("A set's page", () => {
   it('makes it a ℗pick, or not, under its status, whatever its status, saying who changed that last, and why when it can’t', async () => {
     const answer = held()
     const picked = { ...ONDES.sets[0], staffPick: true, staffPickUpdatedBy: 'admin@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' }
-    mockFetch({ ...PAGES, 'PUT /api/admin/sets/set-1/staff-pick': answer.body, 'PUT /api/admin/sets/set-2/staff-pick': { ok: false, error: 'Boom' } })
+    mockFetch({
+      ...PAGES,
+      '/api/admin/sets/set-2': { ok: true, set: PICKED_SETS.find((set) => set.id === 'set-2') },
+      'PUT /api/admin/sets/set-1/staff-pick': answer.body,
+      'PUT /api/admin/sets/set-2/staff-pick': { ok: false, error: 'Boom' },
+    })
     const { unmount } = renderAt('/admin/sets/set-1')
 
     await title('ONDES TAKEOVER : Aurore et Brume')
-    expect(staffPick().getAllByRole('button').map((button) => button.textContent)).toEqual(['pas un ℗pick', '℗pick'])
-    expect(staffPick().getByRole('button', { name: 'pas un ℗pick' })).toHaveAttribute('aria-pressed', 'true')
+    // A single toggle button, off.
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: /pas un/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^℗pick changé/)).not.toBeInTheDocument()
     // Right under the status.
-    expect(screen.getByRole('group', { name: 'Statut' }).nextElementSibling).toBe(screen.getByRole('group', { name: '℗pick' }))
+    expect(screen.getByRole('group', { name: 'Statut' }).nextElementSibling).toContainElement(staffPick())
 
     const confirm = vi.spyOn(window, 'confirm')
-    fireEvent.click(staffPick().getByRole('button', { name: '℗pick' }))
-    // Its buttons and the status's are locked while it's saved.
-    expectBusy(staffPick().getByRole('button', { name: '℗pick' }))
+    fireEvent.click(staffPick())
+    // It and the status's buttons are locked while it's saved.
+    expectBusy(staffPick())
     expectBusy(statuses().getByRole('button', { name: 'joué' }))
     await answer.answer({ ok: true, session: { ...ONDES, sets: [picked, ...ONDES.sets.slice(1)] } })
-    expect(staffPick().getByRole('button', { name: '℗pick' })).toHaveAttribute('aria-pressed', 'true')
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
     expect(confirm).not.toHaveBeenCalled()
     expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/staff-pick')[0])).toEqual({ staffPick: true })
     expect(screen.getByText(/^℗pick changé par/)).toHaveTextContent(/^℗pick changé par admin@example\.com le 16 novembre 2026/)
@@ -533,12 +547,14 @@ describe("A set's page", () => {
     expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example\.com/)
     unmount()
 
-    // A played set, whose own buttons say why it couldn't be changed.
+    // A played ℗pick, which the toggle turns off, and which says why it couldn't be under it.
     renderAt('/admin/sets/set-2')
     await title('ONDES TAKEOVER : Cyan')
-    fireEvent.click(staffPick().getByRole('button', { name: '℗pick' }))
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(staffPick())
     expect(await screen.findByRole('alert')).toHaveTextContent("Le ℗pick n'a pas pu être changé : Boom")
-    expect(staffPick().getByRole('button', { name: 'pas un ℗pick' })).toHaveAttribute('aria-pressed', 'true')
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-2/staff-pick')[0])).toEqual({ staffPick: false })
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
   })
 
   it("can't un-cancel the set of a cancelled session", async () => {
@@ -548,7 +564,7 @@ describe("A set's page", () => {
     await title('LIVE PERFORMANCE : Cyan')
     for (const name of ['planifié', 'joué']) expectUnavailable(statuses().getByRole('button', { name }), 'La session est annulée : on ne peut pas rétablir le set.')
     // It can still be made a ℗pick.
-    for (const button of staffPick().getAllByRole('button')) expectUsable(button)
+    expectUsable(staffPick())
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
 
@@ -688,14 +704,14 @@ describe("A set's page", () => {
       expectUnavailable(button, why)
     }
     // Nor can they choose the ℗picks.
-    for (const button of staffPick().getAllByRole('button')) expectUnavailable(button, 'Les résidents ne peuvent pas choisir les ℗picks.')
+    expectUnavailable(staffPick(), 'Les résidents ne peuvent pas choisir les ℗picks.')
     unmount()
 
     renderAt('/admin/sets/set-6')
     await title('SOIRÉE : Brume')
     for (const name of ['déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
     // Not even among the sets of their own sessions.
-    for (const button of staffPick().getAllByRole('button')) expectUnavailable(button, 'Les résidents ne peuvent pas choisir les ℗picks.')
+    expectUnavailable(staffPick(), 'Les résidents ne peuvent pas choisir les ℗picks.')
   })
 
   it('says when it could not be loaded', async () => {

@@ -6,13 +6,11 @@ import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import { STATUSES, checkSet, performersApplications, setFormValues, setsWithSession, videoOffsetText } from '../../session-fields'
 import type { Session, SessionStatus, SetWithSession } from '../../session-fields'
-import { Button } from './button'
+import { Button, ToggleButton } from './button'
 import {
   MISSING,
   SET_STATUS_LABELS,
   SET_STATUS_PLURALS,
-  STAFF_PICK_LABELS,
-  STAFF_PICK_PLURALS,
   byWhom,
   capitalized,
   describePerformanceTypes,
@@ -27,7 +25,6 @@ import {
   setPageTitle,
   setTitle,
 } from './describe'
-import type { StaffPick } from './describe'
 import { compareText, listedWith, search, useListAddress, useQueryFilter, useSearchQuery, useSort, withStatus } from './list'
 import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
@@ -59,15 +56,10 @@ const DEFAULT_STATUS: SessionStatus = 'planned'
 // The list of sets as the address says (see `useListAddress`), whose filters also include `staffPick`.
 const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STATUS, ['staffPick'])
 
-// The list's filter of staff picks, after "tous", and the buttons that make a set one, or not.
-const STAFF_PICK_FILTERS: readonly 'true'[] = ['true']
-const STAFF_PICK_CHOICES: readonly StaffPick[] = ['false', 'true']
-// What names those buttons, on a set's page, and the list's filter of staff picks.
-const STAFF_PICK_GROUP = '℗pick'
-const STAFF_PICKS_FILTER = '℗picks'
-const staffPickOf = (set: SetWithSession): StaffPick => (set.staffPick ? 'true' : 'false')
-// Those of `sets` that are staff picks, or all of them for null.
-const withStaffPick = (sets: SetWithSession[], staffPick: 'true' | null) => (staffPick ? sets.filter((set) => set.staffPick) : sets)
+// The list's only value of `staffPick`, which shows only the staff picks, while its absence shows every set.
+const STAFF_PICKS_ONLY: readonly 'true'[] = ['true']
+// Those of `sets` that are staff picks when `only`, or else all of them.
+const withStaffPick = (sets: SetWithSession[], only: boolean) => (only ? sets.filter((set) => set.staffPick) : sets)
 
 // Why a set of a cancelled session can't be given another status (see "Status" in docs/design/server/sessions.md).
 const CANT_RESTORE = 'La session est annulée\u00a0: on ne peut pas rétablir le set.'
@@ -173,7 +165,7 @@ function SetsAcrossSessions({
             <td>
               <Link to={setPath(set) + linkQuery}>
                 {sessionDay(set.session)}
-                {set.staffPick && <span className="visually-hidden">, {STAFF_PICK_LABELS.true}</span>}
+                {set.staffPick && <span className="visually-hidden">, ℗pick</span>}
               </Link>
             </td>
             <td>
@@ -239,28 +231,29 @@ function useSetList() {
   const sets = useApi('/api/admin/sets')
   const { query } = useSearchQuery()
   const address = useSetsAddress()
-  const [staffPick, setStaffPick] = useQueryFilter('staffPick', STAFF_PICK_FILTERS)
+  const [staffPick, setStaffPick] = useQueryFilter('staffPick', STAFF_PICKS_ONLY)
+  const staffPicksOnly = staffPick !== null
   const ranks = sessionRanks(sets.kind === 'loaded' ? sets.value.sets : [])
   const sorting = useSort(setColumns(address.status, ranks), 'date')
   return {
     sets,
     address,
-    staffPick,
-    setStaffPick,
+    staffPicksOnly,
+    setStaffPicksOnly: (only: boolean) => setStaffPick(only ? 'true' : null),
     sorting,
     list(all: SetWithSession[], kept?: SetWithSession) {
       const found = search(all, query, setOnItsOwnSearchFields)
-      const shown = new Set(withStatus(withStaffPick(found, staffPick), address.status))
+      const shown = new Set(withStatus(withStaffPick(found, staffPicksOnly), address.status))
       return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
     },
   }
 }
 
 // The sets with the status in the `status` query parameter, the default view without one, or every set, and only the
-// staff picks when the `staffPick` query parameter says so, or those of them that the search finds. Each filter's
-// buttons count the sets that the search and the other filter find.
+// staff picks when the `staffPick` query parameter says so, or those of them that the search finds. The status buttons
+// count the sets that the search and the ℗picks' toggle find, and the toggle those that the search and the status find.
 function SetsList() {
-  const { sets, address, staffPick, setStaffPick, sorting, list } = useSetList()
+  const { sets, address, staffPicksOnly, setStaffPicksOnly, sorting, list } = useSetList()
   const changes = useSetChanges()
 
   if (sets.kind === 'error') return <SetsFailure message={sets.message} />
@@ -268,32 +261,26 @@ function SetsList() {
 
   const all = changes.current(sets.value.sets)
   const { found, listed } = list(all)
-  // What the search finds with each filter, which the other one's buttons count.
-  const foundStaffPicks = withStaffPick(found, staffPick)
-  const foundWithStatus = withStatus(found, address.status)
+  const foundStaffPicks = withStaffPick(found, staffPicksOnly)
   let empty = 'Aucun set ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucun set.'
-  else if (listed.length === 0 && withStatus(withStaffPick(all, staffPick), address.status).length === 0)
-    empty = staffPick ? 'Aucun set ne correspond à ces filtres.' : 'Aucun set avec ce statut.'
+  else if (listed.length === 0 && withStatus(withStaffPick(all, staffPicksOnly), address.status).length === 0)
+    empty = staffPicksOnly ? 'Aucun set ne correspond à ces filtres.' : 'Aucun set avec ce statut.'
   return (
     <>
-      <StatusFilters
-        all="tous"
-        statuses={STATUSES}
-        labels={SET_STATUS_PLURALS}
-        status={address.status}
-        count={(status) => withStatus(foundStaffPicks, status).length}
-        onChange={address.setStatus}
-      />
-      <StatusFilters
-        label={STAFF_PICKS_FILTER}
-        all="tous"
-        statuses={STAFF_PICK_FILTERS}
-        labels={STAFF_PICK_PLURALS}
-        status={staffPick}
-        count={(staffPick) => withStaffPick(foundWithStatus, staffPick).length}
-        onChange={setStaffPick}
-      />
+      <div className="admin-filter-row">
+        <StatusFilters
+          all="tous"
+          statuses={STATUSES}
+          labels={SET_STATUS_PLURALS}
+          status={address.status}
+          count={(status) => withStatus(foundStaffPicks, status).length}
+          onChange={address.setStatus}
+        />
+        <ToggleButton pressed={staffPicksOnly} onToggle={setStaffPicksOnly}>
+          ℗picks ({withStatus(found, address.status).filter((set) => set.staffPick).length})
+        </ToggleButton>
+      </div>
       <ErrorMessage error={changes.error} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
@@ -393,10 +380,10 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     else setStatusError(failure("Le statut n'a pas pu être changé", result))
   }
 
-  const changeStaffPick = async (staffPick: StaffPick) => {
+  const changeStaffPick = async (staffPick: boolean) => {
     setBusy(true)
     clearMessages()
-    const result = await api.PUT('/api/admin/sets/{id}/staff-pick', { params, body: { staffPick: staffPick === 'true' } })
+    const result = await api.PUT('/api/admin/sets/{id}/staff-pick', { params, body: { staffPick } })
     setBusy(false)
     if (result.ok) setAnswered(result.session)
     else setStaffPickError(failure("Le ℗pick n'a pas pu être changé", result))
@@ -435,15 +422,11 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       {set.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', set.statusUpdatedBy, set.statusUpdatedAt)}</p>}
       <ErrorMessage error={statusError} />
       {/* Whether it's a staff pick, under its status. */}
-      <StatusButtons
-        label={STAFF_PICK_GROUP}
-        statuses={STAFF_PICK_CHOICES}
-        labels={STAFF_PICK_LABELS}
-        status={staffPickOf(set)}
-        busy={busy}
-        unavailable={() => cantPick}
-        onChange={changeStaffPick}
-      />
+      <div className="admin-filters">
+        <ToggleButton pressed={set.staffPick} busy={busy} unavailable={cantPick} onToggle={changeStaffPick}>
+          ℗pick
+        </ToggleButton>
+      </div>
       {set.staffPickUpdatedBy && <p className="admin-meta">{byWhom('℗pick changé', set.staffPickUpdatedBy, set.staffPickUpdatedAt)}</p>}
       <ErrorMessage error={staffPickError} />
 
