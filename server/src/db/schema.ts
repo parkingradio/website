@@ -65,8 +65,7 @@ export const soundcloudCredentials = pgTable(
     clientId: text('client_id').notNull(),
     clientSecret: text('client_secret').notNull(),
     // Parking Radio's account, found through them when they were checked: SoundCloud's URN for it, e.g.
-    // soundcloud:users:1, which a rename keeps, and its link, as SoundCloud gave it then. Null for credentials saved before
-    // the account was entered with them.
+    // soundcloud:users:1, which a rename keeps, and its link, as SoundCloud gave it then. Null while it isn't known.
     accountUrn: text('account_urn'),
     accountUrl: text('account_url'),
     updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them

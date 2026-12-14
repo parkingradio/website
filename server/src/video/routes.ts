@@ -44,7 +44,7 @@ const VideoCredentials = z
         handle: z
           .string()
           .nullable()
-          .meta({ description: "The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none, or isn't known since they were saved before handles were read" }),
+          .meta({ description: "The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known" }),
         updatedBy: z.string(),
         updatedAt: Timestamp,
         error: ReadError,

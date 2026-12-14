@@ -4717,7 +4717,7 @@ export interface components {
             ok: true;
             credentials: {
                 clientId: string;
-                /** @description Parking Radio's account's link, as SoundCloud gave it, or null for credentials saved without it */
+                /** @description Parking Radio's account's link, or null when it isn't known */
                 account: string | null;
                 updatedBy: string;
                 /** Format: date-time */
@@ -5103,7 +5103,7 @@ export interface components {
             ok: true;
             credentials: {
                 channelId: string;
-                /** @description The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none, or isn't known since they were saved before handles were read */
+                /** @description The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known */
                 handle: string | null;
                 updatedBy: string;
                 /** Format: date-time */

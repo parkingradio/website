@@ -3089,7 +3089,7 @@
                     "type": "string"
                   },
                   "account": {
-                    "description": "Parking Radio's account's link, as SoundCloud gave it, or null for credentials saved without it",
+                    "description": "Parking Radio's account's link, or null when it isn't known",
                     "type": [
                       "string",
                       "null"
@@ -5070,7 +5070,7 @@
                     "type": "string"
                   },
                   "handle": {
-                    "description": "The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none, or isn't known since they were saved before handles were read",
+                    "description": "The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known",
                     "type": [
                       "string",
                       "null"

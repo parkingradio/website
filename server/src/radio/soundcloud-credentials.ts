@@ -4,8 +4,8 @@ import type { SoundCloudCredentials, SoundCloudUser } from './soundcloud.js'
 
 // The credentials of the SoundCloud app the server reads SoundCloud through, as entered on the admin pages.
 export type StoredSoundCloudCredentials = SoundCloudCredentials & {
-  // Parking Radio's account, found through them when they were checked, or null for credentials saved before the account
-  // was entered with them (see "Parking Radio's account" in docs/design/server/radio.md).
+  // Parking Radio's account, found through them when they were checked, or null while it isn't known (see "Parking
+  // Radio's account" in docs/design/server/radio.md).
   account: SoundCloudUser | null
   // The email of the team member who last changed them, and when.
   updatedBy: string

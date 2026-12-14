@@ -28,7 +28,7 @@ const RadioCredentials = z
         account: z
           .string()
           .nullable()
-          .meta({ description: "Parking Radio's account's link, as SoundCloud gave it, or null for credentials saved without it" }),
+          .meta({ description: "Parking Radio's account's link, or null when it isn't known" }),
         updatedBy: z.string(),
         updatedAt: Timestamp,
       })
