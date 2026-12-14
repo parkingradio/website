@@ -313,15 +313,17 @@ describe('The ℗picks, in the list of sets', () => {
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
     const [picked, other] = screen.getAllByRole('row').filter((row) => within(row).queryByRole('link', { name: named(/^sam\. 14 nov\. 2026/) }))
-    const badge = picked.querySelector('.admin-cover-frame .admin-staff-pick-badge')
-    expect(badge).toHaveTextContent('℗')
+    // A drawing over the cover, rather than text, which screen readers skip.
+    const badge = picked.querySelector('.admin-cover-frame > svg.admin-staff-pick-badge')
+    expect(badge).toBeInTheDocument()
+    expect(badge?.previousElementSibling).toBe(picked.querySelector('img.admin-cover'))
     expect(badge).toHaveAttribute('aria-hidden', 'true')
+    expect(badge).toHaveTextContent('')
     expect(picked.querySelector('img.admin-cover')).toHaveAttribute('alt', '')
     expect(within(picked).getByRole('link', { name: named('sam. 14 nov. 2026, ℗pick') })).toHaveAttribute('href', '/admin/sets/set-1?status=all')
     expect(within(picked).getByText(', ℗pick')).toHaveClass('visually-hidden')
     // Even without a cover.
-    expect(other.querySelector('.admin-cover-frame > span.admin-cover')).toBeInTheDocument()
-    expect(other.querySelector('.admin-cover-frame > .admin-staff-pick-badge')).toHaveTextContent('℗')
+    expect(other.querySelector('.admin-cover-frame > svg.admin-staff-pick-badge')?.previousElementSibling).toHaveClass('admin-cover')
     // The others have none.
     const undated = screen.getAllByRole('row').find((row) => within(row).queryByRole('link', { name: 'date à déterminer' }))!
     expect(undated.querySelector('.admin-staff-pick-badge')).not.toBeInTheDocument()

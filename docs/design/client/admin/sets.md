@@ -13,8 +13,8 @@ The section lists the sets, each with:
 
 - Its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a plain grey box of the
   same size when it has none, like [Rotation radio](rotation.md)'s, though smaller, so that the list fits beside the
-  menu on a laptop's screen. A ℗pick's has a "℗" in its top-left corner, white on a black square just big enough for
-  it. Screen readers skip it, since the row names the set.
+  menu on a laptop's screen. A ℗pick's has a small "℗" in its top-left corner, white on a black square. Screen readers
+  skip it, since the row names the set.
 - Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)), which screen readers read
   with "℗pick" after it for a ℗pick.
 - Its session's title ("Session"), linking to the session's page.

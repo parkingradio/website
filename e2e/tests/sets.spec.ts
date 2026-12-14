@@ -117,7 +117,7 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
     // Back in the list, marked, and the only one among the ℗picks, which the list's address and its links keep.
     await page.getByRole('link', { name: '← sets' }).click()
     await expect(rows).toHaveCount(3)
-    await expect(rows.nth(1).locator('.admin-staff-pick-badge')).toHaveText('℗')
+    await expect(rows.nth(1).locator('.admin-staff-pick-badge')).toBeVisible()
     await expect(rows.nth(1).getByRole('link', { name: /, ℗pick$/ })).toBeVisible()
     const picks = page.getByRole('button', { name: '℗picks (1)' })
     await expect(picks).toHaveAttribute('aria-pressed', 'false')

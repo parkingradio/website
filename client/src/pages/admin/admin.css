@@ -344,7 +344,7 @@
   background: #eee;
 }
 
-/* A staff pick's cover, with its "℗" in its top-left corner, in a square just big enough for it. */
+/* A staff pick's cover, with its "℗" in its top-left corner, white on a small black square (see `SetCover`). */
 .admin-cover-frame {
   position: relative;
   display: block;
@@ -355,13 +355,12 @@
   position: absolute;
   top: 0;
   left: 0;
-  display: grid;
-  place-items: center;
-  width: 1.1em;
-  height: 1.1em;
-  font-size: 0.75rem;
-  line-height: 1;
-  color: #fff;
+  display: block;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
   background: #000;
 }
 
