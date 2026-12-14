@@ -126,9 +126,21 @@ export function SetsTooLong({
   )
 }
 
-// A set's cover, small, in 16:9, or a plain box of the same size when it has none, so that the rows of a list line up. It's
-// decorative, since what's around it names the set.
-export function SetCover({ cover }: { cover: string | null }) {
+// A set's cover, small, in 16:9, or a plain box of the same size when it has none, so that the rows of a list line up,
+// with a "℗" in its corner for a staff pick. It's decorative, since what's around it names the set, and says it's a
+// staff pick. The "℗" is drawn, rather than written, since fonts that lack it, like the site's, fall back to one that
+// draws it small and raised, like a superscript.
+export function SetCover({ cover, staffPick = false }: { cover: string | null; staffPick?: boolean }) {
   // Lazily, since the lists can be long, and the covers are YouTube's large size.
-  return cover ? <img className="admin-cover" src={cover} alt="" loading="lazy" /> : <span className="admin-cover" />
+  const image = cover ? <img className="admin-cover" src={cover} alt="" loading="lazy" /> : <span className="admin-cover" />
+  if (!staffPick) return image
+  return (
+    <span className="admin-cover-frame">
+      {image}
+      <svg className="admin-staff-pick-badge" viewBox="0 0 11 11" aria-hidden="true">
+        <circle cx="5.5" cy="5.5" r="4" />
+        <path d="M4.25 7.75v-4.5h1.25a1.25 1.25 0 0 1 0 2.5h-1.25" />
+      </svg>
+    </span>
+  )
 }

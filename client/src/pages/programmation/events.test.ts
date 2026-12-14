@@ -14,7 +14,7 @@ const lineupOfNames = (names: string[]): Schema<'Reference'>[] => names.map((nam
 // A cancelled set of an event, played by these artists.
 function eventSet(names: string[]): Schema<'EventSet'> {
   const performers = lineupOfNames(names)
-  return { id: names.join('-'), performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], cancelled: true, soundcloudTrack: null, youtubeVideo: null, youtubeVideoOffsetMs: 0, cover: null }
+  return { id: names.join('-'), performers, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], cancelled: true, soundcloudTrack: null, youtubeVideo: null, youtubeVideoOffsetMs: 0, cover: null, staffPick: false }
 }
 
 const ids = (events: PublicEvent[]) => events.map((event) => event.id)

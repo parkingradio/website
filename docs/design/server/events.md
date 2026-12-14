@@ -44,6 +44,7 @@ A set of an event has:
 | `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
 | `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
+| `staffPick` | boolean | Whether it's a staff pick (see [Staff picks, in Sessions](sessions.md#staff-picks)) |
 
 A set of an event is also public on its own, as a **public set**: a set of an event, as above, with `session`, its
 session's `id`, `title`, `start` and `takeover`, as its event gives them.
@@ -73,8 +74,8 @@ those before it. To go through past events, ask for a range, e.g. a few months a
 [Sets' order, in Sessions](sessions.md#sets-order)). It can give only those that match all of the filters it's given:
 an artist among their performers, the collective whose takeover their event is, any of the genres it's given among
 their `genres`, whether they're recorded, i.e. have a `soundcloudTrack`, even one whose `url` is null, or a
-`youtubeVideo`, whether they're cancelled, and a time range, `from` and `to`, like the events', which is about their
-event's `start`.
+`youtubeVideo`, whether they're cancelled, whether they're staff picks, and a time range, `from` and `to`, like the
+events', which is about their event's `start`.
 
 ## `GET /api/events`
 
@@ -106,6 +107,7 @@ Every query parameter can be left out, and the list only has the public sets tha
 | `genre` | A genre, an id of `GENRES` in `server/src/artists/profile.ts`: only the sets with it among their `genres`. It can be given more than once, e.g. `genre=techno&genre=house`, for the sets with any of them |
 | `recorded` | `true` for only the sets with a `soundcloudTrack`, even one whose `url` is null, or a `youtubeVideo`, `false` for only those with neither |
 | `cancelled` | `true` for only the cancelled sets, `false` for only those that aren't |
+| `staffPick` | `true` for only the staff picks, `false` for only the other sets |
 | `from` | An instant: only the sets of the events that start at that instant or after it |
 | `to` | An instant: only the sets of the events that start before it |
 
@@ -115,8 +117,8 @@ Every query parameter can be left out, and the list only has the public sets tha
 | `sets` | list of public sets | Every one that matches, in the order of [Public sets](#public-sets) |
 
 Fails with 400 if a query parameter other than `genre` is given more than once, if a `genre` isn't one of `GENRES`, if
-`recorded` or `cancelled` isn't `true` or `false`, if `from` or `to` is empty or isn't an instant with Québec's offset
-then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`.
+`recorded`, `cancelled` or `staffPick` isn't `true` or `false`, if `from` or `to` is empty or isn't an instant with
+Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't before `to`.
 
 ## `GET /api/sets/:id`
 

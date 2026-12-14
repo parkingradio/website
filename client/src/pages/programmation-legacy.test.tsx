@@ -33,6 +33,7 @@ function eventSet(names: string[], cancelled = false): Schema<'EventSet'> {
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
     cover: null,
+    staffPick: false,
   }
 }
 

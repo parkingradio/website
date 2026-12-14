@@ -26,6 +26,7 @@ export const EventSet = SetBody.pick({
   youtubeVideo: true,
   youtubeVideoOffsetMs: true,
   cover: true,
+  staffPick: true,
 })
   .extend({
     cancelled: z.boolean(),
@@ -87,6 +88,7 @@ export function eventSet(row: StoredSet): EventSet {
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     cover: setCover(row.youtubeVideoId),
+    staffPick: row.staffPick,
   }
 }
 

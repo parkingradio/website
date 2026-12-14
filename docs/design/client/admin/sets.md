@@ -2,9 +2,10 @@
 
 At `/admin/sets`: the sets on their own, whatever their session (see
 [Sets, in Sessions](../../server/sessions.md#sets)). A set's status is shown as "planifié", "joué" or "annulé", and its
-rows are colored by status (see [Status colors](layout.md#status-colors)). Sets are named as outside their session's
-page, with their session's title and day, e.g. "Set de Aurore, HAUTE RIVE TAKEOVER, sam. 14 nov. 2026" (see
-[Names, in Sessions](sessions.md#names)), but for a set's page's title.
+rows are colored by status (see [Status colors](layout.md#status-colors)). The staff picks (see
+[Staff picks, in Sessions](../../server/sessions.md#staff-picks)) are called "℗picks", with the character "℗" (U+2117).
+Sets are named as outside their session's page, with their session's title and day, e.g. "Set de Aurore, HAUTE RIVE
+TAKEOVER, sam. 14 nov. 2026" (see [Names, in Sessions](sessions.md#names)), but for a set's page's title.
 
 ## The list
 
@@ -12,8 +13,10 @@ The section lists the sets, each with:
 
 - Its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), small, in 16:9, or a plain grey box of the
   same size when it has none, like [Rotation radio](rotation.md)'s, though smaller, so that the list fits beside the
-  menu on a laptop's screen. Screen readers skip it, since the row names the set.
-- Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)).
+  menu on a laptop's screen. A ℗pick's has a small "℗" in its top-left corner, white on a black square. Screen readers
+  skip it, since the row names the set.
+- Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)), which screen readers read
+  with "℗pick" after it for a ℗pick.
 - Its session's title ("Session"), linking to the session's page.
 - "Durée", "Artistes", "Prestation", "Genres", "Liens" and "Statut", as a session's set rows show them (see
   [A session's page](sessions.md#a-sessions-page)). Its status is a dropdown that changes it as soon as another status
@@ -26,16 +29,18 @@ The section lists the sets, each with:
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
-matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays.
+matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. Next to them, a toggle
+button, "℗picks", shows only the ℗picks while it's on (see [Toggle buttons](layout.md#toggle-buttons)). It's off when
+the list opens, and the address has `staffPick=true` while it's on, and leaves it out otherwise. The status buttons and
+the toggle each count what the search and the other find, e.g. "℗picks (4)".
 
 A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
 genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
-"samedi 14 novembre 2026", which "14 nov" finds), or "date à déterminer". The buttons count the sets that the search
-finds. Clicking "Date" (`date`, by session, as the list of sessions sorts them by date, a session's sets in their order
-either way), "Session" (`session`, by its title), "Artistes" (`artists`, by their performers' names, in order) or
-"Statut" (`status`: planifié, joué, then annulé) sorts the list by that column, and clicking it again sorts it the other
-way around. The list opens by date, the earliest first in "planifiés", and the latest first with another status or
-"tous", as the list of sessions does.
+"samedi 14 novembre 2026", which "14 nov" finds), or "date à déterminer". Clicking "Date" (`date`, by session, as the
+list of sessions sorts them by date, a session's sets in their order either way), "Session" (`session`, by its title),
+"Artistes" (`artists`, by their performers' names, in order) or "Statut" (`status`: planifié, joué, then annulé) sorts
+the list by that column, and clicking it again sorts it the other way around. The list opens by date, the earliest first
+in "planifiés", and the latest first with another status or "tous", as the list of sessions does.
 
 ## A set's page
 
@@ -50,7 +55,11 @@ then shows:
   It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,
   and say « La session est annulée : on ne peut pas rétablir le set. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status can change its
-  session's (see [Status, in Sessions](../../server/sessions.md#status)).
+  session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise, whether the set is a
+  ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), which can be used whatever its
+  status or its session's, and which team member last changed it, and when, and why it couldn't be changed. Residents
+  can't use it, which says « Les résidents ne peuvent pas choisir les ℗picks. » (see
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see
   [Moving it to another session](#moving-it-to-another-session)).
@@ -124,8 +133,8 @@ place of « précédente » and « suivante ».
 
 - `GET /api/admin/sets`, for the list, and on a set's page, for « précédente » and « suivante », and
   `PUT /api/admin/sets/:id/status`, to change a set's status from the list.
-- `GET /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`, `PATCH /api/admin/sets/:id` and
-  `DELETE /api/admin/sets/:id`, for a set's page.
+- `GET /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`, `PUT /api/admin/sets/:id/staff-pick`,
+  `PATCH /api/admin/sets/:id` and `DELETE /api/admin/sets/:id`, for a set's page.
 - `GET /api/admin/sessions`, in the panel that moves the set to another session, each time it opens, and
   `PUT /api/admin/sets/:id/session`, to move it.
 - `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and

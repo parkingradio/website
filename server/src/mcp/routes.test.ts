@@ -40,6 +40,7 @@ const EVENT = {
 // What the tools give of a set, the team's and the public's: its summary.
 const SET = {
   ...{ id: 's', performers: [{ id: 'a', name: 'Aurore' }], durationMinutes: 60, genres: ['techno'], soundcloudTrack: { id: '1', url: null }, youtubeVideo: null },
+  staffPick: true,
   session: { id: 'e', title: 'GUEST MIXES', start: '2026-11-24T21:00:00-05:00', takeover: null },
 }
 // The rest of a set, which the summaries leave out.

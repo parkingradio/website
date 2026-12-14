@@ -2426,6 +2426,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sets/{id}/staff-pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session */
+        put: operations["update_set_staff_pick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sets/{id}/position": {
         parameters: {
             query?: never;
@@ -4511,6 +4528,8 @@ export interface components {
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
+            /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
+            staffPick: boolean;
             cancelled: boolean;
             soundcloudTrack: {
                 id: string;
@@ -4692,6 +4711,8 @@ export interface components {
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
+            /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
+            staffPick: boolean;
             cancelled: boolean;
             soundcloudTrack: {
                 id: string;
@@ -4968,6 +4989,10 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
             statusUpdatedBy: string | null;
             statusUpdatedAt: string | null;
+            /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
+            staffPick: boolean;
+            staffPickUpdatedBy: string | null;
+            staffPickUpdatedAt: string | null;
         };
         /** @description An application the set comes from, when it was received, and its artist */
         SetApplicationLink: {
@@ -5038,6 +5063,10 @@ export interface components {
             status: components["schemas"]["SessionStatus"];
             statusUpdatedBy: string | null;
             statusUpdatedAt: string | null;
+            /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
+            staffPick: boolean;
+            staffPickUpdatedBy: string | null;
+            staffPickUpdatedAt: string | null;
             /** @description Its session's id, title, start, status, whether it is announced, takeover, and assignees */
             session: {
                 id: string;
@@ -8232,6 +8261,8 @@ export interface operations {
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
                 /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
                 recorded?: "true" | "false";
+                /** @description "true" for only the staff picks, "false" for only the other sets: both when it is left out */
+                staffPick?: "true" | "false";
                 /** @description Only the sets with any of these statuses */
                 status?: components["schemas"]["SessionStatus"][];
                 /** @description Only the sets of the sessions that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00". Leaves out those without a start */
@@ -8620,6 +8651,83 @@ export interface operations {
             };
         };
     };
+    update_set_staff_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    staffPick: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        session: components["schemas"]["Session"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     update_set_position: {
         parameters: {
             query?: never;
@@ -8829,6 +8937,8 @@ export interface operations {
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
                 /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
                 recorded?: "true" | "false";
+                /** @description "true" for only the staff picks, "false" for only the other sets: both when it is left out */
+                staffPick?: "true" | "false";
                 /** @description "true" for only the cancelled sets, "false" for only those that are not: both when it is left out */
                 cancelled?: "true" | "false";
                 /** @description Only the sets of the events that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */

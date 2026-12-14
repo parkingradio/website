@@ -274,6 +274,13 @@
       "when": 1797220915616,
       "tag": "0038_soundcloud_account_and_youtube_handle",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797255346186,
+      "tag": "0039_set_staff_picks",
+      "breakpoints": true
     }
   ]
 }

@@ -79,6 +79,7 @@ function changeSet(id: string, changes: Partial<StoredSet>) {
 const NEW = { updatedBy: null, updatedAt: null, status: 'planned' as const, statusUpdatedBy: null, statusUpdatedAt: null }
 const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdatedAt: null }
 const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
+const NOT_PICKED = { staffPick: false, staffPickUpdatedBy: null, staffPickUpdatedAt: null }
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
 function newSet(sessionId: string, { performers: sent, applicationIds, ...set }: NewSet, position: number): StoredSet {
@@ -86,6 +87,7 @@ function newSet(sessionId: string, { performers: sent, applicationIds, ...set }:
     id: `set-${++nextId}`,
     createdAt: CREATED_AT,
     ...NEW,
+    ...NOT_PICKED,
     ...set,
     // The database's default.
     youtubeVideoOffsetMs: set.youtubeVideoOffsetMs ?? 0,
@@ -158,6 +160,7 @@ const store: SessionsStore = {
     changeSet(id, { ...changes, ...(sent && performers(sent)), ...setApplications(applicationIds) }),
   ),
   setSetStatus: vi.fn<SessionsStore['setSetStatus']>(async (id, change) => changeSet(id, change)),
+  setStaffPick: vi.fn<SessionsStore['setStaffPick']>(async (id, change) => changeSet(id, change)),
   moveSet: vi.fn<SessionsStore['moveSet']>(async (id, position) => {
     const session = sessionOf(id)
     if (!session) return null
@@ -1206,6 +1209,8 @@ describe('sessions routes', () => {
         ['status=done&status=cancelled', { statuses: ['done', 'cancelled'] }],
         ['recorded=true', { recorded: true }],
         ['recorded=false&from=2026-11-09T00:00-05:00', { recorded: false, from }],
+        ['staffPick=true', { staffPick: true }],
+        ['staffPick=false&recorded=true', { staffPick: false, recorded: true }],
         // Only the public list takes it.
         ['cancelled=true', {}],
       ] as const) {
@@ -1225,6 +1230,8 @@ describe('sessions routes', () => {
         ['status=maybe', 'The status must be one of planned, done, cancelled'],
         ['recorded=yes', '`recorded` must be true or false'],
         ['recorded=true&recorded=false', '`recorded` must be true or false'],
+        ['staffPick=1', '`staffPick` must be true or false'],
+        ['staffPick=true&staffPick=true', '`staffPick` must be true or false'],
         ['from=2026-11-09T00:00-05:00&to=2026-11-09T00:00-05:00', '`from` must be before `to`'],
       ]) {
         const response = await send(app, 'GET', `/api/admin/sets?${query}`)
@@ -1610,6 +1617,9 @@ describe('sessions routes', () => {
           status: 'planned',
           statusUpdatedBy: null,
           statusUpdatedAt: null,
+          staffPick: false,
+          staffPickUpdatedBy: null,
+          staffPickUpdatedAt: null,
         },
       ])
       // The link is reduced before it's resolved.
@@ -1871,6 +1881,64 @@ describe('sessions routes', () => {
       response = await send(app, 'PUT', '/api/admin/sets/set-2/status', { status: 'planned' })
       expect(response.statusCode).toBe(409)
       expect(response.json()).toEqual({ ok: false, error: 'This session is cancelled', session: expect.objectContaining({ id: 'session-1' }), set: null })
+    })
+  })
+
+  describe('PUT /api/admin/sets/:id/staff-pick', () => {
+    const URL = '/api/admin/sets/set-2/staff-pick'
+
+    it('makes the set a staff pick, or not, says who did, without changing the set, and returns its session', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      let response = await send(app, 'PUT', URL, { staffPick: true })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().session.sets[0]).toMatchObject({
+        staffPick: true,
+        staffPickUpdatedBy: 'admin@example.com',
+        staffPickUpdatedAt: expect.any(String),
+        updatedBy: null,
+        updatedAt: null,
+        statusUpdatedBy: null,
+      })
+      response = await send(app, 'PUT', URL, { staffPick: false })
+      expect(response.json().session.sets[0]).toMatchObject({ staffPick: false, staffPickUpdatedBy: 'admin@example.com', updatedBy: null })
+      expect(store.setStaffPick).toHaveBeenLastCalledWith('set-2', { staffPick: false, staffPickUpdatedBy: 'admin@example.com', staffPickUpdatedAt: expect.any(Date) })
+    })
+
+    it('refuses anything but whether it is one, and responds 404 for a set that does not exist', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      const cookies = await sessionCookies()
+      const refused = [
+        ...[{}, { staffPick: null }, { staffPick: 'true' }, { staffPick: 1 }].map((payload) => send(app, 'PUT', URL, payload)),
+        app.inject({ method: 'PUT', url: URL, payload: 'null', headers: { 'content-type': 'application/json' }, cookies }),
+      ]
+      for (const response of await Promise.all(refused)) {
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error: 'staffPick must be true or false' })
+      }
+      expect((await send(app, 'PUT', URL, { staffPick: true, by: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `by`' })
+      expect(store.setStaffPick).not.toHaveBeenCalled()
+      const response = await send(app, 'PUT', '/api/admin/sets/set-9/staff-pick', { staffPick: true })
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ ok: false, error: 'No such set' })
+    })
+
+    it('is for staff and admins, not residents', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      const response = await app.inject({ method: 'PUT', url: URL, payload: { staffPick: true }, cookies: await sessionCookies(RESIDENT) })
+      expect(response.statusCode).toBe(403)
+      expect(response.json()).toEqual({ ok: false, error: 'Only staff and admins can do this' })
+      expect(store.setStaffPick).not.toHaveBeenCalled()
+    })
+
+    it('is the only way to make a set a staff pick: adding or changing a set refuses it', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      expect((await addSet(app, 'session-1', { staffPick: true })).json()).toEqual({ ok: false, error: 'Unknown field: `staffPick`' })
+      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { staffPick: true })).json()).toEqual({ ok: false, error: 'Unknown field: `staffPick`' })
+      expect(rows[0].sets[0].staffPick).toBe(false)
     })
   })
 

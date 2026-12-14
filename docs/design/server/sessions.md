@@ -55,7 +55,8 @@ A session, as the endpoints below return it, also has:
 
 Every set belongs to a session: the one it's added to, or added with, or the one it was last moved to (see
 [Sets' order](#sets-order)). Sets are in their sessions, and are also listed on their own, each with a few of its
-session's fields, e.g. to find an artist's sets, or those of a genre (see [`GET /api/admin/sets`](#get-apiadminsets)).
+session's fields, e.g. to find an artist's sets, those of a genre, or the staff picks (see
+[`GET /api/admin/sets`](#get-apiadminsets)).
 The `total` of a list of sessions counts sessions, not sets. A session can be added with its sets, all of them or
 nothing, in a single request, whose errors about one of the sets say which it is, by its place in the list of sets sent,
 from 0, `setIndex` (see [`POST /api/admin/sessions`](#post-apiadminsessions)). A set has:
@@ -79,10 +80,12 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `cover` | string or null | See [Covers](#covers) |
+| `staffPick` | boolean | Whether the set is a staff pick: see [Staff picks](#staff-picks) |
+| `staffPickUpdatedBy`, `staffPickUpdatedAt` | string or null | Who last made it a staff pick, or not (a team member's email), and when |
 
 A set can be in the radio's rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)). Deleting it,
 or its session, takes it out. Cancelling it, removing its video, or un-announcing its session gets it skipped while that
@@ -451,6 +454,12 @@ YouTube Studio, not through the API. `cover` is the thumbnail's 1280 × 720 size
 against YouTube, which responds 404, with a 120 × 90 grey placeholder, when the video has no thumbnail of that size.
 Apps use `cover` rather than making it from the video, since where covers come from can change.
 
+## Staff picks
+
+The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. Any set can be one,
+whatever its status, and whether its session is announced or not. Only staff and admins choose them, with
+[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick).
+
 ## Events on RA
 
 Parking Radio lists its sessions as events on Resident Advisor, under its promoter page (see
@@ -638,6 +647,7 @@ Every query parameter can be left out, and the list only has the sets that match
 | `genre` | A genre, an id of `GENRES` in `server/src/artists/profile.ts`: only the sets with it among their `genres`. It can be given more than once, e.g. `genre=techno&genre=house`, for the sets with any of them |
 | `status` | A status (see [Status](#status)): only the sets with that status. It can be given more than once, for the sets with any of them |
 | `recorded` | `true` for only the sets with a `soundcloudTrack` or a `youtubeVideo`, `false` for only those with neither |
+| `staffPick` | `true` for only the staff picks, `false` for only the other sets (see [Staff picks](#staff-picks)) |
 | `from` | An instant (see [Times, in Conventions](README.md#conventions)): only the sets of the sessions that start at that instant or after it, which leaves out those without a start |
 | `to` | An instant: only the sets of the sessions that start before it, which leaves out those without a start |
 
@@ -648,9 +658,9 @@ Every query parameter can be left out, and the list only has the sets that match
 | `sets` | list of sets | Whatever their status, each with `session`, its session's `id`, `title`, `start`, `status`, `announced`, `takeover` and `assignees`, e.g. to tell which sets a resident can change (see [Assignees](#assignees)). In the order of their sessions, as [`GET /api/admin/sessions`](#get-apiadminsessions) gives them, then in their order within each one (see [Sets' order](#sets-order)) |
 
 Fails with 400 if a query parameter other than `genre` and `status` is given more than once, if a `genre` isn't one of
-`GENRES`, if a `status` isn't one of the statuses, if `recorded` isn't `true` or `false`, if `from` or `to` is empty or
-isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999, in UTC, or if `from`
-isn't before `to`.
+`GENRES`, if a `status` isn't one of the statuses, if `recorded` or `staffPick` isn't `true` or `false`, if `from` or
+`to` is empty or isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999, in UTC,
+or if `from` isn't before `to`.
 
 ## `GET /api/admin/sets/:id`
 
@@ -665,11 +675,11 @@ Fails with 404 when there's no such set.
 
 Changes the fields of a set it's sent, even when its session is cancelled, and leaves the others as they are (see
 [Changes, in Conventions](README.md#conventions)). It doesn't change the set's session (see
-[`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession)), its place among its session's sets, or its
-status. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and only resolves `soundcloudTrack`
-when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is then,
-and fails like it, but with 400 when there's no field, with 404 when there's no such set, which is checked before the
-track is resolved, and without the 409 for a cancelled session.
+[`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession)), its place among its session's sets, its status, or
+whether it's a staff pick. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and only resolves
+`soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`, with the
+session as it is then, and fails like it, but with 400 when there's no field, with 404 when there's no such set, which
+is checked before the track is resolved, and without the 409 for a cancelled session.
 
 ## `PUT /api/admin/sets/:id/status`
 
@@ -682,6 +692,16 @@ responds like `POST /api/admin/sessions/:id/sets`, with the session as it is the
 of these values, 404 when there's no such set, or 409 when the set wouldn't be cancelled anymore while its session is,
 with that session in `session`, or else while it has a rejected application, with `session` and `set` null (see
 [Applications](#applications)).
+
+## `PUT /api/admin/sets/:id/staff-pick`
+
+| Request field | Type | |
+|---|---|---|
+| `staffPick` | boolean | Whether the set is a staff pick |
+
+Makes a set a staff pick, or not (see [Staff picks](#staff-picks)), and says who did and when, but not that the set
+changed (`updatedBy` and `updatedAt`). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is
+then. Fails with 400 if `staffPick` isn't a boolean, and 404 when there's no such set.
 
 ## `PUT /api/admin/sets/:id/position`
 

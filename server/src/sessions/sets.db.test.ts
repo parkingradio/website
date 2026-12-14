@@ -228,6 +228,7 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
     const other = await createSession(DAY(10), [set([brume], { genres: ['house'] }), set([cyan])], { announced: true })
     const [house, cancelled] = other.sets.map(({ id }) => id)
     await admin('PUT', `/api/admin/sets/${cancelled}/status`, { status: 'cancelled' })
+    for (const id of [filmed, cancelled]) await admin('PUT', `/api/admin/sets/${id}/staff-pick`, { staffPick: true })
 
     for (const [query, ids] of [
       [`?artist=${brume}`, [both, house]],
@@ -240,6 +241,9 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
       ['?recorded=true', [both, filmed]],
       ['?recorded=false', [house, cancelled]],
       ['?recorded=false&genre=house', [house]],
+      ['?staffPick=true', [filmed, cancelled]],
+      ['?staffPick=false', [both, house]],
+      ['?staffPick=true&recorded=true', [filmed]],
       // From `from`, included, to `to`, excluded, by their session's start.
       [`?from=${encodeURIComponent(DAY(10))}&to=${encodeURIComponent(DAY(20))}`, [house, cancelled]],
       [`?from=${encodeURIComponent('2026-01-10T21:01-05:00')}`, [both, filmed]],
@@ -263,5 +267,11 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
     expect(await teamIds()).toEqual([hidden.sets[0].id, event.sets[0].id])
     expect(await publicIds()).toEqual([event.sets[0].id])
     expect(await publicIds(`?artist=${ana}`)).toEqual([event.sets[0].id])
+    // A staff pick too, until its session is announced.
+    await admin('PUT', `/api/admin/sets/${hidden.sets[0].id}/staff-pick`, { staffPick: true })
+    expect(await teamIds('?staffPick=true')).toEqual([hidden.sets[0].id])
+    expect(await publicIds('?staffPick=true')).toEqual([])
+    await admin('PUT', `/api/admin/sessions/${hidden.id}/announced`, { announced: true })
+    expect(await publicIds('?staffPick=true')).toEqual([hidden.sets[0].id])
   })
 })

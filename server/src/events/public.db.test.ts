@@ -170,6 +170,8 @@ describe('GET /api/events', () => {
       { type: 'takeover', takeover: ondes, raEvent: '6683745', description: 'Une soirée', flyer: JPEG },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
+    // A staff pick, cancelled, though who made it one isn't public.
+    await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/staff-pick`, { staffPick: true })
     // Which only the team sees.
     await admin('PUT', `/api/admin/sessions/${takeover.id}/notes`, { notes: 'Prévoir le modulaire.' })
     await createSession(FUTURE(11), [set([cyan])], { announced: false })
@@ -208,6 +210,7 @@ describe('GET /api/events', () => {
               youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
               youtubeVideoOffsetMs: 4500,
               cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+              staffPick: false,
             },
             {
               id: takeover.sets[1].id,
@@ -222,6 +225,7 @@ describe('GET /api/events', () => {
               youtubeVideo: null,
               youtubeVideoOffsetMs: 0,
               cover: null,
+              staffPick: true,
             },
             {
               id: takeover.sets[2].id,
@@ -235,6 +239,7 @@ describe('GET /api/events', () => {
               youtubeVideo: null,
               youtubeVideoOffsetMs: 0,
               cover: null,
+              staffPick: false,
             },
           ],
           // Cyan's set is cancelled, and Ana is in it once.
@@ -287,6 +292,8 @@ describe('GET /api/sets', () => {
       { type: 'takeover', takeover: ondes },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
+    // A staff pick, cancelled, with its private link, though who made it one isn't public.
+    await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/staff-pick`, { staffPick: true })
     await createSession(PAST(11), [set([cyan])], { announced: false })
     const cancelled = await createSession(PAST(9), [set([cyan])])
     await admin('PUT', `/api/admin/sessions/${cancelled.id}/status`, { status: 'cancelled' })
@@ -309,6 +316,7 @@ describe('GET /api/sets', () => {
           youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
           youtubeVideoOffsetMs: -4500,
           cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+          staffPick: false,
           session: event,
         },
         {
@@ -324,6 +332,7 @@ describe('GET /api/sets', () => {
           youtubeVideo: null,
           youtubeVideoOffsetMs: 0,
           cover: null,
+          staffPick: true,
           session: event,
         },
         // The set of a cancelled event is cancelled with it.

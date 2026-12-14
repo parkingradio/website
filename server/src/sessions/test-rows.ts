@@ -58,6 +58,9 @@ export const storedSet = (names: string[], status: StoredSet['status'] = 'planne
   status,
   statusUpdatedBy: null,
   statusUpdatedAt: null,
+  staffPick: false,
+  staffPickUpdatedBy: null,
+  staffPickUpdatedAt: null,
   performers: names.map((name) => ({ id: `artist-${name}`, name })),
   applications: [],
 })

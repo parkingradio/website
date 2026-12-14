@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect, adminMenu, logIn, own, resident, setFormLoaded } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, own, resident, setFormLoaded } from './fixtures.ts'
 
 // The sets on their own: their list, and each one's page, where it's changed, moved and deleted, with sessions and sets of
 // the tests' own (see `own`), which the list's search finds. What the list shows, and in which order, is checked by the
@@ -90,6 +90,50 @@ test("a set's page, opened from the list, goes through it, then moves the set to
   }
 })
 
+test("a set's page makes it a ℗pick, which the list then shows, marked, among the ℗picks only, and goes through them", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const { artistId, addSession } = await ownArtist(page, testInfo)
+  const session = await addSession(`E2E ${unique} PICKS`, `${day}T20:00-04:00`, 180, 3)
+
+  try {
+    await page.goto(`/admin/sets?status=all&search=${encodeURIComponent(`${unique} PICKS`)}`)
+    const rows = page.getByRole('table').getByRole('row').filter({ hasText: `E2E ${unique} PICKS` })
+    await expect(rows).toHaveCount(3)
+    await expect(page.locator('.admin-staff-pick-badge')).toHaveCount(0)
+
+    // The second one's page, which makes it a ℗pick, without changing it.
+    await rows.nth(1).locator('a[href^="/admin/sets/"]').click()
+    await expect(page.getByText('2 / 3')).toBeVisible()
+    const staffPick = page.getByRole('button', { name: '℗pick', exact: true })
+    await expect(staffPick).toHaveAttribute('aria-pressed', 'false')
+    await staffPick.click()
+    await expect(staffPick).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(`℗pick changé par ${admin.email} le `, { exact: false })).toBeVisible()
+    const saved = (await (await page.request.get(`/api/admin/sets/${session.sets[1].id}`)).json()).set
+    expect(saved).toMatchObject({ staffPick: true, staffPickUpdatedBy: admin.email, updatedBy: null })
+
+    // Back in the list, marked, and the only one among the ℗picks, which the list's address and its links keep.
+    await page.getByRole('link', { name: '← sets' }).click()
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(1).locator('.admin-staff-pick-badge')).toBeVisible()
+    await expect(rows.nth(1).getByRole('link', { name: /, ℗pick$/ })).toBeVisible()
+    const picks = page.getByRole('button', { name: '℗picks (1)' })
+    await expect(picks).toHaveAttribute('aria-pressed', 'false')
+    await picks.click()
+    await expect(picks).toHaveAttribute('aria-pressed', 'true')
+    await expect(rows).toHaveCount(1)
+    expect(new URL(page.url()).searchParams.get('staffPick')).toBe('true')
+    await rows.first().locator('a[href^="/admin/sets/"]').click()
+    await expect(page.getByText('1 / 1')).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(`/admin/sets/${session.sets[1].id}`)
+  } finally {
+    expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
+    expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
+  }
+})
+
 test("a resident changes the sets of the sessions assigned to them, from the list or their pages, but not the others'", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
@@ -117,6 +161,8 @@ test("a resident changes the sets of the sessions assigned to them, from the lis
     // Their set's page, whose controls they can use, and the other one's, whose controls they can't.
     await page.goto(`/admin/sets/${session.sets[0].id}`)
     await expect(page.getByRole('button', { name: 'modifier', exact: true })).not.toHaveAttribute('aria-disabled')
+    // But they don't choose the ℗picks, even among their own sets.
+    await expect(page.getByRole('button', { name: '℗pick', exact: true })).toHaveAccessibleDescription('Les résidents ne peuvent pas choisir les ℗picks.')
     await page.goto(`/admin/sets/${other.sets[0].id}`)
     for (const name of ['modifier', 'déplacer', 'supprimer le set']) {
       await expect(page.getByRole('button', { name, exact: true })).toHaveAccessibleDescription(why)

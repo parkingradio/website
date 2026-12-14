@@ -659,6 +659,8 @@ export type SeedSet = Pick<SetFields, 'durationMinutes'> &
     soundcloudTrack?: string
     // Whether it's in the radio's rotation of sets, in the order the sets come in here.
     rotation?: boolean
+    // Whether it's one of the team's staff picks, its ℗picks.
+    staffPick?: boolean
     // The applications the set comes from, each one of its performers', at most one per performer, each by its days
     // (see `SeedApplication`), which tell it from their other applications.
     applications?: number[][]
@@ -783,11 +785,17 @@ export const SEED_SESSIONS: SeedSession[] = [
     [
       recorded('MIRO VELANE', 'jeysyano', 'ktTsEHfsQdA', ['techno', 'hard-techno', 'acid', 'ebm-industrial']),
       recorded('NOX BRUMAL', 'lexferenda', '00hn04sElAs', ['ambient', 'experimental']),
-      recorded('TERRAFORMEUSE', 'softwarewolfe', '1HUqys2m2fU'),
+      // A staff pick, as are a few other recorded sets of the announced sessions, so that they're public with their
+      // covers, and the guest's set of BÉTON 140, which isn't public, since its session isn't announced.
+      { ...recorded('TERRAFORMEUSE', 'softwarewolfe', '1HUqys2m2fU'), staffPick: true },
     ],
     { takeover: 'Haie Vive' },
   ),
-  played(52, [recorded('SIRÈNE', 'deneb', 'JZSPYmZZ_1U', ['house', 'disco']), recorded('BOUMIX', 'boomy', 'I40svMNkmdM'), recorded('PLUMEFEUTRE', 'crissemarqueur', '6Cyve922ib4', ['electro'])]),
+  played(52, [
+    { ...recorded('SIRÈNE', 'deneb', 'JZSPYmZZ_1U', ['house', 'disco']), staffPick: true },
+    recorded('BOUMIX', 'boomy', 'I40svMNkmdM'),
+    recorded('PLUMEFEUTRE', 'crissemarqueur', '6Cyve922ib4', ['electro']),
+  ]),
   played(44, [recorded('lumio', 'esile', 'ZRyaKC8S4aI', ['downtempo']), recorded('Margot Lafleur', 'chloelallouz', 'imjJl6feoM0'), recorded('SYNTH3TIC ÉCHO', 'simulat3dhuman', 'fKOHZ10XrIQ', ['synthwave', 'italo'])]),
   // Whose sets can be added to the rotation, but aren't in it.
   played(
@@ -805,7 +813,7 @@ export const SEED_SESSIONS: SeedSession[] = [
       recorded('Reinette Jr', 'queeniejr-20261029', 'kLcswPJayeo', ['house', 'disco']),
       // Two genres that fit on a line in Rotation radio's column of genres, with little room to spare, which
       // tests/rotation.spec.ts relies on.
-      recorded('Talia', 'vayia', '9LRBWCfX5iY', ['tech-house', 'deep-house']),
+      { ...recorded('Talia', 'vayia', '9LRBWCfX5iY', ['tech-house', 'deep-house']), staffPick: true },
       recorded('Gaspard Rivet', 'mizen', 'IT57ovDzKzo'),
     ],
     { takeover: 'PANKRAT' },
@@ -822,7 +830,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     durationMinutes: 300,
     status: 'done',
     sets: [
-      { performers: ['DJ.Poutine@Example.com'], durationMinutes: 90, performanceTypes: ['dj'], youtubeVideo: 'bEtOnGuEsT1', status: 'done' },
+      { performers: ['DJ.Poutine@Example.com'], durationMinutes: 90, performanceTypes: ['dj'], youtubeVideo: 'bEtOnGuEsT1', status: 'done', staffPick: true },
       {
         performers: ['Mathis', 'Rosalie'],
         durationMinutes: 210,

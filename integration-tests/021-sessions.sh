@@ -14,7 +14,7 @@
 # takeover, or changing a set, while that collective, or one of its performers, is deleted, the applications
 # sets and sessions come from, which applications list, their rules, and deleting them, even while a set is given one,
 # what a rejected application keeps its sets and sessions from, even while they change,
-# announcing a session, and its notes, which don't count as changing it.
+# announcing a session, and its notes, and making a set a staff pick, which don't count as changing them.
 #
 # These tests can't reach SoundCloud, so they only check what happens to a track's link before it's resolved.
 
@@ -508,6 +508,22 @@ expect_body_contains "\"start\":\"2026-11-21T21:00:00-05:00\",\"end\":\"2026-11-
 expect_body_contains "{\"id\":\"${second}\",\"performers\":[{\"id\":\"${ana}\",\"name\":\"Ana\"}],\"durationMinutes\":60,"
 expect_body_contains "\"updatedBy\":\"${ADMIN_EMAIL}\""
 [ "$(sql "select count(*) from sets where session_id = '${first}' and updated_by is not null")" = 0 ] || fail "expected the sets not to be changed"
+
+echo "  a set is made a staff pick, or not, only with its own endpoint, which says who did, without counting as changing it"
+json PUT "${SETS}/${opening}/staff-pick" '{"staffPick":true}'
+expect_status 200
+expect_body_contains "\"staffPick\":true,\"staffPickUpdatedBy\":\"${ADMIN_EMAIL}\""
+[ "$(sql "select staff_pick and staff_pick_updated_by = '${ADMIN_EMAIL}' and staff_pick_updated_at is not null and updated_by is null from sets where id = '${opening}'")" = t ] \
+    || fail "expected the set to be a staff pick, without changing who last changed it"
+json GET "${SETS}?staffPick=true"
+expect_status 200
+[ "$(set_ids)" = "${opening} " ] || { _show_body; fail "expected only the staff pick"; }
+json PATCH "${SETS}/${opening}" '{"staffPick":false}'
+expect_status 400
+expect_body_contains '"error":"Unknown field: `staffPick`"'
+json PUT "${SETS}/${opening}/staff-pick" '{"staffPick":false}'
+expect_status 200
+[ "$(sql "select staff_pick from sets where id = '${opening}'")" = f ] || fail "expected the set not to be a staff pick anymore"
 json PATCH "${SESSIONS}/${first}" "$(session_json null 120 "\"type\":\"takeover\",\"takeover\":\"${ondes}\",\"raEvent\":\"6683745\"")"
 expect_status 200
 [ "$(set_ids)" = "${opening} ${second} ${unplaced} " ] || { _show_body; fail "expected the sets in their order"; }

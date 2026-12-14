@@ -166,6 +166,7 @@ describe('the rotation of sets', () => {
         youtubeVideo: { id: video(created - 1), url: `https://www.youtube.com/watch?v=${video(created - 1)}` },
         youtubeVideoOffsetMs: -4500,
         cover: `https://i.ytimg.com/vi/${video(created - 1)}/maxresdefault.jpg`,
+        staffPick: false,
         session: { id: session.id, title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
       },
       startedAt: changed.current.startedAt,

@@ -1,5 +1,5 @@
 import { useImperativeHandle, useRef } from 'react'
-import type { ButtonHTMLAttributes, MouseEvent, Ref } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react'
 import { Link } from 'react-router'
 import { useTooltip } from './use-tooltip'
 
@@ -68,5 +68,27 @@ export function ButtonLink({ to, label, unavailable }: { to: string; label: stri
     <Link to={to} className="admin-button">
       {label}
     </Link>
+  )
+}
+
+// A button that's on or off, `pressed`, which clicking turns off or on, saying which to `onToggle` (see "Toggle buttons"
+// in docs/design/client/admin/layout.md). Like any Button, it's greyed out, on or off, while `busy`, or `unavailable`.
+export function ToggleButton({
+  pressed,
+  onToggle,
+  busy,
+  unavailable,
+  children,
+}: {
+  pressed: boolean
+  onToggle: (pressed: boolean) => void
+  busy?: boolean
+  unavailable?: string | null
+  children: ReactNode
+}) {
+  return (
+    <Button className="admin-toggle" aria-pressed={pressed} busy={busy} unavailable={unavailable} onClick={() => onToggle(!pressed)}>
+      {children}
+    </Button>
   )
 }

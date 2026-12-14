@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
-import type { Session } from '../../session-fields'
+import type { Session, SetWithSession } from '../../session-fields'
 import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced, visibleText } from '../../test-utils'
 import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
@@ -131,9 +131,17 @@ const moveButton = () => within(screen.getByRole('heading', { level: 3 }).closes
 // each session's in their order.
 const SESSIONS = [UNDATED, ONDES, SOIREE, CANCELLED]
 const SETS = SESSIONS.flatMap(setsWithSession)
-const LIST = { ...LOGGED_IN, '/api/admin/sets': { ok: true, total: SETS.length, sets: SETS } }
-// The list, and each set's page.
-const PAGES = { ...LIST, ...Object.fromEntries(SETS.map((set) => [`/api/admin/sets/${set.id}`, { ok: true, set }])) }
+const list = (sets: SetWithSession[]) => ({ ...LOGGED_IN, '/api/admin/sets': { ok: true, total: sets.length, sets } })
+// The list of `sets`, and each one's page.
+const pages = (sets: SetWithSession[]) => ({ ...list(sets), ...Object.fromEntries(sets.map((set) => [`/api/admin/sets/${set.id}`, { ok: true, set }])) })
+const LIST = list(SETS)
+const PAGES = pages(SETS)
+// The same, with the staff picks, the ℗picks, among them: a planned set, a played one, and a cancelled one.
+const PICKED = ['set-1', 'set-2', 'set-7']
+const PICKED_SETS = SETS.map((set) =>
+  PICKED.includes(set.id) ? { ...set, staffPick: true, staffPickUpdatedBy: 'staff@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' } : set,
+)
+const PICKED_PAGES = pages(PICKED_SETS)
 
 function CurrentPath() {
   const location = useLocation()
@@ -163,6 +171,8 @@ const listed = () => rows().map((row) => `${row[1]} ${row[4]}`)
 // What the buttons of the group named `name` say, with how many sets each one shows.
 const counts = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((button) => button.textContent)
 const path = () => screen.getByTestId('path').textContent
+// The list's toggle of ℗picks, named with its count.
+const picksToggle = () => screen.getByRole('button', { name: /^℗picks \(\d+\)$/ })
 // Waits for a set's page, titled `name`.
 const title = (name: string) => waitFor(() => expect(screen.getByRole('heading', { level: 1, name: named(name) })).toBeInTheDocument())
 
@@ -259,8 +269,8 @@ describe('The list of sets', () => {
     await expectSearch('aurore', [])
     expect(screen.getByText('Aucun set ne correspond à la recherche.')).toBeInTheDocument()
     expect(counts('Statut')).toEqual(['tous (1)', 'planifiés (1)', 'joués (0)', 'annulés (0)'])
-    // The status is the list's only filter.
-    expect(screen.getAllByRole('group')).toHaveLength(1)
+    // The ℗picks' toggle counts what the search finds with the status.
+    expect(picksToggle()).toHaveTextContent('℗picks (0)')
   })
 
   it('says when no set has the status picked', async () => {
@@ -293,6 +303,70 @@ describe('The list of sets', () => {
     mockFetch({ ...LOGGED_IN, '/api/admin/sets': { ok: false, error: 'Boom' } })
     renderAt('/admin/sets')
     expect(await screen.findByRole('alert')).toHaveTextContent("Les sets n'ont pas pu être chargés : Boom")
+  })
+})
+
+describe('The ℗picks, in the list of sets', () => {
+  it('marks each one on its cover, which screen readers skip, and so reads it with its day', async () => {
+    mockFetch(PICKED_PAGES)
+    renderAt('/admin/sets?status=all')
+
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    const [picked, other] = screen.getAllByRole('row').filter((row) => within(row).queryByRole('link', { name: named(/^sam\. 14 nov\. 2026/) }))
+    // A drawing over the cover, rather than text, which screen readers skip.
+    const badge = picked.querySelector('.admin-cover-frame > svg.admin-staff-pick-badge')
+    expect(badge).toBeInTheDocument()
+    expect(badge?.previousElementSibling).toBe(picked.querySelector('img.admin-cover'))
+    expect(badge).toHaveAttribute('aria-hidden', 'true')
+    expect(badge).toHaveTextContent('')
+    expect(picked.querySelector('img.admin-cover')).toHaveAttribute('alt', '')
+    expect(within(picked).getByRole('link', { name: named('sam. 14 nov. 2026, ℗pick') })).toHaveAttribute('href', '/admin/sets/set-1?status=all')
+    expect(within(picked).getByText(', ℗pick')).toHaveClass('visually-hidden')
+    // Even without a cover.
+    expect(other.querySelector('.admin-cover-frame > svg.admin-staff-pick-badge')?.previousElementSibling).toHaveClass('admin-cover')
+    // The others have none.
+    const undated = screen.getAllByRole('row').find((row) => within(row).queryByRole('link', { name: 'date à déterminer' }))!
+    expect(undated.querySelector('.admin-staff-pick-badge')).not.toBeInTheDocument()
+  })
+
+  it('shows only them while their toggle is on, whatever their status, which their links keep, the toggle and the status buttons each counting what the search and the other find', async () => {
+    mockFetch(PICKED_PAGES)
+    renderAt('/admin/sets?status=all')
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    // A single button, off, on the status buttons' row, but not among them.
+    expect(picksToggle()).toHaveTextContent('℗picks (3)')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(picksToggle().closest('.admin-filter-row')).toBe(screen.getByRole('group', { name: 'Statut' }).parentElement)
+    expect(screen.getByRole('group', { name: 'Statut' })).not.toContainElement(picksToggle())
+
+    fireEvent.click(picksToggle())
+    expect(path()).toBe('/admin/sets?status=all&staffPick=true')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(listed()).toEqual(['sam. 14 nov. 2026, ℗pick Aurore, Brume', 'sam. 14 nov. 2026, ℗pick Cyan', 'lun. 31 août 2026, ℗pick Cyan'])
+    expect(counts('Statut')).toEqual(['tous (3)', 'planifiés (1)', 'joués (1)', 'annulés (1)'])
+    expect(screen.getByRole('link', { name: named('lun. 31 août 2026, ℗pick') })).toHaveAttribute('href', '/admin/sets/set-7?status=all&staffPick=true')
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^planifiés/ }))
+    expect(path()).toBe('/admin/sets?status=planned&staffPick=true')
+    expect(listed()).toEqual(['sam. 14 nov. 2026, ℗pick Aurore, Brume'])
+    expect(picksToggle()).toHaveTextContent('℗picks (1)')
+    await expectSearch('cyan', [])
+    expect(picksToggle()).toHaveTextContent('℗picks (0)')
+    expect(counts('Statut')).toEqual(['tous (2)', 'planifiés (0)', 'joués (1)', 'annulés (1)'])
+
+    // Turned off, it leaves the address.
+    fireEvent.click(picksToggle())
+    expect(path()).toBe('/admin/sets?status=planned&search=cyan')
+    expect(picksToggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(listed()).toEqual(['date à déterminer Cyan'])
+  })
+
+  it('says when no set is both a ℗pick and of the status picked', async () => {
+    // Only a planned one.
+    mockFetch(list(SETS.map((set) => (set.id === 'set-1' ? { ...set, staffPick: true } : set))))
+    renderAt('/admin/sets?status=done&staffPick=true')
+
+    expect(await screen.findByText('Aucun set ne correspond à ces filtres.')).toBeInTheDocument()
   })
 })
 
@@ -373,6 +447,7 @@ describe("A set's page", () => {
   // What the set's details say, by their labels.
   const details = () => Object.fromEntries(screen.getAllByRole('term').map((term) => [term.textContent, spaced(visibleText(term.nextElementSibling!))]))
   const statuses = () => within(screen.getByRole('group', { name: 'Statut' }))
+  const staffPick = () => screen.getByRole('button', { name: '℗pick' })
 
   it('says who added it and changed it, its status, its session, linking to it, and everything about it', async () => {
     mockFetch(PAGES)
@@ -441,12 +516,56 @@ describe("A set's page", () => {
     expect(statuses().getByRole('button', { name: 'joué' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('makes it a ℗pick, or not, under its status, whatever its status, saying who changed that last, and why when it can’t', async () => {
+    const answer = held()
+    const picked = { ...ONDES.sets[0], staffPick: true, staffPickUpdatedBy: 'admin@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' }
+    mockFetch({
+      ...PAGES,
+      '/api/admin/sets/set-2': { ok: true, set: PICKED_SETS.find((set) => set.id === 'set-2') },
+      'PUT /api/admin/sets/set-1/staff-pick': answer.body,
+      'PUT /api/admin/sets/set-2/staff-pick': { ok: false, error: 'Boom' },
+    })
+    const { unmount } = renderAt('/admin/sets/set-1')
+
+    await title('ONDES TAKEOVER : Aurore et Brume')
+    // A single toggle button, off.
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText(/^℗pick changé/)).not.toBeInTheDocument()
+    // Right under the status.
+    expect(screen.getByRole('group', { name: 'Statut' }).nextElementSibling).toContainElement(staffPick())
+
+    const confirm = vi.spyOn(window, 'confirm')
+    fireEvent.click(staffPick())
+    // It and the status's buttons are locked while it's saved.
+    expectBusy(staffPick())
+    expectBusy(statuses().getByRole('button', { name: 'joué' }))
+    await answer.answer({ ok: true, session: { ...ONDES, sets: [picked, ...ONDES.sets.slice(1)] } })
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-1/staff-pick')[0])).toEqual({ staffPick: true })
+    expect(screen.getByText(/^℗pick changé par/)).toHaveTextContent(/^℗pick changé par admin@example\.com le 16 novembre 2026/)
+    // Not a change to the set.
+    expect(screen.getByText(/^Modifié par/)).toHaveTextContent(/^Modifié par other@example\.com/)
+    unmount()
+
+    // A played ℗pick, which the toggle turns off, and which says why it couldn't be under it.
+    renderAt('/admin/sets/set-2')
+    await title('ONDES TAKEOVER : Cyan')
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(staffPick())
+    expect(await screen.findByRole('alert')).toHaveTextContent("Le ℗pick n'a pas pu être changé : Boom")
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-2/staff-pick')[0])).toEqual({ staffPick: false })
+    expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it("can't un-cancel the set of a cancelled session", async () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-7')
 
     await title('LIVE PERFORMANCE : Cyan')
     for (const name of ['planifié', 'joué']) expectUnavailable(statuses().getByRole('button', { name }), 'La session est annulée : on ne peut pas rétablir le set.')
+    // It can still be made a ℗pick.
+    expectUsable(staffPick())
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
 
@@ -585,11 +704,15 @@ describe("A set's page", () => {
     for (const button of [...statuses().getAllByRole('button'), ...['déplacer', 'modifier', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))]) {
       expectUnavailable(button, why)
     }
+    // Nor can they choose the ℗picks.
+    expectUnavailable(staffPick(), 'Les résidents ne peuvent pas choisir les ℗picks.')
     unmount()
 
     renderAt('/admin/sets/set-6')
     await title('SOIRÉE : Brume')
     for (const name of ['déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
+    // Not even among the sets of their own sessions.
+    expectUnavailable(staffPick(), 'Les résidents ne peuvent pas choisir les ℗picks.')
   })
 
   it('says when it could not be loaded', async () => {
@@ -1058,6 +1181,17 @@ describe('Going through the list from a set’s page', () => {
     expect(path()).toBe('/admin/sets/set-3?status=all')
     expect(await position()).toHaveTextContent('5 / 7')
     await waitFor(() => expect(screen.getByRole('link', { name: 'suivante →' })).toHaveFocus())
+  })
+
+  it('goes through the ℗picks only, when the list shows only them, keeping that in the addresses', async () => {
+    mockFetch(PICKED_PAGES)
+    renderAt('/admin/sets/set-2?status=all&staffPick=true')
+
+    await title('ONDES TAKEOVER : Cyan')
+    expect(await position()).toHaveTextContent('2 / 3')
+    expect(href('← précédente')).toBe('/admin/sets/set-1?status=all&staffPick=true')
+    expect(href('suivante →')).toBe('/admin/sets/set-7?status=all&staffPick=true')
+    expect(href('← sets')).toBe('/admin/sets?status=all&staffPick=true')
   })
 
   it('has nothing to go through without the list’s status, e.g. from an artist’s page, and says when the list could not be loaded', async () => {

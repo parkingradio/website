@@ -90,12 +90,13 @@ Tuesdays the 5th, but "mar 5 jan" only Tuesday, January 5th, and "jeu 5 mar" Thu
 "1er" or "01". Words are read from left to right, so "déc 26 janv 3" is the dates "déc 26" and "janv 3", and "3 déc 26"
 the date "3 déc", then the word "26".
 
-The search and the order are kept in the page's address, along with the status of applications, sessions or sets, and
-whether sessions are announced, so that going back to a list from one of its entries with the browser's back button
-finds it as it was. The address's parameters are `search` (what's searched for), `sort` (the column the list is sorted
-by, as each page names it), `order` (`asc` or `desc`, which only counts along with `sort`), `status` (as the server
-names it, e.g. `accepted`, or `all` for every status) and `announced` (see [Sessions](sessions.md#the-list)). A value
-the page doesn't know is ignored, as if the parameter weren't there.
+The search and the order are kept in the page's address, along with the status of applications, sessions or sets,
+whether sessions are announced, and whether sets are ℗picks, so that going back to a list from one of its entries with
+the browser's back button finds it as it was. The address's parameters are `search` (what's searched for), `sort` (the
+column the list is sorted by, as each page names it), `order` (`asc` or `desc`, which only counts along with `sort`),
+`status` (as the server names it, e.g. `accepted`, or `all` for every status), `announced` (see
+[Sessions](sessions.md#the-list)) and `staffPick` (see [Sets](sets.md#the-list)). A value the page doesn't know is
+ignored, as if the parameter weren't there.
 
 Without `status`, a list that has statuses shows its default view, which its page names; picking that status with its
 button gives the same view. Without `sort`, a list is in the order its page gives, for the status shown when it has
@@ -146,6 +147,14 @@ picked (see [Controls that can't be used](#controls-that-cant-be-used)), e.g. an
 and the others only turn grey while hovered, rather than black like other buttons, so that the one just clicked doesn't
 look picked when the entry doesn't get that status, e.g. when saving it fails.
 
+## Toggle buttons
+
+A toggle button, e.g. a set's "℗pick" (see [Sets](sets.md#a-sets-page)), is a single button that's on or off, which
+clicking turns off or on. It's black while it's on, as status buttons show the status an entry has (see
+[Status colors](#status-colors)), and white while it's off, turning only grey while hovered, so that it doesn't look on
+right after it's turned off. Screen readers read it as a toggle button, pressed or not. Greyed out (see
+[Controls that can't be used](#controls-that-cant-be-used)), it still shows whether it's on.
+
 ## Warnings
 
 A warning, about something that's probably a mistake but that doesn't prevent anything, e.g. a session's sets that add up
@@ -188,7 +197,8 @@ out for them, saying « Les résidents ne peuvent modifier que les sessions qui 
 saying it otherwise, and the fields that pick a session to change, e.g. the one that moves a set to another session,
 only offer theirs. An application's « modifier » says instead what residents can change of it (see
 [Candidatures](candidatures.md)). Why residents can't use a control takes precedence over why a rule keeps it from
-being used, e.g. a cancelled session's.
+being used, e.g. a cancelled session's, and a control that residents can't use at all, whatever the session, says so
+even about another session, or its sets, e.g. a set's "℗pick" (see [Sets](sets.md#a-sets-page)).
 
 A dropdown that a rule keeps from being used in every row of a list, e.g. the statuses of a cancelled session's sets, is
 replaced by its value, written out, and the list says why once, above it, rather than in a tooltip, whatever the role.
