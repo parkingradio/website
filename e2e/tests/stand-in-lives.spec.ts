@@ -29,6 +29,8 @@ test('« En direct » shows the live the server detects, and the scheduled ones,
   await expect(form.getByRole('status', { name: 'Identifiants acceptés par YouTube' })).toBeVisible()
   await form.getByRole('button', { name: 'enregistrer' }).click()
   await expect(form.getByRole('status', { name: 'Identifiants enregistrés' })).toBeVisible()
+  // The channel, by the handle the stand-in gives it.
+  await expect(form.getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio')
 
   // In case a live was left under way, e.g. by an earlier try of this test.
   await standIn(page, 'delete', 'live')

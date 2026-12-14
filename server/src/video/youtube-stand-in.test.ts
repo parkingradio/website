@@ -10,10 +10,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const KEY = 'any-key'
 
 describe('the stand-in for YouTube', () => {
-  it('finds any channel, without lives', async () => {
+  it("finds any channel, with Parking Radio's handle, without lives", async () => {
     const standIn = youTubeStandIn(() => NOW)
 
-    expect(await standIn.channel(KEY, 'UCvMw4qUIPPwkcZmBRRS0vNA')).toEqual({ uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA' })
+    expect(await standIn.channel(KEY, 'UCvMw4qUIPPwkcZmBRRS0vNA')).toEqual({ uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA', handle: '@parkingdotradio' })
     expect(await standIn.uploads(KEY, 'UUvMw4qUIPPwkcZmBRRS0vNA')).toEqual({ lives: [], scheduled: [] })
   })
 

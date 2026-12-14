@@ -3,7 +3,7 @@ import type { SoundCloudClient } from './soundcloud.js'
 import { NoSoundCloudCredentials, soundCloudApp } from './soundcloud-app.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
-const ENTERED: StoredSoundCloudCredentials = { clientId: 'id', clientSecret: 'secret', updatedBy: 'admin@example.com', updatedAt: new Date(1_000) }
+const ENTERED: StoredSoundCloudCredentials = { clientId: 'id', clientSecret: 'secret', account: null, updatedBy: 'admin@example.com', updatedAt: new Date(1_000) }
 
 // An app whose credentials are `entered` as the database has them, with a new client each time it builds one.
 function setUp() {

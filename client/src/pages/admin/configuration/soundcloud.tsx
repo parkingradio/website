@@ -3,8 +3,8 @@ import { useApi } from '../../../api/use-api'
 import { byWhom } from '../describe'
 import { CredentialsForm } from './credentials-form'
 
-// The credentials of the SoundCloud app the server reads SoundCloud through, for the tracks of sets, in the configuration
-// section.
+// The credentials of the SoundCloud app the server reads SoundCloud through, for the tracks of sets, with Parking Radio's
+// account, in the configuration section.
 export function SoundCloudCredentials() {
   const loaded = useApi('/api/admin/radio/credentials')
 
@@ -22,9 +22,10 @@ export function SoundCloudCredentials() {
       savedId={loaded.value.credentials?.clientId ?? ''}
       labels={{ id: 'Client ID', secret: 'Client secret' }}
       nouns={{ id: 'le Client ID', secret: 'le Client secret' }}
+      other={{ label: 'Compte', noun: 'le compte', of: (saved) => saved?.account ?? '' }}
       service="SoundCloud"
-      check={({ id, secret }) => api.POST('/api/admin/radio/credentials/check', { body: { clientId: id, clientSecret: secret } })}
-      save={({ id, secret }) => api.PUT('/api/admin/radio/credentials', { body: { clientId: id, clientSecret: secret } })}
+      check={({ id, secret, other }) => api.POST('/api/admin/radio/credentials/check', { body: { clientId: id, clientSecret: secret, account: other } })}
+      save={({ id, secret, other }) => api.PUT('/api/admin/radio/credentials', { body: { clientId: id, clientSecret: secret, account: other } })}
       status={(saved) =>
         saved ? (
           <p className="admin-meta">{byWhom('Changés', saved.updatedBy, saved.updatedAt)}</p>

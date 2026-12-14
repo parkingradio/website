@@ -630,6 +630,26 @@ test("Discord's credentials are verified, then saved, and the token is never sho
   await expect(page.locator('body')).not.toContainText(token)
 })
 
+// With the stand-in for SoundCloud, which accepts any credentials and finds an account at any name (see "SoundCloud" in
+// the README). Tests side by side save the seed's, so that each finds them.
+test("The SoundCloud app's credentials are saved with Parking Radio's account, as SoundCloud finds it from a link", async ({ page }) => {
+  await logIn(page, { at: '/admin/configuration' })
+  const form = page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Client ID' }) })
+  const account = form.getByRole('textbox', { name: 'Compte' })
+  await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')
+
+  await form.getByLabel('Client secret').fill('stand-in')
+  await account.fill('https://m.soundcloud.com/ParkingDotRadio/3tons')
+  await form.getByRole('button', { name: 'vérifier' }).click()
+  await expect(form.getByRole('status', { name: 'Identifiants acceptés par SoundCloud' })).toBeVisible()
+  await form.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(form.getByRole('status', { name: 'Identifiants enregistrés' })).toBeVisible()
+  await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')
+
+  await page.reload()
+  await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')
+})
+
 // How many lines `element`'s text takes.
 const linesOf = (element: Locator) =>
   element.evaluate((element) => {

@@ -83,8 +83,19 @@ const MAX_TRACK_PAGES = 50
 // title, when it was uploaded, and its length in milliseconds.
 export type UserTrack = { id: string; permalinkUrl: string; title: string; createdAt: Date; durationMs: number }
 
-// Where `/resolve` redirects for a track.
+// Where `/resolve` redirects for a track, and for a user.
 const TRACK_PATH = /^\/tracks\/soundcloud:tracks:(\d+)$/
+const USER_PATH = /^\/users\/(soundcloud:users:\d+)$/
+
+// A user, as `resolveUser` reads it: its URN, and its link, which is its page on soundcloud.com.
+const User = z.object({
+  urn: z.string().regex(/^soundcloud:users:\d+$/),
+  permalink_url: z.string().regex(/^https:\/\/soundcloud\.com\/[^/?#\s]+$/, "not a user's link on soundcloud.com"),
+})
+
+// A user, as `resolveUser` gives it: SoundCloud's URN for it, e.g. "soundcloud:users:1", which stays the same when it's
+// renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".
+export type SoundCloudUser = { urn: string; url: string }
 
 const Streams = z.object({
   // SoundCloud only serves full tracks as HLS, either as MP3 at 128 kbps or AAC at 160 kbps. AAC sounds
@@ -214,6 +225,20 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     async resolveTrack(link: string): Promise<string | null> {
       const resolved = await resolve(link)
       return (resolved && TRACK_PATH.exec(resolved.pathname)?.[1]) ?? null
+    },
+
+    /**
+     * The user a link to it on soundcloud.com leads to, e.g. "https://soundcloud.com/parkingdotradio". Null when SoundCloud
+     * shows no user there, e.g. because the link is to a track. Throws when SoundCloud can't be reached, or answers with an
+     * error or unexpectedly.
+     */
+    async resolveUser(link: string): Promise<SoundCloudUser | null> {
+      const resolved = await resolve(link)
+      const urn = resolved && USER_PATH.exec(resolved.pathname)?.[1]
+      if (!urn) return null
+      const user = await getJson(resolved.href, User)
+      if (user.urn !== urn) throw new UnexpectedAnswer('SoundCloud gave another user than the one it resolved')
+      return { urn, url: user.permalink_url }
     },
 
     /**

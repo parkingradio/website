@@ -10,9 +10,9 @@ describe('The YouTube channel', () => {
   const CHECK_URL = `${URL}/check`
   const CHANNEL_ID = 'UCvMw4qUIPPwkcZmBRRS0vNA'
   const NONE = { [URL]: { ok: true, credentials: null } }
-  const entered = (error: string | null = null) => ({
+  const entered = (error: string | null = null, handle: string | null = '@parkingdotradio') => ({
     ok: true,
-    credentials: { channelId: CHANNEL_ID, updatedBy: 'admin@example.com', updatedAt: '2026-10-07T16:30:00.000Z', error },
+    credentials: { channelId: CHANNEL_ID, handle, updatedBy: 'admin@example.com', updatedAt: '2026-10-07T16:30:00.000Z', error },
   })
 
   const channelId = () => screen.getByRole('textbox', { name: 'ID de la chaîne' })
@@ -33,6 +33,22 @@ describe('The YouTube channel', () => {
     expect(failedRead()).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'paramètres avancés' })).toHaveAttribute('href', 'https://www.youtube.com/account_advanced')
     expect(screen.getByRole('link', { name: 'identifiants' })).toHaveAttribute('href', 'https://console.cloud.google.com/apis/credentials')
+  })
+
+  it("links to the channel by its handle, under its id, and shows nothing there when it has none", async () => {
+    mockFetch({ [URL]: entered() })
+    const { unmount } = render(<YouTubeCredentials />)
+
+    await waitFor(() => expect(screen.getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio'))
+    // Right under the channel's id, with nothing else.
+    expect(channelId().closest('label')!.nextElementSibling).toBe(screen.getByRole('link', { name: '@parkingdotradio' }).parentElement)
+    unmount()
+
+    mockFetch({ [URL]: entered(null, null) })
+    render(<YouTubeCredentials />)
+    await waitFor(() => expect(channelId()).toHaveValue(CHANNEL_ID))
+    expect(channelId().closest('label')!.nextElementSibling!.tagName).toBe('LABEL')
+    expect(screen.queryByRole('link', { name: /^@/ })).not.toBeInTheDocument()
   })
 
   it('says that the home page shows no video until the credentials are entered', async () => {

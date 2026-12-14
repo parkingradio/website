@@ -2,13 +2,13 @@ import { STAND_IN_VIDEOS } from './stand-in-videos.js'
 import { UPLOADS_READ } from './youtube.js'
 import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
 
-// What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing reaches
-// YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format of, and finds
-// any channel, which has no uploads until it has lives. Lives are simulated: they can be scheduled, started and ended (see
-// `scheduleLive`, `startLive` and `endLive`), each with a video of its own, with a made-up id, or a real video's, so that
-// the site can play it, which goes at the top of the uploads when it's scheduled, and again when it starts, as on YouTube.
-// They're only kept in memory. The channel's videos are those of STAND_IN_VIDEOS, which aren't lives anymore, and the
-// lives that have started.
+// What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing
+// reaches YouTube (see "YouTube" in the README). It accepts any credentials, which the routes have checked the format
+// of, and finds any channel, with Parking Radio's handle, STAND_IN_HANDLE, and no uploads until it has lives. Lives are
+// simulated: they can be scheduled, started and ended (see `scheduleLive`, `startLive` and `endLive`), each with a
+// video of its own, with a made-up id, or a real video's, so that the site can play it, which goes at the top of the
+// uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory. The channel's
+// videos are those of STAND_IN_VIDEOS, which aren't lives anymore, and the lives that have started.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
@@ -24,6 +24,8 @@ export type YouTubeStandIn = YouTube & {
 export type StandInLive = { id: string; title: string }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+const STAND_IN_HANDLE = '@parkingdotradio'
 
 // The videos of STAND_IN_VIDEOS, as `videos` gives them.
 const KNOWN: readonly ChannelVideo[] = STAND_IN_VIDEOS.map(({ id, title, publishedAt, liveStartedAt }) => ({
@@ -59,7 +61,7 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
 
   return {
     async channel(_, channelId) {
-      return { uploadsPlaylistId: `UU${channelId.slice(2)}` }
+      return { uploadsPlaylistId: `UU${channelId.slice(2)}`, handle: STAND_IN_HANDLE }
     },
 
     async uploads() {

@@ -20,9 +20,22 @@ const REQUEST_TIMEOUT_MS = 10_000
 export const API_KEY = /^[A-Za-z0-9_-]*$/
 export const NOT_AN_API_KEY = 'Not a YouTube API key, which only has letters, digits, - or _'
 
+// A channel's handle, e.g. "@parkingdotradio", which can be in any script, as its `customUrl` gives it. One that doesn't
+// start with "@" is an older custom address of the channel's, rather than a handle.
+const HANDLE = /^@[^\s/?#]+$/
+
 const Channels = z.object({
   // Without any, when there's no such channel. There can only be one, since the request names one.
-  items: z.array(z.object({ contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }) })).max(1).optional(),
+  items: z
+    .array(
+      z.object({
+        // Without it when the channel has no custom URL, since only that's asked for.
+        snippet: z.object({ customUrl: z.string().optional() }).optional(),
+        contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }),
+      }),
+    )
+    .max(1)
+    .optional(),
 })
 
 // How many of the newest uploads are read, for the lives (see "Reading YouTube" in
@@ -115,11 +128,14 @@ export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 // was a live, or is one.
 export type ChannelVideo = { id: string; title: string; publishedAt: Date; liveStartedAt: Date | null }
 
+// What's read of a channel when its credentials are checked.
+export type Channel = { uploadsPlaylistId: string; handle: string | null }
+
 export type YouTube = {
-  // The id of the channel's uploads playlist, or null when YouTube finds no such channel. Throws a YouTubeKeyRefused when
+  // The channel's uploads playlist and handle, or null when YouTube finds no such channel. Throws a YouTubeKeyRefused when
   // the key isn't in its format or YouTube refuses it, or another error, e.g. when YouTube can't be reached, or refuses
   // requests for now.
-  channel(apiKey: string, channelId: string): Promise<{ uploadsPlaylistId: string } | null>
+  channel(apiKey: string, channelId: string): Promise<Channel | null>
   // The UPLOADS_READ newest videos of an uploads playlist. Throws like `channel`, and when a video's id isn't one. `signal`
   // cuts the requests short, besides their timeout.
   uploads(apiKey: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
@@ -194,9 +210,13 @@ async function get<T>(apiKey: string, resource: string, query: Record<string, st
 
 export const youtube: YouTube = {
   async channel(apiKey, channelId) {
-    const { items } = await get(apiKey, 'channels', { part: 'contentDetails', id: channelId }, Channels)
+    // Both parts in a single request, which costs a single unit.
+    const query = { part: 'snippet,contentDetails', id: channelId, fields: 'items(snippet/customUrl,contentDetails/relatedPlaylists/uploads)' }
+    const { items } = await get(apiKey, 'channels', query, Channels)
     const channel = items?.[0]
-    return channel ? { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads } : null
+    if (!channel) return null
+    const customUrl = channel.snippet?.customUrl
+    return { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads, handle: customUrl && HANDLE.test(customUrl) ? customUrl : null }
   },
 
   async uploads(apiKey, uploadsPlaylistId, signal) {

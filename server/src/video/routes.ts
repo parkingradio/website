@@ -6,7 +6,7 @@ import { YOUTUBE_VIDEO_ID } from '../sessions/links.js'
 import type { YouTubeCredentials, YouTubeCredentialsStore } from './credentials.js'
 import type { VideoRead, VideoReads } from './reads.js'
 import { API_KEY, NOT_AN_API_KEY, YouTubeKeyRefused } from './youtube.js'
-import type { Live, YouTube } from './youtube.js'
+import type { Channel, Live, YouTube } from './youtube.js'
 
 // The YouTube channel's lives, and the credentials they're read with (see docs/design/server/video.md).
 
@@ -41,6 +41,10 @@ const VideoCredentials = z
     credentials: z
       .object({
         channelId: z.string(),
+        handle: z
+          .string()
+          .nullable()
+          .meta({ description: "The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known" }),
         updatedBy: z.string(),
         updatedAt: Timestamp,
         error: ReadError,
@@ -85,6 +89,7 @@ function credentialsResponse(read: VideoRead | null): VideoCredentials {
     ok: true,
     credentials: read && {
       channelId: read.credentials.channelId,
+      handle: read.credentials.handle,
       updatedBy: read.credentials.updatedBy,
       updatedAt: read.credentials.updatedAt.toISOString(),
       error: read.error,
@@ -139,8 +144,8 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
     },
   )
 
-// The uploads of the channel, once YouTube accepts the key and finds the channel, or the error to respond with.
-  async function checked({ channelId, apiKey }: z.infer<typeof CredentialsRequest>): Promise<{ uploadsPlaylistId: string } | { status: 400 | 503; error: string }> {
+  // The channel, once YouTube accepts the key and finds it, or the error to respond with.
+  async function checked({ channelId, apiKey }: z.infer<typeof CredentialsRequest>): Promise<Channel | { status: 400 | 503; error: string }> {
     try {
       const channel = await youtube.channel(apiKey, channelId)
       return channel ?? { status: 400, error: 'YouTube finds no such channel' }
@@ -187,7 +192,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
 
       const saved: YouTubeCredentials = { ...request.body, ...channel, updatedBy: request.user!.email, updatedAt: new Date() }
       await store.save(saved)
-      request.log.info({ channelId: saved.channelId, by: saved.updatedBy }, 'Changed the YouTube credentials')
+      request.log.info({ channelId: saved.channelId, handle: saved.handle, by: saved.updatedBy }, 'Changed the YouTube credentials')
       return credentialsResponse(await reads.entered(saved))
     },
   )

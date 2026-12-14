@@ -79,14 +79,18 @@ The server checks them with YouTube before it saves them, so that a typo can't k
 the lives through them right away. With another key for the same channel, it goes on with the lives it read before until
 it reads them with the new key, while with another channel, it starts over.
 
+When it checks them, the server also reads the channel's handle, e.g. `@parkingdotradio`, which RA's events link to
+(see [The event, in Publishing on RA](ra-publication.md#the-event)), and keeps it with them.
+
 Their `error` is why the last read of the lives through them failed, or null when it succeeded, or while none has been
 made through them. It's only kept in memory, so it's null after the server restarts, until a read fails.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use a stand-in for YouTube instead, so that nothing
 reaches it (see "YouTube" in the [README](../../../README.md#youtube)): it accepts any credentials in the right format,
-and lives are simulated through endpoints that only exist with the stand-in, with videos of their own, or with a real
-YouTube video, so that the site can play it. The channel's videos are then a sample of Parking Radio's,
-`STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives that have started.
+for any channel, whose handle is `@parkingdotradio`, and lives are simulated through endpoints that only exist with the
+stand-in, with videos of their own, or with a real YouTube video, so that the site can play it. The channel's videos are
+then a sample of Parking Radio's, `STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives
+that have started.
 
 ## `GET /api/admin/video/credentials`
 
@@ -97,7 +101,7 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The `channelId`, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error`, why the last read of the lives failed (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
+| `credentials` | object or null | The `channelId`, the channel's `handle`, or null when it has none or isn't known, who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`), and `error`, why the last read of the lives failed (see [The YouTube credentials](#the-youtube-credentials)). Null until they're entered: until then, no live is detected |
 
 ## `PUT /api/admin/video/credentials`
 

@@ -3088,6 +3088,13 @@
                   "clientId": {
                     "type": "string"
                   },
+                  "account": {
+                    "description": "Parking Radio's account's link, or null when it isn't known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "updatedBy": {
                     "type": "string"
                   },
@@ -3098,6 +3105,7 @@
                 },
                 "required": [
                   "clientId",
+                  "account",
                   "updatedBy",
                   "updatedAt"
                 ],
@@ -3398,7 +3406,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "The event's media links on RA: Parking Radio's YouTube and SoundCloud"
+            "description": "The event's media links on RA: Parking Radio's YouTube channel, by its handle, then its SoundCloud account, each left out while it isn't known, so empty while neither is"
           },
           "submissionSource": {
             "type": "string",
@@ -5061,6 +5069,13 @@
                   "channelId": {
                     "type": "string"
                   },
+                  "handle": {
+                    "description": "The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "updatedBy": {
                     "type": "string"
                   },
@@ -5078,6 +5093,7 @@
                 },
                 "required": [
                   "channelId",
+                  "handle",
                   "updatedBy",
                   "updatedAt",
                   "error"
@@ -6007,7 +6023,7 @@
     "/api/admin/radio/credentials": {
       "get": {
         "operationId": "get_soundcloud_app",
-        "summary": "The SoundCloud app the server reads SoundCloud through",
+        "summary": "The SoundCloud app the server reads SoundCloud through, and Parking Radio's account",
         "tags": [
           "Radio"
         ],
@@ -6055,7 +6071,7 @@
         }
       },
       "put": {
-        "summary": "Entering the credentials of the SoundCloud app",
+        "summary": "Entering the credentials of the SoundCloud app, with Parking Radio's account",
         "tags": [
           "Radio"
         ],
@@ -6077,11 +6093,18 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Trimmed, then between 1 and 200 characters"
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters"
                   }
                 },
                 "required": [
                   "clientId",
-                  "clientSecret"
+                  "clientSecret",
+                  "account"
                 ]
               }
             }
@@ -6153,7 +6176,7 @@
     },
     "/api/admin/radio/credentials/check": {
       "post": {
-        "summary": "Whether SoundCloud accepts credentials, without saving them",
+        "summary": "Whether SoundCloud accepts credentials and finds Parking Radio's account, without saving them",
         "tags": [
           "Radio"
         ],
@@ -6175,11 +6198,18 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Trimmed, then between 1 and 200 characters"
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters"
                   }
                 },
                 "required": [
                   "clientId",
-                  "clientSecret"
+                  "clientSecret",
+                  "account"
                 ]
               }
             }

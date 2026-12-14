@@ -67,7 +67,7 @@ What the bookmarklet sends to RA to create the session's event, as RA's `EventIn
 | `promoterIds` | list of strings | Parking Radio's promoter page on RA, `["183980"]` (`https://ra.co/promoters/183980`) |
 | `content` | string | The session's `effectiveDescription` |
 | `promotionalLinks` | list of objects | The event's promotional links on RA, Parking Radio's site and Instagram, each a `title` and its `url`: `[{"title": "parking.radio", "url": "https://parking.radio"}, {"title": "instagram", "url": "https://www.instagram.com/parking.radio"}]` |
-| `playerLinks` | list of objects | The event's media links on RA, Parking Radio's YouTube and SoundCloud, each a `sourceId`, its address: `[{"sourceId": "https://www.youtube.com/@parkingdotradio"}, {"sourceId": "https://soundcloud.com/parkingdotradio"}]` |
+| `playerLinks` | list of objects | The event's media links on RA, each a `sourceId`, its address: Parking Radio's YouTube channel, by its handle, and its SoundCloud account, each left out while it isn't known, e.g. `[{"sourceId": "https://www.youtube.com/@parkingdotradio"}, {"sourceId": "https://soundcloud.com/parkingdotradio"}]` |
 | `submissionSource` | string | `"SUBMITEVENTPAGE"`, as RA's own form sends it |
 
 It's the same whether the session is announced or not. The bookmarklet adds the session's flyer to it, as `images`, once

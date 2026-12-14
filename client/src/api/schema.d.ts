@@ -683,9 +683,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The SoundCloud app the server reads SoundCloud through */
+        /** The SoundCloud app the server reads SoundCloud through, and Parking Radio's account */
         get: operations["get_soundcloud_app"];
-        /** Entering the credentials of the SoundCloud app */
+        /** Entering the credentials of the SoundCloud app, with Parking Radio's account */
         put: {
             parameters: {
                 query?: never;
@@ -700,6 +700,8 @@ export interface paths {
                         clientId: string;
                         /** @description Trimmed, then between 1 and 200 characters */
                         clientSecret: string;
+                        /** @description Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters */
+                        account: string;
                     };
                 };
             };
@@ -776,7 +778,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Whether SoundCloud accepts credentials, without saving them */
+        /** Whether SoundCloud accepts credentials and finds Parking Radio's account, without saving them */
         post: {
             parameters: {
                 query?: never;
@@ -791,6 +793,8 @@ export interface paths {
                         clientId: string;
                         /** @description Trimmed, then between 1 and 200 characters */
                         clientSecret: string;
+                        /** @description Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters */
+                        account: string;
                     };
                 };
             };
@@ -4713,6 +4717,8 @@ export interface components {
             ok: true;
             credentials: {
                 clientId: string;
+                /** @description Parking Radio's account's link, or null when it isn't known */
+                account: string | null;
                 updatedBy: string;
                 /** Format: date-time */
                 updatedAt: string;
@@ -4793,7 +4799,7 @@ export interface components {
                 title: string;
                 url: string;
             }[];
-            /** @description The event's media links on RA: Parking Radio's YouTube and SoundCloud */
+            /** @description The event's media links on RA: Parking Radio's YouTube channel, by its handle, then its SoundCloud account, each left out while it isn't known, so empty while neither is */
             playerLinks: {
                 sourceId: string;
             }[];
@@ -5097,6 +5103,8 @@ export interface components {
             ok: true;
             credentials: {
                 channelId: string;
+                /** @description The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known */
+                handle: string | null;
                 updatedBy: string;
                 /** Format: date-time */
                 updatedAt: string;

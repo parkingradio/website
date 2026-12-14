@@ -321,7 +321,7 @@ export function receivedOnShort({ receivedAt }: { receivedAt: string }): string 
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // E.g. "Aurore, sa photo et ses candidatures".
-function enumerate(items: string[]): string {
+export function enumerate(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : (items[0] ?? '')
 }
 

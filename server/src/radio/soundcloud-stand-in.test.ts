@@ -8,6 +8,14 @@ describe('the stand-in for SoundCloud', () => {
     await expect(soundCloudStandIn.hlsStream('1', null)).rejects.toThrow()
   })
 
+  it('shows a user at any link to one, with the same URN each time, but none at a link to a track', async () => {
+    const user = await soundCloudStandIn.resolveUser('https://soundcloud.com/parkingdotradio')
+    expect(user).toEqual({ urn: expect.stringMatching(/^soundcloud:users:\d+$/), url: 'https://soundcloud.com/parkingdotradio' })
+    expect(await soundCloudStandIn.resolveUser('https://soundcloud.com/parkingdotradio')).toEqual(user)
+    expect((await soundCloudStandIn.resolveUser('https://soundcloud.com/someone-else'))!.urn).not.toBe(user!.urn)
+    expect(await soundCloudStandIn.resolveUser('https://soundcloud.com/parkingdotradio/3tons')).toBeNull()
+  })
+
   it('shows the tracks it knows as they are on SoundCloud', async () => {
     for (const { link, id, durationMs } of STAND_IN_TRACKS) {
       expect(await soundCloudStandIn.resolveTrack(link)).toBe(id)

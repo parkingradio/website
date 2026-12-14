@@ -14,6 +14,7 @@ const CREDENTIALS: YouTubeCredentials = {
   channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA',
   apiKey: KEY,
   uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA',
+  handle: '@parkingdotradio',
   updatedBy: 'someone@example.com',
   updatedAt: new Date(NOW - 60 * 60 * 1000),
 }

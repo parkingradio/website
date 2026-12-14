@@ -7,7 +7,7 @@
 # - there are none until they're entered, and no live is detected, nor video listed
 # - credentials that aren't valid are refused before YouTube is asked about them
 # - a key with a line break in it is refused too, without being quoted in the response or the logs
-# - credentials in the right format are saved, and read through right away
+# - credentials in the right format are saved, with the channel's handle, and read through right away
 # - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, by the team, and
 #   publicly once it has started, without the scheduled lives, and the server logs when it starts detecting it, and when
 #   it stops, but never the key
@@ -75,10 +75,11 @@ request --header "Cookie: ${cookie}" --request POST --header 'Content-Type: appl
 expect_status 400
 expect_body_contains 'Not a YouTube API key'
 expect_body_lacks "$SECRET"
-echo "  credentials in the right format are saved, and read through right away"
+echo "  credentials in the right format are saved, with the channel's handle, and read through right away"
 json PUT "$URL" "{\"channelId\":\"${CHANNEL_ID}\",\"apiKey\":\"${SECRET}\"}"
 expect_status 200
-expect_body_contains "\"channelId\":\"${CHANNEL_ID}\",\"updatedBy\":\"${ADMIN_EMAIL}\""
+expect_body_contains "\"channelId\":\"${CHANNEL_ID}\",\"handle\":\"@parkingdotradio\",\"updatedBy\":\"${ADMIN_EMAIL}\""
+[ "$(sql "select handle from youtube_credentials")" = '@parkingdotradio' ] || fail "expected the channel's handle to be saved"
 expect_body_contains '"error":null'
 expect_body_lacks "$SECRET"
 json GET "$LIVE_URL"

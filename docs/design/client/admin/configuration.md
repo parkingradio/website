@@ -28,13 +28,14 @@ apps of the SoundCloud account it belongs to, linking to them (`https://soundclo
 member last changed the credentials, and when, or, until they're entered, that the radio can't read any track, so it's
 off air, and that sets' SoundCloud links can't be checked.
 
-Under that, a form replaces the credentials: the client ID, filled in with the current one, and the secret. The secret
-is never sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace
-the credentials. "vérifier" asks SoundCloud whether it accepts the credentials typed, without saving them, and
-"enregistrer" saves them, which it only allows once the credentials typed have been verified. Each one shows a green
-check mark next to it once it went through, until the credentials are changed again. Until both are typed, "vérifier"
-says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and once they're verified, it's
-only greyed out. Until then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
+Under that, a form replaces the credentials: the client ID, filled in with the current one, the secret, and "Compte",
+[Parking Radio's account](../../server/radio.md#parking-radios-account), filled in with its link. The secret is never
+sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace the
+credentials. "vérifier" asks SoundCloud whether it accepts the credentials typed and finds the account, without saving
+them, and "enregistrer" saves them, which it only allows once the credentials typed have been verified. Each one shows a
+green check mark next to it once it went through, until the credentials are changed again. Until all three are typed,
+"vérifier" says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and once they're
+verified, it's only greyed out. Until then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## Connexion YouTube
@@ -47,9 +48,10 @@ restricted to the YouTube Data API v3. It shows which team member last changed t
 entered, that no live is detected. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
-one, and the key, whose field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier"
-asks YouTube whether it accepts the key and finds the channel, without saving them, and "enregistrer" saves them, which
-it only allows once they've been verified, each with a check mark like the SoundCloud app's.
+one, with the channel's handle under it, as a link, when it has one, and the key, whose field only shows dots in its
+place, since it's never sent back, and has to be typed. "vérifier" asks YouTube whether it accepts the key and finds the
+channel, without saving them, and "enregistrer" saves them, which it only allows once they've been verified, each with a
+check mark like the SoundCloud app's.
 
 ## Chat
 

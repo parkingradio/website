@@ -21,9 +21,9 @@ expect_status 200
 cookie="$(session_cookie)"
 
 echo "  any credentials of the SoundCloud app are saved"
-json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in"}'
+json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in","account":"parkingdotradio"}'
 expect_status 200
-expect_body_contains "\"clientId\":\"stand-in\",\"updatedBy\":\"${ADMIN_EMAIL}\""
+expect_body_contains "\"clientId\":\"stand-in\",\"account\":\"https://soundcloud.com/parkingdotradio\",\"updatedBy\":\"${ADMIN_EMAIL}\""
 
 echo "  sets are given their tracks, private ones included"
 request --header "Cookie: ${cookie}" --form-string 'artist={"name":"Rotor"}' "${BASE_URL}/api/admin/artists"
