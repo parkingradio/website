@@ -113,6 +113,8 @@ its name ends with `-preview`. It gives no streams, so nothing plays: the player
 that the seed fills, but can't play it. The integration and browser tests use it too.
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials, with Parking Radio's
 account, on the Configuration page.
+A database seeded before the account was entered with the credentials keeps credentials without it, which seeding again
+doesn't add: Parking Radio's tracks can't be listed until the credentials are entered again with the account.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
 video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde
 Commune's sets out of the rotation, since their tracks and videos are made up. Nothing here serves it to a phone: to try

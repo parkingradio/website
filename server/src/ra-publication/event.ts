@@ -22,8 +22,8 @@ const RA_PROMOTIONAL_LINKS = [
 ]
 
 // Parking Radio's media links, as they're known: its YouTube channel, by its handle, e.g. "@parkingdotradio", and its
-// SoundCloud account's link, each left out while it isn't known. Always a list, even an empty one, since the bookmarklet
-// takes a field that's missing for one RA changed.
+// SoundCloud account's link, each left out while it isn't known. Always a list, even an empty one: the bookmarklet's
+// `fieldChanges` reports a required field that's missing as one RA changed (« le champ playerLinks est requis »).
 export function raPlayerLinks({ youtubeHandle, soundcloudUrl }: { youtubeHandle?: string | null; soundcloudUrl?: string }) {
   const links = [youtubeHandle && `https://www.youtube.com/${youtubeHandle}`, soundcloudUrl]
   return links.filter((link): link is string => !!link).map((sourceId) => ({ sourceId }))

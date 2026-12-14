@@ -5070,7 +5070,7 @@
                     "type": "string"
                   },
                   "handle": {
-                    "description": "The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none",
+                    "description": "The channel's handle, e.g. @parkingdotradio, as it was when the credentials were saved, or null when it has none, or isn't known since they were saved before handles were read",
                     "type": [
                       "string",
                       "null"
