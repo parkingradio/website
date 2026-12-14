@@ -110,11 +110,11 @@ the server has loaded them since it started, like [`GET /api/admin/video/live`](
 | `channelId` | string | The channel's id: `UC`, then 22 letters, digits, `-` or `_`. Trimmed |
 | `apiKey` | string | The API key: up to 200 letters, digits, `-` or `_`. Trimmed |
 
-Asks YouTube for the channel with the key, and only if YouTube accepts the key and finds the channel, saves them, with
-the channel's handle, reads the lives through them, and responds like `GET /api/admin/video/credentials`: its `error` is
-that of this read, which can fail even though they were saved. Fails with 400 (either one is blank, too long or not in
-its format, YouTube refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses
-requests for now, e.g. its quota is used up).
+Asks YouTube for the channel with the key, and only if YouTube accepts the key and finds the channel, saves them, reads
+the lives through them, and responds like `GET /api/admin/video/credentials`: its `error` is that of this read, which
+can fail even though they were saved. Fails with 400 (either one is blank, too long or not in its format, YouTube
+refuses the key, saying why, or finds no such channel) or 503 (YouTube can't be reached or refuses requests for now,
+e.g. its quota is used up).
 
 ## `POST /api/admin/video/credentials/check`
 
