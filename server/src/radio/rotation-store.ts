@@ -3,7 +3,7 @@ import type { Queryable } from '../db/connection.js'
 import { violatesConstraint } from '../api/errors.js'
 import { radioRotation, rotationSets, sessions, sets, setTrackReads } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
-import { lockSessions, sessionsWhere } from '../sessions/store.js'
+import { followTrackLink, lockSessions, sessionsWhere } from '../sessions/store.js'
 import type { StoredSession, StoredSet } from '../sessions/store.js'
 import { durationOf, ineligibility, onAirAfterChange, onAirAfterReads, onAirAt, sameSaved, skipReasons } from './rotation.js'
 import type { Entry, Saved, SkipReason } from './rotation.js'
@@ -78,6 +78,10 @@ export type RotationStore = {
   // set still has that link: nothing is kept for a set that has another one by then, or is gone. A read that failed keeps
   // what was read before, if anything.
   saveRead(setId: string, link: string, outcome: ReadOutcome, at: Date): Promise<void>
+  // Keeps what a read of the track of the set `setId` through `to`, which ended `at`, got, as the set takes `to`, its
+  // track's new link, once the track was found missing through `from`, the link it has, if it still has it (see
+  // `followTrackLink` in sessions/store.ts). Returns whether it did.
+  saveFollowedRead(setId: string, from: string, to: string, read: TrackRead, at: Date): Promise<boolean>
 }
 
 function savedOf(row: typeof radioRotation.$inferSelect): Saved | null {
@@ -254,6 +258,10 @@ export function rotationStore(db: Queryable): RotationStore {
         // The set has another link by then, or is gone: there's nothing to keep.
         if (!violatesConstraint(error, 'set_track_reads_set_fk')) throw error
       }
+    },
+
+    async saveFollowedRead(setId, from, to, { state, durationMs, secretToken }, at) {
+      return followTrackLink(db, setId, from, to, { state, durationMs, secretToken, readAt: at, attemptedAt: at, error: null })
     },
   }
 }

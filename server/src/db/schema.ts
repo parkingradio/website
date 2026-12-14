@@ -345,7 +345,8 @@ export const sets = pgTable(
     performanceTypes: text('performance_types').array().$type<PerformanceTypeId[]>().notNull(), // ids, in the order of PERFORMANCE_TYPES
     otherPerformanceType: text('other_performance_type').notNull(), // free text, "" for none
     genres: text('genres').array().$type<GenreId[]>().notNull(), // ids, most important first
-    // SoundCloud's id for the track, and the link it was resolved from, both null when the set has no track.
+    // SoundCloud's id for the track, and the link it was resolved from, or the one the set took since, once the track was
+    // renamed (see `followTrackLink` in sessions/store.ts), both null when the set has no track.
     soundcloudTrackId: text('soundcloud_track_id'),
     soundcloudTrackUrl: text('soundcloud_track_url'),
     youtubeVideoId: text('youtube_video_id'),
@@ -461,8 +462,9 @@ export const radioRotation = pgTable(
 // What was last read from SoundCloud of each set's track, in the radio's rotation or not, through the link the set has (see
 // "Reading the tracks" in docs/design/server/radio.md). It's the set's, through that link only: its foreign key deletes
 // it with the set, and keeps the set's link from changing while it's there, so the server deletes it first, when the
-// link changes or the track is removed (see `updateSet` in sessions/store.ts), and a read that ends once the set has
-// another link, or is gone, can't be kept.
+// link changes or the track is removed (see `updateSet` in sessions/store.ts), or keeps it with the new link, once the
+// set takes its track's new link (see `followTrackLink`), and a read that ends once the set has another link, or is gone,
+// can't be kept.
 export const setTrackReads = pgTable(
   'set_track_reads',
   {

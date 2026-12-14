@@ -1,15 +1,18 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { withoutValues } from '../api/errors.js'
 import { pause } from '../core/pause.js'
+import { followedTrackLink, trackLinkSecret } from '../sessions/links.js'
 import { NO_CREDENTIALS, NoSoundCloudCredentials } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import { SoundCloudStatusError } from './soundcloud.js'
+import type { SoundCloudClient, TrackRead } from './soundcloud.js'
 import type { ReadOutcome, RotationStore, StoredTrackRead } from './rotation-store.js'
 
 // Reads the tracks of the rotation's sets from SoundCloud, and of the sets that can be added to it, and keeps what it read
 // (see "Reading the tracks" in docs/design/server/radio.md): every minute, those of the rotation that haven't been read
 // through the link their set has, and those whose last read failed, every hour, all of the rotation's, and a set's, when
 // it's asked for before it's added. Every server reads them on its own, and they all keep what they read in the same place.
+// A track that isn't at its set's link anymore is looked for by its id, and its set takes its new link, once it's renamed.
 
 export const CHECK_INTERVAL_MS = 60 * 1000
 export const RETRY_AFTER_MS = 60 * 1000
@@ -61,10 +64,37 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
   const underWay = new Map<string, Promise<void>>()
   let running: Promise<void> = Promise.resolve()
 
-  async function read({ setId, trackId, link }: Track) {
-    let outcome: ReadOutcome
+  // Where SoundCloud shows the track `trackId` of the set `setId` now that it's missing at the set's `link`, e.g. once it's
+  // renamed, with what was read of it there (see "Reading the tracks" in docs/design/server/radio.md), or null when it
+  // isn't at another link, or that can't be found out, which leaves the track missing.
+  async function moved(client: SoundCloudClient, { setId, trackId, link }: Omit<Track, 'read'>): Promise<{ link: string; read: TrackRead } | null> {
     try {
-      const read = await (await soundcloud.client()).readTrack(link, trackId, stopping.signal)
+      const permalink = await client.trackLink(trackId, trackLinkSecret(link), stopping.signal)
+      if (permalink === null) return null
+      const followed = followedTrackLink(link, permalink)
+      if (followed === null) {
+        log.warn({ setId, trackId }, "SoundCloud gives the track of a set a link that isn't one")
+        return null
+      }
+      if (followed === link) return null
+      const read = await client.readTrack(followed, trackId, stopping.signal)
+      return read.state === 'missing' ? null : { link: followed, read }
+    } catch (error) {
+      if (stopping.signal.aborted) throw error
+      log.warn({ setId, trackId, error: readError(error) }, 'Failed to look for the missing track of a set at another link on SoundCloud')
+      return null
+    }
+  }
+
+  async function read(track: Track) {
+    const { setId, trackId, link } = track
+    let outcome: ReadOutcome
+    let found: Awaited<ReturnType<typeof moved>> = null
+    try {
+      const client = await soundcloud.client()
+      const atLink = await client.readTrack(link, trackId, stopping.signal)
+      found = atLink.state === 'missing' ? await moved(client, track) : null
+      const read = found?.read ?? atLink
       if (read.problem) log.warn({ setId, trackId, problem: read.problem }, 'SoundCloud describes a track of a set unexpectedly')
       outcome = { read }
     } catch (error) {
@@ -73,7 +103,9 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
       // Not the error itself, whose message or cause could quote what SoundCloud answered, or the link.
       log.error({ setId, trackId, error: outcome.error }, 'Failed to read the track of a set from SoundCloud')
     }
-    await store.saveRead(setId, link, outcome, new Date(now()))
+    const at = new Date(now())
+    if (!found) return store.saveRead(setId, link, outcome, at)
+    if (await store.saveFollowedRead(setId, link, found.link, found.read, at)) log.info({ setId, trackId }, "A set took its track's new link on SoundCloud")
   }
 
   function readShared(track: Track): Promise<void> {

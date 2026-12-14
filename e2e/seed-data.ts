@@ -1,5 +1,5 @@
 import type { components } from '../client/src/api/schema.d.ts'
-import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from '../server/src/radio/stand-in-tracks.ts'
+import { PREVIEW_SUFFIX, RENAMED_STAND_IN_TRACK, STAND_IN_TRACKS } from '../server/src/radio/stand-in-tracks.ts'
 import { STAND_IN_VIDEOS } from '../server/src/video/stand-in-videos.ts'
 
 // The data seed.ts fills a database with: artists, some with a photo, and their applications, collectives of some of
@@ -474,7 +474,7 @@ export const SEED_ARTISTS: SeedArtist[] = [
     applications: [application([141], 'new', { receivedDaysAgo: 9 })],
   },
   // The guests of past guest mixes, whose sets are on SoundCloud and YouTube, known only by name.
-  ...['SIRÈNE', 'BOUMIX', 'PLUMEFEUTRE', 'lumio', 'Margot Lafleur', 'SYNTH3TIC ÉCHO', 'ORVAL', 'KALMAR', 'BRVCK'].map((name) => ({
+  ...['SIRÈNE', 'BOUMIX', 'PLUMEFEUTRE', 'lumio', 'Margot Lafleur', 'SYNTH3TIC ÉCHO', 'ORVAL', 'KALMAR', 'BRVCK', 'VESTIGES'].map((name) => ({
     profile: { name, ...LEFT_OUT },
     applications: [],
   })),
@@ -804,6 +804,23 @@ export const SEED_SESSIONS: SeedSession[] = [
       recorded('ORVAL', 'omizs', 'iyiDOPQH6AA', ['ambient', 'techno']),
       recorded('KALMAR', 'palmeer', 'PmFA8bW89W8', ['house', 'minimal']),
       recorded('BRVCK', 'chvck', 'SnMkR1Rwz7o', ['breakbeat']),
+    ],
+    { rotation: false },
+  ),
+  // Whose track was renamed on SoundCloud since the set was given it: the set has its former link until it takes its new
+  // one (see "Links" in docs/design/server/sessions.md), once the tracks are read for a set's form, or the set's track is
+  // read, e.g. once it's added to the rotation. Its video is made up.
+  played(
+    41,
+    [
+      {
+        performers: ['VESTIGES'],
+        durationMinutes: 60,
+        performanceTypes: ['dj'],
+        youtubeVideo: 'vEsTiGeS27s',
+        soundcloudTrack: RENAMED_STAND_IN_TRACK.formerLink,
+        status: 'done',
+      },
     ],
     { rotation: false },
   ),

@@ -29,7 +29,7 @@ conditions, or while its track can't be played in full. The rotation says why, a
 | `no-youtube-video` | It has no video on YouTube |
 | `not-announced` | Its session isn't announced |
 | `unread` | Its track hasn't been read from SoundCloud through the set's link, e.g. because it was just added, or its link changed (see [Reading the tracks](#reading-the-tracks)) |
-| `missing` | SoundCloud shows no track at the set's link anymore, e.g. because it was deleted, made private, or its private link was reset |
+| `missing` | SoundCloud shows no track at the set's link anymore, nor the set's track at another link (see [Reading the tracks](#reading-the-tracks)), e.g. because it was deleted, made private, or its private link was reset |
 | `unexpected` | SoundCloud describes the track unexpectedly |
 | `preview` | Only a 30 second preview of the track can be played |
 | `blocked` | The track can't be played at all |
@@ -68,18 +68,25 @@ little ahead of the server's when a set ends.
 The server reads each set's track through the SoundCloud app (see [The SoundCloud app](#the-soundcloud-app)), from the
 set's link: its length, and whether it can be played in full. It keeps what it last read of each set's track, in the
 rotation or not, so that the radio goes on as it was when the server restarts, or while SoundCloud can't be reached. It
-keeps it only while the set has the link it was read through: giving the set another link, removing its track, or
+keeps it only while the set has the link it was read through, or the one the set takes once its track is renamed (see
+below, and [Parking Radio's tracks](#parking-radios-tracks)): giving the set another link, removing its track, or
 deleting it or its session forgets it, so that nothing is kept of a private link, or its secret, that the set no longer
 has. It reads:
 
 - every minute, the tracks of the rotation that haven't been read through the link their set has, e.g. those of the sets
   that were just added, or whose link changed, and those whose last read failed a minute ago or more,
-- every hour, every track of the rotation, since a track can be deleted, made private, or blocked on SoundCloud,
+- every hour, every track of the rotation, since a track can be deleted, made private, renamed, or blocked on SoundCloud,
 - when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
   read then, unless they were read within the hour,
 - and when one of the sets that can be added is asked for (see
   [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, if it's
   due to be read as above, so that its length, and whether it would be skipped, are known before it's added.
+
+A track that's renamed, or whose account is, isn't at the set's link anymore. So when SoundCloud shows no track at a set's
+link, or another track, the server asks SoundCloud for the set's track by its id, with the secret of the set's private
+link, if it's one. When SoundCloud shows it at another link, the track is read through that link right away, and unless
+that read fails, or finds it missing there too, the set takes that link (see [Links, in Sessions](sessions.md#links)),
+with what was read, so that it isn't skipped for being renamed. Otherwise, it's `missing`.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
 sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
@@ -137,6 +144,11 @@ be read.
 Each track has the set it's linked to, if any: the set whose `soundcloudTrack` has the track's `id`, cancelled ones
 included, since a track belongs to at most one set (see [Rules, in Sessions](sessions.md#rules)). Which set that is
 isn't kept with what's read from SoundCloud: it's always as the sets are at the request.
+
+Each time the tracks are read from SoundCloud, a set whose track is at another link than its own takes it (see
+[Links, in Sessions](sessions.md#links)), and keeps what was read of its track (see
+[Reading the tracks](#reading-the-tracks)), unless SoundCloud showed no track at its old link, in which case what was read
+is forgotten.
 
 There are many tracks, more than apps can take at once, so they can be narrowed down: to those linked to a set, or those
 that aren't, and to those uploaded in a time range. A range is given by `from` and `to`, instants like those requests

@@ -434,6 +434,47 @@ describe('soundCloudClient', () => {
     })
   })
 
+  describe('trackLink', () => {
+    const TRACK_URL = 'https://api.soundcloud.com/tracks/soundcloud:tracks:42'
+    const answering = (answer: Route) => fakeSoundCloud({ [TRACK_URL]: answer })
+
+    it('reads the track by its id, with the secret it is given, and gives its link as SoundCloud gives it', async () => {
+      answering(() => Response.json(track))
+
+      expect(await client().trackLink('42', null)).toBe(track.permalink_url)
+      expect(fetchMock.mock.calls.at(-1)![0]).toBe(TRACK_URL)
+      expect(await client().trackLink('42', 's-AbC123')).toBe(track.permalink_url)
+      expect(fetchMock.mock.calls.at(-1)![0]).toBe(`${TRACK_URL}?secret_token=s-AbC123`)
+    })
+
+    it('gives null when SoundCloud shows no track with that id', async () => {
+      answering(() => Response.json({ code: 404, status: '404 - Not Found' }, { status: 404 }))
+
+      expect(await client().trackLink('42', null)).toBeNull()
+    })
+
+    it('never renews the token when SoundCloud answers 401, whatever its age', async () => {
+      const soundcloud = client()
+      answering(() => Response.json(track))
+      await soundcloud.trackLink('42', null)
+      vi.advanceTimersByTime(60 * 1000)
+      answering(() => new Response('', { status: 401 }))
+
+      await expect(soundcloud.trackLink('42', 's-AbC123')).rejects.toThrow('SoundCloud responded to /tracks/soundcloud:tracks:42 with 401')
+      expect(tokenRequests()).toBe(1)
+    })
+
+    it("fails without quoting SoundCloud's answer when it gives another track, or one without a link", async () => {
+      answering(() => Response.json({ ...track, urn: 'soundcloud:tracks:43' }))
+      await expect(client().trackLink('42', null)).rejects.toThrow('SoundCloud gave another track than the one asked for')
+
+      answering(() => Response.json({ ...track, permalink_url: undefined, secret_uri: `${TRACK_URL}?secret_token=s-SeCrEt42` }))
+      const failure = client().trackLink('42', 's-SeCrEt42')
+      await expect(failure).rejects.toThrow('permalink_url')
+      await expect(failure).rejects.not.toThrow('SeCrEt')
+    })
+  })
+
   describe('hlsStream', () => {
     it("returns the signed CDN URL of the track's AAC stream, which expires as its policy says", async () => {
       const stream = await client().hlsStream('42', null)

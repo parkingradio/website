@@ -24,6 +24,7 @@ import {
   brokenSessionRule,
 } from './fields.js'
 import type { BrokenRule, SentPerformer, Status } from './fields.js'
+import { followedTrackLink } from './links.js'
 
 // Keeps sessions, their sets and the sets' performers in the database (see docs/design/server/sessions.md).
 
@@ -277,6 +278,11 @@ export type SessionsStore = {
   listSets(filter: SetsFilter): Promise<StoredSetWithSession[]>
   // The set, with its session.
   getSetWithSession(id: string): Promise<StoredSetWithSession | null>
+  // Gives each set whose track is among `listed`, tracks by SoundCloud's id for them, with their links as SoundCloud lists
+  // them, its track's link, when it has another one, keeping its private link's secret (see `followTrackLink`), and
+  // what was read of its track, unless it was found missing through its old link. Returns the sets that took it, with
+  // their tracks.
+  followTrackLinks(listed: { id: string; url: string }[]): Promise<{ setId: string; trackId: string }[]>
 }
 
 // What lists of sets can be narrowed to: the sets that match all of those given. `artist` and `takeover` are the ids of
@@ -487,6 +493,28 @@ export const SESSIONS_LOCK = 0x5e55 // "sess"
 export async function lockSessions(tx: Queryable) {
   await tx.execute(sql`select pg_advisory_xact_lock(${SESSIONS_LOCK})`)
 }
+
+// Gives the set `setId` the link `to` rather than `from`, as it takes its track's new link once the track is renamed on
+// SoundCloud (see "Links" in docs/design/server/sessions.md), if it still has `from`, which isn't a change to the set
+// (`updatedBy` and `updatedAt`). What was read of its track goes with it (see "set_track_reads" in db/schema.ts): `read`,
+// when it's given, which was read through `to`, or else what was read through `from`, unless it found the track missing
+// there. It takes the sessions' lock, then the set's row, so that a read of its track through `from` can't be kept in the
+// meantime: one that ends then is refused by the foreign key, and dropped. Returns whether the set took `to`.
+export async function followTrackLink(db: Queryable, setId: string, from: string, to: string, read?: TrackReadValues): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await lockSessions(tx)
+    const [set] = await tx.select({ id: sets.id }).from(sets).where(and(eq(sets.id, setId), eq(sets.soundcloudTrackUrl, from))).for('update')
+    if (!set) return false
+    const [before] = await tx.delete(setTrackReads).where(eq(setTrackReads.setId, setId)).returning()
+    await tx.update(sets).set({ soundcloudTrackUrl: to }).where(eq(sets.id, setId))
+    const kept = read ?? (before?.state === 'missing' ? undefined : before)
+    if (kept) await tx.insert(setTrackReads).values({ ...kept, setId, link: to })
+    return true
+  })
+}
+
+// What's kept of a read of a set's track, but the set and the link it was read through.
+export type TrackReadValues = Omit<typeof setTrackReads.$inferInsert, 'setId' | 'link'>
 
 // Checks that the rows of `table` with `ids` exist, which they do until the transaction `tx`, which holds the sessions'
 // lock, ends, since deleting them takes it too (see `lockSessions`). Throws a NoSuchReference with `error` otherwise.
@@ -1111,6 +1139,23 @@ export function sessionsStore(db: Queryable): SessionsStore {
 
     async getSetWithSession(id) {
       return isUuid(id) ? setWithId(db, id) : null
+    },
+
+    async followTrackLinks(listed) {
+      const linkOf = new Map(listed.map(({ id, url }) => [id, url]))
+      const tracks = await db
+        .select({ setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl })
+        .from(sets)
+        .where(isNotNull(sets.soundcloudTrackId))
+      const followed: { setId: string; trackId: string }[] = []
+      for (const { setId, trackId, link } of tracks) {
+        const listedLink = linkOf.get(trackId!)
+        const to = listedLink === undefined ? null : followedTrackLink(link!, listedLink)
+        if (to === null || to === link) continue
+        const took = await followTrackLink(db, setId, link!, to)
+        if (took) followed.push({ setId, trackId: trackId! })
+      }
+      return followed
     },
   }
 }

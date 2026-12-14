@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Timestamp, Total, firstIssue, zodRoutes } from '../api/schemas.js'
+import { withoutValues } from '../api/errors.js'
 import { cachedFor } from '../core/cache.js'
 import { soundcloudTrackLink } from '../sessions/links.js'
 import { RecordingSet, linkedSets, recordingsList, recordingsQuery } from '../sessions/recordings.js'
@@ -10,7 +11,8 @@ import { NO_CREDENTIALS } from './soundcloud-app.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
 
 // Parking Radio's public tracks on SoundCloud, read through the SoundCloud app, each with the set it's linked to, if any
-// (see "Parking Radio's tracks" in docs/design/server/radio.md).
+// (see "Parking Radio's tracks" in docs/design/server/radio.md). Each time they're read from SoundCloud, the sets whose
+// tracks are at other links than theirs take them.
 
 // What the tracks fail with while the credentials have no account (see "Parking Radio's account" in
 // docs/design/server/radio.md).
@@ -45,20 +47,38 @@ async function readTracks(client: SoundCloudClient, userUrn: string): Promise<Tr
 
 export async function soundCloudTracksRoutes(
   app: FastifyInstance,
-  { soundcloud, sessions }: { soundcloud: SoundCloudApp; sessions: Pick<SessionsStore, 'listSets'> },
+  { soundcloud, sessions }: { soundcloud: SoundCloudApp; sessions: Pick<SessionsStore, 'listSets' | 'followTrackLinks'> },
 ) {
   const api = zodRoutes(app)
   // The messages of the time range's schemas are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
+  // The sets whose tracks were read at other links than theirs take them, as the tracks are read rather than whenever
+  // they're listed, so that a set never takes a link from tracks read before it was given another one. The tracks are
+  // listed all the same when the sets can't take them.
+  async function followLinks(read: Track[]) {
+    try {
+      for (const followed of await sessions.followTrackLinks(read)) app.log.info(followed, "A set took its track's new link on SoundCloud")
+    } catch (error) {
+      // Without the query's values, which have the sets' links, and the secrets of private ones.
+      app.log.error({ err: withoutValues(error) }, "Failed to give sets their tracks' new links on SoundCloud")
+    }
+  }
+
   // What was read through the credentials entered last, of the account entered with them, or null when it failed, kept
   // for TRACKS_KEPT_FOR_MS: other credentials, or another account, read them again.
   const tracks = cachedFor(
     // Only asked for once the credentials have an account.
-    ({ client, credentials }: EnteredApp) =>
-      readTracks(client, credentials.account!.urn).catch((error: unknown) => {
+    async ({ client, credentials }: EnteredApp) => {
+      let read: Track[]
+      try {
+        read = await readTracks(client, credentials.account!.urn)
+      } catch (error) {
         app.log.error(error, "Failed to read Parking Radio's tracks from SoundCloud")
         return null
-      }),
+      }
+      await followLinks(read)
+      return read
+    },
     ({ credentials: a }, { credentials: b }) => a.clientId === b.clientId && a.clientSecret === b.clientSecret && a.account?.urn === b.account?.urn,
     (_, startedAt) => startedAt + TRACKS_KEPT_FOR_MS,
   )

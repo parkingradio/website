@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
+import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
-import type { StoredSetWithSession } from '../sessions/store.js'
+import type { SessionsStore, StoredSetWithSession } from '../sessions/store.js'
 import { storedSession, storedSet } from '../sessions/test-rows.js'
 import type { SoundCloudClient, UserTrack } from './soundcloud.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
@@ -41,13 +42,16 @@ const soundcloud = { entered: async () => entered } as unknown as SoundCloudApp
 // The sets the database has, with a track or a video.
 let recorded: StoredSetWithSession[]
 const listSets = vi.fn(async () => recorded)
+// What sets took their tracks' new links, by the tracks they were given.
+const followTrackLinks = vi.fn<SessionsStore['followTrackLinks']>()
 
-async function buildApp(roles: Parameters<typeof acceptSessions>[1] = {}) {
-  const app = Fastify()
+// `logs`, if it's given, gets what the app logs.
+async function buildApp(roles: Parameters<typeof acceptSessions>[1] = {}, logs?: string[]) {
+  const app = Fastify(logs && { logger: { level: 'info', stream: { write: (line: string) => void logs.push(line) } } })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, roles)
-  await app.register(soundCloudTracksRoutes, { soundcloud, sessions: { listSets } })
+  await app.register(soundCloudTracksRoutes, { soundcloud, sessions: { listSets, followTrackLinks } })
   return app
 }
 
@@ -77,6 +81,7 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     vi.setSystemTime(NOW)
     userTracks.mockReset().mockResolvedValue(TRACKS)
     listSets.mockClear()
+    followTrackLinks.mockReset().mockResolvedValue([])
     enter()
     recorded = []
   })
@@ -110,6 +115,33 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     const { body } = await list(app)
     expect(body.tracks.map(({ set }: { set: { status: string } | null }) => set?.status ?? null)).toEqual(['cancelled', null, null])
     expect(userTracks).toHaveBeenCalledTimes(1)
+  })
+
+  it('has the sets whose tracks are at other links take them as the tracks are read, never from tracks kept since', async () => {
+    const app = await buildApp()
+    const listed = TRACKS.map(({ id }) => ({ id, url: `https://soundcloud.com/parkingdotradio/track-${id}` }))
+    const followedFrom = () => followTrackLinks.mock.calls.map(([tracks]) => tracks.map(({ id, url }) => ({ id, url })))
+
+    await list(app)
+    expect(followedFrom()).toEqual([listed])
+    // Kept, as they were read before a set was given another link, maybe a newer one.
+    vi.setSystemTime(NOW + TRACKS_KEPT_FOR_MS - 1)
+    await list(app, '?linked=true')
+    expect(followedFrom()).toEqual([listed])
+
+    vi.setSystemTime(NOW + TRACKS_KEPT_FOR_MS)
+    await list(app)
+    expect(followedFrom()).toEqual([listed, listed])
+  })
+
+  it("lists the tracks all the same, and logs it without the sets' links, when the sets can't take them", async () => {
+    const lines: string[] = []
+    const app = await buildApp({}, lines)
+    followTrackLinks.mockRejectedValue(new DrizzleQueryError('update "sets" set "soundcloud_track_url" = $1', ['https://soundcloud.com/x/y/s-SeCrEt'], new Error('boom')))
+
+    expect((await list(app)).body.total).toBe(3)
+    expect(lines.join('')).toContain("Failed to give sets their tracks' new links on SoundCloud")
+    expect(lines.join('')).not.toContain('SeCrEt')
   })
 
   it("narrows them down to those linked to a set, or not, and to those uploaded in a time range", async () => {

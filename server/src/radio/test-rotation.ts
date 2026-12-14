@@ -25,8 +25,8 @@ import type { TrackReads } from './track-reads.js'
 // with the routes of the rotation, those of sessions and artists, which its sets are added and changed through, those
 // of the events, which give the public sets that it puts on air, and a fake SoundCloud, which reads tracks with
 // `readTrack` while `entered` says that the credentials of the SoundCloud app are entered, and gives their streams with
-// `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each link is its own track, whose id is
-// the link without its secret.
+// `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours, and the links of tracks read by their ids
+// with `trackLink`, by default none. Each link is its own track, whose id is "track:" and the link without its secret.
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
@@ -34,7 +34,11 @@ export const HLS_STREAM: SoundCloudClient['hlsStream'] = async (trackId) => ({ u
 
 export async function rotationTestApp(
   readTrack: SoundCloudClient['readTrack'],
-  { entered = () => true, hlsStream = HLS_STREAM }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream'] } = {},
+  {
+    entered = () => true,
+    hlsStream = HLS_STREAM,
+    trackLink = async () => null,
+  }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream']; trackLink?: SoundCloudClient['trackLink'] } = {},
 ): Promise<RotationTestApp> {
   process.env.JWT_SECRET = 'test-secret'
   const database = await testDatabase()
@@ -46,7 +50,7 @@ export async function rotationTestApp(
   await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack })
   await app.register(artistsRoutes, { store: artistsStore(database.db), photos: NO_PHOTOS })
   await app.register(eventsRoutes, { store: eventsStore(database.db), photos: NO_PHOTOS })
-  const client = { readTrack, hlsStream }
+  const client = { readTrack, hlsStream, trackLink }
   const soundcloud = {
     client: async () => {
       if (!entered()) throw new NoSoundCloudCredentials()

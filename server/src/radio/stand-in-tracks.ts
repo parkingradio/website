@@ -19,10 +19,18 @@ const track = (name: string, id: string, title: string, createdAt: string, durat
   durationMs,
 })
 
+// One of them, which was renamed once a set was given it, as it was on SoundCloud, with the link it had before, which the
+// seed gives a set (see soundcloud-stand-in.ts).
+export const RENAMED_STAND_IN_TRACK = {
+  ...track('relikist', '2408709060', 'RELIKIST | parking.radio | 2026.09.27', '2026-09-27T18:12:46Z', 3_748_970),
+  formerLink: 'https://soundcloud.com/parkingdotradio/jrom',
+}
+
 export const STAND_IN_TRACKS: readonly StandInTrack[] = [
   track('jeysyano', '2400743229', 'JEY SYANO | parking.radio | 2026.09.13', '2026-09-15T00:11:53Z', 3_286_174),
   track('lexferenda', '2400743424', 'LEX FERENDA | parking.radio | 2026.09.13', '2026-09-15T00:12:29Z', 3_639_646),
   track('softwarewolfe', '2400744318', 'SOFTWAREWOLFE | FENCE HOP TAKEOVER @ parking.radio | 2026.09.13', '2026-09-15T00:15:36Z', 4_230_598),
+  RENAMED_STAND_IN_TRACK,
   track('deneb', '2416098978', 'DENEB | parking.radio | 2026.10.09', '2026-10-09T16:10:28Z', 3_885_528),
   track('boomy', '2416126665', 'BOOMY | parking.radio | 2026.10.09', '2026-10-09T17:20:56Z', 3_723_587),
   track('crissemarqueur', '2416195722', 'CRISSEMARQUEUR | parking.radio | 2026.10.09', '2026-10-09T19:45:09Z', 4_030_403),

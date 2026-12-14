@@ -109,8 +109,11 @@ your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/depl
 `SOUNDCLOUD_STAND_IN`, which `.env.example` sets, has the server use a stand-in for SoundCloud, so that nothing reaches
 it: it accepts any credentials, finds an account at any name, knows the tracks of `server/src/radio/stand-in-tracks.ts`,
 which it lists as any account's, Parking Radio's included, and makes up any other, of which only a preview plays when
-its name ends with `-preview`. It gives no streams, so nothing plays: the player shows the set on air of the rotation
-that the seed fills, but can't play it. The integration and browser tests use it too.
+its name ends with `-preview`. One of them was renamed: like SoundCloud, it shows nothing at its former link, but unlike
+SoundCloud, it still finds it there when a set is saved, so that the seed can give a set that link, which the set then
+follows (see "Links" in [docs/design/server/sessions.md](docs/design/server/sessions.md#links)). It gives no streams, so
+nothing plays: the player shows the set on air of the rotation that the seed fills, but can't play it. The integration
+and browser tests use it too.
 To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials, with Parking Radio's
 account, on the Configuration page.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the

@@ -435,7 +435,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   }
 
   // The id of the track `link` leads to: the track of the set as it was, `before`, when that's its link, or else the one
-  // SoundCloud resolves it to. Or the error to respond with.
+  // SoundCloud resolves it to. Or the error to respond with. Racing a follow (see `followTrackLink`), it can undo it.
   async function trackId(link: string, before: SetRow | null): Promise<string | Failure> {
     if (link === before?.soundcloudTrackUrl) return before.soundcloudTrackId!
     try {

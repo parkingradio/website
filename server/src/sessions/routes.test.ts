@@ -200,6 +200,7 @@ const store: SessionsStore = {
     const set = session?.sets.find((set) => set.id === id)
     return set ? { set, session: session! } : null
   },
+  followTrackLinks: async () => [],
 }
 
 // Sessions' flyers, as the bucket would keep them.

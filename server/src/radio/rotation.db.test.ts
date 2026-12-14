@@ -3,9 +3,12 @@ import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { multipartBody } from '../api/test-multipart.js'
 import { sessionCookies } from '../team/test-sessions.js'
+import { waitingForLock } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
 import type { SoundCloudClient, TrackRead } from './soundcloud.js'
+import { trackLinkSecret, withoutTrackSecret } from '../sessions/links.js'
+import { followTrackLink } from '../sessions/store.js'
 import { rotationStore } from './rotation-store.js'
 import { HLS_STREAM, resetRotation, rotationTestApp } from './test-rotation.js'
 import type { RotationTestApp } from './test-rotation.js'
@@ -26,6 +29,9 @@ async function readAnswer(link: string): Promise<TrackRead> {
   return answer ?? { state: 'playable', durationMs: HOUR, secretToken: /\/(s-[^/]+)$/.exec(link)?.[1] ?? null }
 }
 const readTrack = vi.fn(readAnswer)
+// The links SoundCloud gives tracks read by their ids, by id: by default, none.
+const renamed = new Map<string, string>()
+const linkById = vi.fn<SoundCloudClient['trackLink']>(async (trackId) => renamed.get(trackId) ?? null)
 // SoundCloud's streams: by default, one on cdn.test for each track (see `rotationTestApp`).
 const hlsStream = vi.fn<SoundCloudClient['hlsStream']>(HLS_STREAM)
 // Whether the credentials of the SoundCloud app are entered.
@@ -36,7 +42,7 @@ let app: FastifyInstance
 let reads: TrackReads
 
 beforeAll(async () => {
-  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream })
+  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, trackLink: linkById })
   ;({ database, app, reads } = testApp)
 })
 
@@ -48,6 +54,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetRotation(testApp)
   answers.clear()
+  renamed.clear()
+  linkById.mockClear()
   readTrack.mockReset()
   readTrack.mockImplementation(readAnswer)
   hlsStream.mockReset()
@@ -668,5 +676,111 @@ describe("what's read of a set's track", () => {
     } finally {
       errors.mockRestore()
     }
+  })
+})
+
+describe('a set whose track is renamed on SoundCloud', () => {
+  const MISSING: TrackRead = { state: 'missing', durationMs: null, secretToken: null }
+  // Renames the track at `link`: SoundCloud shows nothing there anymore, and gives the track's new link by its id, as it
+  // gives links, with a query, and without a secret. Returns that link, as a set with `link` takes it.
+  function rename(link: string): string {
+    const track = withoutTrackSecret(link)
+    const to = track.replace('/set-', '/renamed-')
+    answers.set(link, MISSING)
+    renamed.set(`track:${track}`, `${to}?utm_medium=api`)
+    return link.replace(track, to)
+  }
+  const setOf = async (id: string) => (await ok('GET', `/api/admin/sets/${id}`)).set
+  async function kept() {
+    const { rows } = await database.db.execute<{ set_id: string; link: string }>(sql`select set_id, link from set_track_reads order by link`)
+    return rows.map(({ set_id, link }) => ({ set: set_id, link }))
+  }
+  const readAgain = () => database.db.execute(sql`update set_track_reads set read_at = read_at - interval '2 hours'`)
+
+  it('takes its new link once its track is missing at its own, keeping its secret, with what was read, and stays on air', async () => {
+    const session = await createSession(2)
+    const [a, b] = setIds(session)
+    await putRotation([a, b])
+    expect(await onAirId()).toBe(a)
+    const before = await Promise.all([setOf(a), setOf(b)])
+    const [toA, toB] = [rename(linkOf(session, 0)), rename(linkOf(session, 1))]
+    expect(toA).toMatch(/\/renamed-\d+\/s-SeCrEt\d+$/)
+
+    await readAgain()
+    await reads.readDue()
+
+    expect(linkById.mock.calls.map(([trackId, secret]) => [trackId, secret])).toEqual([
+      [before[0].soundcloudTrack.id, trackLinkSecret(linkOf(session, 0))],
+      [before[1].soundcloudTrack.id, null],
+    ])
+    const after = await Promise.all([setOf(a), setOf(b)])
+    expect(after.map(({ soundcloudTrack }) => soundcloudTrack)).toEqual([
+      { id: before[0].soundcloudTrack.id, url: toA },
+      { id: before[1].soundcloudTrack.id, url: toB },
+    ])
+    expect(after.map(({ updatedBy, updatedAt }) => [updatedBy, updatedAt])).toEqual(before.map(({ updatedBy, updatedAt }) => [updatedBy, updatedAt]))
+    expect(await kept()).toEqual(expect.arrayContaining([{ set: a, link: toA }, { set: b, link: toB }]))
+    expect((await rotation()).sets.map(({ skipped }: { skipped: string[] }) => skipped)).toEqual([[], []])
+    expect(await onAirId()).toBe(a)
+  })
+
+  it('stays missing when SoundCloud gives no other link for it, or shows nothing at that one either', async () => {
+    const session = await createSession(2)
+    const [a, b] = setIds(session)
+    await putRotation([a, b])
+    answers.set(linkOf(session, 0), MISSING)
+    answers.set(rename(linkOf(session, 1)), MISSING)
+
+    await readAgain()
+    await reads.readDue()
+
+    expect((await rotation()).sets.map(({ skipped }: { skipped: string[] }) => skipped)).toEqual([['missing'], ['missing']])
+    expect([(await setOf(a)).soundcloudTrack.url, (await setOf(b)).soundcloudTrack.url]).toEqual([linkOf(session, 0), linkOf(session, 1)])
+  })
+
+  it('keeps the link the team gives the set while its track is looked for, and nothing of what was read through the old one', async () => {
+    const session = await createSession(1)
+    const [a] = setIds(session)
+    await putRotation([a])
+    rename(linkOf(session, 0))
+    let answer!: (link: string | null) => void
+    linkById.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+
+    await readAgain()
+    const reading = reads.readDue()
+    await vi.waitFor(() => expect(linkById).toHaveBeenCalled())
+    const link = trackLink(903)
+    await ok('PATCH', `/api/admin/sets/${a}`, { soundcloudTrack: link })
+    answer(renamed.values().next().value!)
+    await reading
+
+    expect((await setOf(a)).soundcloudTrack.url).toBe(link)
+    expect(await kept()).toEqual([])
+  })
+
+  it('drops a read through its old link that ends while it takes its new one', async () => {
+    const session = await createSession(1, { fields: { soundcloudTrack: 'https://soundcloud.com/parking/jrom' } })
+    const [a] = setIds(session)
+    const [from, to] = ['https://soundcloud.com/parking/jrom', 'https://soundcloud.com/parking/relikist']
+    let locked!: () => void
+    const following = new Promise<void>((resolve) => (locked = resolve))
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+
+    const follow = database.db.transaction(async (tx) => {
+      expect(await followTrackLink(tx, a, from, to)).toBe(true)
+      locked()
+      await released
+    })
+    await following
+    const saving = rotationStore(database.db).saveRead(a, from, { read: { state: 'playable', durationMs: HOUR, secretToken: null } }, new Date())
+    // Once it waits for the set's row.
+    await vi.waitFor(async () => expect(await waitingForLock(database.db)).toBe(true))
+    release()
+    await follow
+
+    await saving
+    expect((await setOf(a)).soundcloudTrack.url).toBe(to)
+    expect(await kept()).toEqual([])
   })
 })

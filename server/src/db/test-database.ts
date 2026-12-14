@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
@@ -16,6 +17,14 @@ import { databasePool } from './pool.js'
 // migrations before it are applied, and `migrateDatabase` then applies the others.
 
 export type TestDatabase = { db: Queryable; drop(): Promise<void> }
+
+// Whether a query of `db`'s database is waiting for a lock, e.g. one that a transaction of a test holds.
+export async function waitingForLock(db: Queryable): Promise<boolean> {
+  const { rows } = await db.execute<{ waiting: boolean }>(
+    sql`select exists (select from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock') as waiting`,
+  )
+  return rows[0].waiting
+}
 
 // Applies the migrations of drizzle/ before the one tagged `tag`, from a copy whose journal stops there.
 async function migrateUntil(db: NodePgDatabase, tag: string) {

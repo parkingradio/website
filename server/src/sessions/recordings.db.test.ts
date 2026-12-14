@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { sql } from 'drizzle-orm'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import type { FastifyInstance } from 'fastify'
@@ -12,8 +13,8 @@ import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { soundCloudStandIn } from '../radio/soundcloud-stand-in.js'
 import type { SoundCloudApp } from '../radio/soundcloud-app.js'
-import { soundCloudTracksRoutes } from '../radio/soundcloud-tracks.js'
-import { STAND_IN_TRACKS } from '../radio/stand-in-tracks.js'
+import { TRACKS_KEPT_FOR_MS, soundCloudTracksRoutes } from '../radio/soundcloud-tracks.js'
+import { RENAMED_STAND_IN_TRACK, STAND_IN_TRACKS } from '../radio/stand-in-tracks.js'
 import { channelVideosRoutes } from '../video/channel-videos.js'
 import type { VideoReads } from '../video/reads.js'
 import { STAND_IN_VIDEOS } from '../video/stand-in-videos.js'
@@ -122,4 +123,40 @@ it("gives each track and video the set it's linked to, as the sets are at each r
   await admin('PATCH', `/api/admin/sets/${undated.sets[0].id}`, { soundcloudTrack: first.link })
   expect(linkedOf((await admin('GET', '/api/admin/radio/soundcloud-tracks')).tracks)).toEqual({ [first.id]: ofSecond, [third.id]: ofThird })
   expect(linkedOf((await admin('GET', '/api/admin/video/youtube-videos')).videos)).toEqual({ [secondVideo.id]: ofSecond })
+})
+
+it("has a set take its track's new link once it's read at another one, keeping its secret, and what was read, unless missing", async () => {
+  const { formerLink, ...renamed } = RENAMED_STAND_IN_TRACK
+  const cleo = (await adminForm('/api/admin/artists', { artist: JSON.stringify({ name: 'Cléo', genres: [] }) })).artist.id
+  const [{ id }] = (await createSession('2026-09-27T12:00-04:00', [set([cleo], formerLink, null)])).sets
+  const setOf = async () => (await admin('GET', `/api/admin/sets/${id}`)).set
+  const before = await setOf()
+  expect(before.soundcloudTrack).toEqual({ id: renamed.id, url: formerLink })
+  const read = (link: string, state: string) =>
+    database.db.execute(sql`insert into set_track_reads (set_id, link, state, duration_ms, read_at, attempted_at) values (${id}, ${link}, ${state}, 1000, now(), now())`)
+  const kept = async () => (await database.db.execute(sql`select link, state from set_track_reads`)).rows
+  await read(formerLink, 'playable')
+
+  // Once the tracks listed before are no longer kept, so that they're read again.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(Date.now() + TRACKS_KEPT_FOR_MS)
+    await admin('GET', '/api/admin/radio/soundcloud-tracks?linked=false')
+  } finally {
+    vi.useRealTimers()
+  }
+  const after = await setOf()
+  expect(after.soundcloudTrack).toEqual({ id: renamed.id, url: renamed.link })
+  expect([after.updatedBy, after.updatedAt]).toEqual([before.updatedBy, before.updatedAt])
+  expect(await kept()).toEqual([{ link: renamed.link, state: 'playable' }])
+  // Once it has the track's link, reading the tracks again changes nothing.
+  const store = sessionsStore(database.db)
+  expect(await store.followTrackLinks([{ id: renamed.id, url: renamed.link }])).toEqual([])
+
+  // A private link keeps its secret, and what was found missing at the former link is forgotten.
+  await admin('PATCH', `/api/admin/sets/${id}`, { soundcloudTrack: `${formerLink}/s-SeCrEt` })
+  await read(`${formerLink}/s-SeCrEt`, 'missing')
+  expect(await store.followTrackLinks([{ id: renamed.id, url: renamed.link }])).toEqual([{ setId: id, trackId: renamed.id }])
+  expect((await setOf()).soundcloudTrack).toEqual({ id: renamed.id, url: `${renamed.link}/s-SeCrEt` })
+  expect(await kept()).toEqual([])
 })

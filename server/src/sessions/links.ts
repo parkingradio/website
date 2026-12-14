@@ -70,8 +70,29 @@ export function soundcloudTrackLink(sent: string): string | null {
   return path ? `https://soundcloud.com${path}` : null
 }
 
+// The secret of `link`, a track's link as `soundcloudTrackLink` reduces it, e.g. "s-AbC123", or null for a public link.
+export function trackLinkSecret(link: string): string | null {
+  return /^https:\/\/soundcloud\.com\/[^/]+\/[^/]+\/(s-[^/]+)$/.exec(link)?.[1] ?? null
+}
+
+// `link`, a track's link as `soundcloudTrackLink` reduces it, without its secret, if it's a private link: its third
+// segment, never the track's name, which can start with "s-" too.
+export function withoutTrackSecret(link: string): string {
+  return link.replace(/^(https:\/\/soundcloud\.com\/[^/]+\/[^/]+)\/s-[^/]+$/, '$1')
+}
+
+// The link a set whose track's link is `link` takes when SoundCloud gives the track's link as `permalink`, e.g. once the
+// track is renamed (see "Links" in docs/design/server/sessions.md): `permalink`, reduced, with the secret of `link`, if
+// it's a private link, rather than any of its own. Null when `permalink` isn't a track's link.
+export function followedTrackLink(link: string, permalink: string): string | null {
+  const reduced = soundcloudTrackLink(permalink)
+  if (!reduced) return null
+  const secret = trackLinkSecret(link)
+  return secret ? `${withoutTrackSecret(reduced)}/${secret}` : withoutTrackSecret(reduced)
+}
+
 // Whether `link`, a track's link as `soundcloudTrackLink` reduces it, is a private link, which ends with its secret, as
 // its third segment: the public mustn't be given it (see "What's public" in docs/design/server/events.md).
 export function isPrivateTrackLink(link: string): boolean {
-  return /^https:\/\/soundcloud\.com\/[^/]+\/[^/]+\/s-/.test(link)
+  return trackLinkSecret(link) !== null
 }

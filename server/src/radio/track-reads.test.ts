@@ -22,7 +22,8 @@ function stored(fields: Partial<StoredTrackRead> = {}): StoredTrackRead {
 
 function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}) {
   const readTrack = vi.fn<SoundCloudClient['readTrack']>(async () => PLAYABLE)
-  const client = { readTrack } as unknown as SoundCloudClient
+  const trackLink = vi.fn<SoundCloudClient['trackLink']>(async () => null)
+  const client = { readTrack, trackLink } as unknown as SoundCloudClient
   const soundcloud = {
     client: async () => {
       if (!entered) throw new NoSoundCloudCredentials()
@@ -30,14 +31,18 @@ function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}
     },
   } as unknown as SoundCloudApp
   // The set `s1` has the track `1`, and so on.
-  const saved: { setId: string; link: string; outcome: ReadOutcome }[] = []
+  const saved: { setId: string; link: string; outcome: ReadOutcome; followedTo?: string }[] = []
   const store = {
     tracks: async () => reads.map((read, i) => ({ setId: `s${i + 1}`, trackId: String(i + 1), link: LINK, read: read && { ...read, setId: `s${i + 1}` } })),
     saveRead: async (setId: string, link: string, outcome: ReadOutcome) => void saved.push({ setId, link, outcome }),
+    saveFollowedRead: async (setId: string, link: string, followedTo: string, read: TrackRead) => {
+      saved.push({ setId, link, outcome: { read }, followedTo })
+      return true
+    },
   } as unknown as RotationStore
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
-  return { reads: trackReads({ store, soundcloud, log, now: () => NOW }), readTrack, saved, lines }
+  return { reads: trackReads({ store, soundcloud, log, now: () => NOW }), readTrack, trackLink, saved, lines }
 }
 
 describe('reading the tracks of the rotation', () => {
@@ -79,6 +84,75 @@ describe('reading the tracks of the rotation', () => {
       { error: 'SoundCloud responded to /tracks/soundcloud:tracks:1 with 503' },
     ])
     expect(lines.join('\n')).not.toContain('SeCrEt')
+  })
+
+  describe('a track that is missing at its link', () => {
+    const MISSING: TrackRead = { state: 'missing', durationMs: null, secretToken: null }
+    // Where SoundCloud gives it, once it's renamed, and the set's link then, with its secret.
+    const RENAMED = 'https://soundcloud.com/parkingdotradio/3tonnes?utm_medium=api'
+    const FOLLOWED = 'https://soundcloud.com/parkingdotradio/3tonnes/s-SeCrEt42'
+
+    it("is looked for by its id, with the secret of the set's link, then read through its new link, which the set takes", async () => {
+      const { reads, readTrack, trackLink, saved, lines } = setUp({ reads: [null] })
+      readTrack.mockResolvedValueOnce(MISSING)
+      trackLink.mockResolvedValue(RENAMED)
+
+      await reads.readDue()
+
+      expect(trackLink.mock.calls.map(([id, secret]) => [id, secret])).toEqual([['1', 's-SeCrEt42']])
+      expect(readTrack.mock.calls.map(([link, id]) => [link, id])).toEqual([
+        [LINK, '1'],
+        [FOLLOWED, '1'],
+      ])
+      expect(saved).toEqual([{ setId: 's1', link: LINK, outcome: { read: PLAYABLE }, followedTo: FOLLOWED }])
+      expect(lines.join('\n')).toContain("A set took its track's new link on SoundCloud")
+      expect(lines.join('\n')).not.toContain('SeCrEt')
+    })
+
+    it.each([
+      ["SoundCloud doesn't show it by its id either", async () => null],
+      ['SoundCloud gives it the same link', async () => `${LINK}?utm_medium=api`],
+      ["SoundCloud gives it a link that isn't one", async () => 'https://soundcloud.com/parkingdotradio'],
+      [
+        'looking for it fails',
+        async () => {
+          throw new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:1 with 401', 401)
+        },
+      ],
+    ])('stays missing when %s', async (_, answer: () => Promise<string | null>) => {
+      const { reads, readTrack, trackLink, saved } = setUp({ reads: [null] })
+      readTrack.mockResolvedValue(MISSING)
+      trackLink.mockImplementation(answer)
+
+      await reads.readDue()
+
+      expect(readTrack).toHaveBeenCalledTimes(1)
+      expect(saved).toEqual([{ setId: 's1', link: LINK, outcome: { read: MISSING } }])
+    })
+
+    it('stays missing when it is missing at its new link too, or reading it there fails', async () => {
+      const { reads, readTrack, trackLink, saved, lines } = setUp({ reads: [null, null] })
+      trackLink.mockResolvedValue(RENAMED)
+      readTrack.mockImplementation(async (link, id) => {
+        if (link === LINK) return MISSING
+        if (id === '1') return MISSING
+        throw new Error(`Unexpected SoundCloud answer: ${FOLLOWED}`)
+      })
+
+      await reads.readDue()
+
+      expect(readTrack).toHaveBeenCalledTimes(4)
+      expect(saved.map(({ outcome, followedTo }) => ({ outcome, followedTo }))).toEqual([{ outcome: { read: MISSING } }, { outcome: { read: MISSING } }])
+      expect(lines.join('\n')).toContain('Failed to look for the missing track of a set at another link on SoundCloud')
+      expect(lines.join('\n')).not.toContain('SeCrEt')
+    })
+
+    it('is the only track looked for by its id', async () => {
+      const { reads, trackLink, readTrack } = setUp({ reads: [null] })
+      readTrack.mockResolvedValue({ state: 'preview', durationMs: 30_000, secretToken: null })
+      await reads.readDue()
+      expect(trackLink).not.toHaveBeenCalled()
+    })
   })
 
   it('logs what was unexpected about a track, which never quotes its values', async () => {

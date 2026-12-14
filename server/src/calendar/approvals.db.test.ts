@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { eq, sql } from 'drizzle-orm'
 import { calendarFeeds, sessions } from '../db/schema.js'
-import { testDatabase } from '../db/test-database.js'
+import { testDatabase, waitingForLock } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { sessionsStore } from '../sessions/store.js'
 import { conflictApprovalsStore } from './approvals.js'
@@ -113,7 +113,7 @@ describe('conflictApprovalsStore', () => {
       let settled = false
       const approving = store.approve(approval(), YEAR_BACK).finally(() => (settled = true))
       // Once it waits for the change, unless it doesn't.
-      await until(async () => settled || (await waitingForLock()))
+      await until(async () => settled || (await waitingForLock(database.db)))
       committed.open()
       await moving
       expect(await approving).toBe(false)
@@ -179,13 +179,6 @@ describe("changing a session's times", () => {
 })
 
 // Whether a query waits for a lock that another transaction holds, e.g. a row's.
-async function waitingForLock() {
-  const { rows } = await database.db.execute<{ waiting: boolean }>(
-    sql`select exists (select from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock') as waiting`,
-  )
-  return rows[0].waiting
-}
-
 async function until(condition: () => Promise<boolean>) {
   for (let tries = 0; !(await condition()); tries++) {
     if (tries > 500) throw new Error('Waited too long')

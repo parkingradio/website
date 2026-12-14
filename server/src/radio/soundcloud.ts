@@ -55,6 +55,9 @@ const ReadTrack = z.object({
   secret_uri: SecretUri,
 })
 
+// A track, as `trackLink` reads it.
+const TrackLink = z.object({ urn: z.string().regex(TRACK_URN), permalink_url: z.string() })
+
 // A track of a user's, as `userTracks` reads it. `sharing` is checked when it's there, though an app's token is only shown
 // public tracks: it isn't required, since its documentation doesn't say that it's always given.
 const UserTrackAnswer = z.object({
@@ -165,8 +168,8 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     return { ...parsed.data, obtainedAt: Date.now() }
   }
 
-  // `signal` cuts the request short, besides its timeout.
-  async function get(url: string, redirect: 'follow' | 'manual' = 'follow', signal?: AbortSignal): Promise<Response> {
+  // `signal` cuts the request short, besides its timeout. With `renew` false, a token SoundCloud rejects isn't renewed.
+  async function get(url: string, { redirect = 'follow', signal, renew = true }: GetOptions = {}): Promise<Response> {
     const send = async (accessToken: Promise<Token>) =>
       fetch(url, {
         headers: { Authorization: `OAuth ${(await accessToken).access_token}`, Accept: 'application/json; charset=utf-8' },
@@ -179,14 +182,14 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     // token is too recent to be renewed already.
     const accessToken = token()
     const response = await send(accessToken)
-    if (response.status !== 401 || Date.now() - (await accessToken).obtainedAt < REJECTED_TOKEN_MIN_AGE_MS) return response
+    if (!renew || response.status !== 401 || Date.now() - (await accessToken).obtainedAt < REJECTED_TOKEN_MIN_AGE_MS) return response
     await response.body?.cancel()
     token.forget(accessToken)
     return send(token())
   }
 
-  async function getJson<T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-    const response = await get(url, 'follow', signal)
+  async function getJson<T>(url: string, schema: z.ZodType<T>, options: Omit<GetOptions, 'redirect'> = {}): Promise<T> {
+    const response = await get(url, options)
     const { pathname } = new URL(url)
     if (!response.ok) {
       await response.body?.cancel()
@@ -205,7 +208,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
   // What a link on soundcloud.com leads to on the API, or null when SoundCloud shows nothing there. SoundCloud redirects
   // to it, with the secret of a private link. Following the redirect would download what's there.
   async function resolve(link: string, signal?: AbortSignal): Promise<URL | null> {
-    const response = await get(`${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`, 'manual', signal)
+    const response = await get(`${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`, { redirect: 'manual', signal })
     await response.body?.cancel()
     if (response.status === 404) return null
     const location = response.headers.get('location')
@@ -270,12 +273,32 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       if (!resolved || TRACK_PATH.exec(resolved.pathname)?.[1] !== trackId) return missing
       const secretToken = resolved.searchParams.get('secret_token')
       try {
-        const { duration, access, streamable, secret_uri } = await getJson(resolved.href, ReadTrack, signal)
+        const { duration, access, streamable, secret_uri } = await getJson(resolved.href, ReadTrack, { signal })
         const state = access !== 'playable' ? access : streamable ? 'playable' : 'not-streamable'
         return { state, durationMs: duration, secretToken: secret_uri ?? secretToken }
       } catch (error) {
         if (error instanceof SoundCloudStatusError && error.status === 404) return missing
         if (error instanceof UnexpectedAnswer) return { state: 'unexpected', durationMs: null, secretToken, problem: error.message }
+        throw error
+      }
+    },
+
+    /**
+     * The link SoundCloud gives the track with SoundCloud's id `trackId`, as it gives it, e.g.
+     * "https://soundcloud.com/parkingdotradio/3tons?utm_medium=api", read with `secretToken`, a private link's secret, if
+     * it's not null, e.g. to find a track that's no longer at a set's link, once it's renamed. Null when SoundCloud shows
+     * no track there. A token SoundCloud rejects isn't renewed for it, since it isn't known what SoundCloud answers for a
+     * track it doesn't show: renewing it, as other requests do, could ask for a token every time. Throws when SoundCloud
+     * can't be reached, or answers with another error or unexpectedly, or `signal` aborts.
+     */
+    async trackLink(trackId: string, secretToken: string | null, signal?: AbortSignal): Promise<string | null> {
+      try {
+        const url = `${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}${secretQuery(secretToken)}`
+        const { urn, permalink_url } = await getJson(url, TrackLink, { signal, renew: false })
+        if (urn !== `soundcloud:tracks:${trackId}`) throw new UnexpectedAnswer('SoundCloud gave another track than the one asked for')
+        return permalink_url
+      } catch (error) {
+        if (error instanceof SoundCloudStatusError && error.status === 404) return null
         throw error
       }
     },
@@ -305,11 +328,10 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 
     /** Where a track can be streamed from, without credentials. A private track needs its secret. */
     async hlsStream(trackId: string, secretToken: string | null): Promise<HlsStream> {
-      const secret = secretToken ? `?secret_token=${encodeURIComponent(secretToken)}` : ''
-      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams${secret}`, Streams)
+      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams${secretQuery(secretToken)}`, Streams)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
-      const response = await get(hls_aac_160_url, 'manual')
+      const response = await get(hls_aac_160_url, { redirect: 'manual' })
       await response.body?.cancel()
       const location = response.headers.get('location')
       if (response.status < 300 || response.status >= 400 || !location?.startsWith('https://')) {
@@ -321,6 +343,13 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 }
 
 export type SoundCloudClient = ReturnType<typeof soundCloudClient>
+
+type GetOptions = { redirect?: 'follow' | 'manual'; signal?: AbortSignal; renew?: boolean }
+
+// The query that gives a private track's secret, if there's one, e.g. "?secret_token=s-AbC123".
+function secretQuery(secretToken: string | null): string {
+  return secretToken ? `?secret_token=${encodeURIComponent(secretToken)}` : ''
+}
 
 // Stream URLs are CloudFront signed URLs, whose `Policy` parameter is the policy CloudFront enforces, in a
 // URL-safe variant of base64. It allows about 2 minutes more than the length of the track.

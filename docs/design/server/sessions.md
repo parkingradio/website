@@ -80,7 +80,7 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, one of its applications being deleted, or the set taking its track's new link (see [Links](#links)) |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `cover` | string or null | See [Covers](#covers) |
@@ -421,7 +421,10 @@ Requests send each of these as a string, or null, or a blank string, when there'
   app (see [The SoundCloud app](radio.md#the-soundcloud-app)), and refuses links where SoundCloud shows no track. The
   track can be any track SoundCloud shows. A link that reduces to the set's track's `url` isn't resolved again, and a
   change that doesn't send `soundcloudTrack` keeps the set's track without resolving it, so that a set can be changed
-  while SoundCloud can't be reached.
+  while SoundCloud can't be reached. SoundCloud's id for a track stays the same when the track, or its account, is
+  renamed, but its link doesn't: when the server finds the set's track at another link (see
+  [Reading the tracks](radio.md#reading-the-tracks) and [Parking Radio's tracks](radio.md#parking-radios-tracks), in
+  Radio), the set takes it, keeping its private link's secret.
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube.
@@ -436,7 +439,7 @@ Responses give each one as an object, or null when there's none, with an `id` an
 | Field | `id` | `url` |
 |---|---|---|
 | `raEvent` | The event's id on RA | `https://ra.co/events/<id>` |
-| `soundcloudTrack` | SoundCloud's id for the track, which doesn't change when the track is renamed | The link it was resolved from, reduced as above: a private link mustn't be shown to the public, which events don't (see [Events](events.md#whats-public)) |
+| `soundcloudTrack` | SoundCloud's id for the track, which doesn't change when the track is renamed | The link it was resolved from, reduced as above, or the one the set has taken since, once its track was renamed: a private link mustn't be shown to the public, which events don't (see [Events](events.md#whats-public)) |
 | `youtubeVideo` | The video's id | `https://www.youtube.com/watch?v=<id>` |
 
 A set's track and its video are recorded apart, the track by the studio and the video as the live's replay on YouTube,

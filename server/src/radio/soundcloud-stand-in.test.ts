@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundCloudStandIn } from './soundcloud-stand-in.js'
-import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from './stand-in-tracks.js'
+import { PREVIEW_SUFFIX, RENAMED_STAND_IN_TRACK, STAND_IN_TRACKS } from './stand-in-tracks.js'
 
 describe('the stand-in for SoundCloud', () => {
   it('accepts any credentials, and gives no streams', async () => {
@@ -47,6 +47,20 @@ describe('the stand-in for SoundCloud', () => {
   it("shows no track at a link that leads to another one than the set's", async () => {
     const [{ link }] = STAND_IN_TRACKS
     expect(await soundCloudStandIn.readTrack(link, '1')).toEqual({ state: 'missing', durationMs: null, secretToken: null })
+  })
+
+  it('shows a renamed track at its new link only, and gives it when it is read by its id, but resolves its former link', async () => {
+    const { formerLink, ...renamed } = RENAMED_STAND_IN_TRACK
+    expect(await soundCloudStandIn.resolveTrack(formerLink)).toBe(renamed.id)
+    expect(await soundCloudStandIn.readTrack(formerLink, renamed.id)).toEqual({ state: 'missing', durationMs: null, secretToken: null })
+    expect(await soundCloudStandIn.trackLink(renamed.id, null)).toBe(renamed.link)
+    expect((await soundCloudStandIn.userTracks('soundcloud:users:1')).find(({ id }) => id === renamed.id)?.permalinkUrl).toBe(renamed.link)
+  })
+
+  it('gives the link of a track it knows, read by its id, and none for others', async () => {
+    const [{ id, link }] = STAND_IN_TRACKS
+    expect(await soundCloudStandIn.trackLink(id, null)).toBe(link)
+    expect(await soundCloudStandIn.trackLink('1', null)).toBeNull()
   })
 
   it("lists the tracks it knows as any user's, and none it makes up", async () => {

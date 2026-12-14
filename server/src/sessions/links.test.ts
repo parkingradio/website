@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPrivateTrackLink, raEventId, soundcloudTrackLink, youtubeVideoId } from './links.js'
+import { followedTrackLink, isPrivateTrackLink, raEventId, soundcloudTrackLink, trackLinkSecret, withoutTrackSecret, youtubeVideoId } from './links.js'
 
 // What the links of sessions and sets are reduced to (see "Links" in docs/design/server/sessions.md).
 
@@ -91,5 +91,56 @@ describe('isPrivateTrackLink', () => {
     ['an account whose name starts with s-', 'https://soundcloud.com/s-acct/track'],
   ])("doesn't take %s for one", (_, link) => {
     expect(isPrivateTrackLink(link)).toBe(false)
+  })
+})
+
+describe('trackLinkSecret', () => {
+  it.each([
+    ['https://soundcloud.com/parkingdotradio/3tons/s-AbC123', 's-AbC123'],
+    ['https://soundcloud.com/parkingdotradio/3tons', null],
+    ['https://soundcloud.com/parkingdotradio/s-mix', null],
+  ])('gives the secret of %s', (link, secret) => {
+    expect(trackLinkSecret(link)).toBe(secret)
+  })
+})
+
+describe('withoutTrackSecret', () => {
+  it.each([
+    ['https://soundcloud.com/a/3tons/s-AbC123', 'https://soundcloud.com/a/3tons'],
+    ['https://soundcloud.com/a/3tons', 'https://soundcloud.com/a/3tons'],
+    ['https://soundcloud.com/a/s-kape', 'https://soundcloud.com/a/s-kape'],
+    ['https://soundcloud.com/a/s-kape/s-AbC123', 'https://soundcloud.com/a/s-kape'],
+  ])('reduces %s to %s', (link, reduced) => {
+    expect(withoutTrackSecret(link)).toBe(reduced)
+  })
+})
+
+describe('followedTrackLink', () => {
+  it.each([
+    ['a public link', 'https://soundcloud.com/parkingdotradio/jrom', 'https://soundcloud.com/parkingdotradio/relikist?utm_medium=api', 'https://soundcloud.com/parkingdotradio/relikist'],
+    ['a public link, the same', 'https://soundcloud.com/parkingdotradio/jrom', 'http://soundcloud.com/parkingdotradio/jrom/', 'https://soundcloud.com/parkingdotradio/jrom'],
+    [
+      "a private link, which keeps its secret rather than SoundCloud's",
+      'https://soundcloud.com/parkingdotradio/jrom/s-AbC123',
+      'https://soundcloud.com/parkingdotradio/relikist/s-XyZ789',
+      'https://soundcloud.com/parkingdotradio/relikist/s-AbC123',
+    ],
+    ['a private link, of a track SoundCloud gives without one', 'https://soundcloud.com/a/jrom/s-AbC123', 'https://soundcloud.com/b/relikist', 'https://soundcloud.com/b/relikist/s-AbC123'],
+    ['a public link, of a track SoundCloud gives with a secret', 'https://soundcloud.com/a/jrom', 'https://soundcloud.com/a/relikist/s-XyZ789', 'https://soundcloud.com/a/relikist'],
+    ['a public link to a track whose name starts with s-', 'https://soundcloud.com/a/s-kape', 'https://soundcloud.com/a/s-kape', 'https://soundcloud.com/a/s-kape'],
+    ['a public link, to a track renamed to a name that starts with s-', 'https://soundcloud.com/a/jrom', 'https://soundcloud.com/a/s-kape', 'https://soundcloud.com/a/s-kape'],
+    ['a private link to a track whose name starts with s-', 'https://soundcloud.com/a/s-kape/s-AbC123', 'https://soundcloud.com/a/s-kape', 'https://soundcloud.com/a/s-kape/s-AbC123'],
+    [
+      'a private link to a track whose name starts with s-, which SoundCloud gives with a secret',
+      'https://soundcloud.com/a/s-kape/s-AbC123',
+      'https://soundcloud.com/a/s-kape/s-XyZ789',
+      'https://soundcloud.com/a/s-kape/s-AbC123',
+    ],
+  ])('gives the link a set takes, for %s', (_, link, permalink, followed) => {
+    expect(followedTrackLink(link, permalink)).toBe(followed)
+  })
+
+  it("gives null for a link that isn't a track's", () => {
+    expect(followedTrackLink('https://soundcloud.com/a/jrom', 'https://soundcloud.com/a')).toBeNull()
   })
 })
