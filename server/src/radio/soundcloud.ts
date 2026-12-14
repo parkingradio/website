@@ -87,11 +87,26 @@ export type UserTrack = { id: string; permalinkUrl: string; title: string; creat
 const TRACK_PATH = /^\/tracks\/soundcloud:tracks:(\d+)$/
 const USER_PATH = /^\/users\/(soundcloud:users:\d+)$/
 
-// A user, as `resolveUser` reads it: its URN, and its link, which is its page on soundcloud.com.
+// A user's page on soundcloud.com, as SoundCloud gives it, e.g. "http://soundcloud.com/parkingdotradio", or with
+// parameters, e.g. "?utm_medium=api".
+const USER_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/([^/?#\s]+)\/?(?:[?#]\S*)?$/
+
+// A user, as `resolveUser` reads it: its URN, and its link, which is its page on soundcloud.com, reduced to
+// "https://soundcloud.com/<name>".
 const User = z.object({
   urn: z.string().regex(/^soundcloud:users:\d+$/),
-  permalink_url: z.string().regex(/^https:\/\/soundcloud\.com\/[^/?#\s]+$/, "not a user's link on soundcloud.com"),
+  permalink_url: z
+    .string()
+    .regex(USER_LINK, { error: (issue) => `not a user's link on soundcloud.com: ${linkForm(String(issue.input))}` })
+    .transform((link) => link.replace(USER_LINK, 'https://soundcloud.com/$1')),
 })
+
+// The form of a link SoundCloud gave a user, for an error, so that one `USER_LINK` doesn't take can be seen: its first
+// segment, the name, which the request sent, is "<name>" (see "Logs" in docs/design/server/README.md), e.g.
+// "http://soundcloud.com/<name>?utm_medium=api".
+function linkForm(link: string): string {
+  return /^\w+:\/\//.test(link) ? JSON.stringify(link.replace(/^(\w+:\/\/[^/?#]*\/)[^/?#]+/, '$1<name>')) : 'not a link'
+}
 
 // A user, as `resolveUser` gives it: SoundCloud's URN for it, e.g. "soundcloud:users:1", which stays the same when it's
 // renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".
