@@ -2334,6 +2334,9 @@ describe('Adding or linking a set or a session from an application’s page', ()
     status: 'planned',
     statusUpdatedBy: null,
     statusUpdatedAt: null,
+    staffPick: false,
+    staffPickUpdatedBy: null,
+    staffPickUpdatedAt: null,
     ...fields,
   })
   const OTHER_APPLICATION = { id: 'application-2', receivedAt: '2026-09-01T16:00:00.000Z' }

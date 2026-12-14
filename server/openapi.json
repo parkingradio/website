@@ -2167,6 +2167,10 @@
               "null"
             ]
           },
+          "staffPick": {
+            "type": "boolean",
+            "description": "Whether it's one of the team's staff picks, which the team calls ℗picks"
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -2208,6 +2212,7 @@
           "youtubeVideo",
           "youtubeVideoOffsetMs",
           "cover",
+          "staffPick",
           "cancelled",
           "soundcloudTrack"
         ],
@@ -2990,6 +2995,10 @@
               "null"
             ]
           },
+          "staffPick": {
+            "type": "boolean",
+            "description": "Whether it's one of the team's staff picks, which the team calls ℗picks"
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -3067,6 +3076,7 @@
           "youtubeVideo",
           "youtubeVideoOffsetMs",
           "cover",
+          "staffPick",
           "cancelled",
           "soundcloudTrack",
           "session"
@@ -4399,6 +4409,27 @@
                 "type": "null"
               }
             ]
+          },
+          "staffPick": {
+            "type": "boolean",
+            "description": "Whether it's one of the team's staff picks, which the team calls ℗picks"
+          },
+          "staffPickUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staffPickUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4419,7 +4450,10 @@
           "updatedAt",
           "status",
           "statusUpdatedBy",
-          "statusUpdatedAt"
+          "statusUpdatedAt",
+          "staffPick",
+          "staffPickUpdatedBy",
+          "staffPickUpdatedAt"
         ],
         "additionalProperties": false
       },
@@ -4805,6 +4839,27 @@
               }
             ]
           },
+          "staffPick": {
+            "type": "boolean",
+            "description": "Whether it's one of the team's staff picks, which the team calls ℗picks"
+          },
+          "staffPickUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "staffPickUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -4885,6 +4940,9 @@
           "status",
           "statusUpdatedBy",
           "statusUpdatedAt",
+          "staffPick",
+          "staffPickUpdatedBy",
+          "staffPickUpdatedAt",
           "session"
         ],
         "additionalProperties": false
@@ -12038,6 +12096,19 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "staffPick",
+            "required": false,
+            "description": "\"true\" for only the staff picks, \"false\" for only the other sets: both when it is left out"
+          },
+          {
+            "schema": {
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/SessionStatus"
@@ -12677,6 +12748,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConflictError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sets/{id}/staff-pick": {
+      "put": {
+        "operationId": "update_set_staff_pick",
+        "summary": "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session",
+        "tags": [
+          "Sessions"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "staffPick": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "staffPick"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/Session"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "session"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -13349,6 +13536,19 @@
             "name": "recorded",
             "required": false,
             "description": "\"true\" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, \"false\" for only those with neither: both when it is left out"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "staffPick",
+            "required": false,
+            "description": "\"true\" for only the staff picks, \"false\" for only the other sets: both when it is left out"
           },
           {
             "schema": {

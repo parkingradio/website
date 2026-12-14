@@ -49,6 +49,8 @@ describe('GET /api/sets', () => {
       ['genre=techno', { genres: ['techno'] }],
       ['genre=techno&genre=house', { genres: ['techno', 'house'] }],
       ['recorded=true&cancelled=false', { recorded: true, cancelled: false }],
+      ['staffPick=true&recorded=true', { staffPick: true, recorded: true }],
+      ['staffPick=false', { staffPick: false }],
       ['recorded=false&cancelled=true&to=2026-11-14T21:00-05:00', { recorded: false, cancelled: true, to: new Date('2026-11-15T02:00:00Z') }],
       // Only the team's list takes it.
       ['status=done', {}],
@@ -69,6 +71,8 @@ describe('GET /api/sets', () => {
       ['recorded=yes', '`recorded` must be true or false'],
       ['cancelled=maybe', '`cancelled` must be true or false'],
       ['cancelled=true&cancelled=false', '`cancelled` must be true or false'],
+      ['staffPick=yes', '`staffPick` must be true or false'],
+      ['staffPick=true&staffPick=false', '`staffPick` must be true or false'],
       ['from=2026-11-14T21:00-05:00&to=2026-11-14T21:00-05:00', '`from` must be before `to`'],
     ]) {
       const response = await app.inject({ method: 'GET', url: `/api/sets?${query}` })

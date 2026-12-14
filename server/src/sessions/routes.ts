@@ -77,6 +77,9 @@ export const SetBody = z
       .array(SetApplicationLink)
       .meta({ description: 'The applications it comes from, at most one per performer, in the order of their artists among the performers' }),
     ...Tracked,
+    staffPick: z.boolean().meta({ description: "Whether it's one of the team's staff picks, which the team calls ℗picks" }),
+    staffPickUpdatedBy: z.string().nullable(),
+    staffPickUpdatedAt: Timestamp.nullable(),
   })
   .meta({ id: 'Set' })
 type SetBody = z.infer<typeof SetBody>
@@ -150,6 +153,7 @@ export const SetsQuery = {
   recorded: trueOrFalse('recorded').meta({
     description: '"true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out',
   }),
+  staffPick: trueOrFalse('staffPick').meta({ description: '"true" for only the staff picks, "false" for only the other sets: both when it is left out' }),
 }
 
 // What moving a set to another session responds: both sessions, since the one it leaves can change too.
@@ -275,6 +279,9 @@ function setBody(row: StoredSet): SetBody {
     cover: setCover(row.youtubeVideoId),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     ...tracked(row),
+    staffPick: row.staffPick,
+    staffPickUpdatedBy: row.staffPickUpdatedBy,
+    staffPickUpdatedAt: row.staffPickUpdatedAt?.toISOString() ?? null,
   }
 }
 
@@ -465,6 +472,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   const StatusBody = z.strictObject({ status: Status }, { error: objectError(BAD_STATUS) })
   const BAD_ANNOUNCED = 'announced must be true or false'
   const AnnouncedBody = z.strictObject({ announced: z.boolean({ error: BAD_ANNOUNCED }) }, { error: objectError(BAD_ANNOUNCED) })
+  const BAD_STAFF_PICK = 'staffPick must be true or false'
+  const StaffPickBody = z.strictObject({ staffPick: z.boolean({ error: BAD_STAFF_PICK }) }, { error: objectError(BAD_STAFF_PICK) })
 
   api.get(
     '/api/admin/sessions',
@@ -826,6 +835,27 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     async (request, reply) => {
       const change = statusChange(request.body.status, request.user!.email)
       return saving(reply, NO_SUCH_SET, () => store.setSetStatus(request.params.id, change, sessionsLimitedTo(request.user!)))
+    },
+  )
+
+  // Unlike changing the set, this doesn't set `updatedBy` and `updatedAt`: recommending it isn't changing it.
+  api.put(
+    '/api/admin/sets/:id/staff-pick',
+    {
+      config: { access: 'staff', tool: { title: "Faire d'un set un ℗pick, ou l'en retirer" } },
+      schema: {
+        operationId: 'update_set_staff_pick',
+        summary:
+          "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session",
+        tags: ['Sessions'],
+        params: ById,
+        body: StaffPickBody,
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const change = { staffPick: request.body.staffPick, staffPickUpdatedBy: request.user!.email, staffPickUpdatedAt: new Date() }
+      return saving(reply, NO_SUCH_SET, () => store.setStaffPick(request.params.id, change))
     },
   )
 

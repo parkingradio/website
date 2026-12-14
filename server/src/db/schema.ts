@@ -359,6 +359,11 @@ export const sets = pgTable(
     status: text('status').$type<Status>().notNull().default('planned'),
     statusUpdatedBy: text('status_updated_by'),
     statusUpdatedAt: timestamp('status_updated_at', { withTimezone: true }),
+    // Whether the set is one of the team's staff picks, and the email of the team member who last made it one, or not,
+    // and when (null until then).
+    staffPick: boolean('staff_pick').notNull().default(false),
+    staffPickUpdatedBy: text('staff_pick_updated_by'),
+    staffPickUpdatedAt: timestamp('staff_pick_updated_at', { withTimezone: true }),
   },
   (table) => [
     // A track, or a video, belongs to at most one set.

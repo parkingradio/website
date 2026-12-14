@@ -419,6 +419,7 @@ export const FILMED_SET: Schemas['PublicSet'] = {
   youtubeVideo: { id: FILMED_VIDEO, url: `https://www.youtube.com/watch?v=${FILMED_VIDEO}` },
   youtubeVideoOffsetMs: 4500,
   cover: `https://i.ytimg.com/vi/${FILMED_VIDEO}/maxresdefault.jpg`,
+  staffPick: false,
   session: { id: '00000000-0000-4000-8000-0000000e2e03', title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
 }
 

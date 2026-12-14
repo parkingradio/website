@@ -70,6 +70,17 @@ expect_body '^\{"ok":true,"sets":\[\]\}$'
 request "${BASE_URL}/api/sets/${set_id}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"set\":\\{\"id\":\"${set_id}\","
+echo "  whether a set is a staff pick is public, but not who made it one"
+json PUT "${BASE_URL}/api/admin/sets/${set_id}/staff-pick" '{"staffPick":true}'
+expect_status 200
+request "${BASE_URL}/api/sets?${RANGE}&staffPick=true"
+expect_status 200
+expect_body "^\\{\"ok\":true,\"sets\":\\[\\{\"id\":\"${set_id}\","
+expect_body_contains '"staffPick":true'
+expect_body_lacks 'staffPickUpdated'
+request "${BASE_URL}/api/sets?${RANGE}&staffPick=false"
+expect_status 200
+expect_body '^\{"ok":true,"sets":\[\]\}$'
 request "${BASE_URL}/api/artists/${aube}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"artist\":\\{\"id\":\"${aube}\",\"name\":\"Aube\","

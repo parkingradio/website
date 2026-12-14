@@ -62,6 +62,7 @@ const events: Schema<'Events'> = {
           youtubeVideo: null,
           youtubeVideoOffsetMs: 0,
           cover: null,
+          staffPick: false,
         },
       ],
     }),

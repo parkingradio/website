@@ -342,6 +342,24 @@
   background: #eee;
 }
 
+/* A staff pick's cover, with its "℗" in its corner. */
+.admin-cover-frame {
+  position: relative;
+  display: block;
+  width: fit-content;
+}
+
+.admin-staff-pick-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 3px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: #fff;
+  background: #000;
+}
+
 /* Each length as wide as the longest one, which their column is (see `.rotation-sets`). */
 .rotation-set-length {
   text-align: right;

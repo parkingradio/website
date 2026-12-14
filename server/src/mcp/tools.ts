@@ -236,8 +236,8 @@ const SESSION_SUMMARY = ['id', 'start', 'end', 'durationMinutes', 'type', 'title
 const EVENT_SUMMARY = ['id', 'title', 'type', 'start', 'end', 'cancelled', 'raEvent', 'takeover', 'lineup']
 
 // The fields of a set's summary, and of a public set's.
-const SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'status', 'soundcloudTrack', 'youtubeVideo', 'session']
-const PUBLIC_SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'cancelled', 'soundcloudTrack', 'youtubeVideo', 'session']
+const SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'status', 'soundcloudTrack', 'youtubeVideo', 'staffPick', 'session']
+const PUBLIC_SET_SUMMARY = ['id', 'performers', 'durationMinutes', 'genres', 'cancelled', 'soundcloudTrack', 'youtubeVideo', 'staffPick', 'session']
 
 // What the tools that list artists, collectives, applications, sessions, sets and events give of each one, and `get_calendar`
 // of each of its sessions, so that their lists fit in what apps take as they grow: these fields of the full item, as they

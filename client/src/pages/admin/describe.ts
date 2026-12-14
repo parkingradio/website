@@ -23,6 +23,12 @@ export type Announced = 'true' | 'false'
 export const ANNOUNCED_LABELS: Record<Announced, string> = { true: 'annoncée', false: 'non annoncée' }
 export const ANNOUNCED_PLURALS: Record<Announced, string> = { true: 'annoncées', false: 'non annoncées' }
 
+// Whether a set is one of the team's staff picks, which the pages call ℗picks, as the list of sets has it in its address
+// (`staffPick`), and the staff picks, for the list's filter, which only shows them, or every set.
+export type StaffPick = 'true' | 'false'
+export const STAFF_PICK_LABELS: Record<StaffPick, string> = { true: '℗pick', false: 'pas un ℗pick' }
+export const STAFF_PICK_PLURALS: Record<'true', string> = { true: '℗picks' }
+
 // A session's type.
 export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
   'guest-mixes': 'Guest mixes',

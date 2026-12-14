@@ -103,6 +103,9 @@ const STUB_SET: StudioSet = {
   status: 'planned',
   statusUpdatedBy: null,
   statusUpdatedAt: null,
+  staffPick: false,
+  staffPickUpdatedBy: null,
+  staffPickUpdatedAt: null,
 }
 
 // `set`, as the lists of sets give it, in a session of Ondes's takeovers.
