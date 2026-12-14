@@ -49,8 +49,8 @@ A set of an event has:
 A set of an event is also public on its own, as a **public set**: a set of an event, as above, with `session`, its
 session's `id`, `title`, `start` and `takeover`, as its event gives them.
 
-Nothing else is public: not who added or changed a session or a set, or made a set a staff pick or not, their statuses,
-other than whether they're cancelled, nor their applications.
+Nothing else is public: not who added or changed a session or a set, their statuses, other than whether they're
+cancelled, nor their applications.
 
 The radio's rotation of sets only puts sets of events on air, and gives them as public sets (see
 [`GET /api/on-air`, in Radio](radio.md#get-apion-airupcomingn)), so it never makes anything else public.

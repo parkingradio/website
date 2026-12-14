@@ -421,7 +421,6 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       />
       {set.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', set.statusUpdatedBy, set.statusUpdatedAt)}</p>}
       <ErrorMessage error={statusError} />
-      {/* Whether it's a staff pick, under its status. */}
       <div className="admin-filters">
         <ToggleButton pressed={set.staffPick} busy={busy} unavailable={cantPick} onToggle={changeStaffPick}>
           ℗pick

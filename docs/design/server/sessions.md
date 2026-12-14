@@ -458,8 +458,7 @@ Apps use `cover` rather than making it from the video, since where covers come f
 
 The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. Any set can be one,
 whatever its status, and whether its session is announced or not. Only staff and admins choose them, with
-[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). Whether a set is one is public, along with the
-rest of the set, once its session is announced (see [Public sets, in Events](events.md#public-sets)).
+[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick).
 
 ## Events on RA
 
@@ -700,10 +699,9 @@ with that session in `session`, or else while it has a rejected application, wit
 |---|---|---|
 | `staffPick` | boolean | Whether the set is a staff pick |
 
-Makes a set a staff pick, or not (see [Staff picks](#staff-picks)), even when its session is cancelled, and says who did
-and when, even when nothing changes, but not that the set changed (`updatedBy` and `updatedAt`). Responds like
-`POST /api/admin/sessions/:id/sets`, with the session as it is then. Fails with 400 if `staffPick` isn't a boolean, and
-404 when there's no such set.
+Makes a set a staff pick, or not (see [Staff picks](#staff-picks)), and says who did and when, but not that the set
+changed (`updatedBy` and `updatedAt`). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is
+then. Fails with 400 if `staffPick` isn't a boolean, and 404 when there's no such set.
 
 ## `PUT /api/admin/sets/:id/position`
 

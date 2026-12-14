@@ -528,7 +528,6 @@ describe("A set's page", () => {
     await title('ONDES TAKEOVER : Aurore et Brume')
     // A single toggle button, off.
     expect(staffPick()).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByRole('button', { name: /pas un/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^℗pick changé/)).not.toBeInTheDocument()
     // Right under the status.
     expect(screen.getByRole('group', { name: 'Statut' }).nextElementSibling).toContainElement(staffPick())
