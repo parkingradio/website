@@ -73,13 +73,11 @@ endpoints, `GET /api/on-air`, and the public `GET /api/events`, `GET /api/sets`,
 `GET /api/artists/:id` and `GET /api/collectives/:id`, e.g. to check that a session is public once it's announced, and
 so are its sets, and its artists' and its collective's profiles, except:
 
-- The endpoints of [The team](team.md) and of [OAuth](oauth.md), `PUT /api/admin/applications/recipients`,
-  which chooses who applications are emailed to, and `PUT /api/admin/radio/soundcloud-account`, which enters Parking
-  Radio's account on SoundCloud: the model reads text that the public wrote, which could try to make it give someone
-  access, send applicants' personal data to someone, or point Parking Radio's events on RA, and the tracks offered to
-  sets, at another account. `GET /api/admin/team-members`, which gives no access, and which apps need to assign sessions
-  (see [Assignees, in Sessions](sessions.md#assignees)), `GET /api/admin/applications/recipients` and
-  `GET /api/admin/radio/soundcloud-account` are tools.
+- The endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
+  which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it
+  give someone access, or send applicants' personal data to someone. `GET /api/admin/team-members`, which gives no
+  access, and which apps need to assign sessions (see [Assignees, in Sessions](sessions.md#assignees)), and
+  `GET /api/admin/applications/recipients` are tools.
 - The endpoints that enter or check the credentials of the SoundCloud app (see
   [The SoundCloud app](radio.md#the-soundcloud-app)), of YouTube (see
   [The YouTube credentials](video.md#the-youtube-credentials)) and of the chat's Discord bot (see

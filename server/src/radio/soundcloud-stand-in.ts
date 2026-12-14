@@ -36,8 +36,7 @@ export const soundCloudStandIn: SoundCloudClient = {
   },
 
   async resolveUser(link) {
-    // As SoundCloud, whose users' names are in lowercase, whatever the case of the link.
-    const name = /^https:\/\/soundcloud\.com\/([^/?#]+)$/.exec(link)?.[1]?.toLowerCase()
+    const name = /^https:\/\/soundcloud\.com\/([^/?#]+)$/.exec(link)?.[1]
     return name ? { urn: `soundcloud:users:${hashOf(name).readUIntBE(0, 6)}`, url: `https://soundcloud.com/${name}` } : null
   },
 

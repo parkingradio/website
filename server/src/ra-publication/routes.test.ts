@@ -13,7 +13,7 @@ import { registerRoutes } from '../app.js'
 import type { Dependencies } from '../app.js'
 import { RA_ORIGIN } from '../ra-events/ra.js'
 import { graphqlEvent, raResponse } from '../ra-events/test-responses.js'
-import type { SoundCloudAccount } from '../radio/soundcloud-account.js'
+import type { SoundCloudApp } from '../radio/soundcloud-app.js'
 import type { YouTubeCredentials } from '../video/credentials.js'
 import { raPublicationRoutes } from './routes.js'
 import { signRaPublicationToken } from './token.js'
@@ -52,7 +52,7 @@ const findMember = vi.fn<TeamStore['findMember']>(async (id) => {
 let handle: string | null
 let soundcloudUrl: string | null
 const youtubeCredentials = { load: async () => ({ handle }) as YouTubeCredentials }
-const soundcloudAccount = { load: async () => (soundcloudUrl === null ? null : ({ url: soundcloudUrl } as SoundCloudAccount)) }
+const soundcloud = { credentials: async () => ({ account: soundcloudUrl === null ? null : { url: soundcloudUrl } }) } as unknown as SoundCloudApp
 // Where the flyers are kept: FLYER_KEY is a PNG of 3000 × 1500 pixels.
 const photos = memoryPhotos()
 const FLYER_KEY = 'sessions/flyer.png'
@@ -96,7 +96,7 @@ async function buildApp(environment = 'production') {
     environment,
     raEvents,
     youtubeCredentials,
-    soundcloudAccount,
+    soundcloud,
   })
   return app
 }

@@ -81,8 +81,8 @@ it reads them with the new key, while with another channel, it starts over.
 
 When it checks them, it also reads the channel's handle, e.g. `@parkingdotradio`, and keeps it with them, as it was
 then: Parking Radio's events on RA link to the channel by its handle, never by its id (see
-[The event, in Publishing on RA](ra-publication.md#the-event)). Once the channel's handle changes, the one kept is out of
-date until the credentials are entered again. The handle is the channel's custom URL, as YouTube gives it: when it
+[The event, in Publishing on RA](ra-publication.md#the-event)). Once the channel's handle changes, the one kept is out
+of date until the credentials are entered again. The handle is the channel's custom URL, as YouTube gives it: when it
 doesn't start with `@`, or the channel has none, the channel has no handle.
 
 Their `error` is why the last read of the lives through them failed, or null when it succeeded, or while none has been

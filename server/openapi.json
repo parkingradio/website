@@ -3088,6 +3088,13 @@
                   "clientId": {
                     "type": "string"
                   },
+                  "account": {
+                    "description": "Parking Radio's account's link, as SoundCloud gave it, or null for credentials saved without it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "updatedBy": {
                     "type": "string"
                   },
@@ -3098,6 +3105,7 @@
                 },
                 "required": [
                   "clientId",
+                  "account",
                   "updatedBy",
                   "updatedAt"
                 ],
@@ -4881,49 +4889,6 @@
         ],
         "additionalProperties": false
       },
-      "SoundCloudAccount": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "const": true
-          },
-          "account": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "description": "Its link, as SoundCloud gave it when it was entered"
-                  },
-                  "updatedBy": {
-                    "type": "string"
-                  },
-                  "updatedAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "url",
-                  "updatedBy",
-                  "updatedAt"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "account"
-        ],
-        "additionalProperties": false
-      },
       "SoundCloudTrack": {
         "type": "object",
         "properties": {
@@ -6058,7 +6023,7 @@
     "/api/admin/radio/credentials": {
       "get": {
         "operationId": "get_soundcloud_app",
-        "summary": "The SoundCloud app the server reads SoundCloud through",
+        "summary": "The SoundCloud app the server reads SoundCloud through, and Parking Radio's account",
         "tags": [
           "Radio"
         ],
@@ -6106,7 +6071,7 @@
         }
       },
       "put": {
-        "summary": "Entering the credentials of the SoundCloud app",
+        "summary": "Entering the credentials of the SoundCloud app, with Parking Radio's account",
         "tags": [
           "Radio"
         ],
@@ -6128,11 +6093,18 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Trimmed, then between 1 and 200 characters"
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters"
                   }
                 },
                 "required": [
                   "clientId",
-                  "clientSecret"
+                  "clientSecret",
+                  "account"
                 ]
               }
             }
@@ -6204,7 +6176,7 @@
     },
     "/api/admin/radio/credentials/check": {
       "post": {
-        "summary": "Whether SoundCloud accepts credentials, without saving them",
+        "summary": "Whether SoundCloud accepts credentials and finds Parking Radio's account, without saving them",
         "tags": [
           "Radio"
         ],
@@ -6226,11 +6198,18 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Trimmed, then between 1 and 200 characters"
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Parking Radio's account: its name, or a link to it. Trimmed, then between 1 and 200 characters"
                   }
                 },
                 "required": [
                   "clientId",
-                  "clientSecret"
+                  "clientSecret",
+                  "account"
                 ]
               }
             }
@@ -6268,156 +6247,6 @@
             }
           },
           "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/radio/soundcloud-account": {
-      "get": {
-        "operationId": "get_soundcloud_account",
-        "summary": "Parking Radio's account on SoundCloud, whose tracks are listed, and which its events on RA link to",
-        "tags": [
-          "Radio"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SoundCloudAccount"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Entering Parking Radio's account on SoundCloud, once SoundCloud finds it",
-        "tags": [
-          "Radio"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "account": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "description": "The account's name, or a link to it. Trimmed, then between 1 and 200 characters"
-                  }
-                },
-                "required": [
-                  "account"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SoundCloudAccount"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {

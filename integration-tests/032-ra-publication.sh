@@ -71,15 +71,13 @@ expect_status 200
 echo "  a token gives the session's event, as RA takes it, to RA's pages, and it's never kept"
 # Without media links, until they're saved, whatever other checks saved (e.g. 015-soundcloud-credentials.sh and
 # 025-video.sh).
-sql "delete from soundcloud_account" >/dev/null
+sql "update soundcloud_credentials set account_urn = null, account_url = null" >/dev/null
 sql "update youtube_credentials set handle = null" >/dev/null
 token="$(token)"
 request --header "Authorization: Bearer ${token}" "$URL"
 expect_status 200
 expect_body_contains '"playerLinks":[],"submissionSource":"SUBMITEVENTPAGE"}}'
-json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in"}'
-expect_status 200
-json PUT "${BASE_URL}/api/admin/radio/soundcloud-account" '{"account":"parkingdotradio"}'
+json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in","account":"parkingdotradio"}'
 expect_status 200
 request --header "Authorization: Bearer ${token}" "$URL"
 expect_body_contains '"playerLinks":[{"sourceId":"https://soundcloud.com/parkingdotradio"}],'

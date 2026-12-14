@@ -39,10 +39,10 @@ beforeAll(async () => {
   const store = sessionsStore(database.db)
   await app.register(sessionsRoutes, { store, photos: NO_PHOTOS, resolveTrack: (link) => soundCloudStandIn.resolveTrack(link) })
   await app.register(artistsRoutes, { store: artistsStore(database.db), photos: NO_PHOTOS })
-  const entered = { credentials: { clientId: 'id', clientSecret: 'secret', updatedBy: 'a', updatedAt: new Date() }, client: soundCloudStandIn }
+  const account = { urn: 'soundcloud:users:1', url: 'https://soundcloud.com/parkingdotradio' }
+  const entered = { credentials: { clientId: 'id', clientSecret: 'secret', account, updatedBy: 'a', updatedAt: new Date() }, client: soundCloudStandIn }
   const soundcloud = { entered: async () => entered } as unknown as SoundCloudApp
-  const account = { userUrn: 'soundcloud:users:1', url: 'https://soundcloud.com/parkingdotradio', updatedBy: 'a', updatedAt: new Date() }
-  await app.register(soundCloudTracksRoutes, { soundcloud, account: { load: async () => account }, sessions: store })
+  await app.register(soundCloudTracksRoutes, { soundcloud, sessions: store })
   const credentials = { channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA', apiKey: 'key', uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA', handle: null, updatedBy: 'a', updatedAt: new Date() }
   const reads = { current: async () => ({ credentials, live: null, scheduled: [], error: null }) } as unknown as VideoReads
   await app.register(channelVideosRoutes, { youtube: youTubeStandIn(), reads, sessions: store })

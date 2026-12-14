@@ -87,7 +87,7 @@ to each of them, one to the resident along with `admin@example.com`, and some to
 artists and the collectives that aren't there, by their email, or by their name for those without one, so to seed an
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
-below), it also gives the sets their tracks, entering the stand-in's credentials, and Parking Radio's account,
+below), it also gives the sets their tracks, entering the stand-in's credentials, with Parking Radio's account,
 `parkingdotradio`, if none are entered, and fills the radio's rotation of sets. With `YOUTUBE_STAND_IN` (see "YouTube"
 below), it enters the stand-in's credentials if none are entered, so that the channel's videos are listed. With
 `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities
@@ -111,7 +111,7 @@ it: it accepts any credentials, finds an account at any name, knows the tracks o
 which it lists as any account's, Parking Radio's included, and makes up any other, of which only a preview plays when
 its name ends with `-preview`. It gives no streams, so nothing plays: the player shows the set on air of the rotation
 that the seed fills, but can't play it. The integration and browser tests use it too.
-To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials, then Parking Radio's
+To read SoundCloud itself, remove it from `.env`, and enter a SoundCloud app's credentials, with Parking Radio's
 account, on the Configuration page.
 Trying the home page's picture takes real videos, and SoundCloud itself, which the radio is heard from whenever the
 video isn't: once the seed has filled the rotation, remove the stand-in and enter credentials as above, then take Onde

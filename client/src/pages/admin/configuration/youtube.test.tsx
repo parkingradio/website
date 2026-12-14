@@ -14,7 +14,6 @@ describe('The YouTube channel', () => {
     ok: true,
     credentials: { channelId: CHANNEL_ID, handle, updatedBy: 'admin@example.com', updatedAt: '2026-10-07T16:30:00.000Z', error },
   })
-  const noHandle = () => screen.queryByText(/^La chaîne n'a pas de handle connu/)
 
   const channelId = () => screen.getByRole('textbox', { name: 'ID de la chaîne' })
   const apiKey = () => screen.getByLabelText("Clé d'API")
@@ -36,24 +35,20 @@ describe('The YouTube channel', () => {
     expect(screen.getByRole('link', { name: 'identifiants' })).toHaveAttribute('href', 'https://console.cloud.google.com/apis/credentials')
   })
 
-  it("shows the channel's handle, linking to the channel, which RA's events link to", async () => {
+  it("links to the channel by its handle, under its id, and shows nothing there when it has none", async () => {
     mockFetch({ [URL]: entered() })
-    render(<YouTubeCredentials />)
+    const { unmount } = render(<YouTubeCredentials />)
 
     await waitFor(() => expect(screen.getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio'))
-    expect(screen.getByText(/, à laquelle les événements créés sur RA lient\.$/)).toBeInTheDocument()
-    expect(noHandle()).not.toBeInTheDocument()
-  })
+    // Right under the channel's id, with nothing else.
+    expect(channelId().closest('label')!.nextElementSibling).toBe(screen.getByRole('link', { name: '@parkingdotradio' }).parentElement)
+    unmount()
 
-  it("says that RA's events don't link to YouTube while the channel has no handle known", async () => {
     mockFetch({ [URL]: entered(null, null) })
     render(<YouTubeCredentials />)
-
-    await waitFor(() =>
-      expect(noHandle()).toHaveTextContent(
-        "La chaîne n'a pas de handle connu : les événements créés sur RA ne lient pas à YouTube tant que les identifiants ne sont pas enregistrés à nouveau avec une chaîne qui en a un.",
-      ),
-    )
+    await waitFor(() => expect(channelId()).toHaveValue(CHANNEL_ID))
+    expect(channelId().closest('label')!.nextElementSibling!.tagName).toBe('LABEL')
+    expect(screen.queryByRole('link', { name: /^@/ })).not.toBeInTheDocument()
   })
 
   it('says that the home page shows no video until the credentials are entered', async () => {

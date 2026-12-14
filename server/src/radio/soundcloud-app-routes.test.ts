@@ -15,8 +15,11 @@ import { soundCloudAppRoutes } from './soundcloud-app-routes.js'
 // The endpoints of the SoundCloud app's credentials. How the app's client follows them is in soundcloud-app.test.ts.
 
 const checkCredentials = vi.fn<SoundCloudClient['checkCredentials']>()
-// Every client is a new one, as far as the routes can tell, but they all share the mock above.
-const newClient = vi.fn<(credentials: SoundCloudCredentials) => SoundCloudClient>(() => ({ checkCredentials }) as unknown as SoundCloudClient)
+const resolveUser = vi.fn<SoundCloudClient['resolveUser']>()
+// Every client is a new one, as far as the routes can tell, but they all share the mocks above.
+const newClient = vi.fn<(credentials: SoundCloudCredentials) => SoundCloudClient>(() => ({ checkCredentials, resolveUser }) as unknown as SoundCloudClient)
+// Parking Radio's account, as SoundCloud resolves it.
+const PARKING_RADIO = { urn: 'soundcloud:users:1677037676', url: 'https://soundcloud.com/parkingdotradio' }
 
 // The credentials of the SoundCloud app, as the database would keep them.
 let entered: StoredSoundCloudCredentials | null = null
@@ -29,6 +32,7 @@ const MINUTE = 60 * 1000
 const ENTERED: StoredSoundCloudCredentials = {
   clientId: 'client-id',
   clientSecret: 'client-secret',
+  account: PARKING_RADIO,
   updatedBy: 'someone@example.com',
   updatedAt: new Date(NOW - 48 * 60 * MINUTE),
 }
@@ -71,6 +75,7 @@ describe("the SoundCloud app's credentials", () => {
     process.env.JWT_SECRET = 'test-secret'
     newClient.mockClear()
     checkCredentials.mockReset().mockResolvedValue(true)
+    resolveUser.mockReset().mockResolvedValue(PARKING_RADIO)
     entered = ENTERED
     loadCredentials.mockReset().mockImplementation(async () => entered)
     saveCredentials.mockReset().mockImplementation(async (credentials) => {
@@ -84,14 +89,15 @@ describe("the SoundCloud app's credentials", () => {
   })
 
   const CHANGES = [
-    ['PUT', URL, { clientId: 'id', clientSecret: 'secret' }],
-    ['POST', `${URL}/check`, { clientId: 'id', clientSecret: 'secret' }],
+    ['PUT', URL, { clientId: 'id', clientSecret: 'secret', account: 'parkingdotradio' }],
+    ['POST', `${URL}/check`, { clientId: 'id', clientSecret: 'secret', account: 'parkingdotradio' }],
   ] as const
 
   // Requests that are refused before they're handled.
   function expectNothingDone() {
     expect(saveCredentials).not.toHaveBeenCalled()
     expect(checkCredentials).not.toHaveBeenCalled()
+    expect(resolveUser).not.toHaveBeenCalled()
   }
 
   it.each([['GET', URL, undefined], ...CHANGES] as const)(
@@ -130,16 +136,24 @@ describe("the SoundCloud app's credentials", () => {
     expect(await credentials(app)).toEqual({ ok: true, credentials: null })
   })
 
-  it('returns the client id, and who entered the credentials and when, but never the secret', async () => {
+  it("returns the client id, the account's link, and who entered the credentials and when, but never the secret", async () => {
     const app = await buildApp()
 
     const response = await credentials(app)
 
     expect(response).toEqual({
       ok: true,
-      credentials: { clientId: 'client-id', updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt) },
+      credentials: { clientId: 'client-id', account: PARKING_RADIO.url, updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt) },
     })
     expect(JSON.stringify(response)).not.toContain('client-secret')
+    expect(JSON.stringify(response)).not.toContain(PARKING_RADIO.urn)
+  })
+
+  it('returns no account for credentials saved without one', async () => {
+    entered = { ...ENTERED, account: null }
+    const app = await buildApp()
+
+    expect((await credentials(app)).credentials).toMatchObject({ clientId: 'client-id', account: null })
   })
 
   it('shows who entered the same credentials again elsewhere, and when', async () => {
@@ -151,22 +165,24 @@ describe("the SoundCloud app's credentials", () => {
     expect((await credentials(app)).credentials).toMatchObject({ updatedBy: 'other@example.com', updatedAt: inQuebecTime(new Date(NOW - MINUTE)) })
   })
 
-  it('saves the credentials, trimmed, once SoundCloud accepts them, and returns them without the secret', async () => {
+  it('saves the credentials, trimmed, with the account found through them, and returns them without the secret', async () => {
     entered = null
     const app = await buildApp()
 
-    const response = await put(app, { clientId: ' new-id ', clientSecret: ' new-secret ' })
+    const response = await put(app, { clientId: ' new-id ', clientSecret: ' new-secret ', account: ' parkingdotradio ' })
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({
       ok: true,
-      credentials: { clientId: 'new-id', updatedBy: 'admin@example.com', updatedAt: '2026-10-01T08:00:00-04:00' },
+      credentials: { clientId: 'new-id', account: PARKING_RADIO.url, updatedBy: 'admin@example.com', updatedAt: '2026-10-01T08:00:00-04:00' },
     })
     expect(newClient).toHaveBeenCalledExactlyOnceWith({ clientId: 'new-id', clientSecret: 'new-secret' })
     expect(checkCredentials).toHaveBeenCalledOnce()
+    expect(resolveUser).toHaveBeenCalledExactlyOnceWith('https://soundcloud.com/parkingdotradio')
     expect(saveCredentials).toHaveBeenCalledExactlyOnceWith({
       clientId: 'new-id',
       clientSecret: 'new-secret',
+      account: PARKING_RADIO,
       updatedBy: 'admin@example.com',
       updatedAt: new Date(NOW),
     })
@@ -182,7 +198,7 @@ describe("the SoundCloud app's credentials", () => {
     const logs: string[] = []
     const app = await buildApp(logs)
 
-    const response = await put(app, { clientId: 'new-id', clientSecret: 'new-secret' })
+    const response = await put(app, { clientId: 'new-id', clientSecret: 'new-secret', account: 'parkingdotradio' })
 
     expect(response.statusCode).toBe(500)
     expect(response.json()).toEqual({ ok: false, error: 'Internal server error' })
@@ -196,7 +212,7 @@ describe("the SoundCloud app's credentials", () => {
     const response = await app.inject({
       method: 'POST',
       url: `${URL}/check`,
-      payload: { clientId: ' new-id ', clientSecret: ' new-secret ' },
+      payload: { clientId: ' new-id ', clientSecret: ' new-secret ', account: 'parkingdotradio' },
       cookies: await sessionCookies(),
     })
 
@@ -204,6 +220,7 @@ describe("the SoundCloud app's credentials", () => {
     expect(response.json()).toEqual({ ok: true })
     expect(newClient).toHaveBeenCalledExactlyOnceWith({ clientId: 'new-id', clientSecret: 'new-secret' })
     expect(checkCredentials).toHaveBeenCalledOnce()
+    expect(resolveUser).toHaveBeenCalledOnce()
     expect(saveCredentials).not.toHaveBeenCalled()
     // SoundCloud is still read through the credentials that were entered.
     await soundcloud.client()
@@ -218,11 +235,17 @@ describe("the SoundCloud app's credentials", () => {
     const send = (app: App, body: unknown) => sendJson(app, method, url, body)
 
     it.each([
-      ['the client id is missing', { clientSecret: 'secret' }, '`clientId`: Invalid input: expected string, received undefined'],
-      ['the client secret is missing', { clientId: 'id' }, '`clientSecret`: Invalid input: expected string, received undefined'],
-      ['the client id is blank', { clientId: '  ', clientSecret: 'secret' }, '`clientId`: Too small: expected string to have >=1 characters'],
-      ['the client secret is not a string', { clientId: 'id', clientSecret: 42 }, '`clientSecret`: Invalid input: expected string, received number'],
-      ['the client id is too long', { clientId: 'x'.repeat(201), clientSecret: 'secret' }, '`clientId`: Too big: expected string to have <=200 characters'],
+      ['the client id is missing', { clientSecret: 'secret', account: 'a' }, '`clientId`: Invalid input: expected string, received undefined'],
+      ['the client secret is missing', { clientId: 'id', account: 'a' }, '`clientSecret`: Invalid input: expected string, received undefined'],
+      ['the account is missing', { clientId: 'id', clientSecret: 'secret' }, '`account`: Invalid input: expected string, received undefined'],
+      ['the client id is blank', { clientId: '  ', clientSecret: 'secret', account: 'a' }, '`clientId`: Too small: expected string to have >=1 characters'],
+      ['the account is blank', { clientId: 'id', clientSecret: 'secret', account: ' ' }, '`account`: Too small: expected string to have >=1 characters'],
+      ['the client secret is not a string', { clientId: 'id', clientSecret: 42, account: 'a' }, '`clientSecret`: Invalid input: expected string, received number'],
+      ['the client id is too long', { clientId: 'x'.repeat(201), clientSecret: 'secret', account: 'a' }, '`clientId`: Too big: expected string to have <=200 characters'],
+      ['the account is too long', { clientId: 'id', clientSecret: 'secret', account: 'a'.repeat(201) }, '`account`: Too big: expected string to have <=200 characters'],
+      ['the account is another site', { clientId: 'id', clientSecret: 'secret', account: 'https://example.com/a' }, "Not a SoundCloud account's name or link"],
+      ['the account is a short link', { clientId: 'id', clientSecret: 'secret', account: 'https://on.soundcloud.com/AbC' }, "Not a SoundCloud account's name or link"],
+      ["the account is one of SoundCloud's own pages", { clientId: 'id', clientSecret: 'secret', account: 'soundcloud.com/discover' }, "Not a SoundCloud account's name or link"],
       ['the body is null', null, 'body: Invalid input: expected object, received null'],
       ['there is no body', undefined, 'body: Invalid input: expected object, received null'],
     ])('responds 400 when %s, saying why', async (_, body, error) => {
@@ -236,10 +259,45 @@ describe("the SoundCloud app's credentials", () => {
       expect(saveCredentials).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['its name, in any case', 'ParkingDotRadio'],
+      ['a link to it', 'https://soundcloud.com/parkingdotradio'],
+      ['a link to it without https://', 'm.soundcloud.com/parkingdotradio/'],
+      ['a link to one of its tracks', 'https://soundcloud.com/parkingdotradio/3tons?si=abc'],
+      ['a link to one of its playlists', 'https://soundcloud.com/parkingdotradio/sets/rotation'],
+    ])('finds the account from %s, through the credentials', async (_, account) => {
+      const app = await buildApp()
+
+      expect((await send(app, { clientId: 'id', clientSecret: 'secret', account })).statusCode).toBe(200)
+      expect(resolveUser).toHaveBeenCalledExactlyOnceWith('https://soundcloud.com/parkingdotradio')
+    })
+
+    it('responds 400, and keeps the credentials it had, when SoundCloud shows no account there', async () => {
+      resolveUser.mockResolvedValue(null)
+      const app = await buildApp()
+
+      const response = await send(app, { clientId: 'id', clientSecret: 'secret', account: 'nobody' })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toEqual({ ok: false, error: 'SoundCloud shows no account there' })
+      expect(saveCredentials).not.toHaveBeenCalled()
+    })
+
+    it('responds 503 when the account cannot be found through SoundCloud', async () => {
+      resolveUser.mockRejectedValue(new Error('SoundCloud responded to /resolve with 500'))
+      const app = await buildApp()
+
+      const response = await send(app, { clientId: 'id', clientSecret: 'secret', account: 'parkingdotradio' })
+
+      expect(response.statusCode).toBe(503)
+      expect(response.json()).toEqual({ ok: false, error: 'The credentials cannot be checked with SoundCloud: SoundCloud responded to /resolve with 500' })
+      expect(saveCredentials).not.toHaveBeenCalled()
+    })
+
     it('accepts credentials of 200 characters once trimmed', async () => {
       const app = await buildApp()
 
-      const response = await send(app, { clientId: ` ${'x'.repeat(200)} `, clientSecret: 'secret' })
+      const response = await send(app, { clientId: ` ${'x'.repeat(200)} `, clientSecret: 'secret', account: 'parkingdotradio' })
 
       expect(response.statusCode).toBe(200)
       expect(newClient).toHaveBeenCalledExactlyOnceWith({ clientId: 'x'.repeat(200), clientSecret: 'secret' })
@@ -249,11 +307,12 @@ describe("the SoundCloud app's credentials", () => {
       checkCredentials.mockResolvedValue(false)
       const app = await buildApp()
 
-      const response = await send(app, { clientId: 'wrong-id', clientSecret: 'wrong-secret' })
+      const response = await send(app, { clientId: 'wrong-id', clientSecret: 'wrong-secret', account: 'parkingdotradio' })
 
       expect(response.statusCode).toBe(400)
       expect(response.json()).toEqual({ ok: false, error: 'SoundCloud refused these credentials' })
       expect(saveCredentials).not.toHaveBeenCalled()
+      expect(resolveUser).not.toHaveBeenCalled()
       await soundcloud.client()
       expect(newClient).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: 'client-id' }))
     })
@@ -262,7 +321,7 @@ describe("the SoundCloud app's credentials", () => {
       checkCredentials.mockRejectedValue(new Error('SoundCloud refused to issue a token: 503'))
       const app = await buildApp()
 
-      const response = await send(app, { clientId: 'new-id', clientSecret: 'new-secret' })
+      const response = await send(app, { clientId: 'new-id', clientSecret: 'new-secret', account: 'parkingdotradio' })
 
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({

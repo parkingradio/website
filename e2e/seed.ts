@@ -27,7 +27,6 @@ type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['c
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
 type CredentialsResponse = paths['/api/admin/radio/credentials']['get']['responses'][200]['content']['application/json']
-type AccountResponse = paths['/api/admin/radio/soundcloud-account']['get']['responses'][200]['content']['application/json']
 type VideoCredentialsResponse = paths['/api/admin/video/credentials']['get']['responses'][200]['content']['application/json']
 type FeedsResponse = paths['/api/admin/calendar/feeds']['get']['responses'][200]['content']['application/json']
 type FeedResponse = paths['/api/admin/calendar/feeds']['post']['responses'][200]['content']['application/json']
@@ -72,10 +71,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // without an email has their name, whatever its case, and likewise for a collective. Sessions are seeded only while
 // there are none, since their days, counted from the day they're seeded, would otherwise overlap those seeded before.
 // With `soundcloud`, the sessions' sets have their tracks, for which it first enters credentials for the stand-in for
-// SoundCloud, unless some are entered, then Parking Radio's account, unless one is, and the radio's rotation of sets is
-// then made those that are in it. With `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with
-// the same days, whose conflicts with them are approved as it says. With `youtube`, it first enters credentials for the
-// stand-in for YouTube, unless some are entered, whether it seeds the sessions or not.
+// SoundCloud, with Parking Radio's account, unless some are entered, and the radio's rotation of sets is then made
+// those that are in it. With `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same
+// days, whose conflicts with them are approved as it says. With `youtube`, it first enters credentials for the stand-in
+// for YouTube, unless some are entered, whether it seeds the sessions or not.
 export async function seed({
   url,
   credentials,
@@ -151,10 +150,7 @@ export async function seed({
   // Including those the collectives were seeded with.
   const performerIds = new Map(artists.map((artist) => [seedKey(artist), artist.id]))
   if (soundcloud && !(await server.call<CredentialsResponse>('GET', '/api/admin/radio/credentials')).credentials) {
-    await server.call('PUT', '/api/admin/radio/credentials', { clientId: 'stand-in', clientSecret: 'stand-in' })
-  }
-  if (soundcloud && !(await server.call<AccountResponse>('GET', '/api/admin/radio/soundcloud-account')).account) {
-    await server.call('PUT', '/api/admin/radio/soundcloud-account', { account: 'parkingdotradio' })
+    await server.call('PUT', '/api/admin/radio/credentials', { clientId: 'stand-in', clientSecret: 'stand-in', account: 'parkingdotradio' })
   }
   // The ids of the sets of the rotation, in its order.
   const rotation: string[] = []

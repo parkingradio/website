@@ -36,7 +36,7 @@ describe('the tools of the API', () => {
     const { tools } = await apiTools()
     expect(tools.map(({ name }) => name).sort()).toEqual(
       [
-        ...['list_ra_events', 'get_soundcloud_app', 'get_soundcloud_account', 'list_soundcloud_tracks', 'list_youtube_videos'],
+        ...['list_ra_events', 'get_soundcloud_app', 'list_soundcloud_tracks', 'list_youtube_videos'],
         ...['get_on_air', 'get_rotation', 'update_rotation_sets', 'list_rotation_candidates', 'get_rotation_candidate'],
         'get_youtube_credentials',
         'get_youtube_live',
@@ -61,7 +61,7 @@ describe('the tools of the API', () => {
     const usable = (role: Parameters<typeof usableBy>[0]) => tools.filter((tool) => usableBy(role, tool)).map(({ name }) => name)
     expect(usable('admin')).toEqual(names)
     // But the SoundCloud app's, which the radio's rotation needs.
-    const configuration = ['get_application_recipients', 'get_youtube_credentials', 'get_soundcloud_account', 'list_calendar_feeds']
+    const configuration = ['get_application_recipients', 'get_youtube_credentials', 'list_calendar_feeds']
     expect(usable('staff')).toEqual(names.filter((name) => !configuration.includes(name)))
     expect(names).toEqual(expect.arrayContaining([...configuration, 'get_soundcloud_app']))
     // Residents can't grant the tools' scope.
@@ -87,7 +87,7 @@ describe('the tools of the API', () => {
     }
     const areas = Object.fromEntries(tools.map(({ name, description }) => [name, /area `([\w-]+)`/.exec(description)![1]]))
     expect(areas).toMatchObject({
-      ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', get_soundcloud_account: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', list_soundcloud_tracks: 'radio', list_youtube_videos: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
+      ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', list_soundcloud_tracks: 'radio', list_youtube_videos: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
       ...{ list_sets: 'sessions', get_set: 'sessions', list_public_sets: 'events', get_public_set: 'events' },
       ...{ list_events: 'events', get_public_artist: 'artists', get_public_collective: 'collectives', list_calendar_feeds: 'calendar', refresh_calendar_feeds: 'calendar' },
       get_calendar: 'calendar',

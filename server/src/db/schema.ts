@@ -64,24 +64,15 @@ export const soundcloudCredentials = pgTable(
     id: smallint('id').primaryKey().default(1),
     clientId: text('client_id').notNull(),
     clientSecret: text('client_secret').notNull(),
+    // Parking Radio's account, found through them when they were checked: SoundCloud's URN for it, e.g.
+    // soundcloud:users:1, which a rename keeps, and its link, as SoundCloud gave it then. Null for credentials saved before
+    // the account was entered with them.
+    accountUrn: text('account_urn'),
+    accountUrl: text('account_url'),
     updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('soundcloud_credentials_single_row', sql`${table.id} = 1`)],
-)
-
-// Parking Radio's account on SoundCloud, as entered on the admin pages, once SoundCloud found it. There is only ever one
-// row, and none until it's been entered.
-export const soundcloudAccount = pgTable(
-  'soundcloud_account',
-  {
-    id: smallint('id').primaryKey().default(1),
-    userUrn: text('user_urn').notNull(), // SoundCloud's URN for the account, e.g. soundcloud:users:1, which a rename keeps
-    url: text('url').notNull(), // its link, as SoundCloud gave it when it was entered
-    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed it
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-  },
-  (table) => [check('soundcloud_account_single_row', sql`${table.id} = 1`)],
 )
 
 // The YouTube channel the server reads the lives from, and the API key it reads it with, as entered on the admin pages.

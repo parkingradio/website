@@ -22,6 +22,13 @@ export function YouTubeCredentials() {
       savedId={loaded.value.credentials?.channelId ?? ''}
       labels={{ id: 'ID de la chaîne', secret: "Clé d'API" }}
       nouns={{ id: "l'ID de la chaîne", secret: "la clé d'API" }}
+      idNote={(saved) =>
+        saved?.handle && (
+          <a href={`https://www.youtube.com/${saved.handle}`} target="_blank" rel="noreferrer">
+            {saved.handle}
+          </a>
+        )
+      }
       service="YouTube"
       check={({ id, secret }) => api.POST('/api/admin/video/credentials/check', { body: { channelId: id, apiKey: secret } })}
       save={({ id, secret }) => api.PUT('/api/admin/video/credentials', { body: { channelId: id, apiKey: secret } })}
@@ -29,20 +36,6 @@ export function YouTubeCredentials() {
         saved ? (
           <>
             <p className="admin-meta">{byWhom('Changés', saved.updatedBy, saved.updatedAt)}</p>
-            {saved.handle ? (
-              <p>
-                Chaîne{' '}
-                <a href={`https://www.youtube.com/${saved.handle}`} target="_blank" rel="noreferrer">
-                  {saved.handle}
-                </a>
-                , à laquelle les événements créés sur RA lient.
-              </p>
-            ) : (
-              <p className="admin-placeholder">
-                La chaîne n'a pas de handle connu&nbsp;: les événements créés sur RA ne lient pas à YouTube tant que les
-                identifiants ne sont pas enregistrés à nouveau avec une chaîne qui en a un.
-              </p>
-            )}
             {saved.error && <p className="admin-error">La dernière lecture de YouTube a échoué&nbsp;: {saved.error}</p>}
           </>
         ) : (

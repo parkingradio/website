@@ -630,20 +630,21 @@ test("Discord's credentials are verified, then saved, and the token is never sho
   await expect(page.locator('body')).not.toContainText(token)
 })
 
-// With the stand-in for SoundCloud, which finds an account at any name (see "SoundCloud" in the README), and the
-// credentials the seed entered. Tests side by side save the same account, the seed's, so that each finds it.
-test("Parking Radio's SoundCloud account is saved as SoundCloud finds it, from its name or a link", async ({ page }) => {
+// With the stand-in for SoundCloud, which accepts any credentials and finds an account at any name (see "SoundCloud" in
+// the README). Tests side by side save the seed's, so that each finds them.
+test("The SoundCloud app's credentials are saved with Parking Radio's account, as SoundCloud finds it from a link", async ({ page }) => {
   await logIn(page, { at: '/admin/configuration' })
-  await expect(page.getByRole('heading', { level: 3, name: 'Compte Parking Radio' })).toBeVisible()
-  const form = page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Compte' }) })
+  const form = page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Client ID' }) })
   const account = form.getByRole('textbox', { name: 'Compte' })
-
-  await account.fill('https://m.soundcloud.com/ParkingDotRadio/3tons')
-  await form.getByRole('button', { name: 'enregistrer' }).click()
-  await expect(form.getByRole('status', { name: 'Compte enregistré' })).toBeVisible()
   await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')
-  await expect(page.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio' })).toBeVisible()
-  await expect(page.getByText(`Changé par ${admin.email}`)).toBeVisible()
+
+  await form.getByLabel('Client secret').fill('stand-in')
+  await account.fill('https://m.soundcloud.com/ParkingDotRadio/3tons')
+  await form.getByRole('button', { name: 'vérifier' }).click()
+  await expect(form.getByRole('status', { name: 'Identifiants acceptés par SoundCloud' })).toBeVisible()
+  await form.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(form.getByRole('status', { name: 'Identifiants enregistrés' })).toBeVisible()
+  await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')
 
   await page.reload()
   await expect(account).toHaveValue('https://soundcloud.com/parkingdotradio')

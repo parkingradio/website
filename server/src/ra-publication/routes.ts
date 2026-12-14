@@ -13,7 +13,7 @@ import type { Photos } from '../artists/store.js'
 import type { RaEventsReader } from '../ra-events/routes.js'
 import { nosniff, sendMissingPhoto, sendNoPhoto } from '../artists/photo-form.js'
 import { RA_FLYER_MAX_BYTES, RA_FLYER_MAX_DIMENSION, raFlyer } from '../artists/images.js'
-import type { SoundCloudAccountStore } from '../radio/soundcloud-account.js'
+import type { SoundCloudApp } from '../radio/soundcloud-app.js'
 import type { YouTubeCredentialsStore } from '../video/credentials.js'
 import { raEventInput, raPlayerLinks } from './event.js'
 import { signRaPublicationToken, verifyRaPublicationToken } from './token.js'
@@ -102,9 +102,10 @@ type Options = {
   environment: string
   // Parking Radio's events, read from RA, which are read again once the bookmarklet saved one it created.
   raEvents: Pick<RaEventsReader, 'invalidate'>
-  // Where Parking Radio's media links come from: its YouTube channel's handle, and its SoundCloud account.
+  // Where Parking Radio's media links come from: its YouTube channel's handle, and its SoundCloud account, each with their
+  // credentials.
   youtubeCredentials: Pick<YouTubeCredentialsStore, 'load'>
-  soundcloudAccount: Pick<SoundCloudAccountStore, 'load'>
+  soundcloud: Pick<SoundCloudApp, 'credentials'>
 }
 
 export async function raPublicationRoutes(app: FastifyInstance, options: Options) {
@@ -136,7 +137,7 @@ export async function raPublicationRoutes(app: FastifyInstance, options: Options
 }
 
 // The endpoints that take the token, which the bookmarklet calls from RA's pages.
-async function tokenRoutes(app: FastifyInstance, { store, team, photos, environment, raEvents, youtubeCredentials, soundcloudAccount }: Options) {
+async function tokenRoutes(app: FastifyInstance, { store, team, photos, environment, raEvents, youtubeCredentials, soundcloud }: Options) {
   app.decorateRequest('raPublication', null)
 
   // Every response, whether it succeeds or fails, unexpectedly too, is never kept, and RA's pages can read it, without
@@ -182,8 +183,8 @@ async function tokenRoutes(app: FastifyInstance, { store, team, photos, environm
       const refused = whyNotPublishable(row)
       if (refused) return reply.status(409).send(refused)
       const session = sessionBody(row)
-      const [youtube, soundcloud] = await Promise.all([youtubeCredentials.load(), soundcloudAccount.load()])
-      const playerLinks = raPlayerLinks({ youtubeHandle: youtube?.handle, soundcloudUrl: soundcloud?.url })
+      const [youtube, soundcloudApp] = await Promise.all([youtubeCredentials.load(), soundcloud.credentials()])
+      const playerLinks = raPlayerLinks({ youtubeHandle: youtube?.handle, soundcloudUrl: soundcloudApp?.account?.url })
       // It has a start, and so an end, which whyNotPublishable checked.
       const event = raEventInput(session, session.start!, session.end!, playerLinks)
       return { ok: true as const, environment, session: session.id, hasFlyer: session.hasFlyer, event }

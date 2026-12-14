@@ -1,5 +1,5 @@
 {
-  "id": "aa9efe6c-c838-48d0-ab89-1db549ff1501",
+  "id": "bc26d2dd-056f-4030-8af7-1d8533663ff3",
   "prevId": "07048ecc-a7bf-4772-ba41-620f9dc79708",
   "version": "7",
   "dialect": "postgresql",
@@ -2193,55 +2193,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.soundcloud_account": {
-      "name": "soundcloud_account",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "user_urn": {
-          "name": "user_urn",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "soundcloud_account_single_row": {
-          "name": "soundcloud_account_single_row",
-          "value": "\"soundcloud_account\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.soundcloud_credentials": {
       "name": "soundcloud_credentials",
       "schema": "",
@@ -2264,6 +2215,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "account_urn": {
+          "name": "account_urn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_url": {
+          "name": "account_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_by": {
           "name": "updated_by",

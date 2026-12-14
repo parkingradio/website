@@ -8,7 +8,6 @@ import type { StoredSetWithSession } from '../sessions/store.js'
 import { storedSession, storedSet } from '../sessions/test-rows.js'
 import type { SoundCloudClient, UserTrack } from './soundcloud.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
-import type { SoundCloudAccount } from './soundcloud-account.js'
 import { TRACKS_KEPT_FOR_MS, soundCloudTracksRoutes } from './soundcloud-tracks.js'
 
 // Parking Radio's tracks on SoundCloud, with the sets they're linked to (see "Parking Radio's tracks" in
@@ -29,22 +28,16 @@ const TRACKS = [track('1', '2026-10-01T12:00:00Z'), track('3', '2026-11-20T12:00
 const userTracks = vi.fn<SoundCloudClient['userTracks']>()
 // The credentials entered, with their client, which is a new one each time they're entered, or null while none are.
 let entered: EnteredApp | null
-// Enters credentials, and returns how many times their client has read the tracks.
-function enter(clientSecret = 'secret'): () => number {
+// Parking Radio's account, as it's entered with the credentials.
+const PARKING_RADIO = { urn: 'soundcloud:users:1677037676', url: 'https://soundcloud.com/parkingdotradio' }
+// Enters credentials, with `account`, and returns how many times their client has read the tracks.
+function enter(clientSecret = 'secret', account: typeof PARKING_RADIO | null = PARKING_RADIO): () => number {
   const read = vi.fn<SoundCloudClient['userTracks']>((...args) => userTracks(...args))
   const client = { userTracks: read } as unknown as SoundCloudClient
-  entered = { credentials: { clientId: 'id', clientSecret, updatedBy: 'someone@example.com', updatedAt: new Date() }, client }
+  entered = { credentials: { clientId: 'id', clientSecret, account, updatedBy: 'someone@example.com', updatedAt: new Date() }, client }
   return () => read.mock.calls.length
 }
 const soundcloud = { entered: async () => entered } as unknown as SoundCloudApp
-// Parking Radio's account, as it was entered, or null while it isn't.
-let account: SoundCloudAccount | null
-const PARKING_RADIO: SoundCloudAccount = {
-  userUrn: 'soundcloud:users:1677037676',
-  url: 'https://soundcloud.com/parkingdotradio',
-  updatedBy: 'someone@example.com',
-  updatedAt: new Date(),
-}
 // The sets the database has, with a track or a video.
 let recorded: StoredSetWithSession[]
 const listSets = vi.fn(async () => recorded)
@@ -54,7 +47,7 @@ async function buildApp(roles: Parameters<typeof acceptSessions>[1] = {}) {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, roles)
-  await app.register(soundCloudTracksRoutes, { soundcloud, account: { load: async () => account }, sessions: { listSets } })
+  await app.register(soundCloudTracksRoutes, { soundcloud, sessions: { listSets } })
   return app
 }
 
@@ -85,7 +78,6 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     userTracks.mockReset().mockResolvedValue(TRACKS)
     listSets.mockClear()
     enter()
-    account = PARKING_RADIO
     recorded = []
   })
 
@@ -221,24 +213,21 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     expect(userTracks).toHaveBeenCalledTimes(3)
   })
 
-  it('fails with 503 until the account is entered, once the credentials are, then reads its tracks, and those of another one', async () => {
+  it('fails with 503 while the credentials have no account, then reads its tracks, and those of another one', async () => {
     const app = await buildApp()
-    account = null
-    entered = null
-    expect((await list(app)).body.error).toBe('The credentials of the SoundCloud app have not been entered yet')
-    enter()
+    enter('secret', null)
 
     expect(await list(app)).toEqual({ status: 503, body: { ok: false, error: "Parking Radio's SoundCloud account has not been entered yet" } })
     expect(userTracks).not.toHaveBeenCalled()
 
-    account = PARKING_RADIO
+    enter()
     expect((await list(app)).status).toBe(200)
     // The same account, entered again, e.g. once renamed, keeps what was read.
-    account = { ...PARKING_RADIO, url: 'https://soundcloud.com/parking-radio', updatedAt: new Date() }
+    enter('secret', { ...PARKING_RADIO, url: 'https://soundcloud.com/parking-radio' })
     expect((await list(app)).status).toBe(200)
     expect(userTracks).toHaveBeenCalledTimes(1)
 
-    account = { ...PARKING_RADIO, userUrn: 'soundcloud:users:2' }
+    enter('secret', { ...PARKING_RADIO, urn: 'soundcloud:users:2' })
     expect((await list(app)).status).toBe(200)
     expect(userTracks).toHaveBeenLastCalledWith('soundcloud:users:2')
     expect(userTracks).toHaveBeenCalledTimes(2)

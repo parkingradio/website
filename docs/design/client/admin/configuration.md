@@ -4,9 +4,9 @@ At `/admin/configuration`: the settings that change what the site does. It's for
 top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
-- "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through, and Parking Radio's
-  account.
-- "Connexion YouTube": the YouTube channel the server reads the lives from, its handle, and the key it reads it with.
+- "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through, with Parking
+  Radio's account.
+- "Connexion YouTube": the YouTube channel the server reads the lives from, and the key it reads it with.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
 - "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
   read from.
@@ -29,28 +29,15 @@ apps of the SoundCloud account it belongs to, linking to them (`https://soundclo
 member last changed the credentials, and when, or, until they're entered, that the radio can't read any track, so it's
 off air, and that sets' SoundCloud links can't be checked.
 
-Under that, a form replaces the credentials: the client ID, filled in with the current one, and the secret. The secret
-is never sent back once it's entered, so its field only shows dots in its place, and it has to be typed to replace
-the credentials. "vérifier" asks SoundCloud whether it accepts the credentials typed, without saving them, and
-"enregistrer" saves them, which it only allows once the credentials typed have been verified. Each one shows a green
-check mark next to it once it went through, until the credentials are changed again. Until both are typed, "vérifier"
-says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and once they're verified, it's
-only greyed out. Until then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
-[Controls that can't be used](layout.md#controls-that-cant-be-used)).
-
-### Compte Parking Radio
-
-Under the credentials, under its own subheading: Parking Radio's account on SoundCloud (see
-[Parking Radio's account](../../server/radio.md#parking-radios-account)). It says that the tracks offered to sets are
-this account's, and that the events created on RA link to it. It shows the account's link, which team member last
-changed it, and when, or, until it's entered, that the tracks can't be offered to sets, and that the events created on
-RA don't link to SoundCloud.
-
-Under that, a form replaces it: "Compte", filled in with the account's link, which takes its name or a link to it, and
-"enregistrer", which saves it once SoundCloud finds it, with a check mark like the credentials'. There's no "vérifier":
-the account isn't a secret, and its link, as SoundCloud gives it, shows once it's saved, so that it can be checked.
-Until the credentials are entered, "enregistrer" says « Entrez d'abord les identifiants de l'application SoundCloud. »,
-since the account is found through them, and once they are, while "Compte" is blank, « Entrez le compte. » (see
+Under that, a form replaces the credentials: the client ID, filled in with the current one, the secret, and "Compte",
+Parking Radio's account (see [Parking Radio's account](../../server/radio.md#parking-radios-account)), its name or a
+link to it, filled in with its current link, if there's one. The secret is never sent back once it's entered, so its
+field only shows dots in its place, and it has to be typed to replace the credentials. "vérifier" asks SoundCloud
+whether it accepts the credentials typed and finds the account, without saving them, and "enregistrer" saves them,
+which it only allows once what's typed has been verified. Each one shows a green check mark next to it once it went
+through, until the credentials are changed again. Until all three are typed, "vérifier" says what's missing, e.g.
+« Entrez le Client secret pour vérifier les identifiants. », and once they're verified, it's only greyed out. Until
+then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## Connexion YouTube
@@ -60,15 +47,14 @@ The YouTube channel the server reads the lives from, and the API key it reads it
 advanced settings of its YouTube account, linking to them (`https://www.youtube.com/account_advanced`), and the key in
 the credentials of a Google Cloud project, linking to them (`https://console.cloud.google.com/apis/credentials`),
 restricted to the YouTube Data API v3. It shows which team member last changed them, and when, or, until they're
-entered, that no live is detected. Once they are, it shows the channel's handle, linking to the channel, which the
-events created on RA link to, or, when it has none (see
-[The YouTube credentials](../../server/video.md#the-youtube-credentials)), that they don't link to YouTube until the
-credentials are entered again with a channel that has one. When the last read of YouTube failed, it says why.
+entered, that no live is detected. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
-one, and the key, whose field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier"
-asks YouTube whether it accepts the key and finds the channel, without saving them, and "enregistrer" saves them, which
-it only allows once they've been verified, each with a check mark like the SoundCloud app's.
+one, with the channel's handle under it, if it has one (see
+[The YouTube credentials](../../server/video.md#the-youtube-credentials)), linking to the channel, and the key, whose
+field only shows dots in its place, since it's never sent back, and has to be typed. "vérifier" asks YouTube whether it
+accepts the key and finds the channel, without saving them, and "enregistrer" saves them, which it only allows once
+they've been verified, each with a check mark like the SoundCloud app's.
 
 ## Chat
 
@@ -143,8 +129,8 @@ retired flag is removed too.
 
 - `GET /api/admin/applications/recipients` and `PUT /api/admin/applications/recipients`, for "Envoi des candidatures
   par e-mail".
-- `GET /api/admin/radio/credentials`, `POST /api/admin/radio/credentials/check`, `PUT /api/admin/radio/credentials`,
-  `GET /api/admin/radio/soundcloud-account` and `PUT /api/admin/radio/soundcloud-account`, for "Connexion SoundCloud".
+- `GET /api/admin/radio/credentials`, `POST /api/admin/radio/credentials/check` and
+  `PUT /api/admin/radio/credentials`, for "Connexion SoundCloud".
 - `GET /api/admin/video/credentials`, `POST /api/admin/video/credentials/check` and
   `PUT /api/admin/video/credentials`, for "Connexion YouTube".
 - `GET /api/admin/chat/discord`, `POST /api/admin/chat/discord/check` and `PUT /api/admin/chat/discord`, for "Chat".
