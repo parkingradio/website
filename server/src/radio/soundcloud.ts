@@ -97,10 +97,16 @@ const User = z.object({
   urn: z.string().regex(/^soundcloud:users:\d+$/),
   permalink_url: z
     .string()
-    // Quoted, so that a form it doesn't take can be seen: it's public.
-    .regex(USER_LINK, { error: (issue) => `not a user's link on soundcloud.com: ${JSON.stringify(issue.input)}` })
+    .regex(USER_LINK, { error: (issue) => `not a user's link on soundcloud.com: ${linkForm(String(issue.input))}` })
     .transform((link) => link.replace(USER_LINK, 'https://soundcloud.com/$1')),
 })
+
+// The form of a link SoundCloud gave a user, for an error, so that one `USER_LINK` doesn't take can be seen: its first
+// segment, the name, which the request sent, is "<name>" (see "Logs" in docs/design/server/README.md), e.g.
+// "http://soundcloud.com/<name>?utm_medium=api".
+function linkForm(link: string): string {
+  return /^\w+:\/\//.test(link) ? JSON.stringify(link.replace(/^(\w+:\/\/[^/?#]*\/)[^/?#]+/, '$1<name>')) : 'not a link'
+}
 
 // A user, as `resolveUser` gives it: SoundCloud's URN for it, e.g. "soundcloud:users:1", which stays the same when it's
 // renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".

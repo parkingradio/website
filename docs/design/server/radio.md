@@ -116,7 +116,8 @@ they are on SoundCloud, `STAND_IN_TRACKS` in `server/src/radio/stand-in-tracks.t
 
 Parking Radio's SoundCloud account is entered with the credentials of the SoundCloud app, as its name, e.g.
 `parkingdotradio`, or a link to it, read like an artist's SoundCloud link (see [Artists](artists.md)), and checked with
-them. Its tracks are listed by SoundCloud's id for it, so that they still are once it's renamed (see
+them. Its link, as SoundCloud gives it then, is kept reduced to `https://soundcloud.com/<name>`. Its tracks are listed
+by SoundCloud's id for it, so that they still are once it's renamed (see
 [Parking Radio's tracks](#parking-radios-tracks)), and RA's events link to it (see
 [The event, in Publishing on RA](ra-publication.md#the-event)).
 

@@ -307,6 +307,7 @@ describe('soundCloudClient', () => {
       ['a link that is not its page on soundcloud.com', { ...user, permalink_url: 'https://soundcloud.com/parkingdotradio/tracks' }],
       ['a link to soundcloud.com itself', { ...user, permalink_url: 'https://soundcloud.com/' }],
       ['a link to another site', { ...user, permalink_url: 'https://example.com/parkingdotradio' }],
+      ['a link to a site whose name starts like soundcloud.com', { ...user, permalink_url: 'https://soundcloud.com.evil.com/parkingdotradio' }],
       ['another user', { ...user, urn: 'soundcloud:users:2' }],
       ['no URN', { ...user, urn: undefined }],
     ])('fails when SoundCloud gives the user with %s', async (_, answer) => {
@@ -315,10 +316,15 @@ describe('soundCloudClient', () => {
       await expect(client().resolveUser(LINK)).rejects.toThrow(/SoundCloud/)
     })
 
-    it("quotes the user's link when it isn't its page on soundcloud.com", async () => {
-      resolveTo(USER_URL, 302, () => Response.json({ ...user, permalink_url: 'https://soundcloud.com/parkingdotradio/tracks' }))
+    it.each([
+      ['https://soundcloud.com/parkingdotradio/tracks?utm_medium=api', '"https://soundcloud.com/<name>/tracks?utm_medium=api"'],
+      ['parkingdotradio', 'not a link'],
+    ])("gives the form of the user's link, without its name, when it isn't its page on soundcloud.com: %s", async (permalink_url, form) => {
+      resolveTo(USER_URL, 302, () => Response.json({ ...user, permalink_url }))
 
-      await expect(client().resolveUser(LINK)).rejects.toThrow('"https://soundcloud.com/parkingdotradio/tracks"')
+      const error: unknown = await client().resolveUser(LINK).catch((error: unknown) => error)
+      expect((error as Error).message).toContain(form)
+      expect((error as Error).message).not.toContain('parkingdotradio')
     })
 
     it('fails when SoundCloud responds with an error status', async () => {
