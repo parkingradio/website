@@ -79,34 +79,22 @@ export const YOUTUBE: RecordingKind = {
   taken: (set) => `Cette vidéo est celle d'un autre set (${set}).`,
 }
 
-// The options of the field, each keyed by the link the form keeps of it: "none" (''), then the set's own link (`own`)
-// and the one the field has (`value`) when they aren't listed, e.g. a private track's, each shown as its link, then
-// those read, the most recent first, as the server gives them. The set's own track or video, which is linked to the set
-// whose id is `setId`, keeps the set's link, so that picking it again isn't a change, even when its link changed since,
-// e.g. once the track was renamed. Those linked to another set can't be picked, and are marked with its name, as named
-// on the page of the session whose id is `here`, if it's one.
-export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]>, value: string, own: string, setId: string | null, here: string | null) {
+// The options of the field, each keyed by the link the form keeps of it: "none" (''), then those read, the most recent
+// first, as the server gives them. A link that isn't among them, e.g. a private track's, or a renamed track's old one,
+// isn't listed: the field only shows it, as its link, once it's picked. Those linked to another set than the one whose
+// id is `setId` can't be picked, and are marked with its name, as named on the page of the session whose id is `here`,
+// if it's one.
+export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]>, setId: string | null, here: string | null) {
   const read = loaded.kind === 'loaded' ? loaded.value : []
-  const listed = read.map((recording) => {
-    const { set } = recording
+  const listed = read.map(({ url, title, dated, set }): ComboboxOption => {
     const elsewhere = set !== null && set.id !== setId
-    const option: ComboboxOption = {
-      key: set !== null && !elsewhere && own ? own : recording.url,
-      label: titleAndDay(recording.title, recording.dated),
-      detail: elsewhere ? linkedSetName(set, here) : null,
-      unavailable: elsewhere,
-    }
-    return { option, recording }
+    return { key: url, label: titleAndDay(title, dated), detail: elsewhere ? linkedSetName(set, here) : null, unavailable: elsewhere }
   })
-  // Each option by the links that stand for it: its key, and a listed one's link too, which differs from its key for
-  // the set's own track, once it's renamed.
-  const byLink = new Map<string, ComboboxOption>(listed.flatMap(({ option, recording }) => [[option.key, option], [recording.url, option]]))
-  const links = [...new Set([own, value])].filter((link) => link && !byLink.has(link)).map((link) => ({ key: link, label: link }))
-  for (const option of links) byLink.set(option.key, option)
-  const options = [{ key: '', label: kind.none }, ...links, ...listed.map(({ option }) => option)]
+  const byLink = new Map(listed.map((option) => [option.key, option]))
+  const options = [{ key: '', label: kind.none }, ...listed]
 
   // As the lists are searched, by title and day, written out.
-  const searched = new Map(listed.map(({ option, recording }) => [option.key, [recording.title, formatLongQuebecDay(recording.dated)]]))
+  const searched = new Map(read.map(({ url, title, dated }) => [url, [title, formatLongQuebecDay(dated)]]))
   const filter: ComboboxFilter = (options, query) => search(options, query, (option) => searched.get(option.key) ?? [option.label])
   // A link, with or without its `https://`, stands for the one it leads to, or for itself.
   const typedOption = (query: string): ComboboxOption | null => {

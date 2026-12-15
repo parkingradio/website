@@ -97,7 +97,6 @@ export function SetForm({
 
   const recording = (field: 'soundcloudTrack' | 'youtubeVideo') => ({
     value: form[field],
-    own: initial[field],
     setId,
     here,
     onChange: (link: string) => update({ [field]: link }),

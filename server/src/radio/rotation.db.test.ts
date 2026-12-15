@@ -638,6 +638,26 @@ describe("what's read of a set's track", () => {
     expect(readTrack).not.toHaveBeenCalled()
   })
 
+  it('is forgotten when the set is given another link to its track, which it keeps, and its track is then read through it', async () => {
+    const session = await createSession(1)
+    const [a] = setIds(session)
+    const [track, old] = [session.sets[0].soundcloudTrack!.id, linkOf(session, 0)]
+    // As once the track is renamed: its old link no longer works, and another one leads to it, here its private link
+    // with another secret, whose track is the same (see test-rotation.ts).
+    answers.set(old, { state: 'missing', durationMs: null, secretToken: null })
+    const link = old.replace(/\/s-[^/]+$/, '/s-NeW')
+    await putRotation([a])
+    expect(await skippedOf(a)).toEqual(['missing'])
+
+    const { session: saved } = await ok('PATCH', `/api/admin/sets/${a}`, { soundcloudTrack: link })
+    expect(saved.sets[0].soundcloudTrack).toEqual({ id: track, url: link })
+    expect(await kept()).toEqual([])
+    expect(await skippedOf(a)).toEqual(['unread'])
+    await reads.readDue()
+    expect(await kept()).toEqual([{ set: a, link, readAt: expect.any(String) }])
+    expect(await skippedOf(a)).toEqual([])
+  })
+
   it('keeps nothing of a read that ends once its set has another link, or is gone', async () => {
     const session = await createSession(2)
     const [a, b] = setIds(session)

@@ -29,7 +29,7 @@ conditions, or while its track can't be played in full. The rotation says why, a
 | `no-youtube-video` | It has no video on YouTube |
 | `not-announced` | Its session isn't announced |
 | `unread` | Its track hasn't been read from SoundCloud through the set's link, e.g. because it was just added, or its link changed (see [Reading the tracks](#reading-the-tracks)) |
-| `missing` | SoundCloud shows no track at the set's link anymore, e.g. because it was deleted, made private, or its private link was reset |
+| `missing` | SoundCloud shows no track at the set's link anymore, or shows another track there, e.g. because it was deleted, renamed, made private, or its private link was reset |
 | `unexpected` | SoundCloud describes the track unexpectedly |
 | `preview` | Only a 30 second preview of the track can be played |
 | `blocked` | The track can't be played at all |
@@ -74,7 +74,8 @@ has. It reads:
 
 - every minute, the tracks of the rotation that haven't been read through the link their set has, e.g. those of the sets
   that were just added, or whose link changed, and those whose last read failed a minute ago or more,
-- every hour, every track of the rotation, since a track can be deleted, made private, or blocked on SoundCloud,
+- every hour, every track of the rotation, since a track can be deleted, renamed, made private, or blocked on
+  SoundCloud,
 - when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
   read then, unless they were read within the hour,
 - and when one of the sets that can be added is asked for (see

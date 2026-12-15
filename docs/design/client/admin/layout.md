@@ -230,7 +230,8 @@ While a list can't be changed for a moment, e.g. while it's sent, or while a mov
 
 A search field, e.g. an artist's « Pays » or a takeover's « Collectif », picks one of the options listed under it:
 what's typed only finds one. The highlighted option is the first one found, or the one picked while nothing is typed,
-and the arrow keys and the mouse move it. Enter, Tab, or a click on an option picks it. Enter and a click then select
+or none when the one picked isn't listed, e.g. a set's link in « SoundCloud », so that Enter doesn't replace it, and the
+arrow keys and the mouse move it. Enter, Tab, or a click on an option picks it. Enter and a click then select
 its name in the field, so that typing looks for another one. Tab moves on instead, without picking anything while
 nothing is typed and the arrow keys haven't moved the highlight since the last keystroke, e.g. once the list is only
 opened, so that going through a form with the keyboard doesn't pick an option by accident. Leaving the field any other
