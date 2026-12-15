@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { afterAll, afterEach, beforeEach, vi } from 'vitest'
 import type { TestContext } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { mockFetch, stubTurnstile } from './test-utils'
 
 // Requests sent outside of a test's mocks fail the test file (see `afterAll`), rather than reaching whatever answers at
@@ -28,6 +28,26 @@ if (!('showModal' in HTMLDialogElement.prototype)) {
     },
   })
 }
+
+// Replaces the `asyncWrapper` of @testing-library/react (dist/pure.js), which also sets `IS_REACT_ACT_ENVIRONMENT` to
+// false while waiting, but then waits for a `setTimeout(0)`, during which React usually renders what's pending, though
+// not always on a busy machine. Here, a test goes on right after a wait, once pending promise callbacks have run, which
+// they always do before any timer: one that relies on React being quick fails every time, not once in a while. This
+// doesn't catch a wait that passes too early by itself, e.g. on the text a field shows as it's typed in.
+const reactGlobals = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+configure({
+  asyncWrapper: async (wait) => {
+    const previous = reactGlobals.IS_REACT_ACT_ENVIRONMENT
+    reactGlobals.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const result = await wait()
+      for (let step = 0; step < 1000; step++) await Promise.resolve()
+      return result
+    } finally {
+      reactGlobals.IS_REACT_ACT_ENVIRONMENT = previous
+    }
+  },
+})
 
 // A test that times out keeps running in the background, sharing React's act() scope, the stubbed `fetch`, the clock
 // and the DOM with the tests after it, which can then fail for no reason of their own (e.g. render nothing, once an
