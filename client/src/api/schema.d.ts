@@ -1285,7 +1285,7 @@ export interface paths {
             parameters: {
                 query?: {
                     /** @description The width to serve it at, in pixels: 320 or 1280, or narrower when it is, as WebP. Without it, it is served as it was sent */
-                    width?: "320" | "1280";
+                    width?: 320 | 1280;
                 };
                 header?: never;
                 path: {
@@ -1584,7 +1584,7 @@ export interface paths {
             parameters: {
                 query?: {
                     /** @description The width to serve it at, in pixels: 320 or 1280, or narrower when it is, as WebP. Without it, it is served as it was sent */
-                    width?: "320" | "1280";
+                    width?: 320 | 1280;
                 };
                 header?: never;
                 path: {
@@ -2140,7 +2140,7 @@ export interface paths {
             parameters: {
                 query?: {
                     /** @description The width to serve it at, in pixels: 320 or 1280, or narrower when it is, as WebP. Without it, it is served as it was sent */
-                    width?: "320" | "1280";
+                    width?: 320 | 1280;
                 };
                 header?: never;
                 path: {

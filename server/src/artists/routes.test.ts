@@ -576,10 +576,18 @@ describe('artists routes', () => {
       expect(photos.readSize).toHaveBeenCalledTimes(4)
     })
 
+    it('takes the width as a whole number, whatever its leading zeros', async () => {
+      const app = await buildApp()
+      await create(app, profile(), PNG)
+      const response = await get(app, `${PHOTO}?width=0320`)
+      expect(response.statusCode).toBe(200)
+      expect(response.rawPayload).toEqual(photos.size('artists/photo-1.png', 320))
+    })
+
     it('refuses any other width, or more than one', async () => {
       const app = await buildApp()
       await create(app, profile(), PNG)
-      for (const query of ['width=640', 'width=0', 'width=320.0', 'width=abc', 'width=', 'width=320&width=320']) {
+      for (const query of ['width=640', 'width=0', 'width=320.0', 'width=-320', 'width=+320', 'width=3e2', 'width=abc', 'width=', 'width=320&width=320']) {
         const response = await get(app, `${PHOTO}?${query}`)
         expect(response.statusCode, query).toBe(400)
         expect(response.json()).toEqual({ ok: false, error: '`width` must be 320 or 1280.' })

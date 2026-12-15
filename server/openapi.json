@@ -7957,10 +7957,10 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
+              "type": "number",
               "enum": [
-                "320",
-                "1280"
+                320,
+                1280
               ]
             },
             "in": "query",
@@ -9055,10 +9055,10 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
+              "type": "number",
               "enum": [
-                "320",
-                "1280"
+                320,
+                1280
               ]
             },
             "in": "query",
@@ -11194,10 +11194,10 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
+              "type": "number",
               "enum": [
-                "320",
-                "1280"
+                320,
+                1280
               ]
             },
             "in": "query",

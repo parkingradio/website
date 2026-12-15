@@ -126,7 +126,7 @@ Fails with 404 when there's no such artist.
 
 | Query parameter | |
 |---|---|
-| `width` | `320` or `1280`: that size of the photo (see [Photos](#photos)). Without it, the photo as it was sent |
+| `width` | A whole number, `320` or `1280`, whatever its leading zeros: that size of the photo (see [Photos](#photos)). Without it, the photo as it was sent |
 
 Other query parameters are ignored.
 

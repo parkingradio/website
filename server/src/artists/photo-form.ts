@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import type { FastifyContextConfig, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { ApiError, ById, firstIssue, nulError } from '../api/schemas.js'
+import { ApiError, ById, firstIssue, nulError, wholeNumber } from '../api/schemas.js'
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, PhotoFile } from './profile.js'
 import { PHOTO_WIDTHS, SIZE_TYPE, sizeKey, sizeName, widthNamed } from './sizes.js'
 import type { PhotoWidth } from './sizes.js'
@@ -183,9 +183,7 @@ export function photoRoute(what: PhotoOf, { summary, tags }: { summary: string; 
       tags,
       params: ById,
       querystring: z.object({
-        width: z
-          .enum(PHOTO_WIDTHS.map(String) as [`${PhotoWidth}`, ...`${PhotoWidth}`[]], { error: `\`width\` must be ${PHOTO_WIDTHS.join(' or ')}.` })
-          .transform((width) => Number(width) as PhotoWidth)
+        width: wholeNumber(z.literal(PHOTO_WIDTHS, { error: `\`width\` must be ${PHOTO_WIDTHS.join(' or ')}.` }))
           .optional()
           .meta({
             description: `The width to serve it at, in pixels: ${PHOTO_WIDTHS.join(' or ')}, or narrower when it is, as WebP. Without it, it is served as it was sent`,
