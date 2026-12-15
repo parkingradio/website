@@ -184,6 +184,23 @@ describe('the tools of the API', () => {
     for (const name of ['update_artist', 'update_collective', 'update_application', 'update_session', 'update_set']) expect(required(name), name).toEqual(['id'])
   })
 
+  it('say what changing a set or a session takes only in the tools that change one', async () => {
+    const { tools } = await apiTools()
+    type Properties = Record<string, { description: string; items?: { properties: Properties } }>
+    const argument = (name: string) => tools.find((tool) => tool.name === name)!.inputSchema.properties as Properties
+    const [create, update] = [argument('create_session'), argument('update_session')]
+    for (const applications of [argument('create_set').applications, create.sets.items!.properties.applications]) {
+      expect(applications.description).toContain('Empty for none')
+      expect(applications.description).not.toContain('replaces those the set has')
+    }
+    expect(argument('update_set').applications.description).toContain('replaces those the set has')
+    for (const field of ['name', 'description']) {
+      expect(create[field].description, field).toContain('which replaces the one its type gives it')
+      expect(create[field].description, field).not.toMatch(/send back/i)
+      expect(update[field].description, field).toMatch(/send back/i)
+    }
+  })
+
   it('change artists, collectives, applications, sessions and sets with PATCH', async () => {
     const { routes } = await apiTools()
     const updates = routes.filter((route) => /^update_[a-z]+$/.test(route.schema.operationId!))

@@ -2587,7 +2587,7 @@
           "name": {
             "type": "string",
             "maxLength": 100,
-            "description": "Its own name, which replaces the one its type gives it, kept as sent, its case included: send back the session's `name`, not its `title`. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none"
+            "description": "Its own name, which replaces the one its type gives it, kept as sent, its case included. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none"
           },
           "raEvent": {
             "description": "The event's id on RA, or a link to it. Null, or blank, for none",
@@ -2599,7 +2599,7 @@
           "description": {
             "type": "string",
             "maxLength": 5000,
-            "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
+            "description": "Its own description, as plain text, which replaces the one its type gives it. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
           },
           "assignees": {
             "type": "array",
@@ -4601,7 +4601,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs"
+            "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
           }
         },
         "required": [
@@ -10985,7 +10985,7 @@
                   "name": {
                     "type": "string",
                     "maxLength": 100,
-                    "description": "Its own name, which replaces the one its type gives it, kept as sent, its case included: send back the session's `name`, not its `title`. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none"
+                    "description": "Its own name, which replaces the one its type gives it, kept as sent, its case included. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none. Send back the session's `name`, not its `title`"
                   },
                   "raEvent": {
                     "description": "The event's id on RA, or a link to it. Null, or blank, for none",
@@ -10997,7 +10997,7 @@
                   "description": {
                     "type": "string",
                     "maxLength": 5000,
-                    "description": "Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none"
+                    "description": "Its own description, as plain text, which replaces the one its type gives it. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to 5000 characters. Empty for none. Send back the session's `description`, not its `effectiveDescription`"
                   },
                   "assignees": {
                     "type": "array",
