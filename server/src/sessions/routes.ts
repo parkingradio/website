@@ -17,8 +17,8 @@ import {
   NO_SUCH_SESSION,
   NewSessionFields,
   PerformanceType,
-  SESSION_FIELDS,
-  SET_FIELDS,
+  SESSION_CHANGE_FIELDS,
+  SET_CHANGE_FIELDS,
   SessionType,
   SetFields,
   SetPosition,
@@ -182,8 +182,8 @@ const NewSessionForm = z.object({ session: NewSessionFields, flyer: FlyerFile.op
 const FlyerForm = z.object({ flyer: FlyerFile })
 
 // What changing some of a session's fields sends, as JSON, and some of a set's.
-const SessionChangesBody = changesTo(SESSION_FIELDS)
-const SetChangesBody = changesTo(SET_FIELDS)
+const SessionChangesBody = changesTo(SESSION_CHANGE_FIELDS)
+const SetChangesBody = changesTo(SET_CHANGE_FIELDS)
 
 // What's saved of a session's fields that were sent, all of them, or some of them for a change, whose others are then
 // undefined, which leaves them as they are (see `changed` in sessions/store.ts).

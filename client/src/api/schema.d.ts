@@ -4629,11 +4629,11 @@ export interface components {
             takeover: string | null;
             /** @description The id of the application the session comes from: a collective's, whose takeover the session is. Null, or blank, for none */
             application: string | null;
-            /** @description Its own name, which replaces the one its type gives it, kept as sent, its case included: send back the session's `name`, not its `title`. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none */
+            /** @description Its own name, which replaces the one its type gives it, kept as sent, its case included. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none */
             name: string;
             /** @description The event's id on RA, or a link to it. Null, or blank, for none */
             raEvent: string | null;
-            /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
+            /** @description Its own description, as plain text, which replaces the one its type gives it. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
             description: string;
             /** @description The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none */
             assignees: string[];
@@ -5019,7 +5019,7 @@ export interface components {
             youtubeVideo: string | null;
             /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
             youtubeVideoOffsetMs?: number;
-            /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs */
+            /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none */
             applications: string[];
         };
         SetPosition: {
@@ -7764,11 +7764,11 @@ export interface operations {
                     takeover?: string | null;
                     /** @description The id of the application the session comes from: a collective's, whose takeover the session is. Null, or blank, for none */
                     application?: string | null;
-                    /** @description Its own name, which replaces the one its type gives it, kept as sent, its case included: send back the session's `name`, not its `title`. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none */
+                    /** @description Its own name, which replaces the one its type gives it, kept as sent, its case included. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 100 characters. Empty for none. Send back the session's `name`, not its `title` */
                     name?: string;
                     /** @description The event's id on RA, or a link to it. Null, or blank, for none */
                     raEvent?: string | null;
-                    /** @description Its own description, as plain text, which replaces the one its type gives it: send back the session's `description`, not its `effectiveDescription`. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none */
+                    /** @description Its own description, as plain text, which replaces the one its type gives it. Each \r\n or \r becomes \n, and it is trimmed, then up to 5000 characters. Empty for none. Send back the session's `description`, not its `effectiveDescription` */
                     description?: string;
                     /** @description The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none */
                     assignees?: string[];

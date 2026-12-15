@@ -133,9 +133,8 @@ const NAME_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const DESCRIPTION = `The description must be text, up to ${DESCRIPTION_MAX_LENGTH} characters`
 
-const description = multilineText(DESCRIPTION_MAX_LENGTH, DESCRIPTION).meta({
-  description: `Its own description, as plain text, which replaces the one its type gives it: send back the session's \`description\`, not its \`effectiveDescription\`. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${DESCRIPTION_MAX_LENGTH} characters. Empty for none`,
-})
+const OWN_NAME = `Its own name, which replaces the one its type gives it, kept as sent, its case included. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${NAME_MAX_LENGTH} characters. Empty for none`
+const OWN_DESCRIPTION = `Its own description, as plain text, which replaces the one its type gives it. Each \\r\\n or \\r becomes \\n, and it is trimmed, then up to ${DESCRIPTION_MAX_LENGTH} characters. Empty for none`
 
 // The rule involving several fields of a session or a set that it breaks, if any: its message, and the field it's
 // about. The schemas below check them, and so does the store, on what a change would make of the session or the set,
@@ -186,7 +185,8 @@ export const SentRaEvent = z.string({ error: RA_EVENT }).meta({ description: RA_
 // A session's fields, as the team sends them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts). Each one on its own, as a change can send some of them (see `changesTo` in api/schemas.ts), then,
 // when a session is added, together, in `NewSessionFields`, while a change's are checked together on the session as it
-// would then be (see `brokenSessionRule`, which the store checks too).
+// would then be (see `brokenSessionRule`, which the store checks too). Their descriptions are those of adding one (see
+// `SESSION_CHANGE_FIELDS`).
 export const SESSION_FIELDS = {
   start: orNone(
     (sent) => {
@@ -206,11 +206,9 @@ export const SESSION_FIELDS = {
     'The id of the collective whose takeover the session is: a takeover has one, and the other types none',
   ),
   application: application('the session comes from: a collective\'s, whose takeover the session is'),
-  name: line(NAME_MAX_LENGTH, `The name must be text, up to ${NAME_MAX_LENGTH} characters`).meta({
-    description: `Its own name, which replaces the one its type gives it, kept as sent, its case included: send back the session's \`name\`, not its \`title\`. A session of type other has one. Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${NAME_MAX_LENGTH} characters. Empty for none`,
-  }),
+  name: line(NAME_MAX_LENGTH, `The name must be text, up to ${NAME_MAX_LENGTH} characters`).meta({ description: OWN_NAME }),
   raEvent: orNone(raEventId, RA_EVENT, RA_EVENT_DESCRIPTION),
-  description,
+  description: multilineText(DESCRIPTION_MAX_LENGTH, DESCRIPTION).meta({ description: OWN_DESCRIPTION }),
   // In no order, so that the same team members in another order are the same assignees.
   assignees: z
     .array(z.string({ error: ASSIGNEES }).toLowerCase(), { error: ASSIGNEES })
@@ -219,6 +217,13 @@ export const SESSION_FIELDS = {
       description:
         "The ids of the team members who are responsible for running the session, who have accepted their invite, as the list of the team gives them, in any order. An id that's there more than once, whatever its case, counts once. Empty for none",
     }),
+}
+
+// What changing a session takes (see "Types and names" and "Descriptions" in docs/design/server/sessions.md).
+export const SESSION_CHANGE_FIELDS = {
+  ...SESSION_FIELDS,
+  name: SESSION_FIELDS.name.meta({ description: `${OWN_NAME}. Send back the session's \`name\`, not its \`title\`` }),
+  description: SESSION_FIELDS.description.meta({ description: `${OWN_DESCRIPTION}. Send back the session's \`description\`, not its \`effectiveDescription\`` }),
 }
 
 const NOT_A_SESSION = objectError('A session must be an object with its fields')
@@ -252,10 +257,14 @@ export const Genre = z.enum(GENRES, { error: BAD_GENRE })
 export const MAX_VIDEO_OFFSET_MS = 24 * 60 * 60 * 1000
 const VIDEO_OFFSET = `The video offset must be a whole number of milliseconds, from -${MAX_VIDEO_OFFSET_MS} to ${MAX_VIDEO_OFFSET_MS}`
 
+const SET_APPLICATIONS =
+  "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
+
 // A set's fields, as the team sends them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts), performance types are in the order of PERFORMANCE_TYPES, and performance types and genres are
 // without duplicates. Each one on its own, like a session's, then together, in `SetFields`. A set's place among its
-// session's sets isn't one of them: it's changed on its own (see `SetPosition`).
+// session's sets isn't one of them: it's changed on its own (see `SetPosition`). Their descriptions are those of adding
+// one (see `SET_CHANGE_FIELDS`).
 export const SET_FIELDS = {
   performers: Performers,
   durationMinutes: minutes(`The duration must be a whole number of minutes, from 1 to ${MAX_MINUTES}, or null`, 1, MAX_MINUTES)
@@ -290,10 +299,15 @@ export const SET_FIELDS = {
   applications: z
     .array(z.string({ error: APPLICATIONS }).toLowerCase(), { error: APPLICATIONS })
     .overwrite((ids) => ids.filter((id, i) => ids.indexOf(id) === i))
-    .meta({
-      description:
-        "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs",
-    }),
+    .meta({ description: SET_APPLICATIONS }),
+}
+
+// What changing a set takes (see "Applications" in docs/design/server/sessions.md).
+export const SET_CHANGE_FIELDS = {
+  ...SET_FIELDS,
+  applications: SET_FIELDS.applications.meta({
+    description: `${SET_APPLICATIONS}. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs`,
+  }),
 }
 
 export const SetFields = z.strictObject(SET_FIELDS, { error: objectError('A set must be an object with its fields') }).meta({ id: 'SetFields' })
