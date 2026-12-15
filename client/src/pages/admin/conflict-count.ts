@@ -25,7 +25,7 @@ export function useConflictCount(pathname: string): [number | null, (count: numb
   useEffect(() => {
     if (skipped) return
     let cancelled = false
-    api.GET('/api/admin/calendar/conflicts', { params: { query: { approved: 'false' } } }).then((result) => {
+    api.GET('/api/admin/calendar/conflicts', { params: { query: { approved: false } } }).then((result) => {
       if (!cancelled && result.ok) setCount(result.total)
     })
     return () => {

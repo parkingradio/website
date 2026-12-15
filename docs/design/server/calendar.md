@@ -187,7 +187,7 @@ An approval stays while its conflict isn't there, e.g. while its session is canc
 but it can't be un-approved meanwhile, since un-approving needs the conflict to be there. Deleting the session, or
 removing the feed, forgets it.
 
-Apps find what needs settling among the conflicts that aren't approved (`approved=false`), and don't bring up approved
+Apps find what needs settling among the conflicts that aren't approved (`approved` false), and don't bring up approved
 ones as needing settling, though they can say which ones are approved, and why, when they're asked. They only approve a
 conflict when the team member says that it's expected, with the reason the team member gives, never just to make it go
 away.

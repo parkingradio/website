@@ -96,12 +96,20 @@ export function repeatable<Item extends z.ZodType>(item: Item) {
   return z.preprocess((sent) => (typeof sent === 'string' ? [sent] : sent), z.array(item))
 }
 
-// A query parameter that's "true" or "false", as a boolean, or left out, whose error names it, `name`.
+// A query parameter that's "true" or "false", as a boolean, or left out, whose error names it, `name`. openapi.json and
+// the tools' arguments describe it as a boolean (see "Arguments" in docs/design/server/mcp.md).
 export function trueOrFalse(name: string) {
   return z
-    .enum(['true', 'false'], { error: `\`${name}\` must be true or false` })
-    .transform((sent) => sent === 'true')
+    .preprocess((sent) => (sent === 'true' ? true : sent === 'false' ? false : sent), z.boolean({ error: `\`${name}\` must be true or false` }))
     .optional()
+}
+
+// A query parameter that's a whole number, checked by `schema`, e.g. `z.int().min(0).max(1000)`: a string of digits,
+// leading zeros included, becomes a number, and anything else reaches `schema` as it's sent, e.g. "-1" or "1.5", and
+// fails with its error. openapi.json and the tools' arguments describe it as `schema` is (see "Arguments" in
+// docs/design/server/mcp.md).
+export function wholeNumber<Schema extends z.ZodType>(schema: Schema) {
+  return z.preprocess((sent) => (typeof sent === 'string' && /^\d+$/.test(sent) ? Number(sent) : sent), schema)
 }
 
 // Plain text on several lines, e.g. a session's description, whose error is `error`: each \r\n or \r becomes \n, and it's

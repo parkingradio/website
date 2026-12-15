@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { ApiError, Timestamp, Total, firstIssue, objectError, zodRoutes } from '../api/schemas.js'
+import { ApiError, Timestamp, Total, firstIssue, objectError, wholeNumber, zodRoutes } from '../api/schemas.js'
 import { cached } from '../core/cache.js'
 import { PublicSet, publicSet } from '../events/routes.js'
 import { setCover, youtubeVideoUrl } from '../sessions/links.js'
@@ -181,10 +181,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
         summary: "What's on the radio: the YouTube channel's live, if any, and the set on air on the rotation of sets, and what comes next",
         tags: ['Radio'],
         querystring: z.object({
-          upcoming: z
-            .string({ error: UPCOMING_ERROR })
-            .regex(/^\d+$/, UPCOMING_ERROR)
-            .refine((count) => Number(count) <= MAX_UPCOMING, UPCOMING_ERROR)
+          upcoming: wholeNumber(z.int({ error: UPCOMING_ERROR }).min(0, UPCOMING_ERROR).max(MAX_UPCOMING, UPCOMING_ERROR))
             .optional()
             .meta({ description: `How many of the sets that come next to give, from 0 to ${MAX_UPCOMING}, around the rotation as many times as it takes. Without it, one round` }),
         }),
@@ -199,12 +196,11 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
       if (!isOnAir(saved)) return { ok: true as const, live, current: null, upcoming: [] }
       // What's on air is always a set of the rotation that isn't skipped, which has a length (see `onAirAt`).
       const onAir = rotation.entries.find(({ setId }) => setId === saved.setId)!
-      const count = request.query.upcoming === undefined ? undefined : Number(request.query.upcoming)
       return {
         ok: true as const,
         live,
         current: { set: publicSet(onAir), startedAt: iso(saved.startedAt), durationMs: onAir.durationMs! },
-        upcoming: upcoming(rotation.entries, saved, count).map(({ entry, startsAt }) => ({
+        upcoming: upcoming(rotation.entries, saved, request.query.upcoming).map(({ entry, startsAt }) => ({
           set: publicSet(entry),
           startsAt: iso(startsAt),
           durationMs: entry.durationMs!,

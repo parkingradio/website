@@ -5343,8 +5343,8 @@ export interface operations {
     list_soundcloud_tracks: {
         parameters: {
             query?: {
-                /** @description "true" for only the tracks linked to a set, "false" for only those that aren't: both when it's left out */
-                linked?: "true" | "false";
+                /** @description true for only the tracks linked to a set, false for only those that aren't: both when it's left out */
+                linked?: boolean;
                 /** @description Only the tracks that were uploaded at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
                 from?: string;
                 /** @description Only the tracks that were uploaded before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
@@ -5413,7 +5413,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description How many of the sets that come next to give, from 0 to 1000, around the rotation as many times as it takes. Without it, one round */
-                upcoming?: string;
+                upcoming?: number;
             };
             header?: never;
             path?: never;
@@ -5808,8 +5808,8 @@ export interface operations {
     list_youtube_videos: {
         parameters: {
             query?: {
-                /** @description "true" for only the videos linked to a set, "false" for only those that aren't: both when it's left out */
-                linked?: "true" | "false";
+                /** @description true for only the videos linked to a set, false for only those that aren't: both when it's left out */
+                linked?: boolean;
                 /** @description Only the videos that are dated at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
                 from?: string;
                 /** @description Only the videos that are dated before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
@@ -8259,10 +8259,10 @@ export interface operations {
                 takeover?: string;
                 /** @description Only the sets with any of these genres among their genres */
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-                /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
-                recorded?: "true" | "false";
-                /** @description "true" for only the staff picks, "false" for only the other sets: both when it is left out */
-                staffPick?: "true" | "false";
+                /** @description true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out */
+                recorded?: boolean;
+                /** @description true for only the staff picks, false for only the other sets: both when it is left out */
+                staffPick?: boolean;
                 /** @description Only the sets with any of these statuses */
                 status?: components["schemas"]["SessionStatus"][];
                 /** @description Only the sets of the sessions that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00". Leaves out those without a start */
@@ -8935,12 +8935,12 @@ export interface operations {
                 takeover?: string;
                 /** @description Only the sets with any of these genres among their genres */
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-                /** @description "true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out */
-                recorded?: "true" | "false";
-                /** @description "true" for only the staff picks, "false" for only the other sets: both when it is left out */
-                staffPick?: "true" | "false";
-                /** @description "true" for only the cancelled sets, "false" for only those that are not: both when it is left out */
-                cancelled?: "true" | "false";
+                /** @description true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out */
+                recorded?: boolean;
+                /** @description true for only the staff picks, false for only the other sets: both when it is left out */
+                staffPick?: boolean;
+                /** @description true for only the cancelled sets, false for only those that are not: both when it is left out */
+                cancelled?: boolean;
                 /** @description Only the sets of the events that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00" */
                 from?: string;
                 /** @description Only the sets of the events that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00" */
@@ -9234,8 +9234,8 @@ export interface operations {
                 from?: string;
                 /** @description The last day, in Québec, included, e.g. "2027-10-31": at most 400 days from `from`, both included, or, when it is left out, 364 days after `from`, or 2999-12-31 if that is earlier */
                 to?: string;
-                /** @description "true" for only the approved conflicts, "false" for only those that are not: both when it is left out */
-                approved?: "true" | "false";
+                /** @description true for only the approved conflicts, false for only those that are not: both when it is left out */
+                approved?: boolean;
             };
             header?: never;
             path?: never;

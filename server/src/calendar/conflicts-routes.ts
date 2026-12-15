@@ -23,7 +23,7 @@ const ConflictsQuery = z.object({
     'to',
     `The last day, in Québec, included, e.g. "2027-10-31": at most ${MAX_DAYS} days from \`from\`, both included, or, when it is left out, ${YEAR_DAYS - 1} days after \`from\`, or ${LAST_DAY} if that is earlier`,
   ).optional(),
-  approved: trueOrFalse('approved').meta({ description: '"true" for only the approved conflicts, "false" for only those that are not: both when it is left out' }),
+  approved: trueOrFalse('approved').meta({ description: 'true for only the approved conflicts, false for only those that are not: both when it is left out' }),
 })
 
 const ConflictSession = z

@@ -6347,16 +6347,12 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "linked",
             "required": false,
-            "description": "\"true\" for only the tracks linked to a set, \"false\" for only those that aren't: both when it's left out"
+            "description": "true for only the tracks linked to a set, false for only those that aren't: both when it's left out"
           },
           {
             "schema": {
@@ -6467,8 +6463,9 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "pattern": "^\\d+$"
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
             },
             "in": "query",
             "name": "upcoming",
@@ -7223,16 +7220,12 @@
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "linked",
             "required": false,
-            "description": "\"true\" for only the videos linked to a set, \"false\" for only those that aren't: both when it's left out"
+            "description": "true for only the videos linked to a set, false for only those that aren't: both when it's left out"
           },
           {
             "schema": {
@@ -12083,29 +12076,21 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "recorded",
             "required": false,
-            "description": "\"true\" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, \"false\" for only those with neither: both when it is left out"
+            "description": "true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out"
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "staffPick",
             "required": false,
-            "description": "\"true\" for only the staff picks, \"false\" for only the other sets: both when it is left out"
+            "description": "true for only the staff picks, false for only the other sets: both when it is left out"
           },
           {
             "schema": {
@@ -13526,42 +13511,30 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "recorded",
             "required": false,
-            "description": "\"true\" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, \"false\" for only those with neither: both when it is left out"
+            "description": "true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out"
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "staffPick",
             "required": false,
-            "description": "\"true\" for only the staff picks, \"false\" for only the other sets: both when it is left out"
+            "description": "true for only the staff picks, false for only the other sets: both when it is left out"
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "cancelled",
             "required": false,
-            "description": "\"true\" for only the cancelled sets, \"false\" for only those that are not: both when it is left out"
+            "description": "true for only the cancelled sets, false for only those that are not: both when it is left out"
           },
           {
             "schema": {
@@ -14470,16 +14443,12 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             },
             "in": "query",
             "name": "approved",
             "required": false,
-            "description": "\"true\" for only the approved conflicts, \"false\" for only those that are not: both when it is left out"
+            "description": "true for only the approved conflicts, false for only those that are not: both when it is left out"
           }
         ],
         "responses": {

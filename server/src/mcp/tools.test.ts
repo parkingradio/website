@@ -145,8 +145,26 @@ describe('the tools of the API', () => {
     const listPublicSets = tools.find(({ name }) => name === 'list_public_sets')!
     expect(listSets.inputSchema.properties).toMatchObject({ genre: { type: 'array' }, status: { type: 'array', items: { enum: ['planned', 'done', 'cancelled'] } } })
     expect(listSets.inputSchema.properties).not.toHaveProperty('cancelled')
-    expect(listPublicSets.inputSchema.properties).toMatchObject({ genre: { type: 'array' }, cancelled: { enum: ['true', 'false'] } })
+    expect(listPublicSets.inputSchema.properties).toMatchObject({ genre: { type: 'array' }, cancelled: { type: 'boolean' } })
     expect(listPublicSets.inputSchema.properties).not.toHaveProperty('status')
+  })
+
+  it('take the query parameters that are true or false, or a whole number, as booleans and integers', async () => {
+    const { tools } = await apiTools()
+    const properties = (name: string) => tools.find((tool) => tool.name === name)!.inputSchema.properties as Record<string, { type?: string; description?: string }>
+    const booleans = {
+      list_calendar_conflicts: ['approved'],
+      list_soundcloud_tracks: ['linked'],
+      list_youtube_videos: ['linked'],
+      list_sets: ['recorded', 'staffPick'],
+      list_public_sets: ['recorded', 'staffPick', 'cancelled'],
+    }
+    for (const [name, args] of Object.entries(booleans)) {
+      for (const arg of args) {
+        expect(properties(name)[arg], `${name}'s ${arg}`).toEqual({ type: 'boolean', description: expect.stringMatching(/^true for only .*, false for only /) })
+      }
+    }
+    expect(properties('get_on_air').upcoming).toMatchObject({ type: 'integer', minimum: 0, maximum: 1000 })
   })
 
   it('only name tools that exist in their descriptions', async () => {
@@ -255,7 +273,7 @@ describe('the tools of the API', () => {
     const { tools } = await apiTools()
     const list = tools.find(({ name }) => name === 'list_calendar_conflicts')!
     expect(list.inputSchema.required).toEqual([])
-    expect(list.inputSchema.properties).toMatchObject({ from: { type: 'string' }, to: { type: 'string' }, approved: { enum: ['true', 'false'] } })
+    expect(list.inputSchema.properties).toMatchObject({ from: { type: 'string' }, to: { type: 'string' }, approved: { type: 'boolean' } })
     const approve = tools.find(({ name }) => name === 'update_calendar_conflict_approval')!
     expect(approve).toMatchObject({ title: 'Approuver un conflit', readOnly: false })
     expect(approve.inputSchema.required).toEqual(['id', 'reason'])
@@ -277,7 +295,7 @@ describe('rules', () => {
     expect(sessions).toMatch(/or\s+not\s+be\s+within\s+protected\s+time,\s+while\s+there's\s+a\s+`holds`\s+feed/)
     expect(calendar).toContain('## Conflicts')
     expect(calendar).toContain('### Approving conflicts')
-    expect(calendar).toContain('(`approved=false`)')
+    expect(calendar).toContain('(`approved` false)')
     expect(calendar).toContain('## Protected time')
     expect(calendar).toContain('## Availability')
     expect(calendar).toContain('Sessions are meant to be within protected time (see Rules, in Sessions (read_documentation, area `sessions`)): the calendar gives')
