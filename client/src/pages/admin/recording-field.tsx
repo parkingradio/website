@@ -7,11 +7,10 @@ import { FieldError, PickedLink } from './fields'
 import type { GroupProps, UnpickedProps } from './profile-fields'
 
 // The set's track or video (see `recordingChoices`), with a link to it once one is picked. Until the list is read, or
-// when it can't be, the set's own, none, and links can be picked.
+// when it can't be, only none and links can be picked.
 export function RecordingField({
   kind,
   value,
-  own,
   recordings: loaded,
   setId,
   here,
@@ -23,7 +22,6 @@ export function RecordingField({
   UnpickedProps & {
     kind: RecordingKind
     value: string
-    own: string
     recordings: Loaded<Recording[]>
     setId: string | null
     // The session whose page this is, if it's one, whose sets are named without it.
@@ -31,8 +29,8 @@ export function RecordingField({
   }) {
   const id = useId()
   const { options, filter, typedOption, unpickedError } = useMemo(
-    () => recordingChoices(kind, loaded, value, own, setId, here),
-    [kind, loaded, value, own, setId, here],
+    () => recordingChoices(kind, loaded, setId, here),
+    [kind, loaded, setId, here],
   )
   return (
     <div className="admin-field">
@@ -41,6 +39,8 @@ export function RecordingField({
         id={id}
         options={options}
         selected={value}
+        // A link that isn't listed, shown as itself.
+        selectedLabel={value}
         onSelect={onChange}
         filter={filter}
         typedOption={typedOption}

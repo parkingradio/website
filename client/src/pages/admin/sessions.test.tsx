@@ -2990,9 +2990,9 @@ describe("A set's form", () => {
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Enter' })
       expect(recordingField('SoundCloud')).toHaveValue('https://soundcloud.com/ailleurs/un-set')
       expect(screen.getByRole('link', { name: 'https://soundcloud.com/ailleurs/un-set' })).toBeInTheDocument()
-      // Still offered, once it's picked.
-      fireEvent.change(recordingField('SoundCloud'), { target: { value: 'ailleurs' } })
-      expect(options()).toEqual(['https://soundcloud.com/ailleurs/un-set'])
+      // Only the field shows it once it's picked: it isn't listed.
+      fireEvent.click(recordingField('SoundCloud'))
+      expect(options()).not.toContain('https://soundcloud.com/ailleurs/un-set')
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
 
       // A short link to a video that's listed, picked once the field is left.

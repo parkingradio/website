@@ -30,17 +30,22 @@ type ComboboxProps = {
   | {
       // The key of the option picked, or null while none is.
       selected: string | null
+      // The label of the option picked when it isn't among `options`, e.g. a link given rather than picked among them,
+      // which the field then shows, but doesn't list.
+      selectedLabel?: string
       onSelect: (key: string) => void
       // In place of `matching`.
       filter?: ComboboxFilter
       // The option that what's typed stands for outright, if it's one, e.g. a link: it's then the only one found, and
       // leaving the field picks it, as it picks an option whose label is exactly what's typed. It can be one that isn't
-      // among `options`, e.g. a link that's offered as itself, which the parent then adds to them once it's picked.
+      // among `options`, e.g. a link that's offered as itself, whose label the parent then gives as `selectedLabel` once
+      // it's picked.
       typedOption?: (typed: string) => ComboboxOption | null
       text?: undefined
     }
   | {
       selected?: undefined
+      selectedLabel?: undefined
       onSelect?: undefined
       filter?: undefined
       typedOption?: undefined
@@ -53,13 +58,15 @@ type ComboboxProps = {
 //
 // With `selected`, it's a search field (see "Search fields" in docs/design/client/admin/layout.md): it lists the options
 // matching what's typed, or all of them once clicked, of which only one can be picked: what's typed is only a way of
-// finding it. Enter, a click, or Tab picks the option highlighted, except that Tab picks nothing while nothing is typed
-// and the arrow keys haven't moved the highlight since the last keystroke. Leaving the field otherwise picks the option
-// whose label is exactly what's typed, or the one it stands for (`typedOption`), if it can be picked. Failing that,
-// what's typed stays, the field is invalid, and says `unpickedError` through `onUnpicked`, until an option is picked,
-// Escape drops what's typed, or what's typed becomes what leaving the field would pick, or nothing. Leaving it with
-// nothing typed keeps the option picked. Once an option is picked while the field keeps the focus, i.e. with Enter or a
-// click, its label is selected, so that typing looks for another one.
+// finding it. The option picked can be one that isn't listed (see `selectedLabel`): while nothing is typed, none is
+// highlighted then, so that Enter doesn't pick another one in its place. Enter, a click, or Tab picks the option
+// highlighted, except that Tab picks nothing while nothing is typed and the arrow keys haven't moved the highlight since
+// the last keystroke. Leaving the field otherwise picks the option whose label is exactly what's typed, or the one it
+// stands for (`typedOption`), if it can be picked. Failing that, what's typed stays, the field is invalid, and says
+// `unpickedError` through `onUnpicked`, until an option is picked, Escape drops what's typed, or what's typed becomes
+// what leaving the field would pick, or nothing. Leaving it with nothing typed keeps the option picked. Once an option
+// is picked while the field keeps the focus, i.e. with Enter or a click, its label is selected, so that typing looks
+// for another one.
 //
 // With `text`, what's typed is the answer, and the options are only suggestions for it, e.g. from a web service, shown
 // while typing once there are some. Enter or Tab picks the one highlighted, if there's one. Leaving the field without
@@ -107,7 +114,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   // Kept between renders, e.g. as the mouse moves over the options, since a `filter` can be costly, e.g. a fuzzy search
   // over hundreds of options. None while a strict list is hidden.
   const found = useMemo(() => (!strict ? options : query === null || !open ? [] : find(options, query)), [strict, open, query, find, options])
-  const selectedLabel = options.find((option) => option.key === mode.selected)?.label ?? ''
+  const selectedLabel = options.find((option) => option.key === mode.selected)?.label ?? mode.selectedLabel ?? ''
   // The option highlighted, if there's one there: there isn't when nothing is found, or once the options change under it.
   const current = found[active] ? active : -1
 
@@ -171,9 +178,9 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
     setActive(index)
   }
 
-  // Where the option picked is when every option is shown, i.e. while nothing is typed, or the first one when none is
-  // picked. Starting from it there, rather than from the first option, lets Enter keep it.
-  const pickedIndex = () => Math.max(0, options.findIndex((option) => option.key === mode.selected))
+  // Where the option picked is when every option is shown, i.e. while nothing is typed, the first one when none is
+  // picked, or none when it isn't listed. Starting from it there, rather than from the first option, lets Enter keep it.
+  const pickedIndex = () => (mode.selected === null ? 0 : options.findIndex((option) => option.key === mode.selected))
 
   const browse = () => {
     setQuery('')

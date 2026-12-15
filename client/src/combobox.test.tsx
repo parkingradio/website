@@ -16,6 +16,7 @@ const OPTIONS: ComboboxOption[] = [
 function Strict({
   options = OPTIONS,
   initial = null,
+  label,
   filter,
   typedOption,
   unpickedError = 'Pas choisi.',
@@ -23,6 +24,8 @@ function Strict({
 }: {
   options?: ComboboxOption[]
   initial?: string | null
+  // The label of the option picked when it isn't among the options.
+  label?: (key: string) => string
   filter?: ComboboxFilter
   typedOption?: (typed: string) => ComboboxOption | null
   unpickedError?: string | ((typed: string, unavailable: ComboboxOption | undefined) => string)
@@ -35,6 +38,7 @@ function Strict({
         id="strict"
         options={options}
         selected={selected}
+        selectedLabel={selected === null ? undefined : label?.(selected)}
         onSelect={setSelected}
         filter={filter}
         typedOption={typedOption}
@@ -218,10 +222,29 @@ describe('Combobox', () => {
     expect(input()).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('starts from the first option when the one picked is no longer among them', () => {
-    render(<Strict initial="z" />)
+  it("shows the option picked that isn't among them, without listing it, or highlighting another one that Enter would pick", () => {
+    // A link, e.g. "lien:z", stands for itself, shown by its label once it's picked.
+    const typedOption = (typed: string): ComboboxOption | null => {
+      const key = /^lien:(\w+)$/.exec(typed)?.[1]
+      return key ? { key, label: `Lien ${key}` } : null
+    }
+    render(<Strict initial="z" label={(key) => `Lien ${key}`} typedOption={typedOption} />)
+    expect(input()).toHaveValue('Lien z')
     fireEvent.click(input())
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(OPTIONS.map((option) => option.label))
+    expect(input()).toHaveAttribute('placeholder', 'Lien z')
+    expect(active()).toBe(null)
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(picked()).toBe('z')
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(active()).toBe('Aurore')
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(input()).toHaveValue('Lien z')
+
+    fireEvent.change(input(), { target: { value: 'lien:y' } })
+    fireEvent.blur(input())
+    expect(picked()).toBe('y')
+    expect(input()).toHaveValue('Lien y')
   })
 
   it('shows and picks the options its filter finds, in their order, rather than those whose label has what is typed', () => {

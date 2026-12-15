@@ -915,10 +915,12 @@ describe("A set's form, on its page", () => {
   })
 
   describe('its track and its video', () => {
-    it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, and keeps the set's own", async () => {
+    it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, but not the set's own link when it isn't among them", async () => {
       await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
-      // Its own track, by its title and the day it was uploaded, though it was renamed since it was given to it.
-      await waitFor(() => expect(recordingShown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026'))
+      // Its own link, which only the field shows, since it isn't listed once its track was renamed, apart from its track,
+      // which is listed by its title and the day it was uploaded, and can be picked.
+      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
+      expect(recordingShown('SoundCloud')).toBe('https://soundcloud.com/parkingdotradio/ondes')
       expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
       fireEvent.click(recordingField('SoundCloud'))
       expect(options()).toEqual([
@@ -931,15 +933,21 @@ describe("A set's form, on its page", () => {
         'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
       ])
       expect(unavailableOptions()).toEqual(options().slice(3))
-      // Which picks nothing: the field still shows its own, while the list is open.
+      // Which picks nothing: the field still shows its own, while the list is open, and with none highlighted, Enter
+      // doesn't pick another one in its place.
       fireEvent.mouseDown(screen.getByRole('option', { name: /^BRUME \| parking\.radio/ }))
-      expect(spaced(recordingField('SoundCloud').placeholder)).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026')
-      // None, then its own again, which is no change.
+      expect(recordingField('SoundCloud').placeholder).toBe('https://soundcloud.com/parkingdotradio/ondes')
+      expect(recordingField('SoundCloud')).not.toHaveAttribute('aria-activedescendant')
+      fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Enter' })
+      fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
+      expect(recordingShown('SoundCloud')).toBe('https://soundcloud.com/parkingdotradio/ondes')
+      // None, then its own pasted again, which is no change.
+      fireEvent.click(recordingField('SoundCloud'))
       fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune piste SoundCloud' }))
       expect(recordingShown('SoundCloud')).toBe('Aucune piste SoundCloud')
       expect(screen.queryByRole('link', { name: /^https:\/\/soundcloud\.com/ })).not.toBeInTheDocument()
-      fireEvent.click(recordingField('SoundCloud'))
-      fireEvent.mouseDown(screen.getByRole('option', { name: /^AURORE & BRUME/ }))
+      pasteLink('SoundCloud', 'https://soundcloud.com/parkingdotradio/ondes')
+      expect(recordingShown('SoundCloud')).toBe('https://soundcloud.com/parkingdotradio/ondes')
 
       // A live is dated by when it started, and another video by when it was published.
       expect(recordingShown('YouTube')).toBe('AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026')
@@ -960,6 +968,39 @@ describe("A set's form, on its page", () => {
       expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: 'https://www.youtube.com/watch?v=BBBBBBBBBBB' })
     })
 
+    it.each([
+      [
+        'picked',
+        () => {
+          fireEvent.click(recordingField('SoundCloud'))
+          fireEvent.mouseDown(screen.getByRole('option', { name: /^AURORE & BRUME/ }))
+        },
+      ],
+      ['pasted', () => pasteLink('SoundCloud', 'soundcloud.com/parkingdotradio/ondes-takeover?si=abc')],
+    ])("gives a set its track's new link once it's renamed, its track %s", async (_, give) => {
+      await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
+      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
+      give()
+      expect(recordingShown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026')
+      expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes-takeover' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+      expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ soundcloudTrack: 'https://soundcloud.com/parkingdotradio/ondes-takeover' })
+    })
+
+    it("picks the set's own video again, listed with the set's link, as no change", async () => {
+      await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
+      await waitFor(() => expect(recordingShown('YouTube')).toBe('AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026'))
+      fireEvent.click(recordingField('YouTube'))
+      fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune vidéo YouTube' }))
+      fireEvent.click(recordingField('YouTube'))
+      fireEvent.mouseDown(screen.getByRole('option', { name: /^AURORE & BRUME/ }))
+      expect(recordingShown('YouTube')).toBe('AURORE & BRUME | ONDES TAKEOVER, sam. 14 nov. 2026')
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Set de Aurore et Brume' })).not.toBeInTheDocument())
+      expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(0)
+    })
+
     it("keeps the set's own links, and takes others, until the lists are read, or when they can't be, which they say", async () => {
       const videos = held()
       await openSet('set-1', {
@@ -974,7 +1015,8 @@ describe("A set's form, on its page", () => {
       expect(spaced(failed.textContent)).toBe("Les pistes n'ont pas pu être lues sur SoundCloud : The credentials of the SoundCloud app have not been entered yet.")
       expect(recordingField('SoundCloud')).toHaveValue('https://soundcloud.com/parkingdotradio/ondes')
       fireEvent.click(recordingField('SoundCloud'))
-      expect(options()).toEqual(['Aucune piste SoundCloud', 'https://soundcloud.com/parkingdotradio/ondes'])
+      // Only none is listed: its own link is only in the field.
+      expect(options()).toEqual(['Aucune piste SoundCloud'])
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
 
       expect(recordingField('YouTube')).toHaveAttribute('placeholder', 'chargement des vidéos…')
@@ -982,7 +1024,7 @@ describe("A set's form, on its page", () => {
       pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
       expect(recordingField('YouTube')).toHaveValue('https://www.youtube.com/watch?v=EEEEEEEEEEE')
       fireEvent.click(recordingField('YouTube'))
-      expect(options()).toEqual(['Aucune vidéo YouTube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=EEEEEEEEEEE'])
+      expect(options()).toEqual(['Aucune vidéo YouTube'])
       fireEvent.keyDown(recordingField('YouTube'), { key: 'Escape' })
       await videos.answer({ ok: false, error: "YouTube's videos cannot be read right now" })
       const notRead = screen.getByText(/^Les vidéos n'ont pas pu être lues sur YouTube/)
