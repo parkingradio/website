@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
@@ -596,13 +596,16 @@ describe('The default view of the list of sessions', () => {
 const setsTable = () => screen.getByRole('table', { name: 'Sets' })
 // What the sets say when they add up to more than their session, if they do.
 const tooLong = () => spaced(screen.queryByText(/Les sets durent /)?.textContent ?? null)
-// Opens a new set's form, on a session's page, and waits until its artists can be picked, once what it picks from is
+// Opens a new set's form, on a session's page or a new one's, and waits until its artists can be picked, once what it picks from is
 // loaded, unless `usable` is false, e.g. when the artists can't be loaded.
 async function openNew({ usable = true } = {}) {
   fireEvent.click(await screen.findByRole('button', { name: 'ajouter un set' }))
   await screen.findByRole('heading', { name: 'Nouveau set' })
   if (usable) await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled())
 }
+// Waits until a takeover's collective can be picked in the session's form, once the collectives and the applications are
+// loaded, since it picks the application too.
+const takeoverPickable = () => waitFor(() => expect(screen.getByRole('combobox', { name: 'Collectif' })).toBeEnabled())
 
 
 // What the session's record says for `label`.
@@ -1302,7 +1305,8 @@ describe("A session's page", () => {
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    await screen.findByRole('combobox', { name: 'Candidature' })
+    await takeoverPickable()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeEnabled())
     const fields = ['Ajouter un responsable', 'Candidature', 'Événement RA'].map((name) => screen.getByRole('combobox', { name }))
     for (const field of fields) {
       // Which leaves the field before it, and the group of the assignees.
@@ -1345,7 +1349,8 @@ describe("A session's page", () => {
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    fireEvent.click(await screen.findByRole('combobox', { name: 'Candidature' }))
+    await takeoverPickable()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Candidature' }))
     const option = screen.getByRole('option', { name: /^Reçue le 10 septembre 2026/ })
     expect(option).toHaveTextContent('refusée')
     fireEvent.mouseDown(option)
@@ -1366,7 +1371,8 @@ describe("A session's page", () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     const picker = () => screen.getByRole('combobox', { name: 'Candidature' })
-    expect(await screen.findByRole('combobox', { name: 'Candidature' })).toHaveValue('Reçue le 1 septembre 2026')
+    await takeoverPickable()
+    expect(picker()).toHaveValue('Reçue le 1 septembre 2026')
     fireEvent.click(picker())
     expect(options()).toEqual(['Aucune candidature', 'Reçue le 1 septembre 2026retenue · 14 nov. 2026, 21 nov. 2026'])
     fireEvent.keyDown(picker(), { key: 'Escape' })
@@ -1411,8 +1417,9 @@ describe("A session's page", () => {
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await takeoverPickable()
     // Ondes' only one, since the session can be meant to have none.
-    expect(await screen.findByRole('combobox', { name: 'Candidature' })).toHaveValue('Aucune candidature')
+    expect(screen.getByRole('combobox', { name: 'Candidature' })).toHaveValue('Aucune candidature')
     fireEvent.click(screen.getByRole('combobox', { name: 'Collectif' }))
     fireEvent.mouseDown(screen.getByRole('option', { name: /^Vagues/ }))
     expect(screen.getByRole('combobox', { name: 'Candidature' })).toHaveValue(picked)
@@ -2054,9 +2061,9 @@ describe("A session's page", () => {
     fireEvent.change(field, { target: { value: 'Deux micros.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByText('Deux micros.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(field)
+    expect(screen.getByText('Deux micros.')).toBeInTheDocument()
     expect(jsonBody(requestsTo('PUT', '/api/admin/sessions/session-1/notes')[0])).toEqual({ notes: 'Deux micros.' })
-    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus())
     expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026/)
     expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
@@ -2115,9 +2122,11 @@ describe("A session's page", () => {
 
     fireEvent.click(within(await screen.findByRole('group', { name: 'Annonce' })).getByRole('button', { name: 'annoncée' }))
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'Deux micros.' } })
+    const field = screen.getByRole('textbox', { name: 'Notes' })
+    fireEvent.change(field, { target: { value: 'Deux micros.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(screen.getByText('Deux micros.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(field)
+    expect(screen.getByText('Deux micros.')).toBeInTheDocument()
 
     // The announcement's response, which the server made before the notes were saved, doesn't put back the notes it had.
     await announcing.answer({ ok: true, session: { ...SESSION, announced: true } })
@@ -2901,8 +2910,9 @@ describe("A set's form", () => {
     expect(requestsTo('POST', '/api/admin/sessions/session-2/sets')).toHaveLength(0)
     fireEvent.change(duration().getByLabelText('minutes'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
-    await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions/session-2/sets')).toHaveLength(1))
-    expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-2/sets')[0])).toMatchObject({ durationMinutes: 1501 })
+    // Once it's added, which closes its form, before another one opens.
+    await waitForElementToBeRemoved(screen.getByRole('heading', { name: 'Nouveau set' }))
+    expect(requestsTo('POST', '/api/admin/sessions/session-2/sets').map(jsonBody)).toMatchObject([{ durationMinutes: 1501 }])
     await openNew()
     pick('Brume')
 
@@ -3776,8 +3786,7 @@ describe("A new session's sets", () => {
   // Adds a set of `performer` in a new set's form, at the times it starts with, unless `fill` changes them, or other
   // fields.
   async function addSet(performer: string, fill: (form: ReturnType<typeof setForm>) => void = () => {}) {
-    fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
-    await screen.findByRole('heading', { name: 'Nouveau set' })
+    await openNew()
     const form = setForm('Nouveau set')
     fireEvent.click(form.getByRole('combobox', { name: 'Ajouter un artiste' }))
     fireEvent.mouseDown(form.getByRole('option', { name: new RegExp(`^${performer}`) }))
@@ -4038,8 +4047,7 @@ describe("A new session's sets", () => {
     await fillIn({ type: 'Takeover' })
     fireEvent.click(screen.getByRole('combobox', { name: 'Collectif' }))
     fireEvent.mouseDown(screen.getByRole('option', { name: /^Ondes/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
-    await screen.findByRole('heading', { name: 'Nouveau set' })
+    await openNew()
     const form = setForm('Nouveau set')
     const picker = () => form.getByRole('combobox', { name: 'Ajouter un artiste' })
     fireEvent.click(picker())
