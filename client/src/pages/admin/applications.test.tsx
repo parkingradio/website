@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { InitialEntry } from 'react-router'
@@ -945,13 +945,13 @@ describe('An application’s page', () => {
     expect(field).toHaveValue('')
     expect(field).toHaveFocus()
     // The rest of the page stays.
-    expect(screen.getByRole('heading', { name: 'Candidature' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Candidature' })).toBeInTheDocument()
     fireEvent.change(field, { target: { value: 'Refusée : pas de date.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByText('Refusée : pas de date.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(field)
+    expect(screen.getByText('Refusée : pas de date.')).toBeInTheDocument()
     expect(jsonBody(requestsTo('PUT', '/api/admin/applications/application-1/notes')[0])).toEqual({ notes: 'Refusée : pas de date.' })
-    expect(screen.queryByRole('textbox', { name: 'Notes' })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier les notes' })).toHaveFocus())
     expect(screen.getByText(/^Notes modifiées par/)).toHaveTextContent(/^Notes modifiées par other@example.com le 6 octobre 2026/)
     expect(screen.queryByText(/^Modifiée par/)).not.toBeInTheDocument()
@@ -1029,9 +1029,11 @@ describe('An application’s page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'retenue' }))
     fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: 'À rappeler.' } })
+    const field = screen.getByRole('textbox', { name: 'Notes' })
+    fireEvent.change(field, { target: { value: 'À rappeler.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(screen.getByText('À rappeler.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(field)
+    expect(screen.getByText('À rappeler.')).toBeInTheDocument()
 
     // The status's response, which the server made before the notes were saved, doesn't put back the notes it had.
     await decided.answer({ ok: true, application: { ...APPLICATION, status: 'accepted' } })
@@ -1121,10 +1123,12 @@ describe('An application’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'retirer la plage 1' }))
     fireEvent.click(screen.getByLabelText('Rap'))
     fireEvent.change(screen.getByLabelText('Autre'), { target: { value: 'Vinyle, surtout' } })
-    fireEvent.change(screen.getByLabelText('Questions ou détails'), { target: { value: 'Corrigé.' } })
+    const details = screen.getByLabelText('Questions ou détails')
+    fireEvent.change(details, { target: { value: 'Corrigé.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByText('Corrigé.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(details)
+    expect(screen.getByText('Corrigé.')).toBeInTheDocument()
     // Without when it was received, which didn't change, so that the server keeps the time too.
     expect(jsonBody(requestsTo('PATCH', '/api/admin/applications/application-1')[0])).toEqual({
       dates: ['2026-12-17', '2027-01-07', '2027-01-14', '2027-02-04'],
@@ -1142,10 +1146,12 @@ describe('An application’s page', () => {
     renderAt('/admin/candidatures/application-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    fireEvent.change(screen.getByLabelText('Questions ou détails'), { target: { value: 'Corrigé.' } })
+    const details = screen.getByLabelText('Questions ou détails')
+    fireEvent.change(details, { target: { value: 'Corrigé.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByText('Corrigé.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(details)
+    expect(screen.getByText('Corrigé.')).toBeInTheDocument()
     expect(requestsTo('PATCH', '/api/admin/applications/application-1').map(jsonBody)).toEqual([{ details: 'Corrigé.' }])
   })
 
@@ -1907,9 +1913,11 @@ describe('Going through the list from an application’s page', () => {
     expect(href('← précédente')).toBe('/admin/candidatures/application-1?status=new')
     expect(href('suivante →')).toBe('/admin/candidatures/application-6?status=new')
 
-    fireEvent.change(screen.getByLabelText('Questions ou détails'), { target: { value: 'Autre chose.' } })
+    const details = screen.getByLabelText('Questions ou détails')
+    fireEvent.change(details, { target: { value: 'Autre chose.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
-    await waitFor(() => expect(screen.getByText('Autre chose.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(details)
+    expect(screen.getByText('Autre chose.')).toBeInTheDocument()
     expect(screen.getByText('2 / 3')).toBeInTheDocument()
     expect(requestsTo('GET', '/api/admin/applications')).toHaveLength(1)
   })

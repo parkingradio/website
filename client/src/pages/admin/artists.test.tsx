@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import type { Application } from '../../application-fields'
@@ -683,10 +683,12 @@ describe('An artist’s page', () => {
     expect(screen.getByLabelText('SoundCloud')).toHaveValue('aurore')
     expect(screen.getByLabelText('Photo')).not.toBeRequired()
     expect(screen.getByRole('img', { name: 'Photo actuelle' }).getAttribute('src')).toMatch(/^\/api\/admin\/artists\/artist-1\/photo\?v=/)
-    fireEvent.change(screen.getByLabelText('Bio'), { target: { value: 'Une bio corrigée.' } })
+    const bio = screen.getByLabelText('Bio')
+    fireEvent.change(bio, { target: { value: 'Une bio corrigée.' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
-    await waitFor(() => expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument())
+    await waitForElementToBeRemoved(bio)
+    expect(screen.getByText('Une bio corrigée.')).toBeInTheDocument()
     // Only what changed, as JSON, and nothing about the photo, which stays as it is.
     const [request] = requestsTo('PATCH', '/api/admin/artists/artist-1')
     expect(jsonBody(request)).toEqual({ bio: 'Une bio corrigée.' })
