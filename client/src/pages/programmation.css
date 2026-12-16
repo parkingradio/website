@@ -603,7 +603,7 @@
   overflow: hidden;
 }
 
-/* Square, cropped from the middle of the flyer. */
+/* Square, cropped from the middle of the flyer, or of the cover in its place. */
 .programmation .event .flyer img {
   display: block;
   width: 100%;

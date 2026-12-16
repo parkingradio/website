@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { QUEBEC_TIME_ZONE, formatLongQuebecDay, formatQuebecTime } from '../../quebec-time'
-import { lineupOf, weekday } from './events'
+import { lineupOf, thumbnailOf, weekday } from './events'
 import type { PublicEvent } from './events'
 
 // What Programmation shows of each event wherever it is (see docs/design/client/programmation.md): its times, its lineup,
@@ -43,6 +44,31 @@ export function BoxLink({ event }: { event: PublicEvent }) {
   return <a className="box-link" href={event.raEvent} target="_blank" rel="noreferrer" aria-label={raLabel(event)} />
 }
 
+// The event's flyer, or the cover in its place (see thumbnailOf), or else the placeholder.
+function Flyer({ event }: { event: PublicEvent }) {
+  const thumbnail = thumbnailOf(event)
+  if (!thumbnail) return <Placeholder />
+  if (thumbnail.kind === 'flyer') return <img src={thumbnail.url} alt="" loading="lazy" />
+  return <Cover url={thumbnail.url} />
+}
+
+// A cover, or the placeholder in its place when it can't be loaded.
+function Cover({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <Placeholder />
+  return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+}
+
+function Placeholder() {
+  return (
+    <span className="placeholder">
+      parking
+      <br />
+      .radio
+    </span>
+  )
+}
+
 export function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDay: boolean }) {
   const start = new Date(event.start)
   return (
@@ -55,15 +81,7 @@ export function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDa
         )}
       </span>
       <span className="flyer" aria-hidden="true">
-        {event.flyer ? (
-          <img src={event.flyer[320]} alt="" loading="lazy" />
-        ) : (
-          <span className="placeholder">
-            parking
-            <br />
-            .radio
-          </span>
-        )}
+        <Flyer event={event} />
       </span>
       <span className="main">
         <Lineup event={event} />
