@@ -1,6 +1,6 @@
 import type { Schema } from '../../api/client'
-import { normalize } from '../../normalize'
-import { QUEBEC_TIME_ZONE, addDays, monthOf, quebecDay } from '../../quebec-time'
+import { addDays, monthOf, quebecDay } from '../../quebec-time'
+import { hasEachWord } from '../../public-lists'
 
 // What Programmation does with the public events (see docs/design/client/programmation.md): their categories, what's
 // searched, their lineups, and how they're laid out, by month, over the week and in the calendar. The page itself is
@@ -31,11 +31,6 @@ export function categoriesOf(events: PublicEvent[], selected: ReadonlySet<Catego
     .filter(({ category, count }) => count > 0 || selected.has(category))
 }
 
-// The words searched for, as they're compared (see normalize), none for a search of only spaces.
-export function searchedWords(search: string): string[] {
-  return normalize(search).split(' ').filter(Boolean)
-}
-
 // The names of the artists a line shows for the event: those of its lineup, or for a cancelled event, whose lineup leaves
 // out its cancelled sets, the performers of all of its sets, in their order, each artist once, like its lineup.
 function artistsOf(event: PublicEvent): string[] {
@@ -49,8 +44,7 @@ function artistsOf(event: PublicEvent): string[] {
 export function filtered(events: PublicEvent[], words: string[], categories: ReadonlySet<Category>): PublicEvent[] {
   return events.filter((event) => {
     if (categories.size > 0 && !categories.has(event.type)) return false
-    const fields = [event.title, ...artistsOf(event)].map(normalize)
-    return words.every((word) => fields.some((field) => field.includes(word)))
+    return hasEachWord([event.title, ...artistsOf(event)], words)
   })
 }
 
@@ -71,33 +65,6 @@ export function thumbnailOf(event: PublicEvent): string | null {
   if (event.flyer) return event.flyer[320]
   const sets = event.sets.filter((set) => !set.cancelled)
   return sets.length === 1 ? sets[0].cover : null
-}
-
-// E.g. "1 passé" or "20 passés".
-export const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
-
-const monthFormat = new Intl.DateTimeFormat('fr-CA', { timeZone: QUEBEC_TIME_ZONE, month: 'long', year: 'numeric' })
-const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { timeZone: QUEBEC_TIME_ZONE, weekday: 'short' })
-
-// E.g. "mer", the day of the week of `date` in Québec, without the dot Intl writes.
-export const weekday = (date: Date) => weekdayFormat.format(date).replace('.', '')
-
-// A month of the list, e.g. "octobre 2026", with its events, each with whether it's the first of its day, which shows the
-// date.
-type Month = { month: string; lines: { event: PublicEvent; firstOfDay: boolean }[] }
-
-// `events`, in their order, grouped by month.
-export function byMonth(events: PublicEvent[]): Month[] {
-  const months: Month[] = []
-  let previousDay: string | null = null
-  for (const event of events) {
-    const month = monthFormat.format(new Date(event.start))
-    const day = quebecDay(event.start)
-    if (months.at(-1)?.month !== month) months.push({ month, lines: [] })
-    months.at(-1)!.lines.push({ event, firstOfDay: day !== previousDay })
-    previousDay = day
-  }
-  return months
 }
 
 // The events of `events` that start on each of `days` ("YYYY-MM-DD"), in Québec, in order of their start, and in their

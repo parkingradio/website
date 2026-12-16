@@ -35,9 +35,9 @@ export const STAND_IN_TRACKS: readonly StandInTrack[] = [
   track('queeniejr-20261029', '2428830156', 'QUEENIE JR | PUNKDT TAKEOVER @ parking.radio | 2026.10.29', '2026-10-29T19:24:33Z', 3_723_800),
   track('vayia', '2428868787', 'VAYIA | PUNKDT TAKEOVER @ parking.radio | 2026.10.29', '2026-10-29T20:33:15Z', 3_776_792),
   track('mizen', '2428908216', 'MIZEN | PUNKDT TAKEOVER @ parking.radio | 2026.10.29', '2026-10-29T21:39:06Z', 3_773_891),
-  // Those the seed gives no set, so that some aren't linked to one.
   track('mayb', '2451855138', 'MAYB | parking.radio | 2026.12.07', '2026-12-07T18:03:22Z', 3_639_299),
-  track('schumpf', '2451902376', 'SCHUMPF | parking.radio | 2026.12.07', '2026-12-07T19:05:50Z', 3_075_246),
   track('alexmorin', '2451936153', 'ALEX MORIN | parking.radio | 2026.12.07', '2026-12-07T20:15:18Z', 3_621_827),
+  // Those the seed gives no set, so that some aren't linked to one.
+  track('schumpf', '2451902376', 'SCHUMPF | parking.radio | 2026.12.07', '2026-12-07T19:05:50Z', 3_075_246),
   track('cech', '2454521721', 'CECH | parking.radio | 2026.12.10', '2026-12-10T19:51:18Z', 4_659_630),
 ]

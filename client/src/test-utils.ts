@@ -63,6 +63,27 @@ export const ON_AIR_SET: Schema<'PublicSet'> = {
   session: { id: 'session', title: 'GUEST MIXES', start: '2026-10-23T23:00:00.000Z', takeover: null },
 }
 
+// A recorded set, of guest mixes, by `names`, on SoundCloud and YouTube, with no genres unless it's given some, as
+// `GET /api/sets` gives it, e.g. for Archives.
+export function recordedSet(id: string, names: string[], start: string, fields: Partial<Schema<'PublicSet'>> = {}): Schema<'PublicSet'> {
+  return {
+    id,
+    performers: names.map((name) => ({ id: name.toLowerCase(), name })),
+    durationMinutes: 60,
+    performanceTypes: ['dj'],
+    otherPerformanceType: '',
+    genres: [],
+    cancelled: false,
+    soundcloudTrack: { id: `${id}-track`, url: `https://soundcloud.com/parkingdotradio/${id}` },
+    youtubeVideo: { id: `${id}-video`, url: `https://www.youtube.com/watch?v=${id}-video` },
+    youtubeVideoOffsetMs: 0,
+    cover: `https://i.ytimg.com/vi/${id}-video/maxresdefault.jpg`,
+    staffPick: false,
+    session: { id: `${id}-session`, title: 'GUEST MIXES', start, takeover: null },
+    ...fields,
+  }
+}
+
 // What `GET /api/on-air` answers while the radio is off air, which `mockFetch` answers the player with, unless it's given
 // another answer.
 export const OFF_AIR = { ok: true, current: null, upcoming: [] }

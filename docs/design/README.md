@@ -57,7 +57,8 @@ design: when they disagree, these documents still win.
 | [Architecture](client/architecture.md) | The single-page application, the navigation bar, and what every page shares |
 | [Player](client/player.md) | The audio player shared by every page, and the radio's picture: their states, and what changes them |
 | [Home](client/home.md) | The main page |
-| [Archives](client/archives.md) | Past sessions, from SoundCloud |
+| [Archives](client/archives.md) | The recorded sets, with their links to YouTube and SoundCloud |
+| [Archives (legacy)](client/archives-legacy.md) | Archives while the `nouvelles-archives` feature flag is off: SoundCloud's player |
 | [Programmation](client/programmation.md) | Parking Radio's events |
 | [Programmation (legacy)](client/programmation-legacy.md) | Programmation while the `nouvelle-programmation` feature flag is off |
 | [Synth Meetups](client/synth-meetups.md) | The Synth Meetups |

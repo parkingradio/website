@@ -4451,6 +4451,7 @@ export interface components {
             environment: string;
             features: {
                 "nouvelle-programmation"?: boolean;
+                "nouvelles-archives"?: boolean;
             };
         };
         ConflictError: {
@@ -4544,7 +4545,7 @@ export interface components {
             updatedAt: string | null;
         };
         /** @enum {string} */
-        FeatureId: "nouvelle-programmation";
+        FeatureId: "nouvelle-programmation" | "nouvelles-archives";
         /** @enum {string} */
         GenreId: "house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber";
         IcsSubscriptionToken: {

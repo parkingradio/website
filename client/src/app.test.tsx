@@ -115,7 +115,8 @@ describe("when the admin pages can't be loaded", () => {
     // The public pages still work.
     fireEvent.click(screen.getByRole('link', { name: 'archives' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByTitle('Parking Radio Archives')).toBeInTheDocument()
+    // Archives (legacy), once the page knows that the `nouvelles-archives` flag is off.
+    expect(await screen.findByTitle('Parking Radio Archives')).toBeInTheDocument()
     // And so does the page that ends connecting an app, which loads with them.
     fireEvent.click(screen.getByRole('button', { name: '/autoriser/termine' }))
     expect(screen.getByRole('heading', { name: 'Application connectée' })).toBeInTheDocument()

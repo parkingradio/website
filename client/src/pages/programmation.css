@@ -1,73 +1,8 @@
-/* Programmation (see docs/design/client/programmation.md): the whole width of the screen, with margins on its sides. Its
+/* Programmation (see docs/design/client/programmation.md), on top of what it shares with Archives (see list-page.css). Its
    sizes are the mockup's. */
-.programmation {
-  flex: 1;
-  min-width: 0;
-  padding: 2rem 24px 4rem;
-  background: #fff;
-  color: #1c1c1c;
-  font-family: 'Overpass Mono', ui-monospace, monospace;
-  font-weight: 300;
-  font-size: 13px;
-}
 
-/* Until the page knows whether the `nouvelle-programmation` flag is on, without the layout of either of its versions. */
-.programmation-loading {
-  flex: 1;
-  padding: 2rem 1.5rem;
-  color: #666;
-  font-family: 'Overpass Mono', ui-monospace, monospace;
-  font-weight: 300;
-}
-
-.programmation h1,
-.programmation h2 {
-  margin: 0;
-  text-transform: uppercase;
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  font-weight: 700;
-}
-
-.programmation h1 {
-  font-size: clamp(2rem, 9vw, 3.5rem);
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.programmation h2 {
-  font-size: 1.25rem;
-  letter-spacing: 0.01em;
-}
-
-.programmation a {
-  color: inherit;
-}
-
-.programmation :is(a, button, input):focus-visible {
-  outline: 2px solid #000;
-  outline-offset: 2px;
-}
-
-.programmation .programmation-header {
-  padding-bottom: 1rem;
-  border-bottom: 2px solid #000;
-}
-
-.programmation .programmation-header .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  margin: 0.5rem 0 0;
-}
-
-.programmation .programmation-header .counts {
-  color: #666;
-}
-
-/* The buttons, the tabs, the categories and "tout effacer", and the links to RA, like the navbar's links: black when
-   selected, or hovered for the links. */
-.programmation .tabs button,
-.programmation .categories button,
+/* The calendar's arrows and the links to RA, outlined like the tabs and the categories (see list-filters.css), which
+   are black when pressed: these are black when hovered, like the navbar's links. */
 .programmation .calendar-nav button,
 .programmation .event .ra a {
   display: inline-block;
@@ -79,12 +14,6 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.programmation .tabs button[aria-pressed='true'],
-.programmation .categories button[aria-pressed='true'] {
-  background: #000;
-  color: #f9f9f9;
 }
 
 /* Only where there's a pointer to hover with: on touch screens, what was tapped would stay black. */
@@ -143,98 +72,13 @@
   border-bottom: 1px solid #ddd;
 }
 
-.programmation .search {
-  position: relative;
-}
-
-.programmation .search input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 4px 2rem 4px 10px;
-  border: 1px solid #1c1c1c;
-  border-radius: 0;
-  font: inherit;
-  line-height: 1.4;
-}
-
-.programmation .search button {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  padding: 0 6px;
-  border: none;
-  background: none;
-  color: #1c1c1c;
-  font: inherit;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-.programmation .tabs {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.programmation .tabs button {
-  padding: 4px 10px;
-}
-
-/* The categories, then "tout effacer", outside of them, so that it stays in view when they scroll sideways on phones. */
+/* The categories, under the search and the tabs (see list-filters.css). */
 .programmation .categories {
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
-.programmation .categories:not(:has(button)) {
-  display: none;
-}
-
-.programmation .categories [role='group'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.programmation .categories button {
-  padding: 1px 8px;
-  font-size: 12px;
-}
-
-.programmation .categories .count {
-  margin-left: 0.2rem;
-  font-size: 11px;
-  opacity: 0.6;
-}
-
-.programmation .categories .clear {
-  flex: none;
-  border-style: dashed;
-}
-
-.programmation .status {
-  margin-top: 2.5rem;
-  color: #666;
-}
-
-.programmation .status a {
-  color: #1c1c1c;
-}
-
-/* What every event shows wherever it is: its title as a tag, in lowercase, and its lineup, in capitals. */
-.programmation .tag {
-  display: inline-block;
-  padding: 0 5px;
-  border: 1px solid #1c1c1c;
-  font-size: 11px;
-  line-height: 1.4;
-  text-transform: lowercase;
-}
-
+/* What every event shows wherever it is: its title as a tag, in lowercase (see list-page.css), and its lineup, in
+   capitals. */
 .programmation .lineup {
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   font-weight: 700;
@@ -557,70 +401,29 @@
   border-top: 1px solid #ddd;
 }
 
-/* The list: one line per event, grouped by month. */
-.programmation .month {
-  margin-top: 2.5rem;
-}
-
-.programmation .month h2 {
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid #ddd;
-  font-size: 16px;
-}
-
-.programmation .month ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+/* The list: one line per event, grouped by month (see list-page.css). */
 .programmation .event {
   display: grid;
   /* The times and the link to RA have the same width on every line, whether it has a link or not, so that the columns
      line up from one month to the next: the widest times, e.g. "23 h 30 – 2 h 30", and the link, in characters of the
      line's monospaced font. */
-  grid-template-columns: 4rem var(--flyer) minmax(0, 1fr) minmax(0, 1.4fr) 17ch 16ch;
+  grid-template-columns: 4rem var(--cover) minmax(0, 1fr) minmax(0, 1.4fr) 17ch 16ch;
   align-items: center;
   column-gap: 14px;
   padding: 4px 0;
   border-bottom: 1px solid #ddd;
   font-size: 12px;
   /* The flyer's size, which the narrow layout makes larger. */
-  --flyer: 32px;
+  --cover: 32px;
 }
 
 .programmation .event .date .day {
   font-weight: 700;
 }
 
+/* The flyer, or the cover in its place (see cover.css). */
 .programmation .event .flyer {
-  display: block;
-  box-sizing: border-box;
-  width: var(--flyer);
-  aspect-ratio: 1;
-  border: 1px solid #ddd;
-  background: #f2f2f2;
-  overflow: hidden;
-}
-
-/* Square, cropped from the middle of the flyer, or of the cover in its place. */
-.programmation .event .flyer img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.programmation .event .placeholder {
-  display: flex;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  color: #aaa;
-  /* In proportion to the flyer: 6 px at 32 px. */
-  font-size: calc(var(--flyer) * 6 / 32);
-  line-height: 1.2;
-  text-align: center;
+  width: var(--cover);
 }
 
 .programmation .event .lineup {
@@ -673,7 +476,7 @@
   .programmation .event {
     /* The flyer fills the date's column, under the date. When the date and the flyer are taller than the three rows, the
        last row takes the difference, under the times, so that the rows keep their spacing. */
-    grid-template-columns: var(--flyer) minmax(0, 1fr) auto;
+    grid-template-columns: var(--cover) minmax(0, 1fr) auto;
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
       'date main ra'
@@ -681,7 +484,7 @@
       'date times times';
     row-gap: var(--row-gap);
     padding-block: 10px;
-    --flyer: 3.5rem;
+    --cover: 3.5rem;
     --row-gap: 4px;
   }
 
@@ -727,38 +530,14 @@
   }
 }
 
-/* On touch screens, the search is at 16 px, so that iPhones and iPads don't zoom into it. */
-@media (pointer: coarse) {
-  .programmation .search input {
-    font-size: 16px;
-  }
-}
-
-/* On phones, the search takes the whole width, and the categories scroll sideways. */
+/* On phones, the search takes the whole width, and the categories scroll sideways (see list-filters.css). */
 @media (max-width: 560px) {
-  .programmation {
-    padding-inline: 1rem;
-  }
-
   /* As narrow as the screen, however long the row of categories, which scrolls sideways instead. */
   .programmation .filters {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .programmation .tabs {
-    justify-content: flex-start;
-  }
-
   .programmation .calendar-month th {
     padding-inline: 4px;
-  }
-
-  .programmation .categories [role='group'] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* Room for the focus ring, which the scrolling would cut off. */
-    margin: -4px;
-    padding: 4px;
   }
 }

@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { ConfigProvider } from './config'
 import { Layout } from './layout'
 import { Home } from './pages/home'
-import { Archive } from './pages/archive'
+import { Archives } from './pages/archives'
 import { Programmation } from './pages/programmation'
 import { SynthMeetups } from './pages/synth-meetups'
 import { Appliquer } from './pages/appliquer'
@@ -18,7 +18,7 @@ function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="archives" element={<Archive />} />
+          <Route path="archives" element={<Archives />} />
           <Route path="programmation" element={<Programmation />} />
           <Route path="synth-meetups" element={<SynthMeetups />} />
           <Route path="appliquer" element={<Appliquer />} />

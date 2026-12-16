@@ -47,7 +47,7 @@ The admin pages aren't linked from the navigation bar (see [Admin](admin/layout.
 Every page ends with a footer, under its content and above the [player](player.md)'s bar: a single discreet link, on its
 right, to the privacy policy, « confidentialité » (see [Confidentialité](confidentialite.md)), shown as the current page
 there. It scrolls with the page, rather than staying on screen like the bars, and pages that fill the screen, like
-[Archives](archives.md), leave it room under them. The admin pages have it too.
+[Archives (legacy)](archives-legacy.md), leave it room under them. The admin pages have it too.
 
 ## Configuration
 

@@ -474,7 +474,10 @@ export const SEED_ARTISTS: SeedArtist[] = [
     applications: [application([141], 'new', { receivedDaysAgo: 9 })],
   },
   // The guests of past guest mixes, whose sets are on SoundCloud and YouTube, known only by name.
-  ...['SIRÈNE', 'BOUMIX', 'PLUMEFEUTRE', 'lumio', 'Margot Lafleur', 'SYNTH3TIC ÉCHO', 'ORVAL', 'KALMAR', 'BRVCK'].map((name) => ({
+  ...[
+    ...['SIRÈNE', 'BOUMIX', 'PLUMEFEUTRE', 'lumio', 'Margot Lafleur', 'SYNTH3TIC ÉCHO', 'ORVAL', 'KALMAR', 'BRVCK', 'NUIT BLANCHE', 'Œillet', 'COMÈTE'],
+    ...['ARGILE', 'Basile Ostiguy', 'LUMEN 9', 'VOLTIGE', 'Ophélie Ross', 'K-RHUM', 'SILEX', 'Nadia Belle-Île', 'FERRAILLE', 'ORAGE', 'Cassis Noir', 'TROPIQUE'],
+  ].map((name) => ({
     profile: { name, ...LEFT_OUT },
     applications: [],
   })),
@@ -709,6 +712,14 @@ function recorded(performer: string, track: string, youtubeVideo: string, genres
   return { performers: [performer], durationMinutes: 60, performanceTypes: ['dj'], genres, youtubeVideo, soundcloudTrack, status: 'done' }
 }
 
+// A set of an hour of a past session, as a DJ, by `performers`, made up like every other artist of the seed's, recorded
+// only on YouTube, with one of the real videos the stand-in for YouTube lists, under a title made up after the set, so
+// that its cover shows, and its genres, if any.
+function filmed(performers: string[], youtubeVideo: string, genres: SetFields['genres'] = []): SeedSet {
+  if (!STAND_IN_VIDEOS.some(({ id }) => id === youtubeVideo)) throw new Error(`${youtubeVideo} isn't one of STAND_IN_VIDEOS`)
+  return { performers, durationMinutes: 60, performanceTypes: ['dj'], genres, youtubeVideo, status: 'done' }
+}
+
 // A past session of 3 hours, announced, at 20:00 `day` days ago, guest mixes or else `takeover`'s, with its `sets`, in
 // the radio's rotation of sets unless it's said otherwise.
 function played(day: number, sets: SeedSet[], { takeover, rotation = true }: { takeover?: string; rotation?: boolean } = {}): SeedSession {
@@ -817,6 +828,64 @@ export const SEED_SESSIONS: SeedSession[] = [
       recorded('Gaspard Rivet', 'mizen', 'IT57ovDzKzo'),
     ],
     { takeover: 'PANKRAT' },
+  ),
+  // Whose sets aren't in the rotation: two artists back to back, whose genres aren't those that tests/rotation.spec.ts
+  // looks for among the sets that can be added, and one whose set is only on SoundCloud, which can't be added to the
+  // rotation, and which Archives shows without a cover.
+  played(
+    24,
+    [
+      { ...recorded('NUIT BLANCHE', 'mayb', 'V6ydTaH4Uls', ['jungle', 'drum-and-bass']), performers: ['NUIT BLANCHE', 'Œillet'], staffPick: true },
+      { performers: ['COMÈTE'], durationMinutes: 60, performanceTypes: ['dj'], genres: ['reggae-dub'], soundcloudTrack: 'https://soundcloud.com/parkingdotradio/alexmorin', status: 'done' },
+    ],
+    { rotation: false },
+  ),
+  // Older sessions whose sets are only on YouTube, and so not in the rotation, many of them ℗picks, so that Archives has
+  // more sets, and more ℗picks, over more months, a takeover's and a back-to-back among them.
+  played(
+    66,
+    [
+      { ...filmed(['ARGILE'], 'xtcSKJvnbDQ', ['techno', 'minimal']), staffPick: true },
+      filmed(['Basile Ostiguy'], '2Lcd64A7zQY', ['jazz', 'funk-soul']),
+      { ...filmed(['LUMEN 9'], 's-TFQqGOvKM', ['electro']), staffPick: true },
+    ],
+    { rotation: false },
+  ),
+  played(
+    95,
+    [
+      { ...filmed(['Grillage'], '_W2IQQBrfpk', ['hard-techno']), staffPick: true },
+      filmed(['Pied-de-Biche'], 'eitgsdY51jI', ['ebm-industrial', 'noise']),
+      { ...filmed(['Grillage', 'Pied-de-Biche'], 'IMIVOLH6FYE', ['hard-techno', 'trance']), staffPick: true },
+    ],
+    { takeover: 'Saut de Clôture', rotation: false },
+  ),
+  played(
+    110,
+    [
+      { ...filmed(['VOLTIGE'], 'c36Vyuu9-vs', ['drum-and-bass', 'jungle']), staffPick: true },
+      filmed(['Ophélie Ross'], 'xVLcZLWPhB0', ['ambient']),
+      { ...filmed(['K-RHUM'], '124UES66Qf0', ['dancehall', 'reggae-dub']), staffPick: true },
+    ],
+    { rotation: false },
+  ),
+  played(
+    140,
+    [
+      { ...filmed(['SILEX'], '7nF2PsY40FY', ['breakbeat', 'uk-garage']), staffPick: true },
+      { ...filmed(['Nadia Belle-Île'], 'DlUUM_EEfQY', ['house', 'disco']), staffPick: true },
+      filmed(['FERRAILLE'], '6_w1nA3WKmY', ['hardcore-gabber']),
+    ],
+    { rotation: false },
+  ),
+  played(
+    170,
+    [
+      { ...filmed(['ORAGE'], 'rTcM458fOx8', ['bass', 'dubstep']), staffPick: true },
+      { ...filmed(['Cassis Noir'], 'YdPqIKpH5-E', ['afrobeat', 'amapiano']), staffPick: true },
+      { ...filmed(['TROPIQUE'], 'Rpm1O04Sy7M', ['cumbia', 'reggaeton-latin']), staffPick: true },
+    ],
+    { rotation: false },
   ),
   // Collectif Béton's takeover, which comes from its application, with a name of its own: a guest who isn't one of its
   // artists, then two of its artists together, until after midnight.

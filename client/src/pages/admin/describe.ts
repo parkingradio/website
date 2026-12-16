@@ -54,6 +54,11 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
     name: 'Nouvelle programmation',
     description: 'La page « Programmation » montre sa nouvelle version : recherche, catégories, « cette semaine » et liste compacte.',
   },
+  'nouvelles-archives': {
+    name: 'Nouvelles archives',
+    description:
+      'La page « Archives » montre sa nouvelle version : les sets enregistrés, avec leurs liens vers YouTube et SoundCloud, recherche, mois, genres, ℗picks, liste et grille.',
+  },
 }
 
 // What a field shows in the place of a secret that's saved, e.g. a credentials' secret or a calendar feed's link, since
