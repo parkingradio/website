@@ -514,7 +514,7 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   await deleteOwn(page, mine)
 })
 
-test("a set of two artists who applied separately comes from both their applications, which it links to, and which can be linked to it", async ({ page, isMobile }, testInfo) => {
+test("a set of two artists who applied separately comes from both their applications, which it links to, and which can be linked to it, and takes what they'd do", async ({ page, isMobile }, testInfo) => {
   const { unique, day } = own(testInfo)
   // On a phone, each one's "Candidature" goes under their name, within their row.
   if (isMobile) await page.setViewportSize(NARROW)
@@ -528,8 +528,8 @@ test("a set of two artists who applied separately comes from both their applicat
       return { name, id: (await created.json()).artist.id as string }
     }),
   )
-  const firsts = await addOwnApplication(page, { artistId: first.id, dates: [day] })
-  const seconds = await addOwnApplication(page, { artistId: second.id, dates: [day] })
+  const firsts = await addOwnApplication(page, { artistId: first.id, dates: [day], performanceTypes: ['dj', 'vinyl'] })
+  const seconds = await addOwnApplication(page, { artistId: second.id, dates: [day], performanceTypes: ['live-performance'], otherPerformanceType: 'Chant' })
   const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
@@ -549,8 +549,13 @@ test("a set of two artists who applied separately comes from both their applicat
     await expect(picker).toHaveValue(/^reçue le /)
   }
   expect(await scrollsSideways(page)).toBe(false)
+  // What both their applications say they'd do.
+  const performance = newSet.getByRole('group', { name: 'Prestation' })
+  for (const type of ['DJ', 'Vinyl', 'Performance Live']) await expect(performance.getByLabel(type)).toBeChecked()
+  await expect(performance.getByLabel('Autre')).toHaveValue('Chant')
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   const sets = page.getByRole('table', { name: 'Sets' })
+  await expect(sets.getByRole('row').nth(1)).toContainText('DJ, Vinyl, Performance Live, autre : Chant')
   for (const [{ name }, application] of [[first, firsts], [second, seconds]] as const) {
     // Named after its artist, then by when it was received for screen readers.
     const link = sets.getByRole('link', { name: new RegExp(`^Candidature de ${name}, reçue le `) })

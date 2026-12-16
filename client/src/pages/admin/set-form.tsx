@@ -8,8 +8,8 @@ import type { Collective } from '../../collective-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter } from '../../combobox'
 import { matching } from '../../combobox-matching'
-import { checkSet, minutesOf, performersApplications, pickedApplications, setApplicationLink } from '../../session-fields'
-import type { Reference, SessionStatus, SetFields, SetFormValues } from '../../session-fields'
+import { checkSet, followedPerformance, minutesOf, performersApplications, pickedApplications, setApplicationLink } from '../../session-fields'
+import type { Reference, SessionStatus, SetApplicationLink, SetFields, SetFormValues } from '../../session-fields'
 import { ApplicationField } from './application-field'
 import { leaving, useCheckedForm } from './checked-form'
 import { artistOption, performersGenres } from './describe'
@@ -79,6 +79,9 @@ export function SetForm({
   const loading = loadedArtists.kind === 'loading' || loadedApplications.kind === 'loading' || loadedTakeover?.kind === 'loading'
   const [form, setForm] = useState(initial)
   const update = (changes: Partial<SetFormValues>) => setForm((form) => ({ ...form, ...changes }))
+  // Its applications become `picked`, with `performers`, along with `changes`, which can change its "Prestation".
+  const updateApplications = (picked: SetApplicationLink[], performers: Reference[], changes: Partial<SetFormValues> = {}) =>
+    update({ ...changes, applications: picked, ...followedPerformance(form.applications, picked, performers, applications) })
   const checked = checkSet(form)
   const errors = checked.errors ?? {}
   // There are fields, since there are no errors by then.
@@ -116,7 +119,7 @@ export function SetForm({
           // Its genres become its performers' as they change in any way, unless their genres aren't known, and each
           // performer who's added is given their application, while those taken out take theirs with them.
           const genres = artists ? performersGenres(performers, artists) : form.genres
-          update({ performers, genres, applications: pickedApplications(form.applications, form.performers, performers, applications, status === 'planned') })
+          updateApplications(pickedApplications(form.applications, form.performers, performers, applications, status === 'planned'), performers, { performers, genres })
         }}
         applicationOf={(performer) => {
           const candidates = performersApplications(applications, [performer])
@@ -133,7 +136,7 @@ export function SetForm({
               cancelled={status === 'cancelled'}
               owner={performer.name}
               onChange={(application) =>
-                update({ applications: [...form.applications.filter(({ artistId }) => artistId !== performer.id), ...(application ? [application] : [])] })
+                updateApplications([...form.applications.filter(({ artistId }) => artistId !== performer.id), ...(application ? [application] : [])], form.performers)
               }
               error={shown(field)}
               onLeave={leave(field)}
@@ -151,6 +154,7 @@ export function SetForm({
       </div>
 
       <PerformanceTypesField
+        legend="Prestation"
         performanceTypes={form.performanceTypes}
         otherPerformanceType={form.otherPerformanceType}
         onChange={(performanceTypes) => update({ performanceTypes })}

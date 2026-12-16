@@ -287,6 +287,14 @@ export const applicationPicker = (name: string) => screen.getByRole('combobox', 
 // What it shows, with spaces for the date's non-breaking ones.
 export const applicationValue = (name: string) => spaced((applicationPicker(name) as HTMLInputElement).value)
 
+// The performance types checked in the open set's « Prestation », then its « Autre », if any.
+export function performance() {
+  const group = within(screen.getByRole('group', { name: 'Prestation' }))
+  const checked = group.getAllByRole<HTMLInputElement>('checkbox').filter((checkbox) => checkbox.checked)
+  const other = (group.getByLabelText('Autre') as HTMLInputElement).value
+  return [...checked.map((checkbox) => checkbox.closest('label')!.textContent), ...(other ? [other] : [])]
+}
+
 // Picks the artist named `name` in the open set's form.
 export function pick(name: string) {
   fireEvent.click(screen.getByRole('combobox', { name: 'Ajouter un artiste' }))
