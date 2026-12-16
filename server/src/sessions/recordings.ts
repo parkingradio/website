@@ -22,7 +22,7 @@ export const RecordingSet = LinkedSet.nullable().meta({
 export function recordingsQuery(things: string, dated: string) {
   return z
     .object({
-      linked: trueOrFalse('linked').meta({ description: `"true" for only the ${things} linked to a set, "false" for only those that aren't: both when it's left out` }),
+      linked: trueOrFalse('linked').meta({ description: `true for only the ${things} linked to a set, false for only those that aren't: both when it's left out` }),
       ...startRange(things, { dated }),
     })
     .refine(...fromBeforeTo)

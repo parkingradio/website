@@ -29,7 +29,7 @@ type Stream = Schema<'SetStream'>
 type OnAirAnswer = { ok: true; live: Live | null; onAir: OnAir | null } | { ok: false }
 
 async function askOnAir(): Promise<OnAirAnswer> {
-  const result = await api.GET('/api/on-air', { params: { query: { upcoming: '0' } } })
+  const result = await api.GET('/api/on-air', { params: { query: { upcoming: 0 } } })
   return result.ok ? { ok: true, live: result.live && onAirLive(result.live), onAir: result.current && onAirSet(result.current) } : { ok: false }
 }
 

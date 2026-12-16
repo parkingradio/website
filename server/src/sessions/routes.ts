@@ -151,9 +151,9 @@ export const SetsQuery = {
     .optional()
     .meta({ description: 'Only the sets with any of these genres among their genres' }),
   recorded: trueOrFalse('recorded').meta({
-    description: '"true" for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, "false" for only those with neither: both when it is left out',
+    description: 'true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out',
   }),
-  staffPick: trueOrFalse('staffPick').meta({ description: '"true" for only the staff picks, "false" for only the other sets: both when it is left out' }),
+  staffPick: trueOrFalse('staffPick').meta({ description: 'true for only the staff picks, false for only the other sets: both when it is left out' }),
 }
 
 // What moving a set to another session responds: both sessions, since the one it leaves can change too.

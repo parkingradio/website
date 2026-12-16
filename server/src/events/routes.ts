@@ -156,7 +156,7 @@ export async function eventsRoutes(app: FastifyInstance, { store, photos }: Even
         querystring: z
           .object({
             ...SetsQuery,
-            cancelled: trueOrFalse('cancelled').meta({ description: '"true" for only the cancelled sets, "false" for only those that are not: both when it is left out' }),
+            cancelled: trueOrFalse('cancelled').meta({ description: 'true for only the cancelled sets, false for only those that are not: both when it is left out' }),
             ...startRange('sets of the events'),
           })
           .refine(...fromBeforeTo),

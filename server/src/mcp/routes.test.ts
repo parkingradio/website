@@ -6,7 +6,7 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
-import { ApiError, ById, Timestamp, changesTo, repeatable, zodRoutes, useZodSchemas } from '../api/schemas.js'
+import { ApiError, ById, Timestamp, changesTo, repeatable, trueOrFalse, wholeNumber, zodRoutes, useZodSchemas } from '../api/schemas.js'
 import { readProfileForm } from '../artists/photo-form.js'
 import { createLogger } from '../core/logger.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
@@ -70,14 +70,20 @@ async function buildApp(logs?: string[], environment = 'test') {
           operationId: 'get_thing',
           summary: 'A thing',
           params: ById,
-          querystring: z.object({ also: z.string().optional(), many: repeatable(z.string()).optional() }),
+          querystring: z.object({
+            also: z.string().optional(),
+            many: repeatable(z.string()).optional(),
+            flag: trueOrFalse('flag'),
+            count: wholeNumber(z.number().int().min(0).max(9)).optional(),
+          }),
         },
       },
       async (request, reply) => {
         if (request.params.id === 'missing') return reply.status(404).send({ ok: false, error: 'No such thing' })
         // Like a route whose service, e.g. SoundCloud, fails.
         if (request.params.id === 'unavailable') return reply.status(503).send({ ok: false, error: 'SoundCloud failed: 429' })
-        return { ok: true, id: request.params.id, also: request.query.also ?? null, by: request.user!.email, text: 'a b', ...(request.query.many && { many: request.query.many }) }
+        const { also, many, flag, count } = request.query
+        return { ok: true, id: request.params.id, also: also ?? null, by: request.user!.email, text: 'a b', many, flag, count }
       },
     )
     // Routes the router prefers to the tools' when a parameter is their segment.
@@ -502,7 +508,13 @@ describe('the MCP server', () => {
       expect(get).toMatchObject({ title: 'Voir une chose', description: `${readFirst(undefined)} A thing.`, annotations: { title: 'Voir une chose', readOnlyHint: true, openWorldHint: false } })
       expect(get.inputSchema).toEqual({
         type: 'object',
-        properties: { id: { type: 'string', description: "The thing's id" }, also: { type: 'string' }, many: { type: 'array', items: { type: 'string' } } },
+        properties: {
+          id: { type: 'string', description: "The thing's id" },
+          also: { type: 'string' },
+          many: { type: 'array', items: { type: 'string' } },
+          flag: { type: 'boolean' },
+          count: { type: 'integer', minimum: 0, maximum: 9 },
+        },
         required: ['id'],
         additionalProperties: false,
       })
@@ -528,6 +540,18 @@ describe('the MCP server', () => {
       expect((await call(app, 'get_thing', { id: 'x', many: [] })).body).not.toHaveProperty('many')
       // A list where one value is taken is that parameter given more than once, which its route refuses.
       expect(await call(app, 'get_thing', { id: 'x', also: ['a', 'b'] })).toMatchObject({ isError: true, body: { status: 400 } })
+    })
+
+    it('send booleans and whole numbers as their query parameters, true or false and digits', async () => {
+      const app = await buildApp()
+      for (const [flag, count] of [[true, 5], [false, 0]]) {
+        expect((await call(app, 'get_thing', { id: 'x', flag, count })).body).toMatchObject({ flag, count })
+      }
+      // As apps send them with the tools they listed before these were booleans and integers.
+      expect((await call(app, 'get_thing', { id: 'x', flag: 'true', count: '5' })).body).toMatchObject({ flag: true, count: 5 })
+      // Their route checks them.
+      expect(await call(app, 'get_thing', { id: 'x', count: 10 })).toMatchObject({ isError: true, body: { status: 400 } })
+      expect(await call(app, 'get_thing', { id: 'x', flag: 'yes' })).toMatchObject({ isError: true, body: { status: 400, error: expect.stringContaining('`flag` must be true or false') } })
     })
 
     it('give JSON without spaces, and escape the line and paragraph separators', async () => {

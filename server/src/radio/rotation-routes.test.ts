@@ -102,4 +102,18 @@ describe('GET /api/on-air', () => {
     later(5 * 1000)
     expect(await body()).toEqual({ ok: true, live: { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T14:55:00-05:00' }, current: null, upcoming: [] })
   })
+
+  it('gives as many of the sets that come next as `upcoming` says, a whole number from 0 to 1000, given once', async () => {
+    const get = (query: string) => app.inject({ method: 'GET', url: `/api/on-air${query}` })
+    for (const [query, count] of [['?upcoming=0', 0], ['?upcoming=3', 3], ['?upcoming=003', 3], ['?upcoming=1000', 1000]] as const) {
+      const response = await get(query)
+      expect(response.statusCode, query).toBe(200)
+      expect(response.json().upcoming, query).toHaveLength(count)
+    }
+    for (const query of ['?upcoming=1001', '?upcoming=-1', '?upcoming=1.5', '?upcoming=1e2', '?upcoming=abc', '?upcoming=', '?upcoming=1&upcoming=2']) {
+      const response = await get(query)
+      expect(response.statusCode, query).toBe(400)
+      expect(response.json(), query).toEqual({ ok: false, error: '`upcoming` must be a whole number from 0 to 1000' })
+    }
+  })
 })
