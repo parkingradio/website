@@ -614,7 +614,7 @@ describe('the MCP server', () => {
       const response = await post(app, { jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = response.json().result.tools as { name: string; description: string; inputSchema: { required?: string[] } }[]
       const description = (name: string) => tools.find((tool) => tool.name === name)!.description
-      const patch = "What it isn't given stays as it is, and a list or an object it's given replaces the whole one."
+      const patch = "Unless this says otherwise, what it isn't given stays as it is, and a list or an object it's given replaces the whole one."
       expect(description('update_artist')).toBe(
         `${readFirst('artists')} Changes an artist's profile. ${patch} Emails and phone numbers are never shown. Given as null or "", the email or phone is removed.`,
       )

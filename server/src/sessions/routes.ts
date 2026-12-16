@@ -71,7 +71,7 @@ export const SetBody = z
       description: "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public",
     }),
     youtubeVideo: Link.nullable(),
-    youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync" }),
+    youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video" }),
     cover: z.string().nullable().meta({ description: "Its cover's URL, its video's thumbnail on YouTube, or null when it has none" }),
     applications: z
       .array(SetApplicationLink)
@@ -797,7 +797,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       config: { access: 'assignee', tool: { title: 'Modifier un set' } },
       schema: {
         operationId: 'update_set',
-        summary: "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session",
+        summary:
+          "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0",
         tags: ['Sessions'],
         params: ById,
         body: SetChangesBody,

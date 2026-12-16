@@ -72,7 +72,7 @@ then shows:
   - "SoundCloud" and "YouTube": its track and its video, each linking to it, showing its address, or "-" when it has
     none.
   - "Décalage de la vidéo": where its track starts in its video, in seconds, e.g. "4,5 s", or "-4,5 s" when the video
-    starts after the track (see [Links, in Sessions](../../server/sessions.md#links)).
+    starts after the track (see [Links, in Sessions](../../server/sessions.md#links)), or "-" when it has no video.
   - "Pochette": its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), in 16:9, or "-" when it has
     none.
   - "Candidatures": the applications it comes from, in the order of the performers, each linking to its page, and named

@@ -132,10 +132,10 @@ In the tools of `POST` endpoints, a field of the body that can be null can be le
 new set's `soundcloudTrack`, or a new session's `start`, which makes a session whose date isn't known yet, and so can
 those of the objects in a list in it, e.g. the sets of a new session. So can the fields that the endpoint itself lets be
 left out, e.g. a new set's `youtubeVideoOffsetMs`. The tools of `PATCH` endpoints take every field as
-optional, as their endpoints do, and their descriptions say that only what they're given changes, and that a list or an
-object they're given replaces the whole one (see [Changes, in Conventions](README.md#conventions)). So what's changed
-with a tool keeps its photo or its flyer, which tools only remove with `delete_artist_photo`, `delete_collective_photo`
-and `delete_session_flyer`.
+optional, as their endpoints do, and their descriptions say that only what they're given changes, unless they say
+otherwise, and that a list or an object they're given replaces the whole one (see
+[Changes, in Conventions](README.md#conventions)). So what's changed with a tool keeps its photo or its flyer, which
+tools only remove with `delete_artist_photo`, `delete_collective_photo` and `delete_session_flyer`.
 
 ### Results
 

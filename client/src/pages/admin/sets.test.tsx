@@ -483,7 +483,7 @@ describe("A set's page", () => {
     renderAt('/admin/sets/set-3')
 
     await title('ONDES TAKEOVER')
-    expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '0 s', Pochette: '-', Candidatures: '-' })
+    expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '-', Pochette: '-', Candidatures: '-' })
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent(/^Le set sera supprimé pour de bon\.$/)
   })
 
@@ -570,7 +570,7 @@ describe("A set's page", () => {
   })
 
   it('changes the set in a form in place of its details, starting from the set, sending only what changed, then warns when its session’s sets add up to more than it', async () => {
-    const longer = { ...ONDES.sets[1], durationMinutes: 210, youtubeVideoOffsetMs: -4500, updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
+    const longer = { ...ONDES.sets[1], durationMinutes: 210, updatedBy: 'admin@example.com', updatedAt: '2026-11-15T04:00:00.000Z' }
     mockFetch({
       ...PAGES,
       ...FORM,
@@ -592,15 +592,13 @@ describe("A set's page", () => {
     expect(screen.getByLabelText('Performance Live')).toBeChecked()
     expect(screen.getByLabelText('Autre')).toHaveValue('Synthé')
     expect(foldedGenres()).toBe('ambient')
-    expect(screen.getByLabelText('Décalage de la vidéo')).toHaveValue('')
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '-4,5' } })
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
 
     // Even though the sets then add up to more than the session.
     await waitFor(() => expect(screen.getByRole('button', { name: 'modifier' })).toHaveFocus())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ durationMinutes: 210, youtubeVideoOffsetMs: -4500 })
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ durationMinutes: 210 })
     expect(details().Durée).toBe('3 h 30')
     const warning = screen.getByText(/^⚠/)
     expect(spaced(warning.textContent)).toBe('⚠︎ Les sets de ONDES TAKEOVER, sam. 14 nov. 2026 durent 5 h 30, plus que la session (4 h).')
@@ -857,6 +855,25 @@ describe("A set's form, on its page", () => {
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({ genres: [] })
   })
 
+  it('opens a set with its video, and its offset beside it, its track folded, and sends the offset as 0 once its video is removed', async () => {
+    const filmed: Session = { ...SESSION, sets: [{ ...SET, soundcloudTrack: null, youtubeVideoOffsetMs: -4500 }, ...SESSION.sets.slice(1)] }
+    await openSet('set-1', { session: filmed, mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
+    expect(screen.getByRole('button', { name: 'ajouter une piste SoundCloud' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ajouter une vidéo YouTube' })).not.toBeInTheDocument()
+    // Not opened, since it was already there.
+    expect(recordingField('YouTube')).not.toHaveFocus()
+    const offset = screen.getByRole('textbox', { name: 'Décalage de la vidéo, en secondes' })
+    expectUsable(offset)
+    expect(offset).toHaveValue('-4,5')
+
+    fireEvent.click(recordingField('YouTube'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune vidéo YouTube' }))
+    expect(offset).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ youtubeVideo: null, youtubeVideoOffsetMs: 0 })
+  })
+
   it("opens without waiting for its lists, its artists and its application greyed out until they're loaded, while the rest can be filled in", async () => {
     const artists = held()
     const applications = held()
@@ -898,7 +915,7 @@ describe("A set's form, on its page", () => {
 
   it.each([
     ['as it opened', () => {}, []],
-    ['with another field changed', () => fireEvent.change(screen.getByLabelText('Décalage de la vidéo'), { target: { value: '12' } }), [{ youtubeVideoOffsetMs: 12000 }]],
+    ['with another field changed', () => fireEvent.click(screen.getByLabelText('DJ')), [{ performanceTypes: ['dj', 'live-performance'] }]],
   ])("doesn't undo another team member's change that its status shows since its form opened, when it's saved %s", async (_, change, sent) => {
     // Another team member changed its duration and its other performance type meanwhile, which its status's answer shows.
     const changed: Session = { ...SESSION, sets: [SET, { ...CYAN_SET, status: 'planned', durationMinutes: 120, otherPerformanceType: 'Modulaire' }, SESSION.sets[2]] }

@@ -662,13 +662,19 @@ echo "  a video belongs to at most one set, and the 409 names it and its session
 json POST "${SESSIONS}/${replacement}/sets" "$(set_json "$(performers "$ana")" null '"youtubeVideo":"dQw4w9WgXcQ"')"
 expect_conflict "This YouTube video is another set's" "$first" "$opening"
 
-echo "  where a set's track starts in its video is kept, either way, up to a day"
+echo "  where a set's track starts in its video is kept, either way, up to a day, and is 0 without a video"
 json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":-4500}'
+expect_status 400
+expect_body_contains '"error":"A set without a video has a video offset of 0"'
+json PATCH "${SETS}/${later}" '{"youtubeVideo":"oFfSeTvId01","youtubeVideoOffsetMs":-4500}'
 expect_status 200
 expect_body_contains '"youtubeVideoOffsetMs":-4500'
 json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":86400001}'
 expect_status 400
 [ "$(sql "select youtube_video_offset_ms from sets where id = '${later}'")" = -4500 ] || fail "expected the set to keep its video offset"
+json PATCH "${SETS}/${later}" '{"youtubeVideo":null}'
+expect_status 200
+[ "$(sql "select youtube_video_offset_ms from sets where id = '${later}'")" = 0 ] || fail "expected removing the video to reset its offset"
 
 echo "  a SoundCloud link has to be on soundcloud.com, and can't be resolved until the SoundCloud app's credentials are entered"
 # Which other checks may have entered (e.g. 033-rotation.sh).

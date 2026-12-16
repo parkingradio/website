@@ -337,13 +337,22 @@ describe('SetFields', () => {
   it("takes where the track starts in the video, in whole milliseconds, up to a day either way, which can be left out", () => {
     expect(parse()).not.toHaveProperty('youtubeVideoOffsetMs')
     for (const youtubeVideoOffsetMs of [0, 4500, -4500, MAX_VIDEO_OFFSET_MS, -MAX_VIDEO_OFFSET_MS]) {
-      expect(parse({ youtubeVideoOffsetMs })).toMatchObject({ youtubeVideoOffsetMs })
+      expect(parse({ youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs })).toMatchObject({ youtubeVideoOffsetMs })
     }
     for (const youtubeVideoOffsetMs of [MAX_VIDEO_OFFSET_MS + 1, -MAX_VIDEO_OFFSET_MS - 1, 4.5, '4500', null]) {
       expect(setError(setFields({ youtubeVideoOffsetMs })), String(youtubeVideoOffsetMs)).toBe(
         'The video offset must be a whole number of milliseconds, from -86400000 to 86400000',
       )
     }
+  })
+
+  it('takes no offset but 0 for a set without a video, saying which of the sets added with a session it is', () => {
+    expect(parse({ youtubeVideoOffsetMs: 0 })).toMatchObject({ youtubeVideo: null, youtubeVideoOffsetMs: 0 })
+    expect(setError(setFields({ youtubeVideo: ' ', youtubeVideoOffsetMs: -4500 }))).toBe('A set without a video has a video offset of 0')
+    const sent = NewSessionFields.safeParse(sessionFields({ sets: [setFields(), setFields({ youtubeVideoOffsetMs: 4500 })] }))
+    expect(sent.error?.issues.map(({ message, path }) => [message, path])).toEqual([
+      ['A set without a video has a video offset of 0', ['sets', 1, 'youtubeVideoOffsetMs']],
+    ])
   })
 
   it('takes null, or a blank string, for no link, and refuses links that are not those it takes', () => {

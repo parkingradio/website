@@ -169,7 +169,8 @@ has the keyboard's focus, and stays while the pointer moves onto it. On touch sc
 or a pen, shows it until the next tap, wherever it lands, the control included, or until the focus leaves the control.
 Tapping the tooltip only hides it: what's under it isn't tapped. Escape hides it, even while the control is hovered or
 focused. Screen readers read it as the control's description. Only controls that do nothing else when they're clicked
-have one.
+have one, and text fields, e.g. a set's "décalage (s)" (see [A set's form, in Sessions](sessions.md#a-sets-form)),
+whose tooltip shows while they're hovered with a mouse, or have the focus, however they got it, a tap included.
 
 A link that shows only a symbol, e.g. a set's "→" on its session's page, can have one too, e.g. « Ouvrir le set », which
 shows while it's hovered with a mouse, or has the keyboard's focus, but not on touch screens, where tapping it only

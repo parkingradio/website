@@ -4,6 +4,7 @@ import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
 import { loggedInAs, spaced } from '../../test-utils'
+import { SOUNDCLOUD, YOUTUBE } from './recording-choices'
 
 // What the tests of sessions and of sets share: the artists, collectives, applications, sessions and sets the admin pages
 // are given, and what reads the set's form.
@@ -154,8 +155,15 @@ export const unavailableOptions = () =>
     .filter((option) => option.getAttribute('aria-disabled') === 'true')
     .map((option) => spaced(option.textContent))
 
-// Pastes `link` in the field named `name`, of `container`, and leaves it, which picks it.
-export function pasteLink(name: string, link: string, container: ReturnType<typeof within> = screen) {
+// Unfolds the set's form's "SoundCloud" or "YouTube", of `container`, if it's folded behind its button.
+export function unfold(name: 'SoundCloud' | 'YouTube', container: ReturnType<typeof within> = screen) {
+  const folded = container.queryByRole('button', { name: (name === 'SoundCloud' ? SOUNDCLOUD : YOUTUBE).unfold })
+  if (folded) fireEvent.click(folded)
+}
+
+// Pastes `link` in the field named `name`, of `container`, unfolded first, and leaves it, which picks it.
+export function pasteLink(name: 'SoundCloud' | 'YouTube', link: string, container: ReturnType<typeof within> = screen) {
+  unfold(name, container)
   const field = container.getByRole('combobox', { name })
   act(() => field.focus())
   fireEvent.change(field, { target: { value: link } })

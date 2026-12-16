@@ -2405,7 +2405,7 @@ export interface paths {
         delete: operations["delete_set"];
         options?: never;
         head?: never;
-        /** Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session */
+        /** Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0 */
         patch: operations["update_set"];
         trace?: never;
     };
@@ -4524,7 +4524,7 @@ export interface components {
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
@@ -4707,7 +4707,7 @@ export interface components {
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
@@ -4975,7 +4975,7 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
@@ -5017,7 +5017,7 @@ export interface components {
             soundcloudTrack: string | null;
             /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
             youtubeVideo: string | null;
-            /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
+            /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync. A set without a video has 0, which removing its video resets it to: another offset without a video is refused */
             youtubeVideoOffsetMs?: number;
             /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none */
             applications: string[];
@@ -5049,7 +5049,7 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync */
+            /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
             cover: string | null;
@@ -8479,7 +8479,7 @@ export interface operations {
                     soundcloudTrack?: string | null;
                     /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
                     youtubeVideo?: string | null;
-                    /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync */
+                    /** @description Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync. A set without a video has 0, which removing its video resets it to: another offset without a video is refused */
                     youtubeVideoOffsetMs?: number;
                     /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs */
                     applications?: string[];

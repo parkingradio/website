@@ -224,6 +224,30 @@ describe('PATCH /api/admin/sets/:id', () => {
     expect(response.json().session.sets[0]).toMatchObject({ performers: [], otherPerformanceType: 'Synthé modulaire' })
     expect((await request('PATCH', `/api/admin/sets/${id}`, { performers: [] })).json()).toEqual({ ok: false, error: 'A set has at least one performer' })
   })
+
+  it('resets the video offset when the video is removed, and refuses another one without a video', async () => {
+    const NO_OFFSET = { ok: false, error: 'A set without a video has a video offset of 0' }
+    const session = await createSession({})
+    const id = await createSet(session, { performers: [{ id: await createArtist('Aurore') }], youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: 4500 })
+    const saved = async () => (await request('GET', `/api/admin/sets/${id}`)).json().set
+
+    // Another video, or another track, keeps it.
+    const other = await request('PATCH', `/api/admin/sets/${id}`, { youtubeVideo: 'aBcDeFgHiJk', soundcloudTrack: TRACK })
+    expect(other.json().session.sets[0]).toMatchObject({ youtubeVideo: { id: 'aBcDeFgHiJk' }, youtubeVideoOffsetMs: 4500 })
+
+    // Removing the video while sending another offset changes nothing.
+    const refused = await request('PATCH', `/api/admin/sets/${id}`, { youtubeVideo: null, youtubeVideoOffsetMs: -4500 })
+    expect([refused.statusCode, refused.json()]).toEqual([400, NO_OFFSET])
+    expect(await saved()).toMatchObject({ youtubeVideo: { id: 'aBcDeFgHiJk' }, youtubeVideoOffsetMs: 4500 })
+
+    const removed = await request('PATCH', `/api/admin/sets/${id}`, { youtubeVideo: null })
+    expect(removed.json().session.sets[0]).toMatchObject({ youtubeVideo: null, youtubeVideoOffsetMs: 0 })
+
+    // Sent on its own to a set without a video, only 0 is taken.
+    expect((await request('PATCH', `/api/admin/sets/${id}`, { youtubeVideoOffsetMs: 1200 })).json()).toEqual(NO_OFFSET)
+    expect(await saved()).toMatchObject({ youtubeVideoOffsetMs: 0 })
+    expect((await request('PATCH', `/api/admin/sets/${id}`, { youtubeVideoOffsetMs: 0 })).statusCode).toBe(200)
+  })
 })
 
 describe('PUT /api/admin/sets/:id/session', () => {

@@ -464,7 +464,7 @@ describe('checkSet', () => {
   })
 
   it('takes where the track starts in the video in seconds, with up to 3 decimals, after a comma or a point, up to a day either way', () => {
-    const offset = (videoOffset: string) => checkSet({ ...FORM, videoOffset })
+    const offset = (videoOffset: string) => checkSet({ ...FORM, youtubeVideo: 'https://youtu.be/dQw4w9WgXcQ', videoOffset })
     for (const [typed, ms] of [['', 0], [' 4,5 ', 4500], ['-4.5', -4500], ['-0', 0], ['12', 12000], ['0,001', 1], ['-86400', -86_400_000]] as const) {
       expect(offset(typed).fields, typed).toMatchObject({ youtubeVideoOffsetMs: ms })
     }
@@ -473,6 +473,8 @@ describe('checkSet', () => {
         videoOffset: 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.',
       })
     }
+    // 0 without a video, as the server has it, whatever's typed.
+    expect(checkSet({ ...FORM, youtubeVideo: ' ', videoOffset: '4,5 s' }).fields).toMatchObject({ youtubeVideo: null, youtubeVideoOffsetMs: 0 })
   })
 
   it("shows where the set's track starts in its video in seconds, with a comma, or nothing for 0", () => {

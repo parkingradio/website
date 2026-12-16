@@ -101,7 +101,7 @@ describe('the tools of the API', () => {
       expect.arrayContaining(['id', 'name', 'country', 'genres', 'email', 'phone']),
     )
     expect(update.inputSchema.properties).not.toHaveProperty('removePhoto')
-    expect(update.description).toContain("What it isn't given stays as it is")
+    expect(update.description).toContain("Unless this says otherwise, what it isn't given stays as it is")
     expect(update.description).toContain('Given as null or "", the email or phone is removed.')
     expect(tools.find(({ name }) => name === 'create_artist')!.description).toContain("Tools can't send a photo.")
     const updateSession = tools.find(({ name }) => name === 'update_session')!

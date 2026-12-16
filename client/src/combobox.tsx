@@ -26,6 +26,8 @@ type ComboboxProps = {
   placeholder?: string
   disabled?: boolean
   maxLength?: number
+  // Whether it takes the focus as it shows, with its list open, e.g. once a field folded behind a button is unfolded.
+  opened?: boolean
 } & (
   | {
       // The key of the option picked, or null while none is.
@@ -73,8 +75,10 @@ type ComboboxProps = {
 // picking one keeps what's typed.
 //
 // The option highlighted is the one that Enter picks, and both the arrow keys and the mouse move it.
-export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, invalid, required, placeholder, disabled, maxLength, ...mode }: ComboboxProps) {
+export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, invalid, required, placeholder, disabled, maxLength, opened, ...mode }: ComboboxProps) {
   const listId = useId()
+  // Whether it's yet to open its list as it takes the focus, once it shows `opened`.
+  const opening = useRef(opened)
   // With `selected`: what's typed, while looking for an option, or once the field is left without picking one. Null
   // otherwise, when the input shows the option picked. Also kept in a ref, for a blur that follows a change in the same
   // event, e.g. Tab picking an option, before a render.
@@ -262,6 +266,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
         autoComplete="off"
         disabled={disabled}
         maxLength={maxLength}
+        autoFocus={opened}
         // While browsing every option, the one picked is still shown.
         placeholder={query === '' && selectedLabel ? selectedLabel : placeholder}
         value={mode.text ? mode.text.value : (query ?? selectedLabel)}
@@ -283,6 +288,8 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
         }}
         onFocus={(event) => {
           if (strict) event.target.select()
+          if (strict && opening.current) show()
+          opening.current = false
         }}
         onClick={() => {
           if (strict && !open) show()
