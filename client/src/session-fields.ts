@@ -572,6 +572,32 @@ export function pickedApplications(
   })
 }
 
+// What a set does, its "Prestation", or an application says an artist would do.
+type Performance = Pick<SetFormValues, 'performanceTypes' | 'otherPerformanceType'>
+
+// What a set does once its applications are `applications`, in the order of their artists among its performers (see
+// "A set's form" in docs/design/client/admin/sessions.md): every performance type any of them has, in the order of the
+// list, and the first "autre" among them that isn't empty, if any.
+export function applicationsPerformance(applications: Performance[]): Performance {
+  return {
+    performanceTypes: PERFORMANCE_TYPES.filter((id) => applications.some(({ performanceTypes }) => performanceTypes.includes(id))),
+    otherPerformanceType: applications.find(({ otherPerformanceType }) => otherPerformanceType.trim())?.otherPerformanceType ?? '',
+  }
+}
+
+// The "Prestation" a set's form takes once its applications change from `before` to `after`, with `performers`, from
+// `candidates`, every application, or null when they couldn't be loaded: the one those of `after` that are known give,
+// empty when there are none, or nothing, which leaves it as it is, when they're the same ones, or couldn't be loaded.
+export function followedPerformance(
+  before: SetApplicationLink[],
+  after: SetApplicationLink[],
+  performers: { id: string }[],
+  candidates: (Pick<Schema<'Application'>, 'id'> & Performance)[] | null,
+): Partial<Performance> {
+  if (!candidates || applicationIds({ applications: after }).join() === applicationIds({ applications: before }).join()) return {}
+  return applicationsPerformance(performersApplications(after, performers).flatMap(({ id }) => candidates.find((candidate) => candidate.id === id) ?? []))
+}
+
 // The application whose id is `id`, among `applications`, and its artist, among `artists`, for an artist's, or null for a
 // collective's. Null when there's no such application, or undefined when it can't be told, since the applications, or
 // the artists for an artist's, couldn't be loaded (null).
@@ -597,8 +623,7 @@ export function setValuesFromApplication(
   artist: Reference,
   genres: GenreId[],
 ): Pick<SetFormValues, 'performers' | 'genres' | 'performanceTypes' | 'otherPerformanceType' | 'applications'> {
-  const { performanceTypes, otherPerformanceType } = application
-  return { performers: [artist], genres, performanceTypes, otherPerformanceType, applications: [setApplicationLink({ ...application, artistId: artist.id })] }
+  return { performers: [artist], genres, ...applicationsPerformance([application]), applications: [setApplicationLink({ ...application, artistId: artist.id })] }
 }
 
 // A set listed in a new session's form, filled in from an artist's application, whose duration isn't known yet.

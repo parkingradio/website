@@ -226,6 +226,7 @@ export function ApplicationForm({ application = EMPTY, owners, submitLabel, onSu
       </fieldset>
 
       <PerformanceTypesField
+        legend="Type de prestation"
         performanceTypes={performanceTypes}
         otherPerformanceType={otherPerformanceType}
         onChange={setPerformanceTypes}

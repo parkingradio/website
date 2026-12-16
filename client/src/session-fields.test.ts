@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Application } from './application-fields'
+import type { Application, PerformanceTypeId } from './application-fields'
 import {
   EMPTY_SESSION_FORM,
+  applicationsPerformance,
+  followedPerformance,
   findApplication,
   pickedApplication,
   pickedApplications,
@@ -634,5 +636,36 @@ describe("the applications a set's form picks as its performers change", () => {
     expect(pickedApplications([], [], [aurore], CANDIDATES, false)).toEqual([])
     expect(pickedApplications(kept, [aurore], [aurore, brume], null, true)).toEqual(kept)
     expect(pickedApplications(kept, [aurore], [], null, true)).toEqual([])
+  })
+})
+
+describe("the « Prestation » a set's form takes from its applications", () => {
+  const candidate = (id: string, performanceTypes: PerformanceTypeId[], otherPerformanceType = '') => ({ id, performanceTypes, otherPerformanceType })
+  const CANDIDATES = [candidate('aurore', ['vinyl', 'dj']), candidate('brume', ['dj', 'rap'], 'Chant'), candidate('cyan', [], ' Synthé ')]
+  const [aurore, brume, cyan] = ['artist-1', 'artist-2', 'artist-3'].map((id) => ({ id }))
+  const [auroreLink, brumeLink, cyanLink] = [setLink('aurore', 'artist-1'), setLink('brume', 'artist-2'), setLink('cyan', 'artist-3')]
+
+  it('takes every performance type any of them has, once, in the order of the list, and the first « autre » that is not empty, if any', () => {
+    expect(applicationsPerformance(CANDIDATES)).toEqual({ performanceTypes: ['dj', 'vinyl', 'rap'], otherPerformanceType: 'Chant' })
+    expect(applicationsPerformance(CANDIDATES.toReversed())).toMatchObject({ otherPerformanceType: ' Synthé ' })
+    expect(applicationsPerformance([CANDIDATES[0]])).toEqual({ performanceTypes: ['dj', 'vinyl'], otherPerformanceType: '' })
+  })
+
+  it('takes them in the order of their artists among the performers, even for one picked by hand after the others', () => {
+    // Cyan's, picked as she was added, then Brume's, picked by hand, which goes last.
+    expect(followedPerformance([cyanLink], [cyanLink, brumeLink], [brume, cyan], CANDIDATES)).toEqual({ performanceTypes: ['dj', 'rap'], otherPerformanceType: 'Chant' })
+  })
+
+  it("empties it once there are none, ignoring those that aren't known, e.g. deleted since", () => {
+    const none = { performanceTypes: [], otherPerformanceType: '' }
+    expect(followedPerformance([auroreLink], [], [aurore], CANDIDATES)).toEqual(none)
+    const deleted = setLink('deleted', 'artist-1')
+    expect(followedPerformance([], [deleted], [aurore], CANDIDATES)).toEqual(none)
+    expect(followedPerformance([], [deleted, brumeLink], [aurore, brume], CANDIDATES)).toEqual({ performanceTypes: ['dj', 'rap'], otherPerformanceType: 'Chant' })
+  })
+
+  it("changes nothing when they don't change, even in another order, or when they couldn't be loaded", () => {
+    expect(followedPerformance([auroreLink, brumeLink], [brumeLink, auroreLink], [brume, aurore], CANDIDATES)).toEqual({})
+    expect(followedPerformance([auroreLink, brumeLink], [auroreLink], [aurore], null)).toEqual({})
   })
 })

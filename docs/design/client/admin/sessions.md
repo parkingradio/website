@@ -352,7 +352,11 @@ has:
   the session's other sets, lasts an hour by default, or what's left of the session after its sets, cancelled ones
   included, if that's less. When the session's sets fill it, "Durée" starts empty.
 - "Prestation": what the performers do, picked from the same list as the application form's (see
-  [Candidatures](candidatures.md)), and "Autre", in a few words.
+  [Candidatures](candidatures.md)), and "Autre", in a few words. Each time the set's applications change, e.g. one being
+  picked as its artist is added, or by hand, or taken away with its artist (see [Applications](#applications)),
+  "Prestation" becomes theirs, or empty once it has none: every performance type any of them has, and the first "autre"
+  among them that isn't empty, in the order of their artists, if any, replacing what it had, even what was picked by
+  hand. It stays as it is when the performers are only reordered. Opening a set's form leaves it as it is.
 - "Genres": the set's genres, in order, e.g. "house, techno", or "-", and "modifier", which unfolds the tags to click,
   like an artist's (see [Adding an artist](artistes.md#adding-an-artist)), and gives them the focus. Screen readers
   name it "modifier les genres". Once unfolded, the field stays so, without "modifier", until the form closes. Each time
@@ -438,7 +442,8 @@ The applications are loaded each time a form opens, along with the artists or th
 used until the applications are loaded too, since it picks the application (see [Forms](layout.md#forms)). When they
 can't be loaded, the form says so above it, and only "Aucune candidature" and the set's or the session's own
 applications, named by when they were received, can be picked: each performer's own, in their "Candidature", and
-nothing is picked for a performer who's added. The form then can't tell whose a session's application is: changing the
+nothing is picked for a performer who's added. Changing a set's applications then leaves its "Prestation" as it is,
+since their performance types aren't known. The form then can't tell whose a session's application is: changing the
 collective leaves it as it is, and the server's check is the one that counts (see [Forms](layout.md#forms)).
 
 ## From an application
@@ -447,9 +452,9 @@ An application's page leads to a session's page, or to "nouvelle session", with 
 (see [Candidatures](candidatures.md)), whose forms then start from it:
 
 - On a session's page, unless the session is cancelled, or, for a resident, isn't theirs, a new set's form opens, filled
-  in from the application: its artist as the only performer, and the genres a set takes from them (see
-  [A set's form](#a-sets-form)), its performance types and "autre", and the application itself, as the artist's
-  "Candidature". The page scrolls to the form, whose heading gets the focus.
+  in from the application: its artist as the only performer, with the application as their "Candidature", and the
+  genres and the "Prestation" that a set takes from its performer and its application (see
+  [A set's form](#a-sets-form)). The page scrolls to the form, whose heading gets the focus.
 - On "nouvelle session", an artist's application lists a set, filled in the same way, whose duration isn't known yet. A
   collective's application makes the session its collective's takeover, in place of `?takeover`, with the application
   picked. Above the form, the application's days and time slots are shown as its page shows them, with a link to it,

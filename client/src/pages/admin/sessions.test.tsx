@@ -8,7 +8,7 @@ import { setsWithSession } from '../../session-fields'
 import type { Session, StudioSet } from '../../session-fields'
 import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
-import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
+import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -2812,7 +2812,8 @@ describe("A set's form", () => {
     expect(options()).toEqual([])
     expect(screen.getByRole('listbox')).toHaveTextContent(/^aucun résultat$/)
     fireEvent.keyDown(picker, { key: 'Escape' })
-    fireEvent.click(screen.getByLabelText('DJ'))
+    // Along with DJ, which Aurore's application gives it as it's picked.
+    fireEvent.click(screen.getByLabelText('Vinyl'))
 
     // Their first genres, in the order of a collective's genres, up to 3.
     expect(foldedGenres()).toBe('house, techno, acid')
@@ -2826,7 +2827,7 @@ describe("A set's form", () => {
     expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-1/sets')[0])).toEqual({
       performers: [{ id: 'artist-1' }, { id: 'artist-3' }],
       durationMinutes: 30,
-      performanceTypes: ['dj'],
+      performanceTypes: ['dj', 'vinyl'],
       otherPerformanceType: '',
       genres: ['techno', 'house', 'acid'],
       soundcloudTrack: null,
@@ -2874,6 +2875,45 @@ describe("A set's form", () => {
     expect(pinnedGenres()).toEqual(['house', 'techno'])
     fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
     expect(pinnedGenres()).toEqual([])
+  })
+
+  it("takes its applications' performance types and first « autre » each time they change, replacing those picked by hand, even with none", async () => {
+    // Aurore's and Brume's, which are picked as they're added, with what else they'd do.
+    const overrides: Record<string, Partial<Application>> = {
+      'application-3': { performanceTypes: ['dj', 'vinyl'], otherPerformanceType: 'Synthé' },
+      'application-4': { performanceTypes: ['live-performance'], otherPerformanceType: 'Chant' },
+    }
+    const applications = APPLICATIONS_LIST.map((each) => ({ ...each, ...overrides[each.id] }))
+    mockFetch({ ...SET_PAGE, '/api/admin/applications': { ok: true, total: applications.length, applications }, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    await openNew()
+    fireEvent.click(screen.getByLabelText('Full Band'))
+    fireEvent.change(screen.getByLabelText('Autre'), { target: { value: 'B2B' } })
+    pick('Aurore')
+    expect(performance()).toEqual(['DJ', 'Vinyl', 'Synthé'])
+    // Cyan's is planned already, so the set's applications don't change as she's added, or taken out.
+    fireEvent.click(screen.getByLabelText('Rap'))
+    pick('Cyan')
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Cyan' }))
+    expect(performance()).toEqual(['DJ', 'Vinyl', 'Rap', 'Synthé'])
+    pick('Brume')
+    expect(performance()).toEqual(['DJ', 'Vinyl', 'Performance Live', 'Synthé'])
+    // Brume's « autre » would come first, but the applications stay the same.
+    await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Brume' }), -1)
+    expect(performance()).toEqual(['DJ', 'Vinyl', 'Performance Live', 'Synthé'])
+    fireEvent.click(applicationPicker('Aurore'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'aucune candidature' }))
+    expect(performance()).toEqual(['Performance Live', 'Chant'])
+    // Left without any.
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
+    expect(performance()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+    await waitForElementToBeRemoved(screen.getByRole('heading', { name: 'Nouveau set' }))
+    expect(requestsTo('POST', '/api/admin/sessions/session-1/sets').map(jsonBody)).toMatchObject([
+      { performers: [{ id: 'artist-1' }], performanceTypes: [], otherPerformanceType: '', applications: [] },
+    ])
   })
 
   it('shows the session as the server has it once a set is added, which can make it planifiée again', async () => {
@@ -3861,11 +3901,11 @@ describe("A new session's sets", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\/session-1$/))
-    const empty = { performanceTypes: [], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
-    // With their artists' genres and applications, picked as they were added.
+    const common = { performanceTypes: ['dj'], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
+    // With their artists' genres and applications, picked as they were added, and what those applications do.
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0]).sets).toEqual([
-      { ...empty, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE', applications: ['application-3'] },
-      { ...empty, performers: [{ id: 'artist-2' }], durationMinutes: 60, genres: ['ambient'], youtubeVideo: null, applications: ['application-4'] },
+      { ...common, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE', applications: ['application-3'] },
+      { ...common, performers: [{ id: 'artist-2' }], durationMinutes: 60, genres: ['ambient'], youtubeVideo: null, applications: ['application-4'] },
     ])
   })
 

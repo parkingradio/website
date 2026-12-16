@@ -272,9 +272,10 @@ export function FormActions({
   )
 }
 
-// What an artist would do, or did, e.g. in an application or a set: performance types from the list, in any order, and
-// anything else, in a few words ("Autre"), whose error is `error`, and `onLeave` is called once it's left.
+// What an artist would do, or did, e.g. in an application or a set, under `legend`: performance types from the list, in
+// any order, and anything else, in a few words ("Autre"), whose error is `error`, and `onLeave` is called once it's left.
 export function PerformanceTypesField({
+  legend,
   performanceTypes,
   otherPerformanceType,
   onChange,
@@ -282,6 +283,7 @@ export function PerformanceTypesField({
   error,
   onLeave,
 }: {
+  legend: string
   performanceTypes: PerformanceTypeId[]
   otherPerformanceType: string
   onChange: (performanceTypes: PerformanceTypeId[]) => void
@@ -291,7 +293,7 @@ export function PerformanceTypesField({
 }) {
   return (
     <fieldset className="admin-fields">
-      <legend>Type de prestation</legend>
+      <legend>{legend}</legend>
       <div className="admin-choices">
         {PERFORMANCE_TYPES.map((id) => (
           <label key={id}>

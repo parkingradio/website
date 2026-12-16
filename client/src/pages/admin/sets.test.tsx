@@ -6,7 +6,7 @@ import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
 import type { Session, SetWithSession } from '../../session-fields'
 import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced, visibleText } from '../../test-utils'
-import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
+import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -1180,6 +1180,42 @@ describe("A set's form, on its page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(1))
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toMatchObject({ applications: [] })
+  })
+
+  it("opens with its « Prestation » as it is, and takes its applications' once one is picked by hand, even in a done set, sending it as changed", async () => {
+    // Brume's, with what else she'd do.
+    const applications = APPLICATIONS_LIST.map((each) => (each.id === 'application-4' ? { ...each, performanceTypes: ['rap' as const], otherPerformanceType: 'Chant' } : each))
+    // Aurore's, a DJ's, though the set says otherwise.
+    const aurores = [{ id: 'application-3', receivedAt: '2026-08-15T16:00:00.000Z', artistId: 'artist-1' }]
+    const session = withStatus({ ...SESSION, sets: [{ ...SET, performanceTypes: ['full-band'], otherPerformanceType: 'B2B', applications: aurores }, ...SESSION.sets.slice(1)] }, 'done')
+    await openSet('set-1', { session, mocks: { '/api/admin/applications': { ok: true, total: applications.length, applications }, 'PATCH /api/admin/sets/set-1': { ok: true, session } } })
+    await waitFor(() => expect(applicationPicker('Brume')).toBeEnabled())
+    expect(performance()).toEqual(['Full Band', 'B2B'])
+    fireEvent.click(applicationPicker('Brume'))
+    fireEvent.mouseDown(screen.getByRole('option', { name: /^reçue le 20\saoût\s2026/ }))
+    expect(performance()).toEqual(['DJ', 'Rap', 'Chant'])
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({
+      performanceTypes: ['dj', 'rap'],
+      otherPerformanceType: 'Chant',
+      applications: ['application-3', 'application-4'],
+    })
+  })
+
+  it("leaves its « Prestation » as it is when the applications could not be loaded, as its applications change", async () => {
+    const both = [
+      { id: 'application-3', receivedAt: '2026-08-15T16:00:00.000Z', artistId: 'artist-1' },
+      { id: 'application-4', receivedAt: '2026-08-20T16:00:00.000Z', artistId: 'artist-2' },
+    ]
+    const session = { ...SESSION, sets: [{ ...SET, performanceTypes: ['rap' as const], otherPerformanceType: 'Chant', applications: both }, ...SESSION.sets.slice(1)] }
+    await openSet('set-1', { session, mocks: { '/api/admin/applications': { ok: false, error: 'Boom' }, 'PATCH /api/admin/sets/set-1': { ok: true, session } } })
+    // Taking Brume's away with her, which leaves Aurore's.
+    fireEvent.click(screen.getByRole('button', { name: 'retirer Brume' }))
+    expect(performance()).toEqual(['Rap', 'Chant'])
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sets/set-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-1')[0])).toEqual({ performers: [{ id: 'artist-1' }], genres: ['techno', 'acid'], applications: ['application-3'] })
   })
 
   it("keeps a set's performers when the artists could not be loaded, and its genres as they are once one is taken out", async () => {
