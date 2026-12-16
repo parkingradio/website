@@ -174,9 +174,11 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
 
-    // Tokens are renewed before they expire, so SoundCloud only rejects one if it revoked it early, e.g.
-    // after the app's secret was changed. The request is then retried once, with a new token, unless the
-    // token is too recent to be renewed already.
+    // Tokens are renewed before they expire, so SoundCloud only rejects one if it stopped accepting it early,
+    // e.g. revoked it, which, like an expired one, should get a 401. The request is then retried once, with a
+    // new token, unless the token is too recent to be renewed already. Not on a 429: SoundCloud answers one on
+    // some endpoints for a token it can't read, but the server only sends tokens it issued, and renewing on a
+    // real rate limit would use up the tokens the app can get.
     const accessToken = token()
     const response = await send(accessToken)
     if (response.status !== 401 || Date.now() - (await accessToken).obtainedAt < REJECTED_TOKEN_MIN_AGE_MS) return response
