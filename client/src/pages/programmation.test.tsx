@@ -202,6 +202,29 @@ describe('the list', () => {
     expect(lineOf('SYNTH MEETUPS').querySelector('.flyer .placeholder')).toBeInTheDocument()
   })
 
+  describe('in place of the flyer of an event that has only one set that is not cancelled', () => {
+    const COVER = 'https://i.ytimg.com/vi/atelier0001/maxresdefault.jpg'
+    // The workshop, which has no flyer, with a set that's been filmed: the cancelled takeover's set, un-cancelled, with a
+    // cover.
+    const workshop = { ...events.upcoming[3], sets: [{ ...events.upcoming[2].sets[0], id: 'filmed', cancelled: false, cover: COVER }] }
+    const renderWorkshop = () => renderList({ ...events, upcoming: [workshop] })
+    const imageOf = (title: string) => lineOf(title).querySelector('.flyer img')
+
+    it('shows its cover, loaded once it comes into view', () => {
+      renderWorkshop()
+      const cover = imageOf('ATELIER DE DJing')
+      expect(cover).toHaveAttribute('src', COVER)
+      expect(cover).toHaveAttribute('loading', 'lazy')
+    })
+
+    it("shows the placeholder when the cover can't be loaded", () => {
+      renderWorkshop()
+      fireEvent.error(imageOf('ATELIER DE DJing')!)
+      expect(imageOf('ATELIER DE DJing')).toBeNull()
+      expect(lineOf('ATELIER DE DJing').querySelector('.flyer .placeholder')).toBeInTheDocument()
+    })
+  })
+
   it('links only « voir sur RA » to the event on RA, named after the event, and nothing for an event without one', () => {
     renderList()
     const link = within(lineOf('GUEST MIXES')).getByRole('link', { hidden: true })
