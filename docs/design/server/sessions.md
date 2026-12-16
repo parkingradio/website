@@ -70,7 +70,7 @@ from 0, `setIndex` (see [`POST /api/admin/sessions`](#post-apiadminsessions)). A
 | `genres` | list of strings | The set's genres: ids of `GENRES` in `server/src/artists/profile.ts`, like an artist's (see [Profiles](artists.md#profiles)), most important first, or none. They describe the set, which can differ from its performers' genres, e.g. an ambient set by a techno artist. A genre that's there twice is dropped, keeping the first, and other values fail with 400 |
 | `soundcloudTrack` | object or null | The set's track on SoundCloud: see [Links](#links) |
 | `youtubeVideo` | object or null | The set's video on YouTube: see [Links](#links) |
-| `youtubeVideoOffsetMs` | number | Where the set's track starts in its video: see [Links](#links) |
+| `youtubeVideoOffsetMs` | number | Where the set's track starts in its video, or 0 when it has no video: see [Links](#links) |
 | `applications` | list | The applications the set comes from, at most one per performer, each one of its performers': see [Applications](#applications) |
 
 A set, as the endpoints below return it, also has:
@@ -443,8 +443,11 @@ A set's track and its video are recorded apart, the track by the studio and the 
 so they're a few seconds apart, which differs from set to set. A set's `youtubeVideoOffsetMs` is where its track starts
 in its video, in milliseconds: at any point of the track, the video is that much further. E.g. 4500 when the track
 starts 4.5 s into the video, and -4500 when the video starts 4.5 s into the track. It's a whole number from -86,400,000
-to 86,400,000 (a day either way), and 0 has them in sync, which a set gets when it's added without one. Changing the
-set's track or its video leaves it as it is.
+to 86,400,000 (a day either way), and 0 has them in sync, which a set gets when it's added without one. A set without a
+video has 0, which removing its video resets it to: a request that would leave a set without a video with another offset
+fails with 400 (`"A set without a video has a video offset of 0"`), e.g. one that adds a set with an offset but no
+video, or removes a set's video while sending one other than 0. Changing the set's track, or giving it another video,
+leaves the offset as it is.
 
 ## Covers
 
@@ -629,7 +632,7 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | A field isn't valid, a performer doesn't exist, one of the applications doesn't exist, isn't one of the performers', is another of the same performer's, or is rejected (see [Applications](#applications)), a link isn't one of those above, or SoundCloud shows no track at `soundcloudTrack` |
+| 400 | A field isn't valid, a performer doesn't exist, one of the applications doesn't exist, isn't one of the performers', is another of the same performer's, or is rejected (see [Applications](#applications)), a link isn't one of those above, the set would have a video offset without a video (see [Links](#links)), or SoundCloud shows no track at `soundcloudTrack` |
 | 404 | There's no such session, which is checked before the track is resolved |
 | 409 | The session is cancelled, which is checked before the track is resolved too, or the set's track or its video is another set's, with what's in the way in `session` and `set` (see [Rules](#rules)). Or `soundcloudTrack` has to be resolved and the credentials of the SoundCloud app haven't been entered yet, with both null |
 | 503 | `soundcloudTrack` has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
@@ -673,8 +676,9 @@ Fails with 404 when there's no such set.
 
 ## `PATCH /api/admin/sets/:id`
 
-Changes the fields of a set it's sent, even when its session is cancelled, and leaves the others as they are (see
-[Changes, in Conventions](README.md#conventions)). It doesn't change the set's session (see
+Changes the fields of a set it's sent, even when its session is cancelled, and leaves the others as they are, but
+removing its video resets its `youtubeVideoOffsetMs` (see [Changes, in Conventions](README.md#conventions), and
+[Links](#links)). It doesn't change the set's session (see
 [`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession)), its place among its session's sets, its status, or
 whether it's a staff pick. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and only resolves
 `soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`, with the

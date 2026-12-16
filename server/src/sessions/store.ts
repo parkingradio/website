@@ -22,6 +22,7 @@ import {
   NO_SUCH_SESSION,
   NO_SUCH_TEAM_MEMBER,
   brokenSessionRule,
+  brokenSetRule,
 } from './fields.js'
 import type { BrokenRule, SentPerformer, Status } from './fields.js'
 
@@ -963,13 +964,16 @@ export function sessionsStore(db: Queryable): SessionsStore {
         if (!before) return null
         // Not with `setAndSession`, which doesn't lock the set's row.
         checkAssigned((await sessionRow(tx, before.sessionId))!, onlyAssignedTo)
+        // Removing its video resets its offset, unless one is sent (see "Links" in docs/design/server/sessions.md).
+        if (changes.youtubeVideoId === null) changes.youtubeVideoOffsetMs ??= 0
+        // The rules are about the set as it will be, with the fields that aren't changed as they are, its performers
+        // included, which stay as they are when they're left out.
+        const set = changed(before, changes)
+        check(brokenSetRule({ youtubeVideo: set.youtubeVideoId, youtubeVideoOffsetMs: set.youtubeVideoOffsetMs }))
         // What was read of its track through the link it has goes with that link (see "set_track_reads" in db/schema.ts).
         if (changes.soundcloudTrackUrl !== undefined && changes.soundcloudTrackUrl !== before.soundcloudTrackUrl) {
           await tx.delete(setTrackReads).where(eq(setTrackReads.setId, id))
         }
-        // The rules are about the set as it will be, with the fields that aren't changed as they are, its performers
-        // included, which stay as they are when they're left out.
-        const set = changed(before, changes)
         if (performers) await checkPerformers(tx, performers)
         // Its new applications, or else those it has, against its new performers, or else those it has, when either
         // changes, since a change keeps its status.

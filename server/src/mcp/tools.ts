@@ -190,7 +190,7 @@ function descriptionOf(route: ToolRoute, name: string): string {
   const sentences = [readFirst(areaOf(route.url)), /[.!?]$/.test(summary) ? summary : `${summary}.`]
   if (name in SUMMARIES) sentences.push(SUMMARIES[name].says ?? `Gives a summary of each one: \`get_${name.slice('list_'.length, -1)}\` gives all of it.`)
   // The tools that change some of an item's fields (see "Changes" in docs/design/server/README.md).
-  if (route.method === 'PATCH') sentences.push("What it isn't given stays as it is, and a list or an object it's given replaces the whole one.")
+  if (route.method === 'PATCH') sentences.push("Unless this says otherwise, what it isn't given stays as it is, and a list or an object it's given replaces the whole one.")
   if (route.schema.multipart) sentences.push(`Tools can't send a ${multipartParts(route.schema.multipart).file}.`)
   if (givesContactDetails(route)) {
     // Not for the tools that only answer `{"ok": true}`, e.g. `delete_artist`.

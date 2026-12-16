@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, setFormLoaded, tabToNext, timeField } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -245,10 +245,9 @@ test("a takeover's set form offers its collective's artists first, in its order,
   // On the set's page, which its row links to.
   await page.getByRole('link', { name: 'ouvrir : Set de Mathis et Rosalie' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'BÉTON 140 : Mathis et Rosalie', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'modifier', exact: true }).click()
   const set = page.getByRole('region', { name: 'Set de Mathis et Rosalie' })
-  // Typed in once it has what it picks from (see `setFormLoaded`).
-  await setFormLoaded(set)
+  // Typed in once it has what it picks from (see `openSetForm`).
+  await openSetForm(set, () => page.getByRole('button', { name: 'modifier', exact: true }).click())
   const picker = set.getByRole('combobox', { name: 'Ajouter un artiste' })
   await picker.click()
   // Not Mathis and Rosalie, who are in the set.
@@ -325,11 +324,10 @@ test('a takeover and its set are given the applications they come from in their 
   await expect(applications).toHaveText('-')
 
   // Picked again, as the set's only one, once its performer is taken out and added back, though not as its form opens.
-  await edit.click()
-  await expect(setPicker).toHaveValue('aucune candidature')
   // Once the form has loaded what it picks from, until which its performers can't be taken out, and before typing in it
-  // (see `setFormLoaded`).
-  await setFormLoaded(page)
+  // (see `openSetForm`).
+  await openSetForm(page, () => edit.click())
+  await expect(setPicker).toHaveValue('aucune candidature')
   await page.getByRole('button', { name: `retirer ${mine.artist.name}` }).click()
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()
@@ -358,10 +356,10 @@ test("a set's track is picked among Parking Radio's, or given by its link, and s
   // On the set's page.
   await page.goto(`/admin/sets/${(await added.json()).session.sets[0].id}`)
   const edit = page.getByRole('button', { name: 'modifier', exact: true })
-  await edit.click()
-  // Typed in once it has what it picks from (see `setFormLoaded`).
-  await setFormLoaded(page)
-  const track = page.getByRole('combobox', { name: 'SoundCloud' })
+  // Typed in once it has what it picks from (see `openSetForm`).
+  await openSetForm(page, () => edit.click())
+  // Both folded, since the set has neither.
+  const track = await unfoldRecording(page, 'SoundCloud')
   const video = page.getByRole('combobox', { name: 'YouTube' })
   await expect(track).toHaveValue('Aucune piste SoundCloud')
   await expect(track).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…')
@@ -387,6 +385,7 @@ test("a set's track is picked among Parking Radio's, or given by its link, and s
 
   // Its own links, the video's while the channel's videos can't be read, which the field says, and the track's pasted
   // right before « enregistrer » is clicked, which picks it as the field is left.
+  await unfoldRecording(page, 'YouTube')
   await expect(page.getByText(/^Les vidéos n'ont pas pu être lues sur YouTube/)).toContainText('Collez le lien de la vidéo.')
   await video.fill(`https://youtu.be/${youtubeVideo}`)
   const link = `https://soundcloud.com/e2e/${unique}`
@@ -674,19 +673,19 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   const listed = page.getByRole('table', { name: 'Sets' })
   const newSet = page.getByRole('region', { name: 'Nouveau set' })
   const hours = (form: Locator) => form.getByRole('group', { name: 'Durée' }).getByLabel('heures')
-  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await expect(hours(newSet)).toHaveValue('1')
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await newSet.getByRole('option', { name: mine.artist.name }).click()
   await newSet.getByLabel('DJ').check()
-  await newSet.getByRole('combobox', { name: 'YouTube' }).fill(`https://youtu.be/${youtubeVideo}`)
+  await (await unfoldRecording(newSet, 'YouTube')).fill(`https://youtu.be/${youtubeVideo}`)
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(listed.getByRole('row')).toHaveCount(2)
-  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await expect(hours(newSet)).toHaveValue('1')
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await newSet.getByRole('option', { name: mine.artist.name }).click()
-  await newSet.getByRole('combobox', { name: 'YouTube' }).fill(`youtube.com/watch?v=${youtubeVideo}`)
+  await (await unfoldRecording(newSet, 'YouTube')).fill(`youtube.com/watch?v=${youtubeVideo}`)
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(listed.getByRole('row')).toHaveCount(3)
   // The first one moved after the second one with the keyboard, its handle keeping the focus, though the browser loses
@@ -741,11 +740,11 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await expect(sets.getByRole('row').nth(1)).toContainText('DJ')
 
   // The next one, added from its page, for an hour, after it, and the server refuses another set's video, naming that set.
-  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await expect(hours(newSet)).toHaveValue('1')
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
   await page.getByRole('option', { name: mine.artist.name }).click()
-  const video = page.getByRole('combobox', { name: 'YouTube' })
+  const video = await unfoldRecording(page, 'YouTube')
   await video.fill(`https://youtu.be/${youtubeVideo}`)
   await page.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(page.getByRole('alert')).toContainText(`(Set de ${mine.artist.name})`)
@@ -1050,7 +1049,7 @@ test("a set's duration that can't be read is wrong, rather than unknown, once it
   await hours.fill('')
   // The browser gives no value for it, as for none.
   await hours.pressSequentially('-')
-  await newSet.getByLabel('YouTube').click()
+  await newSet.getByRole('button', { name: 'ajouter une vidéo YouTube' }).click()
   await expect(newSet.getByText('La durée est invalide.')).toBeVisible()
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(hours).toBeFocused()

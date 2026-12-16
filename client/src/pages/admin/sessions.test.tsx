@@ -8,7 +8,7 @@ import { setsWithSession } from '../../session-fields'
 import type { Session, StudioSet } from '../../session-fields'
 import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
-import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
+import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, unfold, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -3016,14 +3016,64 @@ describe("A set's form", () => {
   })
 
   describe('its track and its video', () => {
+    it('folds them behind buttons on one line, each of which shows its field in its place, open, and keeps it, even emptied', async () => {
+      mockFetch({ ...SET_PAGE, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: SESSION } })
+      renderAt('/admin/sessions/session-1')
+
+      await openNew()
+      pick('Brume')
+      const addTrack = screen.getByRole('button', { name: 'ajouter une piste SoundCloud' })
+      const addVideo = screen.getByRole('button', { name: 'ajouter une vidéo YouTube' })
+      expect([addTrack.textContent, addVideo.textContent]).toEqual(['+ SoundCloud', '+ YouTube'])
+      expect(addTrack.parentElement).toBe(addVideo.parentElement)
+      expect(screen.queryByRole('combobox', { name: 'SoundCloud' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Décalage de la vidéo, en secondes' })).not.toBeInTheDocument()
+
+      fireEvent.click(addVideo)
+      const video = screen.getByRole('combobox', { name: 'YouTube' })
+      expect(video).toHaveFocus()
+      expect(video).toHaveAttribute('aria-expanded', 'true')
+      expect(addVideo).not.toBeInTheDocument()
+      expect(addTrack).toBeInTheDocument()
+      // Its offset, beside it, greyed out until a video is picked.
+      const offset = screen.getByRole('textbox', { name: 'Décalage de la vidéo, en secondes' })
+      expect(screen.getByText('décalage (s)')).toBeInTheDocument()
+      expectUnavailable(offset, "Choisissez d'abord une vidéo.")
+      expect(offset).toHaveAttribute('readonly')
+
+      pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
+      expectUsable(offset)
+      expect(offset).toHaveAccessibleDescription('Où la piste commence dans la vidéo, en secondes. Négatif quand la vidéo commence après la piste.')
+      // What's wrong with it goes under its row, rather than in its narrow column.
+      act(() => offset.focus())
+      fireEvent.change(offset, { target: { value: 'abc' } })
+      fireEvent.blur(offset)
+      const wrong = screen.getByText(/^Le décalage doit être un nombre de secondes/)
+      expect(offset).toHaveAttribute('aria-invalid', 'true')
+      expect(wrong.closest('.admin-video-offset')).toBeNull()
+      fireEvent.change(offset, { target: { value: '4,5' } })
+
+      // Without a video, its field stays, and its offset is emptied, greyed out again.
+      fireEvent.click(video)
+      fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune vidéo YouTube' }))
+      expect(screen.getByRole('combobox', { name: 'YouTube' })).toBeInTheDocument()
+      expect(offset).toHaveValue('')
+      expectUnavailable(offset, "Choisissez d'abord une vidéo.")
+
+      fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
+      await waitFor(() => expect(requestsTo('POST', '/api/admin/sessions/session-1/sets')).toHaveLength(1))
+      expect(jsonBody(requestsTo('POST', '/api/admin/sessions/session-1/sets')[0])).toMatchObject({ soundcloudTrack: null, youtubeVideo: null, youtubeVideoOffsetMs: 0 })
+    })
+
     it('searches them by title and by day, written out, and takes links, which find those listed, as the server reduces them', async () => {
       mockFetch({ ...SET_PAGE, 'POST /api/admin/sessions/session-1/sets': { ok: true, session: SESSION } })
       renderAt('/admin/sessions/session-1')
 
       await openNew()
       pick('Brume')
-      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
-      fireEvent.click(recordingField('SoundCloud'))
+      // Unfolded, its list open, once its tracks are read.
+      unfold('SoundCloud')
+      await waitFor(() => expect(options()).not.toEqual(['Aucune piste SoundCloud']))
       fireEvent.change(recordingField('SoundCloud'), { target: { value: 'brume' } })
       expect(options()).toEqual([
         'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026Set de Aurore et Brume',
@@ -3063,8 +3113,8 @@ describe("A set's form", () => {
 
       await openNew()
       pick('Brume')
-      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
-      act(() => recordingField('SoundCloud').focus())
+      unfold('SoundCloud')
+      await waitFor(() => expect(options()).not.toEqual(['Aucune piste SoundCloud']))
       fireEvent.change(recordingField('SoundCloud'), { target: { value: 'https://soundcloud.com/parkingdotradio/brume' } })
       // Found, but greyed out.
       expect(unavailableOptions()).toEqual(['BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026'])
@@ -3072,7 +3122,8 @@ describe("A set's form", () => {
       fireEvent.blur(recordingField('SoundCloud'))
       expect(await screen.findByText("Cette piste est celle d'un autre set (Set de Brume, SOIRÉE, ven. 2 oct. 2026).")).toBeInTheDocument()
       // One of this session's sets, named as on its page.
-      await waitFor(() => expect(recordingField('YouTube')).toHaveAttribute('placeholder', 'choisir une vidéo, ou coller son lien…'))
+      unfold('YouTube')
+      await waitFor(() => expect(options()).not.toEqual(['Aucune vidéo YouTube']))
       pasteLink('YouTube', 'https://www.youtube.com/live/dQw4w9WgXcQ')
       expect(screen.getByText("Cette vidéo est celle d'un autre set (Set de Aurore et Brume).")).toBeInTheDocument()
 
@@ -3092,7 +3143,7 @@ describe("A set's form", () => {
     fireEvent.change(duration().getByLabelText('heures'), { target: { value: '0' } })
     fireEvent.change(duration().getByLabelText('minutes'), { target: { value: '0' } })
     expect(document.querySelectorAll('.admin-field-error')).toHaveLength(0)
-    act(() => screen.getByLabelText('SoundCloud').focus())
+    act(() => screen.getByRole('button', { name: 'ajouter une piste SoundCloud' }).focus())
     expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
     expect(screen.queryByText('Choisissez au moins un artiste.')).not.toBeInTheDocument()
 
@@ -3115,7 +3166,7 @@ describe("A set's form", () => {
     act(() => application.focus())
     expect(screen.queryByText('Choisissez un artiste dans la liste.')).not.toBeInTheDocument()
     fireEvent.change(application, { target: { value: 'zz' } })
-    act(() => screen.getByLabelText('SoundCloud').focus())
+    act(() => screen.getByRole('button', { name: 'ajouter une piste SoundCloud' }).focus())
     expect(screen.getByText('Choisissez un artiste dans la liste.')).toBeInTheDocument()
     expect(screen.getByText('Choisissez une candidature dans la liste.')).toBeInTheDocument()
 
@@ -3134,7 +3185,7 @@ describe("A set's form", () => {
     fireEvent.change(duration().getByLabelText('minutes'), { target: { value: '' } })
     act(() => hours.focus())
     typeUnreadable(hours)
-    act(() => screen.getByLabelText('SoundCloud').focus())
+    act(() => screen.getByRole('button', { name: 'ajouter une piste SoundCloud' }).focus())
     expect(screen.getByText('La durée est invalide.')).toBeInTheDocument()
     expect(hours).toHaveAttribute('aria-invalid', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))

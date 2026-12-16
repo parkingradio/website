@@ -2158,7 +2158,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
@@ -2986,7 +2986,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
@@ -4350,7 +4350,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
@@ -4591,7 +4591,7 @@
             ]
           },
           "youtubeVideoOffsetMs": {
-            "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+            "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync. A set without a video has 0, which removing its video resets it to: another offset without a video is refused",
             "type": "integer",
             "minimum": -86400000,
             "maximum": 86400000
@@ -4779,7 +4779,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync"
+            "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has none",
@@ -12281,7 +12281,7 @@
       },
       "patch": {
         "operationId": "update_set",
-        "summary": "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session",
+        "summary": "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0",
         "tags": [
           "Sessions"
         ],
@@ -12400,7 +12400,7 @@
                     ]
                   },
                   "youtubeVideoOffsetMs": {
-                    "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+                    "description": "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync. A set without a video has 0, which removing its video resets it to: another offset without a video is refused",
                     "type": "integer",
                     "minimum": -86400000,
                     "maximum": 86400000

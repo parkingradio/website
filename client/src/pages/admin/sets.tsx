@@ -555,7 +555,7 @@ function SetRecord({ set, name }: { set: SetWithSession; name: string }) {
       <dt>YouTube</dt>
       <dd>{recording(set.youtubeVideo)}</dd>
       <dt>Décalage de la vidéo</dt>
-      <dd>{videoOffsetText(set.youtubeVideoOffsetMs) || '0'}&nbsp;s</dd>
+      <dd>{set.youtubeVideo ? <>{videoOffsetText(set.youtubeVideoOffsetMs) || '0'}&nbsp;s</> : MISSING}</dd>
       <dt>Pochette</dt>
       <dd>{set.cover ? <img className="admin-set-cover" src={set.cover} alt={`Pochette de ${name}`} /> : MISSING}</dd>
       <dt>Candidatures</dt>

@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect, admin, adminMenu, logIn, own, resident, setFormLoaded } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, own, resident, openSetForm, scrollsSideways } from './fixtures.ts'
+import type { Schemas } from './fixtures.ts'
 
 // The sets on their own: their list, and each one's page, where it's changed, moved and deleted, with sessions and sets of
 // the tests' own (see `own`), which the list's search finds. What the list shows, and in which order, is checked by the
@@ -64,10 +65,8 @@ test("a set's page, opened from the list, goes through it, then moves the set to
     expect((await moved.json()).set.session.id).toBe(joined.id)
 
     // Half an hour long, which is all that's sent.
-    await page.getByRole('button', { name: 'modifier', exact: true }).click()
-    // Typed once the form has what it picks from: what's typed while it arrives sometimes never reaches its field in
-    // WebKit (#491).
-    await setFormLoaded(page)
+    // Typed once the form has what it picks from (see `openSetForm`).
+    await openSetForm(page, () => page.getByRole('button', { name: 'modifier', exact: true }).click())
     const hours = page.getByRole('group', { name: 'Durée' }).getByLabel('heures')
     await hours.fill('0')
     await expect(hours).toHaveValue('0')
@@ -88,6 +87,28 @@ test("a set's page, opened from the list, goes through it, then moves the set to
     for (const { id } of [leaving, joined]) expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
     expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
   }
+})
+
+// With BÉTON 140's set of Mathis and Rosalie, which has a video but no track (see seed-data.ts). Its form isn't sent.
+test("a set's form has its video's offset beside its video, on phones too, without scrolling sideways", async ({ page }, testInfo) => {
+  await logIn(page)
+  await expect(adminMenu(page)).toBeVisible()
+  const { sets } = await (await page.request.get('/api/admin/sets?status=done')).json()
+  const filmed = (sets as Schemas['SetWithSession'][]).find((set) => set.youtubeVideo?.id === 'bEtOn140aaa')!
+  await page.goto(`/admin/sets/${filmed.id}`)
+  await openSetForm(page, () => page.getByRole('button', { name: 'modifier', exact: true }).click())
+  await expect(page.getByRole('button', { name: 'ajouter une piste SoundCloud' })).toBeVisible()
+  const field = page.getByRole('textbox', { name: 'Décalage de la vidéo, en secondes' })
+  const video = (await page.getByRole('combobox', { name: 'YouTube' }).boundingBox())!
+  const offset = (await field.boundingBox())!
+  // On the same row, to its right, as wide as « -12,345 ».
+  expect(offset.y).toBeCloseTo(video.y, 0)
+  expect(offset.x).toBeGreaterThan(video.x + video.width)
+  expect(offset.width).toBeCloseTo(108, 0)
+  expect(await scrollsSideways(page)).toBe(false)
+  // Its tooltip shows while it has the focus, tapped or clicked.
+  await (testInfo.project.name.endsWith('-mobile') ? field.tap() : field.click())
+  await expect(page.getByRole('tooltip')).toHaveText('Où la piste commence dans la vidéo, en secondes. Négatif quand la vidéo commence après la piste.')
 })
 
 test("a set's page makes it a ℗pick, which the list then shows, marked, among the ℗picks only, and goes through them", async ({ page }, testInfo) => {

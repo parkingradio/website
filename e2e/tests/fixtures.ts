@@ -256,14 +256,39 @@ export async function fillTime(field: Locator, time: string) {
   await field.getByRole('spinbutton').first().pressSequentially(time.replace(':', ''))
 }
 
-// Waits until a set's form, within `scope`, has what it picks from: the artists and the applications, and for a takeover
-// its collective, which « Ajouter un artiste » waits for, and Parking Radio's tracks and videos, or that they couldn't be
-// read, which their fields' placeholders say. What's typed in the form while they arrive sometimes never reaches its
-// field in WebKit (#491).
-export async function setFormLoaded(scope: Page | Locator) {
+// A set's form's "SoundCloud" and "YouTube": what their placeholders say once their lists are read, or couldn't be, and
+// what screen readers name the buttons they're folded behind while the set doesn't have them.
+const RECORDINGS = {
+  SoundCloud: { read: /^choisir une piste/, unfold: 'ajouter une piste SoundCloud' },
+  YouTube: { read: /^choisir une vidéo/, unfold: 'ajouter une vidéo YouTube' },
+}
+
+// Opens a set's form with `open`, e.g. a click on « modifier », and waits until the form, within `scope`, has what it
+// picks from: the artists and the applications, and for a takeover its collective, which « Ajouter un artiste » waits
+// for, and Parking Radio's tracks and videos, which it reads each time it opens, even while their fields are folded,
+// and the placeholders of those that aren't then say are read, or couldn't be. What's typed in the form while they
+// arrive sometimes never reaches its field in WebKit (#491).
+export async function openSetForm(scope: Page | Locator, open: () => Promise<unknown>) {
+  const page = 'goto' in scope ? scope : scope.page()
+  const lists = ['/api/admin/radio/soundcloud-tracks', '/api/admin/video/youtube-videos']
+  const read = lists.map((path) => page.waitForResponse((response) => new URL(response.url()).pathname === path))
+  await open()
+  await Promise.all(read)
   await expect(scope.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled()
-  await expect(scope.getByRole('combobox', { name: 'SoundCloud' })).toHaveAttribute('placeholder', /^choisir une piste/)
-  await expect(scope.getByRole('combobox', { name: 'YouTube' })).toHaveAttribute('placeholder', /^choisir une vidéo/)
+  for (const [name, { read }] of Object.entries(RECORDINGS)) {
+    const field = scope.getByRole('combobox', { name })
+    if ((await field.count()) > 0) await expect(field).toHaveAttribute('placeholder', read)
+  }
+}
+
+// Unfolds a set's form's "SoundCloud" or "YouTube", within `scope`, which shows it focused, with its list open, then
+// closes its list, and returns the field.
+export async function unfoldRecording(scope: Page | Locator, name: keyof typeof RECORDINGS) {
+  await scope.getByRole('button', { name: RECORDINGS[name].unfold }).click()
+  const field = scope.getByRole('combobox', { name })
+  await expect(field).toBeFocused()
+  await field.press('Escape')
+  return field
 }
 
 // Presses Tab to move the focus on to the next control, buttons too. WebKit on macOS, like Safari, only tabs to buttons

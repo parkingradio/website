@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useState } from 'react'
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadedValue, mapLoaded, useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
@@ -13,14 +13,15 @@ import type { Reference, SessionStatus, SetApplicationLink, SetFields, SetFormVa
 import { ApplicationField } from './application-field'
 import { leaving, useCheckedForm } from './checked-form'
 import { artistOption, performersGenres } from './describe'
-import { DurationField, FieldError, FormActions, Labeled, PerformanceTypesField } from './fields'
+import { DurationField, FieldError, FormActions, PerformanceTypesField } from './fields'
 import { OrderedList } from './ordered-list'
 import { ApplicationsFailure, ArtistsFailure, TakeoverFailure } from './profile-details'
 import { GenresField } from './profile-fields'
 import { SOUNDCLOUD, YOUTUBE, trackRecording, videoRecording } from './recording-choices'
-import type { Recording } from './recording-choices'
+import type { Recording, RecordingKind } from './recording-choices'
 import { RecordingField } from './recording-field'
 import type { GroupProps, UnpickedProps } from './profile-fields'
+import { useTooltip } from './use-tooltip'
 
 // A form for a set of a session, to add a set or change one. Like the artist form (see artist-form.tsx), each field is
 // checked as the server checks it (see `checkSet`), and says what's wrong as the admin forms do (see
@@ -98,7 +99,10 @@ export function SetForm({
     onSubmit(checked.fields!, form),
   )
 
-  const recording = (field: 'soundcloudTrack' | 'youtubeVideo') => ({
+  // A field the set doesn't have as the form opens is folded behind a button, until it's clicked, which opens it.
+  const [unfolded, setUnfolded] = useState<RecordingName[]>([])
+  const folded = (field: RecordingName) => !initial[field] && !unfolded.includes(field)
+  const recording = (field: RecordingName) => ({
     value: form[field],
     setId,
     here,
@@ -106,6 +110,7 @@ export function SetForm({
     error: shown(field),
     onLeave: leave(field),
     onUnpicked: unpicked(field),
+    opened: unfolded.includes(field),
   })
 
   return (
@@ -165,21 +170,40 @@ export function SetForm({
 
       <GenresField genres={form.genres} onChange={(genres) => update({ genres })} error={shown('genres')} onLeave={leave('genres')} foldable />
 
-      <RecordingField kind={SOUNDCLOUD} recordings={tracks} {...recording('soundcloudTrack')} />
+      {!folded('soundcloudTrack') && <RecordingField kind={SOUNDCLOUD} recordings={tracks} {...recording('soundcloudTrack')} />}
 
-      <RecordingField kind={YOUTUBE} recordings={videos} {...recording('youtubeVideo')} />
+      {(folded('soundcloudTrack') || folded('youtubeVideo')) && (
+        <p className="admin-folded">
+          {RECORDINGS.filter(([field]) => folded(field)).map(([field, kind], i) => (
+            <Fragment key={field}>
+              {i > 0 && ' '}
+              <button type="button" aria-label={kind.unfold} onClick={() => setUnfolded((unfolded) => [...unfolded, field])}>
+                + {kind.label}
+              </button>
+            </Fragment>
+          ))}
+        </p>
+      )}
 
-      <Labeled label="Décalage de la vidéo" error={shown('videoOffset')}>
-        <input
-          value={form.videoOffset}
-          aria-invalid={shown('videoOffset') ? true : undefined}
-          onChange={(event) => update({ videoOffset: event.target.value })}
-          onBlur={leave('videoOffset')}
-          inputMode="decimal"
-          placeholder="0"
+      {!folded('youtubeVideo') && (
+        <RecordingField
+          kind={YOUTUBE}
+          recordings={videos}
+          {...recording('youtubeVideo')}
+          // Removing the video empties its offset, since a set without a video has none.
+          onChange={(youtubeVideo) => update(youtubeVideo ? { youtubeVideo } : { youtubeVideo, videoOffset: '' })}
+          beside={
+            <VideoOffsetField
+              value={form.videoOffset}
+              onChange={(videoOffset) => update({ videoOffset })}
+              unavailable={!form.youtubeVideo}
+              invalid={!!shown('videoOffset')}
+              onLeave={leave('videoOffset')}
+            />
+          }
+          besideError={shown('videoOffset')}
         />
-      </Labeled>
-      <p className="admin-hint">Où la piste commence dans la vidéo, en secondes&nbsp;: négatif quand la vidéo commence après la piste.</p>
+      )}
 
       <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />
     </form>
@@ -188,6 +212,53 @@ export function SetForm({
 
 // The field of a performer's "Candidature", by their id.
 type ApplicationFieldName = `application-${string}`
+
+// The set's track and video, which can be folded behind their buttons.
+type RecordingName = 'soundcloudTrack' | 'youtubeVideo'
+const RECORDINGS: [RecordingName, RecordingKind][] = [
+  ['soundcloudTrack', SOUNDCLOUD],
+  ['youtubeVideo', YOUTUBE],
+]
+
+// Where the set's track starts in its video, in seconds, small, beside its video, with a tooltip that says what it is, or
+// greyed out while there's no video, `unavailable`, saying so (see "Controls that can't be used" in
+// docs/design/client/admin/layout.md). What's wrong with it is said under its row (see `RecordingField`).
+function VideoOffsetField({
+  value,
+  onChange,
+  unavailable,
+  invalid,
+  onLeave,
+}: Omit<GroupProps<string>, 'error'> & { value: string; unavailable: boolean; invalid: boolean }) {
+  const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  const tooltip = useTooltip(unavailable ? VIDEO_FIRST : VIDEO_OFFSET_TIP, input)
+  return (
+    <div className="admin-field admin-video-offset">
+      <label htmlFor={id}>décalage (s)</label>
+      <span {...tooltip.anchor}>
+        <input
+          ref={input}
+          id={id}
+          aria-label="Décalage de la vidéo, en secondes"
+          aria-describedby={tooltip.describedBy}
+          aria-disabled={unavailable || undefined}
+          readOnly={unavailable}
+          value={value}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={onLeave}
+          inputMode="decimal"
+          placeholder="0"
+        />
+        {tooltip.element}
+      </span>
+    </div>
+  )
+}
+
+const VIDEO_OFFSET_TIP = ['Où la piste commence dans la vidéo, en secondes.', 'Négatif quand la vidéo commence après la piste.']
+const VIDEO_FIRST = ["Choisissez d'abord une vidéo."]
 
 // What a set's form starts with, or what it starts with given the artists and the applications, which it then waits
 // for, or null to show nothing.

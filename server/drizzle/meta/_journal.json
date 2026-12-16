@@ -281,6 +281,13 @@
       "when": 1797255346186,
       "tag": "0039_set_staff_picks",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797431509186,
+      "tag": "0040_set_offsets_without_video",
+      "breakpoints": true
     }
   ]
 }

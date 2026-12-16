@@ -38,6 +38,8 @@ export const videoRecording = ({ url, title, liveStartedAt, publishedAt, set }: 
 // What differs between the two fields.
 export type RecordingKind = {
   label: string
+  // What screen readers name the button that the field is folded behind (see set-form.tsx).
+  unfold: string
   none: string
   loading: string
   placeholder: string
@@ -52,6 +54,7 @@ export type RecordingKind = {
 
 export const SOUNDCLOUD: RecordingKind = {
   label: 'SoundCloud',
+  unfold: 'ajouter une piste SoundCloud',
   none: 'Aucune piste SoundCloud',
   loading: 'chargement des pistes…',
   placeholder: 'choisir une piste, ou coller son lien…',
@@ -65,6 +68,7 @@ export const SOUNDCLOUD: RecordingKind = {
 
 export const YOUTUBE: RecordingKind = {
   label: 'YouTube',
+  unfold: 'ajouter une vidéo YouTube',
   none: 'Aucune vidéo YouTube',
   loading: 'chargement des vidéos…',
   placeholder: 'choisir une vidéo, ou coller son lien…',

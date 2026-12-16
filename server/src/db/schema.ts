@@ -349,7 +349,8 @@ export const sets = pgTable(
     soundcloudTrackId: text('soundcloud_track_id'),
     soundcloudTrackUrl: text('soundcloud_track_url'),
     youtubeVideoId: text('youtube_video_id'),
-    // Where the set's track starts in its video, in milliseconds, 0 when they're in sync (see SET_FIELDS).
+    // Where the set's track starts in its video, in milliseconds, 0 when they're in sync, or when it has no video (see
+    // SET_FIELDS).
     youtubeVideoOffsetMs: integer('youtube_video_offset_ms').notNull().default(0),
     // The email of the team member who last changed the set, and when (null until then). Status changes don't count.
     updatedBy: text('updated_by'),
@@ -375,6 +376,8 @@ export const sets = pgTable(
     check('sets_duration', sql`${table.durationMinutes} >= 1`),
     check('sets_soundcloud_track', sql`(${table.soundcloudTrackId} is null) = (${table.soundcloudTrackUrl} is null)`),
     check('sets_youtube_video_offset', sql`abs(${table.youtubeVideoOffsetMs}) <= ${sql.raw(String(MAX_VIDEO_OFFSET_MS))}`),
+    // A set without a video has an offset of 0.
+    check('sets_youtube_video_offset_without_video', sql`${table.youtubeVideoId} is not null or ${table.youtubeVideoOffsetMs} = 0`),
     check('sets_status', oneOf(table.status, STATUSES)),
   ],
 )

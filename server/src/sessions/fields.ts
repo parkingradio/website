@@ -257,6 +257,13 @@ export const Genre = z.enum(GENRES, { error: BAD_GENRE })
 export const MAX_VIDEO_OFFSET_MS = 24 * 60 * 60 * 1000
 const VIDEO_OFFSET = `The video offset must be a whole number of milliseconds, from -${MAX_VIDEO_OFFSET_MS} to ${MAX_VIDEO_OFFSET_MS}`
 
+// The rule of a set's video and its offset, the offset being 0 when it's left out (see "Links" in
+// docs/design/server/sessions.md).
+export function brokenSetRule({ youtubeVideo, youtubeVideoOffsetMs = 0 }: { youtubeVideo: string | null; youtubeVideoOffsetMs?: number }): BrokenRule | null {
+  if (youtubeVideo === null && youtubeVideoOffsetMs !== 0) return { message: 'A set without a video has a video offset of 0', field: 'youtubeVideoOffsetMs' }
+  return null
+}
+
 const SET_APPLICATIONS =
   "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
 
@@ -293,7 +300,7 @@ export const SET_FIELDS = {
     .optional()
     .meta({
       description:
-        "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync",
+        "Where the set's track starts in its video, in milliseconds: at any point of the track, the video is that much further, e.g. 4500 when the track starts 4.5 s into the video, or -4500 when the video starts 4.5 s into the track. Left out when the set is added, 0, which has them in sync. A set without a video has 0, which removing its video resets it to: another offset without a video is refused",
     }),
   // In no order, like a session's assignees: responses give them in the order of their artists among the performers.
   applications: z
@@ -310,7 +317,10 @@ export const SET_CHANGE_FIELDS = {
   }),
 }
 
-export const SetFields = z.strictObject(SET_FIELDS, { error: objectError('A set must be an object with its fields') }).meta({ id: 'SetFields' })
+export const SetFields = z
+  .strictObject(SET_FIELDS, { error: objectError('A set must be an object with its fields') })
+  .superRefine(checking(brokenSetRule))
+  .meta({ id: 'SetFields' })
 export type SetFields = z.output<typeof SetFields>
 
 // Where a set goes among its session's sets, when it's moved (see "Sets' order" in docs/design/server/sessions.md): from 0,

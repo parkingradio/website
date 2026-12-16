@@ -474,7 +474,8 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
   if (otherPerformanceType.error) errors.otherPerformanceType = otherPerformanceType.error
   const soundcloudTrack = form.soundcloudTrack.trim()
   const youtubeVideo = form.youtubeVideo.trim()
-  const youtubeVideoOffsetMs = videoOffsetMs(form.videoOffset)
+  // 0 without a video, as the server has it (see "Links" in docs/design/server/sessions.md).
+  const youtubeVideoOffsetMs = youtubeVideo ? videoOffsetMs(form.videoOffset) : 0
   if (youtubeVideoOffsetMs === null) {
     errors.videoOffset = 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.'
   }

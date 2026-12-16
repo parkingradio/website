@@ -365,9 +365,17 @@ has:
   have none, replacing those the set had, even genres picked by hand. Genres that differ from the performers' (see
   [Sets](../../server/sessions.md#sets)) are picked once the performers are. Opening a set's form leaves them as they are.
 - "SoundCloud" and "YouTube": the set's track and its video (see [Links](../../server/sessions.md#links) and below).
-- "Décalage de la vidéo": where the set's track starts in its video, in seconds, e.g. "4,5", or "-4,5" when the video
-  starts after the track (see [Links](../../server/sessions.md#links)), with up to 3 decimals, after a comma or a
-  point. Empty is 0, which has them in sync, and a new set's starts empty. A line under it says what it is.
+  Each one the set doesn't have as the form opens, e.g. a new set's, is folded into a button, "+ SoundCloud" or
+  "+ YouTube", on a single line in place of the fields. Screen readers name them "ajouter une piste SoundCloud" and
+  "ajouter une vidéo YouTube". Clicking one shows its field in its place, its list open, and gives it the focus. Once
+  shown, the field stays so, even emptied, until the form closes.
+- "décalage (s)", small, on the right of "YouTube", whenever it's shown: where the set's track starts in its video, in
+  seconds, e.g. "4,5", or "-4,5" when the video starts after the track (see [Links](../../server/sessions.md#links)),
+  with up to 3 decimals, after a comma or a point. Empty is 0, which has them in sync, and a new set's starts empty.
+  Screen readers name it "Décalage de la vidéo, en secondes", and its tooltip says what it is (see
+  [Tooltips](layout.md#tooltips)). While "YouTube" has no video, it can't be used, saying « Choisissez d'abord une
+  vidéo. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)): picking "Aucune vidéo YouTube"
+  empties it, since a set without a video has 0. The video's link is under both.
 
 "SoundCloud" picks the set's track among Parking Radio's tracks (see
 [Parking Radio's tracks](../../server/radio.md#parking-radios-tracks)), and "YouTube" its video among the channel's

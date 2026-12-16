@@ -65,6 +65,7 @@
 
 .admin button:disabled,
 .admin button[aria-disabled='true'],
+.admin input[aria-disabled='true'],
 .admin-status-select:disabled,
 .admin .combobox:has(input:disabled) {
   opacity: 0.5;
@@ -1054,8 +1055,8 @@ dl.admin-record {
   margin: 0;
 }
 
-/* A field folded behind "modifier", showing only its value. */
-.admin-form fieldset .admin-folded {
+/* A field folded behind "modifier", showing only its value, or a set's track and video, folded behind their buttons. */
+.admin-form .admin-folded {
   margin: 0;
 }
 
@@ -1169,6 +1170,41 @@ dl.admin-record {
   flex-direction: column;
   gap: 0.35rem;
   align-self: stretch;
+}
+
+/* A set's video, and its offset beside it, as wide as "-12,345", on phones too. */
+.admin-recording-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.admin-recording-row > .admin-field:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-form .admin-video-offset {
+  flex: none;
+  width: 6.75rem;
+}
+
+.admin-form .admin-video-offset label {
+  white-space: nowrap;
+}
+
+.admin-form .admin-video-offset input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Greyed out with its label while there's no video, without a caret. */
+.admin-form .admin-video-offset:has(input[aria-disabled='true']) label {
+  opacity: 0.5;
+}
+
+.admin-form .admin-video-offset input[aria-disabled='true'] {
+  caret-color: transparent;
 }
 
 .admin-form .admin-field-error {
