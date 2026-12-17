@@ -94,6 +94,14 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+// Why fetch failed: it says so in its error's cause, e.g. that a host can't be found, or only with its code, e.g.
+// ECONNREFUSED when none of the host's addresses accept connections.
+export function whyUnreachable(error: unknown): string {
+  const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
+  const code = cause instanceof Error && 'code' in cause ? String(cause.code) : ''
+  return errorMessage(cause) || code || errorMessage(error)
+}
+
 // Whether a query failed because it broke the constraint `name`, e.g. a unique index. Drizzle wraps the database's
 // error, which names the constraint.
 export function violatesConstraint(error: unknown, name: string): boolean {

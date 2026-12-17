@@ -132,8 +132,8 @@ are still read as usual. The integration tests use it. It must never be set in a
 
 `YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
 accepts any credentials in the right format on the Configuration page, lists the videos of
-`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, gives every channel the
-handle `@parkingdotradio`, and lives are simulated with:
+`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, of which only the former
+have thumbnails, for sets' covers, gives every channel the handle `@parkingdotradio`, and lives are simulated with:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, whyUnreachable } from '../api/errors.js'
 
 // A minimal client for Discord's HTTP API (https://discord.com/developers/docs/reference), which checks that a bot can
 // follow a channel (see "The Discord credentials" in docs/design/server/chat.md).
@@ -79,14 +79,8 @@ export type Discord = {
 async function get<T>(botToken: string, path: string, resource: string, schema: z.ZodType<T>, channelNotFound = false): Promise<T> {
   if (!botToken || !BOT_TOKEN.test(botToken)) throw new DiscordRefused(NOT_A_BOT_TOKEN)
   const redact = (message: string) => message.replaceAll(botToken, '[token]')
-  // Fetch says why it failed in its error's cause, e.g. that discord.com can't be found, or only with its code, e.g.
-  // ECONNREFUSED when none of its addresses accept connections. Fetch's error isn't kept as the cause of this one, since
-  // the logs would include it, unredacted.
-  const unreachable = (error: unknown) => {
-    const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
-    const code = cause instanceof Error && 'code' in cause ? String(cause.code) : ''
-    return new Error(`Discord cannot be reached: ${redact(errorMessage(cause) || code || errorMessage(error))}`)
-  }
+  // Fetch's error isn't kept as the cause of this one, since the logs would include it, unredacted.
+  const unreachable = (error: unknown) => new Error(`Discord cannot be reached: ${redact(whyUnreachable(error))}`)
   let response: Response
   try {
     response = await fetch(`${API}${path}`, {

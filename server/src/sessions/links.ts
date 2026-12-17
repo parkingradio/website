@@ -52,10 +52,15 @@ export function youtubeVideoUrl(id: string): string {
   return `https://www.youtube.com/watch?v=${id}`
 }
 
-// A set's cover: its video's thumbnail on YouTube, at its 1280 × 720 size, or null without a video (see "Covers" in
-// docs/design/server/sessions.md).
-export function setCover(youtubeVideoId: string | null): string | null {
-  return youtubeVideoId === null ? null : `https://i.ytimg.com/vi/${youtubeVideoId}/maxresdefault.jpg`
+// The address of the 1280 × 720 size of a video's thumbnail on YouTube, which YouTube may not have.
+export function thumbnailUrl(youtubeVideoId: string): string {
+  return `https://i.ytimg.com/vi/${youtubeVideoId}/maxresdefault.jpg`
+}
+
+// A set's cover: its video's thumbnail on YouTube, at its 1280 × 720 size, once YouTube was found to have it, or null (see
+// "Covers" in docs/design/server/sessions.md).
+export function setCover({ youtubeVideoId, hasCover }: { youtubeVideoId: string | null; hasCover: boolean }): string | null {
+  return youtubeVideoId !== null && hasCover ? thumbnailUrl(youtubeVideoId) : null
 }
 
 // A link to a track on soundcloud.com, e.g. "https://soundcloud.com/parkingdotradio/3tons", or a private track's private

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { QUEBEC_TIME_ZONE, formatLongQuebecDay, formatQuebecTime } from '../../quebec-time'
 import { lineupOf, thumbnailOf, weekday } from './events'
 import type { PublicEvent } from './events'
@@ -47,19 +46,7 @@ export function BoxLink({ event }: { event: PublicEvent }) {
 // The event's flyer, or the cover in its place (see thumbnailOf), or else the placeholder.
 function Flyer({ event }: { event: PublicEvent }) {
   const thumbnail = thumbnailOf(event)
-  if (!thumbnail) return <Placeholder />
-  if (thumbnail.kind === 'flyer') return <img src={thumbnail.url} alt="" loading="lazy" />
-  return <Cover url={thumbnail.url} />
-}
-
-// A cover, or the placeholder in its place when it can't be loaded.
-function Cover({ url }: { url: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return <Placeholder />
-  return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
-}
-
-function Placeholder() {
+  if (thumbnail) return <img src={thumbnail} alt="" loading="lazy" />
   return (
     <span className="placeholder">
       parking

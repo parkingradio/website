@@ -58,7 +58,8 @@ expect_status 200
 expect_body_contains "\"upcoming\":[{\"id\":\"${session}\",\"title\":\"LES MARÉES TAKEOVER\""
 expect_body_contains "\"flyer\":{\"320\":\"${flyer}/w320.v2.webp\",\"1280\":\"${flyer}/w1280.v2.webp\"}"
 expect_body_contains "\"lineup\":[{\"id\":\"${aube}\",\"name\":\"Aube\"}]"
-expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"youtubeVideoOffsetMs":0,"cover":"https://i.ytimg.com/vi/eVeNtSvId01/maxresdefault.jpg"'
+# Without a cover, since the stand-in for YouTube doesn't have the thumbnail of a made-up video.
+expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"youtubeVideoOffsetMs":0,"cover":null'
 echo "  and so are its sets, on their own"
 request "${BASE_URL}/api/sets?${RANGE}&recorded=true"
 expect_status 200

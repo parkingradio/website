@@ -120,6 +120,13 @@ const rotation = () => ok('GET', '/api/admin/radio/rotation')
 const onAir = (query = '') => ok('GET', `/api/on-air${query}`)
 const onAirId = async () => (await onAir()).current?.set.id ?? null
 
+// Makes YouTube have the thumbnails of every set's video, which are then their covers (see sessions/covers.ts).
+async function thumbnailsFound() {
+  await database.db.execute(
+    sql`insert into video_thumbnails select youtube_video_id, true, now() from sets where youtube_video_id is not null on conflict do nothing`,
+  )
+}
+
 // Makes the set on air have started `ms` earlier than it did.
 async function rewind(ms: number) {
   await database.db.execute(sql`update radio_rotation set on_air_started_at = on_air_started_at - ${`${ms} milliseconds`}::interval`)
@@ -152,6 +159,7 @@ describe('the rotation of sets', () => {
     expect(changed.sets[1].soundcloudTrack.url).toBe(linkOf(session, 0))
     expect(linkOf(session, 0)).toContain('/s-SeCrEt')
 
+    await thumbnailsFound()
     const now = await onAir('?upcoming=4')
     expect(now.current).toEqual({
       set: {
@@ -484,6 +492,7 @@ describe('a set that can be added to the rotation', () => {
     // What streams take, which is never given.
     answers.set(linkOf(added, 0), { state: 'playable', durationMs: 2 * HOUR, secretToken: 's-StReAmOnLy' })
 
+    await thumbnailsFound()
     const response = await ok('GET', `/api/admin/radio/rotation/candidates/${x.toUpperCase()}`)
     expect(response).toEqual({
       ok: true,

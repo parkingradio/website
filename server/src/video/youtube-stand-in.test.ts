@@ -121,4 +121,11 @@ describe('the stand-in for YouTube', () => {
     expect(videos.filter(({ id }) => id === first.id)).toEqual([{ ...live, publishedAt: NOW, liveStartedAt: NOW }])
     expect(videos).toHaveLength(others.length + 1)
   })
+
+  it('only has the thumbnails of its videos, which are real, and not those of the lives it makes up', async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    expect(await standIn.hasThumbnail(STAND_IN_VIDEOS[0].id)).toBe(true)
+    expect(await standIn.hasThumbnail(standIn.startLive().id)).toBe(false)
+    expect(await standIn.hasThumbnail('oNdEcOmMuN1')).toBe(false)
+  })
 })

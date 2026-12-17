@@ -851,6 +851,13 @@ describe("the radio's picture", () => {
     expect(document.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://covers.test/aurore.jpg')
   })
 
+  it('shows only the box for a set without a cover, which still turns the picture on', async () => {
+    await home(airing({ ...FILMED, cover: null }, 60))
+    expect(document.querySelector('.youtube-cover img')).not.toBeInTheDocument()
+    showPicture()
+    expect(shownPicture()).not.toHaveClass('idle')
+  })
+
   it('stops the radio with the floating picture’s « × », which plays from its stream again, with the cover in the box', async () => {
     await home()
     heard()

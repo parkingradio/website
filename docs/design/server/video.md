@@ -3,7 +3,8 @@
 The server reads Parking Radio's YouTube channel to detect its lives, which take over the radio while they last (see
 [On air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees, and lists its videos, so
 that a set can be given its video by picking it (see [The channel's videos](#the-channels-videos)). A set's video is
-its own link, which isn't checked against YouTube (see [Links, in Sessions](sessions.md#links)).
+its own link, which isn't checked against YouTube (see [Links, in Sessions](sessions.md#links)): only its thumbnail
+is, for the set's cover (see [Covers, in Sessions](sessions.md#covers)).
 
 ## Reading YouTube
 
@@ -90,7 +91,8 @@ reaches it (see "YouTube" in the [README](../../../README.md#youtube)): it accep
 for any channel, whose handle is `@parkingdotradio`, and lives are simulated through endpoints that only exist with the
 stand-in, with videos of their own, or with a real YouTube video, so that the site can play it. The channel's videos are
 then a sample of Parking Radio's, `STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated lives
-that have started.
+that have started. Only the videos of `STAND_IN_VIDEOS`, which are real, have thumbnails (see
+[Covers, in Sessions](sessions.md#covers)).
 
 ## `GET /api/admin/video/credentials`
 

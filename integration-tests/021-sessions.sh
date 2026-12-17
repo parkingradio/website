@@ -427,7 +427,8 @@ expect_body_contains "\"id\":\"${first}\",\"start\":\"2026-11-14T21:00:00-05:00\
 expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"},{\"id\":\"${ana}\",\"name\":\"Ana\"}]"
 expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"},{\"id\":\"${ana}\",\"name\":\"Ana\"}],\"durationMinutes\":60,\"performanceTypes\""
 expect_body_contains '"performanceTypes":["dj","live-performance"],"otherPerformanceType":"Synthé modulaire","genres":["ambient","techno"],"soundcloudTrack":null'
-expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0,"cover":"https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"'
+# Without a cover: the stand-in for YouTube only has the thumbnails of its own videos.
+expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0,"cover":null'
 expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\",\"updatedBy\":null,\"updatedAt\":null,\"status\":\"planned\""
 
 echo "  performers have to be artists who exist, a set's session has to exist, and nothing is saved otherwise"
@@ -666,9 +667,10 @@ echo "  where a set's track starts in its video is kept, either way, up to a day
 json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":-4500}'
 expect_status 400
 expect_body_contains '"error":"A set without a video has a video offset of 0"'
-json PATCH "${SETS}/${later}" '{"youtubeVideo":"oFfSeTvId01","youtubeVideoOffsetMs":-4500}'
+# One of the stand-in's videos, whose thumbnail it has, which is then the set's cover.
+json PATCH "${SETS}/${later}" '{"youtubeVideo":"fKOHZ10XrIQ","youtubeVideoOffsetMs":-4500}'
 expect_status 200
-expect_body_contains '"youtubeVideoOffsetMs":-4500'
+expect_body_contains '"youtubeVideoOffsetMs":-4500,"cover":"https://i.ytimg.com/vi/fKOHZ10XrIQ/maxresdefault.jpg"'
 json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":86400001}'
 expect_status 400
 [ "$(sql "select youtube_video_offset_ms from sets where id = '${later}'")" = -4500 ] || fail "expected the set to keep its video offset"

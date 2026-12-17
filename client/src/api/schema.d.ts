@@ -4526,7 +4526,7 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
             staffPick: boolean;
@@ -4709,7 +4709,7 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
             staffPick: boolean;
@@ -4839,7 +4839,7 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             session: {
                 id: string;
@@ -4855,7 +4855,7 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             session: {
                 id: string;
@@ -4886,7 +4886,7 @@ export interface components {
             /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             session: {
                 id: string;
@@ -4977,7 +4977,7 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */
             applications: components["schemas"]["SetApplicationLink"][];
@@ -5051,7 +5051,7 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
-            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has none */
+            /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */
             applications: components["schemas"]["SetApplicationLink"][];

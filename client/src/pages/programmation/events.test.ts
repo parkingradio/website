@@ -105,15 +105,15 @@ describe('thumbnailOf', () => {
   const thumbnail = (fields: Partial<PublicEvent>) => thumbnailOf(publicEvent({ id: 'live', start, ...fields }))
 
   it('gives the flyer, at its 320-pixel size, even when the event has a single set with a cover', () => {
-    expect(thumbnail({ flyer })).toEqual({ kind: 'flyer', url: flyer[320] })
-    expect(thumbnail({ flyer, sets: [filmed('Ondine')] })).toEqual({ kind: 'flyer', url: flyer[320] })
+    expect(thumbnail({ flyer })).toBe(flyer[320])
+    expect(thumbnail({ flyer, sets: [filmed('Ondine')] })).toBe(flyer[320])
   })
 
   it('gives the cover of the only set that is not cancelled, for an event without a flyer', () => {
-    const cover = { kind: 'cover', url: 'https://i.ytimg.com/vi/Ondine/maxresdefault.jpg' }
-    expect(thumbnail({ sets: [filmed('Ondine')] })).toEqual(cover)
+    const cover = 'https://i.ytimg.com/vi/Ondine/maxresdefault.jpg'
+    expect(thumbnail({ sets: [filmed('Ondine')] })).toBe(cover)
     // The cancelled set doesn't count, even with a cover.
-    expect(thumbnail({ sets: [{ ...filmed('Brume'), cancelled: true }, filmed('Ondine')] })).toEqual(cover)
+    expect(thumbnail({ sets: [{ ...filmed('Brume'), cancelled: true }, filmed('Ondine')] })).toBe(cover)
   })
 
   it('gives none without a flyer, unless there is only one set that is not cancelled, with a cover', () => {

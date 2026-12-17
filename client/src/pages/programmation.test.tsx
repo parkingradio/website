@@ -216,13 +216,6 @@ describe('the list', () => {
       expect(cover).toHaveAttribute('src', COVER)
       expect(cover).toHaveAttribute('loading', 'lazy')
     })
-
-    it("shows the placeholder when the cover can't be loaded", () => {
-      renderWorkshop()
-      fireEvent.error(imageOf('ATELIER DE DJing')!)
-      expect(imageOf('ATELIER DE DJing')).toBeNull()
-      expect(lineOf('ATELIER DE DJing').querySelector('.flyer .placeholder')).toBeInTheDocument()
-    })
   })
 
   it('links only « voir sur RA » to the event on RA, named after the event, and nothing for an event without one', () => {

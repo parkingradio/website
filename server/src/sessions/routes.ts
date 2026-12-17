@@ -72,7 +72,10 @@ export const SetBody = z
     }),
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video" }),
-    cover: z.string().nullable().meta({ description: "Its cover's URL, its video's thumbnail on YouTube, or null when it has none" }),
+    cover: z
+      .string()
+      .nullable()
+      .meta({ description: "Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet" }),
     applications: z
       .array(SetApplicationLink)
       .meta({ description: 'The applications it comes from, at most one per performer, in the order of their artists among the performers' }),
@@ -276,7 +279,7 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
-    cover: setCover(row.youtubeVideoId),
+    cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     ...tracked(row),
     staffPick: row.staffPick,
@@ -375,9 +378,16 @@ type SessionsOptions = {
   // The id of the track a link to it on soundcloud.com leads to, through the SoundCloud app, or null when SoundCloud
   // shows no track there. Throws a NoSoundCloudCredentials until the app's credentials are entered.
   resolveTrack: (link: string) => Promise<string | null>
+  // Checks whether YouTube has the thumbnails of the videos it's given, for their sets' covers, and resolves once it
+  // knows, or after `ms` (see `CoverChecks` in covers.ts). Without it, e.g. in tests that
+  // aren't about covers, sets are saved without checking.
+  checkCovers?: (videoIds: string[], ms: number) => Promise<void>
 }
 
-export async function sessionsRoutes(app: FastifyInstance, { store, photos, resolveTrack }: SessionsOptions) {
+// How long saving sets waits for YouTube to say whether it has their videos' thumbnails, all of them together.
+export const COVERS_WAIT_MS = 3000
+
+export async function sessionsRoutes(app: FastifyInstance, { store, photos, resolveTrack, checkCovers }: SessionsOptions) {
   // Needed by `readSessionForm`, which sets its own limits.
   await app.register(multipart)
 
@@ -459,6 +469,13 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     const track = soundcloudTrack === null ? null : await trackId(soundcloudTrack, before)
     if (typeof track === 'object' && track !== null) return track
     return { ...changes, soundcloudTrackId: track, soundcloudTrackUrl: soundcloudTrack }
+  }
+
+  // Checks the thumbnails of `videoIds`, the new videos of the sets being saved, as they're saved, so that they're saved
+  // with their covers (see "Covers" in docs/design/server/sessions.md).
+  async function checkThumbnails(videoIds: (string | null | undefined)[]) {
+    const videos = videoIds.filter((id) => typeof id === 'string')
+    if (checkCovers && videos.length > 0) await checkCovers(videos, COVERS_WAIT_MS)
   }
 
   function statusChangedBy(by: string): StatusChangedBy {
@@ -554,7 +571,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         if ('error' in saved) return fail(reply, { ...saved, setIndex })
         sets.push({ ...saved, createdBy })
       }
-      const flyer = await storePhoto(photos, sent.flyer, 'sessions')
+      const [flyer] = await Promise.all([storePhoto(photos, sent.flyer, 'sessions'), checkThumbnails(sets.map((set) => set.youtubeVideoId))])
       const session = { ...sessionChanges(fields), flyer, createdBy }
       // It can't be missing once it's added.
       return saving(reply, NO_SUCH_SESSION_ERROR, () => store.create(session, sets), flyer?.key)
@@ -739,8 +756,11 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       const refused = notAssigned(session, onlyAssignedTo)
       if (refused) return fail(reply, refused)
       if (session.status === 'cancelled') return fail(reply, { status: 409, error: SESSION_CANCELLED, session })
+      // While the track is resolved.
+      const checking = checkThumbnails([request.body.youtubeVideo])
       const saved = await setChanges(request.body, null)
       if ('error' in saved) return fail(reply, saved)
+      await checking
       const set = { ...saved, createdBy: request.user!.email }
       return saving(reply, NO_SUCH_SESSION_ERROR, () => store.addSet(session.id, set, onlyAssignedTo))
     },
@@ -813,8 +833,11 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       const onlyAssignedTo = sessionsLimitedTo(request.user!)
       const refused = notAssigned(before, onlyAssignedTo)
       if (refused) return fail(reply, refused)
+      // Only a new video, while the track is resolved.
+      const checking = checkThumbnails(request.body.youtubeVideo === before.youtubeVideoId ? [] : [request.body.youtubeVideo])
       const saved = await setChanges(request.body, before)
       if ('error' in saved) return fail(reply, saved)
+      await checking
       const changes = { ...saved, updatedBy: request.user!.email, updatedAt: new Date() }
       return saving(reply, NO_SUCH_SET, () => store.updateSet(before.id, changes, onlyAssignedTo))
     },

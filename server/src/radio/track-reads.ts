@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { withoutValues } from '../api/errors.js'
-import { pause } from '../core/pause.js'
+import { eachConcurrently, pause, within } from '../core/pause.js'
 import { NO_CREDENTIALS, NoSoundCloudCredentials } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import { SoundCloudStatusError } from './soundcloud.js'
@@ -92,24 +92,7 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
   }
 
   // Reads `tracks`, a few at a time, unless it stops meanwhile.
-  async function readAll(tracks: Track[]) {
-    const queue = [...tracks]
-    const worker = async () => {
-      for (let track = queue.shift(); track && !stopping.signal.aborted; track = queue.shift()) await readShared(track)
-    }
-    await Promise.all(Array.from({ length: Math.min(CONCURRENT_READS, queue.length) }, worker))
-  }
-
-  // Waits for `reading`, which never fails, for up to `ms`: it goes on once the time is up, without anyone waiting for it.
-  async function within(reading: Promise<void>, ms: number) {
-    let timer: NodeJS.Timeout | undefined
-    const timeout = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))
-    try {
-      await Promise.race([reading, timeout])
-    } finally {
-      clearTimeout(timer)
-    }
-  }
+  const readAll = (tracks: Track[]) => eachConcurrently(tracks, CONCURRENT_READS, stopping.signal, readShared)
 
   const reads: TrackReads = {
     async readDue(ms) {

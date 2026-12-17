@@ -8,7 +8,7 @@ import type { ApplicationDecision } from '../applications/fields.js'
 import type { GenreId } from '../artists/profile.js'
 import type { NewPhoto } from '../artists/store.js'
 import type { Queryable } from '../db/connection.js'
-import { applications, artists, collectives, sessionAssignees, sessions, setApplications, setPerformers, sets, setTrackReads, users } from '../db/schema.js'
+import { applications, artists, collectives, sessionAssignees, sessions, setApplications, setPerformers, sets, setTrackReads, users, videoThumbnails } from '../db/schema.js'
 import { ASSIGNEES_FOR_STAFF, NOT_THE_ASSIGNEE } from '../team/roles.js'
 import { isUuid } from '../db/uuid.js'
 import {
@@ -32,10 +32,11 @@ import type { BrokenRule, SentPerformer, Status } from './fields.js'
 export type StoredApplicationLink = { id: string; receivedAt: Date }
 export type StoredSetApplication = StoredApplicationLink & { artistId: string }
 
-// A set, as the database keeps it, with its performers, in order, and its applications, in the order of their artists
-// among its performers. Its position is its place among its session's sets, from 0 (see "sets" in db/schema.ts).
+// A set, as the database keeps it, with its performers, in order, its applications, in the order of their artists among
+// its performers, and whether YouTube was last found to have its video's thumbnail, for its cover (see sessions/covers.ts).
+// Its position is its place among its session's sets, from 0 (see "sets" in db/schema.ts).
 export type SetRow = typeof sets.$inferSelect
-export type StoredSet = SetRow & { performers: Reference[]; applications: StoredSetApplication[] }
+export type StoredSet = SetRow & { performers: Reference[]; applications: StoredSetApplication[]; hasCover: boolean }
 
 // A session, as the database keeps it, with the collective whose takeover it is, its application, its assignees, by
 // email, as the team's list has them, and its sets, in order.
@@ -347,9 +348,14 @@ function bySet<T extends { setId: string }>(rows: T[]): Map<string, Omit<T, 'set
 
 // The sets of the sessions `sessionIds`, by session, in order, with their performers and their applications.
 async function setsOf(db: Queryable, sessionIds: string[]): Promise<Map<string, StoredSet[]>> {
-  const rows = await db.select().from(sets).where(inArray(sets.sessionId, sessionIds)).orderBy(asc(sets.position))
+  const rows = await db
+    .select({ set: sets, hasCover: videoThumbnails.found })
+    .from(sets)
+    .leftJoin(videoThumbnails, eq(videoThumbnails.videoId, sets.youtubeVideoId))
+    .where(inArray(sets.sessionId, sessionIds))
+    .orderBy(asc(sets.position))
   if (rows.length === 0) return new Map()
-  const setIds = rows.map(({ id }) => id)
+  const setIds = rows.map(({ set }) => set.id)
   const [performers, applicationRows] = await Promise.all([
     db
       .select({ setId: setPerformers.setId, id: artists.id, name: artists.name })
@@ -370,9 +376,14 @@ async function setsOf(db: Queryable, sessionIds: string[]): Promise<Map<string, 
   const performersOf = bySet(performers)
   const applicationsOf = bySet(applicationRows)
   const found = new Map<string, StoredSet[]>()
-  for (const set of rows) {
+  for (const { set, hasCover } of rows) {
     if (!found.has(set.sessionId)) found.set(set.sessionId, [])
-    found.get(set.sessionId)!.push({ ...set, performers: performersOf.get(set.id) ?? [], applications: applicationsOf.get(set.id) ?? [] })
+    found.get(set.sessionId)!.push({
+      ...set,
+      performers: performersOf.get(set.id) ?? [],
+      applications: applicationsOf.get(set.id) ?? [],
+      hasCover: hasCover ?? false,
+    })
   }
   return found
 }

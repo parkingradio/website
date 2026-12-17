@@ -38,6 +38,7 @@ import { soundCloudAppRoutes } from './radio/soundcloud-app-routes.js'
 import { soundCloudTracksRoutes } from './radio/soundcloud-tracks.js'
 import type { SoundCloudApp } from './radio/soundcloud-app.js'
 import type { TrackReads } from './radio/track-reads.js'
+import type { CoverChecks } from './sessions/covers.js'
 import { sessionsRoutes } from './sessions/routes.js'
 import { channelVideosRoutes } from './video/channel-videos.js'
 import type { YouTubeCredentialsStore } from './video/credentials.js'
@@ -77,6 +78,8 @@ export type Dependencies = {
   youtubeCredentials: YouTubeCredentialsStore
   // What's read from YouTube, the video and the lives.
   videoReads: VideoReads
+  // The checks of whether YouTube has the thumbnails of sets' videos, for their covers.
+  coverChecks: CoverChecks
   artists: ArtistsStore
   collectives: CollectivesStore
   // Artists' and collectives' photos, and sessions' flyers.
@@ -131,7 +134,12 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
     settings: deps.applicationsSettings,
     sendEmail: deps.sendEmail,
   })
-  await app.register(sessionsRoutes, { store: deps.sessions, photos: deps.photos, resolveTrack: (link) => deps.soundcloud.resolveTrack(link) })
+  await app.register(sessionsRoutes, {
+    store: deps.sessions,
+    photos: deps.photos,
+    resolveTrack: (link) => deps.soundcloud.resolveTrack(link),
+    checkCovers: (videoIds, ms) => deps.coverChecks.check(videoIds, ms),
+  })
   await app.register(raPublicationRoutes, {
     store: deps.sessions,
     team: deps.team,

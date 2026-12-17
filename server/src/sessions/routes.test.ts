@@ -11,12 +11,22 @@ import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
 import { MAX_MINUTES } from './fields.js'
 import { BrokenFields, Conflict, Forbidden, NoSuchReference, flyerColumns } from './store.js'
 import type { NewSet, SessionsStore, StoredSession, StoredSet } from './store.js'
-import { sessionsRoutes } from './routes.js'
+import { COVERS_WAIT_MS, sessionsRoutes } from './routes.js'
+import { coverChecks } from './covers.js'
+import type { CoversStore } from './covers.js'
 
 // A fake database: the sessions, with their sets, and the artists and collectives that exist, by id. It doesn't check the
 // rules of sessions, which the integration tests and the property-based tests cover against a real database (see
 // integration-tests/021-sessions.sh and rules.db.test.ts): the tests below make it throw what the real one would.
 let rows: StoredSession[] = []
+// What YouTube answered about each video's thumbnail, by video: whether it has it (see `hasThumbnail` below).
+let thumbnails = new Map<string, { found: boolean; checkedAt: Date }>()
+const covers: CoversStore = {
+  due: async () => [],
+  save: async (videoId, found, checkedAt) => void thumbnails.set(videoId, { found, checkedAt }),
+}
+// Whether a set with the video `videoId` has a cover, as the database would find it.
+const hasCover = (videoId: string | null | undefined) => (videoId ? (thumbnails.get(videoId)?.found ?? false) : false)
 const NAMES: Record<string, string> = { 'artist-1': 'Ana', 'artist-2': 'Brume', 'artist-3': 'Cyan', 'artist-4': 'Dune', 'collective-1': 'Les Ondes' }
 let nextId = 0
 const CREATED_AT = new Date('2026-11-01T12:00:00Z')
@@ -72,7 +82,8 @@ function changeSession(id: string, changes: Partial<StoredSession>) {
 function changeSet(id: string, changes: Partial<StoredSet>) {
   const session = sessionOf(id)
   if (!session) return null
-  session.sets = session.sets.map((set) => (set.id === id ? { ...set, ...defined(changes) } : set))
+  const cover = changes.youtubeVideoId === undefined ? {} : { hasCover: hasCover(changes.youtubeVideoId) }
+  session.sets = session.sets.map((set) => (set.id === id ? { ...set, ...defined(changes), ...cover } : set))
   return session
 }
 
@@ -96,6 +107,7 @@ function newSet(sessionId: string, { performers: sent, applicationIds, ...set }:
     ...performers(sent),
     applications: [],
     ...setApplications(applicationIds),
+    hasCover: hasCover(set.youtubeVideoId),
   }
 }
 
@@ -208,6 +220,8 @@ const stored = photos.stored
 
 // SoundCloud, through the SoundCloud app.
 const resolveTrack = vi.fn<(link: string) => Promise<string | null>>()
+// Whether YouTube has a video's thumbnail.
+const hasThumbnail = vi.fn<(videoId: string) => Promise<boolean>>()
 
 function session(changes: object = {}) {
   return {
@@ -247,7 +261,8 @@ async function buildApp(logs?: string[]) {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, { [RESIDENT.id]: 'resident' })
-  await app.register(sessionsRoutes, { store, photos, resolveTrack })
+  const checks = coverChecks({ store: covers, youtube: { hasThumbnail }, log: app.log })
+  await app.register(sessionsRoutes, { store, photos, resolveTrack, checkCovers: checks.check })
   return app
 }
 
@@ -286,10 +301,12 @@ describe('sessions routes', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
     rows = []
+    thumbnails = new Map()
     nextId = 0
     photos.reset()
     vi.clearAllMocks()
     resolveTrack.mockImplementation(async (link) => (link.startsWith('https://soundcloud.com/parkingdotradio/') ? '42' : null))
+    hasThumbnail.mockResolvedValue(true)
   })
 
   afterEach(() => {
@@ -1769,6 +1786,28 @@ describe('sessions routes', () => {
       expect(resolveTrack).not.toHaveBeenCalled()
     })
 
+    it("saves a set given another video, without a cover, when YouTube doesn't say within 3 s whether it has its thumbnail", async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      hasThumbnail.mockClear().mockReturnValue(new Promise(() => {}))
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        const responding = send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideo: 'https://youtu.be/aBcDeFgHiJk' })
+        await vi.waitFor(() => expect(hasThumbnail).toHaveBeenCalled())
+        await vi.advanceTimersByTimeAsync(COVERS_WAIT_MS)
+        const response = await responding
+
+        expect(response.statusCode).toBe(200)
+        expect(response.json().session.sets[0]).toMatchObject({ youtubeVideo: { id: 'aBcDeFgHiJk' }, cover: null })
+        expect(hasThumbnail).toHaveBeenCalledWith('aBcDeFgHiJk', expect.any(AbortSignal))
+      } finally {
+        vi.useRealTimers()
+      }
+      // Only a new video is checked.
+      await send(app, 'PATCH', '/api/admin/sets/set-2', { youtubeVideo: 'aBcDeFgHiJk', durationMinutes: 30 })
+      expect(hasThumbnail).toHaveBeenCalledTimes(1)
+    })
+
     it("doesn't resolve the set's own track again when it is sent, so that it can be changed without SoundCloud", async () => {
       const app = await buildApp()
       await sessionWithSet(app)
@@ -1979,17 +2018,19 @@ describe('sessions routes', () => {
       return app.inject({ method: 'PUT', url: `/api/admin/sessions/${id}/flyer`, ...multipartBody({ flyer: JPEG }), cookies: await sessionCookies(RESIDENT) })
     }
 
-    it('are refused about a session that is not theirs before SoundCloud is asked, or a flyer is stored, but after a 404', async () => {
+    it('are refused about a session that is not theirs before SoundCloud or YouTube is asked, or a flyer is stored, but after a 404', async () => {
       const app = await buildApp()
       await residentsAndOther(app)
+      hasThumbnail.mockClear()
       for (const response of [
         await asResident(app, 'POST', '/api/admin/sessions/session-3/sets', set()),
-        await asResident(app, 'PATCH', '/api/admin/sets/set-4', { soundcloudTrack: 'https://soundcloud.com/parkingdotradio/other' }),
+        await asResident(app, 'PATCH', '/api/admin/sets/set-4', { soundcloudTrack: 'https://soundcloud.com/parkingdotradio/other', youtubeVideo: 'aBcDeFgHiJk' }),
         await flyerAsResident(app, 'session-3'),
       ]) {
         expect({ status: response.statusCode, body: response.json() }).toEqual({ status: 403, body: NOT_THE_ASSIGNEE })
       }
       expect(resolveTrack).not.toHaveBeenCalled()
+      expect(hasThumbnail).not.toHaveBeenCalled()
       expect(photos.store).not.toHaveBeenCalled()
       expect(store.addSet).not.toHaveBeenCalled()
       expect(store.updateSet).not.toHaveBeenCalled()

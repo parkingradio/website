@@ -42,6 +42,8 @@ let events: EventsStore
 beforeAll(async () => {
   process.env.JWT_SECRET = 'test-secret'
   database = await testDatabase()
+  // YouTube has the thumbnail of the sets' video, which is then their cover (see sessions/covers.ts).
+  await database.db.execute(sql`insert into video_thumbnails values ('dQw4w9WgXcQ', true, now())`)
   app = Fastify()
   useZodSchemas(app)
   await app.register(fastifyCookie)
