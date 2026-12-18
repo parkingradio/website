@@ -73,6 +73,124 @@
   color: #1c1c1c;
 }
 
+/* A set that can be played: its ▶, outlined like the views, and filled while the player holds its set, and its cover,
+   which plays it too. */
+.archives .play {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #1c1c1c;
+  background: #fff;
+  color: #1c1c1c;
+  cursor: pointer;
+}
+
+.archives span.play {
+  border: 0;
+  background: none;
+}
+
+.archives .play svg {
+  width: 16px;
+  height: 16px;
+}
+
+.archives .set.held .play,
+.archives button.play:enabled:hover {
+  background: #1c1c1c;
+  color: #fff;
+}
+
+.archives .play:disabled,
+.archives .cover.playable:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.archives .cover.playable {
+  position: relative;
+  cursor: pointer;
+}
+
+/* On cards, ▶ over the cover, darkened, while it's hovered or has the focus, always on screens that can't hover, and
+   while the player holds the set, as pause while it plays. */
+.archives .cover-play {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgb(0 0 0 / 35%);
+  color: #fff;
+}
+
+.archives .cover-play svg {
+  width: 35%;
+  max-width: 40px;
+}
+
+.archives .cover.playable:is(:hover, :focus-visible, .held) .cover-play {
+  display: grid;
+}
+
+@media (hover: none) {
+  .archives .cover.playable .cover-play {
+    display: grid;
+  }
+}
+
+/* While the player holds the set, a small equalizer before its artist, whose bars move while it plays. */
+.archives .equalizer {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 0.8em;
+  margin-right: 0.4em;
+  vertical-align: baseline;
+}
+
+.archives .equalizer span {
+  width: 2px;
+  height: 60%;
+  background: currentColor;
+}
+
+.archives .equalizer span:nth-child(2) {
+  height: 100%;
+}
+
+.archives .equalizer span:nth-child(3) {
+  height: 40%;
+}
+
+.archives .equalizer.playing span {
+  animation: archives-equalizer 0.9s ease-in-out infinite alternate;
+}
+
+.archives .equalizer.playing span:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.archives .equalizer.playing span:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes archives-equalizer {
+  from {
+    height: 20%;
+  }
+  to {
+    height: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archives .equalizer.playing span {
+    animation: none;
+  }
+}
+
 /* ℗picks: large cards in a single row, which scrolls sideways. */
 /* Its width is that of its cards' row, which they're sized after. */
 .archives .picks {
@@ -148,7 +266,7 @@
   display: grid;
   /* The link has the same width on every line, whether it has one or not, so that the columns line up: "soundcloud ↗",
      in characters of the line's monospaced font. */
-  grid-template-columns: 4rem var(--cover) minmax(0, 1fr) minmax(0, 1.4fr) 15ch;
+  grid-template-columns: 4rem 24px var(--cover) minmax(0, 1fr) minmax(0, 1.4fr) 15ch;
   align-items: center;
   column-gap: 14px;
   padding: 4px 0;
@@ -210,8 +328,8 @@
   white-space: nowrap;
 }
 
-/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its artist, with
-   its link next to it, and its event and genres. */
+/* Narrower, as on Programmation, each set's line has its date, with its cover under it, and its ▶ over the cover, then
+   two rows: its artist, with its link next to it, and its event and genres. */
 @media (max-width: 800px) {
   .archives .list .set {
     grid-template-columns: var(--cover) minmax(0, 1fr) auto;
@@ -236,6 +354,18 @@
     grid-area: date;
     align-self: start;
     margin-top: calc(1lh + var(--row-gap));
+  }
+
+  .archives .list .set .play {
+    grid-area: date;
+    align-self: start;
+    justify-self: center;
+    margin-top: calc(1lh + var(--row-gap) + (var(--cover) - 24px) / 2);
+    z-index: 1;
+  }
+
+  .archives .list .set span.play {
+    display: none;
   }
 
   .archives .list .set .artist {

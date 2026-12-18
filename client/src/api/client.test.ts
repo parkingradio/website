@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { CONFIG, UNAUTHORIZED, jsonBody, mockFetch, requestsTo } from '../test-utils'
+import { CONFIG, UNAUTHORIZED, jsonBody, mockFetch, requestsTo, withStatus } from '../test-utils'
 import { api, formData, onSessionEnded } from './client'
 import { useApi } from './use-api'
 
@@ -62,15 +62,16 @@ describe('api', () => {
     expect(typeCheck).toBeTypeOf('function')
   })
 
-  it("returns the server's error when the request fails", async () => {
-    mockFetch({ '/api/admin/features': { ok: false, error: 'Boom' } })
-    expect(await api.GET('/api/admin/features')).toEqual({ ok: false, error: 'Boom' })
+  it("returns the server's error when the request fails, with the response's status", async () => {
+    mockFetch({ '/api/admin/features': { ok: false, error: 'Boom' }, '/api/sets/gone/stream': withStatus(404, { ok: false, error: 'Not a public set that can be played' }) })
+    expect(await api.GET('/api/admin/features')).toEqual({ ok: false, error: 'Boom', status: 500 })
+    expect(await api.GET('/api/sets/{id}/stream', { params: { path: { id: 'gone' } } })).toEqual({ ok: false, error: 'Not a public set that can be played', status: 404 })
   })
 
   it("returns everything the server's error has, e.g. what's in the way of a 409", async () => {
     mockFetch({ 'PUT /api/admin/sets/set-1/status': { ok: false, error: 'This session is cancelled', session: null, set: null } })
     const result = await api.PUT('/api/admin/sets/{id}/status', { params: { path: { id: 'set-1' } }, body: { status: 'planned' } })
-    expect(result).toEqual({ ok: false, error: 'This session is cancelled', session: null, set: null })
+    expect(result).toEqual({ ok: false, error: 'This session is cancelled', session: null, set: null, status: 500 })
     // Typed as the endpoint's errors.
     if (!result.ok && 'set' in result) expect(result.set).toBeNull()
   })
@@ -84,7 +85,7 @@ describe('api', () => {
         expect(listener).toHaveBeenCalledTimes(1)
         return result
       })
-      expect(await result).toEqual({ ok: false, error: 'Unauthorized' })
+      expect(await result).toEqual({ ok: false, error: 'Unauthorized', status: 401 })
 
       unsubscribe()
       await api.GET('/api/admin/features')

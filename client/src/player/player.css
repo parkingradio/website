@@ -182,17 +182,20 @@
   cursor: pointer;
 }
 
-.volume-slider::-webkit-slider-runnable-track {
+.volume-slider::-webkit-slider-runnable-track,
+.player-slider::-webkit-slider-runnable-track {
   height: 2px;
   background: linear-gradient(90deg, currentColor var(--level), #555 var(--level));
 }
 
-.volume-slider::-moz-range-track {
+.volume-slider::-moz-range-track,
+.player-slider::-moz-range-track {
   height: 2px;
   background: linear-gradient(90deg, currentColor var(--level), #555 var(--level));
 }
 
-.volume-slider::-webkit-slider-thumb {
+.volume-slider::-webkit-slider-thumb,
+.player-slider::-webkit-slider-thumb {
   appearance: none;
   width: 10px;
   height: 10px;
@@ -202,7 +205,8 @@
   background: currentColor;
 }
 
-.volume-slider::-moz-range-thumb {
+.volume-slider::-moz-range-thumb,
+.player-slider::-moz-range-thumb {
   width: 10px;
   height: 10px;
   border: 0;
@@ -210,9 +214,134 @@
   background: currentColor;
 }
 
-.volume-slider:focus-visible {
+.volume-slider:focus-visible,
+.player-slider:focus-visible {
   outline: 1px solid currentColor;
   outline-offset: 3px;
+}
+
+/* A set from Archives (see ArchiveBar in player-bar.tsx): as high as the radio's bar, with its cover after the play
+   button, then "archives" and the artist, its session and date, and its progress, one under the other, then "● direct",
+   "soundcloud ↗" and the volume. */
+.player.archive {
+  display: flex;
+}
+
+/* Its fixed-size controls keep their size, whatever the artist. */
+.player.archive .player-play,
+.player.archive .volume {
+  flex: none;
+}
+
+.player-cover {
+  flex: none;
+  width: 44px;
+  border: 0;
+  --cover: 44px;
+}
+
+.player.archive .player-now {
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1px;
+}
+
+.player.archive .player-info {
+  align-items: center;
+}
+
+.player.archive .player-event {
+  margin: 0;
+}
+
+.player-session,
+.player-failure {
+  margin: 0;
+  font-size: 11px;
+}
+
+.player-session {
+  text-transform: lowercase;
+}
+
+.player-failure {
+  color: #aaa;
+}
+
+.player-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #aaa;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-slider {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 3rem;
+  height: 12px;
+  margin: 0;
+  background: none;
+  color: #f9f9f9;
+  cursor: pointer;
+}
+
+.player-slider:disabled {
+  cursor: default;
+}
+
+/* Its focus ring hugs it, clear of the line above it. */
+.player-slider:focus-visible {
+  outline-offset: 0;
+}
+
+/* "● direct" and "soundcloud ↗", outlined like the play button, and filled while hovered. */
+.player-direct,
+.player-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #f9f9f9;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.player-direct:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .player-direct:enabled:hover,
+  .player-link:hover {
+    background: #f9f9f9;
+    color: #000;
+  }
+}
+
+/* Its dot only pulses during a live, and is grey while the radio is off air. */
+.player-direct .on-air-dot {
+  animation: none;
+}
+
+.player-direct.live .on-air-dot {
+  animation: on-air-pulse 1.6s ease-in-out infinite;
+}
+
+.player-direct.off-air .on-air-dot {
+  background: #555;
 }
 
 /* The red dot next to the bar's label, which pulses. Off air, it's grey and still. */
@@ -261,6 +390,28 @@
   .player-wave,
   .volume-slider {
     display: none;
+  }
+
+  /* With a set from Archives: its play button, "archives" and the artist, with its progress under them, "● direct" and
+     the speaker. */
+  .player.archive .player-event {
+    display: inline-block;
+  }
+
+  .player.archive .player-cover,
+  .player.archive .player-session,
+  .player.archive .player-link {
+    display: none;
+  }
+
+  .player-direct {
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+
+  .player-progress {
+    gap: 6px;
+    font-size: 10px;
   }
 
   /* Its icon lines up with the bar's padding, as the play button's edge does, with its tap area beyond it. */

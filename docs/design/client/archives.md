@@ -1,9 +1,9 @@
 # Archives
 
-This page lets visitors browse the radio's recorded sets and find them on YouTube and SoundCloud: the public sets (see
-[Public sets](../server/events.md#public-sets)) that are recorded and aren't cancelled, as
-[`GET /api/sets`](../server/events.md#get-apisets) gives them, in its order: those of the most recent event first, and
-each event's in their order. It's the page shown while the `nouvelles-archives` feature flag is on, and
+This page lets visitors browse the radio's recorded sets, play them in the [player](player.md), and find them on
+SoundCloud: the public sets (see [Public sets](../server/events.md#public-sets)) that are recorded and aren't cancelled,
+as [`GET /api/sets`](../server/events.md#get-apisets) gives them, in its order: those of the most recent event first,
+and each event's in their order. It's the page shown while the `nouvelles-archives` feature flag is on, and
 [Archives (legacy)](archives-legacy.md) while it's off (see [Features](../server/features.md)).
 
 Until it knows whether the flag is on, the page only says that it's loading, without a title or anything else of either
@@ -28,16 +28,22 @@ Wherever the page shows a set, it shows:
   in the filters, or to the search field when the filters don't show it, since filtering hides "℗picks" and changes the
   list under the visitor.
 - Its cover (see [Covers, in Sessions](../server/sessions.md#covers)), as a square cropped from its middle, downloaded
-  once it's about to come into view. It's a link to the set's video on YouTube, which opens in a new tab, and which
-  screen readers name after the set, with its artist as written rather than in capitals, e.g. "youtube : Talia, vendredi
-  13 novembre 2026". When the set has no cover, a plain placeholder takes its place, still as the link. A set without a
-  video has the placeholder too, which isn't a link then, and which screen readers skip.
+  once it's about to come into view, or, when it has none, a plain placeholder.
 - In the list, "soundcloud ↗", a link to its track on SoundCloud, which opens in a new tab, and which screen readers
-  name after the set, as the cover, e.g. "soundcloud : Talia, vendredi 13 novembre 2026". A set whose track's link is
-  private, or that has no track, has none. Cards, in ℗picks and in the grid, have no "soundcloud ↗": their cover is
-  their only link.
+  name after the set, with its artist as written rather than in capitals, e.g. "soundcloud : Talia, vendredi 13
+  novembre 2026". A set whose track's link is private, or that has no track, has none. Cards, in ℗picks and in the
+  grid, have no "soundcloud ↗".
 
-A set with neither a video nor a public track is still listed, with its placeholder and without links.
+A set that has a track on SoundCloud, even one whose link is private, can be played: the player plays it from its start,
+as a set from Archives (see [A set from Archives, in Player](player.md#a-set-from-archives)), and its stream is only
+asked for then. Its ▶, in the list, between its date and its cover, plays it, and while it plays, is a pause button,
+which pauses it. Screen readers name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre
+2026", or "pause : …". Its cover does the same, with a click, without being named apart. On cards, the cover is the
+button, named as ▶ is, with ▶ over it, while it's hovered or has the focus, and always on screens that can't hover,
+like phones. While the player holds the set, a small equalizer is shown before its artist, which moves while it plays,
+except for visitors who asked for less motion, and its button stays shown, as pause while it plays. When the player
+says the set can't be played at all, its button can't be pressed. A set that has no track can't be played: its cover,
+or its placeholder, is only a picture, which screen readers skip.
 
 ## Header
 
@@ -87,8 +93,9 @@ and genres, even when an artist takes more lines than the others. They're also a
 The sets that the filters keep, in the server's order, grouped by month, e.g. "novembre 2026", either:
 
 - In "liste": each on one line, with its date, e.g. "mer 14", on the first line of its day, which the other lines of the
-  day leave out, then its cover, its artist, its event and genres, and "soundcloud ↗". On narrow screens like phones,
-  the cover goes under the date, and the event and genres under the artist, as on Programmation.
+  day leave out, then its ▶, if it can be played, its cover, its artist, its event and genres, and "soundcloud ↗". On
+  narrow screens like phones, the cover goes under the date, with its ▶ over it, and the event and genres under the
+  artist, as on Programmation.
 - In "grille": as cards, as many columns as the width allows, 4 on phones, each with the set's cover, its artist, on up
   to two lines, its date, e.g. "mer 14", and its event and genres, on one line, cut at the card's edge, which doesn't
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line
@@ -101,5 +108,6 @@ if any, e.g. "Aucun set pour « dub » en novembre 2026.".
 ## Endpoints
 
 - `GET /api/sets`, with `recorded=true` and `cancelled=false`.
+- `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The page also loads the covers it shows from where their `cover` says (see [Covers](../server/sessions.md#covers)).

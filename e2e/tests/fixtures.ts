@@ -453,6 +453,94 @@ export const FILMED_SET: Schemas['PublicSet'] = {
   session: { id: '00000000-0000-4000-8000-0000000e2e03', title: 'GUEST MIXES', start: '2026-10-01T21:00:00-04:00', takeover: null },
 }
 
+// The browser doesn't play streams, which the stand-in for SoundCloud doesn't give: its audio elements only say what they
+// were asked, and the player's are kept in `window.audios`, since they aren't in the page. With `durationS`, a stream
+// lasts that long once it's loaded, as the player then learns, and is where it's put, which it says, as a stream does
+// while it plays (see `playedTo`). Run in the page, with `page.addInitScript`.
+export function standInMedia(options?: { durationS?: number }) {
+  const durationS = options?.durationS
+  const media = HTMLMediaElement.prototype
+  const audios: HTMLAudioElement[] = []
+  Object.assign(window, { audios })
+  const PageAudio = window.Audio
+  window.Audio = function (src?: string) {
+    const audio = new PageAudio(src)
+    audios.push(audio)
+    return audio
+  } as unknown as typeof Audio
+  window.Audio.prototype = PageAudio.prototype
+  const playing = new WeakSet<HTMLMediaElement>()
+  media.canPlayType = () => 'maybe'
+  Object.defineProperty(media, 'src', {
+    get(this: HTMLMediaElement) {
+      return this.dataset.src ?? ''
+    },
+    set(this: HTMLMediaElement, url: string) {
+      this.dataset.src = url
+      if (durationS === undefined) return
+      this.dataset.time = '0'
+      setTimeout(() => {
+        this.dispatchEvent(new Event('loadedmetadata'))
+        this.dispatchEvent(new Event('durationchange'))
+      })
+    },
+  })
+  Object.defineProperty(media, 'paused', {
+    get(this: HTMLMediaElement) {
+      return !playing.has(this)
+    },
+  })
+  if (durationS !== undefined) {
+    Object.defineProperty(media, 'duration', {
+      get(this: HTMLMediaElement) {
+        return this.dataset.src ? durationS : NaN
+      },
+    })
+    Object.defineProperty(media, 'currentTime', {
+      get(this: HTMLMediaElement) {
+        return Number(this.dataset.time ?? 0)
+      },
+      set(this: HTMLMediaElement, seconds: number) {
+        this.dataset.time = String(seconds)
+        setTimeout(() => this.dispatchEvent(new Event('timeupdate')))
+      },
+    })
+  }
+  media.play = function (this: HTMLMediaElement) {
+    playing.add(this)
+    setTimeout(() => this.dispatchEvent(new Event('playing')))
+    return Promise.resolve()
+  }
+  media.pause = function (this: HTMLMediaElement) {
+    playing.delete(this)
+  }
+  media.load = () => {}
+}
+
+// The set whose stream the player asks for at `url`, or undefined when it doesn't ask for one.
+export const streamOf = (url: URL | string) => /^\/api\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
+
+// The player's audio element, as `standInMedia` keeps it: where it's at, as it says, whether it plays, and its stream.
+export const playerAudio = (page: Page) =>
+  page.evaluate(() => {
+    const audio = (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)!
+    return { time: audio.currentTime, playing: !audio.paused, src: audio.src }
+  })
+
+// Has the player's audio element, as `standInMedia` has it with a length, play on to `seconds`, or to its end, which it
+// says, as a stream does.
+export const playedTo = (page: Page, seconds: number | 'end') =>
+  page.evaluate((seconds) => {
+    const audio = (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)!
+    if (seconds === 'end') {
+      audio.currentTime = audio.duration
+      audio.pause()
+      audio.dispatchEvent(new Event('ended'))
+    } else {
+      audio.currentTime = seconds
+    }
+  }, seconds)
+
 // The floating picture, while the radio's picture floats.
 export const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })
 

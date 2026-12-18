@@ -2,8 +2,9 @@ import type { Schema } from '../../api/client'
 import { GENRES, genreName } from '../../artist-profile'
 import type { GenreId } from '../../artist-profile'
 import { formatSessionDate, setArtist, setEvent } from '../../player/radio'
+import { setLabel } from '../../player/archive-playback'
 import { hasEachWord } from '../../public-lists'
-import { formatLongQuebecDay, formatMonth, monthOf, quebecDay } from '../../quebec-time'
+import { formatMonth, monthOf, quebecDay } from '../../quebec-time'
 
 // What Archives does with the recorded sets (see docs/design/client/archives.md): what it shows of them, what's searched,
 // and their months and genres, for the filters. The page itself is archives.tsx.
@@ -24,8 +25,8 @@ const monthOfSet = (set: PublicSet) => monthOf(quebecDay(set.session.start))
 // E.g. "19 avril 2026", the set's session's day, as the player writes it.
 export const dateOf = (set: PublicSet) => formatSessionDate(quebecDay(set.session.start))
 
-// What screen readers name a link to the set, e.g. "youtube : MIRO VELANE, samedi 26 septembre 2026".
-export const linkLabel = (site: string, set: PublicSet) => `${site} : ${setArtist(set)}, ${formatLongQuebecDay(set.session.start)}`
+// What screen readers name a link or a button of the set, e.g. "soundcloud : MIRO VELANE, samedi 26 septembre 2026".
+export const linkLabel = (what: string, set: PublicSet) => setLabel(what, setArtist(set), set.session.start)
 
 // The months that `sets` are in ("YYYY-MM"), the most recent first, with how many sets each has.
 export function monthsOf(sets: PublicSet[]): { month: string; count: number }[] {

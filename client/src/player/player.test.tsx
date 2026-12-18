@@ -5,54 +5,15 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
 import type { Body } from '../test-utils'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, saveVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
+import { hlsInstances, stubMediaSession } from './test-player'
 import { PlayerState } from '../video/youtube-api'
 
-// A stand-in for hls.js, for browsers that don't play HLS themselves: the instances the player creates are kept in
-// `hlsInstances`, newest last.
-type FakeHls = {
-  config: { startPosition: number }
-  source: string | null
-  media: HTMLMediaElement | null
-  destroyed: boolean
-  // Reports a fatal error, like hls.js does when the stream can't be played anymore.
-  fail: () => void
-}
-const { hlsInstances } = vi.hoisted(() => ({ hlsInstances: [] as FakeHls[] }))
-vi.mock('hls.js/light', () => {
-  class Hls implements FakeHls {
-    static Events = { ERROR: 'hlsError' }
-    source: string | null = null
-    media: HTMLMediaElement | null = null
-    destroyed = false
-    private onError: ((event: string, data: { fatal: boolean }) => void) | null = null
-    config: { startPosition: number }
-    constructor(config: { startPosition: number }) {
-      this.config = config
-      hlsInstances.push(this)
-    }
-    on(_event: string, handler: (event: string, data: { fatal: boolean }) => void) {
-      this.onError = handler
-    }
-    loadSource(url: string) {
-      this.source = url
-    }
-    attachMedia(media: HTMLMediaElement) {
-      this.media = media
-    }
-    destroy() {
-      this.destroyed = true
-    }
-    fail() {
-      this.onError?.('hlsError', { fatal: true })
-    }
-  }
-  return { default: Hls }
-})
+vi.mock('hls.js/light', async () => ({ default: (await import('./test-player')).FakeHls }))
 
 // The radio's picture plays through a stand-in for YouTube's player (see video/test-youtube.ts), whose API is loaded
 // through `loadYouTubeApi`.
@@ -153,28 +114,6 @@ function stubIntersectionObserver() {
 function expectAMinuteIn(seconds: number | null) {
   expect(seconds).toBeGreaterThanOrEqual(60)
   expect(seconds).toBeLessThan(65)
-}
-
-// Stands in for the system's media controls, which jsdom doesn't have, until `navigator.mediaSession` is deleted again.
-function stubMediaSession() {
-  const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler | null>> = {}
-  const session = {
-    metadata: null as { title: string } | null,
-    playbackState: 'none',
-    setActionHandler: (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
-      handlers[action] = handler
-    },
-  }
-  Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true })
-  vi.stubGlobal(
-    'MediaMetadata',
-    class {
-      constructor(init: object) {
-        Object.assign(this, init)
-      }
-    },
-  )
-  return { session, handlers }
 }
 
 // jsdom doesn't play media: the audio element the player plays through is the one it last asked to play, and where it
@@ -1047,7 +986,7 @@ describe("the radio's picture", () => {
       heard()
       expect(session.metadata?.title).toBe('Aurore / Brume')
       // YouTube's player took them over.
-      session.metadata = { title: 'Aurore — live' }
+      session.metadata = { title: 'Aurore — live', artist: 'Parking Radio' }
       tabShown('hidden')
       await waitFor(() => expect(streamPlays()).toBe(true))
       fire('playing')
@@ -1706,6 +1645,28 @@ describe('during a live', () => {
       expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
       expect(loads()).toEqual(['load liveVideo01', 'load liveVideo02'])
       expect(play).not.toHaveBeenCalled()
+    })
+
+    it('gives the volume back once a set from Archives is played instead', async () => {
+      saveVolume({ level: 0.4, muted: false })
+      mockFetch({
+        '/api/config': { ...CONFIG, features: { 'nouvelles-archives': true } },
+        [SETS_URL]: onAir(LIVE),
+        ...setStream(AURORE),
+        ...setStream(CYAN),
+        '/api/sets?recorded=true&cancelled=false': { ok: true, sets: [CYAN] },
+      })
+      renderSite('/')
+      await waitFor(() => expect(player()?.calls).toEqual(['cue liveVideo01', 'load liveVideo01']))
+      player().plays()
+      fireEvent.click(screen.getAllByRole('link', { name: 'archives' })[0])
+      fireEvent.click(await screen.findByRole('button', { name: /^écouter : Cyan,/ }))
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+      expect(audio()!.muted).toBe(false)
+      expect(audio()!.volume).toBe(0.4)
+      expect(slider()).toHaveValue('0.4')
+      // The live stopped as the set started, and is ready again at its live point.
+      expect(player().calls.at(-1)).toBe('cue liveVideo01')
     })
 
     it('goes on with the set’s stream once the live ends, without a click, when its sound was turned on', async () => {

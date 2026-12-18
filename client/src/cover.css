@@ -12,6 +12,20 @@
   text-decoration: none;
 }
 
+/* A box that's a button, e.g. a cover that plays its set: as wide as the page says, rather than after what it holds,
+   e.g. an image that hasn't loaded yet, as WebKit sizes buttons. */
+button.cover-box {
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.cover-box:disabled {
+  cursor: default;
+}
+
 .cover-box img {
   display: block;
   width: 100%;
