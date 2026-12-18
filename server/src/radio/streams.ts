@@ -1,6 +1,9 @@
+import type { FastifyBaseLogger } from 'fastify'
+import { soundCloudError } from './soundcloud-app.js'
 import type { HlsStream, SoundCloudClient } from './soundcloud.js'
 
-// Where to stream the tracks of the rotation's sets from (see rotation-routes.ts).
+// Where to stream the tracks of the public sets from, those of the radio's rotation included (see "Streams" in
+// docs/design/server/radio.md, and `GET /api/sets/:id/stream` in rotation-routes.ts).
 
 // A track's stream URL is shared by the listeners who start it around the same time, which in a radio is
 // most of them. A URL's playlist has to be loaded before it expires, about 2 minutes later than the
@@ -24,8 +27,11 @@ export type StreamsByClient = WeakMap<SoundCloudClient, Map<string, Entry>>
 // Each stream is only kept until it expires (30 minutes at most after it was got, 30 seconds after a failure), so that a
 // private track's secret, and its stream, aren't kept for long once nobody asks for it, e.g. once its set is deleted.
 //
+// A failure is logged once, as SoundCloud answers, rather than for each request that gets it while it's kept, e.g. past
+// SoundCloud's limit, without what SoundCloud answered, nor the secret.
+//
 // `streamsByClient` is only for tests, to see what's kept.
-export function trackStreams(streamsByClient: StreamsByClient = new WeakMap()): TrackStreams {
+export function trackStreams(log: FastifyBaseLogger, streamsByClient: StreamsByClient = new WeakMap()): TrackStreams {
   return (soundcloud, trackId, secretToken) => {
     const streams = streamsByClient.get(soundcloud) ?? new Map<string, Entry>()
     if (!streamsByClient.has(soundcloud)) streamsByClient.set(soundcloud, streams)
@@ -43,7 +49,10 @@ export function trackStreams(streamsByClient: StreamsByClient = new WeakMap()): 
     }
     entry.result.then(
       ({ expiresAt }) => expireAt(Math.min(startedAt + STREAM_URL_MAX_AGE_MS, expiresAt - STREAM_URL_MIN_REMAINING_MS)),
-      () => expireAt(startedAt + STREAM_FAILURE_BACKOFF_MS),
+      (error: unknown) => {
+        log.error({ trackId, error: soundCloudError(error) }, 'Failed to get the stream of a track from SoundCloud')
+        expireAt(startedAt + STREAM_FAILURE_BACKOFF_MS)
+      },
     )
     return entry.result
   }

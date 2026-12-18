@@ -409,7 +409,7 @@ const publicOnAir = (page: Page) => async () =>
   ((await (await page.request.get('/api/on-air?upcoming=0')).json()) as Schemas['OnAirNow']).current?.set.id
 
 // Where the player asks to stream a set from.
-const streamOf = (url: URL | string) => /^\/api\/radio\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
+const streamOf = (url: URL | string) => /^\/api\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
 
 test('the player and the banner show the set on air, and playing it asks for its stream', async ({ page, isMobile }) => {
   // What the page itself was told, since the set on air moves along with time, and the tests that save the rotation change

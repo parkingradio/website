@@ -1,5 +1,6 @@
-import { asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { Queryable } from '../db/connection.js'
+import { isEvent } from '../events/store.js'
 import { violatesConstraint } from '../api/errors.js'
 import { radioRotation, rotationSets, sessions, sets, setTrackReads } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
@@ -53,8 +54,6 @@ export class RotationRefused extends Error {
 export type ReadOutcome = { read: TrackRead } | { error: string }
 
 export type RotationStore = {
-  // The rotation as it is, all of it at the same instant, as what's on air was last kept.
-  load(): Promise<Rotation>
   // The rotation as it is, with what's on air at `now`, which is kept when it changed (see `onAirAt` in rotation.ts).
   onAir(now: number): Promise<Rotation>
   // Makes the rotation `setIds`, ids of sets in lower case, in order from the play head, as a change by `updatedBy`, which
@@ -74,6 +73,9 @@ export type RotationStore = {
   candidate(setId: string): Promise<RotationCandidateEntry | null>
   // The tracks of the rotation's sets, with the links they have, and what was read of them, if anything.
   tracks(): Promise<Track[]>
+  // The track of the set `setId`, an id in lower case, with the link it has, and what was read of it, if anything, when it's
+  // a public set, cancelled or not, that has one (see "What's public" in docs/design/server/events.md), or else null.
+  publicTrack(setId: string): Promise<Track | null>
   // Keeps what a read of the track of the set `setId` through `link`, which ended `at`, got, as what was read of it, if the
   // set still has that link: nothing is kept for a set that has another one by then, or is gone. A read that failed keeps
   // what was read before, if anything.
@@ -105,6 +107,13 @@ async function setsWithIds(db: Queryable, setIds: string[]): Promise<Map<string,
 // set is skipped.
 function withRead(set: StoredSet, session: StoredSession, read: StoredTrackRead | null) {
   return { read, durationMs: durationOf(read), skipped: skipReasons(set, session, read) }
+}
+
+// What `tracks` and `publicTrack` select of each set's track, and the track they make of it.
+const TRACK_COLUMNS = { setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl, read: setTrackReads }
+// Only for the sets that have a track.
+function toTrack({ trackId, link, ...row }: { setId: string; trackId: string | null; link: string | null; read: StoredTrackRead | null }): Track {
+  return { ...row, trackId: trackId!, link: link! }
 }
 
 // The rotation, as `db` sees it.
@@ -149,8 +158,6 @@ function keepLocked(db: Queryable, decide: (latest: Rotation) => Saved | null): 
 export function rotationStore(db: Queryable): RotationStore {
   const load = () => db.transaction(loadFrom, { isolationLevel: 'repeatable read', accessMode: 'read only' })
   return {
-    load,
-
     async onAir(now) {
       const rotation = await load()
       // It's only kept under the lock, from what's read then, when it changed, which is about once a set.
@@ -229,13 +236,24 @@ export function rotationStore(db: Queryable): RotationStore {
 
     async tracks() {
       const rows = await db
-        .select({ setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl, read: setTrackReads })
+        .select(TRACK_COLUMNS)
         .from(rotationSets)
         .innerJoin(sets, eq(sets.id, rotationSets.setId))
         .leftJoin(setTrackReads, eq(setTrackReads.setId, sets.id))
         .where(isNotNull(sets.soundcloudTrackId))
         .orderBy(asc(rotationSets.position))
-      return rows.map(({ setId, trackId, link, read }) => ({ setId, trackId: trackId!, link: link!, read }))
+      return rows.map(toTrack)
+    },
+
+    async publicTrack(setId) {
+      if (!isUuid(setId)) return null
+      const [row] = await db
+        .select(TRACK_COLUMNS)
+        .from(sets)
+        .innerJoin(sessions, eq(sessions.id, sets.sessionId))
+        .leftJoin(setTrackReads, eq(setTrackReads.setId, sets.id))
+        .where(and(eq(sets.id, setId), isEvent, isNotNull(sets.soundcloudTrackId)))
+      return row ? toTrack(row) : null
     },
 
     async saveRead(setId, link, outcome, at) {

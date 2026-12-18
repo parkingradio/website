@@ -165,5 +165,5 @@ the video's own title, and pausing from them stops the radio. Once the picture i
 
 ## Endpoints
 
-- `GET /api/on-air?upcoming=0`, for what's on air, the live included, and `GET /api/radio/sets/:id/stream`, for where to
-  play it from.
+- `GET /api/on-air?upcoming=0`, for what's on air, the live included, and `GET /api/sets/:id/stream`, for where to play
+  it from.

@@ -60,7 +60,8 @@ out of the rotation, or has another track than the one it went on air with, the 
 rotation, in the rotation's order and around it, that isn't skipped goes on air from then on. The radio comes back on
 air with the first set from the play head that isn't skipped.
 
-Every set of the rotation that isn't skipped can be streamed, not only the one on air, since a listener's clock can be a
+The rotation's sets that aren't skipped are public sets, so every one of them can be streamed with
+[`GET /api/sets/:id/stream`](events.md#get-apisetsidstream), not only the one on air, since a listener's clock can be a
 little ahead of the server's when a set ends.
 
 ### Reading the tracks
@@ -78,9 +79,12 @@ has. It reads:
   SoundCloud,
 - when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
   read then, unless they were read within the hour,
-- and when one of the sets that can be added is asked for (see
+- when one of the sets that can be added is asked for (see
   [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, if it's
-  due to be read as above, so that its length, and whether it would be skipped, are known before it's added.
+  due to be read as above, so that its length, and whether it would be skipped, are known before it's added,
+- and when a public set's stream is asked for (see
+  [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), its track, if it's due to be read as above,
+  so that only a track that can be played in full is streamed.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
 sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
@@ -98,9 +102,9 @@ sets end, and when the live ends, the radio is back on the set on air by then, w
 
 ## The SoundCloud app
 
-The server reads the tracks of the rotation's sets and of the sets that can be added to it, gets the streams of the
-tracks it plays, resolves the links to the tracks of [sets](sessions.md#links), and lists Parking Radio's tracks (see
-[Parking Radio's tracks](#parking-radios-tracks)), through a SoundCloud app, whose
+The server reads the tracks of the rotation's sets, of the sets that can be added to it and of the public sets that are
+streamed, gets their streams (see [Streams](#streams)), resolves the links to the tracks of [sets](sessions.md#links),
+and lists Parking Radio's tracks (see [Parking Radio's tracks](#parking-radios-tracks)), through a SoundCloud app, whose
 credentials (a client ID and a secret) are found in the apps of the SoundCloud account it belongs to. They're kept in the
 database rather than set when the site is deployed, so that they can be changed without deploying it again. Its secret
 is never sent back once it's entered: it can only be replaced. It never appears in the logs, or in any error.
@@ -112,6 +116,15 @@ In development and in tests, `SOUNDCLOUD_STAND_IN` has the server use a stand-in
 reaches it (see "SoundCloud" in the [README](../../../README.md#soundcloud)): it accepts any credentials and any
 account, and shows a track at any link to one, but gives no streams. Parking Radio's tracks are then those it knows as
 they are on SoundCloud, `STAND_IN_TRACKS` in `server/src/radio/stand-in-tracks.ts`.
+
+### Streams
+
+A track's stream is got from SoundCloud when it's asked for (see
+[`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), then shared by everyone who asks for that
+track's stream, on the radio or not, for up to 30 minutes, as long as it has at least 2 minutes left: so it's got at
+most about twice an hour, however many listen. When it can't be got, that's kept for 30 seconds, so that listeners
+asking again don't each ask SoundCloud. SoundCloud limits how many streams an app can get a day: past that, streams
+fail with 503 until it lets the app have more.
 
 ## Parking Radio's account
 
@@ -170,17 +183,6 @@ was on air can then stop being streamed, or when a live starts or ends, so a cli
 regularly, not only when `current` ends, and play the live while there's one, and otherwise what `current` says. What it
 gives can be a few seconds behind changes to the rotation, and a live starts and ends within about 30 seconds of
 YouTube saying so (see [Reading YouTube](video.md#reading-youtube)), but it never gives a set that has ended.
-
-## `GET /api/radio/sets/:id/stream`
-
-| Response field | Type | |
-|---|---|---|
-| `ok` | `true` | |
-| `url` | string | An HLS playlist on SoundCloud's CDN, which needs no credentials |
-| `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the set through |
-
-Where to stream a set of the rotation from, for every set that isn't skipped (see [On air](#on-air)). Fails with 404
-(not a set of the rotation, or skipped) or 503 (the stream can't be read right now, e.g. SoundCloud can't be reached).
 
 ## `GET /api/admin/radio/rotation`
 

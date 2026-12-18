@@ -26,7 +26,7 @@ import type { TrackReads } from './track-reads.js'
 // of the events, which give the public sets that it puts on air, and a fake SoundCloud, which reads tracks with
 // `readTrack` while `entered` says that the credentials of the SoundCloud app are entered, and gives their streams with
 // `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each link is its own track, whose id is
-// the link without its secret.
+// the link without its secret. Requests wait for the reads of tracks for `readWaitMs`, when it's given.
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
@@ -34,7 +34,11 @@ export const HLS_STREAM: SoundCloudClient['hlsStream'] = async (trackId) => ({ u
 
 export async function rotationTestApp(
   readTrack: SoundCloudClient['readTrack'],
-  { entered = () => true, hlsStream = HLS_STREAM }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream'] } = {},
+  {
+    entered = () => true,
+    hlsStream = HLS_STREAM,
+    readWaitMs,
+  }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream']; readWaitMs?: number } = {},
 ): Promise<RotationTestApp> {
   process.env.JWT_SECRET = 'test-secret'
   const database = await testDatabase()
@@ -56,7 +60,7 @@ export async function rotationTestApp(
   const store = rotationStore(database.db)
   const reads = trackReads({ store, soundcloud, log: app.log })
   // `GET /api/on-air` follows every change, which the tests check right after it.
-  await app.register(rotationRoutes, { soundcloud, store, reads, video: { live: () => null }, onAirReuseMs: 0 })
+  await app.register(rotationRoutes, { soundcloud, store, reads, video: { live: () => null }, onAirReuseMs: 0, readWaitMs })
   return { database, app, reads }
 }
 

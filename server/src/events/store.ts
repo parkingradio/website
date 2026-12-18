@@ -13,7 +13,7 @@ import type { SetsFilter, StoredSession, StoredSetWithSession } from '../session
 // collectives.md).
 
 // Whether a session is an event.
-const isEvent = eq(sessions.announced, true)
+export const isEvent = eq(sessions.announced, true)
 
 // Whether the collective whose id is `collectiveId` is public: it has a takeover that's an event.
 export function isPublicCollective(db: Queryable, collectiveId: AnyColumn): SQL {

@@ -192,7 +192,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     const { pathname } = new URL(url)
     if (!response.ok) {
       await response.body?.cancel()
-      throw new SoundCloudStatusError(`SoundCloud responded to ${pathname} with ${response.status}`, response.status)
+      throw statusError(url, response)
     }
     let body: unknown
     try {
@@ -311,11 +311,13 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams${secret}`, Streams)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
+      // Errors don't quote either URL, which can have the track's secret, or be the stream itself.
       const response = await get(hls_aac_160_url, 'manual')
       await response.body?.cancel()
+      if (response.status >= 400) throw statusError(hls_aac_160_url, response)
       const location = response.headers.get('location')
-      if (response.status < 300 || response.status >= 400 || !location?.startsWith('https://')) {
-        throw new Error(`SoundCloud did not redirect to a stream: ${response.status} ${location ?? '(no location)'}`)
+      if (response.status < 300 || !location?.startsWith('https://')) {
+        throw new UnexpectedAnswer(`SoundCloud did not redirect to a stream: ${response.status}`)
       }
       return { url: location, expiresAt: signedUrlExpiry(location) }
     },
@@ -329,7 +331,7 @@ export type SoundCloudClient = ReturnType<typeof soundCloudClient>
 // The URLs also have an `expires` parameter, about 2 hours later than that, but it isn't the signed limit.
 function signedUrlExpiry(url: string): number {
   const encoded = new URL(url).searchParams.get('Policy')
-  if (!encoded) throw new Error(`SoundCloud stream URL has no signed policy: ${url}`)
+  if (!encoded) throw new UnexpectedAnswer('SoundCloud gave a stream URL without a signed policy')
   const json = Buffer.from(encoded.replaceAll('-', '+').replaceAll('_', '=').replaceAll('~', '/'), 'base64').toString()
   const policy = parse(CloudFrontPolicy, JSON.parse(json), 'stream URL policy')
   return Math.min(...policy.Statement.map((statement) => statement.Condition.DateLessThan['AWS:EpochTime'])) * 1000
@@ -348,6 +350,11 @@ export class SoundCloudStatusError extends Error {
     super(message)
     this.status = status
   }
+}
+
+// SoundCloud's error status in answer to `url`, which only names its path, without its query, which can have a secret.
+function statusError(url: string, response: Response): SoundCloudStatusError {
+  return new SoundCloudStatusError(`SoundCloud responded to ${new URL(url).pathname} with ${response.status}`, response.status)
 }
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {

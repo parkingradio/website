@@ -895,14 +895,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/radio/sets/{id}/stream": {
+    "/api/sets/{id}/stream": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Where to stream a set of the rotation of sets from */
+        /** Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full */
         get: {
             parameters: {
                 query?: never;

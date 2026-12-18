@@ -6511,11 +6511,11 @@
         }
       }
     },
-    "/api/radio/sets/{id}/stream": {
+    "/api/sets/{id}/stream": {
       "get": {
-        "summary": "Where to stream a set of the rotation of sets from",
+        "summary": "Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full",
         "tags": [
-          "Radio"
+          "Events"
         ],
         "parameters": [
           {

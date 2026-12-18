@@ -6,7 +6,7 @@ import { PublicSet, publicSet } from '../events/routes.js'
 import { setCover, youtubeVideoUrl } from '../sessions/links.js'
 import { SetBody, link, sessionReference, soundcloudTrackLink } from '../sessions/routes.js'
 import type { StoredSession, StoredSet } from '../sessions/store.js'
-import { SKIP_REASONS, fromHead, isOnAir, upcoming } from './rotation.js'
+import { SKIP_REASONS, fromHead, isOnAir, trackReasons, upcoming } from './rotation.js'
 import { RotationRefused } from './rotation-store.js'
 import type { Rotation, RotationStore, SetWithTrack } from './rotation-store.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
@@ -15,8 +15,9 @@ import type { TrackReads } from './track-reads.js'
 import { LiveVideo, liveVideo } from '../video/routes.js'
 import type { VideoReads } from '../video/reads.js'
 
-// The radio's rotation of sets: what's on air on it, where to stream its sets from, and the team endpoints that show
-// and change it (see "The rotation of sets" in docs/design/server/radio.md).
+// The radio's rotation of sets: what's on air on it, and the team endpoints that show and change it (see "The rotation of
+// sets" in docs/design/server/radio.md). Also where to stream the public sets from, those of the rotation included (see
+// `GET /api/sets/:id/stream` in docs/design/server/events.md), which reads their tracks like the rotation's.
 
 // How many of the sets that come next `GET /api/on-air` gives at most.
 const MAX_UPCOMING = 1000
@@ -24,7 +25,7 @@ const MAX_UPCOMING = 1000
 // air regularly (see docs/design/client/player.md), don't each read it from the database.
 export const ON_AIR_REUSE_MS = 5 * 1000
 // How long changing the rotation waits for the tracks that are due to be read, e.g. those of the sets it adds, before it
-// responds, and asking for a set that can be added waits for its track.
+// responds, and asking for a set that can be added, or for a public set's stream, waits for its track.
 const READ_NEW_TRACKS_MS = 8 * 1000
 
 const SkipReason = z.enum(SKIP_REASONS).meta({ id: 'RotationSkipReason' })
@@ -96,7 +97,8 @@ const RotationError = ApiError.extend({
 }).meta({ id: 'RotationError' })
 
 const UPCOMING_ERROR = `\`upcoming\` must be a whole number from 0 to ${MAX_UPCOMING}`
-const NOT_IN_ROTATION = { ok: false as const, error: 'Not a set of the rotation that can be played' }
+const NOT_PLAYABLE = { ok: false as const, error: 'Not a public set that can be played' }
+const UNAVAILABLE = { ok: false as const, error: 'This set cannot be played right now' }
 const NOT_A_CANDIDATE = { ok: false as const, error: 'Not a set that can be added to the rotation' }
 
 // The fields are listed one by one, so that a field added to sets doesn't end up here unless it's added.
@@ -147,6 +149,8 @@ type RotationOptions = {
   video: Pick<VideoReads, 'live'>
   // ON_AIR_REUSE_MS, unless a test needs `GET /api/on-air` to follow every change, e.g. with 0.
   onAirReuseMs?: number
+  // READ_NEW_TRACKS_MS, unless a test needs requests to stop waiting for a read sooner.
+  readWaitMs?: number
 }
 
 // When what was read of the rotation, which started being read at `startedAt`, stops being reused: ON_AIR_REUSE_MS
@@ -160,9 +164,12 @@ function onAirReusedUntil(outcome: PromiseSettledResult<Rotation>, startedAt: nu
   return Math.min(startedAt + reuseMs, saved.startedAt + onAir.durationMs!)
 }
 
-export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, reads, video, onAirReuseMs = ON_AIR_REUSE_MS }: RotationOptions) {
+export async function rotationRoutes(
+  app: FastifyInstance,
+  { soundcloud, store, reads, video, onAirReuseMs = ON_AIR_REUSE_MS, readWaitMs = READ_NEW_TRACKS_MS }: RotationOptions,
+) {
   const api = zodRoutes(app)
-  const streams = trackStreams()
+  const streams = trackStreams(app.log)
   // What's on air, as `GET /api/on-air` gives it, which can be a few seconds behind changes (see radio.md). Requests made
   // while it's read share the read.
   const onAirNow = cached(
@@ -210,27 +217,37 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
   )
 
   api.get(
-    '/api/radio/sets/:id/stream',
+    '/api/sets/:id/stream',
     {
       schema: {
-        summary: 'Where to stream a set of the rotation of sets from',
-        tags: ['Radio'],
+        summary: 'Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full',
+        tags: ['Events'],
         params: z.object({ id: SetId }),
         response: { 200: SetStream, 404: ApiError, 503: ApiError },
       },
     },
     async (request, reply) => {
-      const rotation = await store.load()
-      // Any set of the rotation that isn't skipped, not only the one on air (see "On air" in docs/design/server/radio.md).
-      const found = rotation.entries.find(({ setId, skipped }) => setId === request.params.id && skipped.length === 0)
-      if (!found) return reply.status(404).send(NOT_IN_ROTATION)
+      let track = await store.publicTrack(request.params.id)
+      if (!track) return reply.status(404).send(NOT_PLAYABLE)
+      // Reads its track when it's due, but only waits for it while nothing has been read of it through its link: otherwise,
+      // it's streamed as it was last read, as the radio does, and the read goes on.
+      if (track.read?.state != null) void reads.readIfDue(track, 0)
+      else {
+        await reads.readIfDue(track, readWaitMs)
+        track = await store.publicTrack(request.params.id)
+        if (!track) return reply.status(404).send(NOT_PLAYABLE)
+      }
+      const [reason] = trackReasons(track.read)
+      if (reason === 'unread') return reply.status(503).send(UNAVAILABLE)
+      if (reason) return reply.status(404).send(NOT_PLAYABLE)
+      const client = await soundcloud.client()
       try {
-        // A set that isn't skipped was read through the link it has, which gives its secret, if it's private.
-        const { url, expiresAt } = await streams(await soundcloud.client(), found.trackId!, found.read!.secretToken)
+        // A track that can be played was read through the link its set has, which gives its secret, if it's private.
+        const { url, expiresAt } = await streams(client, track.trackId, track.read!.secretToken)
         return { ok: true as const, url, expiresAt: iso(expiresAt) }
-      } catch (error) {
-        request.log.error(error, 'Failed to get a stream from SoundCloud')
-        return reply.status(503).send({ ok: false, error: 'This set cannot be played right now' })
+      } catch {
+        // Which `streams` logs, when SoundCloud doesn't give it.
+        return reply.status(503).send(UNAVAILABLE)
       }
     },
   )
@@ -274,7 +291,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
       }
       request.log.info({ sets: request.body.sets.length, by: request.user!.email }, 'Changed the rotation of sets of the radio')
       // Once it's saved, rather than while it holds the sessions' lock (see `replace`).
-      await reads.readDue(READ_NEW_TRACKS_MS)
+      await reads.readDue(readWaitMs)
       return rotationResponse(await store.afterReads(changed, Date.now()))
     },
   )
@@ -312,7 +329,7 @@ export async function rotationRoutes(app: FastifyInstance, { soundcloud, store, 
     async (request, reply) => {
       const found = await store.candidate(request.params.id)
       if (!found) return reply.status(404).send(NOT_A_CANDIDATE)
-      await reads.readIfDue(found.track, READ_NEW_TRACKS_MS)
+      await reads.readIfDue(found.track, readWaitMs)
       // As it is once its track is read, unless it can't be added anymore meanwhile, e.g. because it was just added.
       const read = await store.candidate(request.params.id)
       return read ? { ok: true as const, set: withTrack(read) } : reply.status(404).send(NOT_A_CANDIDATE)
