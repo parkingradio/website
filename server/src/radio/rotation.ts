@@ -41,10 +41,14 @@ export function ineligibility(set: RotationSetFacts, session: RotationSessionFac
 // Why a set of the rotation is skipped, or empty when it isn't.
 export function skipReasons(set: RotationSetFacts, session: RotationSessionFacts, read: TrackReadFacts | null): SkipReason[] {
   const reasons = ineligibility(set, session)
-  if (set.soundcloudTrackId === null) return reasons
-  // Until SoundCloud answers.
-  if (read?.state == null) return [...reasons, 'unread']
-  return read.state === 'playable' ? reasons : [...reasons, read.state]
+  return set.soundcloudTrackId === null ? reasons : [...reasons, ...trackReasons(read)]
+}
+
+// Why a set's track can't be played in full, as it was read, if it was: "unread" until SoundCloud answers, or what it
+// answered. Empty when it can be. This is the only place that says which tracks can be played.
+export function trackReasons(read: TrackReadFacts | null): SkipReason[] {
+  if (read?.state == null) return ['unread']
+  return read.state === 'playable' ? [] : [read.state]
 }
 
 // How long the set's track lasts, in milliseconds, as it was last read, or null when it wasn't.

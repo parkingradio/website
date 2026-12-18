@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { soundCloudClient } from './soundcloud.js'
+import { SoundCloudStatusError, soundCloudClient } from './soundcloud.js'
 
 const TOKEN_URL = 'https://secure.soundcloud.com/oauth/token'
 const RESOLVE_URL = 'https://api.soundcloud.com/resolve'
@@ -470,10 +470,21 @@ describe('soundCloudClient', () => {
         'the stream URL expires after the year 2999',
         { [HLS_URL]: () => new Response(null, { status: 302, headers: { location: signedUrl(new Date('3000-01-01T00:00:00Z')) } }) },
       ],
-    ])('fails when %s', async (_, overrides) => {
+    ])('fails when %s, without quoting the stream URL', async (_, overrides) => {
       fakeSoundCloud(overrides)
 
-      await expect(client().hlsStream('42', null)).rejects.toThrow()
+      await expect(client().hlsStream('42', null)).rejects.not.toThrow('cdn.test')
+    })
+
+    it("fails with SoundCloud's status when it refuses the stream, e.g. past its limit, without quoting the URL or the secret", async () => {
+      fakeSoundCloud({
+        [STREAMS_URL]: () => Response.json({ hls_aac_160_url: `${HLS_URL}?secret_token=s-XyZ789` }),
+        [HLS_URL]: () => new Response('', { status: 429, headers: { location: signedUrl(new Date('2026-10-01T13:07:00Z')) } }),
+      })
+
+      const failure = client().hlsStream('42', 's-XyZ789')
+      await expect(failure).rejects.toThrow(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:42/streams/abc/hls with 429', 429))
+      await expect(failure).rejects.toMatchObject({ status: 429 })
     })
   })
 

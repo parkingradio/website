@@ -187,7 +187,6 @@ What the public site's pages and the public's calendar apps call, and `GET /heal
 | [`GET /healthz`](#get-healthz) | Whether the server and its database work |
 | [`GET /api/config`](#get-apiconfig) | Environment-specific values the client needs |
 | [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
-| [`GET /api/radio/sets/:id/stream`](radio.md#get-apiradiosetsidstream) | Where to stream a set of the rotation of sets from |
 | [`GET /api/artists/:id`](artists.md#get-apiartistsid) | A public artist's profile |
 | [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | One of the sizes of a photo that a public artist has |
 | [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | A public collective's profile, with its members |
@@ -196,6 +195,7 @@ What the public site's pages and the public's calendar apps call, and `GET /heal
 | [`GET /api/events`](events.md#get-apievents) | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
 | [`GET /api/sets`](events.md#get-apisets) | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded, cancelled or a staff pick, a time range |
 | [`GET /api/sets/:id`](events.md#get-apisetsid) | A public set, with a few of its event's fields |
+| [`GET /api/sets/:id/stream`](events.md#get-apisetsidstream) | Where to stream a public set from, the radio's among them: its track on SoundCloud, private ones included, when it can be played in full |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 

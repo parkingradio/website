@@ -80,7 +80,7 @@ async function filmedOnAir(page: Page) {
   await page.route(isOnAirRequest, (route) =>
     route.fulfill({ json: { ok: true, current: { set: SET, startedAt: new Date(NOW.getTime() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 }, upcoming: [] } }),
   )
-  await page.route(`/api/radio/sets/${SET.id}/stream`, (route) =>
+  await page.route(`/api/sets/${SET.id}/stream`, (route) =>
     route.fulfill({ json: { ok: true, url: 'https://cdn.test/aurore.m3u8', expiresAt: new Date(NOW.getTime() + 60 * 60 * 1000).toISOString() } }),
   )
 }

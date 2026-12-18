@@ -6,7 +6,8 @@
 # - sets are given their tracks, private ones included
 # - once its session is announced, a set can be added to the rotation, and its track read before it's added
 # - the rotation is changed, its tracks read, the set whose track only has a preview skipped, and the other on air
-# - what's on air never has a private link, and its streams can't be had
+# - what's on air never has a private link, and its streams can't be had, while a set whose track only has a preview has
+#   none
 # The rules of the rotation are tested against a real database by the server's own tests (server/src/radio/*.db.test.ts).
 
 source "$(dirname "$0")/lib.sh"
@@ -60,13 +61,16 @@ expect_body "\"current\":\\{\"setId\":\"${playable}\","
 expect_body "\"durationMs\":[0-9]+,\"readError\":null,\"skipped\":\\[\\]"
 expect_body_contains '"readError":null,"skipped":["preview"],"startsAt":null'
 
-echo "  what's on air never has a private link, and its streams can't be had"
+echo "  what's on air never has a private link, and its streams can't be had, while a set whose track only has a preview has none"
 request "${BASE_URL}/api/on-air"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"live\":null,\"current\":\\{\"set\":\\{\"id\":\"${playable}\","
 expect_body_contains '"upcoming":[]'
 expect_body_lacks "$SECRET"
-request "${BASE_URL}/api/radio/sets/${playable}/stream"
+request "${BASE_URL}/api/sets/${playable}/stream"
 expect_status 503
-request "${BASE_URL}/api/radio/sets/${preview}/stream"
+expect_body_contains '{"ok":false,"error":"This set cannot be played right now"}'
+expect_body_lacks "$SECRET"
+request "${BASE_URL}/api/sets/${preview}/stream"
 expect_status 404
+expect_body_contains '{"ok":false,"error":"Not a public set that can be played"}'

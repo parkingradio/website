@@ -5,6 +5,7 @@ import { multipartBody } from '../api/test-multipart.js'
 import { sessionCookies } from '../team/test-sessions.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
+import { SoundCloudStatusError } from './soundcloud.js'
 import type { SoundCloudClient, TrackRead } from './soundcloud.js'
 import { rotationStore } from './rotation-store.js'
 import { HLS_STREAM, resetRotation, rotationTestApp } from './test-rotation.js'
@@ -16,6 +17,8 @@ import type { TrackReads } from './track-reads.js'
 
 const HOUR = 60 * 60 * 1000
 const MINUTE = 60 * 1000
+// How long requests wait for the reads of tracks.
+const READ_WAIT_MS = 4000
 
 // What SoundCloud says of the tracks, by link: by default, that they're playable, last an hour, and that a private link's
 // secret is its last segment.
@@ -36,7 +39,8 @@ let app: FastifyInstance
 let reads: TrackReads
 
 beforeAll(async () => {
-  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream })
+  // Requests stop waiting for the reads of tracks after 4 seconds, rather than 8, for the reads that don't end in time.
+  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, readWaitMs: READ_WAIT_MS })
   ;({ database, app, reads } = testApp)
 })
 
@@ -112,6 +116,10 @@ async function createSession(count: number, { announced = true, fields = {} as R
   if (announced) await ok('PUT', `/api/admin/sessions/${added.id}/announced`, { announced: true })
   return added
 }
+
+// Why a set can't be streamed.
+const NOT_PLAYABLE = { ok: false, error: 'Not a public set that can be played' }
+const UNAVAILABLE = { ok: false, error: 'This set cannot be played right now' }
 
 const setIds = (session: Session) => session.sets.map(({ id }) => id)
 const linkOf = (session: Session, index: number) => session.sets[index].soundcloudTrack!.url
@@ -360,7 +368,6 @@ describe('the rotation of sets', () => {
   it('skips a set whose track cannot be played in full, or has not been read through its new link, and only streams the others', async () => {
     const session = await createSession(2)
     const [a, b] = setIds(session)
-    const [c] = setIds(await createSession(1, { day: 2 }))
     answers.set(linkOf(session, 0), { state: 'preview', durationMs: 30_000, secretToken: 's-SeCrEt' })
     await putRotation([a, b])
     // From b, on air.
@@ -369,11 +376,13 @@ describe('the rotation of sets', () => {
       [a, ['preview']],
     ])
 
-    expect((await request('GET', `/api/radio/sets/${a}/stream`)).statusCode).toBe(404)
-    expect((await request('GET', `/api/radio/sets/${c}/stream`)).statusCode).toBe(404)
-    const stream = await request('GET', `/api/radio/sets/${b.toUpperCase()}/stream`)
+    // Their streams, as what was read of their tracks for the rotation says, without reading them again.
+    readTrack.mockClear()
+    expect((await request('GET', `/api/sets/${a}/stream`)).json()).toEqual(NOT_PLAYABLE)
+    const stream = await request('GET', `/api/sets/${b}/stream`)
     expect(stream.statusCode, stream.body).toBe(200)
     expect(stream.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), expiresAt: expect.any(String) })
+    expect(readTrack).not.toHaveBeenCalled()
 
     // Another link: unread until it's read, and its read failing is kept, with why.
     const link = trackLink(999)
@@ -386,22 +395,6 @@ describe('the rotation of sets', () => {
     expect(failed).toMatchObject({ skipped: ['unread'], readError: "SoundCloud can't be reached, or answered unexpectedly" })
     expect(JSON.stringify(await rotation())).not.toContain('Something quoting')
     expect(await onAir()).toEqual({ ok: true, live: null, current: null, upcoming: [] })
-  })
-
-  it("streams a private set's track with the secret it was read with, a public one's without one, and says when it can't", async () => {
-    const session = await createSession(3)
-    const [a, b, c] = setIds(session)
-    await putRotation([a, b, c])
-
-    expect((await request('GET', `/api/radio/sets/${a}/stream`)).statusCode).toBe(200)
-    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[0].soundcloudTrack!.id, `s-SeCrEt${created - 2}`)
-    expect((await request('GET', `/api/radio/sets/${b}/stream`)).statusCode).toBe(200)
-    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[1].soundcloudTrack!.id, null)
-
-    hlsStream.mockRejectedValue(new Error('SoundCloud did not redirect to a stream'))
-    const failed = await request('GET', `/api/radio/sets/${c}/stream`)
-    expect(failed.statusCode).toBe(503)
-    expect(failed.json()).toEqual({ ok: false, error: 'This set cannot be played right now' })
   })
 
   it('goes on as it does anyway once the tracks of a change are read, when it has been changed again meanwhile', async () => {
@@ -476,6 +469,147 @@ describe('the rotation of sets', () => {
     const final = await rotation()
     expect(final.sets.every(({ id }: { id: string }) => !all.slice(6).includes(id))).toBe(true)
     if (final.current) expect(final.sets.map(({ id }: { id: string }) => id)).toContain(final.current.setId)
+  })
+})
+
+describe("a public set's stream", () => {
+  const stream = (id: string) => request('GET', `/api/sets/${id}/stream`)
+
+  it("is got once its track is read, with the secret it was read with, a public one's without one, and never gives its link", async () => {
+    const session = await createSession(2)
+    const [a, b] = setIds(session)
+
+    const response = await stream(a.toUpperCase())
+    expect(response.statusCode, response.body).toBe(200)
+    expect(response.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), expiresAt: expect.any(String) })
+    expect(response.body).not.toContain('SeCrEt')
+    expect(readTrack).toHaveBeenCalledExactlyOnceWith(linkOf(session, 0), session.sets[0].soundcloudTrack!.id, expect.anything())
+    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[0].soundcloudTrack!.id, `s-SeCrEt${created - 1}`)
+    expect((await stream(b)).statusCode).toBe(200)
+    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[1].soundcloudTrack!.id, null)
+
+    // Within the hour, its track isn't read again, even once it's in the rotation, and its stream is shared.
+    await putRotation([a])
+    readTrack.mockClear()
+    hlsStream.mockClear()
+    expect((await stream(a)).json()).toEqual(response.json())
+    expect(readTrack).not.toHaveBeenCalled()
+    expect(hlsStream).not.toHaveBeenCalled()
+  })
+
+  it('is got for a cancelled set too, and for a set whose link changed once its track is read through it', async () => {
+    const [a] = setIds(await createSession(1))
+    await ok('PUT', `/api/admin/sets/${a}/status`, { status: 'cancelled' })
+    expect((await stream(a)).statusCode).toBe(200)
+
+    const link = trackLink(902, { private: false })
+    await ok('PATCH', `/api/admin/sets/${a}`, { soundcloudTrack: link })
+    readTrack.mockClear()
+    expect((await stream(a)).statusCode).toBe(200)
+    expect(readTrack).toHaveBeenCalledExactlyOnceWith(link, `track:${link}`, expect.anything())
+    expect(hlsStream).toHaveBeenLastCalledWith(`track:${link}`, null)
+  })
+
+  it('is not found when the set is not public, has no track, or its track cannot be played in full', async () => {
+    const [hidden] = setIds(await createSession(1, { announced: false }))
+    const [noTrack] = setIds(await createSession(1, { day: 2, fields: { soundcloudTrack: null } }))
+    for (const id of ['nope', '00000000-0000-4000-8000-000000000000', hidden, noTrack]) {
+      const response = await stream(id)
+      expect(response.statusCode, id).toBe(404)
+      expect(response.json()).toEqual(NOT_PLAYABLE)
+    }
+    expect(readTrack).not.toHaveBeenCalled()
+
+    for (const [i, state] of (['missing', 'unexpected', 'preview', 'blocked', 'not-streamable'] as const).entries()) {
+      const session = await createSession(1, { day: 3 + i })
+      answers.set(linkOf(session, 0), { state, durationMs: state === 'missing' ? null : 30_000, secretToken: null })
+      const response = await stream(setIds(session)[0])
+      expect(response.statusCode, state).toBe(404)
+      expect(response.json()).toEqual(NOT_PLAYABLE)
+    }
+    expect(hlsStream).not.toHaveBeenCalled()
+  })
+
+  it('goes on with what was last read of its track while it is read again, without waiting for it, and follows it once read', async () => {
+    const session = await createSession(1)
+    const [a] = setIds(session)
+    expect((await stream(a)).statusCode).toBe(200)
+
+    // An hour later, reading it again fails: it goes on as it was read.
+    answers.set(linkOf(session, 0), new Error('SoundCloud is down'))
+    await database.db.execute(sql`update set_track_reads set read_at = read_at - interval '1 hour'`)
+    expect((await stream(a)).statusCode).toBe(200)
+    const [failed] = await vi.waitFor(async () => {
+      const rows = await database.db.execute(sql`select error from set_track_reads where error is not null`)
+      expect(rows.rows).toHaveLength(1)
+      return rows.rows
+    })
+    expect(failed).toEqual({ error: "SoundCloud can't be reached, or answered unexpectedly" })
+
+    // A minute later, it's read again, while the stream is given as it was read before, until that read ends.
+    let answer!: (read: TrackRead) => void
+    readTrack.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    await database.db.execute(sql`update set_track_reads set attempted_at = attempted_at - interval '1 minute'`)
+    const started = Date.now()
+    expect((await stream(a)).statusCode).toBe(200)
+    expect(Date.now() - started).toBeLessThan(READ_WAIT_MS / 2)
+    await vi.waitFor(() => expect(readTrack).toHaveBeenCalledTimes(3))
+    answer({ state: 'preview', durationMs: 30_000, secretToken: null })
+    await vi.waitFor(async () => expect((await database.db.execute(sql`select state from set_track_reads`)).rows).toEqual([{ state: 'preview' }]))
+    expect((await stream(a)).json()).toEqual(NOT_PLAYABLE)
+    expect(readTrack).toHaveBeenCalledTimes(3)
+  })
+
+  it('is unavailable while nothing has been read of its track through its link, until it is', async () => {
+    const session = await createSession(1)
+    const [a] = setIds(session)
+    entered = false
+    expect((await stream(a)).json()).toEqual(UNAVAILABLE)
+    expect(readTrack).not.toHaveBeenCalled()
+
+    // Once the credentials are entered, the track is read again a minute later.
+    entered = true
+    answers.set(linkOf(session, 0), new Error('SoundCloud is down'))
+    await database.db.execute(sql`update set_track_reads set attempted_at = attempted_at - interval '1 minute'`)
+    const failed = await stream(a)
+    expect(failed.statusCode).toBe(503)
+    expect(failed.json()).toEqual(UNAVAILABLE)
+    expect(readTrack).toHaveBeenCalledOnce()
+
+    // A read that doesn't end in time goes on, and the stream is got once it has.
+    let answer!: (read: TrackRead) => void
+    readTrack.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    await database.db.execute(sql`update set_track_reads set attempted_at = attempted_at - interval '1 minute'`)
+    expect((await stream(a)).statusCode).toBe(503)
+    answer({ state: 'playable', durationMs: HOUR, secretToken: null })
+    await vi.waitFor(async () => expect((await database.db.execute(sql`select state from set_track_reads`)).rows).toEqual([{ state: 'playable' }]))
+    expect((await stream(a)).statusCode).toBe(200)
+    expect(hlsStream).toHaveBeenCalledOnce()
+  })
+
+  it("is unavailable when SoundCloud doesn't give it, e.g. past its limit, which is logged once, without the track's secret", async () => {
+    const session = await createSession(2)
+    const [a, b] = setIds(session)
+    const limited = (trackId: string) => `SoundCloud responded to /tracks/soundcloud:tracks:${trackId}/streams with 429`
+    hlsStream.mockImplementation(async (trackId) => {
+      throw new SoundCloudStatusError(limited(trackId), 429)
+    })
+    const errors = vi.spyOn(app.log, 'error')
+    try {
+      const failed = await stream(a)
+      expect(failed.statusCode).toBe(503)
+      expect(failed.json()).toEqual(UNAVAILABLE)
+      expect((await stream(a)).json()).toEqual(UNAVAILABLE)
+      expect((await stream(b)).json()).toEqual(UNAVAILABLE)
+      const [trackA, trackB] = session.sets.map(({ soundcloudTrack }) => soundcloudTrack!.id)
+      expect(errors.mock.calls).toEqual([
+        [{ trackId: trackA, error: limited(trackA) }, expect.any(String)],
+        [{ trackId: trackB, error: limited(trackB) }, expect.any(String)],
+      ])
+      expect(JSON.stringify(errors.mock.calls)).not.toContain('SeCrEt')
+    } finally {
+      errors.mockRestore()
+    }
   })
 })
 

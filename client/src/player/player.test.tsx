@@ -90,7 +90,7 @@ function airing(set: Schema<'PublicSet'>, secondsAgo: number, durationMs = 60 * 
 }
 
 function setStream(set: Schema<'PublicSet'>, expiresAt = IN_AN_HOUR()) {
-  return { [`/api/radio/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
+  return { [`/api/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
 }
 
 // The site, with `onAir` on air, AURORE by default, which started a minute ago.
@@ -291,7 +291,7 @@ describe('the player', () => {
     fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(seekedTo).toBeGreaterThanOrEqual(90)
     expect(play).toHaveBeenCalledTimes(2)
-    expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1)
+    expect(requestsTo('GET', '/api/sets/aurore/stream')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
   })
 
@@ -327,7 +327,7 @@ describe('the player', () => {
     act(() => hls.fail())
     await waitFor(() => expect(hlsInstances).toHaveLength(2))
     expect(hls.destroyed).toBe(true)
-    expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(2)
+    expect(requestsTo('GET', '/api/sets/aurore/stream')).toHaveLength(2)
 
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
@@ -346,7 +346,7 @@ describe('the player', () => {
     mockSets()
     fire('error')
     fire('pause')
-    await waitFor(() => expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', '/api/sets/aurore/stream')).toHaveLength(1))
     await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
     fire('loadedmetadata')
     expectAMinuteIn(seekedTo)
@@ -739,7 +739,7 @@ describe('the player', () => {
 
     // Its stream is asked for again, and picks up where the radio is at.
     fire('error')
-    await waitFor(() => expect(requestsTo('GET', '/api/radio/sets/aurore/stream')).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', '/api/sets/aurore/stream')).toHaveLength(1))
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
     fire('loadedmetadata')
     expect(seekedTo).toBeGreaterThanOrEqual(90)

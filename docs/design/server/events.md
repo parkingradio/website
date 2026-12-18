@@ -40,7 +40,7 @@ A set of an event has:
 | `durationMinutes` | number or null | |
 | `performanceTypes`, `otherPerformanceType`, `genres` | | As the team endpoints give them (see [Sets](sessions.md#sets)) |
 | `cancelled` | boolean | Whether the set is cancelled |
-| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track, like those of the radio's rotation, which aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
+| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track on SoundCloud, and pass it on. The set can still be streamed from the site (see [`GET /api/sets/:id/stream`](#get-apisetsidstream)), like those of the radio's rotation, whose links aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
 | `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
 | `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
@@ -128,6 +128,29 @@ Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't be
 | `set` | public set | |
 
 Fails with 404 when there's no such set, or when its session isn't announced.
+
+## `GET /api/sets/:id/stream`
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `url` | string | An HLS playlist on SoundCloud's CDN, which needs no credentials |
+| `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the set through |
+
+Where to stream a public set from: its track on SoundCloud, for every public set that has a `soundcloudTrack`, cancelled
+ones included, whose track can be played in full, e.g. the radio's (see [On air, in Radio](radio.md#on-air)). A private
+track is streamed through its private link, which isn't handed out. Its track is read through the set's link when it's
+due to be read (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)): the request waits for the read, up to
+about 8 seconds, only while nothing has been read of the track through that link, and otherwise goes on with what was
+read last, as the radio does, while the read goes on. Its stream is shared with whoever else asks for that track's (see
+[Streams, in Radio](radio.md#streams)).
+
+Fails with:
+
+| Status | When |
+|---|---|
+| 404 | It isn't a public set with a `soundcloudTrack`, or its track, as it was last read, can't be played in full: it's `missing`, `unexpected`, `preview`, `blocked` or `not-streamable` (see [Which sets, in Radio](radio.md#which-sets)): `"Not a public set that can be played"` |
+| 503 | Nothing has been read of its track through its link yet, e.g. because the credentials of the SoundCloud app haven't been entered, SoundCloud can't be reached, or the read hasn't ended in time, or its stream can't be got right now, e.g. past SoundCloud's daily limit: `"This set cannot be played right now"`. Asking again later can succeed |
 
 ## `GET /api/events/flyers/:image/:size`
 

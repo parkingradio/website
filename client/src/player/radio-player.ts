@@ -14,7 +14,7 @@ const NEXT_TRACK_DELAY_MS = 1000
 const ASK_EVERY_MS = 30 * 1000
 const MIN_ASK_MS = 10 * 1000
 // A stream's URL is only used while it has at least this long before it expires, since its HLS playlist has to be loaded
-// by then (see `GET /api/radio/sets/:id/stream` in docs/design/server/radio.md). It's longer than ASK_EVERY_MS, so that
+// by then (see `GET /api/sets/:id/stream` in docs/design/server/events.md). It's longer than ASK_EVERY_MS, so that
 // the stream of the set on air, which is asked for with each answer, is always ready.
 const STREAM_MIN_REMAINING_MS = 60 * 1000
 // How many times in a row a stream that stops working is asked for again, e.g. because its URL expired, before the
@@ -35,7 +35,7 @@ async function askOnAir(): Promise<OnAirAnswer> {
 
 // Null when it can't be had.
 async function askStream(id: string): Promise<Stream | null> {
-  const result = await api.GET('/api/radio/sets/{id}/stream', { params: { path: { id } } })
+  const result = await api.GET('/api/sets/{id}/stream', { params: { path: { id } } })
   return result.ok ? result : null
 }
 

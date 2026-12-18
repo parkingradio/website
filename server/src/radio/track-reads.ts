@@ -1,15 +1,15 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { withoutValues } from '../api/errors.js'
 import { eachConcurrently, pause, within } from '../core/pause.js'
-import { NO_CREDENTIALS, NoSoundCloudCredentials } from './soundcloud-app.js'
+import { soundCloudError } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
-import { SoundCloudStatusError } from './soundcloud.js'
 import type { ReadOutcome, RotationStore, StoredTrackRead } from './rotation-store.js'
 
-// Reads the tracks of the rotation's sets from SoundCloud, and of the sets that can be added to it, and keeps what it read
-// (see "Reading the tracks" in docs/design/server/radio.md): every minute, those of the rotation that haven't been read
-// through the link their set has, and those whose last read failed, every hour, all of the rotation's, and a set's, when
-// it's asked for before it's added. Every server reads them on its own, and they all keep what they read in the same place.
+// Reads the tracks of the rotation's sets from SoundCloud, of the sets that can be added to it, and of the public sets that
+// are streamed, and keeps what it read (see "Reading the tracks" in docs/design/server/radio.md): every minute, those of
+// the rotation that haven't been read through the link their set has, and those whose last read failed, every hour, all
+// of the rotation's, and a set's, when it's asked for before it's added, or when its stream is asked for. Every server
+// reads them on its own, and they all keep what they read in the same place.
 
 export const CHECK_INTERVAL_MS = 60 * 1000
 export const RETRY_AFTER_MS = 60 * 1000
@@ -22,8 +22,8 @@ export type TrackReads = {
   // with `ms`, after `ms` if that comes first, e.g. once the rotation is changed: the reads that haven't ended by then go
   // on, and keep what they read once they do.
   readDue(ms?: number): Promise<void>
-  // Reads `track` if it's due, e.g. that of a set that can be added to the rotation, and resolves once the read has ended,
-  // or after `ms` if that comes first, like `readDue`.
+  // Reads `track` if it's due, e.g. that of a set that can be added to the rotation, or of a public set whose stream is
+  // asked for, and resolves once the read has ended, or after `ms` if that comes first, like `readDue`.
   readIfDue(track: Track, ms: number): Promise<void>
   // Reads the tracks that are due, then every minute, until it stops.
   start(): void
@@ -44,15 +44,6 @@ function isDue({ read }: Track, now: number): boolean {
   return read.readAt!.getTime() <= now - READ_AGAIN_AFTER_MS
 }
 
-// Why a read failed, as it's kept, shown to the team and logged: only the server's own messages, which never quote what
-// SoundCloud answered, nor a link, since they could have a private track's secret.
-function readError(error: unknown): string {
-  if (error instanceof NoSoundCloudCredentials) return NO_CREDENTIALS
-  if (error instanceof SoundCloudStatusError) return error.message
-  if (error instanceof Error && error.name === 'TimeoutError') return "SoundCloud didn't answer in time"
-  return "SoundCloud can't be reached, or answered unexpectedly"
-}
-
 type Options = { store: RotationStore; soundcloud: SoundCloudApp; log: FastifyBaseLogger; now?: () => number }
 
 export function trackReads({ store, soundcloud, log, now = Date.now }: Options): TrackReads {
@@ -69,7 +60,7 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
       outcome = { read }
     } catch (error) {
       if (stopping.signal.aborted) return
-      outcome = { error: readError(error) }
+      outcome = { error: soundCloudError(error) }
       // Not the error itself, whose message or cause could quote what SoundCloud answered, or the link.
       log.error({ setId, trackId, error: outcome.error }, 'Failed to read the track of a set from SoundCloud')
     }

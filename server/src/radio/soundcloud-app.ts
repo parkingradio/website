@@ -1,3 +1,4 @@
+import { SoundCloudStatusError } from './soundcloud.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { SoundCloudCredentialsStore, StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
@@ -13,6 +14,16 @@ export class NoSoundCloudCredentials extends Error {
   constructor() {
     super(NO_CREDENTIALS)
   }
+}
+
+// Why asking SoundCloud something failed, e.g. reading a track, as it's kept, shown to the team and logged, or getting a
+// stream, as it's logged: only the server's own messages, which never quote what SoundCloud answered, nor a link, since
+// they could have a private track's secret.
+export function soundCloudError(error: unknown): string {
+  if (error instanceof NoSoundCloudCredentials) return NO_CREDENTIALS
+  if (error instanceof SoundCloudStatusError) return error.message
+  if (error instanceof Error && error.name === 'TimeoutError') return "SoundCloud didn't answer in time"
+  return "SoundCloud can't be reached, or answered unexpectedly"
 }
 
 // The credentials that were entered, and the client that uses them.
