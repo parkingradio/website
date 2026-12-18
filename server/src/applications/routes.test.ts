@@ -173,6 +173,7 @@ function storedSet(changes: Partial<StoredSet>): StoredSet {
     soundcloudTrackUrl: null,
     youtubeVideoId: null,
     youtubeVideoOffsetMs: 0,
+    hasCover: false,
     applications: [],
     ...changes,
   }

@@ -411,4 +411,35 @@ describe('youtube', () => {
       await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('Unexpected answer from YouTube to /videos')
     })
   })
+
+  describe('hasThumbnail', () => {
+    const VIDEO = 'ktTsEHfsQdA'
+
+    it("asks for the 1280 × 720 size of the video's thumbnail, at the address of sets' covers, without the image", async () => {
+      youtubeAnswers(() => new Response(null, { status: 200 }))
+
+      expect(await youtube.hasThumbnail(VIDEO)).toBe(true)
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe(`https://i.ytimg.com/vi/${VIDEO}/maxresdefault.jpg`)
+      expect(init.method).toBe('HEAD')
+    })
+
+    it("says YouTube doesn't have it when YouTube responds 404", async () => {
+      youtubeAnswers(() => new Response(null, { status: 404 }))
+      expect(await youtube.hasThumbnail(VIDEO)).toBe(false)
+    })
+
+    it.each([429, 405, 500, 503])('fails when YouTube responds %i, rather than saying whether it has it', async (status) => {
+      youtubeAnswers(() => new Response(null, { status }))
+      await expect(youtube.hasThumbnail(VIDEO)).rejects.toThrow(`YouTube responded to a thumbnail with ${status}`)
+    })
+
+    it("fails when YouTube can't be reached, or doesn't answer in time", async () => {
+      fetchMock.mockRejectedValue(new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND i.ytimg.com') }))
+      await expect(youtube.hasThumbnail(VIDEO)).rejects.toThrow('YouTube cannot be reached for a thumbnail: getaddrinfo ENOTFOUND i.ytimg.com')
+
+      fetchMock.mockRejectedValue(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+      await expect(youtube.hasThumbnail(VIDEO)).rejects.toThrow('YouTube cannot be reached for a thumbnail: The operation was aborted due to timeout')
+    })
+  })
 })

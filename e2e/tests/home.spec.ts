@@ -9,15 +9,17 @@ import type { Schemas } from './fixtures.ts'
 // client/src/video/youtube-picture.test.ts): these check that it works in a browser, once, and that it's laid out as it
 // should, which they can't check.
 
-test('the radio’s picture shows the cover of the video of the set on air', async ({ page }) => {
+test('the radio’s picture shows the cover of the set on air, if it has one', async ({ page }) => {
   // What the page itself was told, since the set on air moves along with time, and other tests change it.
   const answered = page.waitForResponse((response) => isOnAirRequest(response.url()))
   await page.goto('/')
   const { current }: Schemas['OnAirNow'] = await (await answered).json()
-  // The sets of the rotation all have a video.
-  const video = current!.set.youtubeVideo!.id
-  await expect(page.locator('.youtube-cover img')).toHaveAttribute('src', `https://i.ytimg.com/vi/${video}/maxresdefault.jpg`)
+  // The sets of the rotation all have a video, but only those whose thumbnail the stand-in for YouTube has, the real
+  // ones, have a cover, which Onde Commune's, made up, don't.
+  const { cover } = current!.set
   await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
+  const image = page.locator('.youtube-cover img')
+  await (cover ? expect(image).toHaveAttribute('src', cover) : expect(image).toHaveCount(0))
 })
 
 // FILMED_SET is on air, rather than the rotation's set, which other tests change: it started a minute before NOW.

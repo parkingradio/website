@@ -107,7 +107,7 @@ function candidate({ set, session }: { set: StoredSet; session: StoredSession })
     genres: set.genres,
     soundcloudTrack: soundcloudTrackLink(set),
     youtubeVideo: link(set.youtubeVideoId, youtubeVideoUrl),
-    cover: setCover(set.youtubeVideoId),
+    cover: setCover(set),
     session: sessionReference(session),
   }
 }

@@ -8,7 +8,8 @@ import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
 // simulated: they can be scheduled, started and ended (see `scheduleLive`, `startLive` and `endLive`), each with a
 // video of its own, with a made-up id, or a real video's, so that the site can play it, which goes at the top of the
 // uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory. The channel's
-// videos are those of STAND_IN_VIDEOS, which aren't lives anymore, and the lives that have started.
+// videos are those of STAND_IN_VIDEOS, which aren't lives anymore, and the lives that have started. Only the videos of
+// STAND_IN_VIDEOS, which are real, have thumbnails, so that pages only load sets' covers that YouTube has.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
@@ -100,5 +101,9 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
     },
 
     endLive,
+
+    async hasThumbnail(videoId) {
+      return KNOWN.some(({ id }) => id === videoId)
+    },
   }
 }

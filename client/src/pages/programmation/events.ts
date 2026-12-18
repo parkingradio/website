@@ -67,12 +67,10 @@ export function lineupOf(event: PublicEvent): Lineup {
 
 // The image a line shows as the event's flyer: its flyer, at its 320-pixel size, or for an event without one that has only
 // one set that isn't cancelled, that set's cover, if it has one, and otherwise none, for the placeholder.
-type Thumbnail = { kind: 'flyer' | 'cover'; url: string }
-
-export function thumbnailOf(event: PublicEvent): Thumbnail | null {
-  if (event.flyer) return { kind: 'flyer', url: event.flyer[320] }
+export function thumbnailOf(event: PublicEvent): string | null {
+  if (event.flyer) return event.flyer[320]
   const sets = event.sets.filter((set) => !set.cancelled)
-  return sets.length === 1 && sets[0].cover ? { kind: 'cover', url: sets[0].cover } : null
+  return sets.length === 1 ? sets[0].cover : null
 }
 
 // E.g. "1 passé" or "20 passés".

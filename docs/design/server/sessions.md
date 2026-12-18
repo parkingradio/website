@@ -424,7 +424,8 @@ Requests send each of these as a string, or null, or a blank string, when there'
   while SoundCloud can't be reached.
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
-  letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube.
+  letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its
+  thumbnail is (see [Covers](#covers)).
 
 Parking Radio's public tracks and videos, each with the set it's linked to, if any, are listed by
 [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) and
@@ -453,9 +454,16 @@ leaves the offset as it is.
 
 A set's cover is a picture of it that apps can show with it: its video's thumbnail on YouTube, which the team chooses in
 YouTube Studio, not through the API. `cover` is the thumbnail's 1280 × 720 size,
-`https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, or null when the set has no video. Like the video, it isn't checked
-against YouTube, which responds 404, with a 120 × 90 grey placeholder, when the video has no thumbnail of that size.
-Apps use `cover` rather than making it from the video, since where covers come from can change.
+`https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, once the server has found that YouTube has it at that address, which it
+asks without the YouTube credentials. It's null when the set has no video, when YouTube doesn't have that size of its
+thumbnail, e.g. until some time after a live has ended, or for a video under 720p, and while it isn't known yet, so that
+apps never show the 120 × 90 grey placeholder that YouTube gives for a thumbnail it doesn't have. YouTube's answer is
+the status of a request for the thumbnail: 200 when it has it, and 404 when it doesn't. Any other status, or none, e.g.
+while YouTube can't be reached, isn't an answer, and the video keeps its last answer, across restarts too. Answers are
+about videos, whichever set has them. A video is checked when a set is given it: the request waits up to about 3 seconds
+for the answers about the videos of all of its sets together, and saves the sets without them otherwise. It's then
+checked every minute until it has an answer, and again an hour after its last. Apps use `cover` rather than making it
+from the video, since where covers come from can change.
 
 ## Staff picks
 

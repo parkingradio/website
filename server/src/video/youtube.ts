@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import { errorMessage } from '../api/errors.js'
-import { YOUTUBE_VIDEO_ID } from '../sessions/links.js'
+import { errorMessage, whyUnreachable } from '../api/errors.js'
+import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
-// API key (see docs/design/server/video.md). Each request costs a unit of the key's daily quota.
+// API key (see docs/design/server/video.md). Each request costs a unit of the key's daily quota. And whether YouTube has a
+// video's thumbnail, which it's asked without the API (see `hasThumbnail`).
 //
 // The key is sent in a header, which Google's APIs take in place of the `key` parameter, so that it's never in a URL,
 // which errors and logs could include. YouTube's messages don't include it either, but it's taken out of every message
@@ -142,6 +143,10 @@ export type YouTube = {
   // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
   // `uploads`, and when there are more pages than there should be.
   videos(apiKey: string, uploadsPlaylistId: string): Promise<ChannelVideo[]>
+  // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
+  // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
+  // `signal` cuts the request short, besides its timeout.
+  hasThumbnail(videoId: string, signal?: AbortSignal): Promise<boolean>
 }
 
 // The ids of a page of the videos of an uploads playlist, the newest first, up to `maxResults`, and, when it's `paged`, the
@@ -168,14 +173,8 @@ async function uploadsPage(
 async function get<T>(apiKey: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   if (!apiKey || !API_KEY.test(apiKey)) throw new YouTubeKeyRefused(NOT_AN_API_KEY)
   const redact = (message: string) => message.replaceAll(apiKey, '[key]')
-  // Fetch says why it failed in its error's cause, e.g. that www.googleapis.com can't be found, or only with its code,
-  // e.g. ECONNREFUSED when none of its addresses accept connections. Fetch's error isn't kept as the cause of this one,
-  // since the logs would include it, unredacted.
-  const unreachable = (error: unknown) => {
-    const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
-    const code = cause instanceof Error && 'code' in cause ? String(cause.code) : ''
-    return new Error(`YouTube cannot be reached: ${redact(errorMessage(cause) || code || errorMessage(error))}`)
-  }
+  // Fetch's error isn't kept as the cause of this one, since the logs would include it, unredacted.
+  const unreachable = (error: unknown) => new Error(`YouTube cannot be reached: ${redact(whyUnreachable(error))}`)
   let response: Response
   try {
     response = await fetch(`${API}/${resource}?${new URLSearchParams(query)}`, {
@@ -268,5 +267,21 @@ export const youtube: YouTube = {
         publishedAt: new Date(snippet.publishedAt),
         liveStartedAt: details?.actualStartTime ? new Date(details.actualStartTime) : null,
       }))
+  },
+
+  // From the status alone, which a HEAD request gets without the image: 200 when YouTube has it, and 404 when it doesn't,
+  // which it answers to a GET with a 120 × 90 grey placeholder.
+  async hasThumbnail(videoId, signal) {
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    let response: Response
+    try {
+      response = await fetch(thumbnailUrl(videoId), { method: 'HEAD', signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason
+      throw new Error(`YouTube cannot be reached for a thumbnail: ${whyUnreachable(error)}`, { cause: error })
+    }
+    if (response.status === 200) return true
+    if (response.status === 404) return false
+    throw new Error(`YouTube responded to a thumbnail with ${response.status}`)
   },
 }

@@ -87,7 +87,7 @@ export function eventSet(row: StoredSet): EventSet {
       row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: isPrivateTrackLink(row.soundcloudTrackUrl!) ? null : row.soundcloudTrackUrl },
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
-    cover: setCover(row.youtubeVideoId),
+    cover: setCover(row),
     staffPick: row.staffPick,
   }
 }

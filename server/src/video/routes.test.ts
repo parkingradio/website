@@ -54,7 +54,7 @@ async function buildApp({ logs, standIn = false }: { logs?: string[]; standIn?: 
   await app.register(fastifyCookie)
   acceptSessions(app)
   const youtubeStandIn = standIn ? youTubeStandIn(() => new Date(NOW)) : null
-  const youtube = youtubeStandIn ?? { channel, uploads, videos: vi.fn<YouTube['videos']>() }
+  const youtube = youtubeStandIn ?? { channel, uploads, videos: vi.fn<YouTube['videos']>(), hasThumbnail: vi.fn<YouTube['hasThumbnail']>() }
   const credentials = { load, save }
   reads = videoReads({ youtube, credentials, log: app.log as FastifyBaseLogger })
   await app.register(videoRoutes, { youtube, credentials, reads })

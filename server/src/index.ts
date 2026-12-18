@@ -33,6 +33,7 @@ import { sesEmailSender } from './core/email.js'
 import { teamStore } from './team/store.js'
 import { featuresStore } from './features/store.js'
 import { sessionsStore } from './sessions/store.js'
+import { coverChecks, coversStore } from './sessions/covers.js'
 import { eventsStore } from './events/store.js'
 import { calendarFeedsStore } from './calendar/feeds.js'
 import { calendarReads } from './calendar/reads.js'
@@ -69,7 +70,9 @@ const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
 const youtubeCredentials = youTubeCredentialsStore(db)
 const youtubeClient = youtubeStandIn ?? youtube
 const youtubeReads = videoReads({ youtube: youtubeClient, credentials: youtubeCredentials, log: app.log })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads]
+// And for the checks of the thumbnails of sets' videos, for their covers, on YouTube, or its stand-in.
+const covers = coverChecks({ store: coversStore(db), youtube: youtubeClient, log: app.log })
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, covers]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the
@@ -104,6 +107,7 @@ await registerRoutes(app, {
   youtube: youtubeClient,
   youtubeCredentials,
   videoReads: youtubeReads,
+  coverChecks: covers,
   artists: artistsStore(db),
   collectives: collectivesStore(db),
   photos,

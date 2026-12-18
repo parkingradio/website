@@ -491,6 +491,17 @@ export const setTrackReads = pgTable(
   ],
 )
 
+// Whether YouTube has the 1280 × 720 size of each video's thumbnail, which a set with that video then has as its cover
+// (see "Covers" in docs/design/server/sessions.md), as of the last answer YouTube gave: one row per video, whichever set
+// has it, and none until YouTube has answered. Without a foreign key, so that sets and their videos change without
+// touching it, and a set given back a video it had finds its answer.
+export const videoThumbnails = pgTable('video_thumbnails', {
+  videoId: text('video_id').primaryKey(),
+  found: boolean('found').notNull(),
+  // When YouTube last answered.
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+})
+
 // Who the applications artists send are emailed to, as chosen on the admin pages. There is only ever one row, and none
 // until they've been chosen.
 export const applicationsSettings = pgTable(

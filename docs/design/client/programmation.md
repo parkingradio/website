@@ -79,8 +79,7 @@ one line, with:
 - Its date, e.g. "mer 14", on the first line of its day. The other lines of the day leave it out.
 - Its flyer, at its 320-pixel size (see [Photos](../server/artists.md#photos)), or, when it has none and only one of its
   sets isn't cancelled, that set's cover, if it has one (see [Covers](../server/sessions.md#covers)), downloaded once
-  it's about to come into view, as a small square thumbnail, cropped from the middle. Otherwise, or when the cover can't
-  be loaded, a plain placeholder.
+  it's about to come into view, as a small square thumbnail, cropped from the middle. Otherwise, a plain placeholder.
 - Its lineup, the names of its artists in capitals, in bold, separated by "/". They're the event's `lineup` (see
   [Events](../server/events.md#whats-public)), or for a cancelled event, whose `lineup` leaves out its cancelled sets,
   the performers of all of its sets, in the sets' order, then each set's performers' order, each artist once. Without
