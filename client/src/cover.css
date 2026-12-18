@@ -1,0 +1,31 @@
+/* The square box of an image, a cover or a flyer, and the placeholder in its place (see cover.tsx), as wide as the page
+   says, cropped from the middle of the image. The placeholder's text is in proportion to the box: 6 px at 32 px. The
+   page gives the box's size as `--cover`. */
+.cover-box {
+  display: block;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border: 1px solid #ddd;
+  background: #f2f2f2;
+  overflow: hidden;
+  /* The placeholder's text isn't underlined when the box is a link. */
+  text-decoration: none;
+}
+
+.cover-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: #aaa;
+  font-size: calc(var(--cover) * 6 / 32);
+  line-height: 1.2;
+  text-align: center;
+}

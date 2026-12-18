@@ -1,11 +1,11 @@
-import { QUEBEC_TIME_ZONE, formatLongQuebecDay, formatQuebecTime } from '../../quebec-time'
-import { lineupOf, thumbnailOf, weekday } from './events'
+import { Placeholder } from '../../cover'
+import { DayOfMonth } from '../../list-page'
+import { formatLongQuebecDay, formatQuebecTime } from '../../quebec-time'
+import { lineupOf, thumbnailOf } from './events'
 import type { PublicEvent } from './events'
 
 // What Programmation shows of each event wherever it is (see docs/design/client/programmation.md): its times, its lineup,
 // the link of its box to RA, and its line, in the list, and in the calendar on phones.
-
-const dayFormat = new Intl.DateTimeFormat('fr-CA', { timeZone: QUEBEC_TIME_ZONE, day: 'numeric' })
 
 export function Times({ event }: { event: PublicEvent }) {
   return (
@@ -47,27 +47,14 @@ export function BoxLink({ event }: { event: PublicEvent }) {
 function Flyer({ event }: { event: PublicEvent }) {
   const thumbnail = thumbnailOf(event)
   if (thumbnail) return <img src={thumbnail} alt="" loading="lazy" />
-  return (
-    <span className="placeholder">
-      parking
-      <br />
-      .radio
-    </span>
-  )
+  return <Placeholder />
 }
 
 export function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDay: boolean }) {
-  const start = new Date(event.start)
   return (
     <li className={event.cancelled ? 'event cancelled' : 'event'}>
-      <span className="date">
-        {firstOfDay && (
-          <time dateTime={event.start}>
-            {weekday(start)} <span className="day">{dayFormat.format(start)}</span>
-          </time>
-        )}
-      </span>
-      <span className="flyer" aria-hidden="true">
+      <span className="date">{firstOfDay && <DayOfMonth instant={event.start} />}</span>
+      <span className="flyer cover-box" aria-hidden="true">
         <Flyer event={event} />
       </span>
       <span className="main">

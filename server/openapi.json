@@ -1581,6 +1581,9 @@
             "properties": {
               "nouvelle-programmation": {
                 "type": "boolean"
+              },
+              "nouvelles-archives": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -2256,7 +2259,8 @@
       "FeatureId": {
         "type": "string",
         "enum": [
-          "nouvelle-programmation"
+          "nouvelle-programmation",
+          "nouvelles-archives"
         ]
       },
       "GenreId": {

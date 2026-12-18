@@ -1,0 +1,148 @@
+/* The filters that Programmation and Archives share (see list-filters.tsx), in the page's font. */
+
+.list-search {
+  position: relative;
+}
+
+.list-search input,
+.list-select {
+  box-sizing: border-box;
+  border: 1px solid #1c1c1c;
+  border-radius: 0;
+  background: #fff;
+  color: #1c1c1c;
+  font: inherit;
+  line-height: 1.4;
+}
+
+.list-search input {
+  width: 100%;
+  padding: 4px 2rem 4px 10px;
+}
+
+/* A native menu, as square as the search field, with the arrow of the admin pages' menus (see `.admin-status-select`),
+   and black once something other than its first option is chosen, as the buttons are once pressed. */
+.list-select {
+  appearance: none;
+  padding: 4px 26px 4px 10px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 14px center, right 9px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.list-select.chosen {
+  border-color: #000;
+  background-color: #000;
+  color: #f9f9f9;
+}
+
+/* The open list stays black on white, in the browsers that style it after the menu. */
+.list-select option {
+  background: #fff;
+  color: #1c1c1c;
+}
+
+.list-search button {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: #1c1c1c;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* On touch screens, the fields are at 16 px, so that iPhones and iPads don't zoom into them. */
+@media (pointer: coarse) {
+  .list-search input,
+  .list-select {
+    font-size: 16px;
+  }
+}
+
+/* The buttons that choose how the list is shown, at the end of their line, and the buttons of the row, then "tout
+   effacer", outside of them, so that it stays in view when they scroll sideways on phones. Like the navbar's links:
+   black when pressed. */
+.view-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.view-buttons button,
+.filter-buttons button {
+  display: inline-block;
+  border: 1px solid #000;
+  background: none;
+  color: #1c1c1c;
+  font: inherit;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-buttons button {
+  padding: 4px 10px;
+}
+
+.view-buttons button[aria-pressed='true'],
+.filter-buttons button[aria-pressed='true'] {
+  background: #000;
+  color: #f9f9f9;
+}
+
+.filter-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-buttons:not(:has(button)) {
+  display: none;
+}
+
+.filter-buttons [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-buttons button {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.filter-buttons .count {
+  margin-left: 0.2rem;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.filter-buttons .clear {
+  flex: none;
+  border-style: dashed;
+}
+
+/* On phones, the buttons that choose how the list is shown are at the start of their line, and the row of buttons
+   scrolls sideways. */
+@media (max-width: 560px) {
+  .view-buttons {
+    justify-content: flex-start;
+  }
+
+  .filter-buttons [role='group'] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the focus ring, which the scrolling would cut off. */
+    margin: -4px;
+    padding: 4px;
+  }
+}

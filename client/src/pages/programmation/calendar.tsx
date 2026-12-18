@@ -4,7 +4,8 @@ import { useGridFocus } from '../../use-grid-focus'
 import { useMediaQuery } from '../../use-media-query'
 import { CalendarLink } from './calendar-link'
 import { BoxLink, EventLine, Lineup } from './event-line'
-import { byMonth, eventsByDay, plural } from './events'
+import { byMonth, plural } from '../../public-lists'
+import { eventsByDay } from './events'
 import type { PublicEvent } from './events'
 
 // "calendrier", Programmation's month (see "Calendrier" in docs/design/client/programmation.md): a month at a time, its days
@@ -67,7 +68,7 @@ export function Calendar({ events, past, months, today, month, onMonth, selected
         <Month month={month} grid={grid} byDay={byDay} past={past} today={today} nameId={nameId} narrow={narrow} selected={selected} onSelect={onSelect} />
         {narrow && listed.length > 0 && (
           <ol className="calendar-events">
-            {byMonth(listed).flatMap(({ lines }) => lines.map(({ event, firstOfDay }) => <EventLine key={event.id} event={event} firstOfDay={firstOfDay} />))}
+            {byMonth(listed, (event) => event.start).flatMap(({ lines }) => lines.map(({ item: event, firstOfDay }) => <EventLine key={event.id} event={event} firstOfDay={firstOfDay} />))}
           </ol>
         )}
         {listed.length === 0 && <p className="status">{daySelected ? 'Rien ce jour-là.' : nothing}</p>}

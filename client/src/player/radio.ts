@@ -53,6 +53,9 @@ export function setArtist(set: Schema<'PublicSet'>): string {
   return set.performers.map(({ name }) => name).join(' / ') || set.session.title
 }
 
+/** A set's event: its session's title, for a takeover only. */
+export const setEvent = (set: Schema<'PublicSet'>): string | null => (set.session.takeover ? set.session.title : null)
+
 /**
  * The set on air on the rotation of sets, as `GET /api/on-air` gives it, as the player plays and shows it: its artist,
  * its session's title as the event for a takeover only, and its session's day, in Québec time (see
@@ -62,7 +65,7 @@ export function onAirSet({ set, startedAt, durationMs }: NonNullable<Schema<'OnA
   const { session } = set
   const date = quebecDayAndTime(new Date(session.start)).day
   const video = set.youtubeVideo && { id: set.youtubeVideo.id, offsetMs: set.youtubeVideoOffsetMs }
-  return { track: { id: set.id, artist: setArtist(set), event: session.takeover ? session.title : null, date, durationMs, video, cover: set.cover }, startedAt }
+  return { track: { id: set.id, artist: setArtist(set), event: setEvent(set), date, durationMs, video, cover: set.cover }, startedAt }
 }
 
 /** Where `onAir`'s track is at `now` (in milliseconds since the epoch), in seconds from its start. */
@@ -84,6 +87,9 @@ export function untilEnd(onAir: OnAir, now: number): number {
 // Sessions are days, "YYYY-MM-DD", which are read as midnight UTC: they're formatted in UTC to stay the same day.
 const sessionDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+/** A session's day, "YYYY-MM-DD", as the player writes it, e.g. "19 avril 2026". */
+export const formatSessionDate = (day: string) => sessionDate.format(new Date(day))
+
 /**
  * What the player's bar says of what the radio plays (see "The bar" in docs/design/client/player.md): its label, e.g.
  * "rediffusion", its name, the set's artist or the live's title, the set's event, if any, and what's said after the
@@ -95,5 +101,5 @@ export function described(programme: Programme): { id: string; label: string; na
     return { id: programme.id, label: 'live', name: programme.title, event: null, meta: `depuis ${formatQuebecTime(programme.startedAt)}` }
   }
   const { id, artist, event, date } = programme.track
-  return { id, label: 'rediffusion', name: artist, event, meta: sessionDate.format(new Date(date)) }
+  return { id, label: 'rediffusion', name: artist, event, meta: formatSessionDate(date) }
 }

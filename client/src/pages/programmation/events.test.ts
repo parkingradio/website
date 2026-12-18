@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Schema } from '../../api/client'
 import { gridDays } from '../../quebec-time'
-import { byMonth, calendarMonths, categoriesOf, eventsByDay, filtered, lineupOf, searchedWords, thumbnailOf, weekOf } from './events'
+import { searchedWords } from '../../public-lists'
+import { calendarMonths, categoriesOf, eventsByDay, filtered, lineupOf, thumbnailOf, weekOf } from './events'
 import type { Category, PublicEvent } from './events'
 
 // A public event, of type `other`, with no lineup, flyer or event on RA unless it's given them.
@@ -123,22 +124,6 @@ describe('thumbnailOf', () => {
     expect(thumbnail({ sets: [{ ...filmed('Ondine'), cover: null }, { ...filmed('Brume'), cancelled: true }] })).toBeNull()
     // A cancelled event's sets are all cancelled.
     expect(thumbnail({ cancelled: true, sets: [{ ...filmed('Ondine'), cancelled: true }] })).toBeNull()
-  })
-})
-
-describe('byMonth', () => {
-  it('groups the events by month, in their order, marking the first of each day', () => {
-    const events = [
-      publicEvent({ id: 'a', start: '2026-10-30T13:00:00-04:00' }),
-      publicEvent({ id: 'b', start: '2026-10-30T18:00:00-04:00' }),
-      // 23 h 30 on October 31 in Québec, which is November 1 in UTC.
-      publicEvent({ id: 'c', start: '2026-10-31T23:30:00-04:00' }),
-      publicEvent({ id: 'd', start: '2026-11-02T18:00:00-05:00' }),
-    ]
-    expect(byMonth(events).map(({ month, lines }) => [month, lines.map(({ event, firstOfDay }) => [event.id, firstOfDay])])).toEqual([
-      ['octobre 2026', [['a', true], ['b', false], ['c', true]]],
-      ['novembre 2026', [['d', true]]],
-    ])
   })
 })
 

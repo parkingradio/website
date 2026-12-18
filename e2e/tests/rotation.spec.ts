@@ -34,7 +34,10 @@ test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in
   const previews = new Set(inRotation.filter((set) => set.soundcloudTrack!.endsWith(PREVIEW_SUFFIX)).map((set) => set.youtubeVideo))
   expect(rotation.sets.map((set) => set.skipped)).toEqual(rotation.sets.map((set) => (previews.has(set.youtubeVideo!.id) ? ['preview'] : [])))
   const candidates: { sets: Schemas['RotationCandidate'][] } = await (await page.request.get('/api/admin/radio/rotation/candidates')).json()
-  expect(candidates.sets.map((set) => set.youtubeVideo!.id)).toEqual(expect.arrayContaining(sets.filter((set) => !set.rotation).map((set) => set.youtubeVideo)))
+  // Those without a video can't be.
+  expect(candidates.sets.map((set) => set.youtubeVideo!.id)).toEqual(
+    expect.arrayContaining(sets.filter((set) => !set.rotation && set.youtubeVideo).map((set) => set.youtubeVideo)),
+  )
 })
 
 // How far into the set of the row `row` the radio is, on the row under the play head.

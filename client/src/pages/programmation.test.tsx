@@ -199,7 +199,7 @@ describe('the list', () => {
     const flyer = lineOf('GUEST MIXES').querySelector('.flyer img')!
     expect(flyer).toHaveAttribute('src', '/api/events/flyers/mixes/w320.v2.webp')
     expect(flyer).toHaveAttribute('loading', 'lazy')
-    expect(lineOf('SYNTH MEETUPS').querySelector('.flyer .placeholder')).toBeInTheDocument()
+    expect(lineOf('SYNTH MEETUPS').querySelector('.flyer .cover-placeholder')).toBeInTheDocument()
   })
 
   describe('in place of the flyer of an event that has only one set that is not cancelled', () => {

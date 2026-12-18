@@ -48,7 +48,12 @@ export const test = base.extend<Options>({
     // Parking Radio's events on Resident Advisor, which the Sessions page reads, or for the seed's artists who apply
     // through the form, whose Turnstile tokens it checks with Cloudflare.
     const origin = new URL(baseURL!).origin
-    await context.route((url) => url.origin !== origin, (route) => route.abort('blockedbyclient'))
+    // A request that's still waiting for it as the page is torn down, e.g. one of the many covers Archives loads, is
+    // already handled by then, which isn't the test's failure.
+    await context.route(
+      (url) => url.origin !== origin,
+      (route) => route.abort('blockedbyclient').catch((error: Error) => expect(error.message).toContain('Route is already handled')),
+    )
     // Except Turnstile's script, and YouTube's IFrame Player API, which are stubbed, since later routes take precedence
     // (see `stubTurnstile` and `stubYouTube`).
     await stubTurnstile(context)

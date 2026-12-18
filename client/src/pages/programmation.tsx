@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { useApi } from '../api/use-api'
 import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
@@ -7,7 +6,10 @@ import { formatMonth, monthOf, quebecDayAndTime, quebecInstant } from '../quebec
 import { Calendar } from './programmation/calendar'
 import { BoxLink, EventLine, Lineup, Times } from './programmation/event-line'
 import { LoadStatus } from './programmation/load-status'
-import { CATEGORIES, EVERY_EVENT, byMonth, calendarMonths, categoriesOf, filtered, plural, searchedWords, weekOf, weekday } from './programmation/events'
+import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
+import { ListHeader } from '../list-page'
+import { byMonth, plural, searchedWords, weekday } from '../public-lists'
+import { CATEGORIES, EVERY_EVENT, calendarMonths, categoriesOf, filtered, weekOf } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
 import './programmation.css'
@@ -19,7 +21,7 @@ export function Programmation() {
   const nouvelle = useFeature('nouvelle-programmation')
   if (nouvelle === undefined) {
     return (
-      <div className="programmation-loading">
+      <div className="list-page-loading">
         <LoadStatus failed={false} />
       </div>
     )
@@ -35,21 +37,14 @@ function EveryEvent() {
 
 type Tab = 'upcoming' | 'past' | 'calendar'
 
-// The page's title, and what's under it once the events are loaded: the link to RA and the counts.
-function Header({ children }: { children?: ReactNode }) {
-  return (
-    <header className="programmation-header">
-      <h1>Programmation</h1>
-      {children && <p className="links">{children}</p>}
-    </header>
-  )
-}
+// The tabs, by their names, in order.
+const TABS: Record<Tab, string> = { upcoming: 'à venir', past: 'passés', calendar: 'calendrier' }
 
 // The page while the events are loading, or once they couldn't be.
 function Status({ failed }: { failed: boolean }) {
   return (
-    <div className="programmation">
-      <Header />
+    <div className="programmation list-page">
+      <ListHeader title="Programmation" />
       <LoadStatus failed={failed} />
     </div>
   )
@@ -102,8 +97,8 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
     })
 
   return (
-    <div className="programmation">
-      <Header>
+    <div className="programmation list-page">
+      <ListHeader title="Programmation">
         <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
           parking.radio sur Resident Advisor ↗
         </a>
@@ -112,73 +107,32 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
             ? `${shown.length} sur ${plural(tabEvents.length, 'événement')}`
             : `${upcoming.length} à venir · ${plural(past.length, 'passé')}`}
         </span>
-      </Header>
+      </ListHeader>
 
       <div className="filters">
-        <div className="search">
-          <input
-            ref={searchField}
-            type="text"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="artiste / événement"
-            aria-label="Rechercher un artiste ou un événement"
-          />
-          {search !== '' && (
-            <button
-              type="button"
-              aria-label="effacer la recherche"
-              onClick={() => {
-                setSearch('')
-                focusSearch()
-              }}
-            >
-              ×
-            </button>
-          )}
-        </div>
-        <div className="tabs" role="group" aria-label="vue">
-          <button type="button" aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
-            à venir
-          </button>
-          <button type="button" aria-pressed={tab === 'past'} onClick={() => setTab('past')}>
-            passés
-          </button>
-          <button type="button" aria-pressed={tab === 'calendar'} onClick={() => setTab('calendar')}>
-            calendrier
-          </button>
-        </div>
-        <div className="categories">
-          <div role="group" aria-label="catégories">
-            {categoriesOf(tabEvents, selected).map(({ category, count }) => (
-              <button
-                key={category}
-                type="button"
-                aria-pressed={selected.has(category)}
-                onClick={() => {
-                  toggle(category)
-                  // Unselected, a category without events goes away, and the focus with it, unless it's moved.
-                  if (count === 0) focusSearch()
-                }}
-              >
-                {CATEGORIES[category]} <span className="count">{count}</span>
-              </button>
-            ))}
-          </div>
-          {/* Outside the categories, which scroll sideways on phones, so that it's always in view. */}
-          {selected.size > 0 && (
-            <button
-              type="button"
-              className="clear"
-              onClick={() => {
-                setSelected(new Set())
-                focusSearch()
-              }}
-            >
-              tout effacer <span aria-hidden="true">×</span>
-            </button>
-          )}
-        </div>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder="artiste / événement"
+          label="Rechercher un artiste ou un événement"
+          inputRef={searchField}
+        />
+        <ViewButtons views={TABS} view={tab} onView={setTab} />
+        <FilterButtons
+          label="catégories"
+          className="categories"
+          buttons={categoriesOf(tabEvents, selected).map(({ category, count }) => ({ key: category, name: CATEGORIES[category], count }))}
+          selected={selected}
+          onToggle={(category, count) => {
+            toggle(category)
+            // Unselected, a category without events goes away, and the focus with it, unless it's moved.
+            if (count === 0) focusSearch()
+          }}
+          onClear={() => {
+            setSelected(new Set())
+            focusSearch()
+          }}
+        />
       </div>
 
       {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week upcoming={upcoming} today={today} />}
@@ -201,11 +155,11 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
       ) : shown.length === 0 ? (
         <p className="status">{nothingShown(tab, tabEvents.length === 0, searched)}</p>
       ) : (
-        byMonth(shown).map(({ month, lines }) => (
+        byMonth(shown, (event) => event.start).map(({ month, lines }) => (
           <section key={month} className="month">
             <h2>{month}</h2>
             <ol>
-              {lines.map(({ event, firstOfDay }) => (
+              {lines.map(({ item: event, firstOfDay }) => (
                 <EventLine key={event.id} event={event} firstOfDay={firstOfDay} />
               ))}
             </ol>
