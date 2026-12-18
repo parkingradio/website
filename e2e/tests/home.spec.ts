@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { dragBy } from './drag.ts'
-import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, NARROW, videoPlays } from './fixtures.ts'
+import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, NARROW, standInMedia, videoPlays } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's picture (see docs/design/client/home.md), through the stand-in for YouTube's IFrame Player API (see
@@ -26,45 +26,6 @@ test('the radio’s picture shows the cover of the set on air, if it has one', a
 const NOW = new Date('2026-11-29T20:00:00Z')
 const VIDEO = FILMED_VIDEO
 const SET = FILMED_SET
-
-// The browser doesn't play the stream, which the stand-in for SoundCloud doesn't give: its audio elements only say what
-// they were asked, and the player's are kept in `window.audios`, since they aren't in the page.
-function standInMedia() {
-  const media = HTMLMediaElement.prototype
-  const audios: HTMLAudioElement[] = []
-  Object.assign(window, { audios })
-  const PageAudio = window.Audio
-  window.Audio = function (src?: string) {
-    const audio = new PageAudio(src)
-    audios.push(audio)
-    return audio
-  } as unknown as typeof Audio
-  window.Audio.prototype = PageAudio.prototype
-  const playing = new WeakSet<HTMLMediaElement>()
-  media.canPlayType = () => 'maybe'
-  Object.defineProperty(media, 'src', {
-    get(this: HTMLMediaElement) {
-      return this.dataset.src ?? ''
-    },
-    set(this: HTMLMediaElement, url: string) {
-      this.dataset.src = url
-    },
-  })
-  Object.defineProperty(media, 'paused', {
-    get(this: HTMLMediaElement) {
-      return !playing.has(this)
-    },
-  })
-  media.play = function (this: HTMLMediaElement) {
-    playing.add(this)
-    setTimeout(() => this.dispatchEvent(new Event('playing')))
-    return Promise.resolve()
-  }
-  media.pause = function (this: HTMLMediaElement) {
-    playing.delete(this)
-  }
-  media.load = () => {}
-}
 
 // Whether the player's stream plays.
 const streamPlays = (page: Page) => () =>

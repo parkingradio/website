@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { PlayerContext } from './player-context'
-import type { Player } from './player-context'
+import { ArchivePlayerContext, PlayerContext } from './player-context'
+import type { ArchivePlayer, Player } from './player-context'
 import { RadioPlayer, shown } from './radio-player'
 
 /**
  * The audio player shared by every page: it's mounted once, above the pages, so that it keeps playing from one page to
- * the next. It plays the radio's rotation of sets, or the live.
+ * the next. It plays the radio's rotation of sets, or the live, or a set from Archives on its own.
  */
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [player] = useState(() => new RadioPlayer())
@@ -19,6 +19,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ...state,
       current: shown(state),
       toggleRadio: player.toggleRadio,
+      play: player.play,
       pause: player.pause,
       setLevel: player.setLevel,
       toggleMute: player.toggleMute,
@@ -26,9 +27,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       startMuted: player.startMuted,
       forgoMutedStart: player.forgoMutedStart,
       attachPicture: player.attachPicture,
+      toggleArchive: player.toggleArchive,
+      seek: player.seek,
+      getPosition: player.getPosition,
+      subscribePosition: player.subscribePosition,
     }),
     [state, player],
   )
 
-  return <PlayerContext value={value}>{children}</PlayerContext>
+  const held = state.archive?.set.id ?? null
+  const playing = state.archive?.playing ?? false
+  const { unplayable } = state
+  const archivePlayer = useMemo<ArchivePlayer>(() => ({ held, playing, unplayable, playArchive: player.playArchive }), [held, playing, unplayable, player])
+
+  return (
+    <PlayerContext value={value}>
+      <ArchivePlayerContext value={archivePlayer}>{children}</ArchivePlayerContext>
+    </PlayerContext>
+  )
 }

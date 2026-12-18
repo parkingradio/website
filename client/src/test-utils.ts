@@ -182,10 +182,19 @@ export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
       const given = all[`${request.method} ${request.url}`] ?? all[request.url]
       if (!given) throw new Error(`Unexpected fetch to ${request.method} ${request.url}`)
       const body = await given
-      const status = body === UNAUTHORIZED ? 401 : body === FORBIDDEN ? 403 : body.ok === false ? 500 : 200
+      const status = statuses.get(body) ?? (body === UNAUTHORIZED ? 401 : body === FORBIDDEN ? 403 : body.ok === false ? 500 : 200)
       return Response.json(body, { status })
     }),
   )
+}
+
+// The statuses `mockFetch` answers with, for the bodies given one (see `withStatus`).
+const statuses = new WeakMap<Body, number>()
+
+/** `body`, which `mockFetch` answers with `status`, e.g. 404, rather than 500 for an error, or 200 otherwise. */
+export function withStatus(status: number, body: Body): Body {
+  statuses.set(body, status)
+  return body
 }
 
 /** A body for `mockFetch` that holds back the answers until `answer` is called with what they are. */

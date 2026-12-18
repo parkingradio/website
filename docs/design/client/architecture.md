@@ -15,9 +15,10 @@ Dates and times are in Québec time, whatever the browser's time zone, since tha
 - **Times of day** are in the 24-hour format, e.g. "21 h 30", or "21 h" on the hour, the hour without a leading zero,
   e.g. "0 h 05". A time field takes the hour and the minute, typed, e.g. "21 h 00", and has no time while either is
   empty.
-- **Durations** are in hours and minutes, e.g. "45 min" or "1 h 30", even those longer than a day, e.g. "56 h". One
-  shown next to times of day, without words saying which is which, always ends in "min", e.g. "56 min", "1 h 05 min" or
-  "2 h 00 min", so that it can't be read as a time.
+- **Durations** are in hours and minutes, e.g. "45 min" or "1 h 30", even those longer than a day, e.g. "56 h", except
+  the player's position in a set (see [The bar, in Player](player.md#the-bar)). One shown next to times of day, without
+  words saying which is which, always ends in "min", e.g. "56 min", "1 h 05 min" or "2 h 00 min", so that it can't be
+  read as a time.
 
 A time or a duration never breaks across lines, and the "–" or "→" of a range stays with what comes before it, e.g.
 "15 h →" in "15 h → mar. 24". How the pages write ranges of times, and times with their days, e.g. "21 h – 1 h",

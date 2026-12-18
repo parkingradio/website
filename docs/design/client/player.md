@@ -1,8 +1,8 @@
 # Player
 
 All pages share a single audio player, a black bar fixed at the bottom of the screen, which plays the radio (see
-[Radio](../server/radio.md)). Since the app is a single-page application, it keeps playing while visitors move from
-page to page.
+[Radio](../server/radio.md)), and the sets of [Archives](archives.md) on their own. Since the app is a single-page
+application, it keeps playing while visitors move from page to page.
 
 ## States
 
@@ -18,6 +18,12 @@ of the set the radio plays, or else of the set on air, or the live's. It's **on*
 **shows**, docked in the home page's box or floating (see [The floating picture](home.md#the-floating-picture)), unless
 a set's video has nothing to show at this point of the set: before the point at which it starts, or once it has ended.
 
+Instead of the radio, the player can hold a **set from Archives**, which it plays on its own (see
+[A set from Archives](#a-set-from-archives)): it **plays**, waiting for its sound included, or is **paused**, at its
+**position**, from its start to its end, and it's only heard from SoundCloud. While it's held, the radio is stopped,
+but what's on air, the live included, is still followed. It's held, from page to page, until the radio is played, or
+the page is reloaded.
+
 The **sound** isn't part of the state: whatever the state, it's muted or not from the bar (see [The bar](#the-bar)), and
 the home page can start the live muted (see [Stopped or paused](#stopped-or-paused)).
 
@@ -25,11 +31,13 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
 
 - The radio is where every other listener is: a set at its position by the clock, its video there, plus where the set's
   track starts in it (see [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)), and the live at its live
-  point. The sets can't be played on their own, from their start. A set's video more than 2 seconds away, e.g. once it
-  has waited for the network, is put back there, at most once every 10 seconds, so that the sound doesn't keep jumping.
+  point. The radio's sets can't be played on their own, from their start: only a set from Archives is. A set's video
+  more than 2 seconds away, e.g. once it has waited for the network, is put back there, at most once every 10 seconds,
+  so that the sound doesn't keep jumping.
 - The radio is heard from the picture's video, with its sound, while the picture shows, and from SoundCloud otherwise,
   never both, and a live only from the picture, since YouTube doesn't let a video's sound be played without its picture.
-  Whichever takes over starts where the radio is, once the other has stopped, so there can be a short silence.
+  Whichever takes over starts where the radio is, once the other has stopped, so there can be a short silence. A set
+  from Archives is never heard along with the radio.
 - The picture is only on while the radio plays, and while the page is hidden, e.g. for another tab or app, or once the
   phone locks, only during a live, which goes on then: YouTube doesn't let a set's video play where it can't be seen.
 - YouTube's player is made, unseen, once the home page shows, or on any page during a live, with the video ready to
@@ -56,7 +64,8 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
 
 The lists below decide where the diagram simplifies, e.g. as the live ends. It leaves out pausing, which stops the
 radio, or pauses a set heard from SoundCloud; failures, which stop it; and another set going on air, or off air, which
-takes over right away (see below). An event that a state's list doesn't name changes nothing in it.
+takes over right away (see below). An event that a state's list doesn't name changes nothing in it. From any state,
+playing a set from Archives stops the radio, dropping a paused set's stream, and the player then holds that set.
 
 When the server says another set is on air, or the same set from another start, e.g. once the set the radio plays ends,
 a radio that plays a set cuts to it, where it's at: from its video while the picture is on, unless it has nothing to
@@ -111,6 +120,29 @@ performer's new name. When the server says the radio is off air, it is, and the 
   - It stops instead when the rotation is off air, or when the set on air has already ended by the browser's clock.
   - It stops too while it's still muted from the home page's start (see [Stopped or paused](#stopped-or-paused)).
 
+### A set from Archives
+
+Archives plays a set that has a track on SoundCloud from its start (see [A set, in Archives](archives.md#a-set)),
+in place of the one the player held, if any. While the player holds it, the bar's play and pause, and the system's,
+are the set's. Playing it, from the bar, Archives or the system's controls, goes on from its position.
+
+- Pause, from the bar, Archives, the system's controls, or by the browser, e.g. once AirPods are taken out: it's
+  paused at its position, its stream kept once it has started, so that the system's controls can play it again.
+- Moving through it, from the bar's progress bar or the system's controls: it goes on from there, playing or paused as
+  it was.
+- It ends: it's paused at its end, and playing it again plays it from its start. Nothing plays after it.
+- The radio is played, from the bar's "● direct" or the home page's cover: the set is dropped, and the radio plays
+  as it does from stopped, or from the cover.
+- A live starts or ends, another set goes on air, or the radio goes off air: nothing changes for the set, but the
+  bar's "● direct" follows (see [The bar](#the-bar)).
+- Its stream can't be had (see [Streams](#streams)): the set is paused, and the bar says it can't be played. When the
+  server says it can't be played at all, it can't be played again until the page is reloaded, from the bar or
+  Archives. Otherwise, e.g. past SoundCloud's daily limit, or when the server can't be reached, it's said to be for
+  now, and playing it asks again.
+- Its stream stops working while it plays: the player asks for it again, and goes on from where the set was. If that
+  keeps failing, the set is paused there, and the bar says it can't be played for now.
+- The browser refuses to play it: it's paused, its stream kept.
+
 ## Asking what's on air
 
 The player asks what's on air when the page loads, then every 30 seconds, and shortly after the set on air ends, though
@@ -127,11 +159,17 @@ library, which only they load. The player gets the stream of the set on air ahea
 start it right away. When a stream stops working, e.g. because its address expired, the player asks for it again and
 picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the radio stops.
 
+A set from Archives' stream is only asked for once it's played, never ahead of time, since SoundCloud limits how many
+streams the app gets a day (see [Streams, in Radio](../server/radio.md#streams)), so playing it waits for the server.
+Once its playlist has loaded, it plays to its end even past its `expiresAt`, since its audio stays available a while
+longer (see [`GET /api/sets/:id/stream`](../server/events.md#get-apisetsidstream)). Once that has passed, or once it
+has stopped working, playing it again starts from a new stream, at its position.
+
 ## The set on air
 
 The artist is the names of the set's performers, in order, separated by " / ", or its session's title when it has no
 performers anymore. The event is its session's title, for a takeover only. The date is its session's day, in Québec
-time.
+time. A set from Archives has its artist and its date, and its session is its session's title, whatever the session.
 
 ## The bar
 
@@ -147,6 +185,23 @@ cover and no progress bar. The waveform isn't drawn from the sound: it's a shape
 which scrolls to the left while the radio plays and isn't waiting for its sound (see [States](#states)), and stands
 still, in grey, otherwise. It doesn't scroll for visitors who asked for less motion.
 
+While the player holds a set from Archives, the bar is as high, and shows, from left to right: the play/pause button,
+the set's cover, or the placeholder (see [Covers, in Sessions](../server/sessions.md#covers)), then, one under the
+other, "archives", in a box, in place of "● rediffusion", with the artist, then its session, in lowercase, and its
+date, then its progress; then "● direct", which plays the radio, "soundcloud ↗", a link to its track that opens in a new
+tab, unless its link is private (see [What's public, in Events](../server/events.md#whats-public)), and the volume. The
+waveform isn't shown.
+
+Its progress is its position, a progress bar, and its length, in hours, minutes and seconds, without the hours under an
+hour, e.g. "4:05" or "1:02:50". The length shows once the stream has loaded, and until then, the progress bar can't be
+moved. It's a slider, which the arrow keys move by 10 seconds from the position. When the set can't be played, what it
+says replaces its progress, and screen readers read it: « ce set ne peut pas être joué », with the play button greyed
+out, or « ce set ne peut pas être joué pour le moment ».
+
+During a live, "● direct" is "● live", which can't be pressed until the live is ready, as the play button. While the
+radio is off air, it's "● hors ondes", with a grey dot, and can't be pressed, nor can "● direct" until the page knows
+what's on air.
+
 When the radio is off air, unless a set still plays, the bar only says "● hors ondes", with a grey dot, and its play
 button greyed out, as it can't be pressed.
 
@@ -157,11 +212,13 @@ remembers the volume for the next visit. It's the picture's volume too.
 On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
 "● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
 and of the volume, only the speaker button: the device's own buttons set the volume (and iOS ignores the volume a page
-sets), but not whether the radio is muted.
+sets), but not whether the radio is muted. With a set from Archives, it only shows its play button, "archives" and
+the artist, with its progress under them, "● direct" and the speaker button.
 
 The system's controls, e.g. media keys or AirPods, play and pause the radio as the bar does, and show the artist, or the
 live's title. While the radio is heard from the picture, the browser can give them to YouTube's player, which then shows
-the video's own title, and pausing from them stops the radio. Once the picture is off, they show the radio again.
+the video's own title, and pausing from them stops the radio. Once the picture is off, they show the radio again. They
+show a set from Archives' artist, and where they can, its position, which they move through.
 
 ## Endpoints
 

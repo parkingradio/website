@@ -173,7 +173,7 @@ describe('Admin pages', () => {
     const error = vi.spyOn(console, 'error')
 
     unmount()
-    expect(await api.GET('/api/admin/features')).toEqual({ ok: false, error: 'Unauthorized' })
+    expect(await api.GET('/api/admin/features')).toEqual({ ok: false, error: 'Unauthorized', status: 401 })
     expect(error).not.toHaveBeenCalled()
   })
 

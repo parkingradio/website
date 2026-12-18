@@ -1,13 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
-import { configWith, mockFetch, recordedSet, requestsTo, spaced, stubMatchMedia } from '../test-utils'
+import { PlayerProvider } from '../player/player'
+import { configWith, mockFetch, recordedSet, requestsTo, spaced, stubMatchMedia, withStatus } from '../test-utils'
 import { Archives, ArchivesPage } from './archives'
 import type { PublicSet } from './archives/sets'
 
-// Archives, and which of its versions it shows (see docs/design/client/archives.md). The legacy one is tested in
-// archives-legacy.test.tsx, and what the page does with the sets, in archives/sets.test.ts.
+// Archives, and which of its versions it shows (see docs/design/client/archives.md), under the player that every page
+// shares, which plays its sets. The legacy one is tested in archives-legacy.test.tsx, what the page does with the sets,
+// in archives/sets.test.ts, and how the player plays them, in player/archive.test.tsx.
 
 const HAUTE_RIVE = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '2026-11-14T20:00:00-05:00', takeover: { id: 'haute-rive', name: 'Haute Rive' } }
 
@@ -25,15 +28,18 @@ const SETS_URL = '/api/sets?recorded=true&cancelled=false'
 const LOADING: ConfigState = { kind: 'loading' }
 const ON = configWith({ 'nouvelles-archives': true })
 
+// The page under the player, which is rendered again with `rerender` as it was, around what it's given.
 function renderPage(config: ConfigState) {
-  return render(
+  const page = (config: ConfigState) => (
     <ConfigContext value={config}>
       <Archives />
-    </ConfigContext>,
+    </ConfigContext>
   )
+  const rendered = render(<PlayerProvider>{page(config)}</PlayerProvider>)
+  return { ...rendered, rerender: (config: ConfigState) => rendered.rerender(<PlayerProvider>{page(config)}</PlayerProvider>) }
 }
 
-const renderList = (sets: PublicSet[] = SETS) => render(<ArchivesPage sets={sets} />)
+const renderList = (sets: PublicSet[] = SETS) => render(<ArchivesPage sets={sets} />, { wrapper: ({ children }: { children: ReactNode }) => <PlayerProvider>{children}</PlayerProvider> })
 
 // The lines of the list, the cards of the grid and of ℗picks, and those of the set whose artist is `artist`.
 const lines = () => [...document.querySelectorAll<HTMLElement>('.month .set')]
@@ -55,13 +61,9 @@ describe('Archives', () => {
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(screen.queryByRole('heading')).toBeNull()
     expect(screen.queryByTitle('Parking Radio Archives')).toBeNull()
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
 
-    page.rerender(
-      <ConfigContext value={ON}>
-        <Archives />
-      </ConfigContext>,
-    )
+    page.rerender(ON)
     expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste, un événement ou un genre' })).toBeInTheDocument()
     expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
   })
@@ -73,7 +75,7 @@ describe('Archives', () => {
     mockFetch()
     renderPage(config)
     expect(screen.getByTitle('Parking Radio Archives')).toBeInTheDocument()
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+    expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
   })
 
   it('shows the new page once the flag is on, saying that it is loading until then, or that the sets could not be', async () => {
@@ -123,37 +125,36 @@ describe('the list', () => {
     expect(artists(lines())).toEqual(['Aurore / Brume', 'Cyan', 'Écume', 'GUEST MIXES'])
     expect(within(lineOf('Aurore / Brume')).getByText('HAUTE RIVE TAKEOVER')).toHaveClass('tag')
     expect(lineOf('Écume').querySelector('.tag')).toBeNull()
-    expect(within(lineOf('Aurore / Brume')).getAllByRole('button').map((button) => button.textContent)).toEqual(['techno', 'acid'])
+    expect([...lineOf('Aurore / Brume').querySelectorAll('.genre')].map((button) => button.textContent)).toEqual(['techno', 'acid'])
   })
 
-  it('links the cover to the video, named after the set, and only « soundcloud ↗ » to the track, in a new tab', () => {
+  it('has a ▶ named after the set, its cover, which screen readers skip, and only « soundcloud ↗ » as a link, in a new tab', () => {
     renderList()
-    const [cover, soundcloud] = within(lineOf('Aurore / Brume')).getAllByRole('link')
-    expect(cover).toHaveAccessibleName('youtube : Aurore / Brume, samedi 14 novembre 2026')
-    expect(cover).toHaveAttribute('href', 'https://www.youtube.com/watch?v=aurore-video')
-    expect(cover).toHaveAttribute('target', '_blank')
+    const line = lineOf('Aurore / Brume')
+    expect(within(line).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('play')
+    const cover = line.querySelector('.cover')!
+    expect(cover).toHaveAttribute('aria-hidden', 'true')
     expect(cover.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-video/maxresdefault.jpg')
     expect(cover.querySelector('img')).toHaveAttribute('loading', 'lazy')
+    const [soundcloud] = within(line).getAllByRole('link')
+    expect(within(line).getAllByRole('link')).toHaveLength(1)
     expect(soundcloud).toHaveTextContent('soundcloud ↗')
     expect(soundcloud).toHaveAccessibleName('soundcloud : Aurore / Brume, samedi 14 novembre 2026')
     expect(soundcloud).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio/aurore')
     expect(soundcloud).toHaveAttribute('target', '_blank')
   })
 
-  it("shows a placeholder, which isn't a link, for a set without a video, and no link to a private track or to none", () => {
+  it("shows a placeholder for a set without a cover, and no link to a private track or to none, nor a ▶ without a track", () => {
     renderList()
     expect(within(lineOf('Écume')).queryAllByRole('link')).toHaveLength(0)
     expect(lineOf('Écume').querySelector('.cover .cover-placeholder')).toBeInTheDocument()
-    expect(within(lineOf('GUEST MIXES')).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['https://www.youtube.com/watch?v=orphan-video'])
-  })
-
-  it('shows the placeholder, which screen readers skip, for a set without a video, and as the link for one without a cover', () => {
-    renderList([SETS[2], { ...SETS[1], cover: null }])
-    expect(lineOf('Écume').querySelector('.cover')).toHaveAttribute('aria-hidden', 'true')
-    const cover = within(lineOf('Cyan')).getAllByRole('link')[0]
-    expect(cover).toHaveAccessibleName('youtube : Cyan, samedi 14 novembre 2026')
-    expect(cover.querySelector('img')).toBeNull()
-    expect(cover.querySelector('.cover-placeholder')).toBeInTheDocument()
+    expect(within(lineOf('Écume')).getByRole('button', { name: /^écouter : Écume,/ })).toBeInTheDocument()
+    // Without a track, its cover is only a picture, which screen readers skip.
+    const orphan = lineOf('GUEST MIXES')
+    expect(within(orphan).queryAllByRole('link')).toHaveLength(0)
+    expect(within(orphan).queryByRole('button', { name: /^écouter/ })).toBeNull()
+    expect(orphan.querySelector('.cover')).toHaveAttribute('aria-hidden', 'true')
+    expect(orphan.querySelector('.cover')).not.toHaveClass('playable')
   })
 
   it('says when there are no sets', () => {
@@ -173,7 +174,10 @@ describe('the grid', () => {
     const [aurore] = cards()
     expect(spaced(aurore.querySelector('.date')!.textContent)).toBe('sam 14')
     expect(within(aurore).getByText('HAUTE RIVE TAKEOVER')).toBeInTheDocument()
-    expect(within(aurore).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['https://www.youtube.com/watch?v=aurore-video'])
+    // Its cover is its ▶, and it has no link.
+    expect(within(aurore).queryAllByRole('link')).toHaveLength(0)
+    expect(within(aurore).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('cover')
+    expect(within(cards()[3]).queryByRole('button', { name: /^écouter/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'liste' }))
     expect(lines()).toHaveLength(4)
   })
@@ -185,7 +189,8 @@ describe('℗picks', () => {
     expect(screen.getByRole('region', { name: '℗picks' })).toBeInTheDocument()
     expect(artists(picks())).toEqual(['Aurore / Brume', 'GUEST MIXES'])
     expect(picks()[0].querySelector('.date')).toHaveTextContent('14 novembre 2026')
-    expect(within(picks()[0]).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['https://www.youtube.com/watch?v=aurore-video'])
+    expect(within(picks()[0]).queryAllByRole('link')).toHaveLength(0)
+    expect(within(picks()[0]).getByRole('button', { name: /^écouter : Aurore \/ Brume,/ })).toHaveClass('cover')
   })
 
   it.each([
@@ -320,5 +325,61 @@ describe('the genres in the filters', () => {
     stubMatchMedia((query) => query === '(max-width: 560px)')
     renderList(many)
     expect(genreButtons()).toHaveLength(14)
+  })
+})
+
+describe('playing a set', () => {
+  const STREAM = /^\/api\/sets\/[^/]+\/stream$/
+  const streamsAskedFor = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => new URL((input as Request).url).pathname)
+      .filter((path) => STREAM.test(path))
+  const stream = (id: string) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
+  const equalizer = (of: HTMLElement) => of.querySelector('.equalizer')
+
+  // The browser plays HLS itself, like Safari, and plays what it's asked to.
+  function stubMedia() {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  }
+
+  it('plays it from its ▶ or its cover, only asking for its stream then, and shows it while the player holds it', async () => {
+    stubMedia()
+    mockFetch({ '/api/sets/aurore/stream': stream('aurore'), '/api/sets/cyan/stream': stream('cyan') })
+    renderList()
+    await act(() => Promise.resolve())
+    expect(streamsAskedFor()).toEqual([])
+
+    const aurore = lineOf('Aurore / Brume')
+    fireEvent.click(within(aurore).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' }))
+    await waitFor(() => expect(streamsAskedFor()).toEqual(['/api/sets/aurore/stream']))
+    expect(equalizer(aurore)).toHaveClass('playing')
+    expect(aurore).toHaveClass('held')
+    // Its card in ℗picks too, whose ▶ shows over its cover, as pause.
+    const pick = within(picks()[0]).getByRole('button', { name: 'pause : Aurore / Brume, samedi 14 novembre 2026' })
+    expect(pick).toHaveClass('held')
+    expect(equalizer(picks()[0])).toHaveClass('playing')
+
+    // Pressed again, it pauses, and the equalizer stands still.
+    fireEvent.click(within(aurore).getByRole('button', { name: 'pause : Aurore / Brume, samedi 14 novembre 2026' }))
+    expect(within(aurore).getByRole('button', { name: /^écouter : Aurore/ })).toBeInTheDocument()
+    expect(equalizer(aurore)).not.toHaveClass('playing')
+
+    // Another set's cover plays it instead.
+    fireEvent.click(lineOf('Cyan').querySelector('.cover')!)
+    await waitFor(() => expect(streamsAskedFor()).toEqual(['/api/sets/aurore/stream', '/api/sets/cyan/stream']))
+    expect(equalizer(aurore)).toBeNull()
+    expect(equalizer(lineOf('Cyan'))).toHaveClass('playing')
+  })
+
+  it('can no longer be played once the server says it can’t be', async () => {
+    stubMedia()
+    mockFetch({ '/api/sets/aurore/stream': withStatus(404, { ok: false, error: 'Not a public set that can be played' }) })
+    renderList()
+    fireEvent.click(within(lineOf('Aurore / Brume')).getByRole('button', { name: /^écouter : Aurore/ }))
+    await waitFor(() => expect(within(lineOf('Aurore / Brume')).getByRole('button', { name: /^écouter : Aurore/ })).toBeDisabled())
+    expect(within(picks()[0]).getByRole('button', { name: /^écouter : Aurore/ })).toBeDisabled()
+    expect(streamsAskedFor()).toHaveLength(1)
   })
 })

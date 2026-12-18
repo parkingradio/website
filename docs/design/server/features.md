@@ -15,7 +15,7 @@ The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` 
 | Id | What it switches on |
 |---|---|
 | `nouvelle-programmation` | [Programmation](../client/programmation.md), with its search, its categories, "cette semaine", a compact list and a calendar, rather than [Programmation (legacy)](../client/programmation-legacy.md) |
-| `nouvelles-archives` | [Archives](../client/archives.md), the recorded sets with their links to YouTube and SoundCloud, with a search, months, genres, "℗picks", a list and a grid, rather than [Archives (legacy)](../client/archives-legacy.md), SoundCloud's player |
+| `nouvelles-archives` | [Archives](../client/archives.md), the recorded sets, which the site's player plays, with their links to SoundCloud, a search, months, genres, "℗picks", a list and a grid, rather than [Archives (legacy)](../client/archives-legacy.md), SoundCloud's player |
 
 Retiring a flag takes moving it from this list to the retired flags below, removing it from `FEATURES` and from the
 admin pages (see [Configuration](../client/admin/configuration.md#features)), and deleting what was saved for it, with a

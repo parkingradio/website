@@ -12,9 +12,10 @@ import type { components, paths } from './schema'
 //     const result = await api.POST('/api/admin/artists', { body: { artist, photo }, bodySerializer: formData })
 //
 // Calls never throw: they return the response with `ok: true` if it succeeded, or else the server's error, as the
-// endpoint's schema says (see `ErrorOf`), or an `ApiError` for failures that never reach the server, which say so (see
-// `Failure`). A request to a team endpoint that fails with 401 also tells `onSessionEnded`'s listeners, and one that fails
-// with 403 `onForbidden`'s.
+// endpoint's schema says (see `ErrorOf`), with the response's HTTP `status`, e.g. to tell a 404 from a 503 when they
+// give the same schema, or an `ApiError` for failures that never reach the server, which say so (see `Failure`). A
+// request to a team endpoint that fails with 401 also tells `onSessionEnded`'s listeners, and one that fails with 403
+// `onForbidden`'s.
 
 // A schema of the API, by name, e.g. `Schema<'Feature'>`.
 export type Schema<Name extends keyof components['schemas']> = components['schemas'][Name]
@@ -32,7 +33,7 @@ export type Failure = ApiError & { fromServer?: false }
 
 // The response of a request that succeeded, or else the server's error, an `Error` for the errors the endpoint describes,
 // or a `Failure`.
-export type Result<Data, Error = never> = (Data & { ok: true }) | (Error & { fromServer?: undefined }) | Failure
+export type Result<Data, Error = never> = (Data & { ok: true }) | (Error & { fromServer?: undefined; status: number }) | Failure
 
 const client = createClient<paths>({
   // Absolute, since openapi-fetch builds a `Request`, which only accepts relative URLs in a browser, e.g. not in tests.
@@ -112,7 +113,7 @@ async function settle<Data>(
   // The server's error, with everything it has.
   const message = (error as Partial<ApiError> | undefined)?.error
   return typeof message === 'string'
-    ? { ...(error as object), ok: false, error: message }
+    ? { ...(error as object), ok: false, error: message, status: response.status }
     : { ok: false, error: 'Erreur inconnue', fromServer: false }
 }
 

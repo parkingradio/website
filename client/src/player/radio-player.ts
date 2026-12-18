@@ -1,7 +1,8 @@
 import { api } from '../api/client'
-import type { Schema } from '../api/client'
+import { ArchivePlayback } from './archive-playback'
+import type { ArchiveHost, ArchiveState, ArchivedSet, FetchedStream, Stream } from './archive-playback'
 import { playStream, preloadHls, resumeStream } from './hls'
-import { described, isLive, onAirLive, onAirSet, positionAt, sameLive, sameSet, untilEnd } from './radio'
+import { MAX_STREAM_RETRIES, described, isLive, onAirLive, onAirSet, positionAt, sameLive, sameSet, untilEnd } from './radio'
 import type { Live, OnAir, Programme, RadioState } from './radio'
 import type { PictureHandle, PictureSource } from './picture'
 import { isSilent, loadVolume, saveVolume, toggledMute } from './volume'
@@ -17,12 +18,6 @@ const MIN_ASK_MS = 10 * 1000
 // by then (see `GET /api/sets/:id/stream` in docs/design/server/events.md). It's longer than ASK_EVERY_MS, so that
 // the stream of the set on air, which is asked for with each answer, is always ready.
 const STREAM_MIN_REMAINING_MS = 60 * 1000
-// How many times in a row a stream that stops working is asked for again, e.g. because its URL expired, before the
-// player gives up and stops.
-const MAX_STREAM_RETRIES = 2
-
-// Where to stream a set from, until `expiresAt`.
-type Stream = Schema<'SetStream'>
 
 // What the server says is on air: the live, if any, and the set on air of the rotation, or null when it's off air. Not ok
 // when it can't say.
@@ -33,10 +28,10 @@ async function askOnAir(): Promise<OnAirAnswer> {
   return result.ok ? { ok: true, live: result.live && onAirLive(result.live), onAir: result.current && onAirSet(result.current) } : { ok: false }
 }
 
-// Null when it can't be had.
-async function askStream(id: string): Promise<Stream | null> {
+// Or why it can't be had: the server says the set can't be played at all, with 404, or else it can't right now.
+async function askStream(id: string): Promise<FetchedStream> {
   const result = await api.GET('/api/sets/{id}/stream', { params: { path: { id } } })
-  return result.ok ? result : null
+  return result.ok ? result : 'status' in result && result.status === 404 ? 'unplayable' : 'unavailable'
 }
 
 export type PlayerState = {
@@ -51,6 +46,10 @@ export type PlayerState = {
   // heard from it, in which case its stream doesn't play (see "Invariants" in docs/design/client/player.md).
   picture: boolean
   pictureHeard: boolean
+  // The set from Archives the player holds, in place of the radio, if any (see `playArchive`), and the sets the server
+  // said can't be played at all, which can't be played again until the page is reloaded.
+  archive: ArchiveState | null
+  unplayable: ReadonlySet<string>
 }
 
 /** What the player shows: what's playing, or else what's on air. Null while the radio is off air and nothing plays. */
@@ -64,8 +63,25 @@ export function shown({ playing, radio }: PlayerState): Programme | null {
  * state, which it hands out through `subscribe` and `getState`, and calls its methods.
  */
 export class RadioPlayer {
-  private state: PlayerState = { radio: { kind: 'loading' }, playing: null, loading: false, volume: loadVolume(), picture: false, pictureHeard: false }
+  private state: PlayerState = {
+    radio: { kind: 'loading' },
+    playing: null,
+    loading: false,
+    volume: loadVolume(),
+    picture: false,
+    pictureHeard: false,
+    archive: null,
+    unplayable: new Set(),
+  }
   private readonly listeners = new Set<() => void>()
+
+  // The set from Archives the player holds, if any, which plays on the same audio element as the radio. While it's held,
+  // the radio is stopped: nothing plays (`playing` is null, and `loading` false), the picture is off, nothing is paused,
+  // and the radio has no stream, so that what the audio element says is left to the set (see the listeners below), and
+  // the radio's own stops, e.g. as the server says it's off air, don't touch it. Only playing the radio drops it (see
+  // `dropArchive`). Its position, which changes much more often than the rest, is given apart (see `subscribePosition`).
+  private archive: ArchivePlayback | null = null
+  private readonly positionListeners = new Set<() => void>()
 
   // Goes up each time the visitor plays, pauses or stops the radio: what was under way for an earlier time is dropped,
   // so that e.g. pausing and playing again while the player waits for the server doesn't start two streams.
@@ -89,7 +105,7 @@ export class RadioPlayer {
   // Stream URLs, by set id, and the requests for them under way. A stream is asked for as soon as its track is on
   // air, so that pressing play can start it right away, which some browsers require (see `playStream`).
   private readonly streams = new Map<string, Stream>()
-  private readonly pendingStreams = new Map<string, Promise<Stream | null>>()
+  private readonly pendingStreams = new Map<string, Promise<FetchedStream>>()
 
   private readonly audio: HTMLAudioElement
   // The system's media controls (e.g. media keys, AirPods, the lock screen), where the browser has them, and the name
@@ -147,16 +163,120 @@ export class RadioPlayer {
     void this.loadRadio()
     preloadHls()
     document.addEventListener('visibilitychange', this.onVisible)
-    this.mediaSession?.setActionHandler('play', this.play)
-    this.mediaSession?.setActionHandler('pause', this.pause)
+    this.mediaSession?.setActionHandler('play', this.systemPlay)
+    this.mediaSession?.setActionHandler('pause', this.systemPause)
     return () => {
       this.connected = false
       clearTimeout(this.refreshTimer)
       document.removeEventListener('visibilitychange', this.onVisible)
+      this.dropArchive()
       this.mediaSession?.setActionHandler('play', null)
       this.mediaSession?.setActionHandler('pause', null)
       this.stop()
     }
+  }
+
+  // The system's controls play and pause the set from Archives while the player holds one, and otherwise the radio.
+  private systemPlay = () => {
+    if (this.archive) this.archive.play()
+    else this.play()
+  }
+
+  private systemPause = () => {
+    if (this.archive) this.archive.pause()
+    else this.pause()
+  }
+
+  /**
+   * Plays `set` from Archives on its own, from its start, in place of the radio, which stops, or of the set from Archives
+   * the player held, or plays or pauses it if it's the one the player holds (see "A set from Archives" in
+   * docs/design/client/player.md). It's called in answer to a click, which the audio element is readied in, since the set's
+   * stream is only asked for then.
+   */
+  playArchive = (set: ArchivedSet) => {
+    if (this.archive?.set.id === set.id) return this.archive.toggle()
+    this.mutedStartLive = null
+    this.stop()
+    this.archive?.drop()
+    const failure = this.state.unplayable.has(set.id) ? 'unplayable' : null
+    this.archive = new ArchivePlayback(set, this.archiveHost(), failure)
+    this.setSeekHandlers(true)
+    this.archiveChanged()
+    this.showInMediaSession(true)
+    this.archive.play()
+  }
+
+  /** Plays or pauses the set from Archives the player holds. */
+  toggleArchive = () => this.archive?.toggle()
+
+  /** Moves the set from Archives the player holds to `seconds` from its start. */
+  seek = (seconds: number) => {
+    this.archive?.seek(seconds)
+    this.showPosition()
+  }
+
+  /** Where the set from Archives the player holds is, in seconds from its start, and a way to follow it. */
+  getPosition = (): number => this.archive?.getPosition() ?? 0
+
+  subscribePosition = (listener: () => void): (() => void) => {
+    this.positionListeners.add(listener)
+    return () => this.positionListeners.delete(listener)
+  }
+
+  private archiveHost(): ArchiveHost {
+    return {
+      audio: this.audio,
+      fetchStream: (id, fresh) => this.fetchStream(id, fresh),
+      changed: () => this.archiveChanged(),
+      moved: () => {
+        for (const listener of this.positionListeners) listener()
+      },
+    }
+  }
+
+  // What the player shows of the set from Archives it holds changed, e.g. it ended, or it can't be played.
+  private archiveChanged() {
+    const archive = this.archive?.state ?? null
+    const unplayable = archive?.failure === 'unplayable' && !this.state.unplayable.has(archive.set.id) ? new Set([...this.state.unplayable, archive.set.id]) : this.state.unplayable
+    this.update({ archive, unplayable })
+    this.showPosition()
+  }
+
+  // The radio is played: the set from Archives the player held, if any, is dropped.
+  private dropArchive() {
+    const { archive } = this
+    if (!archive) return
+    this.archive = null
+    archive.drop()
+    this.setSeekHandlers(false)
+    this.mediaSession?.setPositionState?.()
+    this.update({ archive: null })
+  }
+
+  // The system's controls move through the set from Archives the player holds, where they can, and not through the radio.
+  private setSeekHandlers(on: boolean) {
+    const session = this.mediaSession
+    if (!session) return
+    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+      ['seekto', ({ seekTime }) => seekTime !== undefined && this.seek(seekTime)],
+      ['seekbackward', ({ seekOffset }) => this.seek(this.getPosition() - (seekOffset ?? 10))],
+      ['seekforward', ({ seekOffset }) => this.seek(this.getPosition() + (seekOffset ?? 10))],
+    ]
+    for (const [action, handler] of handlers) {
+      try {
+        session.setActionHandler(action, on ? handler : null)
+      } catch {
+        // A browser that doesn't have this action.
+      }
+    }
+  }
+
+  // Shows where the set from Archives is in the system's controls, where they can, once its length is known: as it
+  // changes, or it's moved, since they follow it on their own while it plays.
+  private showPosition() {
+    const duration = this.state.archive?.durationS
+    if (!duration || !this.mediaSession?.setPositionState) return
+    this.mediaSession.setPositionState({ duration, position: Math.min(this.getPosition(), duration), playbackRate: 1 })
   }
 
   /** Plays the radio, where it's at, or pauses it. */
@@ -197,7 +317,7 @@ export class RadioPlayer {
     const source = this.pictureSource
     const live = this.mutedStartLive
     const { radio, playing, loading, volume } = this.state
-    if (!source || !live || playing || loading || radio.kind !== 'live' || !sameLive(radio.live, live) || !source.ready(radio.live)) return
+    if (!source || !live || this.archive || playing || loading || radio.kind !== 'live' || !sameLive(radio.live, live) || !source.ready(radio.live)) return
     this.mutedStartLive = null
     this.unmutedVolume = volume
     this.setVolume({ ...volume, muted: true })
@@ -257,6 +377,7 @@ export class RadioPlayer {
     const source = this.pictureSource
     const onAir = shown(this.state)
     if (!source || this.state.picture || !onAir || !source.ready(onAir)) return
+    this.dropArchive()
     this.run += 1
     this.paused = null
     this.ended = null
@@ -322,14 +443,15 @@ export class RadioPlayer {
   private showInMediaSession(again = false) {
     const session = this.mediaSession
     if (!session) return
-    const { playing } = this.state
+    const { playing, archive } = this.state
     const shown = playing ?? this.paused
-    const { name, label } = shown ? described(shown) : { name: null, label: null }
+    const { name, label } = archive ? { name: archive.set.artist, label: 'archives' } : shown ? described(shown) : { name: null, label: null }
     if (again || name !== this.mediaSessionName) {
       this.mediaSessionName = name
       session.metadata = name !== null ? new MediaMetadata({ title: name, artist: `parking.radio · ${label}` }) : null
     }
-    session.playbackState = playing ? 'playing' : this.paused ? 'paused' : 'none'
+    if (archive) session.playbackState = archive.playing ? 'playing' : 'paused'
+    else session.playbackState = playing ? 'playing' : this.paused ? 'paused' : 'none'
   }
 
   // The visitor sets the volume, which the browser remembers, and which turns on the sound of a live that started muted.
@@ -480,7 +602,7 @@ export class RadioPlayer {
     return stream && Date.parse(stream.expiresAt) - Date.now() > STREAM_MIN_REMAINING_MS ? stream : null
   }
 
-  private fetchStream(trackId: string, fresh = false): Promise<Stream | null> {
+  private fetchStream(trackId: string, fresh = false): Promise<FetchedStream> {
     if (!fresh) {
       const ready = this.readyStream(trackId)
       if (ready) return Promise.resolve(ready)
@@ -491,18 +613,22 @@ export class RadioPlayer {
       // A fresh request may have been sent in the meantime: only the last one counts.
       if (this.pendingStreams.get(trackId) !== request) return stream
       this.pendingStreams.delete(trackId)
-      if (stream) this.streams.set(trackId, stream)
+      if (typeof stream === 'object') this.streams.set(trackId, stream)
       return stream
     })
     this.pendingStreams.set(trackId, request)
     return request
   }
 
-  // Plays the radio, where it's at by then. The paused track picks up where the radio is at in it, if it's still on air.
-  private play = () => {
+  /**
+   * Plays the radio, where it's at by then, in place of the set from Archives the player held, if any. The paused track
+   * picks up where the radio is at in it, if it's still on air.
+   */
+  play = () => {
     if (this.state.playing) return
     // The live is only heard from the radio's picture, which starts at once, as the cover does.
     if (this.state.radio.kind === 'live') return this.showPicture()
+    this.dropArchive()
     this.run += 1
     const { paused } = this
     this.paused = null
@@ -572,7 +698,7 @@ export class RadioPlayer {
     const run = this.run
     void this.fetchStream(onAir.track.id, fresh).then((stream) => {
       if (run !== this.run || !sameSet(this.state.playing, onAir)) return
-      if (stream) this.playFrom(onAir, stream)
+      if (typeof stream === 'object') this.playFrom(onAir, stream)
       // A stream that was asked for again counts as another try.
       else if (fresh) this.recover(onAir)
       else this.stop()

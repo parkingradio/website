@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways } from './fixtures.ts'
+import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways, streamOf } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -407,9 +407,6 @@ const sessionDay = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'lo
 // The id of the set on air, as `GET /api/on-air` gives it.
 const publicOnAir = (page: Page) => async () =>
   ((await (await page.request.get('/api/on-air?upcoming=0')).json()) as Schemas['OnAirNow']).current?.set.id
-
-// Where the player asks to stream a set from.
-const streamOf = (url: URL | string) => /^\/api\/sets\/([^/]+)\/stream$/.exec(new URL(url).pathname)?.[1]
 
 test('the player and the banner show the set on air, and playing it asks for its stream', async ({ page, isMobile }) => {
   // What the page itself was told, since the set on air moves along with time, and the tests that save the rotation change
