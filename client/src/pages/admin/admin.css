@@ -29,7 +29,7 @@
   line-height: 1.5;
 }
 
-/* « Page introuvable », next to the menu, at an unknown address under /admin or a section the team member's role isn't
+/* « Page introuvable », with the menu, at an unknown address under /admin or a section the team member's role isn't
    for (see app.tsx), reads like any section. */
 .admin .not-found {
   padding: 0;

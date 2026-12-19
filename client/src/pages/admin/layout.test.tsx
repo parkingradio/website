@@ -308,11 +308,12 @@ describe('What each role sees', () => {
     expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'sets', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
   })
 
-  // « Page introuvable », as for an unknown address under /admin, next to the menu.
+  // « Page introuvable », as for an unknown address under /admin, with the menu.
   const expectNotFound = async () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument())
     expect(adminMenu()).toBeInTheDocument()
     expect(document.querySelector('.admin .not-found')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'retour au calendrier\u00a0→' })).toHaveAttribute('href', '/admin')
   }
 
   it.each([
@@ -352,7 +353,7 @@ describe('What each role sees', () => {
     expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
   })
 
-  it('shows « Page introuvable » at an unknown address, next to the menu, once logged in', async () => {
+  it('shows « Page introuvable » at an unknown address, with the menu, once logged in', async () => {
     mockFetch(LOGGED_OUT)
     const loggedOut = renderAt('/admin/foo')
     await screen.findByRole('button', { name: 'se connecter' })
