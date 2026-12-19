@@ -26,7 +26,7 @@ import {
   typeName,
 } from '../../session-fields'
 import type { ListedSet, RaEventLink, Reference, SessionFields, SessionFormValues, SessionStatus, SessionType, TeamMemberReference } from '../../session-fields'
-import { raEventId, withScheme } from '../../session-links'
+import { raEventId, raEventUrl, withScheme } from '../../session-links'
 import { TIME_SLOTS } from '../../time-slots'
 import type { TimeSlot, TimeSlotId } from '../../time-slots'
 import { ApplicationField } from './application-field'
@@ -198,7 +198,6 @@ export function SessionForm({
 
         <RaEventField
           event={form.raEvent}
-          own={initial.raEvent}
           raEvents={raEvents}
           onChange={(raEvent) => update({ raEvent })}
           error={shown('raEvent')}
@@ -552,54 +551,42 @@ function DescriptionField({ form, onChange, error, onLeave }: GroupProps<string>
 const NO_EVENT: ComboboxOption = { key: '', label: 'Aucun événement RA' }
 
 // The options of the event on RA, keyed by their event's number (see "The session form" in
-// docs/design/client/admin/sessions.md), with each one's event and what it's searched by.
-function raEventChoices(loaded: Loaded<Schema<'RaEvents'>>, own: RaEventLink | null) {
+// docs/design/client/admin/sessions.md): none, then those read. An event that isn't among them, e.g. another promoter's,
+// isn't listed: the field only shows it, as its link, once it's picked.
+function raEventChoices(loaded: Loaded<Schema<'RaEvents'>>) {
   const read = loaded.kind === 'loaded' ? [...loaded.value.upcoming, ...loaded.value.past] : []
-  const choices = new Map<string, { event: RaEventLink; searched: string[] }>(
-    read.map((event) => [event.id, { event: { id: event.id, url: event.url }, searched: [event.title, formatLongQuebecDay(event.start)] }]),
-  )
-  const options = [NO_EVENT]
-  if (own && !choices.has(own.id)) {
-    options.push({ key: own.id, label: `Événement RA n° ${own.id}` })
-    // Its number is searched exactly, like the others'.
-    choices.set(own.id, { event: own, searched: ['Événement RA'] })
+  const options: ComboboxOption[] = [NO_EVENT, ...read.map((event) => ({ key: event.id, label: raEventName(event), detail: `n° ${event.id}` }))]
+  // A link to an event's page, with or without its `https://`, stands for the event it leads to, or for itself. A bare
+  // number isn't one: it's searched as a number.
+  const typedOption = (query: string): ComboboxOption | null => {
+    const id = raEventId(withScheme(query.trim()))
+    return id ? (options.find((option) => option.key === id) ?? { key: id, label: raEventUrl(id) }) : null
   }
-  options.push(...read.map((event) => ({ key: event.id, label: raEventName(event), detail: `n° ${event.id}` })))
-  // A link to its page, with or without its `https://`, stands for the event, which leaving the field picks, or finds
-  // nothing when it isn't offered. Only what's typed as a link is taken as one: a bare number is searched as a number.
-  const linked = (query: string) => {
-    const typed = query.trim()
-    return /^\d+$/.test(typed) ? null : raEventId(withScheme(typed))
-  }
-  const typedOption = (query: string) => {
-    const id = linked(query)
-    return (id && options.find((option) => option.key === id)) || null
-  }
-  // As the lists are searched, by title and day, and, when only digits are typed, by its number too, or part of it,
-  // exactly, since Parking Radio's are close to each other.
+  // As the lists are searched, by title and day, written out, and, when only digits are typed, by its number too, or part
+  // of it, exactly, since Parking Radio's are close to each other.
+  const searched = new Map(read.map((event) => [event.id, [event.title, formatLongQuebecDay(event.start)]]))
   const filter: ComboboxFilter = (options, query) => {
-    if (linked(query)) return []
     const typed = query.trim()
-    const found = search(options, typed, (option) => choices.get(option.key)?.searched ?? [option.label])
+    const found = search(options, typed, (option) => searched.get(option.key) ?? [option.label])
     if (!/^\d+$/.test(typed)) return found
-    const searched = new Set(found)
-    return options.filter((option) => searched.has(option) || option.key.includes(typed))
+    const byText = new Set(found)
+    return options.filter((option) => byText.has(option) || option.key.includes(typed))
   }
-  return { options, choices, filter, typedOption }
+  return { options, filter, typedOption }
 }
 
-// The event on RA, picked among Parking Radio's events, or the session's own (`own`), or none, with a link to its page.
+// The event on RA, picked among Parking Radio's events, or given by its link, or none, with a link to its page. Until the
+// events are read, or when they can't be, only none and links can be picked.
 function RaEventField({
   event,
-  own,
   raEvents: loaded,
   onChange,
   error,
   onLeave,
   onUnpicked,
-}: GroupProps<RaEventLink | null> & UnpickedProps & { event: RaEventLink | null; own: RaEventLink | null; raEvents: Loaded<Schema<'RaEvents'>> }) {
+}: GroupProps<RaEventLink | null> & UnpickedProps & { event: RaEventLink | null; raEvents: Loaded<Schema<'RaEvents'>> }) {
   const id = useId()
-  const { options, choices, filter, typedOption } = useMemo(() => raEventChoices(loaded, own), [loaded, own])
+  const { options, filter, typedOption } = useMemo(() => raEventChoices(loaded), [loaded])
   return (
     <div className="admin-field">
       <label htmlFor={id}>Événement RA</label>
@@ -607,18 +594,24 @@ function RaEventField({
         id={id}
         options={options}
         selected={event?.id ?? ''}
-        onSelect={(key) => onChange(choices.get(key)?.event ?? null)}
+        // An event that isn't listed, shown as its link.
+        selectedLabel={event?.url}
+        onSelect={(key) => onChange(key ? { id: key, url: raEventUrl(key) } : null)}
         filter={filter}
         typedOption={typedOption}
-        placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement…'}
+        placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement, ou coller son lien…'}
         onBlur={onLeave}
-        unpickedError="Choisissez un événement RA dans la liste."
+        unpickedError="Choisissez un événement RA dans la liste, ou collez son lien."
         onUnpicked={onUnpicked}
         invalid={!!error}
       />
       <FieldError message={error} />
       <PickedLink href={event?.url ?? null} />
-      {loaded.kind === 'error' && <p className="admin-hint">Les événements n'ont pas pu être lus sur RA&nbsp;: {loaded.message.replace(/\.$/, '')}.</p>}
+      {loaded.kind === 'error' && (
+        <p className="admin-hint">
+          Les événements n'ont pas pu être lus sur RA&nbsp;: {loaded.message.replace(/\.$/, '')}. Collez le lien de l'événement.
+        </p>
+      )}
     </div>
   )
 }

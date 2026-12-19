@@ -67,8 +67,8 @@ type ComboboxProps = {
 // stands for (`typedOption`), if it can be picked. Failing that, what's typed stays, the field is invalid, and says
 // `unpickedError` through `onUnpicked`, until an option is picked, Escape drops what's typed, or what's typed becomes
 // what leaving the field would pick, or nothing. Leaving it with nothing typed keeps the option picked. Once an option
-// is picked while the field keeps the focus, i.e. with Enter or a click, its label is selected, so that typing looks
-// for another one.
+// is picked while the field keeps the focus, i.e. with Enter or a click, or shown again with Escape, its label is
+// selected, so that typing looks for another one, rather than changes it, e.g. a link into another one.
 //
 // With `text`, what's typed is the answer, and the options are only suggestions for it, e.g. from a web service, shown
 // while typing once there are some. Enter or Tab picks the one highlighted, if there's one. Leaving the field without
@@ -123,7 +123,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   // The option highlighted, if there's one there: there isn't when nothing is found, or once the options change under it.
   const current = found[active] ? active : -1
 
-  // With `selected`: whether the label of the option just picked is to be selected once it's shown.
+  // With `selected`: whether the label of the option picked is to be selected once it's shown.
   const selectPicked = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
@@ -253,6 +253,7 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
       pick(found[current])
     } else if (event.key === 'Escape' && (open || query !== null)) {
       event.preventDefault()
+      if (strict) selectPicked.current = true
       close()
     }
   }
