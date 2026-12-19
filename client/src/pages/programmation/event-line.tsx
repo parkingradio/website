@@ -69,7 +69,7 @@ export function EventLine({ event, firstOfDay }: { event: PublicEvent; firstOfDa
         {event.raEvent && (
           <a href={event.raEvent} target="_blank" rel="noreferrer" aria-label={raLabel(event)}>
             <span className="long">voir sur RA</span>
-            <span className="short">RA</span> →
+            <span className="short">RA</span>&nbsp;↗
           </a>
         )}
       </span>

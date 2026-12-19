@@ -11,6 +11,6 @@ describe('NotFound', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: "retour à l'accueil" })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: "retour à l'accueil\u00a0→" })).toHaveAttribute('href', '/')
   })
 })

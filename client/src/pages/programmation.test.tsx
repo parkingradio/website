@@ -161,7 +161,7 @@ describe('Programmation', () => {
     renderPage(ON)
     expect(await screen.findByText(/La programmation n'a pas pu être chargée/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Programmation' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Resident Advisor/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
+    expect(screen.getByRole('link', { name: /Resident Advisor\s↗$/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
   })
 })
 

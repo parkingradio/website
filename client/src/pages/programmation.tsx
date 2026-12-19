@@ -100,7 +100,7 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
     <div className="programmation list-page">
       <ListHeader title="Programmation">
         <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
-          parking.radio sur Resident Advisor ↗
+          parking.radio sur Resident Advisor&nbsp;↗
         </a>
         <span className="counts" aria-live="polite">
           {filtering

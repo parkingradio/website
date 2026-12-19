@@ -63,7 +63,7 @@ export function ProgrammationList({ upcoming, past }: Listing) {
           <div>
             <h1>Programmation</h1>
             <a className="ra-link" href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
-              parking.radio sur Resident Advisor ↗
+              parking.radio sur Resident Advisor&nbsp;↗
             </a>
             <CalendarLink className="calendar-link" />
           </div>
@@ -127,7 +127,7 @@ function EventRow({ event }: { event: Row }) {
       </div>
       {event.url && (
         <a className="event-ra" href={event.url} target="_blank" rel="noreferrer" aria-label={`${title} sur RA`}>
-          voir sur RA →
+          voir sur RA&nbsp;↗
         </a>
       )}
     </li>

@@ -209,7 +209,7 @@ export function LinksField({
             <FieldError message={shownError} />
             {value && (
               <a className="admin-link-check" href={site.url(value)} target="_blank" rel="noreferrer">
-                vérifier ↗
+                vérifier&nbsp;↗
               </a>
             )}
           </div>

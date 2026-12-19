@@ -24,6 +24,17 @@ A time or a duration never breaks across lines, and the "–" or "→" of a rang
 "15 h →" in "15 h → mar. 24". How the pages write ranges of times, and times with their days, e.g. "21 h – 1 h",
 "dès 18 h" or "18 h – dim. 15 nov., 2 h", is up to them (see e.g. [Times, in Sessions](admin/sessions.md#times)).
 
+## Links
+
+A link that reads as an action, e.g. "voir sur RA ↗", ends with an arrow that says where it leads: "↗" to another site,
+which opens in a new tab, or "→" to a page of the site. The arrow never wraps onto a line of its own. These have none:
+
+- The navigation bar's and the footer's entries, "merch" included.
+- Links that are a name, a title or an address, rather than an action, e.g. an artist's name.
+
+The rule isn't about arrows that are part of a name, e.g. « Parking Radio → RA », that are in a range of times, or that
+move through something, e.g. « suivante → » or a month's arrows.
+
 ## Navigation bar
 
 All pages share a common navigation bar at the top, from which all pages can be reached, except

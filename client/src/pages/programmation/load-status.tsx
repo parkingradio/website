@@ -8,7 +8,7 @@ export function LoadStatus({ failed }: { failed: boolean }) {
       La programmation n'a pas pu être chargée.{' '}
       <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
         {/* A non-breaking space keeps the arrow from wrapping onto a line of its own. */}
-        Voir nos événements sur Resident Advisor&nbsp;→
+        Voir nos événements sur Resident Advisor&nbsp;↗
       </a>
     </p>
   ) : (

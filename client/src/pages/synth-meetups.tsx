@@ -71,7 +71,7 @@ function DatesStatus({ failed }: { failed: boolean }) {
       les dates n'ont pas pu être chargées.{' '}
       <a href={RA_PROMOTER_URL} target="_blank" rel="noreferrer">
         {/* A non-breaking space keeps the arrow from wrapping onto a line of its own. */}
-        voir nos événements sur Resident Advisor&nbsp;→
+        voir nos événements sur Resident Advisor&nbsp;↗
       </a>
     </p>
   )
