@@ -2,8 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { drag, pickUp } from './drag.ts'
-import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, scrollsSideways, streamOf } from './fixtures.ts'
+import { drag, pickUp, pressInPlace } from './drag.ts'
+import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -350,6 +350,68 @@ test('a set is added, one taken out, and another moved, then the rotation is sav
     const restored = await page.request.put(ROTATION, { data: { sets: seeded.sets.map((set) => set.id) } })
     expect(restored.ok()).toBe(true)
   }
+})
+
+test("« Ajouter un set » and its list stay clear of the player's bar as sets are added, however the list opens", async ({ page, isMobile }) => {
+  // Enough sets to fill the list, made up, so that they don't depend on what the engine's other project saves meanwhile.
+  // Their tracks can't be read, so that their rows stay as they're added.
+  await page.route('**/api/admin/radio/rotation/candidates', async (route) => {
+    const response = await route.fetch()
+    const { sets }: { sets: Schemas['RotationCandidate'][] } = await response.json()
+    const made = Array.from({ length: 25 }, (_, i) => ({ ...sets[0], id: `made-up-${i}`, performers: [{ id: `made-up-${i}`, name: `Inventé ${i}` }] }))
+    await route.fulfill({ response, json: { ok: true, total: made.length, sets: made } })
+  })
+  await page.route('**/api/admin/radio/rotation/candidates/*', (route) => route.fulfill({ status: 500, json: { ok: false, error: 'made up' } }))
+  await logIn(page, { at: '/admin/rotation' })
+  await page.getByRole('button', { name: 'modifier' }).click()
+  const picker = page.getByRole('combobox', { name: 'Ajouter un set' })
+  await expect(picker).toHaveAttribute('placeholder', 'choisir un set…')
+  const list = page.getByRole('listbox')
+  const options = page.getByRole('option')
+  const items = editedSets(page)
+
+  // The field is in view, and all of its list, whose first option is highlighted.
+  const inView = async () => {
+    await expect.poll(() => outOfView(list)).toBeLessThan(1)
+    expect(await outOfView(picker)).toBeLessThan(1)
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+  }
+  // Adds the set highlighted, which leaves the field where it is.
+  const add = async () => {
+    const [count, { y }] = [await items.count(), (await picker.boundingBox())!]
+    await page.keyboard.press('Enter')
+    await expect(items).toHaveCount(count + 1)
+    await expect(picker).toBeFocused()
+    expect(Math.abs((await picker.boundingBox())!.y - y)).toBeLessThanOrEqual(TOLERANCE)
+  }
+
+  // Opened with a click, or a tap, then by typing.
+  await scrollToPlayerBar(picker)
+  await pressInPlace(picker, { touch: isMobile })
+  await inView()
+  await add()
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.type('Inventé')
+    await expect(options.first()).toBeVisible()
+    await inView()
+    await add()
+  }
+
+  // Opened with the keyboard, as the page scrolls the list under a mouse that stays still, which WebKit says moved a little
+  // later: the first option stays highlighted.
+  await scrollToPlayerBar(picker)
+  if (!isMobile) {
+    const { x, y } = (await picker.boundingBox())!
+    await page.mouse.move(x + 40, y - 60)
+  }
+  await page.keyboard.press('ArrowDown')
+  await inView()
+  if (!isMobile) {
+    await page.waitForTimeout(500)
+    await inView()
+  }
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'annuler' }).click()
 })
 
 // How the confirmation names a set within a sentence, with `article`, e.g. "le set de Aurore et Brume", as the page does

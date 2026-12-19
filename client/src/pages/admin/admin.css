@@ -570,8 +570,19 @@
   line-height: 1.6;
 }
 
+/* Its list is no higher than the room between the field and the player's bar at the end of the page, so that all of it
+   can be in view, and the field keeps that room under it, so that it stays where it is as sets are added. */
 .rotation-add {
+  --list-height: 11.5rem;
   max-width: 600px;
+}
+
+.rotation-add .combobox-list {
+  max-height: var(--list-height);
+}
+
+.rotation-add input[role='combobox'] {
+  scroll-margin-bottom: var(--list-height);
 }
 
 /* What « enregistrer » asks to confirm, in a modal dialog over the page, boxed like the admin pages' other boxes, within

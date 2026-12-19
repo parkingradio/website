@@ -99,8 +99,9 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   // Whether the option that Enter picks has to be scrolled to once it's shown: it does when the keyboard moves it, but
   // not when the mouse does, since it's under the mouse already, and scrolling would move another option under it.
   const scrollToActive = useRef(false)
-  // Where the mouse last moved over the options, to tell its moves from the events some browsers fire when the list
-  // scrolls under a mouse that stays still, e.g. as the keyboard moves the highlight.
+  // Where the mouse last moved over the options, to tell its moves from the events some browsers fire when the list or the
+  // page scrolls under a mouse that stays still. Null once the effect below scrolls either: the next move then only says
+  // where the mouse is, and the one after it highlights.
   const mouseAt = useRef<string | null>(null)
 
   const strict = mode.text === undefined
@@ -128,15 +129,22 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
   useLayoutEffect(() => {
     if (!selectPicked.current) return
     selectPicked.current = false
-    if (document.activeElement === inputRef.current) inputRef.current?.select()
+    const input = inputRef.current
+    if (!input || document.activeElement !== input) return
+    input.select()
+    // Picking can move the field, e.g. when it adds to a list above it. jsdom has no scrollIntoView.
+    input.scrollIntoView?.({ block: 'nearest' })
   })
 
-  // After every render rather than when the option changes, since typing can leave it at the same place while the options
-  // under it change.
+  // Brings the list into view, with its field, then the option in it. After every render rather than when the option
+  // changes, since typing can leave it at the same place while the options under it change.
   useEffect(() => {
     if (!scrollToActive.current) return
     scrollToActive.current = false
-    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    mouseAt.current = null
+    for (const element of [listRef.current, inputRef.current, listRef.current?.querySelector(`[data-index="${active}"]`)]) {
+      element?.scrollIntoView?.({ block: 'nearest' })
+    }
   })
 
   // A field that goes away while it has what's typed but not picked no longer does.
@@ -324,9 +332,9 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
             aria-disabled={option.unavailable || undefined}
             onMouseMove={(event) => {
               const at = `${event.screenX},${event.screenY}`
-              if (at === mouseAt.current) return
+              const was = mouseAt.current
               mouseAt.current = at
-              if (index !== active) setActive(index)
+              if (was !== null && at !== was && index !== active) setActive(index)
             }}
             // On mousedown rather than click, which comes after the input has lost the focus and closed the list.
             onMouseDown={(event) => {
