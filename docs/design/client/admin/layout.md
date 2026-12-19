@@ -206,6 +206,14 @@ replaced by its value, written out, and the list says why once, above it, rather
 Dropdowns that residents can't use, e.g. the statuses of the sets of a session that isn't theirs, stay dropdowns,
 greyed out, each saying why.
 
+## Errors of actions
+
+When an action fails, e.g. changing a status or deleting an entry, the page says why next to the control that was used,
+rather than at its top: right above or under it, or its group of buttons, or on a line across the table, under its row.
+In the lists of applications, sessions and sets, that line is brought into view. In a list that's searched or filtered,
+the error shows above the list when its entry is no longer listed. A session's sets say it above them all (see
+[A session's page](sessions.md#a-sessions-page)). Screen readers announce it.
+
 ## Reordering
 
 Some lists whose order counts, e.g. a set's performers, are reordered by dragging their items by a handle, a block of

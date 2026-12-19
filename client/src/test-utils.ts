@@ -250,6 +250,28 @@ export function expectBusy(button: HTMLElement) {
   expect(button).not.toHaveAttribute('aria-describedby')
 }
 
+// The line across the table under the row of `control`, e.g. the one that says why changing the row's entry with it failed.
+export const lineUnder = (control: HTMLElement) => control.closest('tr')!.nextElementSibling as HTMLElement | null
+
+// Checks that `element` comes after `before` and before `after` in the page.
+export function expectBetween(element: HTMLElement, before: HTMLElement, after: HTMLElement) {
+  expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(after.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+}
+
+// The elements brought into view from now on, in order, for the rest of the test. jsdom has no scrollIntoView, which is
+// left doing nothing after it. It returns a promise, as recent browsers' does, though TypeScript doesn't know it: an
+// effect that returns it has React call it as its cleanup, which takes the page down.
+export function trackScrolling(): Element[] {
+  const scrolledTo: Element[] = []
+  Element.prototype.scrollIntoView ??= () => {}
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+    scrolledTo.push(this)
+    return Promise.resolve() as unknown as void
+  })
+  return scrolledTo
+}
+
 /**
  * Expects `button` to be kept from being used by a rule, e.g. the team member's role (see pages/admin/button.tsx): only
  * aria-disabled, so that it keeps the focus, with `why` as its tooltip.

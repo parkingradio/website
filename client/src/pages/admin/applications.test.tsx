@@ -7,7 +7,7 @@ import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { clearUnreadable, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeParts, typeTime, typeUnreadable } from '../../test-utils'
+import { clearUnreadable, expectBetween, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeParts, trackScrolling, typeTime, typeUnreadable } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -539,7 +539,8 @@ describe('Changing the status of an application from the list', () => {
     expect(changed).toHaveValue('rejected')
   })
 
-  it('says why a status could not be changed, naming the application, which keeps its status', async () => {
+  it('says why a status could not be changed, under its row, or above the list while the application is not listed, naming it, which keeps its status', async () => {
+    const scrolledTo = trackScrolling()
     mockFetch({ ...LISTED, [PUT]: { ok: false, error: 'No such application' } })
     renderAt('/admin/candidatures')
 
@@ -551,7 +552,14 @@ describe('Changing the status of an application from the list', () => {
     )
     await waitFor(() => expect(changed).toBeEnabled())
     expect(changed).toHaveValue('new')
-    expect(received()).toEqual(['28 mars 2026'])
+    expect(received()).toEqual(['28 mars 2026', expect.stringMatching(/^Le statut de/)])
+    expect(lineUnder(changed)).toContainElement(screen.getByRole('alert'))
+    expect(lineUnder(changed)).toHaveClass('admin-status-new')
+    expect(scrolledTo).toEqual([lineUnder(changed)!.querySelector('td > div')])
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^jouées/ }))
+    expect(received()).toEqual(['8 octobre 2026'])
+    expectBetween(screen.getByRole('alert'), screen.getByRole('group', { name: 'Statut' }), screen.getByRole('table'))
   })
 })
 
@@ -909,6 +917,34 @@ describe('An application’s page', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le statut n'a pas pu être changé : No such application"))
     expect(screen.getByRole('button', { name: 'nouvelle' })).toHaveAttribute('aria-pressed', 'true')
+    // Under its buttons, rather than under the notes.
+    const status = screen.getByRole('group', { name: 'Statut' })
+    expectBetween(screen.getByRole('alert'), status, screen.getByRole('button', { name: 'ajouter une note' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter une note' }))
+    expectBetween(screen.getByRole('alert'), status, screen.getByRole('textbox', { name: 'Notes' }))
+  })
+
+  it("says why it couldn't be deleted above its button, which keeps the focus, whatever is said of its status", async () => {
+    mockFetch({
+      ...PAGE,
+      'PUT /api/admin/applications/application-1/decision': { ok: false, error: 'Bang' },
+      'DELETE /api/admin/applications/application-1': { ok: false, error: 'Boom' },
+    })
+    renderAt('/admin/candidatures/application-1')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    const remove = await screen.findByRole('button', { name: 'supprimer la candidature' })
+    remove.focus()
+    fireEvent.click(remove)
+    const why = await screen.findByText("La candidature n'a pas pu être supprimée : Boom")
+    expect(why).toHaveAttribute('role', 'alert')
+    expectBetween(why, screen.getByRole('heading', { name: 'Supprimer' }), remove)
+    expect(remove).toHaveFocus()
+
+    // Neither takes the other's place.
+    fireEvent.click(screen.getByRole('button', { name: 'refusée' }))
+    expect(await screen.findByText("Le statut n'a pas pu être changé : Bang")).toBeInTheDocument()
+    expect(why).toBeInTheDocument()
   })
 
   it('shows the notes under the status, as they were written, line breaks included, and who last changed them, or only « ajouter une note »', async () => {

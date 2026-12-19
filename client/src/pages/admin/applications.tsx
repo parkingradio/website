@@ -44,6 +44,10 @@ import type { SortColumn, Sorting } from './list'
 import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, StatusSelect } from './list-controls'
 import { Button, ButtonLink } from './button'
 import { useCantChangeApplication, useNotForResidents } from './logged-in'
+import { ErrorMessage } from './error-message'
+import { errorOf, unlistedError } from './row-error'
+import type { RowError } from './row-error'
+import { EntryRow } from './span-row'
 
 // The applications section: every application, each one's page, where its status is changed and it's changed or
 // deleted, and creating one by hand, e.g. to bring in one that came through the original Google Form.
@@ -134,13 +138,15 @@ function StatusOf({ application }: { application: Application }) {
 // Applications, as listed in this section, or on an artist's or a collective's page, under the heading whose id is
 // `labelledBy`, where `owners` is left out since they're all theirs, and so are the columns about them. The columns sort
 // the list when there's `sorting`, and the statuses that team members decide are dropdowns that change them when
-// there's `decide`, while those that sets and sessions give link to where they come from (see `StatusOf`). The links to
-// the applications' pages keep `linkQuery`, the list they go through, if any.
+// there's `decide`, whose `error` shows under its application's row, while those that sets and sessions give link to
+// where they come from (see `StatusOf`). The links to the applications' pages keep `linkQuery`, the list they go through,
+// if any.
 export function ApplicationsTable({
   applications,
   owners,
   sorting,
   decide,
+  error,
   linkQuery = '',
   labelledBy,
 }: {
@@ -148,6 +154,7 @@ export function ApplicationsTable({
   owners?: Owners
   sorting?: Sorting<ApplicationColumn>
   decide?: (application: Application, decision: ApplicationDecision) => Promise<void>
+  error?: RowError | null
   linkQuery?: string
   labelledBy?: string
 }) {
@@ -183,7 +190,7 @@ export function ApplicationsTable({
           // rather than left out, like a collective's genres when only the artists couldn't be.
           const owner = owners && ownerOf(application, owners)
           return (
-            <tr key={application.id} className={`admin-status-${application.status}`}>
+            <EntryRow key={application.id} columns={owners ? 7 : 4} className={`admin-status-${application.status}`} error={errorOf(error, application.id)}>
               <td>
                 <Link to={applicationPath(application) + linkQuery}>{dateFormat.format(new Date(application.receivedAt))}</Link>
               </td>
@@ -219,7 +226,7 @@ export function ApplicationsTable({
                   <StatusOf application={application} />
                 )}
               </td>
-            </tr>
+            </EntryRow>
           )
         })}
       </tbody>
@@ -329,7 +336,7 @@ function ApplicationsList() {
   const { applications, artists, collectives, byKey, address, sorting, inView, list } = useApplicationList()
   // The applications as the changes of their status left them, which replace the ones loaded.
   const [changed, setChanged] = useState<Record<string, Application>>({})
-  const [statusError, setStatusError] = useState<string | null>(null)
+  const [error, setError] = useState<RowError | null>(null)
 
   if (applications.kind === 'error') {
     return (
@@ -344,10 +351,10 @@ function ApplicationsList() {
   const { found, listed } = list(all)
 
   const decide = async (application: Application, decision: ApplicationDecision) => {
-    setStatusError(null)
+    setError(null)
     const result = await api.PUT('/api/admin/applications/{id}/decision', { params: { path: { id: application.id } }, body: { decision } })
     if (result.ok) setChanged((changed) => ({ ...changed, [application.id]: result.application }))
-    else setStatusError(`Le statut de «\u00a0${applicationName(application, ownerOf(application, byKey))}\u00a0» n'a pas pu être changé : ${result.error}`)
+    else setError({ id: application.id, message: `Le statut de «\u00a0${applicationName(application, ownerOf(application, byKey))}\u00a0» n'a pas pu être changé : ${result.error}` })
   }
 
   return (
@@ -362,11 +369,7 @@ function ApplicationsList() {
       />
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
-      {statusError && (
-        <p className="admin-error" role="alert">
-          {statusError}
-        </p>
-      )}
+      <ErrorMessage error={unlistedError(error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">
           {all.length === 0
@@ -376,7 +379,7 @@ function ApplicationsList() {
               : 'Aucune candidature ne correspond à la recherche.'}
         </p>
       ) : (
-        <ApplicationsTable applications={listed} owners={byKey} sorting={sorting} decide={decide} linkQuery={address.query} />
+        <ApplicationsTable applications={listed} owners={byKey} sorting={sorting} decide={decide} error={error} linkQuery={address.query} />
       )}
     </>
   )
@@ -513,7 +516,9 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
   // Closes `form` once it's saved or cancelled, unless the other one opened meanwhile.
   const close = (form: 'notes' | 'application') => setOpen((open) => (open === form ? null : open))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Why its status couldn't be changed, and why it couldn't be deleted.
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const navigate = useNavigate()
   const cantChange = useCantChangeApplication()
   const cantDelete = useNotForResidents('supprimer une candidature')
@@ -522,23 +527,23 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
 
   const decide = async (decision: ApplicationDecision) => {
     setBusy(true)
-    setError(null)
+    setStatusError(null)
     const result = await api.PUT('/api/admin/applications/{id}/decision', { params, body: { decision } })
     setBusy(false)
     if (result.ok) setApplication(result.application)
-    else setError(`Le statut n'a pas pu être changé : ${result.error}`)
+    else setStatusError(`Le statut n'a pas pu être changé : ${result.error}`)
   }
 
   const remove = async () => {
     if (!window.confirm(`Supprimer définitivement cette candidature${name ? ` de ${name}` : ''} ?`)) return
     setBusy(true)
-    setError(null)
+    setDeleteError(null)
     const result = await api.DELETE('/api/admin/applications/{id}', { params })
     if (result.ok) {
       navigate(address.listPath)
     } else {
       setBusy(false)
-      setError(`La candidature n'a pas pu être supprimée : ${result.error}`)
+      setDeleteError(`La candidature n'a pas pu être supprimée : ${result.error}`)
     }
   }
 
@@ -568,6 +573,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
       {application.decisionUpdatedBy && isDecision(application.status) && (
         <p className="admin-meta">{byWhom('Changé', application.decisionUpdatedBy, application.decisionUpdatedAt)}</p>
       )}
+      <ErrorMessage error={statusError} />
       <Notes
         loaded={loaded}
         open={open === 'notes'}
@@ -578,11 +584,6 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
           return result.ok ? result.application : result.error
         }}
       />
-      {error && (
-        <p className="admin-error" role="alert">
-          {error}
-        </p>
-      )}
 
       {owner}
 
@@ -638,6 +639,7 @@ function LoadedApplication({ loaded, name, owner, stays }: { loaded: Application
         {application.sets.length > 0 && ' Les sets associés restent.'}
         {application.sessions.length > 0 && ' Les sessions associées restent.'}
       </p>
+      <ErrorMessage error={deleteError} />
       <Button unavailable={cantDelete} onClick={remove} busy={busy}>
         supprimer la candidature
       </Button>

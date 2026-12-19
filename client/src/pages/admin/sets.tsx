@@ -32,11 +32,14 @@ import { changedFields } from './checked-form'
 import { useNotForResidents, useNotTheirs } from './logged-in'
 import { ErrorMessage } from './error-message'
 import { SetsFailure } from './profile-details'
+import { errorOf, unlistedError } from './row-error'
+import type { RowError } from './row-error'
 import { failure, sessionPath, setPath } from './session-errors'
 import { MoveSet } from './session-picker'
 import { Performers, SetCells, SetCover, SetsTooLong } from './set-cells'
 import { SetFormWithChoices, WithTakeover } from './set-form'
 import type { TakeoverCollective } from './set-form'
+import { EntryRow } from './span-row'
 import { useFocusBack } from './use-form-opened-by'
 
 // The sets section: every set, whatever its session, whose status is changed from its row, and each one's page, where
@@ -96,14 +99,14 @@ function sessionRanks(sets: SetWithSession[]): Map<string, number> {
 // change couldn't be made, if it couldn't.
 function useSetChanges() {
   const [changed, setChanged] = useState<Record<string, SetWithSession>>({})
-  const [error, setError] = useState<ReactNode>(null)
+  const [error, setError] = useState<RowError | null>(null)
   return {
     current: (sets: SetWithSession[]) => sets.map((set) => changed[set.id] ?? set),
     error,
     async changeStatus(set: SetWithSession, status: SessionStatus) {
       setError(null)
       const result = await api.PUT('/api/admin/sets/{id}/status', { params: { path: { id: set.id } }, body: { status } })
-      if (!result.ok) return setError(failure(`Le statut de «\u00a0${setName(set, set.session)}\u00a0» n'a pas pu être changé`, result))
+      if (!result.ok) return setError({ id: set.id, message: failure(`Le statut de «\u00a0${setName(set, set.session)}\u00a0» n'a pas pu être changé`, result) })
       const answered = setsWithSession(result.session)
       setChanged((changed) => ({ ...changed, ...Object.fromEntries(answered.map((each) => [each.id, each])) }))
     },
@@ -114,8 +117,8 @@ type SetChanges = ReturnType<typeof useSetChanges>
 
 // Sets with their sessions, as listed in this section, or on an artist's page, under the heading whose id is
 // `labelledBy`. The columns sort the list when there's `sorting`, and their status is a dropdown that changes it with
-// `changes`, when there are some, or else only shown. The links to the sets' pages keep `linkQuery`, the list they go
-// through, if any.
+// `changes`, when there are some, whose error shows under its set's row, or else only shown. The links to the sets' pages
+// keep `linkQuery`, the list they go through, if any.
 function SetsAcrossSessions({
   sets,
   sorting,
@@ -125,7 +128,7 @@ function SetsAcrossSessions({
 }: {
   sets: SetWithSession[]
   sorting?: Sorting<SetColumn>
-  changes?: Pick<SetChanges, 'changeStatus'>
+  changes?: SetChanges
   linkQuery?: string
   labelledBy?: string
 }) {
@@ -155,7 +158,7 @@ function SetsAcrossSessions({
       </thead>
       <tbody>
         {sets.map((set) => (
-          <tr key={set.id} className={`admin-status-${set.status}`}>
+          <EntryRow key={set.id} columns={9} className={`admin-status-${set.status}`} error={errorOf(changes?.error, set.id)}>
             <td>
               <SetCover cover={set.cover} staffPick={set.staffPick} />
             </td>
@@ -186,7 +189,7 @@ function SetsAcrossSessions({
                 SET_STATUS_LABELS[set.status]
               )}
             </td>
-          </tr>
+          </EntryRow>
         ))}
       </tbody>
     </table>
@@ -281,7 +284,7 @@ function SetsList() {
           ℗picks ({withStatus(found, address.status).filter((set) => set.staffPick).length})
         </ToggleButton>
       </div>
-      <ErrorMessage error={changes.error} />
+      <ErrorMessage error={unlistedError(changes.error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
       ) : (
