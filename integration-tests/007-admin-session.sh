@@ -29,7 +29,7 @@ expect_header Set-Cookie 'session=[^;]+;.*; *Secure(;|$)'
 
 cookie="$(session_cookie)"
 
-echo "  any other Turnstile token works too: Cloudflare checks it, with its test key, rather than the stand-in"
+echo "  any other Turnstile token works too, which the stand-in would refuse"
 login "$IP" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" another-token
 expect_status 200
 
