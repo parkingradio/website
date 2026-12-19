@@ -1,8 +1,27 @@
 import type { Locator, Page } from '@playwright/test'
-import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { addDays, monthOf, quebecDayAndTime, quebecInstant, shiftMonth } from '../../client/src/quebec-time.ts'
+import {
+  test,
+  expect,
+  admin,
+  adminMenu,
+  colleague,
+  dayInput,
+  fillTime,
+  holdBack,
+  logIn,
+  longDay,
+  NARROW,
+  outOfView,
+  own,
+  scrollsSideways,
+  scrollToPlayerBar,
+  tabToNext,
+  timeField,
+  withCalendar,
+} from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
-import { centerOf } from './drag.ts'
+import { centerOf, pressInPlace } from './drag.ts'
 
 // The studio's calendar: a session of the test's own, in the month and on its day, and unavailabilities and conflicts,
 // which the tests fake, since the server under test has no feeds (see `withCalendar`). The browser is in
@@ -82,15 +101,9 @@ const reachesCellBottom = (entry: Locator) =>
     return Math.abs(bottom - li.getBoundingClientRect().bottom) <= 1
   })
 
-// How much of `locator` is off the screen, at its top or at its bottom, in pixels. A page scrolled to bring it into view
-// can leave a fraction of a pixel of it off, e.g. WebKit on macOS, which draws phones' screens at three device pixels to
-// the pixel.
-async function offScreen(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
-    const { top, bottom } = element.getBoundingClientRect()
-    return Math.max(0, -top) + Math.max(0, bottom - window.innerHeight)
-  })
-}
+// The last day of the month of `day`, whose week is right above the chosen day, so that there's room for both on any
+// screen.
+const lastOfMonth = (day: string) => addDays(`${shiftMonth(monthOf(day), 1)}-01`, -1)
 
 // Where the navigation bar, which stays at the top of the screen, ends.
 async function underTheBar(page: Page): Promise<number> {
@@ -503,7 +516,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   // Closed for three whole days, ten days from today, and an unavailability near the list's end, whose title, a link,
   // has no spaces.
   const closed = addDays(today, 10)
-  const far = addDays(today, 350)
+  const far = lastOfMonth(addDays(today, 320))
   const link = `https://example.com/${'tres-long-'.repeat(12)}${unique}`
   extra.unavailabilities.push(
     { feedId: `team-${unique}`, start: at(closed, '00:00'), end: at(addDays(closed, 3), '00:00'), wholeDay: true, title: `FERMÉ ${unique}` },
@@ -531,8 +544,8 @@ test('the list has each thing once, from today, in columns, which shows its day 
   expect(await scrollsSideways(page)).toBe(false)
 
   // The last row, far down the list, shows its day, chosen, in the month, with the focus on it, in view under the bar, and
-  // the chosen day's heading in the window too, at once, while the calendar is still being read: its answer is held back
-  // meanwhile. On desktop, the heading is still behind the player's bar (#440).
+  // the chosen day's heading in view too, above the player's bar, at once, while the calendar is still being read: its
+  // answer is held back meanwhile.
   const last = rows.filter({ hasText: link })
   await last.scrollIntoViewIfNeeded()
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
@@ -542,13 +555,13 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await expect(page).toHaveURL(`/admin/calendrier?month=${far.slice(0, 7)}&day=${far}`)
   await expect(dayButton(page, far)).toBeFocused()
   expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
-  expect(await offScreen(heading)).toBeLessThan(1)
-  // And still once it's read, which makes the month's days taller: on a phone, there's still room for both.
+  expect(await outOfView(heading)).toBeLessThan(1)
+  // And still once it's read, which makes the month's days taller.
   await answerMonth()
   await expect(chosenDay(page, far)).toContainText(link)
   expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
-  expect(await offScreen(dayButton(page, far))).toBeLessThan(1)
-  if (isMobile) expect(await offScreen(heading)).toBeLessThan(1)
+  expect(await outOfView(dayButton(page, far))).toBeLessThan(1)
+  expect(await outOfView(heading)).toBeLessThan(1)
   // Back to the list, where it was, which the browser puts back once the page shows it at once, while it's read again,
   // which the test waits for, so that it doesn't end while its fake answers.
   const reread = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/admin/calendar')
@@ -601,12 +614,18 @@ test('on phones, the month marks the things on each day, with a "+" as large as 
   // phone, where there's room, but keeping the day in view under the bar.
   await page.locator('.calendar-month tbody tr').first().evaluate((week) => week.scrollIntoView({ block: 'end' }))
   const scrolled = await page.evaluate(() => window.scrollY)
-  const number = (await dayButton(page, first).boundingBox())!
-  const [x, y] = [number.x + number.width / 2, number.y + number.height / 2]
-  await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
-  if (isMobile) await expect.poll(() => offScreen(chosenDay(page, first).getByRole('heading', { name: longDay(first) }))).toBeLessThan(1)
+  await pressInPlace(dayButton(page, first), { touch: isMobile })
+  if (isMobile) await expect.poll(() => outOfView(chosenDay(page, first).getByRole('heading', { name: longDay(first) }))).toBeLessThan(1)
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled)
   expect((await dayCell(page, first).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
+  expect(await outOfView(dayButton(page, first))).toBeLessThan(1)
+
+  // The month's last day, right above the player's bar: there's room for both on any screen.
+  const last = lastOfMonth(day)
+  await scrollToPlayerBar(dayCell(page, last))
+  await pressInPlace(dayButton(page, last), { touch: isMobile })
+  await expect.poll(() => outOfView(chosenDay(page, last).getByRole('heading', { name: longDay(last) }))).toBeLessThan(1)
+  expect(await outOfView(dayButton(page, last))).toBeLessThan(1)
 
   // The form for a new session fits too.
   const add = page.getByRole('button', { name: `nouvelle session le ${longDay(day)}` })

@@ -1,4 +1,4 @@
-import { test, expect, follow, menuButton, navLink } from './fixtures.ts'
+import { test, expect, follow, menuButton, navLink, outOfView, scrollToPlayerBar, tabToNext } from './fixtures.ts'
 import type { Locator, Page } from '@playwright/test'
 import { centerOf } from './drag.ts'
 
@@ -96,6 +96,27 @@ test('the navigation bar scrolls away on very short screens', async ({ page }) =
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 })
   await scrollDown(page, '/', page.getByTitle('Parking Radio Discord'))
   expect(await barOnTop(page)).toBe(false)
+})
+
+test("what gets the focus behind the player's bar is scrolled above it, but the bar's own controls don't scroll the page", async ({ page }) => {
+  await page.goto('/appliquer')
+  const send = page.getByRole('button', { name: 'envoyer ma candidature' })
+  await expect(send).toBeVisible()
+  const bar = page.locator('.player')
+  await scrollToPlayerBar(send, 60)
+  expect(await outOfView(send)).toBeGreaterThan(1)
+  await send.focus()
+  await expect.poll(() => outOfView(send)).toBeLessThan(1)
+
+  // From the footer, right before the bar, whose first controls are its play button and the speaker.
+  await expect(bar.locator('.player-play')).toBeEnabled()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'confidentialité' }).evaluate((link) => link.focus({ preventScroll: true }))
+  const scrolled = await page.evaluate(() => window.scrollY)
+  for (const control of ['.player-play', '.volume-button']) {
+    await tabToNext(page)
+    await expect(bar.locator(control)).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+  }
 })
 
 test('another page opens at its top', async ({ page, hasDrawer }) => {

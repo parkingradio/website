@@ -15,6 +15,14 @@ export async function centerOf(locator: Locator): Promise<Point> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
+// Clicks `locator` where it is, or taps it when `touch`, without scrolling the page to it first, as Playwright's own
+// `click` and `tap` can, e.g. to see what the page itself scrolls to.
+export async function pressInPlace(locator: Locator, { touch }: { touch: boolean }) {
+  const { x, y } = await centerOf(locator)
+  const page = locator.page()
+  await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+}
+
 // What drags: the mouse, or a finger.
 type Pointer = { down: (at: Point) => Promise<void>; move: (to: Point) => Promise<void>; up: () => Promise<void> }
 

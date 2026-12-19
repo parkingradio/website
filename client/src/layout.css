@@ -26,7 +26,7 @@
 
 /* The navigation bar's height, and what it covers of the screen, which the radio's picture goes by to tell how much of
    the home page's box is on screen, and stays clear of while it floats. What's scrolled into view, e.g. a field that
-   gets focus, stops a little below the bar rather than behind it. */
+   gets focus, stops a little below the bar rather than behind it, as it does above the player's (see player.css). */
 :root {
   --navbar-height: 55px;
   --navbar-cover: var(--navbar-height);
