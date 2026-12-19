@@ -67,15 +67,15 @@ a line of its own above the first set of that day, e.g. « dimanche 29 novembre 
 keep their place, and the sets move past them, but they're left blank; once it's dropped, or put back, the days are
 worked out again with the times.
 
-Under the list, « Ajouter un set » adds a set at the end of it, and keeps the focus. It offers the sets that can be
-added (see
-[`GET /api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates)), then
-those taken out of the list since « modifier » was clicked, even skipped ones, since a set already in the rotation can
-stay in it (see [`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation)). They're
-named with their session (see [Names, in Sessions](sessions.md#names)), followed by their genres, if they have any, e.g.
-« GUEST MIXES, ven. 16 oct. 2026 · ambient, techno », and searched (see [Searching lists](layout.md#searching-lists)) by
-their performers, their session's title and day, and their genres. A line under the field says which sets can be added.
-When they can't be loaded, the field can't be used, and the page says why.
+Under the list, « Ajouter un set » adds a set at the end of it, and keeps the focus, at the same place on the screen. It
+offers the sets that can be added (see [`GET
+/api/admin/radio/rotation/candidates`](../../server/radio.md#get-apiadminradiorotationcandidates)), then those taken out
+of the list since « modifier » was clicked, even skipped ones, since a set already in the rotation can stay in it (see
+[`PUT /api/admin/radio/rotation`](../../server/radio.md#put-apiadminradiorotation)). They're named with their session
+(see [Names, in Sessions](sessions.md#names)), followed by their genres, if they have any, e.g. « GUEST MIXES, ven. 16
+oct. 2026 · ambient, techno », and searched (see [Searching lists](layout.md#searching-lists)) by their performers,
+their session's title and day, and their genres. A line under the field says which sets can be added. When they can't be
+loaded, the field can't be used, and the page says why.
 
 « annuler » leaves the rotation as it is, and so does « enregistrer » when the list is as it was when « modifier » was
 clicked. Otherwise, « enregistrer » asks to confirm, in a dialog on the page rather than the browser's, with

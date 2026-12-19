@@ -339,6 +339,8 @@ export function Combobox({ id, options, onBlur, unpickedError = '', onUnpicked, 
             // On mousedown rather than click, which comes after the input has lost the focus and closed the list.
             onMouseDown={(event) => {
               event.preventDefault()
+              // The second press of a double click on the field, once the first one scrolled this option under the mouse.
+              if (event.detail > 1) return
               pick(option)
             }}
           >
