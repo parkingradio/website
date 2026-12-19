@@ -7,12 +7,9 @@ export function useBroughtIntoView<Shown extends HTMLElement>(error: ReactNode) 
   const shown = useRef<Shown>(null)
   const last = useRef(error)
   useLayoutEffect(() => {
+    // jsdom has no scrollIntoView. In braces, since React would call what it returns, a promise in recent browsers.
     if (error !== last.current) {
-      const left = window.scrollX
-      // jsdom has no scrollIntoView.
       shown.current?.scrollIntoView?.({ block: 'nearest' })
-      // Only up or down: it would also move a page that's narrower than its list sideways.
-      if (window.scrollX !== left) window.scrollTo({ left })
     }
     last.current = error
   }, [error])

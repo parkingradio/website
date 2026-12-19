@@ -750,7 +750,9 @@ test("Configuration's table of calendar feeds scrolls sideways on phones, with a
 })
 
 // With the seeded sessions, which stay as they are, since nothing that changes them reaches the server.
-test("why a session's status can't be changed from the list, or why it can't be deleted, shows where that was done, clear of the player's bar", async ({ page }) => {
+test("why a session's status can't be changed from the list, or why it can't be deleted, shows where that was done, clear of the player's bar", async ({ page, isMobile }) => {
+  // Narrower than the list, which makes the page scroll sideways, unlike on phones, where the list does on its own.
+  if (!isMobile) await page.setViewportSize({ width: 768, height: 900 })
   await page.route('**/api/admin/sessions/**', (route) =>
     route.request().method() === 'GET' ? route.fallback() : route.fulfill({ status: 500, json: { ok: false, error: 'Boom' } }),
   )
@@ -760,25 +762,29 @@ test("why a session's status can't be changed from the list, or why it can't be 
   await expect(links.first()).toBeVisible()
   const paths = await links.evaluateAll((links) => links.map((link) => link.getAttribute('href')!))
   const [last, middle] = [paths.at(-1)!, paths[Math.floor(paths.length / 2)]]
-  const statusOf = (path: string) =>
-    page.getByRole('row').filter({ has: page.locator(`a[href="${path}"]`) }).getByRole('combobox', { name: /^Statut : / })
+  const rowOf = (path: string) => page.getByRole('row').filter({ has: page.locator(`a[href="${path}"]`) })
   const error = page.getByRole('alert')
-  // How wide the page is, which the list can make wider than the window, and how far sideways it's scrolled.
-  const sideways = () => page.evaluate(() => [document.documentElement.scrollWidth, window.scrollX])
+  // How far sideways the page is scrolled.
+  const scrolledBy = () => page.evaluate(() => window.scrollX)
 
-  // The last one, below the screen as the list opens, then one in the middle, right above the player's bar, tried twice.
-  await expect(statusOf(last)).not.toBeInViewport()
-  for (const path of [last, middle, middle]) {
-    const status = statusOf(path)
-    await scrollToPlayerBar(status)
-    await status.focus()
-    const before = await sideways()
-    await status.selectOption((await status.inputValue()) === 'planned' ? 'cancelled' : 'planned')
-    await expect(error).toContainText("n'a pas pu être changé : Boom")
+  // The last one, below the screen as the list opens, whose announcement is in the last column, then one in the middle,
+  // whose status is tried twice, each right above the player's bar.
+  await expect(rowOf(last)).not.toBeInViewport()
+  const tried = [[last, 'Annonce'], [middle, 'Statut'], [middle, 'Statut']]
+  for (const [path, label] of tried) {
+    const changed = rowOf(path).getByRole('combobox', { name: new RegExp(`^${label} : `) })
+    await changed.scrollIntoViewIfNeeded()
+    await scrollToPlayerBar(changed)
+    await changed.focus()
+    const before = await scrolledBy()
+    const value = await changed.inputValue()
+    await changed.selectOption((await changed.getByRole('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))).find((other) => other !== value)!)
+    await expect(error).toContainText(/n'a pas pu être changée? : Boom$/)
     await expect.poll(() => outOfView(error)).toBeLessThan(1)
-    expect(await outOfView(status)).toBeLessThan(1)
-    await expect(status).toBeFocused()
-    expect(await sideways()).toEqual(before)
+    expect(await withinScreen(error)).toBe(true)
+    expect(await outOfView(changed)).toBeLessThan(1)
+    await expect(changed).toBeFocused()
+    expect(await scrolledBy()).toBe(before)
   }
 
   await page.goto(last)

@@ -131,7 +131,7 @@ not when the browser goes back or forward to the page, or loads it again.
 
 On narrow screens like phones, a list in a table that's too wide for the screen scrolls sideways on its own, rather
 than making the page scroll sideways. What's across a whole table, e.g. the line under a row, stays within the screen,
-wherever the table is scrolled to.
+wherever the table is scrolled to, or on wider screens, where a table can be wider than the page, wherever the page is.
 
 ## Status colors
 
@@ -209,10 +209,11 @@ greyed out, each saying why.
 ## Errors of actions
 
 When an action fails, e.g. changing a status or deleting an entry, the page says why next to the control that was used,
-rather than at its top: right above or under it, or its group of buttons, or on a line across the table, under its row.
-In the lists of applications, sessions and sets, and in Équipe, that line is brought into view. In a list that's
-searched or filtered, the error shows above the list when its entry is no longer listed. A session's sets say it above
-them all (see [A session's page](sessions.md#a-sessions-page)). Screen readers announce it.
+rather than at its top: right above or under it, or its group of buttons, or its form, or on a line across the table,
+under its row. In the lists of applications, sessions and sets, and in Équipe, that line is brought into view, and so is
+why [Calendrier](calendrier.md#loading-and-errors) couldn't read the calendar feeds again. In a list that's searched or
+filtered, the error shows above the list when its entry is no longer listed. A session's sets say it above them all (see
+[A session's page](sessions.md#a-sessions-page)). Screen readers announce it.
 
 ## Reordering
 

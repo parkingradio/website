@@ -993,7 +993,7 @@ describe('A collective’s page', () => {
     expect(jsonBody(requestsTo('PUT', '/api/admin/sessions/session-1/status')[0])).toEqual({ status: 'done' })
   })
 
-  it("doesn't load its applications again when a takeover's status isn't changed, saying why above its takeovers when it couldn't be", async () => {
+  it("doesn't load its applications again when a takeover's status isn't changed, saying why under its row when it couldn't be", async () => {
     const withEvent: Session = { ...TAKEOVER, raEvent: { id: '6683745', url: 'https://ra.co/events/6683745' } }
     mockFetch({
       ...ONDES_PAGE,
