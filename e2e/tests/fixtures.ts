@@ -321,16 +321,17 @@ export async function submitLogin(page: Page, { email = admin.email, password = 
   await page.getByRole('button', { name: 'se connecter' }).click()
 }
 
-// Holds back the server's answers to the requests to `url`, until what this returns is called, and lets the requests go
-// through as usual afterwards. Called with `error`, it answers those held back with that error instead, as the server
-// does when it fails, without them reaching it, e.g. so that a test can try to change what other tests read.
+// Holds back the answers to the requests to `url`, until what this returns is called, and lets the requests go through as
+// usual afterwards, to the server or to what the test answers them with, e.g. `withCalendar`. Called with `error`, it
+// answers those held back with that error instead, as the server does when it fails, without them reaching it, e.g. so
+// that a test can try to change what other tests read.
 export async function holdBack(page: Page, url: string): Promise<(error?: string) => Promise<void>> {
   let answer!: (error: string | undefined) => void
   const answered = new Promise<string | undefined>((resolve) => (answer = resolve))
   // They're answered before the route is removed, which would let through those it still holds.
   const held: Promise<void>[] = []
   await page.route(url, (route) => {
-    const handled = answered.then((error) => (error === undefined ? route.continue() : route.fulfill({ status: 500, json: { ok: false, error } })))
+    const handled = answered.then((error) => (error === undefined ? route.fallback() : route.fulfill({ status: 500, json: { ok: false, error } })))
     held.push(handled)
     return handled
   })
@@ -528,9 +529,10 @@ export const playerAudio = (page: Page) =>
   })
 
 // Has the player's audio element, as `standInMedia` has it with a length, play on to `seconds`, or to its end, which it
-// says, as a stream does.
-export const playedTo = (page: Page, seconds: number | 'end') =>
-  page.evaluate((seconds) => {
+// says, as a stream does, once its stream plays: the page already shows a set as played while it asks for its stream.
+export async function playedTo(page: Page, seconds: number | 'end') {
+  await expect.poll(() => playerAudio(page)).toMatchObject({ playing: true, src: expect.stringContaining('.m3u8') })
+  await page.evaluate((seconds) => {
     const audio = (window as unknown as { audios: HTMLAudioElement[] }).audios.at(-1)!
     if (seconds === 'end') {
       audio.currentTime = audio.duration
@@ -540,6 +542,7 @@ export const playedTo = (page: Page, seconds: number | 'end') =>
       audio.currentTime = seconds
     }
   }, seconds)
+}
 
 // The floating picture, while the radio's picture floats.
 export const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })

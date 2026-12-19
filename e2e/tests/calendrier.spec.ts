@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { addDays, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, scrollsSideways, tabToNext, timeField, withCalendar } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf } from './drag.ts'
 
@@ -530,17 +530,24 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await expect(rows.filter({ hasText: 'LES NUITS BASSES TAKEOVER' })).toContainText('LES NUITS BASSES TAKEOVER annulée')
   expect(await scrollsSideways(page)).toBe(false)
 
-  // The last row, far down the list, shows its day, chosen, in the month, with the focus on it, in view under the bar,
-  // and on a phone, where there's room for both, the chosen day's heading in view too.
+  // The last row, far down the list, shows its day, chosen, in the month, with the focus on it, in view under the bar, and
+  // the chosen day's heading in the window too, at once, while the calendar is still being read: its answer is held back
+  // meanwhile. On desktop, the heading is still behind the player's bar (#440).
   const last = rows.filter({ hasText: link })
   await last.scrollIntoViewIfNeeded()
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  const heading = chosenDay(page, far).getByRole('heading', { name: longDay(far) })
+  const answerMonth = await holdBack(page, '**/api/admin/calendar?*')
   await (isMobile ? last.tap() : last.click())
   await expect(page).toHaveURL(`/admin/calendrier?month=${far.slice(0, 7)}&day=${far}`)
   await expect(dayButton(page, far)).toBeFocused()
-  if (isMobile) await expect.poll(() => offScreen(chosenDay(page, far).getByRole('heading', { name: longDay(far) }))).toBeLessThan(1)
   expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
+  expect(await offScreen(heading)).toBeLessThan(1)
+  // And still once it's read, which makes the month's days taller: on a phone, there's still room for both.
+  await answerMonth()
   await expect(chosenDay(page, far)).toContainText(link)
+  expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
+  if (isMobile) expect(await offScreen(heading)).toBeLessThan(1)
   // Back to the list, where it was, which the browser puts back once the page shows it at once, while it's read again,
   // which the test waits for, so that it doesn't end while its fake answers.
   const reread = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/admin/calendar')

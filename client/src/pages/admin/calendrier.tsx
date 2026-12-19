@@ -23,6 +23,13 @@ import './calendrier/calendrier.css'
 const dayInMonth = (day: string) => `.calendar-month [data-day="${day}"]`
 const addInMonth = (day: string) => `.calendar-month [data-add="${day}"]`
 
+// Brings the chosen day's heading, under the month, into view, then the day in the month, which has to stay in view.
+function bringIntoView(day: string) {
+  // jsdom has no scrollIntoView.
+  document.querySelector('.calendar-day h2')?.scrollIntoView?.({ block: 'nearest' })
+  document.querySelector(dayInMonth(day))?.closest('td')?.scrollIntoView?.({ block: 'nearest' })
+}
+
 // The page's views, and their buttons' names.
 const VIEWS = ['month', 'list'] as const
 type View = (typeof VIEWS)[number]
@@ -172,9 +179,10 @@ export function Calendrier() {
   // What gets the focus once the page shows it, by its selector, e.g. the day in the month once the chosen day is
   // closed.
   const focusNext = useRef<string | null>(null)
-  // The day whose chosen day, under the month, is brought into view once it's chosen and shows what's on it, e.g. once
-  // it's chosen by clicking it: its heading, as long as the day stays in view in the month, which has the focus.
-  const scrollTo = useRef<string | null>(null)
+  // The day to bring into view (see `bringIntoView`), e.g. once it's chosen by clicking it, and whether it was already:
+  // it is as soon as it's chosen, then once more when the calendar is read, if it wasn't yet, since what's on the month's
+  // days makes them taller. Not on the renders in between, which would take back a team member who scrolled meanwhile.
+  const scrollTo = useRef<{ day: string; scrolled?: boolean } | null>(null)
   // A layout effect, as in LoadedSession in sessions.tsx: a passive one runs in a later task when the update follows a
   // request, e.g. once a session is added, and one still pending then could take `focusNext` from a click before the page
   // shows what it names.
@@ -182,11 +190,11 @@ export function Calendrier() {
     const next = focusNext.current
     focusNext.current = null
     if (next) document.querySelector<HTMLElement>(next)?.focus()
-    if (scrollTo.current !== null && scrollTo.current === chosen && days) {
-      scrollTo.current = null
-      // jsdom has no scrollIntoView.
-      document.querySelector('.calendar-day h2')?.scrollIntoView?.({ block: 'nearest' })
-      document.querySelector(dayInMonth(chosen))?.closest('td')?.scrollIntoView?.({ block: 'nearest' })
+    const wanted = scrollTo.current
+    if (wanted && wanted.day === chosen) {
+      if (days || !wanted.scrolled) bringIntoView(wanted.day)
+      // Nor once the calendar can't be read: a later read, e.g. when the tab is shown again, comes long after the click.
+      scrollTo.current = days || reads.error !== null ? null : { ...wanted, scrolled: true }
     }
   })
 
@@ -200,7 +208,7 @@ export function Calendrier() {
   // with the focus on the day, and the chosen day in view.
   const goToDay = (shown: string) => {
     focusNext.current = dayInMonth(shown)
-    scrollTo.current = shown
+    scrollTo.current = { day: shown }
     showDay(shown)
   }
   // With the month, since a day of the month before or after would otherwise show its own.
@@ -296,7 +304,7 @@ export function Calendrier() {
             days={days}
             onChoose={(shown) => {
               const next = shown === chosen ? null : shown
-              scrollTo.current = next
+              scrollTo.current = next === null ? null : { day: next }
               choose(next)
             }}
             onAdd={(shown) => {
@@ -333,7 +341,7 @@ export function Calendrier() {
                 setAdding(null)
                 if (grid.includes(start)) {
                   focusNext.current = dayInMonth(start)
-                  scrollTo.current = start
+                  scrollTo.current = { day: start }
                   choose(start)
                 } else {
                   goToDay(start)

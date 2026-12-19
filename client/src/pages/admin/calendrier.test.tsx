@@ -1311,6 +1311,49 @@ describe('Calendrier', () => {
       expect(rows[2]).toBe('lun. 4 janv. indisponible 15 h → ven. 8 Séjours · conflit avec ÉPIPHANIE (mer. 6 janv.)')
     })
 
+    it('brings the day of a row into view at once, then again once the calendar is read, but not in between', async () => {
+      const november = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: november.body, [LIST]: LIST_CALENDAR })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+      const intoView = (day: string) => [within(chosenDay()!).getByRole('heading', { level: 2 }), cell(day)]
+
+      fireEvent.click(listRow(/^sam\. 21 nov\./))
+      const first = intoView('2026-11-21')
+      expect(scrollIntoView.mock.contexts).toEqual(first)
+      // Something else changes on the page meanwhile.
+      fireEvent.click(screen.getByRole('button', { name: /^À régler/ }))
+      expect(path()).toContain('issues=open')
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+      // Another day, chosen meanwhile, is too.
+      fireEvent.click(cell('2026-11-26'))
+      const second = intoView('2026-11-26')
+      expect(scrollIntoView.mock.contexts).toEqual([...first, ...second])
+
+      await november.answer(CALENDAR)
+      expect(chosenDay()).toHaveTextContent('RÉPARATION')
+      expect(scrollIntoView.mock.contexts).toEqual([...first, ...second, ...second])
+      fireEvent.click(screen.getByRole('button', { name: /^À régler/ }))
+      expect(scrollIntoView).toHaveBeenCalledTimes(6)
+    })
+
+    it("doesn't bring the day of a row into view again when the calendar is only read long after, once reading it failed", async () => {
+      const november = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: november.body, [LIST]: LIST_CALENDAR })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+      fireEvent.click(listRow(/^sam\. 21 nov\./))
+      await november.answer({ ok: false, error: 'Internal server error' })
+      expect(screen.getByRole('alert')).toHaveTextContent("Le calendrier n'a pas pu être chargé")
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [LIST]: LIST_CALENDAR })
+      vi.setSystemTime(NOW.getTime() + 61 * 1000)
+      await act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(chosenDay()).toHaveTextContent('HAUTE RIVE TAKEOVER'))
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    })
+
     it('shows the day of a row, chosen, in the month, as a step in the history, and back finds the list', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?view=list')
@@ -1320,9 +1363,7 @@ describe('Calendrier', () => {
       expect(path()).toBe('/admin/calendrier?month=2026-11&day=2026-11-21')
       await waitFor(() => expect(document.activeElement).toBe(dayButton('2026-11-21')))
       expect(dayButton('2026-11-21')).toHaveAttribute('aria-pressed', 'true')
-      // Once it shows what's on it, the chosen day is brought into view.
-      await waitFor(() => expect(scrollIntoView.mock.contexts).toEqual([within(chosenDay()!).getByRole('heading', { level: 2 }), cell('2026-11-21')]))
-      expect(chosenDay()).toHaveTextContent('HAUTE RIVE TAKEOVER')
+      await waitFor(() => expect(chosenDay()).toHaveTextContent('HAUTE RIVE TAKEOVER'))
 
       // The list, as it was, while it's read again.
       const again = held()
