@@ -12,6 +12,8 @@ const rowsOf = (within: Page | Locator, text: string) => within.getByRole('row')
 // sets, then the link to the set's page.
 const durationOf = (row: Locator) => row.getByRole('cell').nth(2)
 const statusOf = (row: Locator) => row.getByRole('cell').nth(7)
+// The hours of a set's duration, in its form.
+const hours = (form: Locator) => form.getByRole('group', { name: 'Durée' }).getByLabel('heures')
 // What the session's record says for `label`, or the set's, on its page.
 const value = (page: Page, label: string, record: 'Session' | 'Set' = 'Session') =>
   page.getByLabel(record, { exact: true }).locator(':scope > dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd')
@@ -457,7 +459,7 @@ test("an artist's sets, and a collective's takeover, are added from the pages of
   await expect(newSet.getByRole('heading', { name: 'Nouveau set' })).toBeInViewport()
   await expect(newSet.getByRole('combobox', { name: `Candidature de ${mine.artist.name}` })).toHaveValue(/^reçue le /)
   // An hour, after the first one, whose duration doesn't count.
-  await expect(newSet.getByRole('group', { name: 'Durée' }).getByLabel('heures')).toHaveValue('1')
+  await expect(hours(newSet)).toHaveValue('1')
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
   await expect(page).toHaveURL(sessionPage)
   await expect(sets.getByRole('row')).toHaveCount(3)
@@ -639,8 +641,8 @@ async function mockRaEvents(page: Page) {
   await page.route((url) => url.pathname === '/api/admin/ra-events', (route) => route.fulfill({ json: events }))
 }
 
-test("a collective's takeover is added from its page, overnight, with its sets, then moved, one of its sets deleted, cancelled and deleted", async ({ page, isMobile, hasTouch }, testInfo) => {
-  const { unique, day, otherDay, youtubeVideo } = own(testInfo)
+test("a collective's takeover is added from its page, overnight, with its sets", async ({ page, hasTouch }, testInfo) => {
+  const { unique, day, youtubeVideo } = own(testInfo)
   await logIn(page)
   const mine = await addOwnCollective(page, unique)
   const name = `E2E ${unique}`
@@ -672,7 +674,6 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   // the second with the same video. Both are called by their performer, the same one, so they're told apart by their rows.
   const listed = page.getByRole('table', { name: 'Sets' })
   const newSet = page.getByRole('region', { name: 'Nouveau set' })
-  const hours = (form: Locator) => form.getByRole('group', { name: 'Durée' }).getByLabel('heures')
   await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await expect(hours(newSet)).toHaveValue('1')
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
@@ -734,12 +735,33 @@ test("a collective's takeover is added from its page, overnight, with its sets, 
   await expect(value(page, 'Événement RA').getByRole('link')).toHaveText(/^GUEST MIXES, sam\.\s10\soct\.\s2026$/)
   await expect(value(page, 'Événement RA')).toContainText("L'événement RA n'a pas lieu le jour de la session.")
   const sessionPage = new URL(page.url()).pathname
+  await expect(listed.getByRole('row')).toHaveCount(2)
+  await expect(durationOf(listed.getByRole('row').nth(1))).toHaveText('1 h')
+  await expect(listed.getByRole('row').nth(1)).toContainText('DJ')
+
+  expect((await page.request.delete(`/api${sessionPage}`)).ok()).toBe(true)
+  await deleteOwn(page, mine)
+})
+
+// Added through the API, like the one the test above adds from the collective's page, but without an assignee: overnight,
+// with its event on RA, and a set with a video.
+test("a takeover is given another set, moved, announced, listed, one of its sets deleted, then cancelled and deleted", async ({ page, isMobile }, testInfo) => {
+  const { unique, day, otherDay, youtubeVideo } = own(testInfo)
+  await logIn(page)
+  const mine = await addOwnCollective(page, unique)
+  const fields = { start: `${day}T23:00-04:00`, durationMinutes: 150, type: 'takeover', takeover: mine.collective.id, application: null, name: `E2E ${unique}`, raEvent: '1234567', description: '', assignees: [] }
+  const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
+  expect(created.ok()).toBe(true)
+  const sessionPage = `/admin/sessions/${(await created.json()).session.id}`
+  const set = { performers: [{ id: mine.artist.id }], durationMinutes: 60, performanceTypes: ['dj'], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo, applications: [] }
+  expect((await page.request.post(`/api${sessionPage}/sets`, { data: set })).ok()).toBe(true)
+  await mockRaEvents(page)
+  await page.goto(sessionPage)
   const sets = page.getByRole('table', { name: 'Sets' })
   await expect(sets.getByRole('row')).toHaveCount(2)
-  await expect(durationOf(sets.getByRole('row').nth(1))).toHaveText('1 h')
-  await expect(sets.getByRole('row').nth(1)).toContainText('DJ')
 
   // The next one, added from its page, for an hour, after it, and the server refuses another set's video, naming that set.
+  const newSet = page.getByRole('region', { name: 'Nouveau set' })
   await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await expect(hours(newSet)).toHaveValue('1')
   await page.getByRole('combobox', { name: 'Ajouter un artiste' }).fill(mine.artist.name)
@@ -1044,15 +1066,14 @@ test("a set's duration that can't be read is wrong, rather than unknown, once it
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill('Kwame Asante')
   await newSet.getByRole('option', { name: /^Kwame Asante/ }).click()
   const duration = newSet.getByRole('group', { name: 'Durée' })
-  const hours = duration.getByLabel('heures')
   await duration.getByLabel('minutes').fill('')
-  await hours.fill('')
+  await hours(newSet).fill('')
   // The browser gives no value for it, as for none.
-  await hours.pressSequentially('-')
+  await hours(newSet).pressSequentially('-')
   await newSet.getByRole('button', { name: 'ajouter une vidéo YouTube' }).click()
   await expect(newSet.getByText('La durée est invalide.')).toBeVisible()
   await newSet.getByRole('button', { name: 'ajouter le set' }).click()
-  await expect(hours).toBeFocused()
+  await expect(hours(newSet)).toBeFocused()
   await expect(page.getByText('Aucun set.')).toBeVisible()
 })
 
