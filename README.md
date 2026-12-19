@@ -244,7 +244,10 @@ CloudFront distributions. This is a temporary solution until we have a proper CM
 
 The client doesn't hardcode the asset domain: it builds URLs from a key using the domain injected in the
 server's configuration by the deployment process. Adding an asset to a page only takes the key printed by
-`manage-assets`, not a full URL. Set `ASSETS_DOMAIN` in your `.env` for `npm run dev` to resolve assets too.
+`manage-assets`, not a full URL.
+
+`.env.example` sets `ASSETS_DOMAIN` to a domain that doesn't exist, so that development doesn't reach production: the
+logo and the Synth Meetups' images don't load. To see them, set it in your `.env` to a deployment's `assets.<domain>`.
 
 ### Docker
 
