@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
-import { drag, pickUp, pressInPlace } from './drag.ts'
+import { centerOf, drag, pickUp, pressInPlace } from './drag.ts'
 import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
@@ -385,10 +385,17 @@ test("« Ajouter un set » and its list stay clear of the player's bar as sets a
     expect(Math.abs((await picker.boundingBox())!.y - y)).toBeLessThanOrEqual(TOLERANCE)
   }
 
-  // Opened with a click, or a tap, then by typing.
+  // Opened with a tap, or a double click, whose second press lands on an option once the first one scrolled the page, and
+  // doesn't add it, then by typing.
   await scrollToPlayerBar(picker)
-  await pressInPlace(picker, { touch: isMobile })
+  const count = await items.count()
+  if (isMobile) await pressInPlace(picker, { touch: true })
+  else {
+    const { x, y } = await centerOf(picker)
+    await page.mouse.dblclick(x, y)
+  }
   await inView()
+  await expect(items).toHaveCount(count)
   await add()
   for (let i = 0; i < 2; i++) {
     await page.keyboard.type('Inventé')

@@ -169,6 +169,16 @@ describe('Combobox', () => {
     expect(active()).toBe('Dora')
   })
 
+  it('picks nothing with the second press of a double click on the field, which can land on an option', () => {
+    render(<Strict />)
+    fireEvent.click(input())
+    fireEvent.mouseDown(option('Cyan'), { detail: 2 })
+    expect(picked()).toBe('')
+    expect(input()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.mouseDown(option('Cyan'), { detail: 1 })
+    expect(picked()).toBe('c')
+  })
+
   it('picks nothing when the field is left after hovering an option', () => {
     render(<Strict />)
     fireEvent.click(input())
