@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useAssetUrl, useEnvironmentStamp } from './config-context'
 import { PlayerProvider } from './player/player'
@@ -31,6 +30,7 @@ export function Layout() {
   const assetUrl = useAssetUrl()
   const location = useLocation()
   const menuButton = useRef<HTMLButtonElement>(null)
+  const menuLinks = useRef<HTMLDivElement>(null)
   const stamp = useEnvironmentStamp()
 
   // Outside production, the tab's title starts with the environment, since it's what shows of a tab among others.
@@ -40,23 +40,32 @@ export function Layout() {
 
   // On narrow screens the links collapse into a menu. Remembering which location the menu was opened
   // at (rather than a plain boolean) closes it on any navigation, including the browser's back button.
+  // It's forgotten right then, so that going back to that location later doesn't open the menu again.
   const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null)
   const menuOpen = menuOpenedAt === location.key
+  if (menuOpenedAt !== null && !menuOpen) setMenuOpenedAt(null)
   const closeMenu = () => setMenuOpenedAt(null)
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && menuOpen) {
-      closeMenu()
+  // The menu opens at its top, wherever it was left scrolled to. Escape closes it wherever the focus is: WebKit leaves it
+  // on the page when the button is clicked. Not when Escape was for something else, e.g. a search field's list.
+  useEffect(() => {
+    if (!menuOpen) return
+    menuLinks.current!.scrollTop = 0
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      setMenuOpenedAt(null)
       menuButton.current?.focus()
     }
-  }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
 
   return (
     // The player sits above the pages, so that it keeps playing from one page to the next.
     <PlayerProvider>
       <ScrollToTop />
       <div className="layout">
-        <nav className={menuOpen ? 'navbar menu-open' : 'navbar'} onKeyDown={onKeyDown}>
+        <nav className={menuOpen ? 'navbar menu-open' : 'navbar'}>
           <button
             ref={menuButton}
             type="button"
@@ -81,7 +90,7 @@ export function Layout() {
             </NavLink>
             {stamp && <span className="environment-stamp">{stamp}</span>}
           </div>
-          <div id="nav-links" className="nav-links">
+          <div ref={menuLinks} id="nav-links" className="nav-links">
             <NavLink to="/" end>
               parking.radio
             </NavLink>

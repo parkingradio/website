@@ -8,9 +8,15 @@ function renderAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
+      <Back />
     </MemoryRouter>,
   )
   return screen.getByRole('button', { name: 'menu' })
+}
+
+function Back() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(-1)}>back</button>
 }
 
 // The menu only shows on narrow screens, which jsdom doesn't lay out, so these tests check the menu
@@ -28,13 +34,17 @@ describe('Layout menu', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('closes after navigating to another page', () => {
+  it('closes after navigating to another page, and stays closed when going back', () => {
     const button = renderAt('/')
     fireEvent.click(button)
 
     const archives = screen.getByRole('link', { name: 'archives' })
     fireEvent.click(archives)
     expect(archives).toHaveClass('active')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'back' }))
+    expect(archives).not.toHaveClass('active')
     expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -55,15 +65,42 @@ describe('Layout menu', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('opens at its top, wherever it was left scrolled to', () => {
+    const button = renderAt('/')
+    const links = document.getElementById(button.getAttribute('aria-controls')!)!
+    fireEvent.click(button)
+    links.scrollTop = 50
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(links.scrollTop).toBe(0)
+  })
+
   it('closes on Escape and gives focus back to the menu button', () => {
     const button = renderAt('/')
-    fireEvent.click(button)
+    // From inside the menu, or from the page, where WebKit leaves the focus when the button is clicked.
+    for (const focused of [screen.getByRole('link', { name: 'programmation' }), document.body]) {
+      fireEvent.click(button)
+      focused.focus()
+      fireEvent.keyDown(focused, { key: 'Escape' })
+      expect(button).toHaveAttribute('aria-expanded', 'false')
+      expect(button).toHaveFocus()
+      button.blur()
+    }
+  })
 
-    const link = screen.getByRole('link', { name: 'programmation' })
-    link.focus()
-    fireEvent.keyDown(link, { key: 'Escape' })
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).toHaveFocus()
+  it('stays open when Escape was for something else, and leaves the focus alone once closed', () => {
+    const button = renderAt('/')
+    fireEvent.click(button)
+    const forThePage = (event: Event) => event.preventDefault()
+    document.body.addEventListener('keydown', forThePage)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    document.body.removeEventListener('keydown', forThePage)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.click(button)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(button).not.toHaveFocus()
   })
 })
 
@@ -80,10 +117,6 @@ describe('Layout scrolling', () => {
   })
 
   it('leaves the page where the browser puts it when going back', () => {
-    function Back() {
-      const navigate = useNavigate()
-      return <button onClick={() => navigate(-1)}>back</button>
-    }
     render(
       <MemoryRouter initialEntries={['/', '/archives']} initialIndex={1}>
         <App />

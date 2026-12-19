@@ -30,7 +30,15 @@
 :root {
   --navbar-height: 55px;
   --navbar-cover: var(--navbar-height);
-  scroll-padding-top: calc(var(--navbar-height) + 0.5rem);
+  --navbar-scroll-padding: calc(var(--navbar-height) + 0.5rem);
+  scroll-padding-top: var(--navbar-scroll-padding);
+}
+
+/* Not the bar's own button and logo, which are in view when the bar is: browsers would scroll the page as they get the
+   focus, even behind the open drawer, since the bar is sticky, as with the player's controls (see player.css). */
+.menu-button,
+.navbar .logo {
+  scroll-margin-top: calc(-1 * var(--navbar-scroll-padding));
 }
 
 /* On very short screens, like a phone held sideways, the bar scrolls away with the page, to leave it the room. It stays
@@ -42,7 +50,7 @@
 
   :root {
     --navbar-cover: 0px;
-    scroll-padding-top: 0;
+    --navbar-scroll-padding: 0px;
   }
 }
 
@@ -152,15 +160,18 @@
       visibility 0.2s;
   }
 
-  /* Links start just below the bar, indented from the close button. */
+  /* Links start just below the bar, indented from the close button. When they don't all fit, they scroll under the
+     border, which keeps the button's place clear, with room for the first one's focus ring. */
   .nav-links {
     z-index: 2;
     width: min(58vw, 320px);
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
-    padding: 54px 0 0 36px;
+    padding: 4px 0 1rem 36px;
+    border-top: 50px solid #fff;
     box-sizing: border-box;
+    overflow-y: auto;
     background: #fff;
     transform: translateX(-100%);
   }
@@ -178,6 +189,11 @@
     pointer-events: auto;
     transform: none;
     opacity: 1;
+  }
+
+  /* The page stays where it is behind the menu. On very short screens, it would take the close button away with it. */
+  :root:has(.menu-open) {
+    overflow: hidden;
   }
 }
 

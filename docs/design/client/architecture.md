@@ -46,8 +46,14 @@ bar stay over the page: nothing a page shows, like the suggestions under a field
 the whole screen on purpose, like the Synth Meetups lightbox. What a page scrolls to stops clear of the bars that stay on
 screen, as far as there's room. While the radio's picture floats, it's drawn over whatever the pages show, but clear of
 both bars, and under what covers the whole screen on purpose (see
-[The floating picture](home.md#the-floating-picture)). On narrow screens like phones, the navigation links move into a
-drawer that slides in from the left, opened by a menu button to the left of the logo.
+[The floating picture](home.md#the-floating-picture)).
+
+On narrow screens, like phones, most tablets held upright and narrow windows, the navigation links move into a drawer
+that slides in from the left, opened by a menu button to the left of the logo. The same button closes it, as do
+following a link, clicking or tapping outside the drawer, and Escape, which works wherever the keyboard's focus is, and
+moves it to the button. When what's in the drawer is taller than the screen, it scrolls on its own, from its top each
+time it's opened, under the button, which stays in place. Scrolling in the drawer, by touch or with the wheel, doesn't
+scroll the page behind it.
 
 Outside production, the navigation bar also has the environment's stamp (see [Environment](#environment)).
 
