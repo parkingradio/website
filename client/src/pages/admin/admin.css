@@ -124,10 +124,25 @@
   margin: 0 auto;
 }
 
+/* Where the menu stays in place as the page scrolls: where it is at the top of the page. Without a height, or the end of
+   the section would push the menu up, under the navigation bar, at the bottom of the page. */
+.admin-column {
+  position: sticky;
+  top: calc(var(--navbar-cover) + 2rem);
+  height: 0;
+}
+
+/* Taller than the room between the bars, it scrolls. On very short screens, where the navigation bar scrolls away, that's
+   still the room under that bar, which is there at the top of the page. With room for the focus rings of its links, which
+   it would cut off. */
 .admin-nav {
   display: flex;
   flex-direction: column;
   gap: 2rem;
+  max-height: calc(100dvh - var(--navbar-height) - 2rem - var(--player-height) - 1rem);
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
 }
 
 .admin-links {
@@ -1538,13 +1553,21 @@ tr[data-dragging] > td {
     gap: 1.5rem;
   }
 
+  .admin-column {
+    position: static;
+    height: auto;
+  }
+
   .admin-nav {
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    padding-bottom: 0.75rem;
+    max-height: none;
+    margin: 0;
+    padding: 0 0 0.75rem;
+    overflow: visible;
     border-bottom: 1px solid #ddd;
   }
 

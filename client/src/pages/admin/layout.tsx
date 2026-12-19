@@ -29,35 +29,39 @@ function AdminMenu({ user: loggedIn, loggedOut }: { user: LoggedInUser; loggedOu
     else setLogoutError(result.error)
   }
 
+  const menu = (
+    <nav className="admin-nav" aria-label="admin">
+      <div className="admin-links">
+        <NavLink
+          to="/admin/calendrier"
+          aria-label={conflicts ? `calendrier, ${conflictCount(conflicts)}` : undefined}
+        >
+          calendrier
+          {conflicts ? <span className="admin-badge">{conflicts}</span> : null}
+        </NavLink>
+        {SECTIONS.filter((section) => sees(user.role, section)).map(({ path, label }) => (
+          <NavLink key={path} to={path}>
+            {label}
+          </NavLink>
+        ))}
+      </div>
+      <div className="admin-session">
+        <span>{user.email}</span>
+        <button type="button" onClick={logout}>
+          se déconnecter
+        </button>
+        {logoutError !== undefined && (
+          <p className="admin-error" role="alert">
+            La déconnexion a échoué&nbsp;: {logoutError}
+          </p>
+        )}
+      </div>
+    </nav>
+  )
+
   return (
     <div className="admin-inner">
-      <nav className="admin-nav" aria-label="admin">
-        <div className="admin-links">
-          <NavLink
-            to="/admin/calendrier"
-            aria-label={conflicts ? `calendrier, ${conflictCount(conflicts)}` : undefined}
-          >
-            calendrier
-            {conflicts ? <span className="admin-badge">{conflicts}</span> : null}
-          </NavLink>
-          {SECTIONS.filter((section) => sees(user.role, section)).map(({ path, label }) => (
-            <NavLink key={path} to={path}>
-              {label}
-            </NavLink>
-          ))}
-        </div>
-        <div className="admin-session">
-          <span>{user.email}</span>
-          <button type="button" onClick={logout}>
-            se déconnecter
-          </button>
-          {logoutError !== undefined && (
-            <p className="admin-error" role="alert">
-              La déconnexion a échoué&nbsp;: {logoutError}
-            </p>
-          )}
-        </div>
-      </nav>
+      <div className="admin-column">{menu}</div>
       {/* The section is a fragment of headings and content: this keeps it in the grid's second column. */}
       <div>
         <LoggedInProvider value={user}>

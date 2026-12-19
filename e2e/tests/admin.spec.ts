@@ -123,6 +123,40 @@ test.describe('logging in', () => {
   })
 })
 
+test('the admin menu stays in place as the page scrolls, to its end too, and scrolls on its own in a short window', async ({ page, hasDrawer }) => {
+  test.skip(hasDrawer, "it's a column on wide screens only")
+  // As short as a laptop's window gets, where the column takes almost all the room between the bars.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await logIn(page, { at: '/admin/artistes' })
+  // The page is several screens long once its artists are listed.
+  await expect(page.getByRole('link', { name: 'Mélisande', exact: true })).toBeVisible()
+  const menu = adminMenu(page)
+  const logout = menu.getByRole('button', { name: 'se déconnecter' })
+  const place = await menu.boundingBox()
+  for (const top of [700, 1e6]) {
+    await page.evaluate((top) => window.scrollTo(0, top), top)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(600)
+    expect(await menu.boundingBox()).toEqual(place)
+    expect(await outOfView(menu)).toBe(0)
+    await expect(logout).toBeInViewport({ ratio: 1 })
+  }
+
+  // Shorter than the menu, then so short that the navigation bar scrolls away, at the top of the page too. Its last
+  // control is reached without the page moving.
+  for (const height of [520, 480]) {
+    await page.setViewportSize({ width: 1280, height })
+    for (const top of [0, 700]) {
+      await page.evaluate((top) => window.scrollTo(0, top), top)
+      await logout.blur()
+      await menu.evaluate((menu) => (menu.scrollTop = 0))
+      await logout.focus()
+      expect(await outOfView(logout)).toBe(0)
+      expect(await outOfView(menu)).toBe(0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(top)
+    }
+  }
+})
+
 test('an artist is added, shown, has their photo removed, and is deleted', async ({ page }, testInfo) => {
   // Tests run side by side on the same database, where artists' emails must be unique. Their names are too, so that the
   // test finds its own artist.
