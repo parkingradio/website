@@ -143,6 +143,13 @@ curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the li
 
 It must never be set in a deployment, where anyone could then start a live.
 
+### Turnstile
+
+`TURNSTILE_STAND_IN=true` has the server check Turnstile tokens itself, without Cloudflare: it only accepts
+`XXXX.DUMMY.TOKEN.XXXX`, the one Cloudflare's test site key gives. Only the browser tests set it (see `e2e/run.sh`). It
+can't weaken a deployment: the server refuses to start with it unless `TURNSTILE_SECRET_KEY` is the test key of
+`.env.example`, with which Cloudflare accepts any token.
+
 ### Several checkouts
 
 To run several checkouts (e.g. git worktrees) side by side, give each one its own ports in its `.env`:
@@ -190,8 +197,9 @@ e.g. `FC_SEED=... FC_PATH=... npm run test:db`, and `FC_NUM_RUNS` sets how many 
 Both `test:integration` and `test:e2e` build the Docker image from the tree, unless `PARKING_RADIO_IMAGE` names one to
 use instead, and run it against a throwaway Postgres (see `integration-tests/stack.sh`), so they don't need
 `npm run db:up`. The integration tests start from an empty database, while the browser tests seed theirs, as
-`npm run seed` does. Both log in, and apply through the "Appliquer" form, with Turnstile tokens that the server checks
-with Cloudflare, so they need Cloudflare to be reachable.
+`npm run seed` does. Both log in, and apply through the "Appliquer" form. The integration tests need Cloudflare to be
+reachable, since the server checks their Turnstile tokens with it, while the browser tests use a stand-in (see
+"Turnstile" above).
 
 Stop the local database with `npm run db:down` when you're done.
 

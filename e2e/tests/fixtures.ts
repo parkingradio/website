@@ -3,8 +3,8 @@ import { test as base, expect } from '@playwright/test'
 import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test'
 import type { components } from '../../client/src/api/schema.d.ts'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
+import { TURNSTILE_TEST_TOKEN } from '../../server/src/api/turnstile-stand-in.ts'
 import { admin, colleague, resident } from '../env.ts'
-import { TURNSTILE_TOKEN } from '../seed.ts'
 
 // What every test is written with: Playwright's `test`, where the browser only reaches the server under test, under an
 // address of its own, and where a page that throws fails the test.
@@ -44,9 +44,8 @@ export const test = base.extend<Options>({
 
   context: async ({ context, baseURL }, use, testInfo) => {
     // Requests for anything else, e.g. the widgets the home page embeds or the assets' domain, fail right away. The
-    // browser then doesn't depend on other sites being up, or on how fast they are. The server still does, e.g. for
-    // Parking Radio's events on Resident Advisor, which the Sessions page reads, or for the seed's artists who apply
-    // through the form, whose Turnstile tokens it checks with Cloudflare.
+    // browser then doesn't depend on other sites being up, or on how fast they are. The server still does, for
+    // Parking Radio's events on Resident Advisor, which the Sessions page reads.
     const origin = new URL(baseURL!).origin
     // A request that's still waiting for it as the page is torn down, e.g. one of the many covers Archives loads, is
     // already handled by then, which isn't the test's failure.
@@ -98,8 +97,8 @@ export function annotateOnce(annotation: { type: string; description: string }) 
 export const engineOf = (page: Page) => page.context().browser()!.browserType().name()
 
 // Stands in for Turnstile's script, which the browser can't load from Cloudflare in these tests: each widget vouches for
-// the visitor right away, with Cloudflare's test token, then marks its element (see `turnstileVouched`). The server still
-// checks the token with Cloudflare, whose test secret key, the server's in these tests, accepts it.
+// the visitor right away, with Cloudflare's test token, then marks its element (see `turnstileVouched`). The server's
+// own stand-in accepts it (see "Turnstile" in the README).
 async function stubTurnstile(context: BrowserContext) {
   await context.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
     route.fulfill({
@@ -107,7 +106,7 @@ async function stubTurnstile(context: BrowserContext) {
       body: `window.turnstile = {
         render: (element, options) => {
           setTimeout(() => {
-            options.callback('${TURNSTILE_TOKEN}')
+            options.callback('${TURNSTILE_TEST_TOKEN}')
             element.dataset.vouched = ''
           })
           return 'widget'

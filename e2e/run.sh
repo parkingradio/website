@@ -31,6 +31,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A resident, whom start_server creates as an admin, like ADMIN_EMAIL, and global-setup.ts gives their role before any
 # test runs.
 export RESIDENT_EMAIL="resident@integration.test"
+# Has the servers check Turnstile tokens without Cloudflare (see "Turnstile" in the README).
+export TURNSTILE_STAND_IN=true
 source "${HERE}/../integration-tests/stack.sh"
 start_database
 for engine in $E2E_ENGINES; do
@@ -58,5 +60,7 @@ if [ "$status" -ne 0 ]; then
         echo "Server log of ${engine} (last 20 lines, all of it in e2e/playwright-report/server-${engine}.log):"
         tail -n 20 "playwright-report/server-${engine}.log" | sed 's/^/  /'
     done
+    # Without Docker, its slow queries too (see start_native_database).
+    [ "$STACK" != native ] || cp "${NATIVE_DIR}/postgres.log" playwright-report/
 fi
 exit "$status"

@@ -102,7 +102,9 @@ moving along the radio's rotation, is done once.
   gives them a token once it has checked that the visitor is a person, and the server asks Cloudflare whether the token
   is valid. Cloudflare only accepts each token once, so each endpoint says after which errors a new one is needed. A
   token that Cloudflare refuses, or an empty one, fails with 400, and when Cloudflare can't be reached, or can't check
-  the token, the request fails with 503.
+  the token, the request fails with 503. In the browser tests, `TURNSTILE_STAND_IN` has the server use a stand-in for
+  Cloudflare instead (see "Turnstile" in the [README](../../../README.md#turnstile)), which only accepts Cloudflare's
+  test token. The server refuses to start with it unless its secret key is the test key that accepts any token.
 - **Emails.** The server sends emails from `noreply@<MAIL_DOMAIN>`. When `MAIL_DOMAIN` isn't set, e.g. in development,
   it doesn't send any.
 - **Lists.** A field that takes one of a list of values, e.g. an artist's genres, only ever holds values of that list,

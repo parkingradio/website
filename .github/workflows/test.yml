@@ -182,7 +182,8 @@ jobs:
         # 2 workers, rather than Playwright's 1 for the runner's 3 CPUs, which was as fast as 3.
         run: npm run test:e2e -- --workers=2
 
-      # Playwright's report, with a trace of each test that failed and the server's log, to see what went wrong.
+      # Playwright's report, with a trace of each test that failed, and the server's and Postgres's logs, to see what went
+      # wrong.
       - name: Upload the browser tests' report
         if: failure()
         uses: actions/upload-artifact@v7

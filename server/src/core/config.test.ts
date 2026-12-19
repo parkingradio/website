@@ -139,6 +139,36 @@ describe('config', () => {
     })
   })
 
+  describe('turnstileStandIn', () => {
+    it('is on only when TURNSTILE_STAND_IN is true', () => {
+      process.env.TURNSTILE_SECRET_KEY = '1x0000000000000000000000000000000AA'
+      process.env.TURNSTILE_STAND_IN = 'true'
+      expect(config.turnstileStandIn).toBe(true)
+      process.env.TURNSTILE_STAND_IN = 'false'
+      expect(config.turnstileStandIn).toBe(false)
+      delete process.env.TURNSTILE_STAND_IN
+      expect(config.turnstileStandIn).toBe(false)
+    })
+
+    // Cloudflare's other test keys refuse every token: as invalid, or as already used.
+    it.each(['a-real-key', '2x0000000000000000000000000000000AA', '3x0000000000000000000000000000000AA'])(
+      'throws when it is on with another secret key, e.g. %s',
+      (key) => {
+        process.env.TURNSTILE_SECRET_KEY = key
+        process.env.TURNSTILE_STAND_IN = 'true'
+        expect(() => config.turnstileStandIn).toThrow("TURNSTILE_STAND_IN only works with Cloudflare's test TURNSTILE_SECRET_KEY")
+        delete process.env.TURNSTILE_STAND_IN
+        expect(config.turnstileStandIn).toBe(false)
+      },
+    )
+
+    it('throws when it is on without a secret key', () => {
+      delete process.env.TURNSTILE_SECRET_KEY
+      process.env.TURNSTILE_STAND_IN = 'true'
+      expect(() => config.turnstileStandIn).toThrow('Missing required environment variable: TURNSTILE_SECRET_KEY')
+    })
+  })
+
   describe('siteOrigin', () => {
     it('is the deployment when MAIL_DOMAIN is set', () => {
       process.env.MAIL_DOMAIN = 'parking.example.test'
