@@ -1354,6 +1354,53 @@ describe('Calendrier', () => {
       expect(scrollIntoView).toHaveBeenCalledTimes(2)
     })
 
+    it("brings a day into view again once its calendar is read, though the list's couldn't be", async () => {
+      const november = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: november.body, [LIST]: { ok: false, error: 'Internal server error' } })
+      renderAt('/admin/calendrier?view=list&issues=open')
+      const box = await loaded()
+      expect(await screen.findByRole('alert')).toHaveTextContent("Le calendrier n'a pas pu être chargé")
+
+      fireEvent.click(conflictLines(box)[0])
+      expect(chosenDay()).toHaveAccessibleName('samedi 21 novembre 2026')
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+      // Which still says so meanwhile.
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      await november.answer(CALENDAR)
+      expect(chosenDay()).toHaveTextContent('HAUTE RIVE TAKEOVER')
+      expect(scrollIntoView).toHaveBeenCalledTimes(4)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it("doesn't bring the day of a row into view again once the calendar is read when it was closed meanwhile, though it's chosen again", async () => {
+      const november = held()
+      mockPage({ ...LOGGED_IN, [NOVEMBER]: november.body, [LIST]: LIST_CALENDAR })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+      fireEvent.click(listRow(/RÉUNION/))
+      expect(chosenDay()).toHaveAccessibleName("jeudi 19 novembre 2026, aujourd'hui")
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+
+      fireEvent.click(screen.getByRole('button', { name: 'fermer le jour' }))
+      await november.answer(CALENDAR)
+      fireEvent.click(screen.getByRole('button', { name: "aujourd'hui" }))
+      expect(chosenDay()).toHaveTextContent('disponible')
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    })
+
+    it('doesn\'t bring the day of a row into view again once the calendar is read when "+" was used on it meanwhile', async () => {
+      const november = held()
+      mockPage({ ...LOGGED_IN, ...COLLECTIVES, [NOVEMBER]: november.body, [LIST]: LIST_CALENDAR })
+      renderAt('/admin/calendrier?view=list')
+      await loaded()
+      fireEvent.click(listRow(/^sam\. 21 nov\./))
+      fireEvent.click(addButton('2026-11-21'))
+      await november.answer(CALENDAR)
+      expect(newSession()).toBeInTheDocument()
+      expect(chosenDay()).toHaveTextContent('HAUTE RIVE TAKEOVER')
+      expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    })
+
     it('shows the day of a row, chosen, in the month, as a step in the history, and back finds the list', async () => {
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [DECEMBER]: EMPTY, [LIST]: LIST_CALENDAR })
       renderAt('/admin/calendrier?view=list')

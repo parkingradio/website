@@ -743,8 +743,8 @@ test("a collective's takeover is added from its page, overnight, with its sets",
   await deleteOwn(page, mine)
 })
 
-// Added through the API, as the test above adds one from the collective's page: overnight, with its event on RA, and a set
-// with a video.
+// Added through the API, like the one the test above adds from the collective's page, but without an assignee: overnight,
+// with its event on RA, and a set with a video.
 test("a takeover is given another set, moved, announced, listed, one of its sets deleted, then cancelled and deleted", async ({ page, isMobile }, testInfo) => {
   const { unique, day, otherDay, youtubeVideo } = own(testInfo)
   await logIn(page)

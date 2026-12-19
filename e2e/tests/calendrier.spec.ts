@@ -547,6 +547,7 @@ test('the list has each thing once, from today, in columns, which shows its day 
   await answerMonth()
   await expect(chosenDay(page, far)).toContainText(link)
   expect((await dayCell(page, far).boundingBox())!.y).toBeGreaterThanOrEqual(await underTheBar(page))
+  expect(await offScreen(dayButton(page, far))).toBeLessThan(1)
   if (isMobile) expect(await offScreen(heading)).toBeLessThan(1)
   // Back to the list, where it was, which the browser puts back once the page shows it at once, while it's read again,
   // which the test waits for, so that it doesn't end while its fake answers.

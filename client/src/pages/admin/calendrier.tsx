@@ -40,27 +40,29 @@ type Read = { from: string; to: string; calendar: Calendar }
 
 // Reads the calendar of the days from `from` to `to`, again whenever they change, or `version` does, and when the tab is
 // shown again, at most once a minute. Only the last request's answer counts. Returns the calendar last read, whatever its
-// days, the one read for these days, once it is, and why the last request failed, if it did. The last two reads are
-// kept, whatever their days, so that going back to what was shown just before shows it while it's read again.
-function useCalendar(from: string, to: string, version: number): { last: Calendar | null; shown: Calendar | null; error: string | null } {
-  const [reads, setReads] = useState<{ recent: Read[]; error: string | null }>({ recent: [], error: null })
+// days, the one read for these days, once it is, why the last request failed, whatever its days, if it did, and whether
+// it was for these days. The last two reads are kept, whatever their days, so that going back to what was shown just
+// before shows it while it's read again.
+function useCalendar(from: string, to: string, version: number): { last: Calendar | null; shown: Calendar | null; error: string | null; failed: boolean } {
+  const [reads, setReads] = useState<{ recent: Read[]; failure: { from: string; to: string; error: string } | null }>({ recent: [], failure: null })
   const tabShown = useTabShownCount()
 
   useEffect(() => {
     let cancelled = false
     api.GET('/api/admin/calendar', { params: { query: { from, to } } }).then((result) => {
       if (cancelled) return
-      if (!result.ok) return setReads((reads) => ({ ...reads, error: result.error }))
+      if (!result.ok) return setReads((reads) => ({ ...reads, failure: { from, to, error: result.error } }))
       const read = { from, to, calendar: result }
-      setReads(({ recent }) => ({ recent: [read, ...recent.filter((other) => other.from !== from || other.to !== to)].slice(0, 2), error: null }))
+      setReads(({ recent }) => ({ recent: [read, ...recent.filter((other) => other.from !== from || other.to !== to)].slice(0, 2), failure: null }))
     })
     return () => {
       cancelled = true
     }
   }, [from, to, version, tabShown])
 
-  const shown = reads.recent.find((read) => read.from === from && read.to === to)
-  return { last: reads.recent[0]?.calendar ?? null, shown: shown?.calendar ?? null, error: reads.error }
+  const { recent, failure } = reads
+  const shown = recent.find((read) => read.from === from && read.to === to)
+  return { last: recent[0]?.calendar ?? null, shown: shown?.calendar ?? null, error: failure?.error ?? null, failed: failure?.from === from && failure.to === to }
 }
 
 // Reads the conflicts of the year ahead, again whenever `version` changes, once a conflict is approved or un-approved, and
@@ -181,7 +183,9 @@ export function Calendrier() {
   const focusNext = useRef<string | null>(null)
   // The day to bring into view (see `bringIntoView`), e.g. once it's chosen by clicking it, and whether it was already:
   // it is as soon as it's chosen, then once more when the calendar is read, if it wasn't yet, since what's on the month's
-  // days makes them taller. Not on the renders in between, which would take back a team member who scrolled meanwhile.
+  // days makes them taller. Not on the renders in between, which would take back a team member who scrolled meanwhile,
+  // nor once the day isn't the chosen one anymore, or its calendar couldn't be read: a later read, e.g. when the tab is
+  // shown again, comes long after the click.
   const scrollTo = useRef<{ day: string; scrolled?: boolean } | null>(null)
   // A layout effect, as in LoadedSession in sessions.tsx: a passive one runs in a later task when the update follows a
   // request, e.g. once a session is added, and one still pending then could take `focusNext` from a click before the page
@@ -191,10 +195,10 @@ export function Calendrier() {
     focusNext.current = null
     if (next) document.querySelector<HTMLElement>(next)?.focus()
     const wanted = scrollTo.current
-    if (wanted && wanted.day === chosen) {
-      if (days || !wanted.scrolled) bringIntoView(wanted.day)
-      // Nor once the calendar can't be read: a later read, e.g. when the tab is shown again, comes long after the click.
-      scrollTo.current = days || reads.error !== null ? null : { ...wanted, scrolled: true }
+    if (wanted) {
+      const shown = wanted.day === chosen
+      if (shown && (days || !wanted.scrolled)) bringIntoView(wanted.day)
+      scrollTo.current = shown && !days && !reads.failed ? { ...wanted, scrolled: true } : null
     }
   })
 
@@ -308,6 +312,8 @@ export function Calendrier() {
               choose(next)
             }}
             onAdd={(shown) => {
+              // The form gets the focus, and the view with it.
+              scrollTo.current = null
               if (shown !== chosen) choose(shown)
               setAdding(shown)
               setAddings((addings) => addings + 1)
