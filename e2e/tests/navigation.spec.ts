@@ -108,10 +108,13 @@ test("what gets the focus behind the player's bar is scrolled above it, but the 
   await send.focus()
   await expect.poll(() => outOfView(send)).toBeLessThan(1)
 
-  // From the footer, right before the bar, whose first controls are its play button and the speaker.
+  // From the footer, right before the bar, whose first controls are its play button and the speaker, with the page where
+  // it could scroll either way.
   await expect(bar.locator('.player-play')).toBeEnabled()
   await page.getByRole('contentinfo').getByRole('link', { name: 'confidentialité' }).evaluate((link) => link.focus({ preventScroll: true }))
+  await page.evaluate(() => window.scrollTo(0, 400))
   const scrolled = await page.evaluate(() => window.scrollY)
+  expect(scrolled).toBe(400)
   for (const control of ['.player-play', '.volume-button']) {
     await tabToNext(page)
     await expect(bar.locator(control)).toBeFocused()
