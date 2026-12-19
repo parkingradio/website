@@ -31,9 +31,10 @@ which opens in a new tab, or "→" to a page of the site. The arrow never wraps 
 
 - The navigation bar's and the footer's entries, "merch" included.
 - Links that are a name, a title or an address, rather than an action, e.g. an artist's name.
+- Links within a sentence, and the admin pages' links that look like buttons, e.g. « nouvelle session ».
 
 The rule isn't about arrows that are part of a name, e.g. « Parking Radio → RA », that are in a range of times, or that
-move through something, e.g. « suivante → » or a month's arrows.
+move through something or back, e.g. « suivante → », a month's arrows or "← sessions".
 
 ## Navigation bar
 
