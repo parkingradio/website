@@ -336,8 +336,9 @@ says that the links are personal, and replaces them (see [Calendriers, in Intég
 ## Loading and errors
 
 When the calendar can't be read, the page says why at its top, until it's read again. Likewise, when the conflicts
-can't be read, « Les conflits n'ont pas pu être chargés : … », until they're read again, and when the feeds can't be
-read again, « Les calendriers externes n'ont pas pu être relus : … », until "↻" is used again.
+can't be read, « Les conflits n'ont pas pu être chargés : … », until they're read again. When the feeds can't be read
+again, it says why under the toolbar, « Les calendriers externes n'ont pas pu être relus : … », bringing that into view,
+until "↻" is used again.
 
 The conflicts are read on their own, those of the year ahead, whatever the view and the month. "À régler" shows the
 last calendar read, whatever its days, and the last conflicts read, once either one is read, and nothing before. The

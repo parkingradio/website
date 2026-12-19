@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import App from '../../app'
 import type { Collective } from '../../collective-profile'
 import type { Session } from '../../session-fields'
-import { dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, visibleText as shownText } from '../../test-utils'
+import { dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, timeParts, trackScrolling, typeTime, visibleText as shownText } from '../../test-utils'
 import type { Calendar, Conflict } from './calendrier/model'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -2131,7 +2131,7 @@ describe('Calendrier', () => {
     const REFRESH = 'POST /api/admin/calendar/feeds/refresh'
     const refreshButton = () => screen.getByRole('button', { name: 'relire les calendriers externes' })
     // What screen readers are told about it.
-    const said = () => visibleText(document.querySelector('.calendar-toolbar + [role="status"]')!)
+    const said = () => visibleText(document.querySelector('.calendar-toolbar ~ [role="status"]')!)
 
     it('reads them, greyed out and keeping the focus meanwhile, then reads the calendar again', async () => {
       const refresh = held()
@@ -2167,12 +2167,16 @@ describe('Calendrier', () => {
     })
 
     it('says why they could not be read again, without reading the calendar again, until they are read again', async () => {
+      const scrolledTo = trackScrolling()
       mockPage({ ...LOGGED_IN, [NOVEMBER]: CALENDAR, [REFRESH]: { ok: false, error: 'Internal server error' } })
       renderAt('/admin/calendrier')
       await loaded()
       fireEvent.click(refreshButton())
 
       expect(await screen.findByRole('alert')).toHaveTextContent("Les calendriers externes n'ont pas pu être relus : Internal server error")
+      // Under the toolbar, rather than at the top of the page, and in view, e.g. on a phone.
+      expect(refreshButton().closest('.calendar-toolbar')!.nextElementSibling).toBe(screen.getByRole('alert'))
+      expect(scrolledTo).toEqual([screen.getByRole('alert')])
       expect(refreshButton()).not.toHaveAttribute('aria-disabled')
       expect(said()).toBe('')
       expect(requestsTo('GET', NOVEMBER)).toHaveLength(1)
