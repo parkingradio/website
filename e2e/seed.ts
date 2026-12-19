@@ -7,6 +7,7 @@ import path from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import type { components, paths } from '../client/src/api/schema.d.ts'
 import { addDays, quebecDateTime, quebecDayAndTime, quebecInstant } from '../client/src/quebec-time.ts'
+import { TURNSTILE_TEST_TOKEN } from '../server/src/api/turnstile-stand-in.ts'
 import { standInLink } from '../server/src/calendar/stand-in-feeds.ts'
 import { SEED_ARTISTS, SEED_COLLECTIVES, SEED_FEED, SEED_SESSIONS } from './seed-data.ts'
 import type { Profile, SeedApplication, SeedArtist, SeedCollective, SeedMember, SeedSession } from './seed-data.ts'
@@ -58,9 +59,6 @@ export type SeedOptions = {
 // hour. They're in 192.0.2.0/24, apart from those the tests use.
 const LOGIN_ADDRESS = '192.0.2.1'
 const formAddress = (nth: number) => `192.0.2.${10 + nth}`
-
-// The token Cloudflare's test site key gives, which its test secret key accepts.
-export const TURNSTILE_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -214,7 +212,7 @@ type Server = {
 }
 
 async function logIn(url: string, { email, password }: Credentials): Promise<Server> {
-  const response = await request(url, 'POST', '/api/auth/login', { email, password, turnstileToken: TURNSTILE_TOKEN }, { 'CF-Connecting-IP': LOGIN_ADDRESS })
+  const response = await request(url, 'POST', '/api/auth/login', { email, password, turnstileToken: TURNSTILE_TEST_TOKEN }, { 'CF-Connecting-IP': LOGIN_ADDRESS })
   // Only the cookie's name and value: the rest is for browsers. Its name depends on how the server runs, e.g. it has
   // the port in it in development.
   const cookie = response.headers.getSetCookie()[0]?.split(';')[0]
@@ -313,7 +311,7 @@ async function apply(
   // A part for each artist, up to the last one with a photo, and an empty one for an artist without a photo.
   const last = members.findLastIndex((member) => member.photo)
   for (const member of members.slice(0, last + 1)) form.append('memberPhoto', member.photo ? photo(member.photo) : new Blob(), 'photo.png')
-  form.set('turnstileToken', TURNSTILE_TOKEN)
+  form.set('turnstileToken', TURNSTILE_TEST_TOKEN)
   // Without the session: artists don't have one.
   await request(server.url, 'POST', '/api/applications', form, { 'CF-Connecting-IP': address })
 }

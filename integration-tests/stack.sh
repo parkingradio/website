@@ -200,6 +200,8 @@ start_server() {
         # It's published on a port picked by Docker, so that it can't clash with a dev server or another
         # run, and only on the loopback interface, since the team member's password is no secret.
         #
+        # TURNSTILE_STAND_IN is passed on when it's set, which e2e/run.sh does.
+        #
         # Without a private bucket, it keeps artists' photos in a directory it can write to.
         docker run --detach --name "$container" --label "$LABEL" --network "$NETWORK" \
             --publish 127.0.0.1::3000 \
@@ -208,6 +210,7 @@ start_server() {
             --env ASSETS_DOMAIN="$ASSETS_DOMAIN" \
             --env PRIVATE_BUCKET_DIRECTORY=/tmp/private-bucket \
             --env NODE_ENV="$node_env" \
+            --env TURNSTILE_STAND_IN \
             "$IMAGE" >/dev/null
         url="http://$(docker port "$container" 3000/tcp)"
     fi
@@ -265,6 +268,8 @@ start_stack() {
         echo "The integration tests need Docker, which E2E_STACK=${STACK} doesn't use" >&2
         exit 2
     fi
+    # The integration tests check tokens with Cloudflare, whatever the environment says.
+    unset TURNSTILE_STAND_IN
     start_database
     start_server parking_radio
     export CONTAINER

@@ -29,6 +29,10 @@ expect_header Set-Cookie 'session=[^;]+;.*; *Secure(;|$)'
 
 cookie="$(session_cookie)"
 
+echo "  any other Turnstile token works too: Cloudflare checks it, with its test key, rather than the stand-in"
+login "$IP" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" another-token
+expect_status 200
+
 echo "  the session authenticates requests to team endpoints"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/me"
 expect_status 200

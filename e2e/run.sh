@@ -31,6 +31,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A resident, whom start_server creates as an admin, like ADMIN_EMAIL, and global-setup.ts gives their role before any
 # test runs.
 export RESIDENT_EMAIL="resident@integration.test"
+# Has the servers check Turnstile tokens without Cloudflare (see "Turnstile" in the README).
+export TURNSTILE_STAND_IN=true
 source "${HERE}/../integration-tests/stack.sh"
 start_database
 for engine in $E2E_ENGINES; do
