@@ -10,6 +10,9 @@ function required(name: string): string {
   return value
 }
 
+// Cloudflare's test secret key that accepts any token but an empty one (see .env.example).
+const TURNSTILE_TEST_SECRET_KEY = '1x0000000000000000000000000000000AA'
+
 export const config = {
   get isProduction() {
     return process.env.NODE_ENV === 'production'
@@ -99,5 +102,14 @@ export const config = {
   // "YouTube" in the README): when YOUTUBE_STAND_IN is `true`.
   get youtubeStandIn() {
     return process.env.YOUTUBE_STAND_IN === 'true'
+  },
+  // Whether the server uses a stand-in for Turnstile, in the browser tests (see "Turnstile" in the README): when
+  // TURNSTILE_STAND_IN is `true`. Throws unless the secret key is the test one, so that it can't weaken a deployment.
+  get turnstileStandIn() {
+    if (process.env.TURNSTILE_STAND_IN !== 'true') return false
+    if (this.turnstileSecretKey !== TURNSTILE_TEST_SECRET_KEY) {
+      throw new Error("TURNSTILE_STAND_IN only works with Cloudflare's test TURNSTILE_SECRET_KEY, the one in .env.example")
+    }
+    return true
   },
 }

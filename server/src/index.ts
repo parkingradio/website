@@ -29,6 +29,7 @@ import { applicationsStore } from './applications/store.js'
 import { applicationsSettingsStore } from './applications/settings.js'
 import { applyStore } from './applications/apply-store.js'
 import { turnstileVerifier } from './api/turnstile.js'
+import { turnstileStandIn } from './api/turnstile-stand-in.js'
 import { sesEmailSender } from './core/email.js'
 import { teamStore } from './team/store.js'
 import { featuresStore } from './features/store.js'
@@ -82,10 +83,14 @@ app.addHook('onClose', async () => {
   await Promise.all(backgroundTasks.map((task) => task.stopped()))
 })
 
+// Throws if the stand-in is on with a real secret key (see core/config.ts): here, it's before the database is migrated.
+const verifyTurnstile = config.turnstileStandIn ? turnstileStandIn : turnstileVerifier(config.turnstileSecretKey)
+
 if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
 if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
 if (config.calendarStandIn) app.log.info('Using the stand-in for calendars (CALENDAR_STAND_IN)')
 if (config.youtubeStandIn) app.log.info('Using the stand-in for YouTube (YOUTUBE_STAND_IN)')
+if (config.turnstileStandIn) app.log.info('Using the stand-in for Turnstile (TURNSTILE_STAND_IN)')
 
 try {
   await migrateDatabase(db)
@@ -114,7 +119,7 @@ await registerRoutes(app, {
   applications: applicationsStore(db),
   applicationsSettings: applicationsSettingsStore(db),
   apply: applyStore(db),
-  verifyTurnstile: turnstileVerifier(config.turnstileSecretKey),
+  verifyTurnstile,
   sessions: sessionsStore(db),
   events: eventsStore(db),
   calendarFeeds,
