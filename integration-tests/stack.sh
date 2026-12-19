@@ -138,11 +138,12 @@ start_native_database() {
     NATIVE_DIR="$(mktemp -d)"
     echo "Starting Postgres in ${NATIVE_DIR}..."
     # The same settings as the Docker image's, but for the password, which nothing checks, since it
-    # only listens on the loopback interface, and on a socket in its own directory.
+    # only listens on the loopback interface, and on a socket in its own directory. It logs the queries
+    # that take a second or more, since unlike the Docker one's, its data is on disk.
     "${PG_BIN}/initdb" --pgdata "${NATIVE_DIR}/postgres" --username parking_radio --auth trust >/dev/null
     PG_PORT="$(free_port)"
     if ! "${PG_BIN}/pg_ctl" start --pgdata "${NATIVE_DIR}/postgres" --log "${NATIVE_DIR}/postgres.log" --wait \
-        --options "-p ${PG_PORT} -c listen_addresses=127.0.0.1 -k ${NATIVE_DIR}" >/dev/null; then
+        --options "-p ${PG_PORT} -c listen_addresses=127.0.0.1 -c log_min_duration_statement=1000 -k ${NATIVE_DIR}" >/dev/null; then
         echo "Postgres didn't start" >&2
         cat "${NATIVE_DIR}/postgres.log" >&2
         exit 1

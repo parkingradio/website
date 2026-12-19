@@ -60,5 +60,7 @@ if [ "$status" -ne 0 ]; then
         echo "Server log of ${engine} (last 20 lines, all of it in e2e/playwright-report/server-${engine}.log):"
         tail -n 20 "playwright-report/server-${engine}.log" | sed 's/^/  /'
     done
+    # Without Docker, its slow queries too (see start_native_database).
+    [ "$STACK" != native ] || cp "${NATIVE_DIR}/postgres.log" playwright-report/
 fi
 exit "$status"
