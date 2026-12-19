@@ -11,6 +11,7 @@ import { TeamFailure } from './profile-details'
 import { StatusSelect } from './list-controls'
 import { ROLES, ROLE_LABELS } from './roles'
 import type { Role } from './roles'
+import { EntryRow } from './span-row'
 
 // The team's section, for admins: inviting people to the team, with their role, and the team members there are, whose
 // role can be changed, who can be invited again until they accept, and revoked.
@@ -79,7 +80,7 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
   }
 
   return (
-    <tr>
+    <EntryRow columns={5} error={status.kind === 'error' ? status.message : null}>
       <td>
         {teamMember.email}
         {teamMember.you && ' (vous)'}
@@ -116,13 +117,8 @@ function TeamMemberRow({ teamMember, onChange }: { teamMember: Schema<'TeamMembe
           </Button>
         )}
         {status.kind === 'success' && <p className="admin-notice">Invitation renvoyée.</p>}
-        {status.kind === 'error' && (
-          <p className="admin-error" role="alert">
-            {status.message}
-          </p>
-        )}
       </td>
-    </tr>
+    </EntryRow>
   )
 }
 

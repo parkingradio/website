@@ -210,9 +210,9 @@ greyed out, each saying why.
 
 When an action fails, e.g. changing a status or deleting an entry, the page says why next to the control that was used,
 rather than at its top: right above or under it, or its group of buttons, or on a line across the table, under its row.
-In the lists of applications, sessions and sets, that line is brought into view. In a list that's searched or filtered,
-the error shows above the list when its entry is no longer listed. A session's sets say it above them all (see
-[A session's page](sessions.md#a-sessions-page)). Screen readers announce it.
+In the lists of applications, sessions and sets, and in Équipe, that line is brought into view. In a list that's
+searched or filtered, the error shows above the list when its entry is no longer listed. A session's sets say it above
+them all (see [A session's page](sessions.md#a-sessions-page)). Screen readers announce it.
 
 ## Reordering
 

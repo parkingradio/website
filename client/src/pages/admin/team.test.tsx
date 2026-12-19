@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../../api/client'
-import { held, jsonBody, mockFetch, requestsTo } from '../../test-utils'
+import { held, jsonBody, lineUnder, mockFetch, requestsTo, trackScrolling } from '../../test-utils'
 import { Team } from './team'
 import { dateFormat } from './describe'
 
@@ -219,14 +219,17 @@ describe('Équipe', () => {
     expect(confirm).toHaveBeenCalledTimes(2)
   })
 
-  it('says why a role could not be changed, and shows the role they have', async () => {
+  it('says why a role could not be changed, under their row, and shows the role they have', async () => {
+    const scrolledTo = trackScrolling()
     mockFetch({ ...LOADED, 'PUT /api/admin/team-members/other/role': { ok: false, error: 'No such team member' } })
     render(<Team />)
 
     const select = await roleOf('other@example.com')
     fireEvent.change(select, { target: { value: 'staff' } })
 
-    await waitFor(() => expect(within(select.closest('tr')!).getByRole('alert')).toHaveTextContent("Le rôle n'a pas pu être changé : No such team member"))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Le rôle n'a pas pu être changé : No such team member"))
+    expect(lineUnder(select)).toContainElement(screen.getByRole('alert'))
+    expect(scrolledTo).toEqual([lineUnder(select)!.querySelector('td > div')])
     expect(select).toHaveValue('admin')
   })
 
@@ -274,7 +277,8 @@ describe('Équipe', () => {
     const other = await row('other@example.com')
     fireEvent.click(other.getByRole('button', { name: 'révoquer' }))
 
-    await waitFor(() => expect(other.getByRole('alert')).toHaveTextContent("L'accès n'a pas pu être révoqué : No such team member"))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("L'accès n'a pas pu être révoqué : No such team member"))
+    expect(lineUnder(other.getByRole('button', { name: 'révoquer' }))).toContainElement(screen.getByRole('alert'))
     // In case the list is out of date, e.g. another team member revoked them already.
     await waitFor(() => expect(requestsTo('GET', '/api/admin/team-members')).toHaveLength(2))
   })
@@ -287,7 +291,8 @@ describe('Équipe', () => {
     const invited = await row('invited@example.com')
     fireEvent.click(invited.getByRole('button', { name: 'révoquer' }))
 
-    await waitFor(() => expect(invited.getByRole('alert')).toHaveTextContent("L'invitation n'a pas pu être révoquée : No such team member"))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("L'invitation n'a pas pu être révoquée : No such team member"))
+    expect(lineUnder(invited.getByRole('button', { name: 'révoquer' }))).toContainElement(screen.getByRole('alert'))
   })
 
   it('invites again a team member who has not accepted their invite, with their role', async () => {
