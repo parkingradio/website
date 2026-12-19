@@ -41,12 +41,14 @@
    page. Rows' buttons overflow into their cells' padding by as much as their vertical padding and border (see
    `.admin-table-controls`). */
 .admin button,
+.admin-session button,
 .admin-links a {
   padding: 4.5px 10px;
   color: #1c1c1c;
 }
 
-.admin button {
+.admin button,
+.admin-session button {
   border: 1px solid #000;
   background: none;
   font: inherit;
@@ -54,6 +56,7 @@
 }
 
 .admin button:hover,
+.admin-session button:hover,
 .admin button[aria-pressed='true'],
 .admin-form button[type='submit'],
 .admin button.admin-primary,
@@ -115,13 +118,20 @@
   text-decoration: underline;
 }
 
-/* The menu on the left, the section on the right. */
+/* The menu on the left, the section on the right. On narrow screens, the menu is in the site's drawer, outside .admin,
+   and the section has its room. */
 .admin-inner {
+  --menu-room: 0rem;
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 3rem;
   max-width: 1000px;
   margin: 0 auto;
+}
+
+.admin-with-column {
+  --menu-room: 14rem;
+  grid-template-columns: 11rem minmax(0, 1fr);
 }
 
 /* Where the menu stays in place as the page scrolls: where it is at the top of the page. Without a height, or the end of
@@ -132,17 +142,32 @@
   height: 0;
 }
 
-/* Taller than the room between the bars, it scrolls. On very short screens, where the navigation bar scrolls away, that's
-   still the room under that bar, which is there at the top of the page. With room for the focus rings of its links, which
-   it would cut off. */
 .admin-nav {
   display: flex;
   flex-direction: column;
   gap: 2rem;
+}
+
+/* Taller than the room between the bars, it scrolls. On very short screens, where the navigation bar scrolls away, that's
+   still the room under that bar, which is there at the top of the page. With room for the focus rings of its links, which
+   it would cut off. */
+.admin-column .admin-nav {
   max-height: calc(100dvh - var(--navbar-height) - 2rem - var(--player-height) - 1rem);
   margin: -3px;
   padding: 3px;
   overflow-y: auto;
+}
+
+/* In the drawer, above the site's links, with a line between the two. It scrolls with them. */
+.drawer-place .admin-nav {
+  gap: 14px;
+  padding: 0 10px 12px 0;
+}
+
+.drawer-place .admin-nav::after {
+  content: '';
+  margin-left: 10px;
+  border-top: 1px solid #ddd;
 }
 
 .admin-links {
@@ -156,14 +181,12 @@
   text-decoration: none;
 }
 
-/* How many conflicts there are, on "calendrier". */
-.admin-badge {
+.drawer-place .admin-links {
+  gap: 0;
+}
+
+.admin-links .count-badge {
   margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: #c62828;
-  color: #fff;
-  font-size: 11px;
 }
 
 .admin-session {
@@ -173,12 +196,14 @@
   gap: 0.5rem;
   padding-left: 10px;
   color: #666;
+  font-weight: 300;
   overflow-wrap: anywhere;
 }
 
 /* When logging out fails, under the button. */
 .admin-session .admin-error {
   margin: 0;
+  line-height: 1.5;
 }
 
 .admin-form {
@@ -748,7 +773,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-width: min(100vw - 17rem, 1000px - 14rem);
+  max-width: calc(min(100vw - 3rem, 1000px) - var(--menu-room));
 }
 
 .admin-table-span > * > :is(p, form) {
@@ -1546,47 +1571,7 @@ tr[data-dragging] > td {
   margin: 0.25rem 0 0;
 }
 
-/* On phones the menu goes above the section, as a row of pills with the session at its end. */
 @media (max-width: 700px) {
-  .admin-inner {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
-  }
-
-  .admin-column {
-    position: static;
-    height: auto;
-  }
-
-  .admin-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    max-height: none;
-    margin: 0;
-    padding: 0 0 0.75rem;
-    overflow: visible;
-    border-bottom: 1px solid #ddd;
-  }
-
-  .admin-links {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .admin-session {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding-left: 0;
-  }
-
-  .admin-session .admin-error {
-    flex-basis: 100%;
-  }
-
   /* At least 16px, or iOS zooms into the page when it gets focus, with its taller line overflowing too. */
   .admin-status-select,
   .admin button.admin-status-select,

@@ -1,18 +1,18 @@
-import { test, expect, admin, adminMenu, logIn, own, resident } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, own, resident, openAdminMenu } from './fixtures.ts'
 
 // What a role sees of the admin pages, as the server gives it to the client: the role the team member logs in with. The
 // unit tests check what each role sees. They don't change the resident, whom every test and project shares.
 
-test("a resident sees the sections that are for them, doesn't find the others, and doesn't add or change artists or applications", async ({ page }) => {
+test("a resident sees the sections that are for them, doesn't find the others, and doesn't add or change artists or applications", async ({ page, hasDrawer }) => {
   await logIn(page, resident)
-  await expect(adminMenu(page).getByRole('link')).toHaveText([/^calendrier/, 'candidatures', 'sessions', 'sets', 'artistes', 'intégrations'])
+  await expect((await openAdminMenu(page, hasDrawer)).getByRole('link')).toHaveText([/^calendrier/, 'candidatures', 'sessions', 'sets', 'artistes', 'intégrations'])
 
   await page.goto('/admin/configuration')
   await expect(page.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeVisible()
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
 
   // They don't add artists, which the button says, nor find the page that adds them.
-  await adminMenu(page).getByRole('link', { name: 'artistes' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'artistes' }).click()
   const add = page.getByRole('button', { name: 'ajouter un artiste' })
   await expect(add).toHaveAttribute('aria-disabled', 'true')
   await expect(add).toHaveAccessibleDescription("Les résidents ne peuvent pas ajouter d'artiste.")
@@ -30,11 +30,11 @@ test("a resident sees the sections that are for them, doesn't find the others, a
   await expect(page.getByRole('group', { name: 'Statut' }).getByRole('button', { name: 'retenue' })).not.toHaveAttribute('aria-disabled')
 })
 
-test("a resident changes the sessions assigned to them, along with others, but not the others, nor any session's assignees", async ({ page }, testInfo) => {
+test("a resident changes the sessions assigned to them, along with others, but not the others, nor any session's assignees", async ({ page, hasDrawer }, testInfo) => {
   // A session of the test's own, which an admin assigns to the resident and themselves, then deletes.
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const team = (await (await page.request.get('/api/admin/team-members')).json()).teamMembers as { id: string; email: string }[]
   const assignees = [resident.email, admin.email].map((email) => team.find((member) => member.email === email)!.id)
   const name = `RÉSIDENT ${unique}`
@@ -42,7 +42,7 @@ test("a resident changes the sessions assigned to them, along with others, but n
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
   const id: string = (await created.json()).session.id
-  await adminMenu(page).getByRole('button', { name: 'se déconnecter' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('button', { name: 'se déconnecter' }).click()
   // Once logged out, rather than while it's sent.
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 
@@ -93,7 +93,7 @@ test("a resident changes the sessions assigned to them, along with others, but n
     // As an admin again, whatever the test got to.
     await page.context().clearCookies()
     await logIn(page)
-    await expect(adminMenu(page)).toBeVisible()
+    await expect(adminMenu(page)).toBeAttached()
     expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
   }
 })

@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useAssetUrl, useEnvironmentStamp } from './config-context'
+import { DrawerContext } from './drawer-context'
+import type { DrawerBadge } from './drawer-context'
 import { PlayerProvider } from './player/player'
 import { PlayerBar } from './player/player-bar'
 import { PictureProvider } from './video/picture-provider'
@@ -44,7 +46,7 @@ export function Layout() {
   const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null)
   const menuOpen = menuOpenedAt === location.key
   if (menuOpenedAt !== null && !menuOpen) setMenuOpenedAt(null)
-  const closeMenu = () => setMenuOpenedAt(null)
+  const closeMenu = useCallback(() => setMenuOpenedAt(null), [])
 
   // The menu opens at its top, wherever it was left scrolled to. Escape closes it wherever the focus is: WebKit leaves it
   // on the page when the button is clicked. Not when Escape was for something else, e.g. a search field's list.
@@ -53,12 +55,18 @@ export function Layout() {
     menuLinks.current!.scrollTop = 0
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      setMenuOpenedAt(null)
+      closeMenu()
       menuButton.current?.focus()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [menuOpen])
+  }, [menuOpen, closeMenu])
+
+  // What the pages add to the menu on narrow screens (see drawer-context.ts).
+  const [place, setPlace] = useState<HTMLElement | null>(null)
+  const [badge, setBadge] = useState<DrawerBadge | null>(null)
+  const drawer = useMemo(() => ({ place, setBadge, close: closeMenu }), [place, closeMenu])
+  const shownBadge = menuOpen ? null : badge
 
   return (
     // The player sits above the pages, so that it keeps playing from one page to the next.
@@ -70,7 +78,7 @@ export function Layout() {
             ref={menuButton}
             type="button"
             className="menu-button"
-            aria-label="menu"
+            aria-label={shownBadge ? `menu, ${shownBadge.label}` : 'menu'}
             aria-expanded={menuOpen}
             aria-controls="nav-links"
             onClick={() => setMenuOpenedAt(menuOpen ? null : location.key)}
@@ -82,6 +90,7 @@ export function Layout() {
                 strokeWidth={2}
               />
             </svg>
+            {shownBadge && <span className="count-badge">{shownBadge.count}</span>}
           </button>
           {/* The environment's stamp is at the logo's corner, outside the link, so that it doesn't change its name. */}
           <div className="navbar-logo">
@@ -91,6 +100,7 @@ export function Layout() {
             {stamp && <span className="environment-stamp">{stamp}</span>}
           </div>
           <div ref={menuLinks} id="nav-links" className="nav-links">
+            <div ref={setPlace} className="drawer-place" />
             <NavLink to="/" end>
               parking.radio
             </NavLink>
@@ -111,7 +121,9 @@ export function Layout() {
         {/* The radio's picture comes after the page, and before the player's bar, so that it's drawn between them. */}
         <PictureProvider bar={<PlayerBar />}>
           <main className="page">
-            <Outlet />
+            <DrawerContext value={drawer}>
+              <Outlet />
+            </DrawerContext>
           </main>
           {/* Under every page, the privacy policy, which isn't one of the places the navigation bar takes visitors to. */}
           <footer className="footer">

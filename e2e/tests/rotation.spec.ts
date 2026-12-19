@@ -22,7 +22,7 @@ const getRotation = async (page: Page): Promise<Schemas['RadioRotation']> => (aw
 test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in it, in order, around, the others can be added", async ({ page, oncePerServer }) => {
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const sets = SEED_SESSIONS.flatMap((session) => session.sets).filter((set) => set.soundcloudTrack)
   const inRotation = sets.filter((set) => set.rotation)
   // Told apart by their videos, from the play head, which moves along with time: the seeded order, around.
@@ -188,7 +188,7 @@ const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'nume
 test('while the rotation is changed, the day is a line above the first set of that day, left blank while a set is moved', async ({ page, isMobile, hasTouch }) => {
   if (isMobile) await page.setViewportSize(NARROW)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   // The browser's clock, stopped at the last 23:45 in Québec, so that the sets after one put under the play head, which
   // starts then, are on the next day. Not later than the server's clock, which would have the page load the rotation again
   // every few seconds, once the set on air has ended by the browser's clock. Set once logged in, so that Turnstile's frame
@@ -281,7 +281,7 @@ test('while the rotation is changed, the day is a line above the first set of th
 test('a set is added, one taken out, and another moved, then the rotation is saved once confirmed', async ({ page, oncePerServer }) => {
   test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page, { at: '/admin/rotation' })
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const seeded = await getRotation(page)
   try {
     await page.getByRole('button', { name: 'modifier' }).click()
@@ -431,7 +431,7 @@ const inSentence = (set: Schemas['RotationSet'], article: string) => {
 test('another set, dragged first, goes on air right away once the rotation is saved', async ({ page, oncePerServer }) => {
   test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page, { at: '/admin/rotation' })
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const seeded = await getRotation(page)
   try {
     await page.getByRole('button', { name: 'modifier' }).click()
@@ -511,7 +511,7 @@ test('the player and the banner show the set on air, and playing it asks for its
 test('a page that is open gets what goes on air within 30 seconds', async ({ page, oncePerServer }) => {
   test.skip(!oncePerServer, "there is only one rotation on the server, which the engine's other project reads meanwhile")
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const seeded = await getRotation(page)
   // The first set after the one on air that can be played, which is put first, and so on air.
   const next = seeded.sets.findIndex((set, i) => i > 0 && set.skipped.length === 0)

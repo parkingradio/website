@@ -31,7 +31,7 @@ test('the seeded sets and sessions come from the seeded applications that seed-d
   ].map(({ names, days }) => describe({ names, days: days.map(day) }))
 
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { sessions } = await (await page.request.get('/api/admin/sessions')).json()
   type Found = {
     id: string
@@ -67,7 +67,7 @@ test('the seeded sets and sessions come from the seeded applications that seed-d
 test('the seeded applications have the statuses their sets and sessions give them, or else what was decided', async ({ page, oncePerServer }) => {
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   type Owner = { id: string; name: string }
   type Found = { artistId: string | null; collectiveId: string | null; dates: string[]; status: string }
   const get = async (path: string) => (await page.request.get(path)).json()

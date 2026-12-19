@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording, openAdminMenu } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -520,7 +520,7 @@ test("a set of two artists who applied separately comes from both their applicat
   // On a phone, each one's "Candidature" goes under their name, within their row.
   if (isMobile) await page.setViewportSize(NARROW)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const [first, second] = await Promise.all(
     ['A', 'B'].map(async (letter) => {
       const name = `Artiste ${letter} e2e ${unique}`
@@ -601,7 +601,7 @@ test("a set of two artists who applied separately comes from both their applicat
 // Adds a collective of the test's own, with an artist of its own whom the server creates with it, through the API, with
 // the session, once there's one, and returns their names and ids.
 async function addOwnCollective(page: Page, unique: string) {
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const name = `Collectif e2e ${unique}`
   const artist = `Artiste e2e ${unique}`
   const collective = { name, members: [{ name: artist }], email: `e2e-${unique}@example.com` }
@@ -745,7 +745,7 @@ test("a collective's takeover is added from its page, overnight, with its sets",
 
 // Added through the API, like the one the test above adds from the collective's page, but without an assignee: overnight,
 // with its event on RA, and a set with a video.
-test("a takeover is given another set, moved, announced, listed, one of its sets deleted, then cancelled and deleted", async ({ page, isMobile }, testInfo) => {
+test("a takeover is given another set, moved, announced, listed, one of its sets deleted, then cancelled and deleted", async ({ page, hasDrawer, isMobile }, testInfo) => {
   const { unique, day, otherDay, youtubeVideo } = own(testInfo)
   await logIn(page)
   const mine = await addOwnCollective(page, unique)
@@ -814,7 +814,7 @@ test("a takeover is given another set, moved, announced, listed, one of its sets
   await expect(page.getByText(/^Annonce changée par /)).toBeVisible()
 
   // Listed in the section, found by its name, among the announced sessions, and on the artist's page.
-  await adminMenu(page).getByRole('link', { name: 'sessions' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'sessions' }).click()
   await page.getByRole('searchbox', { name: 'Rechercher' }).fill(unique)
   // Whatever the list's parameters, which its links keep.
   const row = page.getByRole('row').filter({ has: page.locator(`a[href^="${sessionPage}?"]`) })
@@ -945,7 +945,7 @@ test("a session's notes are saved, and shown as they were written, with who wrot
   // A session of the test's own, without a date, so that it doesn't change the seeded ones, which every project shares.
   const { unique } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const fields = { start: null, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
@@ -976,7 +976,7 @@ test("a session's notes are saved, and shown as they were written, with who wrot
 test("a session's event on RA is published from the panel « Publier sur RA » opens, then saved by the bookmarklet with its token", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: 'Une soirée.', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)
@@ -1027,7 +1027,7 @@ test("a session's event on RA is published from the panel « Publier sur RA » o
 test("a session is taken with « m'attribuer », then given to another team member too in its form, and left to them", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const fields = { start: `${day}T21:00-04:00`, durationMinutes: 120, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
   expect(created.ok()).toBe(true)

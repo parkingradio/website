@@ -60,7 +60,8 @@ Outside production, the navigation bar also has the environment's stamp (see [En
 The "merch" entry isn't a page within the app: it's a direct external link to Parking Radio's Bigcartel store
 (`https://parkingdotradio.bigcartel.com`), which handles the merch catalog, checkout, and payment entirely on its own.
 
-The admin pages aren't linked from the navigation bar (see [Admin](admin/layout.md)).
+The public pages' navigation bar doesn't link to the admin pages, even for a logged-in team member (see
+[Admin](admin/layout.md)).
 
 ## Footer
 

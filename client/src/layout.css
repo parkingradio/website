@@ -126,6 +126,30 @@
   display: block;
 }
 
+/* How many there are of something, e.g. the conflicts, on the admin menu's "calendrier". */
+.count-badge {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #c62828;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 300;
+}
+
+/* At the menu button's top right corner, clear of the environment's stamp, which is at the logo's lower right one. */
+.menu-button .count-badge {
+  position: absolute;
+  top: 1px;
+  left: 24px;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
+  line-height: 16px;
+}
+
+/* Where a page adds to the drawer (see drawer-context.ts). On wide screens, it would take the room between two links. */
+.drawer-place {
+  display: none;
+}
+
 .menu-backdrop {
   display: none;
 }
@@ -133,7 +157,8 @@
 /* The links need about 880px on a single line. Below that they move into a drawer that slides in from
    the left over the whole page, toggled by the menu button. While the menu is open, the button stays on
    top of the drawer and turns into its close button. At 901px, about 18px are left between the logo and the links,
-   which is why the environment's stamp hangs over the logo rather than taking room in the bar. */
+   which is why the environment's stamp hangs over the logo rather than taking room in the bar. DRAWER_SCREENS, in
+   drawer-context.ts, is the same width. */
 @media (max-width: 900px) {
   .navbar {
     padding-inline: 0.5rem;
@@ -174,6 +199,11 @@
     overflow-y: auto;
     background: #fff;
     transform: translateX(-100%);
+  }
+
+  .drawer-place {
+    display: block;
+    align-self: stretch;
   }
 
   .menu-backdrop {
