@@ -1347,7 +1347,7 @@ describe("A session's page", () => {
     }
     expect(screen.getByText('Choisissez un responsable dans la liste.')).toBeInTheDocument()
     expect(screen.getByText('Choisissez une candidature dans la liste.')).toBeInTheDocument()
-    expect(screen.getByText('Choisissez un événement RA dans la liste.')).toBeInTheDocument()
+    expect(screen.getByText('Choisissez un événement RA dans la liste, ou collez son lien.')).toBeInTheDocument()
 
     // Another collective, which would pick its application, leaves what's typed as it is.
     fireEvent.click(screen.getByRole('combobox', { name: 'Collectif' }))
@@ -1622,7 +1622,7 @@ describe("A session's page", () => {
     expect(screen.getByRole('img', { name: 'Flyer de ONDES TAKEOVER' })).toBeInTheDocument()
   })
 
-  it("keeps the session's event on RA when it isn't among those read from RA, and offers it until the form closes", async () => {
+  it("keeps the session's event on RA when it isn't among those read from RA, which only the field shows", async () => {
     const other = { ...SESSION, raEvent: { id: '1000000', url: 'https://ra.co/events/1000000' } }
     mockFetch({ ...LOGGED_IN, ...COLLECTIVES, ...RA_EVENTS, '/api/admin/sessions/session-1': { ok: true, session: other }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: other } })
     renderAt('/admin/sessions/session-1')
@@ -1630,33 +1630,33 @@ describe("A session's page", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     const picker = await screen.findByRole('combobox', { name: 'Événement RA' })
     await waitFor(() => expect(picker).not.toHaveAttribute('placeholder', 'chargement des événements…'))
-    expect(picker).toHaveValue('Événement RA n° 1000000')
+    expect(picker).toHaveValue('https://ra.co/events/1000000')
     expect(screen.getByRole('link', { name: 'https://ra.co/events/1000000' })).toHaveAttribute('href', 'https://ra.co/events/1000000')
     fireEvent.click(picker)
     expect(options()).toEqual([
       'Aucun événement RA',
-      'Événement RA n° 1000000',
       'ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000',
       'PLUS TARD, dim. 10 janv. 2027n° 2400000',
       'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745',
       'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
     ])
-    // It's found by its name and its number, like "Aucun événement RA" by its own.
-    fireEvent.change(picker, { target: { value: 'événement' } })
-    expect(options()).toEqual(['Aucun événement RA', 'Événement RA n° 1000000'])
-    fireEvent.change(picker, { target: { value: '1000' } })
-    expect(options()).toEqual(['Événement RA n° 1000000'])
-    fireEvent.change(picker, { target: { value: 'https://ra.co/events/1000000' } })
-    expect(options()).toEqual(['Événement RA n° 1000000'])
+    // With none highlighted, Enter doesn't pick another one in its place.
+    fireEvent.keyDown(picker, { key: 'Enter' })
+    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(picker).toHaveValue('https://ra.co/events/1000000')
+    // Its number alone is only searched.
+    fireEvent.change(picker, { target: { value: '1000000' } })
+    expect(options()).toEqual([])
 
-    // Removed, then picked again.
+    // Removed, then given back by its link.
     fireEvent.change(picker, { target: { value: 'aucun' } })
     fireEvent.keyDown(picker, { key: 'Enter' })
     expect(picker).toHaveValue('Aucun événement RA')
     expect(screen.queryByRole('link', { name: /^https:\/\/ra\.co/ })).not.toBeInTheDocument()
-    fireEvent.change(picker, { target: { value: '1000000' } })
+    fireEvent.change(picker, { target: { value: 'https://ra.co/events/1000000' } })
+    expect(options()).toEqual(['https://ra.co/events/1000000'])
     fireEvent.keyDown(picker, { key: 'Enter' })
-    expect(picker).toHaveValue('Événement RA n° 1000000')
+    expect(picker).toHaveValue('https://ra.co/events/1000000')
 
     // Kept, so that nothing changed, and nothing is sent.
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
@@ -1665,7 +1665,7 @@ describe("A session's page", () => {
     expect(value('Événement RA').querySelector('a')).toHaveAttribute('href', 'https://ra.co/events/1000000')
   })
 
-  it('picks the event that a link pasted in "Événement RA" stands for once the field is left, but not one it doesn\'t offer', async () => {
+  it('picks the event that a link pasted in "Événement RA" stands for once the field is left, even one that isn\'t listed', async () => {
     mockFetch({ ...PAGE, ...COLLECTIVES, ...RA_EVENTS, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/session-1')
 
@@ -1676,35 +1676,74 @@ describe("A session's page", () => {
     fireEvent.change(picker, { target: { value: 'fr.ra.co/events/2300000?utm=x' } })
     fireEvent.blur(picker)
     expect(spaced((picker as HTMLInputElement).value)).toBe('ONDES TAKEOVER, sam. 5 déc. 2026')
-    expect(screen.queryByText('Choisissez un événement RA dans la liste.')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'https://ra.co/events/2300000' })).toBeInTheDocument()
     act(() => picker.focus())
-    fireEvent.change(picker, { target: { value: 'https://ra.co/events/1000000' } })
+    fireEvent.change(picker, { target: { value: ' fr.ra.co/events/1000000?utm=x' } })
+    expect(options()).toEqual(['https://ra.co/events/1000000'])
     fireEvent.blur(picker)
-    expect(await screen.findByText('Choisissez un événement RA dans la liste.')).toBeInTheDocument()
-    fireEvent.keyDown(picker, { key: 'Escape' })
+    expect(picker).toHaveValue('https://ra.co/events/1000000')
+    expect(picker).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByRole('link', { name: 'https://ra.co/events/1000000' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '1000000' })
+  })
+
+  it("shows the session's event on RA, and one given by its link, as their links until RA's events are read, which then name them", async () => {
+    const events = held()
+    mockFetch({ ...PAGE, ...COLLECTIVES, [RA_EVENTS_URL]: events.body, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    const picker = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Événement RA' })
+    expect(picker).toHaveValue('https://ra.co/events/6683745')
+    fireEvent.click(picker)
+    expect(options()).toEqual(['Aucun événement RA'])
+    fireEvent.change(picker, { target: { value: 'ra.co/events/2300000' } })
+    fireEvent.keyDown(picker, { key: 'Enter' })
+    expect(picker).toHaveValue('https://ra.co/events/2300000')
+    await events.answer(RA_EVENTS[RA_EVENTS_URL])
+    expect(spaced(picker.value)).toBe('ONDES TAKEOVER, sam. 5 déc. 2026')
 
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '2300000' })
   })
 
-  it("keeps the session's event on RA while RA's events can't be read, which it says, and only lets it be removed", async () => {
+  it("keeps the session's event on RA while RA's events can't be read, which it says, and lets it be removed", async () => {
     mockFetch({ ...PAGE, ...COLLECTIVES, [RA_EVENTS_URL]: { ok: false, error: 'The events cannot be read from RA.' }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
     renderAt('/admin/sessions/session-1')
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
-    expect(await screen.findByText("Les événements n'ont pas pu être lus sur RA : The events cannot be read from RA.")).toBeInTheDocument()
+    expect(await screen.findByText("Les événements n'ont pas pu être lus sur RA : The events cannot be read from RA. Collez le lien de l'événement.")).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     const picker = screen.getByRole('combobox', { name: 'Événement RA' })
-    expect(picker).toHaveValue('Événement RA n° 6683745')
+    expect(picker).toHaveValue('https://ra.co/events/6683745')
     expect(screen.getByRole('link', { name: 'https://ra.co/events/6683745' })).toBeInTheDocument()
     fireEvent.click(picker)
-    expect(options()).toEqual(['Aucun événement RA', 'Événement RA n° 6683745'])
+    expect(options()).toEqual(['Aucun événement RA'])
     fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucun événement RA' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
     await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toMatchObject({ raEvent: null })
+  })
+
+  it("takes an event's link while RA's events can't be read", async () => {
+    mockFetch({ ...PAGE, ...COLLECTIVES, [RA_EVENTS_URL]: { ok: false, error: 'The events cannot be read from RA.' }, 'PATCH /api/admin/sessions/session-1': { ok: true, session: SESSION } })
+    renderAt('/admin/sessions/session-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
+    await screen.findByText(/^Les événements n'ont pas pu être lus sur RA/)
+    const picker = screen.getByRole('combobox', { name: 'Événement RA' })
+    fireEvent.change(picker, { target: { value: 'https://ra.co/events/1000000' } })
+    fireEvent.keyDown(picker, { key: 'Enter' })
+    expect(picker).toHaveValue('https://ra.co/events/1000000')
+
+    fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+    await waitFor(() => expect(requestsTo('PATCH', '/api/admin/sessions/session-1')).toHaveLength(1))
+    expect(jsonBody(requestsTo('PATCH', '/api/admin/sessions/session-1')[0])).toEqual({ raEvent: '1000000' })
   })
 
   it('keeps a session that starts at the second 1:30 of the night clocks fall back where it is when its name changes', async () => {
@@ -3801,10 +3840,10 @@ describe('Adding a session', () => {
       'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
     ])
     expect(found('5')).toEqual(['ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000', 'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745'])
-    // A link to an event's page finds that one, if it's offered.
+    // A link to an event's page finds that one, or is offered as itself when it isn't listed.
     expect(found('https://www.ra.co/events/6683745/?ref=x')).toEqual(['HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745'])
     expect(found('ra.co/events/2300000')).toEqual(['ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000'])
-    expect(found('https://ra.co/events/1234567')).toEqual([])
+    expect(found('https://ra.co/events/1234567')).toEqual(['https://ra.co/events/1234567'])
     expect(found(' 6683748 ')).toEqual(['PLUS TÔT, mar. 1 sept. 2026n° 6683748'])
     fireEvent.keyDown(picker, { key: 'Enter' })
     expect(spaced((picker as HTMLInputElement).value)).toBe('PLUS TÔT, mar. 1 sept. 2026')

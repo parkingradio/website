@@ -471,4 +471,18 @@ describe('Combobox', () => {
     expect(input()).toHaveValue('Cyan')
     expect([(input() as HTMLInputElement).selectionStart, (input() as HTMLInputElement).selectionEnd]).toEqual([0, 4])
   })
+
+  it('selects the label of the option picked again once Escape drops what was typed, or closes the list', () => {
+    const selection = () => [(input() as HTMLInputElement).selectionStart, (input() as HTMLInputElement).selectionEnd]
+    render(<Strict initial="a" />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: 'bri' } })
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(input()).toHaveValue('Aurore')
+    expect(selection()).toEqual([0, 6])
+    fireEvent.click(input())
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(input()).toHaveValue('Aurore')
+    expect(selection()).toEqual([0, 6])
+  })
 })
