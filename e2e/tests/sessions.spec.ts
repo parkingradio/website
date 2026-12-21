@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording, openAdminMenu } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSessionForm, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording, openAdminMenu } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -264,8 +264,9 @@ test("a takeover's set form offers its collective's artists first, in its order,
   await picker.press('Escape')
   await set.getByRole('button', { name: 'annuler' }).click()
 
-  // As its collective is picked on « nouvelle session ».
-  await page.goto('/admin/sessions/nouvelle')
+  // As its collective is picked on « nouvelle session », typed in once the form has what it picks from (see
+  // `openSessionForm`).
+  await openSessionForm(page, () => page.goto('/admin/sessions/nouvelle'))
   await page.getByRole('radio', { name: 'Takeover' }).check()
   await page.getByRole('combobox', { name: 'Collectif' }).fill('Collectif Béton')
   await page.getByRole('option', { name: /^Collectif Béton/ }).click()
@@ -364,7 +365,6 @@ test("a set's track is picked among Parking Radio's, or given by its link, and s
   const track = await unfoldRecording(page, 'SoundCloud')
   const video = page.getByRole('combobox', { name: 'YouTube' })
   await expect(track).toHaveValue('Aucune piste SoundCloud')
-  await expect(track).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…')
   await track.click()
   const options = page.getByRole('listbox').getByRole('option')
   // The most recent first, by title and the day it was uploaded.
@@ -1038,8 +1038,8 @@ test("a session is taken with « m'attribuer », then given to another team memb
   await value(page, 'Responsable').getByRole('button', { name: "m'attribuer" }).click()
   await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
 
-  // Given to another team member too, in its form.
-  await page.getByRole('button', { name: 'modifier' }).click()
+  // Given to another team member too, in its form, typed in once it has what it picks from (see `openSessionForm`).
+  await openSessionForm(page, () => page.getByRole('button', { name: 'modifier' }).click())
   const assignees = page.getByRole('group', { name: 'Responsables' })
   await assignees.getByRole('combobox', { name: 'Ajouter un responsable' }).fill(colleague)
   await page.getByRole('option', { name: colleague, exact: true }).click()
@@ -1060,9 +1060,10 @@ test("a session is taken with « m'attribuer », then given to another team memb
 
 // With Kwame Asante, a seeded artist (see seed-data.ts). The session isn't added, since its form isn't sent.
 test("a set's duration that can't be read is wrong, rather than unknown, once it's left, and the set isn't listed", async ({ page }) => {
-  await logIn(page, { at: '/admin/sessions/nouvelle' })
-  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  // Typed in once both forms have what they pick from (see `openSessionForm` and `openSetForm`).
+  await openSessionForm(page, () => logIn(page, { at: '/admin/sessions/nouvelle' }))
   const newSet = page.getByRole('region', { name: 'Nouveau set' })
+  await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill('Kwame Asante')
   await newSet.getByRole('option', { name: /^Kwame Asante/ }).click()
   const duration = newSet.getByRole('group', { name: 'Durée' })

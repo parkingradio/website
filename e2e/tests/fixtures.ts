@@ -249,6 +249,18 @@ export function longDay(day: string): string {
   return new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(day))
 }
 
+// Opens the session form with `open`, e.g. a click on « modifier », and waits until the lists it picks from, which it
+// loads each time it opens, have arrived: the collectives, the applications, the team members, which « Ajouter un
+// responsable » waits for, and RA's events. What's typed in the form while they arrive sometimes never reaches its field
+// in WebKit (#491).
+export async function openSessionForm(page: Page, open: () => Promise<unknown>) {
+  const lists = ['/api/admin/collectives', '/api/admin/applications', '/api/admin/team-members', '/api/admin/ra-events']
+  const read = lists.map((path) => page.waitForResponse((response) => new URL(response.url()).pathname === path).then((response) => response.finished()))
+  await open()
+  await Promise.all(read)
+  await expect(page.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeEnabled()
+}
+
 // The date of a session's start or end, `when`, in the session form's « Quand », within `scope`, and its time.
 export const dayInput = (scope: Page | Locator, when: 'Début' | 'Fin') => scope.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
 export const timeField = (scope: Page | Locator, when: 'Début' | 'Fin') =>
@@ -260,18 +272,18 @@ export async function fillTime(field: Locator, time: string) {
   await field.getByRole('spinbutton').first().pressSequentially(time.replace(':', ''))
 }
 
-// A set's form's "SoundCloud" and "YouTube": what their placeholders say once their lists are read, or couldn't be, and
-// what screen readers name the buttons they're folded behind while the set doesn't have them.
+// A set's form's "SoundCloud" and "YouTube": what they say when their lists can't be read, and what screen readers name
+// the buttons they're folded behind while the set doesn't have them.
 const RECORDINGS = {
-  SoundCloud: { read: /^choisir une piste/, unfold: 'ajouter une piste SoundCloud' },
-  YouTube: { read: /^choisir une vidéo/, unfold: 'ajouter une vidéo YouTube' },
+  SoundCloud: { notRead: /^Les pistes n'ont pas pu être lues/, unfold: 'ajouter une piste SoundCloud' },
+  YouTube: { notRead: /^Les vidéos n'ont pas pu être lues/, unfold: 'ajouter une vidéo YouTube' },
 }
 
 // Opens a set's form with `open`, e.g. a click on « modifier », and waits until the form, within `scope`, has what it
 // picks from: the artists and the applications, and for a takeover its collective, which « Ajouter un artiste » waits
 // for, and Parking Radio's tracks and videos, which it reads each time it opens, even while their fields are folded,
-// and the placeholders of those that aren't then say are read, or couldn't be. What's typed in the form while they
-// arrive sometimes never reaches its field in WebKit (#491).
+// and which those that aren't then list once opened, or say couldn't be read. What's typed in the form while they
+// arrive sometimes never reaches its field in WebKit (#491). It leaves the focus in the last of those it opened.
 export async function openSetForm(scope: Page | Locator, open: () => Promise<unknown>) {
   const page = 'goto' in scope ? scope : scope.page()
   const lists = ['/api/admin/radio/soundcloud-tracks', '/api/admin/video/youtube-videos']
@@ -279,9 +291,13 @@ export async function openSetForm(scope: Page | Locator, open: () => Promise<unk
   await open()
   await Promise.all(read)
   await expect(scope.getByRole('combobox', { name: 'Ajouter un artiste' })).toBeEnabled()
-  for (const [name, { read }] of Object.entries(RECORDINGS)) {
+  for (const [name, { notRead }] of Object.entries(RECORDINGS)) {
     const field = scope.getByRole('combobox', { name })
-    if ((await field.count()) > 0) await expect(field).toHaveAttribute('placeholder', read)
+    if ((await field.count()) === 0) continue
+    // An option after none, which assumes that the list isn't empty, or what it says when it couldn't be read.
+    await field.click()
+    await expect(scope.getByRole('option').nth(1).or(scope.getByText(notRead))).toBeVisible()
+    await field.press('Escape')
   }
 }
 
