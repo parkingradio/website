@@ -2,9 +2,18 @@
    end of the page rather than hiding it, and sticks to the bottom of the screen above the rest of the page. Coming after
    the page, it's drawn over it without a z-index (see .page in layout.css), and under the navigation bar's drawer. Its
    height, --player-height, is that of its row, 56px (see .player-now), plus its padding, which the radio's picture goes
-   by to tell how much of the home page's box is on screen, and stays clear of while it floats. */
+   by to tell how much of the home page's box is on screen, and stays clear of while it floats. What's scrolled into view
+   stops a little above the bar rather than behind it, as with the navigation bar (see layout.css). */
 :root {
   --player-height: 78px;
+  --player-scroll-padding: calc(var(--player-height) + 0.5rem);
+  scroll-padding-bottom: var(--player-scroll-padding);
+}
+
+/* Not the bar's own controls, which are always in view: browsers would scroll the page as they get the focus, since the
+   bar is sticky, to bring them above where it is. */
+.player :is(a, button, input) {
+  scroll-margin-bottom: calc(-1 * var(--player-scroll-padding));
 }
 
 .player {

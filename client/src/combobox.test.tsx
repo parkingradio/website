@@ -66,9 +66,19 @@ const option = (name: string) => screen.getByRole('option', { name })
 // What the highlighted option says, if one is.
 const active = () => document.getElementById(input().getAttribute('aria-activedescendant') ?? '')?.textContent ?? null
 const picked = () => screen.getByRole('status').textContent
-// The mouse moving over an option, to somewhere it wasn't.
+// The mouse moving over an option, to somewhere it wasn't. It moves twice, since the first move can only say where it is.
 let mouseX = 0
-const hover = (name: string) => fireEvent.mouseMove(option(name), { screenX: ++mouseX, screenY: 10 })
+const hover = (name: string) => {
+  for (let i = 0; i < 2; i++) fireEvent.mouseMove(option(name), { screenX: ++mouseX, screenY: 10 })
+}
+// What was scrolled into view, in order, since it was last asked.
+const scrolledTo = () => {
+  const { mock } = vi.mocked(Element.prototype.scrollIntoView)
+  expect(mock.calls.every(([options]) => (options as ScrollIntoViewOptions).block === 'nearest')).toBe(true)
+  const elements = [...mock.contexts]
+  vi.mocked(Element.prototype.scrollIntoView).mockClear()
+  return elements
+}
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
@@ -100,35 +110,73 @@ describe('Combobox', () => {
     expect(picked()).toBe('c')
   })
 
-  it('scrolls to the option the keyboard highlights, but not to the one under the mouse', () => {
+  it('scrolls to the option the keyboard highlights, with the list and its field, but not to the one under the mouse', () => {
     render(<Strict />)
     fireEvent.click(input())
-    vi.mocked(Element.prototype.scrollIntoView).mockClear()
+    scrolledTo()
 
     hover('Cyan')
     // Again over the same option, which doesn't change anything.
     hover('Cyan')
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+    expect(scrolledTo()).toEqual([])
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts[0]).toBe(option('Dora'))
+    expect(scrolledTo()).toEqual([screen.getByRole('listbox'), input(), option('Dora')])
   })
 
-  it('scrolls to the option picked when the list opens', () => {
+  it('scrolls to the list, its field, then the option picked when the list opens', () => {
     render(<Strict initial="d" />)
     fireEvent.click(input())
     expect(active()).toBe('Dora')
-    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([option('Dora')])
+    expect(scrolledTo()).toEqual([screen.getByRole('listbox'), input(), option('Dora')])
   })
 
-  it("ignores the mouse when it hasn't moved, as when the list scrolls under it", () => {
+  it('scrolls to the field once an option is picked, if it keeps the focus', () => {
+    render(<Strict />)
+    act(() => input().focus())
+    fireEvent.change(input(), { target: { value: 'au' } })
+    scrolledTo()
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(scrolledTo()).toEqual([input()])
+
+    fireEvent.change(input(), { target: { value: 'dora' } })
+    scrolledTo()
+    act(() => input().blur())
+    expect(picked()).toBe('d')
+    expect(scrolledTo()).toEqual([])
+  })
+
+  it("doesn't highlight the option that opening the list puts under a mouse that stays still, until it moves", () => {
+    render(<Strict />)
+    for (const open of [() => fireEvent.click(input()), () => fireEvent.keyDown(input(), { key: 'ArrowDown' })]) {
+      open()
+      // What some browsers send as the page scrolls to the list, then the mouse's own move.
+      fireEvent.mouseMove(option('Cyan'), { screenX: 5, screenY: 5 })
+      fireEvent.mouseMove(option('Cyan'), { screenX: 5, screenY: 5 })
+      expect(active()).toBe('Aurore')
+      fireEvent.mouseMove(option('Cyan'), { screenX: 6, screenY: 5 })
+      expect(active()).toBe('Cyan')
+      fireEvent.keyDown(input(), { key: 'Escape' })
+    }
+  })
+
+  it('keeps the option the keyboard highlights when the list scrolls another one under the mouse', () => {
     render(<Strict />)
     fireEvent.click(input())
-    fireEvent.mouseMove(option('Cyan'), { screenX: 5, screenY: 5 })
+    hover('Cyan')
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(active()).toBe('Dora')
     fireEvent.mouseMove(option('Aurore'), { screenX: 5, screenY: 5 })
     expect(active()).toBe('Dora')
+  })
+
+  it('picks nothing with the second press of a double click on the field, which can land on an option', () => {
+    render(<Strict />)
+    fireEvent.click(input())
+    fireEvent.mouseDown(option('Cyan'), { detail: 2 })
+    expect(picked()).toBe('')
+    expect(input()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.mouseDown(option('Cyan'), { detail: 1 })
+    expect(picked()).toBe('c')
   })
 
   it('picks nothing when the field is left after hovering an option', () => {

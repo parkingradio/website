@@ -302,6 +302,22 @@ export const tabToNext = (page: Page) => page.keyboard.press(engineOf(page) === 
 // Whether the page scrolls sideways, which it shouldn't, on phones too.
 export const scrollsSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
 
+// How much of `locator` is out of view, behind the navigation bar, which stays at the top of the screen, or the player's,
+// at its bottom, or beyond them, in pixels. A page scrolled to bring it into view can leave a fraction of a pixel of it
+// out, e.g. WebKit on macOS, which draws phones' screens at three device pixels to the pixel.
+export const outOfView = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect()
+    const [navbar, player] = ['.navbar', '.player'].map((bar) => document.querySelector(bar)!.getBoundingClientRect())
+    return Math.max(0, navbar.bottom - top) + Math.max(0, bottom - player.top)
+  })
+
+// Scrolls the page so that the bottom of `locator` is at the top of the player's bar, or `behind` pixels below it.
+export const scrollToPlayerBar = (locator: Locator, behind = 0) =>
+  locator.evaluate((element, behind) => {
+    window.scrollBy(0, element.getBoundingClientRect().bottom - document.querySelector('.player')!.getBoundingClientRect().top - behind)
+  }, behind)
+
 // The narrowest phones the admin pages are made for, which the mobile projects' are wider than.
 export const NARROW = { width: 360, height: 800 }
 
