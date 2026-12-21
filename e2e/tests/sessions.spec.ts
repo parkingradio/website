@@ -1061,9 +1061,10 @@ test("a session is taken with « m'attribuer », then given to another team memb
 
 // With Kwame Asante, a seeded artist (see seed-data.ts). The session isn't added, since its form isn't sent.
 test("a set's duration that can't be read is wrong, rather than unknown, once it's left, and the set isn't listed", async ({ page }) => {
-  await logIn(page, { at: '/admin/sessions/nouvelle' })
-  await page.getByRole('button', { name: 'ajouter un set' }).click()
+  // Typed in once both forms have what they pick from (see `openSessionForm` and `openSetForm`).
+  await openSessionForm(page, () => logIn(page, { at: '/admin/sessions/nouvelle' }))
   const newSet = page.getByRole('region', { name: 'Nouveau set' })
+  await openSetForm(newSet, () => page.getByRole('button', { name: 'ajouter un set' }).click())
   await newSet.getByRole('combobox', { name: 'Ajouter un artiste' }).fill('Kwame Asante')
   await newSet.getByRole('option', { name: /^Kwame Asante/ }).click()
   const duration = newSet.getByRole('group', { name: 'Durée' })
