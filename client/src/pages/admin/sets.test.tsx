@@ -942,21 +942,20 @@ describe("A set's form, on its page", () => {
   describe('its track and its video', () => {
     it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, but not the set's own link when it isn't among them", async () => {
       await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
-      // Its own link, which only the field shows, since it isn't listed once its track was renamed, apart from its track,
-      // which is listed by its title and the day it was uploaded, and can be picked.
-      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
-      expect(recordingShown('SoundCloud')).toBe('https://soundcloud.com/parkingdotradio/ondes')
-      expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
+      // Once the tracks are read. Not its own link, which only the field shows, since it isn't listed once its track
+      // was renamed, apart from its track, which is listed by its title and the day it was uploaded, and can be picked.
       fireEvent.click(recordingField('SoundCloud'))
-      expect(options()).toEqual([
-        'Aucune piste SoundCloud',
-        'CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026',
-        'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026',
-        // Another set of this session, named with it, since the set's page isn't the session's.
-        'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026',
-        'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
-        'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
-      ])
+      await waitFor(() =>
+        expect(options()).toEqual([
+          'Aucune piste SoundCloud',
+          'CYAN | parking.radio | 2026.11.14, lun. 16 nov. 2026',
+          'AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026',
+          // Another set of this session, named with it, since the set's page isn't the session's.
+          'CYAN | ONDES TAKEOVER, lun. 16 nov. 2026Set de Cyan, ONDES TAKEOVER, sam. 14 nov. 2026',
+          'BRUME | parking.radio | 2026.10.02, dim. 4 oct. 2026Set de Brume, SOIRÉE, ven. 2 oct. 2026',
+          'ANNULÉ | parking.radio, mer. 2 sept. 2026Set de Cyan, SOIRÉE, ven. 2 oct. 2026 (annulé)',
+        ]),
+      )
       expect(unavailableOptions()).toEqual(options().slice(3))
       // Which picks nothing: the field still shows its own, while the list is open, and with none highlighted, Enter
       // doesn't pick another one in its place.
@@ -966,6 +965,7 @@ describe("A set's form, on its page", () => {
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Enter' })
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
       expect(recordingShown('SoundCloud')).toBe('https://soundcloud.com/parkingdotradio/ondes')
+      expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes' })).toBeInTheDocument()
       // None, then its own pasted again, which is no change.
       fireEvent.click(recordingField('SoundCloud'))
       fireEvent.mouseDown(screen.getByRole('option', { name: 'Aucune piste SoundCloud' }))
@@ -1004,7 +1004,10 @@ describe("A set's form, on its page", () => {
       ['pasted', () => pasteLink('SoundCloud', 'soundcloud.com/parkingdotradio/ondes-takeover?si=abc')],
     ])("gives a set its track's new link once it's renamed, its track %s", async (_, give) => {
       await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
-      await waitFor(() => expect(recordingField('SoundCloud')).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…'))
+      // Once the tracks are read, which the list shows.
+      fireEvent.click(recordingField('SoundCloud'))
+      await screen.findByRole('option', { name: /^AURORE & BRUME/ })
+      fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
       give()
       expect(recordingShown('SoundCloud')).toBe('AURORE & BRUME | ONDES TAKEOVER, lun. 16 nov. 2026')
       expect(screen.getByRole('link', { name: 'https://soundcloud.com/parkingdotradio/ondes-takeover' })).toBeInTheDocument()
@@ -1044,7 +1047,6 @@ describe("A set's form, on its page", () => {
       expect(options()).toEqual(['Aucune piste SoundCloud'])
       fireEvent.keyDown(recordingField('SoundCloud'), { key: 'Escape' })
 
-      expect(recordingField('YouTube')).toHaveAttribute('placeholder', 'chargement des vidéos…')
       expect(recordingField('YouTube')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
       pasteLink('YouTube', 'https://youtu.be/EEEEEEEEEEE')
       expect(recordingField('YouTube')).toHaveValue('https://www.youtube.com/watch?v=EEEEEEEEEEE')

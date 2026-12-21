@@ -1629,21 +1629,22 @@ describe("A session's page", () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'modifier' }))
     const picker = await screen.findByRole('combobox', { name: 'Événement RA' })
-    await waitFor(() => expect(picker).not.toHaveAttribute('placeholder', 'chargement des événements…'))
-    expect(picker).toHaveValue('https://ra.co/events/1000000')
-    expect(screen.getByRole('link', { name: 'https://ra.co/events/1000000' })).toHaveAttribute('href', 'https://ra.co/events/1000000')
+    // Once the events are read.
     fireEvent.click(picker)
-    expect(options()).toEqual([
-      'Aucun événement RA',
-      'ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000',
-      'PLUS TARD, dim. 10 janv. 2027n° 2400000',
-      'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745',
-      'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
-    ])
+    await waitFor(() =>
+      expect(options()).toEqual([
+        'Aucun événement RA',
+        'ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000',
+        'PLUS TARD, dim. 10 janv. 2027n° 2400000',
+        'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745',
+        'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
+      ]),
+    )
     // With none highlighted, Enter doesn't pick another one in its place.
     fireEvent.keyDown(picker, { key: 'Enter' })
     fireEvent.keyDown(picker, { key: 'Escape' })
     expect(picker).toHaveValue('https://ra.co/events/1000000')
+    expect(screen.getByRole('link', { name: 'https://ra.co/events/1000000' })).toHaveAttribute('href', 'https://ra.co/events/1000000')
     // Its number alone is only searched.
     fireEvent.change(picker, { target: { value: '1000000' } })
     expect(options()).toEqual([])
@@ -3805,18 +3806,19 @@ describe('Adding a session', () => {
 
     expect(screen.queryByLabelText("Lien de l'événement")).not.toBeInTheDocument()
     const picker = screen.getByRole('combobox', { name: 'Événement RA' })
-    await waitFor(() => expect(picker).not.toHaveAttribute('placeholder', 'chargement des événements…'))
-    expect(requestsTo('GET', RA_EVENTS_URL)).toHaveLength(1)
     expect(picker).toHaveValue('Aucun événement RA')
     fireEvent.click(picker)
-    // Each by the day it starts on in Québec, e.g. October 31, though it's November 1 in UTC.
-    expect(options()).toEqual([
-      'Aucun événement RA',
-      'ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000',
-      'PLUS TARD, dim. 10 janv. 2027n° 2400000',
-      'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745',
-      'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
-    ])
+    // Once they're read, each by the day it starts on in Québec, e.g. October 31, though it's November 1 in UTC.
+    await waitFor(() =>
+      expect(options()).toEqual([
+        'Aucun événement RA',
+        'ONDES TAKEOVER, sam. 5 déc. 2026n° 2300000',
+        'PLUS TARD, dim. 10 janv. 2027n° 2400000',
+        'HAUTE RIVE TAKEOVER, sam. 31 oct. 2026n° 6683745',
+        'PLUS TÔT, mar. 1 sept. 2026n° 6683748',
+      ]),
+    )
+    expect(requestsTo('GET', RA_EVENTS_URL)).toHaveLength(1)
 
     const found = (query: string) => {
       fireEvent.change(picker, { target: { value: query } })

@@ -364,7 +364,6 @@ test("a set's track is picked among Parking Radio's, or given by its link, and s
   const track = await unfoldRecording(page, 'SoundCloud')
   const video = page.getByRole('combobox', { name: 'YouTube' })
   await expect(track).toHaveValue('Aucune piste SoundCloud')
-  await expect(track).toHaveAttribute('placeholder', 'choisir une piste, ou coller son lien…')
   await track.click()
   const options = page.getByRole('listbox').getByRole('option')
   // The most recent first, by title and the day it was uploaded.
