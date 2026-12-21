@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test'
-import { test, expect, admin, adminMenu, logIn, own, resident, openSetForm, scrollsSideways } from './fixtures.ts'
+import { test, expect, admin, adminMenu, logIn, own, resident, openSetForm, scrollsSideways, openAdminMenu } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The sets on their own: their list, and each one's page, where it's changed, moved and deleted, with sessions and sets of
@@ -25,16 +25,16 @@ async function ownArtist(page: Page, testInfo: TestInfo) {
   return { performer, artistId, addSession }
 }
 
-test("a set's page, opened from the list, goes through it, then moves the set to another session, changes it, and deletes it", async ({ page }, testInfo) => {
+test("a set's page, opened from the list, goes through it, then moves the set to another session, changes it, and deletes it", async ({ page, hasDrawer }, testInfo) => {
   const { unique, day, otherDay } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { performer, artistId, addSession } = await ownArtist(page, testInfo)
   const leaving = await addSession(`E2E ${unique} DÉPART`, `${day}T20:00-04:00`, 120, 2)
   const joined = await addSession(`E2E ${unique} ARRIVÉE`, `${otherDay}T21:00-04:00`, 60, 1)
 
   try {
-    await adminMenu(page).getByRole('link', { name: 'sets', exact: true }).click()
+    await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'sets', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Sets' })).toBeVisible()
     await page.getByRole('searchbox', { name: 'Rechercher' }).fill(`${unique} DÉPART`)
     const rows = page.getByRole('table').getByRole('row').filter({ hasText: `E2E ${unique} DÉPART` })
@@ -92,7 +92,7 @@ test("a set's page, opened from the list, goes through it, then moves the set to
 // With BÉTON 140's set of Mathis and Rosalie, which has a video but no track (see seed-data.ts). Its form isn't sent.
 test("a set's form has its video's offset beside its video, on phones too, without scrolling sideways", async ({ page }, testInfo) => {
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { sets } = await (await page.request.get('/api/admin/sets?status=done')).json()
   const filmed = (sets as Schemas['SetWithSession'][]).find((set) => set.youtubeVideo?.id === 'bEtOn140aaa')!
   await page.goto(`/admin/sets/${filmed.id}`)
@@ -114,7 +114,7 @@ test("a set's form has its video's offset beside its video, on phones too, witho
 test("a set's page makes it a ℗pick, which the list then shows, marked, among the ℗picks only, and goes through them", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { artistId, addSession } = await ownArtist(page, testInfo)
   const session = await addSession(`E2E ${unique} PICKS`, `${day}T20:00-04:00`, 180, 3)
 
@@ -155,16 +155,16 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
   }
 })
 
-test("a resident changes the sets of the sessions assigned to them, from the list or their pages, but not the others'", async ({ page }, testInfo) => {
+test("a resident changes the sets of the sessions assigned to them, from the list or their pages, but not the others'", async ({ page, hasDrawer }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const team = (await (await page.request.get('/api/admin/team-members')).json()).teamMembers as { id: string; email: string }[]
   const theirs = team.find((member) => member.email === resident.email)!.id
   const { artistId, addSession } = await ownArtist(page, testInfo)
   const session = await addSession(`RÉSIDENT ${unique}`, `${day}T21:00-04:00`, 60, 1, [theirs])
   const other = await addSession(`AUTRE ${unique}`, `${day}T23:00-04:00`, 60, 1)
-  await adminMenu(page).getByRole('button', { name: 'se déconnecter' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('button', { name: 'se déconnecter' }).click()
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 
   try {
@@ -192,7 +192,7 @@ test("a resident changes the sets of the sessions assigned to them, from the lis
     // As an admin again, whatever the test got to.
     await page.context().clearCookies()
     await logIn(page)
-    await expect(adminMenu(page)).toBeVisible()
+    await expect(adminMenu(page)).toBeAttached()
     for (const { id } of [session, other]) expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
     expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
   }

@@ -4,7 +4,8 @@ import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import { api } from '../../api/client'
-import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo } from '../../test-utils'
+import { DRAWER_SCREENS } from '../../drawer-context'
+import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo, stubMatchMedia } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -192,6 +193,100 @@ describe('Admin pages', () => {
   })
 })
 
+describe('The menu in the drawer, on narrow screens', () => {
+  const TEAM = { '/api/admin/team-members': { ok: true, teamMembers: [] } }
+  const TWO_CONFLICTS = { '/api/admin/calendar/conflicts?approved=false': { ok: true, total: 2, conflicts: [] } }
+  const narrow = (query: string) => query === DRAWER_SCREENS
+  const wide = () => false
+  const button = () => screen.getByRole('button', { name: /^menu/ })
+  const drawer = () => document.getElementById(button().getAttribute('aria-controls')!)!
+  const open = () => fireEvent.click(button())
+
+  it('is above the links of the public pages, only once logged in', async () => {
+    stubMatchMedia(narrow)
+    mockFetch({ ...LOGGED_OUT, ...TEAM, '/api/auth/login': loggedInAs('admin') })
+    renderAt('/admin/equipe')
+    const links = () => within(drawer()).getAllByRole('link').map((link) => link.textContent)
+    const site = links()
+    expect(site[0]).toBe('parking.radio')
+    await screen.findByRole('heading', { name: 'Connexion' })
+    expect(links()).toEqual(site)
+
+    logIn()
+    await waitFor(() => expect(drawer()).toContainElement(adminMenu()))
+    expect(links()).toEqual([...within(adminMenu()).getAllByRole('link').map((link) => link.textContent), ...site])
+    expect(links()[0]).toBe('calendrier')
+    expect(within(adminMenu()).getByText('admin@example.com')).toBeInTheDocument()
+  })
+
+  it("gives the button how many conflicts there are while it's closed, but not on the public pages", async () => {
+    stubMatchMedia(narrow)
+    mockFetch({ ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS })
+    renderAt('/admin/equipe')
+
+    await waitFor(() => expect(button()).toHaveAccessibleName('menu, 2 conflits'))
+    expect(button()).toHaveTextContent('2')
+    open()
+    expect(button()).toHaveAccessibleName('menu')
+    expect(button()).toHaveTextContent('')
+    expect(within(adminMenu()).getByRole('link', { name: 'calendrier, 2 conflits' })).toBeInTheDocument()
+
+    fireEvent.click(within(drawer()).getByRole('link', { name: 'contribuer' }))
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+    expect(button()).toHaveAccessibleName('menu')
+    expect(screen.queryByRole('navigation', { name: 'admin' })).not.toBeInTheDocument()
+  })
+
+  it('closes the drawer when logging out, but not when that fails, which it says', async () => {
+    stubMatchMedia(narrow)
+    mockFetch({ ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
+    renderAt('/admin/equipe')
+    await waitFor(() => expect(button()).toHaveAccessibleName('menu, 2 conflits'))
+    open()
+    const logout = within(adminMenu()).getByRole('button', { name: 'se déconnecter' })
+    fireEvent.click(logout)
+    await waitFor(() => expect(within(drawer()).getByRole('alert')).toHaveTextContent('La déconnexion a échoué : Internal server error'))
+    expect(button()).toHaveAttribute('aria-expanded', 'true')
+
+    mockFetch({ '/api/auth/logout': { ok: true } })
+    fireEvent.click(logout)
+    await screen.findByRole('heading', { name: 'Connexion' })
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+    expect(button()).toHaveAccessibleName('menu')
+  })
+
+  it('closes the drawer when the session ends, e.g. as the tab is shown again', async () => {
+    stubMatchMedia(narrow)
+    mockFetch({ ...LOGGED_IN, ...TEAM, '/api/admin/features': UNAUTHORIZED })
+    renderAt('/admin/equipe')
+    await waitFor(() => expect(adminMenu()).toBeInTheDocument())
+    open()
+    expect(button()).toHaveAttribute('aria-expanded', 'true')
+
+    await act(() => api.GET('/api/admin/features'))
+    expect(screen.getByText(SESSION_ENDED)).toBeInTheDocument()
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it("moves on its own when the window's width changes: the section keeps what's typed in its form", async () => {
+    const screens = stubMatchMedia(wide)
+    mockFetch({ ...LOGGED_IN, ...TEAM })
+    renderAt('/admin/equipe')
+    const email = await screen.findByRole('textbox', { name: 'Courriel' })
+    fireEvent.change(email, { target: { value: 'new@exam' } })
+    expect(drawer()).not.toContainElement(adminMenu())
+
+    screens.change(narrow)
+    expect(drawer()).toContainElement(adminMenu())
+    open()
+    screens.change(wide)
+    expect(drawer()).not.toContainElement(adminMenu())
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('textbox', { name: 'Courriel' })).toBe(email)
+    expect(email).toHaveValue('new@exam')
+  })
+})
+
 describe('What each role sees', () => {
   const TEAM = '/api/admin/team-members'
   const TEAM_LISTED = { [TEAM]: { ok: true, total: 0, teamMembers: [] } }
@@ -213,11 +308,12 @@ describe('What each role sees', () => {
     expect(menuLinks()).toEqual(['calendrier', 'candidatures', 'sessions', 'sets', 'artistes', 'rotation radio', 'en direct', 'intégrations'])
   })
 
-  // « Page introuvable », as for an unknown address under /admin, next to the menu.
+  // « Page introuvable », as for an unknown address under /admin, with the menu.
   const expectNotFound = async () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument())
     expect(adminMenu()).toBeInTheDocument()
     expect(document.querySelector('.admin .not-found')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'retour au calendrier\u00a0→' })).toHaveAttribute('href', '/admin')
   }
 
   it.each([
@@ -257,7 +353,7 @@ describe('What each role sees', () => {
     expect(requested().filter((url) => url.startsWith('/api/admin/') && !url.startsWith('/api/admin/calendar/conflicts'))).toEqual(['/api/admin/me'])
   })
 
-  it('shows « Page introuvable » at an unknown address, next to the menu, once logged in', async () => {
+  it('shows « Page introuvable » at an unknown address, with the menu, once logged in', async () => {
     mockFetch(LOGGED_OUT)
     const loggedOut = renderAt('/admin/foo')
     await screen.findByRole('button', { name: 'se connecter' })
@@ -441,7 +537,7 @@ describe("The menu's badge on calendrier", () => {
 
     await waitFor(() => expect(link()).toHaveAccessibleName('calendrier, 2 conflits'))
     expect(link()).toHaveAttribute('href', '/admin/calendrier')
-    expect(link().querySelector('.admin-badge')).toHaveTextContent('2')
+    expect(link().querySelector('.count-badge')).toHaveTextContent('2')
     first.unmount()
 
     mockFetch({ ...LOGGED_IN, ...ADMINS, [TODAY]: conflicts(1) })

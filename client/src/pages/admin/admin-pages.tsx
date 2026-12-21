@@ -48,7 +48,7 @@ export type PageName = keyof typeof pages
 // member's role isn't for, e.g. a section's (see SECTIONS in roles.ts), as for an unknown address under /admin (see
 // app.tsx).
 export default function AdminPage({ page }: { page: PageName }) {
-  if (!useSees(page)) return <NotFound />
+  if (!useSees(page)) return <NotFound admin />
   const Page = pages[page]
   return <Page />
 }

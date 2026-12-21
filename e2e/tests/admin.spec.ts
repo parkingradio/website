@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO } from './fixtures.ts'
+import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO, menuButton, navLink, openAdminMenu } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -24,7 +24,7 @@ test.describe('logging in', () => {
     await logIn(page, { password: 'not-the-password' })
     await expect(page.getByRole('alert')).toHaveText('Invalid email or password')
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
-    await expect(adminMenu(page)).toBeHidden()
+    await expect(adminMenu(page)).not.toBeAttached()
   })
 
   test("the login form says what's missing in French, under its fields, rather than with the browser's bubbles", async ({ page }) => {
@@ -78,16 +78,16 @@ test.describe('logging in', () => {
     await expect(page.getByLabel('Mot de passe', { exact: true })).toBeHidden()
   })
 
-  test('the session lasts until logging out', async ({ page }) => {
+  test('the session lasts until logging out', async ({ page, hasDrawer }) => {
     await logIn(page)
     // `/admin` shows its first section.
     await expect(page).toHaveURL('/admin/calendrier')
-    await expect(adminMenu(page).getByText(admin.email)).toBeVisible()
+    await expect((await openAdminMenu(page, hasDrawer)).getByText(admin.email)).toBeVisible()
 
     await page.reload()
-    await expect(adminMenu(page)).toBeVisible()
+    await expect(adminMenu(page)).toBeAttached()
 
-    await adminMenu(page).getByRole('button', { name: 'se déconnecter' }).click()
+    await (await openAdminMenu(page, hasDrawer)).getByRole('button', { name: 'se déconnecter' }).click()
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
@@ -99,17 +99,17 @@ test.describe('logging in', () => {
     await expect(page).toHaveURL('/admin/artistes')
   })
 
-  test('a session that ends while a page is open leads back to the login form, then to the page', async ({ page }) => {
+  test('a session that ends while a page is open leads back to the login form, then to the page', async ({ page, hasDrawer }) => {
     await logIn(page, { at: '/admin/artistes' })
     await expect(page.getByRole('heading', { name: 'Artistes' })).toBeVisible()
 
     // Logging out in another tab ends the session of both.
     const other = await page.context().newPage()
     await other.goto('/admin')
-    await adminMenu(other).getByRole('button', { name: 'se déconnecter' }).click()
+    await (await openAdminMenu(other, hasDrawer)).getByRole('button', { name: 'se déconnecter' }).click()
     await expect(other.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 
-    await adminMenu(page).getByRole('link', { name: 'candidatures' }).click()
+    await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'candidatures' }).click()
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
     await expect(page.getByText('La session a pris fin. Connectez-vous à nouveau pour continuer.')).toBeVisible()
     await expect(page).toHaveURL('/admin/candidatures')
@@ -123,14 +123,74 @@ test.describe('logging in', () => {
   })
 })
 
-test('an artist is added, shown, has their photo removed, and is deleted', async ({ page }, testInfo) => {
+test('the admin menu stays in place as the page scrolls, to its end too, and scrolls on its own in a short window', async ({ page, hasDrawer }) => {
+  test.skip(hasDrawer, "it's a column on wide screens only")
+  // As short as a laptop's window gets, where the column takes almost all the room between the bars.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await logIn(page, { at: '/admin/artistes' })
+  // The page is several screens long once its artists are listed.
+  await expect(page.getByRole('link', { name: 'Mélisande', exact: true })).toBeVisible()
+  const menu = adminMenu(page)
+  const logout = menu.getByRole('button', { name: 'se déconnecter' })
+  const place = await menu.boundingBox()
+  for (const top of [700, 1e6]) {
+    await page.evaluate((top) => window.scrollTo(0, top), top)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(600)
+    expect(await menu.boundingBox()).toEqual(place)
+    expect(await outOfView(menu)).toBe(0)
+    await expect(logout).toBeInViewport({ ratio: 1 })
+  }
+
+  // Shorter than the menu, then so short that the navigation bar scrolls away, at the top of the page too. Its last
+  // control is reached without the page moving.
+  for (const height of [520, 480]) {
+    await page.setViewportSize({ width: 1280, height })
+    for (const top of [0, 700]) {
+      await page.evaluate((top) => window.scrollTo(0, top), top)
+      await logout.blur()
+      await menu.evaluate((menu) => (menu.scrollTop = 0))
+      await logout.focus()
+      expect(await outOfView(logout)).toBe(0)
+      expect(await outOfView(menu)).toBe(0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(top)
+    }
+  }
+})
+
+test('on phones, the admin menu is in the drawer, above the public pages, and the section starts with its title', async ({ page, hasDrawer }) => {
+  test.skip(!hasDrawer, "it's a column on wide screens")
+  await logIn(page, { at: '/admin/artistes' })
+  const title = page.getByRole('heading', { level: 1 })
+  await expect(title).toHaveText('Artistes')
+  await expect(adminMenu(page)).toBeAttached()
+  await expect(adminMenu(page)).toBeHidden()
+  // Right under the navigation bar, but for the page's padding.
+  expect((await title.boundingBox())!.y).toBeLessThan(100)
+
+  // On the smallest phones, where an admin's sections and the public pages don't all fit, the last link is scrolled to.
+  await page.setViewportSize({ width: 320, height: 480 })
+  const menu = await openAdminMenu(page, hasDrawer)
+  await expect(menu.getByRole('link', { name: /^calendrier/ })).toBeInViewport({ ratio: 1 })
+  await expect(menu.getByRole('button', { name: 'se déconnecter' })).toBeInViewport({ ratio: 1 })
+  const merch = navLink(page, 'merch')
+  await expect(merch).not.toBeInViewport()
+  await merch.focus()
+  await expect(merch).toBeInViewport({ ratio: 1 })
+
+  await menu.getByRole('link', { name: 'équipe' }).click()
+  await expect(title).toHaveText('Équipe')
+  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu).toBeHidden()
+})
+
+test('an artist is added, shown, has their photo removed, and is deleted', async ({ page, hasDrawer }, testInfo) => {
   // Tests run side by side on the same database, where artists' emails must be unique. Their names are too, so that the
   // test finds its own artist.
   const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
   const name = `Artiste e2e ${unique}`
 
   await logIn(page)
-  await adminMenu(page).getByRole('link', { name: 'artistes' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'artistes' }).click()
   await page.getByRole('link', { name: 'ajouter un artiste' }).click()
   await expect(page.getByRole('heading', { name: 'Nouvel artiste' })).toBeVisible()
 
@@ -338,7 +398,7 @@ test("an application's notes are saved, and shown as they were written, with who
   const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
   const name = `Artiste e2e ${unique}`
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
   expect(artist.ok()).toBe(true)
   const artistId: string = (await artist.json()).artist.id
@@ -386,7 +446,7 @@ test('saving an application without changes sends nothing, and only closes its f
   const unique = `${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`
   const name = `Artiste e2e ${unique}`
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const artist = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name }) } })
   expect(artist.ok()).toBe(true)
   const artistId: string = (await artist.json()).artist.id
@@ -493,6 +553,7 @@ test('a collective that applied through the form has its artists, with their pro
 
 test('a collective is added with an artist picked and one added by name, shown, changed, and deleted without its artists', async ({
   page,
+  hasDrawer,
   hasTouch,
 }, testInfo) => {
   // Like the artist above, everything the test creates has a name of its own, and so do its artists, so that the test
@@ -504,12 +565,12 @@ test('a collective is added with an artist picked and one added by name, shown, 
 
   await logIn(page)
   // The test's own artist is added through the API, with the session, once there's one.
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const created = await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name: known }) } })
   expect(created.ok()).toBe(true)
   const knownId: string = (await created.json()).artist.id
 
-  await adminMenu(page).getByRole('link', { name: 'artistes' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'artistes' }).click()
   await page.getByRole('link', { name: 'ajouter un collectif' }).click()
   await expect(page.getByRole('heading', { name: 'Nouveau collectif' })).toBeVisible()
   await page.getByLabel('Nom du collectif').fill(name)
@@ -572,7 +633,7 @@ test('a collective is added with an artist picked and one added by name, shown, 
   const applicationPage = new URL(page.url()).pathname
   // Whatever the list's parameters, which its links keep.
   const listed = page.locator(`a[href^="${applicationPage}?"]`)
-  await adminMenu(page).getByRole('link', { name: 'candidatures' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'candidatures' }).click()
   const row = page.getByRole('row').filter({ has: listed })
   await expect(row).toContainText(`${name} (collectif)`)
   // Accepted from the list, which then no longer shows it, since it shows the new ones.

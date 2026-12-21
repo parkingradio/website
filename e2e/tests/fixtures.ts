@@ -373,9 +373,23 @@ export async function holdBack(page: Page, url: string): Promise<(error?: string
   }
 }
 
-// The admin menu, which the admin pages show once logged in.
+// The admin menu, which is only there once logged in. On phones, it's hidden while the drawer it's in is closed, so that
+// whether a page is logged in is whether it's attached.
 export function adminMenu(page: Page) {
-  return page.getByRole('navigation', { name: 'admin' })
+  return page.getByRole('navigation', { name: 'admin', includeHidden: true })
+}
+
+// The admin menu, once it's there and shown, to read it or to click in it, opening the drawer first if there's one.
+export async function openAdminMenu(page: Page, hasDrawer: boolean) {
+  const menu = adminMenu(page)
+  await expect(menu).toBeAttached()
+  if (hasDrawer) {
+    // Once it's closed, e.g. after following one of its links, since the same button closes it.
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+    await menuButton(page).click()
+  }
+  await expect(menu).toBeVisible()
+  return menu
 }
 
 export type Schemas = components['schemas']

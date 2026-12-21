@@ -19,6 +19,8 @@ import {
   tabToNext,
   timeField,
   withCalendar,
+  menuButton,
+  openAdminMenu,
 } from './fixtures.ts'
 import type { CalendarExtra } from './fixtures.ts'
 import { centerOf, pressInPlace } from './drag.ts'
@@ -111,10 +113,17 @@ async function underTheBar(page: Page): Promise<number> {
   return bar.y + bar.height
 }
 
+// Expects the badge to say that there are `conflicts`, e.g. "2 conflits": on the menu's "calendrier", or on phones, on the
+// button that opens the drawer it's in.
+async function expectInMenu(page: Page, hasDrawer: boolean, conflicts: string) {
+  if (hasDrawer) await expect(menuButton(page)).toHaveAccessibleName(`menu, ${conflicts}`)
+  else await expect(adminMenu(page).getByRole('link', { name: `calendrier, ${conflicts}` })).toBeVisible()
+}
+
 test('a session is in its month, and on its day, where a new session is added', async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   // From 21 h to 1 h the next day.
   const fields = { start: `${day}T21:00-04:00`, durationMinutes: 240, type: 'other', takeover: null, application: null, name: `E2E ${unique}`, raEvent: null, description: '', assignees: [] }
   const created = await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })
@@ -214,7 +223,7 @@ test('a session is in its month, and on its day, where a new session is added', 
 test("the team member's own sessions stand out, another team member's say whose they are on their day, and those to come without one need one", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { id: you } = await (await page.request.get('/api/admin/me')).json()
   const { teamMembers } = await (await page.request.get('/api/admin/team-members')).json()
   const other: string = teamMembers.find(({ email }: { email: string }) => email === colleague).id
@@ -251,7 +260,7 @@ test("the team member's own sessions stand out, another team member's say whose 
   for (const id of ids) expect((await page.request.delete(`/api/admin/sessions/${id}`)).ok()).toBe(true)
 })
 
-test('unavailabilities and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, isMobile }, testInfo) => {
+test('unavailabilities and their conflicts are shown in the month, on their day, in "À régler" and in the menu', async ({ page, hasDrawer, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   const day = soon()
   const { extra, team, stays, title } = ownCalendar(unique, day)
@@ -305,14 +314,14 @@ test('unavailabilities and their conflicts are shown in the month, on their day,
   await expect(dayButton(page, day)).toBeFocused()
 
   // The menu's badge, on another page, whose link opens Calendrier with « À régler » closed, though it was left open.
-  await adminMenu(page).getByRole('link', { name: 'sessions' }).click()
-  const calendar = adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'sessions' }).click()
+  const calendar = (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'calendrier, 2 conflits' })
   await expect(calendar).toHaveAttribute('href', '/admin/calendrier')
   await calendar.click()
   await expect(issues.getByRole('button', { name: /2 conflits/ })).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page, isMobile }, testInfo) => {
+test('a conflict is approved with a reason, which takes it out of what needs settling, and un-approved', async ({ page, hasDrawer, isMobile }, testInfo) => {
   const { unique } = own(testInfo)
   if (isMobile) await page.setViewportSize(NARROW)
   const day = soon()
@@ -381,7 +390,7 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   const stayInMonth = dayCell(page, day).locator('.calendar-unavailability').filter({ hasText: stays })
   await expect(stayInMonth).not.toHaveClass(/calendar-conflict/)
   await expect(stayInMonth).not.toContainText('conflit')
-  await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 1 conflit' })).toBeVisible()
+  await expectInMenu(page, hasDrawer, '1 conflit')
   await expect(chosenDay(page, day).getByRole('listitem').filter({ hasText: /^indisponible/ }).filter({ hasText: stays })).toContainText(
     `conflit approuvé avec la session ${title} : L'artiste est l'invité qui séjourne au studio`,
   )
@@ -392,7 +401,7 @@ test('a conflict is approved with a reason, which takes it out of what needs set
   await issues.getByRole('button', { name: new RegExp(`^désapprouver le conflit .* ${stays} et ${title}$`) }).click()
   await expect(header).toHaveAccessibleName(/^À régler 2 conflits/)
   await expect(approve).toBeFocused()
-  await expect(adminMenu(page).getByRole('link', { name: 'calendrier, 2 conflits' })).toBeVisible()
+  await expectInMenu(page, hasDrawer, '2 conflits')
 })
 
 // A session of a test's own, planned, from `start` to `end`, which the tests fake, as the server would refuse one where
@@ -443,7 +452,7 @@ test('available time shows the protected time without sessions or unavailabiliti
   // feeds, one whose last read failed and one not read yet, where a session from 13 h to 17 h, the team member's own, is
   // outside protected time.
   await logIn(page)
-  await expect(adminMenu(page)).toBeVisible()
+  await expect(adminMenu(page)).toBeAttached()
   const { id: you } = await (await page.request.get('/api/admin/me')).json()
   const inside = ownSession(`inside-${unique}`, `E2E ${unique}`, at(day, '15:00'), at(day, '17:00'))
   const outside = { ...ownSession(`outside-${unique}`, `E2E OUT ${unique}`, at(next, '13:00'), at(next, '17:00')), assignees: [{ id: you, email: admin.email }] }

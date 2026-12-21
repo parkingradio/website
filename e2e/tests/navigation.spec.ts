@@ -1,6 +1,6 @@
 import { test, expect, follow, menuButton, navLink, outOfView, scrollToPlayerBar, tabToNext } from './fixtures.ts'
 import type { Locator, Page } from '@playwright/test'
-import { centerOf } from './drag.ts'
+import { centerOf, nextFrames, pressInPlace } from './drag.ts'
 
 // The site's navigation: the bar at the top of every page, which phones get as a drawer, and unknown URLs.
 
@@ -36,21 +36,72 @@ test('every page is reached from the navigation bar, without reloading the app',
   expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
 })
 
-test('the drawer closes with Escape', async ({ page, hasDrawer }) => {
+test('the drawer closes with Escape wherever the focus is, without the page moving, and stays closed when going back', async ({ page, hasDrawer }) => {
   test.skip(!hasDrawer, 'there is no drawer on wide screens')
-  await page.goto('/')
+  await scrollDown(page, '/appliquer', page.getByRole('heading', { name: 'Appliquer' }))
+  const menu = menuButton(page)
+  const first = navLink(page, 'parking.radio')
+  const scrolled = await page.evaluate(() => window.scrollY)
+  // Opened with the mouse, from where the click leaves the focus, which is on the page in WebKit, then with the keyboard,
+  // from the drawer's first link, which comes after the logo.
+  for (const keyboard of [false, true]) {
+    if (keyboard) await page.keyboard.press('Enter')
+    else await pressInPlace(menu, { touch: false })
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await expect(first).toBeVisible()
+    if (keyboard) {
+      for (let i = 0; i < 2; i++) await tabToNext(page)
+      await expect(first).toBeFocused()
+    }
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await expect(first).toBeHidden()
+    await expect(menu).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
+  }
+
+  await follow(page, hasDrawer, 'contribuer')
+  await expect(page).toHaveURL('/contribuer')
+  await page.goBack()
+  await expect(page).toHaveURL('/appliquer')
+  await expect(navLink(page, 'appliquer')).toHaveAttribute('aria-current', 'page')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('the drawer scrolls on its own when it is taller than the screen, and the page stays in place behind it', async ({ page, hasDrawer }) => {
+  test.skip(hasDrawer, "WebKit's phones have no wheel: a narrow window has the same drawer")
+  // So short that the navigation bar, and the drawer's button with it, would scroll away with the page.
+  await page.setViewportSize({ width: 390, height: 200 })
+  await page.goto('/appliquer')
+  await expect(page.getByRole('heading', { name: 'Appliquer' })).toBeVisible()
   const menu = menuButton(page)
   await menu.click()
-  await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await expect(navLink(page, 'archives')).toBeVisible()
-  // From inside the drawer, so that Escape has to give the focus back to the menu button.
-  await navLink(page, 'archives').focus()
-  await expect(navLink(page, 'archives')).toBeFocused()
+  await expect(navLink(page, 'parking.radio')).toBeInViewport()
+  const before = (await menu.boundingBox())!
 
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveAttribute('aria-expanded', 'false')
-  await expect(navLink(page, 'archives')).toBeHidden()
-  await expect(menu).toBeFocused()
+  // Over the drawer, further than it scrolls, then over the page.
+  const drawer = page.locator('#nav-links')
+  await page.mouse.move(100, 120)
+  for (let i = 0; i < 2; i++) await page.mouse.wheel(0, 400)
+  await expect.poll(() => drawer.evaluate((drawer) => drawer.scrollTop + drawer.clientHeight >= drawer.scrollHeight - 1)).toBe(true)
+  expect(await drawer.evaluate((drawer) => drawer.scrollTop)).toBeGreaterThan(0)
+  await expect(navLink(page, 'merch')).toBeInViewport({ ratio: 1 })
+  await page.mouse.move(350, 120)
+  await page.mouse.wheel(0, 400)
+  // Once a few frames have been drawn, which is when the page would have scrolled. It scrolls again once it's closed.
+  await nextFrames(page, 10)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  // Opened again, it's at its top.
+  for (const expanded of ['false', 'true', 'false']) {
+    await menu.click()
+    await expect(menu).toHaveAttribute('aria-expanded', expanded)
+    if (expanded === 'true') await expect(navLink(page, 'parking.radio')).toBeInViewport({ ratio: 1 })
+  }
+  expect(await menu.boundingBox()).toEqual(before)
+  await page.mouse.move(350, 120)
+  await page.mouse.wheel(0, 400)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
 })
 
 // Scrolls `path` down further than the navigation bar is high. Its content is made long enough for that whatever it

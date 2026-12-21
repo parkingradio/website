@@ -1,7 +1,7 @@
 # Admin
 
 This part of the site provides the tools Parking Radio's team uses to run the project. It lives under
-`/admin`, which isn't linked from the navigation bar. The whole team uses the admin pages, whatever their role: besides
+`/admin`, which the public pages don't link to. The whole team uses the admin pages, whatever their role: besides
 the admin role, "admin" names this part of the site and what's named after it (see [The team](../../server/team.md)).
 
 Every admin page requires being logged in as a team member. Logged out, a page shows a login form in its place, and
@@ -30,8 +30,9 @@ The public pages don't load the admin pages, nor the pages at `/accept-invite` a
 first time one of them opens. When they can't be loaded, they say so in their place: « La page n'a pas pu être chargée.
 Rechargez la page pour réessayer. »
 
-The admin pages keep the site's navigation bar. Under it, a menu lists the sections the logged-in team member's
-[role](../../server/team.md#roles) is for, in this order, followed by their email and a "se déconnecter" button:
+The admin pages keep the site's navigation bar. Once logged in, they also have a menu, which lists the sections the team
+member's [role](../../server/team.md#roles) is for, in this order, followed by their email and a "se déconnecter"
+button:
 
 - [Calendrier](calendrier.md)
 - [Candidatures](candidatures.md)
@@ -44,10 +45,17 @@ The admin pages keep the site's navigation bar. Under it, a menu lists the secti
 - [Équipe](equipe.md), for admins
 - [Configuration](configuration.md), for admins
 
+`/admin` shows the first section, Calendrier.
+
+The menu is a column to the left of the section. It stays in place as the page scrolls, clear of the bars that stay on
+screen, and scrolls on its own when it's taller than the room they leave it. On narrow screens, where the navigation
+links move into the drawer (see [Navigation bar](../architecture.md#navigation-bar)), the menu is in the drawer instead,
+above these links, with a line between the two. Logging out, or the session ending, closes the drawer.
+
 An address under `/admin` that isn't one of its pages, and a page the team member's role isn't for, e.g. a section's,
 or for a resident the pages that add a session, an artist, a collective or an application (see
 [Sessions](sessions.md#the-session-form), [Artistes](artistes.md#adding-an-artist) and [Candidatures](candidatures.md)),
-when its address is typed in, show [Page introuvable](../not-found.md) in the section's place, next to the menu, once
+when its address is typed in, show [Page introuvable](../not-found.md) in the section's place, with the menu, once
 logged in: logged out, they show the login form first, like the admin pages. The role is read again each time an admin
 page opens, when the browser's tab is shown again, at most once a minute, and as soon as the server refuses a request
 with 403, e.g. because of the role, or because a session isn't the resident's (see
@@ -58,11 +66,12 @@ While there are conflicts that aren't approved (see [Conflicts](../../server/cal
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
 is read again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on
 Calendrier, it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it
-was, and there's none until it's been read once.
+was, and there's none until it's been read once. When the menu is in the drawer, the button that opens it has the badge
+too, at its top right corner, while the drawer is closed, and screen readers read it along with the button, e.g.
+« menu, 2 conflits ».
 
-When logging out fails, the team member stays logged in, and the menu says so under "se déconnecter". The section
-itself is shown to the right of the menu. On narrow screens like phones, the menu becomes a row above the section
-instead. `/admin` shows the first section, Calendrier.
+When logging out fails, the team member stays logged in, and the menu says so under "se déconnecter". The drawer, if
+it's open, stays open.
 
 The admin pages show "-" in place of what the team left out of an artist's or a collective's profile (see
 [Profiles](../../server/artists.md#profiles) and [Profiles](../../server/collectives.md#profiles)), or only the city or

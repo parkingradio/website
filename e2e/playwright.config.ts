@@ -16,8 +16,8 @@ const ENGINES: Record<string, { desktop: Project['use']; mobile: Project['use'] 
 }
 
 // Each engine has its projects, which share its server, and so the data of seed-data.ts, which they may change, e.g. the
-// radio's rotation of sets (see fixtures.ts). Phones get the navigation links in a drawer, and the admin menu as a row above
-// the section, so every test runs on a phone too, but those that start lives on the server's stand-in for YouTube. A live
+// radio's rotation of sets (see fixtures.ts). Phones get the navigation links in a drawer, and the admin menu with
+// them, so every test runs on a phone too, but those that start lives on the server's stand-in for YouTube. A live
 // is on the radio, which every page would show, so they run on their own, once every other test of their engine has, and
 // are skipped when one of those fails. To run them alone, e.g. while working on them, pass e.g.
 // `--project webkit-lives --no-deps`.

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, adminMenu, logIn } from './fixtures.ts'
+import { test, expect, logIn, openAdminMenu } from './fixtures.ts'
 
 // The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
 // start and end, after entering credentials for it on the Configuration page: « En direct » shows them, and the site
@@ -20,7 +20,7 @@ async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' 
 
 const watch = ({ id }: Video) => `https://www.youtube.com/watch?v=${id}`
 
-test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page }) => {
+test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page, hasDrawer }) => {
   await logIn(page, { at: '/admin/configuration' })
   const form = page.locator('form').filter({ has: page.getByLabel('ID de la chaîne') })
   await form.getByLabel('ID de la chaîne').fill('UCvMw4qUIPPwkcZmBRRS0vNA')
@@ -34,7 +34,7 @@ test('« En direct » shows the live the server detects, and the scheduled ones,
 
   // In case a live was left under way, e.g. by an earlier try of this test.
   await standIn(page, 'delete', 'live')
-  await adminMenu(page).getByRole('link', { name: 'en direct' }).click()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'en direct' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'En direct' })).toBeVisible()
   await expect(page.getByText('Aucun direct détecté.')).toBeVisible()
 

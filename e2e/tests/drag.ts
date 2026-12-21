@@ -139,7 +139,10 @@ async function withFinger(page: Page, use: (finger: Pointer) => Promise<void>) {
   }
 }
 
-// Once the page has drawn two more frames, by which time it has followed what was done before.
-async function nextFrames(page: Page) {
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+// Once the page has drawn `count` more frames: two are enough for it to have followed what was done before, and more
+// show that it doesn't.
+export async function nextFrames(page: Page, count = 2) {
+  await page.evaluate(async (count) => {
+    for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame)
+  }, count)
 }
