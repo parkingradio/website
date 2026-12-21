@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Artist } from '../../artist-profile'
 import type { Collective, CollectiveProfile } from '../../collective-profile'
 import type { Session, StudioSet } from '../../session-fields'
-import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
+import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, mockListLayout, moveWithKeyboard, named, requestsTo } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -908,7 +908,7 @@ describe('A collective’s page', () => {
     expect(requestsTo('GET', '/api/admin/sessions?takeover=collective-1')).toHaveLength(1)
   })
 
-  it('says why a session of its takeovers could not be announced, above them, naming it, which keeps its value', async () => {
+  it('says why a session of its takeovers could not be announced, under its row, naming it, which keeps its value', async () => {
     mockFetch({ ...ONDES_PAGE, ...TAKEOVERS, 'PUT /api/admin/sessions/session-1/announced': { ok: false, error: 'No such session' } })
     renderAt('/admin/artistes/collectifs/collective-1')
 
@@ -917,7 +917,7 @@ describe('A collective’s page', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("L'annonce de « ONDES TAKEOVER, sam. 14 nov. 2026 » n'a pas pu être changée : No such session")
-    expect(Boolean(alert.compareDocumentPosition(screen.getByRole('table', { name: 'Sessions' })) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(lineUnder(announced)).toContainElement(alert)
     await waitFor(() => expect(announced).toBeEnabled())
     expect(announced).toHaveValue('false')
   })
@@ -993,7 +993,7 @@ describe('A collective’s page', () => {
     expect(jsonBody(requestsTo('PUT', '/api/admin/sessions/session-1/status')[0])).toEqual({ status: 'done' })
   })
 
-  it("doesn't load its applications again when a takeover's status isn't changed, saying why above its takeovers when it couldn't be", async () => {
+  it("doesn't load its applications again when a takeover's status isn't changed, saying why under its row when it couldn't be", async () => {
     const withEvent: Session = { ...TAKEOVER, raEvent: { id: '6683745', url: 'https://ra.co/events/6683745' } }
     mockFetch({
       ...ONDES_PAGE,
@@ -1015,7 +1015,7 @@ describe('A collective’s page', () => {
     fireEvent.change(status, { target: { value: 'planned' } })
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Le statut de « ONDES TAKEOVER, sam. 14 nov. 2026 » n'a pas pu être changé : No such session")
-    expect(Boolean(alert.compareDocumentPosition(screen.getByRole('table', { name: 'Sessions' })) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(lineUnder(status)).toContainElement(alert)
     await waitFor(() => expect(status).toBeEnabled())
     expect(status).toHaveValue('done')
     expect(requestsTo('GET', '/api/admin/applications?collective=collective-1')).toHaveLength(1)

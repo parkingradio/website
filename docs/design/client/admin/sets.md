@@ -21,11 +21,12 @@ The section lists the sets, each with:
 - "Durée", "Artistes", "Prestation", "Genres", "Liens" and "Statut", as a session's set rows show them (see
   [A session's page](sessions.md#a-sessions-page)). Its status is a dropdown that changes it as soon as another status
   is picked, without confirming, as in the list of sessions (see [The list, in Sessions](sessions.md#the-list)): only
-  the dropdown that changed is locked while it's saved, and when the status can't be changed, the list says why above
-  it, naming the set, and its row keeps its status. A resident can't use the dropdowns of the sets of the sessions that
-  aren't theirs, and nobody can un-cancel the set of a cancelled session (see
-  [Status, in Sessions](../../server/sessions.md#status)): its dropdown can't be used, and says « La session est
-  annulée : on ne peut pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  the dropdown that changed is locked while it's saved, and when the status can't be changed, the list says why under
+  its row, naming the set, and the row keeps its status (see [Errors of actions](layout.md#errors-of-actions)). A
+  resident can't use the dropdowns of the sets of the sessions that aren't theirs, and nobody can un-cancel the set of a
+  cancelled session (see [Status, in Sessions](../../server/sessions.md#status)): its dropdown can't be used, and says
+  « La session est annulée : on ne peut pas rétablir le set. » (see
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
@@ -52,13 +53,12 @@ Under the title, it says who added it and when, and who last changed it and when
 then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
-  It says why it couldn't be changed under them. While its session is cancelled, "planifié" and "joué" can't be used,
-  and say « La session est annulée : on ne peut pas rétablir le set. » (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status can change its
-  session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise, whether the set is a
-  ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), which can be used whatever its
-  status or its session's, and which team member last changed it, and when, and why it couldn't be changed. Residents
-  can't use it, which says « Les résidents ne peuvent pas choisir les ℗picks. » (see
+  While its session is cancelled, "planifié" and "joué" can't be used, and say « La session est annulée : on ne peut
+  pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's
+  status can change its session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise,
+  whether the set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), which can be
+  used whatever its status or its session's, and which team member last changed it, and when. Residents can't use it,
+  which says « Les résidents ne peuvent pas choisir les ℗picks. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see

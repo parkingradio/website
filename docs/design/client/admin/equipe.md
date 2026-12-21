@@ -16,9 +16,10 @@ At `/admin/equipe`: manages the team (see [The team](../../server/team.md)). It'
   [`PUT /api/admin/team-members/:id/role`](../../server/team.md#put-apiadminteam-membersidrole)). Making a team member
   who accepted their invite a resident first asks to confirm « <email> deviendra résident : ses applications connectées,
   comme Claude, seront déconnectées. ». The logged-in team member's own role is only written out. When changing a role
-  fails, the row says why, and shows the role they still have. "révoquer" revokes another team member once confirmed
-  (see [`DELETE /api/admin/team-members/:id`](../../server/team.md#delete-apiadminteam-membersid)), or cancels their
-  invite if they haven't accepted it. Those who haven't can be invited again with "renvoyer", with their role.
+  fails, the line under the row says why, and the row shows the role they still have. "révoquer" revokes another team
+  member once confirmed (see
+  [`DELETE /api/admin/team-members/:id`](../../server/team.md#delete-apiadminteam-membersid)), or cancels their invite if
+  they haven't accepted it. Those who haven't can be invited again with "renvoyer", with their role.
 
 ## Accepting an invite
 

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, scrollsSideways, submitLogin, tabToNext, PHOTO } from './fixtures.ts'
+import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -747,4 +747,49 @@ test("Configuration's table of calendar feeds scrolls sideways on phones, with a
     [line],
     [table.getByRole('textbox', { name: 'Nom' }), table.getByRole('textbox', { name: 'Lien' }), table.getByRole('button', { name: 'enregistrer' }), table.getByRole('button', { name: 'annuler' })],
   )
+})
+
+// With the seeded sessions, which stay as they are, since nothing that changes them reaches the server.
+test("why a session's status can't be changed from the list, or why it can't be deleted, shows where that was done, clear of the player's bar", async ({ page, isMobile }) => {
+  // Narrower than the list, which makes the page scroll sideways, unlike on phones, where the list does on its own.
+  if (!isMobile) await page.setViewportSize({ width: 768, height: 900 })
+  await page.route('**/api/admin/sessions/**', (route) =>
+    route.request().method() === 'GET' ? route.fallback() : route.fulfill({ status: 500, json: { ok: false, error: 'Boom' } }),
+  )
+  page.on('dialog', (dialog) => dialog.accept())
+  await logIn(page, { at: '/admin/sessions?status=all' })
+  const links = page.getByRole('table').locator('tbody td:first-child a')
+  await expect(links.first()).toBeVisible()
+  const paths = await links.evaluateAll((links) => links.map((link) => link.getAttribute('href')!))
+  const [last, middle] = [paths.at(-1)!, paths[Math.floor(paths.length / 2)]]
+  const rowOf = (path: string) => page.getByRole('row').filter({ has: page.locator(`a[href="${path}"]`) })
+  const error = page.getByRole('alert')
+  // How far sideways the page is scrolled.
+  const scrolledBy = () => page.evaluate(() => window.scrollX)
+
+  // The last one, below the screen as the list opens, whose announcement is in the last column, then one in the middle,
+  // whose status is tried twice, each right above the player's bar.
+  await expect(rowOf(last)).not.toBeInViewport()
+  const tried = [[last, 'Annonce'], [middle, 'Statut'], [middle, 'Statut']]
+  for (const [path, label] of tried) {
+    const changed = rowOf(path).getByRole('combobox', { name: new RegExp(`^${label} : `) })
+    await changed.scrollIntoViewIfNeeded()
+    await scrollToPlayerBar(changed)
+    await changed.focus()
+    const before = await scrolledBy()
+    await changed.selectOption(await changed.evaluate((select: HTMLSelectElement) => [...select.options].find((option) => !option.selected)!.value))
+    await expect(error).toContainText(`n'a pas pu être ${label === 'Annonce' ? 'changée' : 'changé'} : Boom`)
+    await expect.poll(() => outOfView(error)).toBeLessThan(1)
+    expect(await withinScreen(error)).toBe(true)
+    expect(await outOfView(changed)).toBeLessThan(1)
+    await expect(changed).toBeFocused()
+    expect(await scrolledBy()).toBe(before)
+  }
+
+  await page.goto(last)
+  const remove = page.getByRole('button', { name: 'supprimer la session' })
+  await remove.press('Enter')
+  await expect(error).toHaveText("La session n'a pas pu être supprimée : Boom")
+  await expect.poll(() => outOfView(error)).toBeLessThan(1)
+  await expect(remove).toBeFocused()
 })

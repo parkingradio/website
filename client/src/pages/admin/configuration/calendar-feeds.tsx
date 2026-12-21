@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
@@ -7,6 +7,7 @@ import { everyOne } from '../../../checks'
 import { FEED_KIND_LABELS, SAVED_SECRET, byWhom, formatDateTime } from '../describe'
 import { useFormOpenedBy } from '../use-form-opened-by'
 import { Button } from '../button'
+import { SpanRow } from '../span-row'
 
 // The calendar feeds that the studio's unavailabilities and holds are read from, in the configuration section (see
 // docs/design/client/admin/configuration.md).
@@ -106,17 +107,8 @@ function changesOf(feed: Feed, fields: FeedFields): Partial<FeedFields> {
   return changes
 }
 
-// A row across the table's four columns, e.g. the form that changes a feed. `headers` is the id of the header its cell
-// is under, rather than the columns'. `continued` when the next row continues it, e.g. the line under the form.
-function SpanRow({ headers, continued, children }: { headers?: string; continued?: boolean; children: ReactNode }) {
-  return (
-    <tr className={continued ? 'admin-table-continued' : undefined}>
-      <td colSpan={4} className="admin-table-span" headers={headers}>
-        <div>{children}</div>
-      </td>
-    </tr>
-  )
-}
+// How many columns the table has.
+const COLUMNS = 4
 
 // A feed's rows, together: its row, or the form that changes it, then, under it, the line that says why its last read
 // failed, or why it couldn't be removed, if either did.
@@ -143,7 +135,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
   return (
     <tbody>
       {editing ? (
-        <SpanRow continued={continued}>
+        <SpanRow columns={COLUMNS} continued={continued}>
           <p className="admin-meta">{byWhom('Ajouté', feed.createdBy, feed.createdAt)}</p>
           {feed.updatedBy && <p className="admin-meta">{byWhom('Modifié', feed.updatedBy, feed.updatedAt)}</p>}
           <FeedForm
@@ -182,7 +174,7 @@ function FeedRows({ feed, onChanged, onRemoved }: { feed: Feed; onChanged: (feed
       {continued && (
         // Across the table, so that a long message doesn't widen a column, and under its feed's name, while its row is
         // shown.
-        <SpanRow headers={editing ? undefined : nameId}>
+        <SpanRow columns={COLUMNS} headers={editing ? undefined : nameId}>
           {failed && (
             <p className="admin-warning">
               La dernière lecture a échoué&nbsp;: {feed.error}.{feed.readAt && ` Dernière lecture réussie le ${formatDateTime(feed.readAt)}.`}

@@ -77,9 +77,10 @@ without a date come first, the most recently added first, then the others, the l
 ("toutes"), which it opens on, and which its address leaves out (`announced=true`, `announced=false`, or nothing).
 A session whose status, or whether it's announced, no longer matches what the buttons show leaves the list as soon as
 that's saved. With "toutes", it stays. Only the dropdown that changed is locked while it's saved. When a session's
-status, or whether it's announced, can't be changed, the list says why above it, naming the session (see
-[Names](#names)), and its row keeps its value. A resident can't use the dropdowns of the sessions that aren't theirs
-(see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+status, or whether it's announced, can't be changed, the list says why under its row, naming the session (see
+[Names](#names)), and the row keeps its value (see [Errors of actions](layout.md#errors-of-actions)). A resident can't
+use the dropdowns of the sessions that aren't theirs (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 A field above the list searches the sessions (see [Searching lists](layout.md#searching-lists)) by their title, their
 type, their takeover's collective, their sets' performers, and their day, written out (e.g. "samedi 14 novembre 2026",
@@ -102,8 +103,7 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   confirm too, naming them and saying that they'll be marked "joué". Un-cancelling it while it has sets first asks to
   confirm too, naming them and saying that they'll stay "annulé" (see [Status](../../server/sessions.md#status)). Under
   it, likewise, whether the session is announced, as "non annoncée" and "annoncée". Un-announcing a session that has an
-  event on RA first asks to confirm too, saying « L'événement sur RA ne sera pas modifié. ». Each says why it couldn't
-  be changed under its own buttons.
+  event on RA first asks to confirm too, saying « L'événement sur RA ne sera pas modifié. ».
   While the session has no date, "annoncée" can't be used, and says « La session n'a pas de date. » (see
   [Controls that can't be used](layout.md#controls-that-cant-be-used)).
   Then the notes the team left about the session for each other (see [Sessions](../../server/sessions.md#sessions)),
@@ -119,9 +119,8 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     isn't one of them, "m'attribuer", which adds them to the assignees the session has when it's pressed, right away,
     without confirming. That only changes the session's assignees, and leaves its other fields as they are, even if they
     changed since the page loaded (see [Changes, in Conventions](../../server/README.md#conventions)). While it's saved,
-    "m'attribuer" is greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)), and when it
-    can't be, it says why under it. Once it's saved, the assignees show, and get the focus. Others are picked, or
-    removed, in the form.
+    "m'attribuer" is greyed out (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Once it's
+    saved, the assignees show, and get the focus. Others are picked, or removed, in the form.
   - "Type": its type.
   - "Takeover de", for a takeover: its collective, linking to it.
   - "Candidature", for a takeover: the application it comes from, linking to its page, and named by when it was

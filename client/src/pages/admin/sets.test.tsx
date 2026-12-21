@@ -5,7 +5,7 @@ import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
 import type { Session, SetWithSession } from '../../session-fields'
-import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, named, requestsTo, spaced, visibleText } from '../../test-utils'
+import { expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, named, requestsTo, spaced, trackScrolling, visibleText } from '../../test-utils'
 import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -395,7 +395,8 @@ describe("Changing a set's status from the list", () => {
     expect(counts('Statut')).toEqual(['tous (7)', 'planifiés (2)', 'joués (3)', 'annulés (2)'])
   })
 
-  it('says why a status could not be changed, naming the set, which keeps its status', async () => {
+  it('says why a status could not be changed, under its row, or above the list while the set is not listed, naming the set, which keeps its status', async () => {
+    const scrolledTo = trackScrolling()
     mockFetch({ ...LIST, 'PUT /api/admin/sets/set-6/status': { ok: false, error: 'A rejected application has no set or session that is planned or done' } })
     renderAt('/admin/sets?status=all')
 
@@ -406,6 +407,13 @@ describe("Changing a set's status from the list", () => {
     )
     await waitFor(() => expect(changed).toBeEnabled())
     expect(changed).toHaveValue('done')
+    expect(lineUnder(changed)).toContainElement(screen.getByRole('alert'))
+    expect(lineUnder(changed)).toHaveClass('admin-status-done')
+    expect(scrolledTo).toEqual([lineUnder(changed)!.querySelector('td > div')])
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name: /^planifiés/ }))
+    expect(changed).not.toBeInTheDocument()
+    expectBetween(screen.getByRole('alert'), screen.getByRole('group', { name: 'Statut' }), screen.getByRole('table'))
   })
 
   it("greys out the dropdowns of a cancelled session's sets, and for a resident, those of the sessions that aren't theirs", async () => {

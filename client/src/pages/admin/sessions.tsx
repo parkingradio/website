@@ -64,6 +64,7 @@ import { ErrorMessage } from './error-message'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { isAssigned } from './roles'
+import { errorOf, unlistedError } from './row-error'
 import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath, setPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -73,6 +74,7 @@ import { Performers, SetCells, SetsTooLong } from './set-cells'
 import { SetFormWithChoices, WithTakeover } from './set-form'
 import type { InitialSet, TakeoverCollective } from './set-form'
 import { DragHandle, SortableList } from './sortable'
+import { EntryRow } from './span-row'
 import { TooltipLink } from './tooltip-link'
 import { useEveryRaEvent } from './use-every-ra-event'
 import { confirmAnnouncing, confirmStatus, useSessionChanges } from './use-session-changes'
@@ -139,19 +141,19 @@ function SessionTypeName({ session }: { session: Session }) {
 
 // Sessions, as listed in this section, or on a collective's page, under the heading whose id is `labelledBy`, where the
 // type is left out since they're all its takeovers. The columns sort the list when there's `sorting`, and their status,
-// and whether they're announced, are dropdowns that change them with `changes` (see `useSessionChanges`). The links to the
-// sessions' pages keep `linkQuery`, the list they go through, if any.
+// and whether they're announced, are dropdowns that change them with `changes` (see `useSessionChanges`), whose error
+// shows under its session's row. The links to the sessions' pages keep `linkQuery`, the list they go through, if any.
 function SessionsTable({
   sessions,
   sorting,
-  changes: { changeStatus, announce },
+  changes: { changeStatus, announce, error },
   linkQuery = '',
   labelledBy,
   withType = true,
 }: {
   sessions: Session[]
   sorting?: Sorting<SessionColumn>
-  changes: Pick<SessionChanges, 'changeStatus' | 'announce'>
+  changes: SessionChanges
   linkQuery?: string
   labelledBy?: string
   withType?: boolean
@@ -180,7 +182,7 @@ function SessionsTable({
       </thead>
       <tbody>
         {sessions.map((session) => (
-          <tr key={session.id} className={`admin-status-${session.status}`}>
+          <EntryRow key={session.id} columns={withType ? 7 : 6} className={`admin-status-${session.status}`} error={errorOf(error, session.id)}>
             <td className="admin-day">
               <Link to={sessionPath(session) + linkQuery}>{sessionDay(session)}</Link>
             </td>
@@ -214,7 +216,7 @@ function SessionsTable({
                 onChange={(announced) => announce(session, announced)}
               />
             </td>
-          </tr>
+          </EntryRow>
         ))}
       </tbody>
     </table>
@@ -240,7 +242,6 @@ export function OwnSessions({
         <NewSessionLink to={newPath} />
       </div>
       {sessions.kind === 'error' && <SessionsFailure message={sessions.message} />}
-      <ErrorMessage error={changes.error} />
       {sessions.kind === 'loaded' &&
         (sessions.value.sessions.length === 0 ? (
           <p className="admin-placeholder">Aucune session.</p>
@@ -409,7 +410,7 @@ function SessionsList() {
         count={(announced) => withAnnounced(foundWithStatus, announced).length}
         onChange={setAnnounced}
       />
-      <ErrorMessage error={changes.error} />
+      <ErrorMessage error={unlistedError(changes.error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
       ) : (
@@ -484,8 +485,8 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     return application && session.status !== 'cancelled' && !notTheirs ? { kind: 'newSet', application } : null
   })
   const [busy, setBusy] = useState(false)
-  // Why the session's status couldn't be changed, or why it couldn't be deleted.
-  const [error, setError] = useState<ReactNode>(null)
+  // Why its status couldn't be changed.
+  const [statusError, setStatusError] = useState<ReactNode>(null)
   // Why whether it's announced couldn't be changed.
   const [announcedError, setAnnouncedError] = useState<ReactNode>(null)
   // Whether the team member is being added to its assignees, and why that failed.
@@ -494,6 +495,8 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   const you = useLoggedInUser()
   // Why a set's status couldn't be changed, or its new place saved.
   const [setsError, setSetsError] = useState<ReactNode>(null)
+  // Why it couldn't be deleted.
+  const [deleteError, setDeleteError] = useState<ReactNode>(null)
   // The id of what gets the focus once what had it is gone: the session's assignees, once « m'attribuer » added the team
   // member to them, or « Publier sur RA », once the panel it opened is closed.
   const focusNext = useRef<string | null>(null)
@@ -521,20 +524,21 @@ function LoadedSession({ loaded }: { loaded: Session }) {
   // Opening a form, or closing one once it's saved, also clears what the page said went wrong.
   const openForm = (form: OpenForm) => {
     showForm(form)
-    setError(null)
+    setStatusError(null)
     setAnnouncedError(null)
     setAssignError(null)
     setSetsError(null)
+    setDeleteError(null)
   }
   const close = () => showForm(null)
 
   const changeStatus = async (status: SessionStatus) => {
     if (!confirmStatus(session, status)) return
     setBusy(true)
-    setError(null)
+    setStatusError(null)
     const result = await api.PUT('/api/admin/sessions/{id}/status', { params, body: { status } })
     setBusy(false)
-    if (!result.ok) return setError(failure("Le statut n'a pas pu être changé", result, session.id))
+    if (!result.ok) return setStatusError(failure("Le statut n'a pas pu être changé", result, session.id))
     setSession(result.session)
     // Sets can't be added to a cancelled session.
     if (status === 'cancelled' && open?.kind === 'newSet') close()
@@ -601,13 +605,13 @@ function LoadedSession({ loaded }: { loaded: Session }) {
     const sets = session.sets.length
     if (!window.confirm(`${raEventKept(session)}Supprimer définitivement cette session${sets > 0 ? ` et ${sets === 1 ? 'son set' : `ses ${sets} sets`}` : ''} ?`)) return
     setBusy(true)
-    setError(null)
+    setDeleteError(null)
     const result = await api.DELETE('/api/admin/sessions/{id}', { params })
     if (result.ok) {
       navigate(address.listPath)
     } else {
       setBusy(false)
-      setError(`La session n'a pas pu être supprimée : ${result.error}`)
+      setDeleteError(`La session n'a pas pu être supprimée : ${result.error}`)
     }
   }
 
@@ -628,7 +632,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         onChange={changeStatus}
       />
       {session.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', session.statusUpdatedBy, session.statusUpdatedAt)}</p>}
-      <ErrorMessage error={error} />
+      <ErrorMessage error={statusError} />
       {/* Whether it's announced, under its status. */}
       <StatusButtons
         label="Annonce"
@@ -801,6 +805,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
 
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
+      <ErrorMessage error={deleteError} />
       <Button unavailable={cantDelete} onClick={remove} busy={busy}>
         supprimer la session
       </Button>

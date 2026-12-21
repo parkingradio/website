@@ -718,7 +718,9 @@
 /* A cell across a table's columns, under a row that it continues, e.g. the line under a calendar feed's row that says why
    its last read failed, or the form that changes it, in place of the row. Its text wraps, unlike the first and the last
    columns', and its buttons are a form's, rather than a row's (see above). Its content is in a single element, which
-   doesn't count towards the columns' widths, or a long message would widen them, and squeeze the others. */
+   doesn't count towards the columns' widths, or a long message would widen them, and squeeze the others. It's no wider
+   than the section (see `.admin-inner`), and stays in view when the page is scrolled sideways to a table's last columns,
+   e.g. on a tablet. */
 .admin-table td.admin-table-span {
   padding-right: 0;
   overflow-wrap: anywhere;
@@ -726,9 +728,12 @@
 
 .admin-table-span > * {
   contain: inline-size;
+  position: sticky;
+  left: 24px;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  max-width: min(100vw - 17rem, 1000px - 14rem);
 }
 
 .admin-table-span > * > :is(p, form) {
@@ -1589,9 +1594,9 @@ tr[data-dragging] > td {
   }
 
   .admin-table-span > * {
-    position: sticky;
     left: 0;
     width: 100cqw;
+    max-width: none;
   }
 
   /* With room for the focus ring of its fields and buttons, which the table, scrolling, would cut off at its edges. */

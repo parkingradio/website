@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { api } from '../../api/client'
 import type { Session, SessionStatus } from '../../session-fields'
 import { RA_EVENT_KEPT, SESSION_STATUS_LABELS, SET_STATUS_LABELS, raEventKept, sessionName, setTitle } from './describe'
 import type { Announced } from './describe'
+import type { RowError } from './row-error'
 import { failure } from './session-errors'
 
 // Whether to go ahead with making `session` `announced` or not: only un-announcing an announced session with an event on
@@ -48,13 +48,13 @@ type Changed = { ok: true; session: Session } | ({ ok: false } & Parameters<type
 // why the last change couldn't be made, if it couldn't. `statusChanged` is called once a status is saved.
 export function useSessionChanges({ statusChanged }: { statusChanged?: () => void } = {}) {
   const [changed, setChanged] = useState<Record<string, Session>>({})
-  const [error, setError] = useState<ReactNode>(null)
+  const [error, setError] = useState<RowError | null>(null)
   // Shows `session` as `request` saved it, or else says why `what` couldn't be done, and resolves to whether it was saved.
   const change = async (session: Session, what: string, request: Promise<Changed>) => {
     setError(null)
     const result = await request
     if (result.ok) setChanged((changed) => ({ ...changed, [session.id]: result.session }))
-    else setError(failure(what, result, session.id))
+    else setError({ id: session.id, message: failure(what, result, session.id) })
     return result.ok
   }
   return {

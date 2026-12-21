@@ -6,7 +6,7 @@ import type { Application } from '../../application-fields'
 import type { Collective } from '../../collective-profile'
 import { setsWithSession } from '../../session-fields'
 import type { Session, StudioSet } from '../../session-fields'
-import { CONFIG, clearUnreadable, dayInput, expectBusy, expectUnavailable, expectUsable, held, jsonBody, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, typeTime, typeUnreadable, visibleText } from '../../test-utils'
+import { CONFIG, clearUnreadable, dayInput, expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, trackScrolling, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
 import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, unfold, withStatus } from './sessions-test-data'
 
@@ -358,7 +358,7 @@ describe('Announcing a session from the list', () => {
     expect(changed).toHaveValue('true')
   })
 
-  it('says why it could not be changed, above the list, naming the session, which keeps its value, until the next change', async () => {
+  it('says why it could not be changed, under its row, naming the session, which keeps its value, until the next change', async () => {
     mockFetch({ ...LIST, [PUT]: { ok: false, error: 'No such session' } })
     renderAt('/admin/sessions?status=all')
 
@@ -367,7 +367,7 @@ describe('Announcing a session from the list', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("L'annonce de « ONDES TAKEOVER, sam. 14 nov. 2026 » n'a pas pu être changée : No such session")
-    expect(Boolean(alert.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(lineUnder(changed)).toContainElement(alert)
     await waitFor(() => expect(changed).toBeEnabled())
     expect(changed).toHaveValue('false')
 
@@ -492,7 +492,7 @@ describe("Changing a session's status from the list", () => {
     expect(changed).toHaveValue('planned')
   })
 
-  it('says why it could not be changed, above the list, naming the session and linking to the one in the way, which keeps its value', async () => {
+  it('says why it could not be changed, under its row, in its color, naming the session and linking to the one in the way, which keeps its value', async () => {
     const error = { ok: false, error: 'Another session overlaps this one', session: SESSIONS[2], set: null }
     mockFetch({ ...LIST, 'PUT /api/admin/sessions/session-4/status': error })
     renderAt('/admin/sessions?status=cancelled')
@@ -505,10 +505,39 @@ describe("Changing a session's status from the list", () => {
       "Le statut de « LIVE PERFORMANCE, lun. 31 août 2026 » n'a pas pu être changé : Another session overlaps this one (SOIRÉE, ven. 2 oct. 2026)",
     )
     expect(within(alert).getByRole('link')).toHaveAttribute('href', '/admin/sessions/session-3')
-    expect(Boolean(alert.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(lineUnder(changed)).toContainElement(alert)
     await waitFor(() => expect(changed).toBeEnabled())
     expect(changed).toHaveValue('cancelled')
-    expect(rows()).toHaveLength(1)
+    expect(days()).toEqual(['lun. 31 août 2026', expect.stringMatching(/^Le statut de/)])
+    expect(lineUnder(changed)).toHaveClass('admin-status-cancelled')
+  })
+
+  it('keeps why under its row when the list is sorted, and above the list while its session is not listed, and brings it into view only once', async () => {
+    const scrolledTo = trackScrolling()
+    mockFetch({ ...LIST, 'PUT /api/admin/sessions/session-3/status': { ok: false, error: 'Boom' } })
+    renderAt('/admin/sessions?status=all')
+
+    const changed = await select('SOIRÉE, ven. 2 oct. 2026')
+    fireEvent.change(changed, { target: { value: 'planned' } })
+    const shown = await screen.findByRole('alert')
+    expect(lineUnder(changed)).toContainElement(shown)
+    expect(scrolledTo).toEqual([lineUnder(changed)!.querySelector('td > div')])
+
+    const order = days()
+    fireEvent.click(screen.getByRole('button', { name: 'Nom' }))
+    expect(days()).not.toEqual(order)
+    expect(lineUnder(changed)).toContainElement(screen.getByRole('alert'))
+
+    const field = screen.getByRole('searchbox', { name: 'Rechercher' })
+    fireEvent.change(field, { target: { value: 'ondes' } })
+    await waitFor(() => expect(changed).not.toBeInTheDocument())
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent("Le statut de « SOIRÉE, ven. 2 oct. 2026 » n'a pas pu être changé : Boom")
+    expectBetween(alert, screen.getByRole('group', { name: 'Annonce' }), screen.getByRole('table'))
+
+    fireEvent.change(field, { target: { value: '' } })
+    expect(lineUnder(await select('SOIRÉE, ven. 2 oct. 2026'))).toContainElement(screen.getByRole('alert'))
+    expect(scrolledTo).toHaveLength(1)
   })
 })
 
@@ -2274,6 +2303,39 @@ describe("A session's page", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'supprimer la session' }))
     expect(confirm).toHaveBeenLastCalledWith('Supprimer définitivement cette session et ses 2 sets ?')
     expect(requestsTo('DELETE', '/api/admin/sessions/session-2')).toHaveLength(0)
+  })
+
+  it("says why it couldn't be deleted above its button, which keeps the focus, and why its status couldn't be changed under its buttons, until each is tried again, or a form opens", async () => {
+    const failing = { ...PAGE, 'PUT /api/admin/sessions/session-1/status': { ok: false, error: 'Bang' }, 'DELETE /api/admin/sessions/session-1': { ok: false, error: 'Boom' } }
+    mockFetch(failing)
+    renderAt('/admin/sessions/session-1')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    const remove = await screen.findByRole('button', { name: 'supprimer la session' })
+    const status = screen.getByRole('group', { name: 'Statut' })
+    remove.focus()
+    fireEvent.click(remove)
+    const why = await screen.findByText("La session n'a pas pu être supprimée : Boom")
+    expect(why).toHaveAttribute('role', 'alert')
+    expectBetween(why, screen.getByRole('heading', { name: 'Supprimer' }), remove)
+    expect(remove).toHaveFocus()
+
+    // Neither takes the other's place.
+    fireEvent.click(within(status).getByRole('button', { name: 'annulée' }))
+    const whyStatus = await screen.findByText("Le statut n'a pas pu être changé\u00a0: Bang", { normalizer: (text) => text })
+    expectBetween(whyStatus, status, screen.getByRole('group', { name: 'Annonce' }))
+    expect(why).toBeInTheDocument()
+
+    const answer = held()
+    mockFetch({ ...failing, 'DELETE /api/admin/sessions/session-1': answer.body })
+    fireEvent.click(remove)
+    expect(why).not.toBeInTheDocument()
+    expect(whyStatus).toBeInTheDocument()
+    await answer.answer({ ok: false, error: 'Boom' })
+    expect(await screen.findByText("La session n'a pas pu être supprimée : Boom")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ajouter un set' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it("lets residents change the sessions they're among the assignees of, their flyer and their sets, but not delete them, nor change their assignees", async () => {

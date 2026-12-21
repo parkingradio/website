@@ -7,6 +7,7 @@ import { useTabShownCount } from '../../api/use-tab-shown'
 import { useReportConflicts } from './conflict-count'
 import { ANNOUNCED_LABELS, SESSION_STATUS_LABELS, formatMonth } from './describe'
 import { useQueryParams } from './list'
+import { useBroughtIntoView } from './use-brought-into-view'
 import { ChosenDay } from './calendrier/day'
 import { NewSessionForm } from './calendrier/new-session'
 import { Issues } from './calendrier/issues'
@@ -151,6 +152,7 @@ export function Calendrier() {
   const reads = useCalendar(from, to, changes)
   const conflicts = useConflicts(changes)
   const feeds = useFeedsRefresh(changed)
+  const feedsError = useBroughtIntoView<HTMLParagraphElement>(feeds.error)
   // The token of the legend's links to the team member's calendars, read once, rather than each time the legend is
   // shown again.
   const subscription = useApi('/api/admin/ics-subscription-token')
@@ -231,11 +233,6 @@ export function Calendrier() {
           Les conflits n'ont pas pu être chargés&nbsp;: {conflicts.error}
         </p>
       )}
-      {feeds.error !== null && (
-        <p className="admin-error" role="alert">
-          Les calendriers externes n'ont pas pu être relus&nbsp;: {feeds.error}
-        </p>
-      )}
       {(reads.last || conflicts.conflicts) && (
         <Issues
           calendar={reads.last}
@@ -290,6 +287,11 @@ export function Calendrier() {
           </Button>
         </div>
       </div>
+      {feeds.error !== null && (
+        <p ref={feedsError} className="admin-error" role="alert">
+          Les calendriers externes n'ont pas pu être relus&nbsp;: {feeds.error}
+        </p>
+      )}
       <p className="visually-hidden" role="status">
         {feeds.said}
       </p>
