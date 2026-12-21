@@ -249,6 +249,18 @@ export function longDay(day: string): string {
   return new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(day))
 }
 
+// Opens the session form with `open`, e.g. a click on « modifier », and waits until the lists it picks from, which it
+// loads each time it opens, have arrived: the collectives, the applications, the team members, which « Ajouter un
+// responsable » waits for, and RA's events. What's typed in the form while they arrive sometimes never reaches its field
+// in WebKit (#491).
+export async function openSessionForm(page: Page, open: () => Promise<unknown>) {
+  const lists = ['/api/admin/collectives', '/api/admin/applications', '/api/admin/team-members', '/api/admin/ra-events']
+  const read = lists.map((path) => page.waitForResponse((response) => new URL(response.url()).pathname === path).then((response) => response.finished()))
+  await open()
+  await Promise.all(read)
+  await expect(page.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeEnabled()
+}
+
 // The date of a session's start or end, `when`, in the session form's « Quand », within `scope`, and its time.
 export const dayInput = (scope: Page | Locator, when: 'Début' | 'Fin') => scope.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
 export const timeField = (scope: Page | Locator, when: 'Début' | 'Fin') =>
