@@ -1,7 +1,7 @@
 import type { Locator, Page, Request } from '@playwright/test'
 import { addDays, quebecInstant } from '../../client/src/quebec-time.ts'
 import { drag, moveWithKeyboard, pickUp } from './drag.ts'
-import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording } from './fixtures.ts'
+import { test, expect, admin, adminMenu, colleague, dayInput, fillTime, holdBack, logIn, longDay, NARROW, own, openSessionForm, openSetForm, scrollsSideways, tabToNext, timeField, unfoldRecording } from './fixtures.ts'
 
 // The sessions and their sets: the seeded ones (see seed-data.ts), searched and listed on their artists' and collectives'
 // pages, and sessions that tests add, change and delete, in Québec time, whatever the browser's time zone.
@@ -264,8 +264,9 @@ test("a takeover's set form offers its collective's artists first, in its order,
   await picker.press('Escape')
   await set.getByRole('button', { name: 'annuler' }).click()
 
-  // As its collective is picked on « nouvelle session ».
-  await page.goto('/admin/sessions/nouvelle')
+  // As its collective is picked on « nouvelle session », typed in once the form has what it picks from (see
+  // `openSessionForm`).
+  await openSessionForm(page, () => page.goto('/admin/sessions/nouvelle'))
   await page.getByRole('radio', { name: 'Takeover' }).check()
   await page.getByRole('combobox', { name: 'Collectif' }).fill('Collectif Béton')
   await page.getByRole('option', { name: /^Collectif Béton/ }).click()
@@ -1038,8 +1039,8 @@ test("a session is taken with « m'attribuer », then given to another team memb
   await value(page, 'Responsable').getByRole('button', { name: "m'attribuer" }).click()
   await expect(value(page, 'Responsable')).toHaveText(`${admin.email} (vous)`)
 
-  // Given to another team member too, in its form.
-  await page.getByRole('button', { name: 'modifier' }).click()
+  // Given to another team member too, in its form, typed in once it has what it picks from (see `openSessionForm`).
+  await openSessionForm(page, () => page.getByRole('button', { name: 'modifier' }).click())
   const assignees = page.getByRole('group', { name: 'Responsables' })
   await assignees.getByRole('combobox', { name: 'Ajouter un responsable' }).fill(colleague)
   await page.getByRole('option', { name: colleague, exact: true }).click()
