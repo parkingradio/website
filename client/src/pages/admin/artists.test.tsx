@@ -1164,7 +1164,7 @@ describe('Adding an artist', () => {
     fireEvent.blur(soundcloud)
     expect(soundcloud).toHaveValue('aurore')
     expect(errorOf(soundcloud)).toBeNull()
-    expect(screen.getByRole('link', { name: 'vérifier ↗' })).toHaveAttribute('href', 'https://soundcloud.com/aurore')
+    expect(screen.getByRole('link', { name: 'vérifier\u00a0↗' })).toHaveAttribute('href', 'https://soundcloud.com/aurore')
   })
 
   it('brings the first wrong link into focus when the form is sent', async () => {

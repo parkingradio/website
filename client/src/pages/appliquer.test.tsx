@@ -1063,7 +1063,7 @@ describe('Appliquer', () => {
     fireEvent.change(soundcloud, { target: { value: 'https://soundcloud.com/parkingdotradio/wobbla' } })
     fireEvent.blur(soundcloud)
     expect(soundcloud).toHaveValue('parkingdotradio')
-    expect(screen.getByRole('link', { name: 'vérifier le lien ↗' })).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio')
+    expect(screen.getByRole('link', { name: 'vérifier le lien\u00a0↗' })).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio')
 
     const instagram = screen.getByLabelText('Instagram')
     fireEvent.change(instagram, { target: { value: 'https://soundcloud.com/foo' } })
@@ -1101,7 +1101,7 @@ describe('Appliquer', () => {
     const soundcloud = screen.getByLabelText('SoundCloud')
     expect(paste(soundcloud, 'https://soundcloud.com/exemple-dj')).toBe(false)
     expect(soundcloud).toHaveValue('exemple-dj')
-    expect(screen.getByRole('link', { name: 'vérifier le lien ↗' })).toHaveAttribute('href', 'https://soundcloud.com/exemple-dj')
+    expect(screen.getByRole('link', { name: 'vérifier le lien\u00a0↗' })).toHaveAttribute('href', 'https://soundcloud.com/exemple-dj')
     expect(screen.getByText('soundcloud.com/')).toBeInTheDocument()
 
     // Whatever was there before.

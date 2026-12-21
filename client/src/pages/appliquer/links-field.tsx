@@ -95,7 +95,7 @@ export function LinksField({ values, onChange, showErrors, invalid, idPrefix }: 
                   <>
                     ✓{' '}
                     <a href={site.url(value)} target="_blank" rel="noreferrer">
-                      vérifier le lien ↗
+                      vérifier le lien&nbsp;↗
                     </a>
                   </>
                 ) : showError ? (

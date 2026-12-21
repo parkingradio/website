@@ -25,7 +25,7 @@ Each event shows its date, and:
 - Its flyer, at its 320-pixel size (see [Photos](../server/artists.md#photos)), downloaded once it's about to come into
   view, and shown as a small square thumbnail, cropped from the middle. Events without a flyer get a plain placeholder.
 
-When the event has an event on RA, its flyer, title and a "voir sur RA" button link to it. Otherwise, neither its flyer
+When the event has an event on RA, its flyer, title and a "voir sur RA ↗" button link to it. Otherwise, neither its flyer
 nor its title is a link, and there's no button.
 
 If the events can't be loaded, for any reason, the page says so and links to the promoter page instead.

@@ -87,11 +87,11 @@ one line, with:
   "à confirmer" for the others.
 - Its title, in lowercase, as a tag.
 - Its times.
-- "voir sur RA →", a link to its event on RA, when it has one, which opens in a new tab, and which screen readers name
+- "voir sur RA ↗", a link to its event on RA, when it has one, which opens in a new tab, and which screen readers name
   after the event, e.g. "voir sur RA : SYNTH MEETUPS, samedi 3 octobre 2026".
 
 A cancelled event stays listed, crossed out, with an "annulé" tag. Tags aren't links. On narrow screens like phones,
-the title and the times go under the lineup, and the link, on the lineup's line, reads "RA →". The flyer goes under the
+the title and the times go under the lineup, and the link, on the lineup's line, reads "RA ↗". The flyer goes under the
 date, as wide as the date's column, and just as far down on the lines that leave the date out, so that the flyers line
 up down the list.
 
@@ -141,7 +141,7 @@ its date and how many events it has, e.g. "jeudi 11 décembre 2026, 2 événemen
 ## Boxes linking to RA
 
 In "cette semaine" and the calendar, except on narrow screens like phones, the box of an event that has an event on RA
-links to it, as "voir sur RA →" does in the list: the whole box is clickable, and opens the event on RA in a new tab.
+links to it, as "voir sur RA ↗" does in the list: the whole box is clickable, and opens the event on RA in a new tab.
 Screen readers read what the box says, then the link, named as the list's, e.g. "voir sur RA : SYNTH MEETUPS, samedi 3
 octobre 2026". The box shows it's clickable: under the pointer, which becomes a hand, it inverts, black, with its words
 in white but its title in light grey, past events' grey boxes too. With the keyboard, it's outlined as the page's other

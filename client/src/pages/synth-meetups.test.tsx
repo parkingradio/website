@@ -123,7 +123,7 @@ describe('SynthMeetups', () => {
     mockFetch({ '/api/events': { ok: false, error: 'Something went wrong' } })
     renderPage()
 
-    expect(await screen.findByRole('link', { name: /Resident Advisor/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
+    expect(await screen.findByRole('link', { name: /Resident Advisor\s↗$/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
   })
 
   it.each([

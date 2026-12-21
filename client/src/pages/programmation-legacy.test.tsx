@@ -123,7 +123,7 @@ describe('Programmation (legacy)', () => {
     mockFetch({ '/api/events': { ok: false, error: 'Events are unavailable right now' } })
     renderPage()
 
-    expect(await screen.findByRole('link', { name: /Resident Advisor/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /Resident Advisor\s↗$/ })).toHaveAttribute(
       'href',
       'https://ra.co/promoters/183980',
     )
@@ -176,7 +176,7 @@ describe('ProgrammationList', () => {
     const links = within(rowOf('mixes')).getAllByRole('link', { hidden: true })
     expect(links).toHaveLength(3)
     for (const link of links) expect(link).toHaveAttribute('href', 'https://ra.co/events/2201001')
-    expect(within(rowOf('mixes')).getByRole('link', { name: 'GUEST MIXES sur RA' })).toHaveTextContent('voir sur RA →')
+    expect(within(rowOf('mixes')).getByRole('link', { name: 'GUEST MIXES sur RA' })).toHaveTextContent('voir sur RA ↗')
     expect(within(rowOf('cancelled')).getByRole('link', { name: '[CANCELLED] HAUTE RIVE TAKEOVER sur RA' })).toBeInTheDocument()
   })
 

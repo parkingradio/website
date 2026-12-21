@@ -7,7 +7,7 @@ export function NotFound() {
     <div className="not-found">
       <h1>Page introuvable</h1>
       <p>Cette page n'existe pas.</p>
-      <Link to="/">retour à l'accueil</Link>
+      <Link to="/">retour à l'accueil&nbsp;→</Link>
     </div>
   )
 }

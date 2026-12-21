@@ -22,7 +22,7 @@ test('Programmation lists the announced sessions by month, with a line each, and
   await flyer.scrollIntoViewIfNeeded()
   await expect(flyer).toHaveJSProperty('naturalWidth', 320)
   if (isMobile) {
-    await expect(meetup.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+    await expect(meetup.getByRole('link')).toHaveText('RA ↗', { useInnerText: true })
     // The flyer is under the date, as wide as its column, left of the lineup.
     const [flyerBox, dateBox, mainBox] = await Promise.all(['.flyer', '.date', '.main'].map(async (part) => (await meetup.locator(part).boundingBox())!))
     expect(flyerBox.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height)
@@ -30,7 +30,7 @@ test('Programmation lists the announced sessions by month, with a line each, and
     expect(flyerBox.width).toBeCloseTo(dateBox.width, 0)
     expect(flyerBox.x + flyerBox.width).toBeLessThanOrEqual(mainBox.x)
   } else {
-    await expect(meetup.getByRole('link')).toHaveText('voir sur RA →', { useInnerText: true })
+    await expect(meetup.getByRole('link')).toHaveText('voir sur RA ↗', { useInnerText: true })
   }
   // The title in lowercase, and the lineup in capitals.
   await expect(meetup.locator('.tag.title')).toHaveCSS('text-transform', 'lowercase')
@@ -119,7 +119,7 @@ test('Programmation shows the events a month at a time in « calendrier », with
     // Its line, as in the list, with its link to RA.
     const line = page.locator('.calendar-events li.event').filter({ hasText: 'OPEN JAM' })
     await expect(line.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2403003')
-    await expect(line.getByRole('link')).toHaveText('RA →', { useInnerText: true })
+    await expect(line.getByRole('link')).toHaveText('RA ↗', { useInnerText: true })
     await expect(line.locator('.flyer img')).toBeVisible()
   } else {
     const meetup = month.getByRole('cell', { name: new RegExp(`^${longDay(2)}`) }).locator('li').filter({ hasText: 'OPEN JAM' })
