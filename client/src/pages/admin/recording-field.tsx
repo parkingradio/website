@@ -55,7 +55,6 @@ export function RecordingField({
             onSelect={onChange}
             filter={filter}
             typedOption={typedOption}
-            placeholder={loaded.kind === 'loading' ? kind.loading : kind.placeholder}
             onBlur={onLeave}
             unpickedError={unpickedError}
             onUnpicked={onUnpicked}

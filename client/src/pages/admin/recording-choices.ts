@@ -41,8 +41,6 @@ export type RecordingKind = {
   // What screen readers name the button that the field is folded behind (see set-form.tsx).
   unfold: string
   none: string
-  loading: string
-  placeholder: string
   // The link that `link` is, reduced as the server reduces it, or null when it isn't one.
   linkOf: (link: string) => string | null
   // What the field says when the list can't be read, with why.
@@ -56,8 +54,6 @@ export const SOUNDCLOUD: RecordingKind = {
   label: 'SoundCloud',
   unfold: 'ajouter une piste SoundCloud',
   none: 'Aucune piste SoundCloud',
-  loading: 'chargement des pistes…',
-  placeholder: 'choisir une piste, ou coller son lien…',
   linkOf: soundcloudTrackLink,
   // Without saying that a link can be given instead: the server reads the set's new track from SoundCloud, which it
   // can't read either then, e.g. until the SoundCloud app's credentials are entered.
@@ -70,8 +66,6 @@ export const YOUTUBE: RecordingKind = {
   label: 'YouTube',
   unfold: 'ajouter une vidéo YouTube',
   none: 'Aucune vidéo YouTube',
-  loading: 'chargement des vidéos…',
-  placeholder: 'choisir une vidéo, ou coller son lien…',
   // Only links: a video's id alone, which the server takes, would be taken for a search.
   linkOf: (link) => {
     const id = youtubeVideoId(link)

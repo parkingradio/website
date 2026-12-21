@@ -599,7 +599,6 @@ function RaEventField({
         onSelect={(key) => onChange(key ? { id: key, url: raEventUrl(key) } : null)}
         filter={filter}
         typedOption={typedOption}
-        placeholder={loaded.kind === 'loading' ? 'chargement des événements…' : 'choisir un événement, ou coller son lien…'}
         onBlur={onLeave}
         unpickedError="Choisissez un événement RA dans la liste, ou collez son lien."
         onUnpicked={onUnpicked}
