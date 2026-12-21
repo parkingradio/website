@@ -271,7 +271,7 @@ const RECORDINGS = {
 // picks from: the artists and the applications, and for a takeover its collective, which « Ajouter un artiste » waits
 // for, and Parking Radio's tracks and videos, which it reads each time it opens, even while their fields are folded,
 // and which those that aren't then list once opened, or say couldn't be read. What's typed in the form while they
-// arrive sometimes never reaches its field in WebKit (#491).
+// arrive sometimes never reaches its field in WebKit (#491). It leaves the focus in the last of those it opened.
 export async function openSetForm(scope: Page | Locator, open: () => Promise<unknown>) {
   const page = 'goto' in scope ? scope : scope.page()
   const lists = ['/api/admin/radio/soundcloud-tracks', '/api/admin/video/youtube-videos']
@@ -282,7 +282,7 @@ export async function openSetForm(scope: Page | Locator, open: () => Promise<unk
   for (const [name, { notRead }] of Object.entries(RECORDINGS)) {
     const field = scope.getByRole('combobox', { name })
     if ((await field.count()) === 0) continue
-    // An option after none, or what it says when they couldn't be read.
+    // An option after none, which assumes that the list isn't empty, or what it says when it couldn't be read.
     await field.click()
     await expect(scope.getByRole('option').nth(1).or(scope.getByText(notRead))).toBeVisible()
     await field.press('Escape')

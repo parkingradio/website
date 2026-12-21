@@ -942,8 +942,8 @@ describe("A set's form, on its page", () => {
   describe('its track and its video', () => {
     it("lists Parking Radio's tracks and videos, the most recent first, other sets' greyed out with their names, but not the set's own link when it isn't among them", async () => {
       await openSet('set-1', { mocks: { 'PATCH /api/admin/sets/set-1': { ok: true, session: SESSION } } })
-      // Once the tracks are read. Not its own link, which only the field shows, since it isn't listed once its track
-      // was renamed, apart from its track, which is listed by its title and the day it was uploaded, and can be picked.
+      // Once the tracks are read: its own link isn't listed, since its track was renamed, and only the field shows it;
+      // its track is listed by its title and the day it was uploaded, and can be picked.
       fireEvent.click(recordingField('SoundCloud'))
       await waitFor(() =>
         expect(options()).toEqual([
