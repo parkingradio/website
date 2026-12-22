@@ -1,11 +1,18 @@
-# The server and nginx log to their standard output, which Docker keeps on the instance's disk, without a limit by
-# default: keep at most the last 500 MB of each, so that a flood of requests can't fill the disk. It's set here rather
-# than in Docker's daemon.json so that it sits with the stack it applies to, and `docker compose config` shows it.
-x-logging: &logging
-  driver: json-file
-  options:
-    max-size: 100m
-    max-file: "5"
+# The server and nginx log to their standard output, which Docker sends to CloudWatch Logs, to a group for each, in a
+# stream named after the instance (see deployment/main/logs.tf). It's set here rather than in Docker's daemon.json so
+# that it sits with the stack it applies to, and `docker compose config` shows it.
+#
+# Non-blocking: when CloudWatch is slow or can't be reached, the lines that don't fit Docker's buffer are left out of
+# CloudWatch, rather than the containers waiting on their output, which would hang the site. Docker also keeps the
+# server's last lines on the instance's disk, at most 5 files of 20 MB, which `docker compose logs app` reads, e.g. in
+# the deploy's handover. nginx's lines have visitors' addresses, so they're only kept in CloudWatch.
+#
+# INSTANCE_ID comes from .env (see user_data): without it, `docker compose create` fails, rather than Docker naming
+# the streams after the containers.
+x-awslogs: &awslogs
+  awslogs-region: ${aws_region}
+  awslogs-stream: $${INSTANCE_ID:?missing from .env}
+  mode: non-blocking
 
 services:
   app:
@@ -21,7 +28,11 @@ services:
     # each would otherwise leave the host a core of a few hundred MB to write.
     ulimits:
       core: 0
-    logging: *logging
+    logging:
+      driver: awslogs
+      options:
+        <<: *awslogs
+        awslogs-group: ${server_log_group}
 
   nginx:
     image: nginx:1.27-alpine
@@ -35,4 +46,9 @@ services:
       - ./certs/origin.key:/etc/nginx/certs/origin.key:ro
     depends_on:
       - app
-    logging: *logging
+    logging:
+      driver: awslogs
+      options:
+        <<: *awslogs
+        awslogs-group: ${nginx_log_group}
+        cache-disabled: "true"

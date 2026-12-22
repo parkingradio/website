@@ -28,8 +28,10 @@ data "aws_iam_openid_connect_provider" "github_actions" {
   }
 }
 
-# Only the environments in var.deploy_environments, running the `deploy.yml` workflow in this repo,
-# can assume this role. A `sub` claim listing several values matches if any one of them does.
+# Any job of this repo's workflows that runs in one of the GitHub environments in
+# var.deploy_environments can assume this role, whatever its workflow. Those environments' settings
+# in GitHub restrict them: production runs only from `main`, test from any branch, and both need a
+# required reviewer's approval. A `sub` claim listing several values matches if any one of them does.
 #
 # GitHub gives this repo immutable subjects, which name its owner and itself along with their ids
 # (`parkingradio@<owner id>/website@<repo id>`), so that another repo taking its name later can't
@@ -169,6 +171,20 @@ resource "aws_iam_role_policy" "deploy_scoped" {
           "ssm:GetCommandInvocation",
           "ssm:DescribeInstanceInformation",
         ]
+        Resource = "*"
+      },
+      # The log groups of the server's and nginx's logs (see deployment/main/logs.tf).
+      {
+        Sid      = "LogGroups"
+        Effect   = "Allow"
+        Action   = "logs:*"
+        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group:parking-radio-*"
+      },
+      # Listing log groups can't be scoped to some of them. It only gives their names and settings.
+      {
+        Sid      = "LogGroupsDescribe"
+        Effect   = "Allow"
+        Action   = "logs:DescribeLogGroups"
         Resource = "*"
       },
       {

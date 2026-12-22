@@ -32,6 +32,10 @@ SECRET_JSON=$(aws secretsmanager get-secret-value --secret-id "${secret_arn}" --
 JWT_SECRET=$(echo "$SECRET_JSON" | jq -r '.jwt_secret')
 TURNSTILE_SECRET_KEY=$(echo "$SECRET_JSON" | jq -r '.turnstile_secret_key')
 
+# The streams of the instance's logs are named after it (see docker-compose.prod.yml.tftpl).
+IMDS_TOKEN=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+INSTANCE_ID=$(curl -fsS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+
 cat > /opt/app/.env <<EOF
 DATABASE_URL=postgres://${db_username}@${db_endpoint}/${db_name}
 DATABASE_PASSWORD_SECRET_ID=${db_secret_arn}
@@ -45,6 +49,7 @@ PRIVATE_BUCKET=${private_bucket}
 JWT_SECRET=$JWT_SECRET
 TURNSTILE_SITE_KEY=${turnstile_site_key}
 TURNSTILE_SECRET_KEY=$TURNSTILE_SECRET_KEY
+INSTANCE_ID=$INSTANCE_ID
 EOF
 chmod 600 /opt/app/.env
 

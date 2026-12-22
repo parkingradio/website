@@ -147,13 +147,28 @@ terminate any running `parking-radio-<environment>` instance other than the one 
 `terraform -chdir=deployment/main state show aws_instance.app` shows, in the environment's workspace.
 
 Only if deploying isn't possible, bring the site back by hand, through SSM (see
-[The server's log](#the-servers-log)): run `cd /opt/app && docker compose stop` on every running instance of the
+[On the instance](#on-the-instance)): run `cd /opt/app && docker compose stop` on every running instance of the
 environment but the one holding the Elastic IP, then `cd /opt/app && docker compose start` on that one.
 
-## The server's log
+## Logs
 
-The server that serves the site is on the instance holding the Elastic IP, which is only reachable through SSM, the
-way `tools/create-admin` reaches it:
+The server's and nginx's logs are kept in CloudWatch Logs, across deploys, in a log group of each environment:
+
+- `parking-radio-<environment>-server`: the server's log, kept 90 days.
+- `parking-radio-<environment>-nginx`: nginx's, with visitors' addresses, kept 30 days.
+
+Each instance writes to a stream named after its ID: the current one holds the Elastic IP. Lines Docker couldn't send,
+e.g. while CloudWatch was unreachable, are missing.
+
+```sh
+export AWS_PROFILE=your-aws-profile
+aws logs tail parking-radio-production-server --region us-east-1 --since 1h --follow
+```
+
+### On the instance
+
+The instance also keeps the server's recent lines, but not nginx's. It's only reachable through SSM, the way
+`tools/create-admin` reaches it:
 
 ```sh
 export AWS_PROFILE=your-aws-profile
@@ -213,8 +228,8 @@ is.
 ## Tearing down a deployment
 
 The `teardown.yml` workflow destroys everything Terraform manages in an environment, including the buckets, the
-database and the DNS entries. In practice this is for cleaning up the `test` environment after a round of testing. It
-can take a while, since Terraform waits for the CloudFront distribution's deletion to propagate.
+database, the logs and the DNS entries. In practice this is for cleaning up the `test` environment after a round of
+testing. It can take a while, since Terraform waits for the CloudFront distribution's deletion to propagate.
 
 A running `parking-radio-<environment>` instance that Terraform doesn't know of, e.g. one left by an interrupted
 deploy, keeps the environment's security group in use, so the teardown fails to delete it: terminate the instance
@@ -241,7 +256,7 @@ are kept.
 Photos and flyers are kept there with their sizes (see [Photos](design/server/artists.md#photos)). Whenever the server
 starts, it makes, in the background, the sizes that the photos and flyers it keeps don't have, e.g. the first time an
 image with new sizes is deployed: until it's done, pages show those as missing images. Its log (see
-[The server's log](#the-servers-log)) says:
+[Logs](#logs)) says:
 
 - When it starts, `Making the missing sizes of photos and flyers`, and when it's done, `Made the missing sizes of photos
   and flyers`, with how many it made, and how many it couldn't, or `Stopped making the missing sizes of photos and

@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import { createLogger, logWithRequest, withoutQueryValues } from './logger.js'
 
 describe("the server's logger", () => {
-  it("leaves the values of a request's query string out", async () => {
+  it("leaves the values of a request's query string, and where it comes from, out", async () => {
     const logs: string[] = []
     const app = Fastify({ loggerInstance: createLogger({ write: (line: string) => logs.push(line) }) })
     app.get('/accept-invite', async () => ({ ok: true }))
@@ -13,7 +13,6 @@ describe("the server's logger", () => {
       method: 'GET',
       url: '/accept-invite?token=[redacted]&next=[redacted]&flag',
       host: 'localhost:80',
-      remoteAddress: '127.0.0.1',
     })
     expect(logs.join('')).not.toContain('the-secret')
   })

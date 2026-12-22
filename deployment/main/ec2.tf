@@ -6,7 +6,7 @@
 # (see "How a deploy hands over" in docs/deployment.md).
 #
 # Its IAM role grants just enough to allow shell access via SSM and fetch the secrets it needs
-# from the AWS Secrets Manager.
+# from the AWS Secrets Manager. Other files add what they need to it, e.g. writing its logs (logs.tf).
 data "aws_region" "current" {}
 
 data "aws_ami" "al2023" {
@@ -119,7 +119,10 @@ resource "aws_instance" "app" {
     db_name            = aws_db_instance.main.db_name
     secret_arn         = aws_secretsmanager_secret.app.arn
     compose_file = templatefile("${path.module}/../templates/docker-compose.prod.yml.tftpl", {
-      image = "${var.ghcr_image}:${var.app_image_tag}"
+      image            = "${var.ghcr_image}:${var.app_image_tag}"
+      aws_region       = data.aws_region.current.region
+      server_log_group = aws_cloudwatch_log_group.server.name
+      nginx_log_group  = aws_cloudwatch_log_group.nginx.name
     })
     nginx_conf = templatefile("${path.module}/../templates/nginx.conf.tftpl", {
       domain = var.domain
