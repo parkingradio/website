@@ -9,14 +9,13 @@ export function withoutQueryValues(url: string): string {
   return start === -1 ? url : url.slice(0, start + 1) + url.slice(start + 1).replace(/=[^&]*/g, '=[redacted]')
 }
 
-// What Fastify logs of a request when it comes in, as it does by default, but without the values of its query string.
+// What Fastify logs of a request when it comes in, as it does by default, but without the values of its query string,
+// nor the address and port it comes from, which can be the visitor's (see Logs in docs/design/server/README.md).
 function req(request: FastifyRequest) {
   return {
     method: request.method,
     url: withoutQueryValues(request.url),
     host: request.host,
-    remoteAddress: request.ip,
-    remotePort: request.socket?.remotePort,
   }
 }
 
