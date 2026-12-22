@@ -9,13 +9,13 @@ import { UNAUTHORIZED, mockFetch } from './test-utils'
 beforeAll(() => import('./pages/admin/admin-pages'))
 
 describe('App', () => {
-  it('renders the home page at /', () => {
+  it('renders the home page at /, once it knows which version to show', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>,
     )
-    expect(screen.getByTitle('Parking Radio Discord')).toBeInTheDocument()
+    expect(await screen.findByTitle('Parking Radio Discord')).toBeInTheDocument()
   })
 
   it('renders the navbar with links to every page', () => {

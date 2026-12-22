@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { centerOf, drag, pickUp, pressInPlace } from './drag.ts'
-import { test, expect, adminMenu, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
+import { test, expect, adminMenu, artistOf, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -466,10 +466,6 @@ test('another set, dragged first, goes on air right away once the rotation is sa
 
 // The player plays the rotation of sets. The stand-in for SoundCloud gives no streams, so it can't play any of it: these
 // tests check what it shows, and what it asks for.
-
-// Who played a set, as the player names them (see docs/design/client/player.md).
-const artistOf = (set: { performers: { name: string }[]; session: { title: string } }) =>
-  set.performers.map((performer) => performer.name).join(' / ') || set.session.title
 
 const sessionDay = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: QUEBEC_TIME_ZONE })
 

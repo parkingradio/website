@@ -1573,6 +1573,38 @@ describe('during a live', () => {
       expect(player().muted).toBe(true)
     })
 
+    // The home page's box only shows once the page knows whether the `nouvel-accueil` flag is on: until then, the live
+    // waits, ready where it would float.
+    async function loadsBeforeItsBox() {
+      const config = held()
+      mockFetch({ '/api/config': config.body, [SETS_URL]: onAir(LIVE), ...setStream(AURORE) })
+      renderSite('/')
+      await waitFor(() => expect(playButton()).toBeEnabled())
+      await settle()
+      expect(player().calls).toEqual(['cue liveVideo01'])
+      return () => config.answer({ ...CONFIG, features: { 'nouvel-accueil': true } })
+    }
+
+    it('starts the live muted, docked, once the box shows', async () => {
+      const showBox = await loadsBeforeItsBox()
+      await showBox()
+      await waitFor(() => expect(player().calls).toEqual(['cue liveVideo01', 'load liveVideo01']))
+      expect(player().muted).toBe(true)
+      expect(shownPicture()).toHaveClass('docked')
+      expect(floating()).not.toBeInTheDocument()
+    })
+
+    it('doesn’t start the live when the visitor left the page before the box showed', async () => {
+      const showBox = await loadsBeforeItsBox()
+      leaveHome()
+      await showBox()
+      goHome()
+      await screen.findByRole('button', { name: "voir l'image" })
+      await settle()
+      expect(player().calls).toEqual(['cue liveVideo01'])
+      expect(playButton()).toHaveAccessibleName('écouter la radio')
+    })
+
     const speaker = () => fireEvent.click(within(bar()).getByRole('button', { name: 'remettre le son' }))
     // Has the browser unable to remember anything, e.g. in a private window.
     const storageUnavailable = () => {
@@ -1752,9 +1784,13 @@ describe('during a live', () => {
 
       // Loads the home page during LIVE, with less than half of the box on screen, until the live is ready.
       async function scrolledAway() {
-        answer(LIVE)
+        const live = held()
+        mockFetch({ [SETS_URL]: live.body, ...setStream(AURORE) })
         renderSite('/')
+        // Once the box shows, which waits for the configuration (see `loadsBeforeItsBox`).
+        await waitFor(() => expect(document.querySelector('.youtube-player')).toBeInTheDocument())
         visible(0.4)
+        await live.answer(onAir(LIVE))
         await waitFor(() => expect(playButton()).toBeEnabled())
         await settle()
         expect(player().calls).toEqual(['cue liveVideo01'])

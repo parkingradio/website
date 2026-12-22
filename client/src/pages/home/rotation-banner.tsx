@@ -2,9 +2,9 @@ import { useApi } from '../../api/use-api'
 import { setArtist } from '../../player/radio'
 import './rotation-banner.css'
 
-// The banner at the top of the home page: the artists of the radio's rotation of sets, from the set on air, once per set,
-// scrolling from right to left in a loop (see docs/design/client/home.md). Without `upcoming`, the sets that come next are
-// one round of the rotation.
+// The banner at the top of the legacy home page: the artists of the radio's rotation of sets, from the set on air, once
+// per set, scrolling from right to left in a loop (see docs/design/client/home-legacy.md). Without `upcoming`, the sets
+// that come next are one round of the rotation.
 export function RotationBanner() {
   const onAir = useApi('/api/on-air')
   if (onAir.kind === 'error') return null

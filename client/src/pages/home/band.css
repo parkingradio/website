@@ -1,0 +1,46 @@
+/* The home page's band (see band.tsx). */
+
+.band {
+  height: 56px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #000;
+  color: #f9f9f9;
+}
+
+.band-track {
+  flex: none;
+  display: flex;
+  /* --duration is measured (see band.tsx), so that the names scroll at the same speed whatever their size. */
+  animation: band-scroll var(--duration, 0s) linear infinite;
+}
+
+.band-track ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The space after each name, the last one's included, separates them, and lines up the two copies of the names. */
+.band-track li {
+  padding-right: 3rem;
+  white-space: nowrap;
+  font: 700 2rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+@keyframes band-scroll {
+  to { transform: translateX(-50%); }
+}
+
+@media (max-width: 740px) {
+  .band { height: 44px; }
+  .band-track li { padding-right: 2rem; font-size: 1.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band-track { animation: none; }
+}

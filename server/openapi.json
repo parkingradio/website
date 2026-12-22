@@ -1584,6 +1584,9 @@
               },
               "nouvelles-archives": {
                 "type": "boolean"
+              },
+              "nouvel-accueil": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -2260,7 +2263,8 @@
         "type": "string",
         "enum": [
           "nouvelle-programmation",
-          "nouvelles-archives"
+          "nouvelles-archives",
+          "nouvel-accueil"
         ]
       },
       "GenreId": {

@@ -1,28 +1,40 @@
 # Home
 
-This page is the radio's home page. From top to bottom, it shows the pieces below. The radio's picture and the Discord
-chat used to be a single custom-built widget (a static HTML/JS page hosted externally, on Cloudflare R2, embedded as an
-iframe), whose look they keep.
+This page is the radio's home page. It's the page shown while the `nouvel-accueil` feature flag is on, and
+[Home (legacy)](home-legacy.md) while it's off (see [Features](../server/features.md)). Until it knows whether the flag
+is on, it shows nothing between the navigation bar and the footer, since the two versions lay out even what they share,
+the radio's picture and the chat, differently (see [Feature flags](architecture.md#feature-flags)).
 
-- **Rotation banner**: lists the artists of the radio's rotation of sets (see [Radio](../server/radio.md)), from the set
-  on air and once per set, named as the player names them (see [Player](player.md#the-set-on-air)), scrolling from
-  right to left in a loop, except for visitors who asked for less motion. It goes on during a live, since the rotation
-  goes on underneath (see [The live, in Radio](../server/radio.md#the-live)). The rotation is read each time the page is
-  shown. The banner's band shows, empty, while it's read, and goes away if the radio is off air, or if the rotation
-  can't be read.
-- **The radio's picture**: the video of the set the radio plays, as if the radio were streamed, or of the live (see
-  below).
-- **Discord chat**: an embedded WidgetBot widget showing a specific text channel from Parking Radio's Discord
-  server, letting visitors follow and join the conversation without leaving the site.
+From top to bottom, it shows the band, then the radio's picture and the chat, side by side.
+
+## The band
+
+Right under the navigation bar, a black band, from edge to edge, lists the artists of the radio's rotation of sets (see
+[Radio](../server/radio.md)), from the set on air and once per set, named as the player names them (see
+[Player](player.md#the-set-on-air)), in white uppercase bold Helvetica, separated by a wide space only. They scroll from
+right to left in a loop, at 45 px per second, except for visitors who asked for less motion. The band goes on during a
+live, since the rotation goes on underneath (see [The live, in Radio](../server/radio.md#the-live)). The rotation is read
+each time the page is shown. The band shows, empty, while it's read, and goes away if the radio is off air, or if the
+rotation can't be read.
+
+## The picture and the chat
+
+Under the band, the radio's picture is on the left, and the chat on its right, as high as the picture, with margins
+around them. The picture's column is as wide as the page leaves room for, but no wider than it takes for the picture to
+be 60 % of the screen's height, and the chat takes the rest. The chat is at least 320 px wide, or 30 % of the width
+between the margins, whichever is wider, but that minimum is never more than 560 px.
+
+On narrow screens, like phones and most tablets held upright, where the navigation links are in the drawer (see
+[Navigation bar](architecture.md#navigation-bar)), the picture goes from edge to edge, right under the band, and the
+chat under it, edge to edge too, in a box of the 16:11 format, without its frame.
 
 ## The radio's picture
 
 The box shows the radio's picture (see [States, in Player](player.md#states)). It looks like a stream, not a video:
 visitors can't seek it or see how far it is, since YouTube's controls, its keyboard shortcuts and its fullscreen button
 are hidden, and clicking it, which pauses it, stops the radio (see [Player](player.md#a-set-with-the-picture-on)). The
-box is of the 16:9 format, the page's whole width, but at least 200 px high, which YouTube asks of its players. For
-now, the navigation bar and the player's bar can cover part of it, e.g. the player's bar its bottom on most computers'
-screens, and the box scrolls under them like the rest of the page.
+box is of the 16:9 format, but at least 200 px high, which YouTube asks of its players. On short screens, the navigation
+bar and the player's bar can cover part of it, and the box scrolls under them like the rest of the page.
 
 What the box shows:
 
@@ -52,9 +64,14 @@ stays on screen. The browser remembers where it was put, as it does the volume, 
 to the screen when the window changes size. What covers the whole screen on purpose, like the menu's drawer on phones
 or the Synth Meetups lightbox, covers it while it's open.
 
+## The chat
+
+The chat is WidgetBot's embed of the #chat channel of Parking Radio's Discord server (see [Chat](../server/chat.md)), in
+a frame outlined in black. It lets visitors follow and join the conversation without leaving the site.
+
 ## Endpoints
 
-- `GET /api/on-air`, for the rotation banner. The radio's picture shows what the player knows of what's on air (see
+- `GET /api/on-air`, for the band. The radio's picture shows what the player knows of what's on air (see
   [Player](player.md#asking-whats-on-air)), and asks nothing of its own.
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from

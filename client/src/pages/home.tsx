@@ -1,21 +1,28 @@
-import { RotationBanner } from './home/rotation-banner'
+import { useFeature } from '../config-context'
 import { RadioPicture } from '../video/radio-picture'
+import { Band } from './home/band'
+import { Chat } from './home/chat'
+import { HomeLegacy } from './home-legacy'
 import './home.css'
 
-const DISCORD_CHAT_URL = 'https://e.widgetbot.io/channels/1516532918527328428/1516532918527328431'
-
-// The home page: the rotation banner, the radio's picture and Parking Radio's Discord chat. The last two used to be part
-// of a single "combined widget", an iframe of a page hosted on R2, whose look they keep.
+// The home page (see docs/design/client/home.md), while the `nouvel-accueil` flag is on, and otherwise the legacy page
+// (home-legacy.tsx). Until the page knows which one to show, it shows nothing. Either way, one element wraps everything
+// above the radio's box, from the start: the picture laid over the box follows it as that element changes size, e.g.
+// once the band shows or goes away (see PictureProvider).
 export function Home() {
+  const nouvel = useFeature('nouvel-accueil')
   return (
     <div className="home">
-      <RotationBanner />
-      <RadioPicture />
-      <div className="home-spacer" />
-      {/* WidgetBot's embed of a channel of our Discord server. */}
-      <div className="home-chat">
-        <iframe title="Parking Radio Discord" src={DISCORD_CHAT_URL} allow="clipboard-write; fullscreen" />
-      </div>
+      {nouvel === true && (
+        <>
+          <Band />
+          <div className="home-row">
+            <RadioPicture />
+            <Chat />
+          </div>
+        </>
+      )}
+      {nouvel === false && <HomeLegacy />}
     </div>
   )
 }

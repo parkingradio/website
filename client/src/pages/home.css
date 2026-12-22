@@ -1,4 +1,4 @@
-/* The home page, as the combined widget it was ported from looked (see home.tsx). */
+/* The home page (see home.tsx). Its own element is the legacy page's too (see home-legacy.css). */
 
 .home {
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -6,22 +6,43 @@
   color: #000;
 }
 
-.home-spacer { height: 12px; width: 100%; }
+/* The radio's picture, as wide as it can be, but no wider than it takes for its 16:9 box to be 60 % of the screen's
+   height, or 200 px high, which it is at least (see radio-picture.css), and the chat, which takes the rest, as high as the
+   picture. */
+.home-row {
+  display: grid;
+  grid-template-columns: minmax(0, max(356px, 60svh * 16 / 9)) minmax(clamp(320px, 30%, 560px), 1fr);
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
 
-.home-chat { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
+/* As high as the row, which the picture's height sets, rather than as high as what's in it. */
+.home-chat {
+  contain: size;
+  border: 1px solid #000;
+}
 
-/* As WidgetBot's script styled its embed. */
 .home-chat iframe {
   display: block;
   width: 100%;
   height: 100%;
   border: none;
-  border-radius: 7px;
+  /* What WidgetBot's embed shows until it's loaded. */
   background: #36393e;
 }
 
-@media (max-width: 640px) {
-  .home-spacer { height: 6px; }
+/* On narrow screens, like phones and most tablets held upright, where the navigation links are in the drawer (see
+   DRAWER_SCREENS), the picture then the chat, from edge to edge, the chat without its frame. */
+@media (max-width: 900px) {
+  .home-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
 
-  .home-chat { aspect-ratio: 16 / 11; }
+  .home-chat {
+    contain: none;
+    aspect-ratio: 16 / 11;
+    border: none;
+  }
 }
