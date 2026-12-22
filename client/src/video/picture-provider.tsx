@@ -117,8 +117,8 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
     }
     observe()
     window.addEventListener('resize', observe)
-    // The box moves in the page when what's above it changes size, e.g. the rotation banner once it's read, or goes
-    // away, which the page's content follows.
+    // The box moves in the page when what's above it changes size, e.g. what the home page reads, once it's read, or
+    // goes away, which the page's content follows.
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     resize?.observe(box)
     resize?.observe(box.closest('.page')?.firstElementChild ?? document.body)

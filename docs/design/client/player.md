@@ -40,7 +40,7 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
   from Archives is never heard along with the radio.
 - The picture is only on while the radio plays, and while the page is hidden, e.g. for another tab or app, or once the
   phone locks, only during a live, which goes on then: YouTube doesn't let a set's video play where it can't be seen.
-- YouTube's player is made, unseen, once the home page shows, or on any page during a live, with the video ready to
+- YouTube's player is made, unseen, once the home page's box shows, or on any page during a live, with the video ready to
   start at once on a click, which iPhones require: the live's, or a set's from the point at which it starts until the
   set ends by the clock, unless YouTube can't play it. Until it's ready, e.g. while YouTube's player loads, or if
   YouTube can't be loaded, the cover isn't a button, and during a live, play can't be pressed.

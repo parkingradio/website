@@ -214,6 +214,16 @@ export const isOnAirRequest = (url: URL | string) => {
   return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
 }
 
+// Whether a request is for the rotation of sets from the set on air, which the home page shows, e.g. in its band.
+export const isRotationRequest = (url: URL | string) => {
+  const { pathname, searchParams } = new URL(url)
+  return pathname === '/api/on-air' && !searchParams.has('upcoming')
+}
+
+// Who played a set, as the player names them (see "The set on air" in docs/design/client/player.md).
+export const artistOf = (set: { performers: { name: string }[]; session: { title: string } }) =>
+  set.performers.map((performer) => performer.name).join(' / ') || set.session.title
+
 // Waits for the page's Turnstile widget to have handed the page its token, e.g. before sending a form that needs it,
 // which can't be sent without one. That's once the token was handed over, not once the page has rendered with it, which
 // follows right away.

@@ -1,19 +1,24 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlayerProvider } from '../player/player'
 import { MemoryRouter } from 'react-router'
+import { ConfigContext } from '../config-context'
+import type { ConfigState } from '../config-context'
+import { PlayerProvider } from '../player/player'
+import { configWith } from '../test-utils'
 import { PictureProvider } from '../video/picture-provider'
 import { Home } from './home'
+import { DISCORD_CHAT_URL } from './home/chat'
 
-describe('Home', () => {
-  // The rotation banner and the player, whose knowledge of what's on air the radio's picture shows, ask for what they show
-  // (see their own tests): here, they wait for it.
-  beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))))
+const LOADING: ConfigState = { kind: 'loading' }
+const ON = configWith({ 'nouvel-accueil': true })
+const OFF = configWith({})
 
-  it("shows the rotation banner, the radio's picture and the Discord chat", () => {
-    const { container } = render(
-      <StrictMode>
+// The page, with the configuration `config`, which `rerender` changes, e.g. once it's read.
+function renderHome(config: ConfigState) {
+  const page = (config: ConfigState) => (
+    <StrictMode>
+      <ConfigContext value={config}>
         <MemoryRouter>
           <PlayerProvider>
             <PictureProvider bar={null}>
@@ -21,13 +26,54 @@ describe('Home', () => {
             </PictureProvider>
           </PlayerProvider>
         </MemoryRouter>
-      </StrictMode>,
-    )
+      </ConfigContext>
+    </StrictMode>
+  )
+  const rendered = render(page(config))
+  return { ...rendered, rerender: (config: ConfigState) => rendered.rerender(page(config)) }
+}
+
+describe('Home', () => {
+  // The band and the player, whose knowledge of what's on air the radio's picture shows, ask for what they show (see their
+  // own tests): here, they wait for it.
+  beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))))
+
+  it("shows the band, then the radio's picture and the chat, side by side, while the `nouvel-accueil` flag is on", () => {
+    const { container } = renderHome(ON)
+
+    const home = container.querySelector('.home')!
+    expect(home.firstElementChild).toHaveClass('band')
+    const row = home.querySelector('.home-row')!
+    expect(row.children[0].querySelector('.youtube-player')).toBeInTheDocument()
+    const chat = screen.getByRole('complementary', { name: 'chat Discord' })
+    expect(row.children[1]).toBe(chat)
+    expect(within(chat).getByTitle('Parking Radio Discord')).toHaveAttribute('src', DISCORD_CHAT_URL)
+    expect(container.querySelector('.rotation-banner')).not.toBeInTheDocument()
+  })
+
+  it('shows the legacy page while the flag is off', () => {
+    const { container } = renderHome(OFF)
+
+    // What it shows is checked by its own tests (home-legacy.test.tsx).
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
-    expect(container.querySelector('.youtube-player')).toBeInTheDocument()
-    expect(screen.getByTitle('Parking Radio Discord')).toHaveAttribute(
-      'src',
-      'https://e.widgetbot.io/channels/1516532918527328428/1516532918527328431',
-    )
+    expect(container.querySelector('.band')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'chat Discord' })).not.toBeInTheDocument()
+  })
+
+  it("shows nothing until it knows whether the flag is on, in the element that then wraps the band and the picture's box", () => {
+    const page = renderHome(LOADING)
+    const home = page.container.querySelector('.home')!
+    expect(home).toBeEmptyDOMElement()
+
+    page.rerender(ON)
+    expect(page.container.querySelector('.home')).toBe(home)
+    expect(home.querySelector('.band')).toBeInTheDocument()
+    expect(home.querySelector('.youtube-player')).toBeInTheDocument()
+  })
+
+  it('shows the legacy page when the configuration can’t be read', () => {
+    const { container } = renderHome({ kind: 'failed' })
+
+    expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
   })
 })

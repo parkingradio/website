@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withLive } from './fixtures.ts'
+import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withFeature, withLive } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The live, which is on the radio while it lasts (see "The live" in docs/design/client/player.md), as the page sees it
@@ -68,6 +68,20 @@ test('during a live, the home page starts it on its own, muted, in its box, and 
   await expect(youtube(page)).toHaveAttribute('data-volume', '100')
   await expect(bar(page).getByRole('button', { name: 'couper le son' })).toBeVisible()
   await expect(bar(page).getByRole('button', { name: 'pause' })).toBeVisible()
+})
+
+test('during a live, the new home page starts it on its own, muted, over its box, once it knows it’s the new page', async ({ page }) => {
+  await withFeature(page, 'nouvel-accueil')
+  await withLive(page, LIVE)
+  await page.goto('/')
+  await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, load ${LIVE.id}`)
+  await expect(youtube(page)).toHaveAttribute('data-muted', 'true')
+  await expect(youtube(page)).toBeVisible()
+  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  const box = (await page.locator('.youtube-player').boundingBox())!
+  await expect.poll(() => youtube(page).boundingBox()).toEqual(box)
+  await expect(floatingPicture(page)).toHaveCount(0)
+  await videoPlays(page)
 })
 
 test('during a live, the home page’s box shows its cover, which plays it there', async ({ page }) => {

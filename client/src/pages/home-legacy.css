@@ -1,0 +1,22 @@
+/* The home page while the `nouvel-accueil` flag is off, as the combined widget it was ported from looked (see
+   home-legacy.tsx). The page's own element is styled in home.css. */
+
+.home-legacy-spacer { height: 12px; width: 100%; }
+
+.home-legacy-chat { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
+
+/* As WidgetBot's script styled its embed. */
+.home-legacy-chat iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 7px;
+  background: #36393e;
+}
+
+@media (max-width: 640px) {
+  .home-legacy-spacer { height: 6px; }
+
+  .home-legacy-chat { aspect-ratio: 16 / 11; }
+}
