@@ -19,7 +19,7 @@ const store: TeamStore = {
   delete: vi.fn<TeamStore['delete']>(async (id) => {
     const deleted = admins.find((admin) => admin.id === id)
     admins = admins.filter((admin) => admin.id !== id)
-    return deleted ? { email: deleted.email } : null
+    return deleted ? { id: deleted.id } : null
   }),
   changeRole: vi.fn<TeamStore['changeRole']>(async (id, role) => {
     const changed = admins.find((admin) => admin.id === id)
@@ -131,7 +131,8 @@ describe('team routes', () => {
       expect(response.json()).toEqual({ ok: true })
       expect(store.delete).toHaveBeenCalledWith('other-id', TEST_ADMIN.id)
       const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Revoked a team member')
-      expect(logged).toMatchObject({ teamMember: 'other@example.com', by: TEST_ADMIN.email })
+      expect(logged).toMatchObject({ teamMember: 'other-id', by: TEST_ADMIN.id })
+      expect(logs.join('')).not.toContain('@example.com')
     })
 
     it('fails with 403 when the team member who asks is no longer an admin, e.g. since another one changed their role', async () => {
@@ -177,7 +178,8 @@ describe('team routes', () => {
       })
       expect(store.changeRole).toHaveBeenCalledWith('other-id', 'resident', TEST_ADMIN.id)
       const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === "Changed a team member's role")
-      expect(logged).toMatchObject({ teamMember: 'other@example.com', role: 'resident', by: TEST_ADMIN.email })
+      expect(logged).toMatchObject({ teamMember: 'other-id', role: 'resident', by: TEST_ADMIN.id })
+      expect(logs.join('')).not.toContain('@example.com')
       // Including of a team member who hasn't accepted their invite.
       expect((await request(app, 'PUT', '/api/admin/team-members/invited-id/role', { role: 'admin' })).json().teamMember).toMatchObject({ role: 'admin', status: 'invited' })
     })

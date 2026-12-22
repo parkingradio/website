@@ -4,7 +4,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
@@ -167,7 +167,8 @@ describe("the SoundCloud app's credentials", () => {
 
   it('saves the credentials, trimmed, with the account found through them, and returns them without the secret', async () => {
     entered = null
-    const app = await buildApp()
+    const logs: string[] = []
+    const app = await buildApp(logs)
 
     const response = await put(app, { clientId: ' new-id ', clientSecret: ' new-secret ', account: ' parkingdotradio ' })
 
@@ -189,6 +190,9 @@ describe("the SoundCloud app's credentials", () => {
     // From then on, SoundCloud is read through the client that checked them, which already has a token for them.
     expect(await soundcloud.client()).toBe(newClient.mock.results[0].value)
     expect(newClient).toHaveBeenCalledOnce()
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Changed the credentials of the SoundCloud app of the radio')
+    expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
   })
 
   it('keeps the credentials out of the logs and the response when the database fails to save them', async () => {

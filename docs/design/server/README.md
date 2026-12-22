@@ -64,9 +64,10 @@ moving along the radio's rotation, is done once.
   its query string, which can be secrets. Those to `/mcp`, whose path is always the same, are logged with their
   JSON-RPC method, the name of the tool they call, and the connection and user they come from. Unless a request failed
   unexpectedly (see Errors above), why it failed is logged too: its error's message, and for a tool that fails, whose
-  request still gets a 200, the tool's status too. So the server's messages never include personal data, or values the
-  request sent, though they can name things, e.g. a field. Bodies, tokens, and tools' arguments other than the ids in
-  their paths are never logged. In production, nginx logs each request too: the visitor's address
+  request still gets a 200, the tool's status too. So the server's messages never include personal data, secrets, or
+  values the request sent, though they can name things, e.g. a field, and the radio's own accounts and calendars, e.g.
+  a YouTube or Discord channel's id, or a calendar feed's name. Bodies, tokens, and tools' arguments other than the ids
+  in their paths are never logged. In production, nginx logs each request too: the visitor's address
   (`CF-Connecting-IP`), the time, its method and path without the query string, its status and size, and the browser
   (`User-Agent`), to protect the site against abuse, and to look into it. There, the server's log is kept for 90 days,
   and nginx's for 30.

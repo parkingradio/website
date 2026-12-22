@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { multipartBody } from '../api/test-multipart.js'
-import { sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, sessionCookies } from '../team/test-sessions.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { NO_CREDENTIALS } from './soundcloud-app.js'
 import { SoundCloudStatusError } from './soundcloud.js'
@@ -37,10 +37,12 @@ let testApp: RotationTestApp
 let database: TestDatabase
 let app: FastifyInstance
 let reads: TrackReads
+// The app's log's lines, since the test began.
+const logs: string[] = []
 
 beforeAll(async () => {
   // Requests stop waiting for the reads of tracks after 4 seconds, rather than 8, for the reads that don't end in time.
-  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, readWaitMs: READ_WAIT_MS })
+  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, readWaitMs: READ_WAIT_MS, logs })
   ;({ database, app, reads } = testApp)
 })
 
@@ -51,6 +53,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetRotation(testApp)
+  logs.length = 0
   answers.clear()
   readTrack.mockReset()
   readTrack.mockImplementation(readAnswer)
@@ -155,6 +158,9 @@ describe('the rotation of sets', () => {
 
     expect(readTrack).toHaveBeenCalledTimes(3)
     expect(changed).toMatchObject({ ok: true, updatedBy: 'admin@example.com', current: { setId: b } })
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Changed the rotation of sets of the radio')
+    expect(logged).toMatchObject({ sets: 3, by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
     expect(changed.sets.map(({ id, skipped, durationMs }: { id: string; skipped: string[]; durationMs: number }) => [id, skipped, durationMs])).toEqual([
       [b, [], HOUR],
       [a, [], HOUR],

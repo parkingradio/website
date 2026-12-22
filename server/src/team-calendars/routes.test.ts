@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { CalendarFeedsStore, StoredFeed } from '../calendar/feeds.js'
 import type { CalendarReads, FeedRead } from '../calendar/reads.js'
 import type { SessionsStore, StoredSession } from '../sessions/store.js'
@@ -68,8 +68,8 @@ afterEach(() => {
   delete process.env.JWT_SECRET
 })
 
-async function buildApp() {
-  const app = Fastify({ logger: false })
+async function buildApp(logs?: string[]) {
+  const app = Fastify({ logger: logs ? { stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
@@ -394,14 +394,19 @@ describe('GET /availability.ics', () => {
 })
 
 describe('the token', () => {
-  it("is the logged-in team member's, and replacing it gives the new one", async () => {
-    const app = await buildApp()
+  it("is the logged-in team member's, and replacing it gives the new one, and logs who did, but not the token", async () => {
+    const logs: string[] = []
+    const app = await buildApp(logs)
     const cookies = await sessionCookies()
     expect((await app.inject({ method: 'GET', url: '/api/admin/ics-subscription-token', cookies })).json()).toEqual({ ok: true, token: TOKEN })
     expect(store.token).toHaveBeenCalledWith('admin-id')
     store.replace.mockResolvedValueOnce('c'.repeat(64))
     expect((await app.inject({ method: 'POST', url: '/api/admin/ics-subscription-token', cookies })).json()).toEqual({ ok: true, token: 'c'.repeat(64) })
     expect(store.replace).toHaveBeenCalledWith('admin-id')
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === "Replaced a team member's ICS subscription token")
+    expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
+    expect(logs.join('')).not.toContain('c'.repeat(64))
   })
 
   it('requires a session', async () => {

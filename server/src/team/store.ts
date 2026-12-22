@@ -42,10 +42,10 @@ export type TeamStore = {
   // hasn't accepted their invite gets `role`, unless `active` is 'reinvite', which keeps the role of everyone on the team
   // (see createAdmin).
   invite(email: string, options: { active: 'refuse' | 'reinvite'; invitedBy: string | null; role: Role }): Promise<InviteOutcome>
-  // Deletes a team member, with their invites, and takes them from the assignees of sessions, and returns their
-  // email, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Null if there's
-  // no such team member.
-  delete(id: string, by: string): Promise<{ email: string } | 'forbidden' | null>
+  // As the team member `by` asks, as long as they're still an admin, or else returns 'forbidden': deletes a team member,
+  // with their invites, takes them from the assignees of sessions, and returns their id as it's saved (in lower case,
+  // whatever the case of `id`). Null if there's no such team member.
+  delete(id: string, by: string): Promise<{ id: string } | 'forbidden' | null>
   // Gives a team member `role`, and ends their connections, and the codes they were given, that have a scope it can't
   // grant, as the team member `by` asks, as long as they're still an admin, or else returns 'forbidden'. Returns the
   // team member as they are then, or null if there's no such team member.
@@ -141,7 +141,7 @@ export function teamStore(db: Queryable): TeamStore {
         await lockSessions(tx)
         if (!(await stillAdmin(tx, by))) return 'forbidden' as const
         if (!isUuid(id)) return null
-        const [row] = await tx.delete(users).where(eq(users.id, id)).returning({ email: users.email })
+        const [row] = await tx.delete(users).where(eq(users.id, id)).returning({ id: users.id })
         return row ?? null
       })
     },

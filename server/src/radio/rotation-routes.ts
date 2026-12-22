@@ -289,7 +289,7 @@ export async function rotationRoutes(
         const { status, message, setIndex, reasons } = error
         return reply.status(status).send({ ok: false, error: message, setIndex, reasons })
       }
-      request.log.info({ sets: request.body.sets.length, by: request.user!.email }, 'Changed the rotation of sets of the radio')
+      request.log.info({ sets: request.body.sets.length, by: request.user!.id }, 'Changed the rotation of sets of the radio')
       // Once it's saved, rather than while it holds the sessions' lock (see `replace`).
       await reads.readDue(readWaitMs)
       return rotationResponse(await store.afterReads(changed, Date.now()))

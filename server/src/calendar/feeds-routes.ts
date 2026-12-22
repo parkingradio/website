@@ -145,7 +145,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
         throw error
       }
       reads.added(added.id, read)
-      request.log.info({ feed: added.id, name, kind, by: added.createdBy }, 'Added a calendar feed')
+      request.log.info({ feed: added.id, name, kind, by: request.user!.id }, 'Added a calendar feed')
       return { ok: true as const, feed: feed(added) }
     },
   )
@@ -188,7 +188,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
       if (!updated) return reply.status(404).send(NO_SUCH_FEED)
       reads.changed(updated.id, updated.link, read)
       request.log.info(
-        { feed: updated.id, name: updated.name, kind: updated.kind, newLink: newLink !== null, by: updated.updatedBy },
+        { feed: updated.id, name: updated.name, kind: updated.kind, newLink: newLink !== null, by: request.user!.id },
         'Changed a calendar feed',
       )
       return { ok: true as const, feed: feed(updated) }
@@ -211,7 +211,7 @@ export async function calendarFeedsRoutes(app: FastifyInstance, { feeds, reads }
       const removed = await feeds.remove(request.params.id)
       if (!removed) return reply.status(404).send(NO_SUCH_FEED)
       reads.removed(removed)
-      request.log.info({ feed: removed, by: request.user!.email }, 'Removed a calendar feed')
+      request.log.info({ feed: removed, by: request.user!.id }, 'Removed a calendar feed')
       return { ok: true as const }
     },
   )
