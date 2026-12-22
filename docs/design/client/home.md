@@ -24,9 +24,9 @@ around them. The picture's column is as wide as the page leaves room for, but no
 be 60 % of the screen's height, and the chat takes the rest. The chat is at least 320 px wide, or 30 % of the width
 between the margins, whichever is wider, but that minimum is never more than 560 px.
 
-On narrow screens, like phones and most tablets held upright, where the navigation links are in the drawer (see
-[Navigation bar](architecture.md#navigation-bar)), the picture goes from edge to edge, right under the band, and the
-chat under it, edge to edge too, in a box of the 16:11 format, without its frame.
+On narrow screens, like phones and most tablets held upright, where the navigation links are behind the navigation
+bar's menu button (see [Navigation bar](architecture.md#navigation-bar)), the picture goes from edge to edge, right
+under the band, and the chat under it, edge to edge too, in a box of the 16:11 format, without its frame.
 
 ## The radio's picture
 
@@ -61,8 +61,8 @@ pausing it does.
 It starts at the bottom right of the screen, above the player's bar. It can be dragged anywhere on the screen, with the
 mouse or a finger, but stays 8 px clear of the screen's edges, of the player's bar, and of the navigation bar where it
 stays on screen. The browser remembers where it was put, as it does the volume, and keeps it in the same place relative
-to the screen when the window changes size. What covers the whole screen on purpose, like the menu's drawer on phones
-or the Synth Meetups lightbox, covers it while it's open.
+to the screen when the window changes size. What covers the whole screen on purpose, like the navigation bar's menu on
+phones or the Synth Meetups lightbox, covers it while it's open.
 
 ## The chat
 

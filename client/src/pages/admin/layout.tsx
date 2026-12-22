@@ -13,15 +13,15 @@ import { SECTIONS, sees } from './roles'
 import { RequireSession } from './session'
 
 // Every admin page goes through here: it requires a session (see RequireSession), and shows the menu next to the page, or
-// in the site's drawer on narrow screens. The menu knows who the logged-in team member is, and shows them the sections
-// their role is for.
+// on narrow screens in the site's drawer, behind the navigation bar's menu button (see drawer-context.ts). The menu knows
+// who the logged-in team member is, and shows them the sections their role is for.
 export function AdminLayout() {
   return <RequireSession>{(user, loggedOut) => <AdminMenu user={user} loggedOut={loggedOut} />}</RequireSession>
 }
 
-// Shows the menu in the site's drawer, whose button has the number of conflicts. Once the menu is gone from there, e.g.
-// when logging out, when the session ends, or on a wider screen, the drawer closes, and its button has no badge, before
-// what replaces the menu is drawn.
+// Shows the menu in the site's drawer, the full-screen menu or the legacy bar's drawer, whose button has the number of
+// conflicts. Once the menu is gone from there, e.g. when logging out, when the session ends, or on a wider screen, the
+// drawer closes, and its button has no badge, before what replaces the menu is drawn.
 function InDrawer({ conflicts, children }: { conflicts: number | null; children: ReactNode }) {
   const { place, setBadge, close } = use(DrawerContext)
   useLayoutEffect(() => {

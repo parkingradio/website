@@ -12,6 +12,7 @@ source "$(dirname "$0")/lib.sh"
 readonly FLAG='nouvelle-programmation'
 readonly OTHER='nouvelles-archives'
 readonly THIRD='nouvel-accueil'
+readonly FOURTH='nouveau-menu'
 readonly RETIRED='evenements-publics'
 sql "insert into feature_flags (id, enabled, updated_by, updated_at)
      values ('${RETIRED}', true, 'admin@example.com', now())"
@@ -19,7 +20,7 @@ sql "insert into feature_flags (id, enabled, updated_by, updated_at)
 echo "  the configuration has every flag, off until it's turned on, but not the retired one, and is never cached"
 request "${BASE_URL}/api/config"
 expect_status 200
-expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false,\"${THIRD}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false,\"${THIRD}\":false,\"${FOURTH}\":false}"
 expect_header 'Cache-Control' 'no-store'
 
 echo "  the team endpoints require a session"
@@ -42,18 +43,18 @@ switch() {
 echo "  the team sees every flag, but not the retired one"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/features"
 expect_status 200
-expect_body_contains "{\"ok\":true,\"total\":3,\"features\":[{\"id\":\"${FLAG}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${OTHER}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${THIRD}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null}]}"
+expect_body_contains "{\"ok\":true,\"total\":4,\"features\":[{\"id\":\"${FLAG}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${OTHER}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${THIRD}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null},{\"id\":\"${FOURTH}\",\"enabled\":false,\"updatedBy\":null,\"updatedAt\":null}]}"
 
 echo "  a flag that's turned on is on for every page loaded after that, and so is one turned off"
 switch "$FLAG" true
 expect_status 200
 expect_body_contains "\"enabled\":true,\"updatedBy\":\"${ADMIN_EMAIL}\""
 request "${BASE_URL}/api/config"
-expect_body_contains "\"features\":{\"${FLAG}\":true,\"${OTHER}\":false,\"${THIRD}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":true,\"${OTHER}\":false,\"${THIRD}\":false,\"${FOURTH}\":false}"
 switch "$FLAG" false
 expect_status 200
 request "${BASE_URL}/api/config"
-expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false,\"${THIRD}\":false}"
+expect_body_contains "\"features\":{\"${FLAG}\":false,\"${OTHER}\":false,\"${THIRD}\":false,\"${FOURTH}\":false}"
 request --header "Cookie: ${cookie}" "${BASE_URL}/api/admin/features"
 expect_body_contains "\"enabled\":false,\"updatedBy\":\"${ADMIN_EMAIL}\""
 

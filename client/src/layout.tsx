@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
-import { useAssetUrl, useEnvironmentStamp } from './config-context'
-import { DrawerContext } from './drawer-context'
-import type { DrawerBadge } from './drawer-context'
+import { useEnvironmentStamp, useFeature } from './config-context'
+import { DRAWER_SCREENS, DrawerContext } from './drawer-context'
+import type { DrawerBadge, DrawerControls } from './drawer-context'
+import { NavigationBar } from './navigation-bar'
+import { NavigationBarLegacy } from './navigation-bar-legacy'
 import { PlayerProvider } from './player/player'
 import { PlayerBar } from './player/player-bar'
+import { useMediaQuery } from './use-media-query'
 import { PictureProvider } from './video/picture-provider'
 import './layout.css'
-
-const MERCH_URL = 'https://parkingdotradio.bigcartel.com'
 
 // Every page's title, as in index.html, which shows it until the app knows whether to put the environment first.
 const TITLE = 'parking.radio'
@@ -29,11 +30,13 @@ function ScrollToTop() {
 }
 
 export function Layout() {
-  const assetUrl = useAssetUrl()
   const location = useLocation()
   const menuButton = useRef<HTMLButtonElement>(null)
   const menuLinks = useRef<HTMLDivElement>(null)
   const stamp = useEnvironmentStamp()
+  // Which navigation bar to show (see "Navigation bar" in docs/design/client/architecture.md): until that's known, an
+  // empty one.
+  const nouveauMenu = useFeature('nouveau-menu')
 
   // Outside production, the tab's title starts with the environment, since it's what shows of a tab among others.
   useEffect(() => {
@@ -47,6 +50,15 @@ export function Layout() {
   const menuOpen = menuOpenedAt === location.key
   if (menuOpenedAt !== null && !menuOpen) setMenuOpenedAt(null)
   const closeMenu = useCallback(() => setMenuOpenedAt(null), [])
+
+  // A window widened past the narrow screens closes it, since its links are then in the bar. Only when the screens change,
+  // so that the menu still opens where they can't be told, e.g. without matchMedia.
+  const narrow = useMediaQuery(DRAWER_SCREENS)
+  const [wasNarrow, setWasNarrow] = useState(narrow)
+  if (narrow !== wasNarrow) {
+    setWasNarrow(narrow)
+    if (!narrow) setMenuOpenedAt(null)
+  }
 
   // The menu opens at its top, wherever it was left scrolled to. Escape closes it wherever the focus is: WebKit leaves it
   // on the page when the button is clicked. Not when Escape was for something else, e.g. a search field's list.
@@ -66,70 +78,45 @@ export function Layout() {
   const [place, setPlace] = useState<HTMLElement | null>(null)
   const [badge, setBadge] = useState<DrawerBadge | null>(null)
   const drawer = useMemo(() => ({ place, setBadge, close: closeMenu }), [place, closeMenu])
-  const shownBadge = menuOpen ? null : badge
+  const controls: DrawerControls = {
+    open: menuOpen,
+    toggle: () => setMenuOpenedAt(menuOpen ? null : location.key),
+    close: closeMenu,
+    badge: menuOpen ? null : badge,
+    button: menuButton,
+    links: menuLinks,
+    setPlace,
+  }
 
   return (
     // The player sits above the pages, so that it keeps playing from one page to the next.
     <PlayerProvider>
       <ScrollToTop />
       <div className="layout">
-        <nav className={menuOpen ? 'navbar menu-open' : 'navbar'}>
-          <button
-            ref={menuButton}
-            type="button"
-            className="menu-button"
-            aria-label={shownBadge ? `menu, ${shownBadge.label}` : 'menu'}
-            aria-expanded={menuOpen}
-            aria-controls="nav-links"
-            onClick={() => setMenuOpenedAt(menuOpen ? null : location.key)}
-          >
-            <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden="true">
-              <path
-                d={menuOpen ? 'M5 5l14 14M19 5L5 19' : 'M3 6h18M3 12h18M3 18h18'}
-                stroke="currentColor"
-                strokeWidth={2}
-              />
-            </svg>
-            {shownBadge && <span className="count-badge">{shownBadge.count}</span>}
-          </button>
-          {/* The environment's stamp is at the logo's corner, outside the link, so that it doesn't change its name. */}
-          <div className="navbar-logo">
-            <NavLink to="/" end className="logo">
-              <img src={assetUrl('p_3d_spin.gif')} alt="parking.radio" width={36} height={36} />
-            </NavLink>
-            {stamp && <span className="environment-stamp">{stamp}</span>}
-          </div>
-          <div ref={menuLinks} id="nav-links" className="nav-links">
-            <div ref={setPlace} className="drawer-place" />
-            <NavLink to="/" end>
-              parking.radio
-            </NavLink>
-            <NavLink to="/archives">archives</NavLink>
-            <NavLink to="/programmation">programmation</NavLink>
-            <NavLink to="/synth-meetups">synth meetups</NavLink>
-            <NavLink to="/appliquer">appliquer</NavLink>
-            <NavLink to="/contribuer">contribuer</NavLink>
-            {/* Opens in a new tab without navigating, so it has to close the menu itself. */}
-            <a href={MERCH_URL} target="_blank" rel="noreferrer" onClick={closeMenu}>
-              merch
-            </a>
-          </div>
-          {/* Dims the page while the menu is open, so tapping anywhere outside the menu closes it
-              (including over iframes, which would swallow a document-level click listener's events). */}
-          <div className="menu-backdrop" aria-hidden="true" onClick={closeMenu} />
-        </nav>
-        {/* The radio's picture comes after the page, and before the player's bar, so that it's drawn between them. */}
-        <PictureProvider bar={<PlayerBar />}>
-          <main className="page">
-            <DrawerContext value={drawer}>
-              <Outlet />
-            </DrawerContext>
-          </main>
-          {/* Under every page, the privacy policy, which isn't one of the places the navigation bar takes visitors to. */}
-          <footer className="footer">
-            <NavLink to="/confidentialite">confidentialité</NavLink>
-          </footer>
-        </PictureProvider>
+        {nouveauMenu === undefined ? (
+          <div className="navbar" aria-hidden="true" />
+        ) : nouveauMenu ? (
+          <NavigationBar drawer={controls} stamp={stamp} />
+        ) : (
+          <NavigationBarLegacy drawer={controls} stamp={stamp} />
+        )}
+        {/* Everything under the navigation bar, which the full-screen menu covers: neither the keyboard nor screen
+            readers reach it while it's open. It's always there, whatever the bar, since PictureProvider must never be
+            made again. */}
+        <div className="layout-content" inert={nouveauMenu === true && menuOpen}>
+          {/* The radio's picture comes after the page, and before the player's bar, so that it's drawn between them. */}
+          <PictureProvider bar={<PlayerBar />}>
+            <main className="page">
+              <DrawerContext value={drawer}>
+                <Outlet />
+              </DrawerContext>
+            </main>
+            {/* Under every page, the privacy policy, which isn't one of the places the navigation bar takes visitors to. */}
+            <footer className="footer">
+              <NavLink to="/confidentialite">confidentialité</NavLink>
+            </footer>
+          </PictureProvider>
+        </div>
       </div>
     </PlayerProvider>
   )

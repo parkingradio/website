@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../app'
@@ -19,8 +19,8 @@ describe('/autoriser/termine', () => {
 
     expect(screen.getByRole('heading', { name: 'Application connectée' })).toBeInTheDocument()
     expect(screen.getByText("L'application est maintenant connectée à Parking Radio. Vous pouvez fermer cet onglet.")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'archives' })).toBeInTheDocument()
-    await waitFor(() => expect(requestsTo('GET', '/api/config')).toHaveLength(1))
+    expect(await screen.findByRole('link', { name: 'archives' })).toBeInTheDocument()
+    expect(requestsTo('GET', '/api/config')).toHaveLength(1)
     expect(requestsTo('GET', '/api/admin/me')).toHaveLength(0)
   })
 

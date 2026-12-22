@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import { api } from '../../api/client'
 import { DRAWER_SCREENS } from '../../drawer-context'
-import { FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo, stubMatchMedia } from '../../test-utils'
+import { configBody, FORBIDDEN, UNAUTHORIZED, held, loggedInAs, mockFetch, requestsTo, stubMatchMedia } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -193,42 +193,56 @@ describe('Admin pages', () => {
   })
 })
 
-describe('The menu in the drawer, on narrow screens', () => {
+// The drawer is the full-screen menu with the `nouveau-menu` flag on, and the legacy bar's drawer with it off.
+describe.each([
+  { bar: 'the legacy bar', nouveauMenu: false },
+  { bar: 'the new bar', nouveauMenu: true },
+])('The menu in the drawer, on narrow screens, with $bar', ({ nouveauMenu }) => {
   const TEAM = { '/api/admin/team-members': { ok: true, teamMembers: [] } }
   const TWO_CONFLICTS = { '/api/admin/calendar/conflicts?approved=false': { ok: true, total: 2, conflicts: [] } }
+  const CONFIG_OF_BAR = { '/api/config': configBody({ 'nouveau-menu': nouveauMenu }) }
   const narrow = (query: string) => query === DRAWER_SCREENS
   const wide = () => false
-  const button = () => screen.getByRole('button', { name: /^menu/ })
+  // The navigation bar's, rather than the admin menu's, which can be in it.
+  const button = () => within(screen.getAllByRole('navigation')[0]).getByRole('button', { name: /^(menu|fermer)(,|$)/ })
   const drawer = () => document.getElementById(button().getAttribute('aria-controls')!)!
   const open = () => fireEvent.click(button())
+  // The new bar's button says what it does while the drawer is open, and the legacy bar's is an icon.
+  const OPEN_BUTTON = nouveauMenu ? 'fermer' : 'menu'
+  const SITE = ['parking.radio', 'archives', 'programmation', 'synth meetups', 'appliquer', 'contribuer', 'merch']
+  // Expects the drawer's links to be named `names`, in this order, as screen readers read them, e.g. without the new
+  // bar's numbers.
+  const expectLinks = (names: string[]) => {
+    const links = within(drawer()).getAllByRole('link')
+    expect(links).toHaveLength(names.length)
+    links.forEach((link, index) => expect(link).toHaveAccessibleName(names[index]))
+  }
 
   it('is above the links of the public pages, only once logged in', async () => {
     stubMatchMedia(narrow)
-    mockFetch({ ...LOGGED_OUT, ...TEAM, '/api/auth/login': loggedInAs('admin') })
+    mockFetch({ ...CONFIG_OF_BAR, ...LOGGED_OUT, ...TEAM, '/api/auth/login': loggedInAs('admin') })
     renderAt('/admin/equipe')
-    const links = () => within(drawer()).getAllByRole('link').map((link) => link.textContent)
-    const site = links()
-    expect(site[0]).toBe('parking.radio')
     await screen.findByRole('heading', { name: 'Connexion' })
-    expect(links()).toEqual(site)
+    await waitFor(() => expectLinks(SITE))
 
     logIn()
     await waitFor(() => expect(drawer()).toContainElement(adminMenu()))
-    expect(links()).toEqual([...within(adminMenu()).getAllByRole('link').map((link) => link.textContent), ...site])
-    expect(links()[0]).toBe('calendrier')
+    const sections = within(adminMenu()).getAllByRole('link').map((link) => link.textContent!)
+    expect(sections[0]).toBe('calendrier')
+    expectLinks([...sections, ...SITE])
     expect(within(adminMenu()).getByText('admin@example.com')).toBeInTheDocument()
   })
 
   it("gives the button how many conflicts there are while it's closed, but not on the public pages", async () => {
     stubMatchMedia(narrow)
-    mockFetch({ ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS })
+    mockFetch({ ...CONFIG_OF_BAR, ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS })
     renderAt('/admin/equipe')
 
     await waitFor(() => expect(button()).toHaveAccessibleName('menu, 2 conflits'))
-    expect(button()).toHaveTextContent('2')
+    expect(within(button()).getByText('2')).toHaveClass('count-badge')
     open()
-    expect(button()).toHaveAccessibleName('menu')
-    expect(button()).toHaveTextContent('')
+    expect(button()).toHaveAccessibleName(OPEN_BUTTON)
+    expect(button().querySelector('.count-badge')).toBeNull()
     expect(within(adminMenu()).getByRole('link', { name: 'calendrier, 2 conflits' })).toBeInTheDocument()
 
     fireEvent.click(within(drawer()).getByRole('link', { name: 'contribuer' }))
@@ -239,7 +253,7 @@ describe('The menu in the drawer, on narrow screens', () => {
 
   it('closes the drawer when logging out, but not when that fails, which it says', async () => {
     stubMatchMedia(narrow)
-    mockFetch({ ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
+    mockFetch({ ...CONFIG_OF_BAR, ...LOGGED_IN, ...TEAM, ...TWO_CONFLICTS, '/api/auth/logout': { ok: false, error: 'Internal server error' } })
     renderAt('/admin/equipe')
     await waitFor(() => expect(button()).toHaveAccessibleName('menu, 2 conflits'))
     open()
@@ -257,7 +271,7 @@ describe('The menu in the drawer, on narrow screens', () => {
 
   it('closes the drawer when the session ends, e.g. as the tab is shown again', async () => {
     stubMatchMedia(narrow)
-    mockFetch({ ...LOGGED_IN, ...TEAM, '/api/admin/features': UNAUTHORIZED })
+    mockFetch({ ...CONFIG_OF_BAR, ...LOGGED_IN, ...TEAM, '/api/admin/features': UNAUTHORIZED })
     renderAt('/admin/equipe')
     await waitFor(() => expect(adminMenu()).toBeInTheDocument())
     open()
@@ -270,9 +284,10 @@ describe('The menu in the drawer, on narrow screens', () => {
 
   it("moves on its own when the window's width changes: the section keeps what's typed in its form", async () => {
     const screens = stubMatchMedia(wide)
-    mockFetch({ ...LOGGED_IN, ...TEAM })
+    mockFetch({ ...CONFIG_OF_BAR, ...LOGGED_IN, ...TEAM })
     renderAt('/admin/equipe')
     const email = await screen.findByRole('textbox', { name: 'Courriel' })
+    await screen.findByRole('button', { name: 'menu' })
     fireEvent.change(email, { target: { value: 'new@exam' } })
     expect(drawer()).not.toContainElement(adminMenu())
 

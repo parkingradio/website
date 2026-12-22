@@ -29,7 +29,8 @@ A time or a duration never breaks across lines, and the "–" or "→" of a rang
 A link that reads as an action, e.g. "voir sur RA ↗", ends with an arrow that says where it leads: "↗" to another site,
 which opens in a new tab, or "→" to a page of the site. The arrow never wraps onto a line of its own. These have none:
 
-- The navigation bar's and the footer's entries, "merch" included.
+- The navigation bar's and the footer's entries, except the navigation bar's « merch ↗ », which leads to another site
+  (see [Navigation bar](#navigation-bar)).
 - Links that are a name, a title or an address, rather than an action, e.g. an artist's name.
 - Links within a sentence, and the admin pages' links that look like buttons, e.g. « nouvelle session ».
 
@@ -43,25 +44,46 @@ All pages share a common navigation bar at the top, from which all pages can be 
 the top of the screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short
 screens, like a phone held sideways, where it scrolls away to leave the page room. The navigation bar and the player's
 bar stay over the page: nothing a page shows, like the suggestions under a field, is drawn over them, except what covers
-the whole screen on purpose, like the Synth Meetups lightbox. What a page scrolls to stops clear of the bars that stay on
-screen, as far as there's room. While the radio's picture floats, it's drawn over whatever the pages show, but clear of
-both bars, and under what covers the whole screen on purpose (see
+the whole screen on purpose, like the Synth Meetups lightbox, or the navigation bar's own menu on narrow screens. What a
+page scrolls to stops clear of the bars that stay on screen, as far as there's room. While the radio's picture floats,
+it's drawn over whatever the pages show, but clear of both bars, and under what covers the whole screen on purpose (see
 [The floating picture](home.md#the-floating-picture)).
 
-On narrow screens, like phones, most tablets held upright and narrow windows, the navigation links move into a drawer
-that slides in from the left, opened by a menu button to the left of the logo. The same button closes it, as do
-following a link, clicking or tapping outside the drawer, and Escape, which works wherever the keyboard's focus is, and
-moves it to the button. When what's in the drawer is taller than the screen, it scrolls on its own, from its top each
-time it's opened, under the button, which stays in place. Scrolling in the drawer, by touch or with the wheel, doesn't
-scroll the page behind it.
+On narrow screens, like phones, most tablets held upright and narrow windows, the navigation links are behind a menu
+button, which opens them in a menu of their own. When the window is widened until it's no longer a narrow screen, that
+menu closes, since the links are then in the bar.
 
 Outside production, the navigation bar also has the environment's stamp (see [Environment](#environment)).
 
-The "merch" entry isn't a page within the app: it's a direct external link to Parking Radio's Bigcartel store
-(`https://parkingdotradio.bigcartel.com`), which handles the merch catalog, checkout, and payment entirely on its own.
+The merch link isn't a page within the app: it's a direct external link to Parking Radio's Bigcartel store
+(`https://parkingdotradio.bigcartel.com`), which opens in a new tab, and handles the merch catalog, checkout, and
+payment entirely on its own.
 
 The public pages' navigation bar doesn't link to the admin pages, even for a logged-in team member (see
 [Admin](admin/layout.md)).
+
+The navigation bar is the one below while the `nouveau-menu` feature flag is on (see [Features](../server/features.md)),
+and [Navigation bar (legacy)](navigation-bar-legacy.md) while it's off. Until the app knows whether the flag is on, the
+bar is empty, as high as it is otherwise, so that the page doesn't move when it shows (see
+[Feature flags](#feature-flags)).
+
+The bar is a single row: the spinning P on the left, which leads to the main page, and the links, centred on the bar,
+in lowercase bold Helvetica, in this order: « parking.radio » (the main page), « archives », « programmation »,
+« synth meetups », « appliquer », « contribuer » and « merch ↗ ». The current page's link is white on black. The
+environment's stamp is at the P's lower right corner.
+
+On narrow screens, the P gives way to « parking.radio » in text, followed by the environment's stamp, and the links move
+behind a « menu » button on the right of the bar, which opens them full screen: white on black, one under the other,
+centred, in large uppercase Helvetica, but for « parking.radio », which keeps its case, each with its number, « 01 » to
+« 07 », in small grey type before it, which screen readers skip. The current page's name, but not its number, is black
+on white. While the menu is open, the bar's row stays over it, « parking.radio » in white and its button reading
+« fermer » in black on white, with the stamp as it is, and stays whole at the top of the screen, even where the bar
+otherwise scrolls away. The same button
+closes it, as do following a link, and Escape, which works wherever the keyboard's focus is, and moves it to the button.
+The menu covers everything else, the player's bar and the floating picture included, and while it's open, neither the
+keyboard nor screen readers reach what it covers. When what's in it is taller than the screen, it scrolls on its own,
+from its top each time it's opened, under the bar's row. Scrolling in it, by touch or with the wheel, doesn't scroll the
+page behind it. Pages can add to it, above its links, e.g. the admin pages their menu (see [Admin](admin/layout.md)).
 
 ## Footer
 
@@ -89,9 +111,9 @@ of the site, and a page they already have open stays as it was until they load i
 Outside production, every page says which environment it's in (see
 [`GET /api/config`](../server/README.md#get-apiconfig)), so that a team member with several tabs open doesn't change
 production's data thinking it's another environment's: "DEV" for `development`, and otherwise the environment's name in
-capitals, e.g. "TEST" for `test`. The navigation bar shows it as a red stamp at the logo's corner, with a red line along
-the bar's bottom. The tab's title, otherwise "parking.radio", starts with it too, e.g. "[TEST] parking.radio". When the
-configuration can't be read, pages don't say, as in production.
+capitals, e.g. "TEST" for `test`. The navigation bar shows it as a red stamp next to the logo, with a red line along the
+bar's bottom, which its menu can cover on narrow screens. The tab's title, otherwise "parking.radio", starts with it
+too, e.g. "[TEST] parking.radio". When the configuration can't be read, pages don't say, as in production.
 
 ### Assets
 

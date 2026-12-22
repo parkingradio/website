@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import App from './app'
@@ -18,13 +18,13 @@ describe('App', () => {
     expect(await screen.findByTitle('Parking Radio Discord')).toBeInTheDocument()
   })
 
-  it('renders the navbar with links to every page', () => {
+  it('renders the navbar with links to every page, once it knows which one to show', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('link', { name: 'archives' })).toHaveAttribute('href', '/archives')
+    expect(await screen.findByRole('link', { name: 'archives' })).toHaveAttribute('href', '/archives')
     expect(screen.getByRole('link', { name: 'programmation' })).toHaveAttribute(
       'href',
       '/programmation',
@@ -47,14 +47,10 @@ describe('App', () => {
         <App />
       </MemoryRouter>,
     )
-    const logo = screen.getByAltText('parking.radio')
+    // Once /api/config resolves, which has the assets' domain and which navigation bar to show.
+    const logo = await screen.findByAltText('parking.radio')
     expect(logo.closest('a')).toHaveAttribute('href', '/')
-
-    // The logo renders before /api/config resolves, so its src only appears once it has.
-    expect(logo).not.toHaveAttribute('src')
-    await waitFor(() =>
-      expect(logo).toHaveAttribute('src', 'https://assets.example.test/p_3d_spin.gif'),
-    )
+    expect(logo).toHaveAttribute('src', 'https://assets.example.test/p_3d_spin.gif')
   })
 
   it('renders /accept-invite', async () => {
@@ -68,14 +64,14 @@ describe('App', () => {
     expect(await screen.findByLabelText('Mot de passe')).toBeInTheDocument()
   })
 
-  it.each(['/foo', '/autoriser/termine/x'])('renders a not found page, with the navbar, at %s', (path) => {
+  it.each(['/foo', '/autoriser/termine/x'])('renders a not found page, with the navbar, at %s', async (path) => {
     render(
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>,
     )
     expect(screen.getByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'archives' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'archives' })).toBeInTheDocument()
   })
 })
 
@@ -106,7 +102,7 @@ describe("when the admin pages can't be loaded", () => {
     )
     const failed = "La page n'a pas pu être chargée. Rechargez la page pour réessayer."
     expect(await screen.findByRole('alert')).toHaveTextContent(failed)
-    expect(screen.getByRole('link', { name: 'archives' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'archives' })).toBeInTheDocument()
     expect(error).toHaveBeenCalledExactlyOnceWith(expect.any(Error))
 
     fireEvent.click(screen.getByRole('button', { name: '/admin/sessions' }))

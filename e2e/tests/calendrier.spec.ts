@@ -114,7 +114,7 @@ async function underTheBar(page: Page): Promise<number> {
 }
 
 // Expects the badge to say that there are `conflicts`, e.g. "2 conflits": on the menu's "calendrier", or on phones, on the
-// button that opens the drawer it's in.
+// button that opens the drawer it's in, whichever the bar's.
 async function expectInMenu(page: Page, hasDrawer: boolean, conflicts: string) {
   if (hasDrawer) await expect(menuButton(page)).toHaveAccessibleName(`menu, ${conflicts}`)
   else await expect(adminMenu(page).getByRole('link', { name: `calendrier, ${conflicts}` })).toBeVisible()

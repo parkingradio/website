@@ -17,7 +17,7 @@
   letter-spacing: -0.02em;
 }
 
-/* Same pill as the navbar's active link. */
+/* Same pill as the navigation bar's current link, on wide screens. */
 .not-found a {
   display: inline-block;
   margin-top: 1rem;

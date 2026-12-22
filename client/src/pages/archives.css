@@ -12,7 +12,7 @@
 }
 
 /* "soundcloud ↗", outlined like the views and the genres (see list-filters.css), which are black when pressed: the link
-   is black when hovered, like the navbar's links. */
+   is black when hovered. */
 .archives .soundcloud {
   display: inline-block;
   padding: 2px 8px;

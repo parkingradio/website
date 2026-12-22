@@ -77,6 +77,11 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
     description:
       "La page d'accueil montre sa nouvelle version : les noms de la rotation dans une bande noire, puis la vidéo et le chat côte à côte, et « Aujourd'hui », les sets des prochaines 24 heures.",
   },
+  'nouveau-menu': {
+    name: 'Nouveau menu',
+    description:
+      'Le menu de navigation montre sa nouvelle version : une seule rangée, les liens au centre, et sur téléphone, un menu plein écran numéroté.',
+  },
 }
 
 // What a field shows in the place of a secret that's saved, e.g. a credentials' secret or a calendar feed's link, since

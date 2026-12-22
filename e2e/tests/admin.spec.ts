@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO, menuButton, navLink, openAdminMenu } from './fixtures.ts'
+import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO, menuButton, navLink, openAdminMenu, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -157,31 +157,44 @@ test('the admin menu stays in place as the page scrolls, to its end too, and scr
   }
 })
 
-test('on phones, the admin menu is in the drawer, above the public pages, and the section starts with its title', async ({ page, hasDrawer }) => {
-  test.skip(!hasDrawer, "it's a column on wide screens")
-  await logIn(page, { at: '/admin/artistes' })
-  const title = page.getByRole('heading', { level: 1 })
-  await expect(title).toHaveText('Artistes')
-  await expect(adminMenu(page)).toBeAttached()
-  await expect(adminMenu(page)).toBeHidden()
-  // Right under the navigation bar, but for the page's padding.
-  expect((await title.boundingBox())!.y).toBeLessThan(100)
+// In the drawer of either navigation bar: the new one's full-screen menu, while the `nouveau-menu` flag is on, and the
+// legacy bar's drawer.
+for (const { bar, flag } of [
+  { bar: 'the new bar', flag: true },
+  { bar: 'the legacy bar', flag: false },
+]) {
+  test(`on phones, the admin menu is in the drawer, above the public pages, and the section starts with its title, with ${bar}`, async ({ page, hasDrawer }) => {
+    test.skip(!hasDrawer, "it's a column on wide screens")
+    if (flag) await withFeature(page, 'nouveau-menu')
+    await logIn(page, { at: '/admin/artistes' })
+    const title = page.getByRole('heading', { level: 1 })
+    await expect(title).toHaveText('Artistes')
+    await expect(adminMenu(page)).toBeAttached()
+    await expect(adminMenu(page)).toBeHidden()
+    // Right under the navigation bar, but for the page's padding.
+    expect((await title.boundingBox())!.y).toBeLessThan(100)
 
-  // On the smallest phones, where an admin's sections and the public pages don't all fit, the last link is scrolled to.
-  await page.setViewportSize({ width: 320, height: 480 })
-  const menu = await openAdminMenu(page, hasDrawer)
-  await expect(menu.getByRole('link', { name: /^calendrier/ })).toBeInViewport({ ratio: 1 })
-  await expect(menu.getByRole('button', { name: 'se déconnecter' })).toBeInViewport({ ratio: 1 })
-  const merch = navLink(page, 'merch')
-  await expect(merch).not.toBeInViewport()
-  await merch.focus()
-  await expect(merch).toBeInViewport({ ratio: 1 })
+    // On the smallest phones, where an admin's sections and the public pages don't all fit, the last link is scrolled to.
+    await page.setViewportSize({ width: 320, height: 480 })
+    const menu = await openAdminMenu(page, hasDrawer)
+    await expect(menu.getByRole('link', { name: /^calendrier/ })).toBeInViewport({ ratio: 1 })
+    await expect(menu.getByRole('button', { name: 'se déconnecter' })).toBeInViewport({ ratio: 1 })
+    const merch = navLink(page, 'merch')
+    await expect(merch).not.toBeInViewport()
+    // Above the public pages' links.
+    expect((await menu.boundingBox())!.y).toBeLessThan((await navLink(page, 'parking.radio').boundingBox())!.y)
+    await merch.focus()
+    await expect(merch).toBeInViewport({ ratio: 1 })
+    // Its links are large enough to tap.
+    const heights = await menu.getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(24)
 
-  await menu.getByRole('link', { name: 'équipe' }).click()
-  await expect(title).toHaveText('Équipe')
-  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
-  await expect(menu).toBeHidden()
-})
+    await menu.getByRole('link', { name: 'équipe' }).click()
+    await expect(title).toHaveText('Équipe')
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(menu).toBeHidden()
+  })
+}
 
 test('an artist is added, shown, has their photo removed, and is deleted', async ({ page, hasDrawer }, testInfo) => {
   // Tests run side by side on the same database, where artists' emails must be unique. Their names are too, so that the

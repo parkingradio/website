@@ -36,9 +36,9 @@
   text-align: left;
 }
 
-/* Pills, like the navbar's links and the programmation page's buttons. Menu links are black when selected,
-   and buttons when hovered. A form's submit button is always black, since it's the main thing to do on the
-   page. Rows' buttons overflow into their cells' padding by as much as their vertical padding and border (see
+/* Pills, like the navigation bar's links on wide screens and the programmation page's buttons. Menu links are black
+   when selected, and buttons when hovered. A form's submit button is always black, since it's the main thing to do on
+   the page. Rows' buttons overflow into their cells' padding by as much as their vertical padding and border (see
    `.admin-table-controls`). */
 .admin button,
 .admin-session button,
@@ -158,16 +158,76 @@
   overflow-y: auto;
 }
 
-/* In the drawer, above the site's links, with a line between the two. It scrolls with them. */
-.drawer-place .admin-nav {
+/* In the legacy bar's drawer, above the site's links, with a line between the two. It scrolls with them. */
+.navbar-legacy .admin-nav {
   gap: 14px;
   padding: 0 10px 12px 0;
 }
 
-.drawer-place .admin-nav::after {
+.navbar-legacy .admin-nav::after {
   content: '';
   margin-left: 10px;
   border-top: 1px solid #ddd;
+}
+
+/* In the full-screen menu, above the site's links, white on black, in smaller type than they are, centred: its links in
+   rows, then the team member's email and "se déconnecter". It scrolls with them. */
+.navbar-new .admin-nav {
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #333;
+  font-size: 15px;
+}
+
+.navbar-new .admin-links {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+}
+
+.navbar-new .admin-links a {
+  color: #f9f9f9;
+}
+
+/* The current section is black on white, like the current page under it. */
+.navbar-new .admin-links a.active {
+  background: #f9f9f9;
+  color: #000;
+}
+
+/* Lighter than in the column, for black. */
+.navbar-new .admin-session {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-left: 0;
+  color: #999;
+  font-size: 13px;
+  text-align: center;
+}
+
+.navbar-new .admin-session button {
+  border-color: #f9f9f9;
+  color: #f9f9f9;
+}
+
+.navbar-new .admin-session .admin-error {
+  flex-basis: 100%;
+}
+
+@media (hover: hover) {
+  .navbar-new .admin-links a:not(.active):hover {
+    color: #aaa;
+  }
+
+  .navbar-new .admin-session button:hover {
+    background: #f9f9f9;
+    color: #000;
+  }
 }
 
 .admin-links {
@@ -181,7 +241,7 @@
   text-decoration: none;
 }
 
-.drawer-place .admin-links {
+.navbar-legacy .admin-links {
   gap: 0;
 }
 

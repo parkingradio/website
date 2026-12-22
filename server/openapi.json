@@ -1587,6 +1587,9 @@
               },
               "nouvel-accueil": {
                 "type": "boolean"
+              },
+              "nouveau-menu": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -2264,7 +2267,8 @@
         "enum": [
           "nouvelle-programmation",
           "nouvelles-archives",
-          "nouvel-accueil"
+          "nouvel-accueil",
+          "nouveau-menu"
         ]
       },
       "GenreId": {

@@ -17,6 +17,7 @@ The flags, in the order `GET /api/admin/features` returns them, are (`FEATURES` 
 | `nouvelle-programmation` | [Programmation](../client/programmation.md), with its search, its categories, "cette semaine", a compact list and a calendar, rather than [Programmation (legacy)](../client/programmation-legacy.md) |
 | `nouvelles-archives` | [Archives](../client/archives.md), the recorded sets, which the site's player plays, with their links to SoundCloud, a search, months, genres, "℗picks", a list and a grid, rather than [Archives (legacy)](../client/archives-legacy.md), SoundCloud's player |
 | `nouvel-accueil` | [Home](../client/home.md), with the rotation's artists in a black band, the radio's picture and the chat side by side, and « Aujourd'hui », the rotation's sets of the next 24 hours, rather than [Home (legacy)](../client/home-legacy.md) |
+| `nouveau-menu` | The [navigation bar](../client/architecture.md#navigation-bar) in a single row, with the links in the middle, and on narrow screens a numbered full-screen menu, rather than [Navigation bar (legacy)](../client/navigation-bar-legacy.md) |
 
 Retiring a flag takes moving it from this list to the retired flags below, removing it from `FEATURES` and from the
 admin pages (see [Configuration](../client/admin/configuration.md#features)), and deleting what was saved for it, with a

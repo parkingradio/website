@@ -5,7 +5,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers, stubMatchMedia } from '../test-utils'
 import type { Body } from '../test-utils'
 import { PlayerProvider } from './player'
 import { usePlayer } from './player-context'
@@ -1304,7 +1304,7 @@ describe('during a live', () => {
   const onAir = (live: Schema<'LiveVideo'> | null, set = AURORE) => ({ ...airing(set, 60), live })
   const answer = (live: Schema<'LiveVideo'> | null, set = AURORE) => mockFetch({ [PLAYER_ON_AIR_URL]: onAir(live, set), ...setStream(AURORE), ...setStream(FILMED) })
   // Has the visitor ask for less motion.
-  const reduceMotion = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+  const reduceMotion = () => stubMatchMedia((query) => query === '(prefers-reduced-motion: reduce)')
 
   beforeEach(() => {
     FakePlayer.players = []
@@ -1532,8 +1532,10 @@ describe('during a live', () => {
   describe('as the home page loads', () => {
     const slider = () => within(bar()).getByRole('slider', { name: 'volume' })
     const loads = () => player().calls.filter((call) => call.startsWith('load'))
-    const leaveHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'contribuer' })[0])
-    const goHome = () => fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
+    // By the footer's link, which is there before the configuration, unlike the navigation bar's.
+    const leaveHome = () => fireEvent.click(screen.getByRole('link', { name: 'confidentialité' }))
+    // Once the navigation bar shows, with the configuration.
+    const goHome = async () => fireEvent.click((await screen.findAllByRole('link', { name: 'parking.radio' }))[0])
 
     // Loads the home page during LIVE, until the live has started, muted.
     async function startsMuted(set = AURORE) {
@@ -1599,7 +1601,7 @@ describe('during a live', () => {
       const showBox = await loadsBeforeItsBox()
       leaveHome()
       await showBox()
-      goHome()
+      await goHome()
       await screen.findByRole('button', { name: "voir l'image" })
       await settle()
       expect(player().calls).toEqual(['cue liveVideo01'])
@@ -1734,7 +1736,7 @@ describe('during a live', () => {
           answer(LIVE)
           renderSite('/contribuer')
           await waitFor(() => expect(playButton()).toBeEnabled())
-          goHome()
+          await goHome()
         },
       ],
       [
@@ -1744,7 +1746,7 @@ describe('during a live', () => {
           mockFetch({ [PLAYER_ON_AIR_URL]: body, ...setStream(AURORE) })
           renderSite('/')
           leaveHome()
-          goHome()
+          await goHome()
           await respond(onAir(LIVE))
         },
       ],
