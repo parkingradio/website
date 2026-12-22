@@ -49,8 +49,12 @@ button:
 
 The menu is a column to the left of the section. It stays in place as the page scrolls, clear of the bars that stay on
 screen, and scrolls on its own when it's taller than the room they leave it. On narrow screens, where the navigation
-links move into the drawer (see [Navigation bar](../architecture.md#navigation-bar)), the menu is in the drawer instead,
-above these links, with a line between the two. Logging out, or the session ending, closes the drawer.
+links move behind the navigation bar's menu button (see [Navigation bar](../architecture.md#navigation-bar)), the menu
+is there instead, above these links, with a line between the two: in the full-screen menu, as a section of its own,
+white on black, centred, in smaller type than the links, its sections in rows, then the team member's email and
+"se déconnecter", and the current section black on white, or in the legacy bar's drawer (see
+[Navigation bar (legacy)](../navigation-bar-legacy.md)), as in the column. Logging out, or the session ending, closes
+the navigation bar's menu.
 
 An address under `/admin` that isn't one of its pages, and a page the team member's role isn't for, e.g. a section's,
 or for a resident the pages that add a session, an artist, a collective or an application (see
@@ -66,12 +70,12 @@ While there are conflicts that aren't approved (see [Conflicts](../../server/cal
 red badge with how many there are, which screen readers read along with it, e.g. « calendrier, 2 conflits ». The number
 is read again each time an admin page opens, and when the browser's tab is shown again, at most once a minute; on
 Calendrier, it's the number of conflicts "À régler" shows in its red tag. When it can't be read, the badge stays as it
-was, and there's none until it's been read once. When the menu is in the drawer, the button that opens it has the badge
-too, at its top right corner, while the drawer is closed, and screen readers read it along with the button, e.g.
-« menu, 2 conflits ».
+was, and there's none until it's been read once. When the menu is behind the navigation bar's menu button, that button
+has the badge too, at its top right corner, while the navigation bar's menu is closed, and screen readers read it along
+with the button, e.g. « menu, 2 conflits ».
 
-When logging out fails, the team member stays logged in, and the menu says so under "se déconnecter". The drawer, if
-it's open, stays open.
+When logging out fails, the team member stays logged in, and the menu says so under "se déconnecter". The navigation
+bar's menu, if it's open, stays open.
 
 The admin pages show "-" in place of what the team left out of an artist's or a collective's profile (see
 [Profiles](../../server/artists.md#profiles) and [Profiles](../../server/collectives.md#profiles)), or only the city or

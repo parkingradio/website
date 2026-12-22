@@ -26,7 +26,8 @@ import { admin, colleague, resident } from '../env.ts'
 
 // The options projects set (see playwright.config.ts).
 export type Options = {
-  // Whether the navigation links are in a drawer, as they are on narrow screens, e.g. phones.
+  // Whether the navigation links are in the drawer, behind the navigation bar's menu button, as they are on narrow
+  // screens, e.g. phones: the full-screen menu, or the legacy bar's drawer (see client/src/drawer-context.ts).
   hasDrawer: boolean
   // Whether this is the project, one per engine, that runs the tests that need to run only once per server: those that
   // check what doesn't depend on the screen, e.g. the seed, and those that change what the engine's other projects read
@@ -191,18 +192,22 @@ async function stubYouTube(context: BrowserContext) {
   )
 }
 
-// A link of the navigation bar. Not the logo, which links to the home page too, under the same name. On phones, the
-// links are hidden while the drawer is closed, but they're still the bar's: clicking one still waits for it to show.
+// A link of the navigation bar, whichever the bar. Not the logo, which links to the home page too, under the same name.
+// On phones, the links are hidden while the drawer is closed, but they're still the bar's: clicking one still waits for
+// it to show. Finding hidden links, Playwright reads what screen readers skip into their names: the new bar's numbers
+// before them, e.g. "02archives", and « merch »'s arrow after it.
 export function navLink(page: Page, name: string) {
-  return page.locator('#nav-links').getByRole('link', { name, exact: true, includeHidden: true })
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return page.locator('#nav-links').getByRole('link', { name: new RegExp(`^(\\d\\d ?)?${escaped}( ?↗)?$`), includeHidden: true })
 }
 
-// The button that opens and closes the drawer, on narrow screens.
+// The button that opens and closes the drawer, on narrow screens, whichever the bar: the new bar's reads « fermer » while
+// the drawer is open. It's the navigation bar's, unlike e.g. Calendrier's « fermer le jour ».
 export function menuButton(page: Page) {
-  return page.getByRole('button', { name: 'menu' })
+  return page.locator('.navbar').getByRole('button', { name: /^(menu|fermer)(,|$)/ })
 }
 
-// Clicks a link of the navigation bar, opening the drawer first if there's one.
+// Clicks a link of the navigation bar, whichever the bar, opening the drawer first if there's one.
 export async function follow(page: Page, hasDrawer: boolean, link: string) {
   if (hasDrawer) await menuButton(page).click()
   await navLink(page, link).click()
@@ -384,13 +389,14 @@ export async function holdBack(page: Page, url: string): Promise<(error?: string
   }
 }
 
-// The admin menu, which is only there once logged in. On phones, it's hidden while the drawer it's in is closed, so that
-// whether a page is logged in is whether it's attached.
+// The admin menu, which is only there once logged in. On phones, it's hidden while the drawer it's in, whichever the
+// bar's, is closed, so that whether a page is logged in is whether it's attached.
 export function adminMenu(page: Page) {
   return page.getByRole('navigation', { name: 'admin', includeHidden: true })
 }
 
-// The admin menu, once it's there and shown, to read it or to click in it, opening the drawer first if there's one.
+// The admin menu, once it's there and shown, to read it or to click in it, opening the drawer first if there's one,
+// whichever the bar's.
 export async function openAdminMenu(page: Page, hasDrawer: boolean) {
   const menu = adminMenu(page)
   await expect(menu).toBeAttached()
@@ -464,14 +470,16 @@ export async function withCalendar(page: Page, extra: CalendarExtra) {
 // A feature flag's id, or `never` while there are no flags, which the API's types give as `unknown`.
 type FeatureId = Extract<Schemas['FeatureId'], string>
 
-// Has the page see the feature flag `id` as on, from the next page it loads, by answering `/api/config` with what the
-// server answers and the flag on. Nothing changes on the server, so other tests still see every flag off.
-export async function withFeature(page: Page, id: FeatureId) {
+// Has the page see the feature flags `ids` as on, from the next page it loads, by answering `/api/config` with what the
+// server answers and the flags on. Nothing changes on the server, so other tests still see every flag off. The flags are
+// given at once, since another call's route would answer with what the server answers, without this one's flags.
+export async function withFeature(page: Page, ...ids: FeatureId[]) {
   await page.route(
     (url) => url.pathname === '/api/config',
     async (route) => {
       const config = await (await route.fetch()).json()
-      await route.fulfill({ json: { ...config, features: { ...config.features, [id]: true } } })
+      const on = Object.fromEntries(ids.map((id) => [id, true]))
+      await route.fulfill({ json: { ...config, features: { ...config.features, ...on } } })
     },
   )
 }

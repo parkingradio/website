@@ -55,6 +55,7 @@ design: when they disagree, these documents still win.
 | Document | What it covers |
 |---|---|
 | [Architecture](client/architecture.md) | The single-page application, the navigation bar, and what every page shares |
+| [Navigation bar (legacy)](client/navigation-bar-legacy.md) | The navigation bar while the `nouveau-menu` feature flag is off, with its links in a drawer on narrow screens |
 | [Player](client/player.md) | The audio player shared by every page, which plays the radio and the sets of Archives, and the radio's picture: their states, and what changes them |
 | [Home](client/home.md) | The main page: the rotation's artists in a band, the radio's picture and the chat, and « Aujourd'hui », the rotation's sets of the next 24 hours |
 | [Home (legacy)](client/home-legacy.md) | Home while the `nouvel-accueil` feature flag is off |

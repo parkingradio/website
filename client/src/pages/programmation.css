@@ -2,7 +2,7 @@
    sizes are the mockup's. */
 
 /* The calendar's arrows and the links to RA, outlined like the tabs and the categories (see list-filters.css), which
-   are black when pressed: these are black when hovered, like the navbar's links. */
+   are black when pressed: these are black when hovered. */
 .programmation .calendar-nav button,
 .programmation .event .ra a {
   display: inline-block;

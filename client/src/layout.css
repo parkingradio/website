@@ -4,24 +4,25 @@
   min-height: 100vh;
 }
 
-/* The logo is the tallest thing in the bar, so its 36px plus this padding make the bar's height, 55px with its border
-   (--navbar-height, below). Its z-index, which only has to be positive, keeps it over the page (see .page). Since the
-   drawer and its backdrop can't be drawn higher than the bar, it also puts them over the player's bar. */
+/* Everything under the navigation bar (see Layout), which takes the rest of the layout's height. */
+.layout-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What both navigation bars share (see navigation-bar.css and navigation-bar-legacy.css), and the empty bar shown until
+   the app knows which one to show. Its height, 55px with its border (--navbar-height, below), is the same for both. Its
+   z-index, which only has to be positive, keeps it over the page (see .page). Since the drawer can't be drawn higher than
+   the bar, it also puts the drawer over the player's bar. */
 .navbar {
   position: sticky;
   top: 0;
   z-index: 1;
   box-sizing: border-box;
   height: var(--navbar-height);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 15px;
-  padding: 9px 1.5rem;
   border-bottom: 1px solid #ddd;
   background: #fff;
-  font-family: 'Overpass Mono', ui-monospace, monospace;
-  font-size: 13px;
 }
 
 /* The navigation bar's height, and what it covers of the screen, which the radio's picture goes by to tell how much of
@@ -54,46 +55,9 @@
   }
 }
 
-.nav-links {
-  display: flex;
-  gap: 15px;
-}
-
-.navbar a {
-  color: #1c1c1c;
-  text-decoration: none;
-  padding: 4.5px 10px;
-  white-space: nowrap;
-}
-
-.navbar a.active {
-  background: #000;
-  color: #f9f9f9;
-}
-
-/* The logo sits at the far left; the auto margin keeps the other links hugging the right. */
-.navbar-logo {
-  position: relative;
-  display: flex;
-  margin-right: auto;
-}
-
-.navbar .logo {
-  padding: 0;
-}
-
-/* The logo points at "/" too, so it goes active on the home page. It isn't a pill though. */
-.navbar .logo.active {
-  background: none;
-}
-
-.navbar .logo img {
-  display: block;
-}
-
-/* Outside production, the environment's stamp, e.g. "TEST", over the logo's lower right corner, and a red line under the
-   bar. Clicks go through the stamp to the logo, and without a z-index it stays under the drawer. The line is a shadow
-   rather than a border, so that the bar stays 55px high. */
+/* Outside production, the environment's stamp, e.g. "TEST", over the logo's lower right corner, or wherever a bar puts it
+   on narrow screens, and a red line under the bar. Clicks go through the stamp to the logo. Without a z-index, it stays
+   under the legacy bar's drawer. The line is a shadow rather than a border, so that the bar stays 55px high. */
 .environment-stamp {
   position: absolute;
   left: 20px;
@@ -101,6 +65,7 @@
   padding: 1px 4px;
   background: #e0301e;
   color: #fff;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
@@ -113,20 +78,8 @@
   box-shadow: 0 3px 0 #e0301e;
 }
 
-.menu-button {
-  display: none;
-  padding: 6px;
-  border: none;
-  background: none;
-  color: #1c1c1c;
-  cursor: pointer;
-}
-
-.menu-button svg {
-  display: block;
-}
-
-/* How many there are of something, e.g. the conflicts, on the admin menu's "calendrier". */
+/* How many there are of something, e.g. the conflicts, on the admin menu's "calendrier", and on the button that opens the
+   drawer it's in. */
 .count-badge {
   padding: 0 5px;
   border-radius: 8px;
@@ -136,101 +89,20 @@
   font-weight: 300;
 }
 
-/* At the menu button's top right corner, clear of the environment's stamp, which is at the logo's lower right one. */
-.menu-button .count-badge {
-  position: absolute;
-  top: 1px;
-  left: 24px;
-  font-family: 'Overpass Mono', ui-monospace, monospace;
-  line-height: 16px;
-}
-
 /* Where a page adds to the drawer (see drawer-context.ts). On wide screens, it would take the room between two links. */
 .drawer-place {
   display: none;
 }
 
-.menu-backdrop {
-  display: none;
-}
-
-/* The links need about 880px on a single line. Below that they move into a drawer that slides in from
-   the left over the whole page, toggled by the menu button. While the menu is open, the button stays on
-   top of the drawer and turns into its close button. At 901px, about 18px are left between the logo and the links,
-   which is why the environment's stamp hangs over the logo rather than taking room in the bar. DRAWER_SCREENS, in
-   drawer-context.ts, is the same width. */
+/* The page stays where it is behind the drawer. On very short screens, it would take the drawer's button away with it.
+   DRAWER_SCREENS, in drawer-context.ts, is the same width. */
 @media (max-width: 900px) {
-  .navbar {
-    padding-inline: 0.5rem;
-  }
-
-  .menu-button {
-    display: block;
-    position: relative;
-    z-index: 3;
-  }
-
-  .nav-links,
-  .menu-backdrop {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    visibility: hidden;
-    /* Not while it closes either, so that it doesn't take what's touched or clicked meanwhile, e.g. the floating picture. */
-    pointer-events: none;
-    transition:
-      transform 0.2s ease,
-      opacity 0.2s ease,
-      visibility 0.2s;
-  }
-
-  /* Links start just below the bar, indented from the close button. When they don't all fit, they scroll under the
-     border, which keeps the button's place clear, with room for the first one's focus ring. */
-  .nav-links {
-    z-index: 2;
-    width: min(58vw, 320px);
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    padding: 4px 0 1rem 36px;
-    border-top: 50px solid #fff;
-    box-sizing: border-box;
-    overflow-y: auto;
-    background: #fff;
-    transform: translateX(-100%);
-  }
-
   .drawer-place {
     display: block;
-    align-self: stretch;
   }
 
-  .menu-backdrop {
-    display: block;
-    z-index: 1;
-    right: 0;
-    background: rgb(0 0 0 / 55%);
-    opacity: 0;
-  }
-
-  .menu-open :is(.nav-links, .menu-backdrop) {
-    visibility: visible;
-    pointer-events: auto;
-    transform: none;
-    opacity: 1;
-  }
-
-  /* The page stays where it is behind the menu. On very short screens, it would take the close button away with it. */
-  :root:has(.menu-open) {
+  :root:has(.navbar.menu-open) {
     overflow: hidden;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nav-links,
-  .menu-backdrop {
-    transition: none;
   }
 }
 

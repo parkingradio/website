@@ -1,0 +1,252 @@
+/* The navigation bar while the `nouveau-menu` flag is on (see navigation-bar.tsx), over what both bars share (see .navbar
+   in layout.css): a single row, the spinning P on the left and the links centred on the bar, in lowercase bold
+   Helvetica. */
+.navbar-new {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 1.5rem;
+  color: #1c1c1c;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.navbar-new a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Over the line of what both bars share, which comes after this. */
+.navbar.navbar-new {
+  border-bottom-color: #000;
+}
+
+/* The logo and the environment's stamp, which is over the P's lower right corner (see layout.css). */
+.navbar-new .navbar-logo {
+  position: relative;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.navbar-new .logo {
+  display: flex;
+}
+
+.navbar-new .logo img {
+  display: block;
+}
+
+/* On narrow screens only. */
+.navbar-new :is(.logo-name, .menu-button, .nav-number) {
+  display: none;
+}
+
+.navbar-new .nav-links {
+  display: flex;
+  gap: 6px;
+}
+
+.navbar-new .nav-pages {
+  display: contents;
+}
+
+/* The arrow comes from another font: without a line height, it doesn't push « merch » down. */
+.navbar-new .nav-arrow {
+  display: inline-block;
+  margin-left: 0.3em;
+  line-height: 0;
+}
+
+/* The links are pills in the bar, the current one white on black. DRAWER_SCREENS, in drawer-context.ts, is the width
+   below this. */
+@media (min-width: 901px) {
+  .navbar-new .nav-page {
+    padding: 4.5px 10px;
+    white-space: nowrap;
+  }
+
+  .navbar-new .nav-page.active {
+    background: #000;
+    color: #f9f9f9;
+  }
+
+  @media (hover: hover) {
+    .navbar-new .nav-page:not(.active):hover {
+      background: #f5f5f5;
+    }
+  }
+}
+
+/* On narrow screens, « parking.radio » in place of the P, and the « menu » button, which opens the links full screen:
+   white on black, one under the other, centred, numbered. While it's open, the bar's row stays over it, white on black,
+   the stamp included. DRAWER_SCREENS, in drawer-context.ts, is the same width. */
+@media (max-width: 900px) {
+  .navbar-new {
+    grid-template-columns: 1fr auto;
+    padding-inline: 1rem;
+  }
+
+  .navbar-new .logo img {
+    display: none;
+  }
+
+  .navbar-new .logo-name {
+    display: inline;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .navbar-new :is(.navbar-logo, .menu-button) {
+    position: relative;
+    z-index: 3;
+  }
+
+  /* Its colours change as the menu opens or closes, with the menu's. */
+  .navbar-new,
+  .navbar-new .menu-button {
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .navbar-new .environment-stamp {
+    position: static;
+  }
+
+  .navbar-new .menu-button {
+    display: block;
+    padding: 4.5px 10px;
+    border: 1px solid;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  /* At the button's top right corner. */
+  .navbar-new .menu-button .count-badge {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    line-height: 16px;
+  }
+
+  .navbar-new.menu-open {
+    color: #f9f9f9;
+  }
+
+  .navbar-new.menu-open .menu-button {
+    border-color: #f9f9f9;
+    background: #f9f9f9;
+    color: #000;
+  }
+
+  /* The whole screen, the bars included. What's in it starts under the bar's row, and when it doesn't all fit, scrolls
+     under the border, which keeps the row's place clear. When it fits, it's centred, from top to bottom too. */
+  .navbar-new .nav-links {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    flex-direction: column;
+    gap: 0;
+    padding: 1rem 1.25rem 2rem;
+    border-top: var(--navbar-height) solid #000;
+    overflow-y: auto;
+    background: #000;
+    color: #f9f9f9;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-12px);
+    /* Not while it closes either, so that it doesn't take what's touched or clicked meanwhile, e.g. the floating picture. */
+    pointer-events: none;
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+
+  .navbar-new.menu-open .nav-links {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .navbar-new .drawer-place {
+    margin-top: auto;
+  }
+
+  .navbar-new .nav-pages {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: auto;
+  }
+
+  .navbar-new .nav-page {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid #333;
+    font-size: clamp(1.25rem, 8.5vw, 3.2rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  /* A word too long for the screen, e.g. « PROGRAMMATION » with larger text, breaks rather than scrolling sideways. */
+  .navbar-new .nav-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .navbar-new .nav-number {
+    display: inline;
+    font-size: 12px;
+    letter-spacing: 0;
+    color: #888;
+  }
+
+  .navbar-new .nav-site {
+    text-transform: none;
+  }
+
+  /* The current page's name, but not its number, is black on white, as the bar's current link is white on black. */
+  .navbar-new .nav-page.active .nav-name {
+    padding: 0 0.1em;
+    background: #f9f9f9;
+    color: #000;
+  }
+
+  @media (hover: hover) {
+    .navbar-new .nav-page:not(.active):hover {
+      color: #aaa;
+    }
+  }
+
+  /* So that the row stays whole over the menu, at the top of the screen, even where the bar scrolls away. */
+  @media (max-height: 500px) {
+    .navbar-new.menu-open {
+      position: sticky;
+    }
+  }
+}
+
+@media (max-width: 400px) {
+  .navbar-new .logo-name {
+    font-size: 1.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-new,
+  .navbar-new :is(.menu-button, .nav-links) {
+    transition: none;
+  }
+}

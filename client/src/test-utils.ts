@@ -92,8 +92,11 @@ export const OFF_AIR = { ok: true, current: null, upcoming: [] }
 // docs/design/client/player.md).
 export const PLAYER_ON_AIR_URL = '/api/on-air?hours=24'
 
+// What `GET /api/config` answers: `CONFIG` with these feature flags, and these other fields, e.g. another environment.
+export const configBody = (features: AppConfig['features'], fields: Partial<AppConfig> = {}): AppConfig => ({ ...CONFIG, ...fields, features })
+
 // The configuration once it's been fetched, as `CONFIG` with these feature flags, e.g. to render a page with a flag on.
-export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: { ...CONFIG, features } })
+export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: configBody(features) })
 
 // Has the screen match the media queries that `matches` says it does (see use-media-query.ts). The `change` it returns
 // has it match those that another function says it does from then on, e.g. once the window is widened, and tells what

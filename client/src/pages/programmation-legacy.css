@@ -37,7 +37,7 @@
   letter-spacing: -0.02em;
 }
 
-/* Same pills as the navbar links: plain text, black when selected. */
+/* Same pills as the navigation bar's links on wide screens: plain text, black when selected. */
 .programmation-legacy .filters {
   display: flex;
   gap: 6px;

@@ -1,0 +1,148 @@
+/* The navigation bar while the `nouveau-menu` flag is off (see navigation-bar-legacy.tsx), over what both bars share (see
+   .navbar in layout.css). The logo is the tallest thing in the bar, and its 36px plus this padding fit the bar's
+   height. */
+.navbar-legacy {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 15px;
+  padding: 9px 1.5rem;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.navbar-legacy .nav-links {
+  display: flex;
+  gap: 15px;
+}
+
+.navbar-legacy a {
+  color: #1c1c1c;
+  text-decoration: none;
+  padding: 4.5px 10px;
+  white-space: nowrap;
+}
+
+.navbar-legacy a.active {
+  background: #000;
+  color: #f9f9f9;
+}
+
+/* The logo sits at the far left; the auto margin keeps the other links hugging the right. */
+.navbar-legacy .navbar-logo {
+  position: relative;
+  display: flex;
+  margin-right: auto;
+}
+
+.navbar-legacy .logo {
+  padding: 0;
+}
+
+/* The logo points at "/" too, so it goes active on the home page. It isn't a pill though. */
+.navbar-legacy .logo.active {
+  background: none;
+}
+
+.navbar-legacy .logo img {
+  display: block;
+}
+
+.navbar-legacy .menu-button {
+  display: none;
+  padding: 6px;
+  border: none;
+  background: none;
+  color: #1c1c1c;
+  cursor: pointer;
+}
+
+.navbar-legacy .menu-button svg {
+  display: block;
+}
+
+/* At the menu button's top right corner, clear of the environment's stamp, which is at the logo's lower right one. */
+.navbar-legacy .menu-button .count-badge {
+  position: absolute;
+  top: 1px;
+  left: 24px;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
+  line-height: 16px;
+}
+
+.navbar-legacy .menu-backdrop {
+  display: none;
+}
+
+/* The links need about 880px on a single line. Below that they move into a drawer that slides in from
+   the left over the whole page, toggled by the menu button. While the menu is open, the button stays on
+   top of the drawer and turns into its close button. At 901px, about 18px are left between the logo and the links,
+   which is why the environment's stamp hangs over the logo rather than taking room in the bar. DRAWER_SCREENS, in
+   drawer-context.ts, is the same width. */
+@media (max-width: 900px) {
+  .navbar-legacy {
+    padding-inline: 0.5rem;
+  }
+
+  .navbar-legacy .menu-button {
+    display: block;
+    position: relative;
+    z-index: 3;
+  }
+
+  .navbar-legacy .nav-links,
+  .navbar-legacy .menu-backdrop {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    visibility: hidden;
+    /* Not while it closes either, so that it doesn't take what's touched or clicked meanwhile, e.g. the floating picture. */
+    pointer-events: none;
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+
+  /* Links start just below the bar, indented from the close button. When they don't all fit, they scroll under the
+     border, which keeps the button's place clear, with room for the first one's focus ring. */
+  .navbar-legacy .nav-links {
+    z-index: 2;
+    width: min(58vw, 320px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 4px 0 1rem 36px;
+    border-top: 50px solid #fff;
+    box-sizing: border-box;
+    overflow-y: auto;
+    background: #fff;
+    transform: translateX(-100%);
+  }
+
+  .navbar-legacy .drawer-place {
+    align-self: stretch;
+  }
+
+  .navbar-legacy .menu-backdrop {
+    display: block;
+    z-index: 1;
+    right: 0;
+    background: rgb(0 0 0 / 55%);
+    opacity: 0;
+  }
+
+  .navbar-legacy.menu-open :is(.nav-links, .menu-backdrop) {
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-legacy :is(.nav-links, .menu-backdrop) {
+    transition: none;
+  }
+}

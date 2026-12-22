@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { dragBy } from './drag.ts'
-import { test, expect, artistOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, isRotationRequest, NARROW, standInMedia, videoPlays, withFeature } from './fixtures.ts'
+import { centerOf, dragBy } from './drag.ts'
+import { test, expect, artistOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, isRotationRequest, menuButton, NARROW, standInMedia, videoPlays, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The home page (see docs/design/client/home.md), and the radio's picture in it, through the stand-in for YouTube's
@@ -171,6 +171,39 @@ for (const { version, above, flag } of VERSIONS) {
   })
 }
 
+// With the new navigation bar (see "Navigation bar" in docs/design/client/architecture.md), which the tests above don't
+// see, on each version of the page: the page starts right under it, the floating picture stays clear of it, and on
+// phones, its menu covers the picture while it's open, which is checked once.
+for (const { version, flag } of VERSIONS) {
+  test(`with the new navigation bar, on ${version}, the page is under it and the floating picture stays clear of it, or under its menu`, async ({ page, hasDrawer, hasTouch }) => {
+    await withFeature(page, 'nouveau-menu', ...(flag ? (['nouvel-accueil'] as const) : []))
+    await filmedOnAir(page)
+    await pictureOn(page)
+    await expect(page.locator('.navbar-new')).toBeAttached()
+    const { navbar } = await bars(page)
+    expect(navbar).toBe(55)
+    // Where it is in the page, which clicking the cover can have scrolled.
+    expect(await page.getByRole('main').evaluate((main) => Math.round(main.getBoundingClientRect().top + scrollY))).toBe(navbar)
+
+    await follow(page, hasDrawer, 'contribuer')
+    const floating = floatingPicture(page)
+    await expect(floating).toBeVisible()
+    // Up, as far as it goes, with the pointer at the screen's top.
+    const grip = await boxOf(floating.locator('.picture-bar'))
+    const from = { x: grip.left + 12, y: grip.top + grip.height / 2 }
+    await dragBy(page, from, { x: 0, y: 1 - from.y }, { touch: hasTouch })
+    expect((await boxOf(floating)).top).toBe(navbar + GUTTER)
+
+    if (!hasDrawer || !flag) return
+    const center = await centerOf(page.locator('.youtube-stand-in'))
+    const shownAt = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('#nav-links, .picture')?.className, center)
+    await menuButton(page).click()
+    await expect.poll(shownAt).toBe('nav-links')
+    await menuButton(page).click()
+    await expect.poll(shownAt).toMatch(/\bpicture\b/)
+  })
+}
+
 test.describe('the new page', () => {
   test.beforeEach(({ page }) => withFeature(page, 'nouvel-accueil'))
 
@@ -286,7 +319,7 @@ test.describe('the new page', () => {
     test('the floating picture is as wide as the screen leaves room for, 8 px from its edges, and 200 px high', async ({ page }) => {
       await filmedOnAir(page)
       await pictureOn(page)
-      // The navigation links are in the drawer on narrow screens.
+      // The navigation links are in the drawer on narrow screens, whichever the bar's.
       await follow(page, true, 'contribuer')
       await expect(floatingPicture(page)).toBeVisible()
       expect(await boxOf(page.locator('.youtube-stand-in'))).toMatchObject({ left: GUTTER, width: NARROW.width - 2 * GUTTER, height: 200 })

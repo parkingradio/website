@@ -67,8 +67,8 @@
 }
 
 /* The buttons that choose how the list is shown, at the end of their line, and the buttons of the row, then "tout
-   effacer", outside of them, so that it stays in view when they scroll sideways on phones. Like the navbar's links:
-   black when pressed. */
+   effacer", outside of them, so that it stays in view when they scroll sideways on phones. Like the navigation bar's
+   current link: black when pressed. */
 .view-buttons {
   display: flex;
   justify-content: flex-end;
