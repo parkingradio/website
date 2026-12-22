@@ -32,11 +32,19 @@ server {
     # limit is 1 MB.
     client_max_body_size 52m;
 
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
     location / {
         proxy_pass http://app:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The uptime check polls it every few seconds, and deploys while the server starts: not logged, like in the server
+    # (see deployment/main/alerts.tf).
+    location = /healthz {
+        access_log off;
+        proxy_pass http://app:3000;
     }
 }

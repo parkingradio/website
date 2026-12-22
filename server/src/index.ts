@@ -8,6 +8,7 @@ import { config } from './core/config.js'
 import { db } from './db/connection.js'
 import { migrateDatabase } from './db/migrate.js'
 import { logger } from './core/logger.js'
+import { logCrash } from './core/crash.js'
 import { spaRoutes } from './site/spa.js'
 import { notFoundRoutes } from './site/not-found.js'
 import { soundCloudClient } from './radio/soundcloud.js'
@@ -48,6 +49,7 @@ import { teamCalendarsStore } from './team-calendars/store.js'
 
 // As a FastifyBaseLogger, so that `app` is the FastifyInstance that registerRoutes takes.
 const loggerInstance: FastifyBaseLogger = logger
+process.on('uncaughtException', logCrash(loggerInstance))
 // Errors are sent as an `ApiError` even when Fastify raises them before routing a request, e.g. for a URL that isn't
 // valid: the error handler set by registerRoutes takes care of the others.
 const app = Fastify({ loggerInstance, frameworkErrors })

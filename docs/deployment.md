@@ -69,6 +69,8 @@ Then configure the GitHub repository once. Each deployment has a GitHub environm
   account-level concept in Cloudflare). The deployment at the zone apex also sets the zone's Browser Cache TTL to
   *Respect existing headers*, which applies to every proxied name in the zone.
 - Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: the domain name in use and its Cloudflare zone ID.
+- Secret `ALERT_EMAILS`, optional: the comma-separated email addresses the alarms notify (see [Alerts](#alerts)), as a
+  secret so that the workflows' logs mask them.
 
 ## Building and pushing the app image
 
@@ -182,6 +184,20 @@ aws ssm get-command-invocation --region us-east-1 --output text --query Standard
                                --command-id "$command" --instance-id "$instance"
 ```
 
+## Alerts
+
+Each environment has CloudWatch alarms, `parking-radio-<environment>-<alarm>`, seen in the CloudWatch console:
+
+- `site-down`: `https://<domain>/healthz` has failed for 2 minutes, as Route 53 checks it from outside.
+- `errors`: the server logged an error, other than SoundCloud's below, or nginx couldn't reach it (502 or 504).
+- `soundcloud`: SoundCloud failed to give a track's stream, e.g. past its daily limit.
+- `youtube`: the server has failed to read YouTube for 10 minutes, e.g. past the key's daily quota.
+
+An alarm notifies when it goes into alarm, and `site-down` also when it's back to OK. The others then stay in alarm for
+a while after the last line, without notifying again. They notify the SNS topic `parking-radio-<environment>-alerts`,
+which emails the addresses in `ALERT_EMAILS`, if any. AWS asks each address to confirm, and again whenever the topic is
+created anew.
+
 ## Database migrations
 
 The server migrates the database when it starts, before it serves anything: it applies the migrations of
@@ -228,8 +244,8 @@ is.
 ## Tearing down a deployment
 
 The `teardown.yml` workflow destroys everything Terraform manages in an environment, including the buckets, the
-database, the logs and the DNS entries. In practice this is for cleaning up the `test` environment after a round of
-testing. It can take a while, since Terraform waits for the CloudFront distribution's deletion to propagate.
+database, the logs, the alarms and the DNS entries. In practice this is for cleaning up the `test` environment after a
+round of testing. It can take a while, since Terraform waits for the CloudFront distribution's deletion to propagate.
 
 A running `parking-radio-<environment>` instance that Terraform doesn't know of, e.g. one left by an interrupted
 deploy, keeps the environment's security group in use, so the teardown fails to delete it: terminate the instance

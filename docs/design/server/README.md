@@ -60,17 +60,18 @@ moving along the radio's rotation, is done once.
   reached or fails, or because something hasn't been read yet, fails with 503, as its endpoint says. Nothing the server
   answers is a 502 or a 504, OAuth and MCP included: in production, Cloudflare, which every request goes through,
   replaces them with its own responses, which callers can't read.
-- **Logs.** Every request is logged with its method, its path, its status and how long it took, but not the values of
-  its query string, which can be secrets. Those to `/mcp`, whose path is always the same, are logged with their
-  JSON-RPC method, the name of the tool they call, and the connection and user they come from. Unless a request failed
-  unexpectedly (see Errors above), why it failed is logged too: its error's message, and for a tool that fails, whose
-  request still gets a 200, the tool's status too. So the server's messages never include personal data, secrets, or
-  values the request sent, though they can name things, e.g. a field, and the radio's own accounts and calendars, e.g.
-  a YouTube or Discord channel's id, or a calendar feed's name. Bodies, tokens, and tools' arguments other than the ids
-  in their paths are never logged. In production, nginx logs each request too: the visitor's address
-  (`CF-Connecting-IP`), the time, its method and path without the query string, its status and size, and the browser
-  (`User-Agent`), to protect the site against abuse, and to look into it. There, the server's log is kept for 90 days,
-  and nginx's for 30.
+- **Logs.** Every request but those to [`GET /healthz`](#get-healthz) is logged with its method, its path, its status
+  and how long it took, but not the values of its query string, which can be secrets. Those to `/mcp`, whose path is
+  always the same, are logged with their JSON-RPC method, the name of the tool they call, and the connection and user
+  they come from. Unless a request failed unexpectedly (see Errors above), why it failed is logged too: its error's
+  message, and for a tool that fails, whose request still gets a 200, the tool's status too. So the server's messages
+  never include personal data, secrets, or values the request sent, though they can name things, e.g. a field, and the
+  radio's own accounts and calendars, e.g. a YouTube or Discord channel's id, or a calendar feed's name. Bodies, tokens,
+  and tools' arguments other than the ids in their paths are never logged. What someone should look into is logged as an
+  error, and failures that are retried on their own as warnings. In production, nginx logs each request too, but those
+  to `/healthz`: the visitor's address (`CF-Connecting-IP`), the time, its method and path without the query string, its
+  status and size, and the browser (`User-Agent`), to protect the site against abuse, and to look into it. There, the
+  server's log is kept for 90 days, and nginx's for 30.
 - **Team endpoints.** The endpoints for the team, which are exactly those under `/api/admin/`, require the session of a
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so
@@ -158,9 +159,9 @@ script, which needs no CORS: it's public, and holds no secrets.
 
 ## `GET /healthz`
 
-Checks that the database answers. Responds `{"ok": true}`, or 500 with `{"ok": false}` when it doesn't. Deploys and
-the integration tests use it. Be careful about polling it continuously (e.g. Docker's `HEALTHCHECK`, or an
-uptime monitor), since every request queries the database.
+Checks that the database answers. Responds `{"ok": true}`, or 500 with `{"ok": false}` when it doesn't, and is never
+cached. Deploys, the integration tests and the deployments' uptime check, every few seconds, use it. Only why a request
+failed is logged.
 
 ## `GET /api/config`
 
