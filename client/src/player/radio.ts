@@ -61,6 +61,15 @@ export function setArtist(set: Schema<'PublicSet'>): string {
 export const setEvent = (set: Schema<'PublicSet'>): string | null => (set.session.takeover ? set.session.title : null)
 
 /**
+ * The rotation of sets from the set on air, as `GET /api/on-air` gives it, `current` then `upcoming`, as the player shows
+ * them: each set from when it goes on air. Empty when the rotation is off air.
+ */
+export function onAirRotation({ current, upcoming }: Pick<Schema<'OnAirNow'>, 'current' | 'upcoming'>): OnAir[] {
+  if (!current) return []
+  return [onAirSet(current), ...upcoming.map(({ set, startsAt, durationMs }) => onAirSet({ set, startedAt: startsAt, durationMs }))]
+}
+
+/**
  * The set on air on the rotation of sets, as `GET /api/on-air` gives it, as the player plays and shows it: its artist,
  * its session's title as the event for a takeover only, and its session's day, in Québec time (see
  * docs/design/client/player.md).

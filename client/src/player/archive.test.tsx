@@ -4,7 +4,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, held, mockFetch, recordedSet, requestsTo, withStatus } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo, withStatus } from '../test-utils'
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { hlsInstances, stubMediaSession } from './test-player'
@@ -33,7 +33,6 @@ const AURORE: Schema<'PublicSet'> = {
 }
 const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
 
-const ON_AIR_URL = '/api/on-air?upcoming=0'
 const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const airing = (live: Schema<'LiveVideo'> | null = null) => ({
   ok: true,
@@ -51,7 +50,7 @@ function mockSite(bodies: Record<string, Body | Promise<Body>> = {}) {
   mockFetch({
     '/api/config': { ...CONFIG, features: { 'nouvelles-archives': true } },
     '/api/sets?recorded=true&cancelled=false': { ok: true, sets: [TALIA, ECUME] },
-    [ON_AIR_URL]: airing(),
+    [PLAYER_ON_AIR_URL]: airing(),
     '/api/sets/aurore/stream': stream('aurore'),
     '/api/sets/talia/stream': stream('talia'),
     '/api/sets/ecume/stream': stream('ecume'),
@@ -249,12 +248,12 @@ describe('a set from Archives', () => {
     renderSite()
     await playTalia()
     at(2999)
-    const asks = requestsTo('GET', ON_AIR_URL).length
+    const asks = requestsTo('GET', PLAYER_ON_AIR_URL).length
     fire('ended')
     expect(playButton()).toHaveAccessibleName(PLAY)
     expect(bar()).toHaveClass('archive')
     expect(bar().querySelector('.player-time')).toHaveTextContent('50:00')
-    expect(requestsTo('GET', ON_AIR_URL)).toHaveLength(asks)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(asks)
 
     fireEvent.click(playButton())
     expect(seekedTo).toBe(0)
@@ -301,7 +300,7 @@ describe('a set from Archives', () => {
 
   it('goes on as the radio changes, a live or the radio going off air included, which « ● direct » follows', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockSite({ [ON_AIR_URL]: airing(LIVE) })
+    mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     renderSite()
     await playTalia()
     // YouTube's player is made for the live, which « ● live » plays once it's ready, as the bar's play button does.
@@ -310,7 +309,7 @@ describe('a set from Archives', () => {
     await waitFor(() => expect(direct()).toBeEnabled())
     expect(FakePlayer.last!.calls).toEqual(['cue liveVideo01'])
 
-    mockSite({ [ON_AIR_URL]: OFF_AIR })
+    mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
     await waitFor(() => expect(direct()).toHaveTextContent('hors ondes'))
     expect(direct()).toBeDisabled()
@@ -318,7 +317,7 @@ describe('a set from Archives', () => {
     expect(playButton()).toHaveAccessibleName(PAUSE)
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
 
-    mockSite({ [ON_AIR_URL]: airing(LIVE) })
+    mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
     await waitFor(() => expect(direct()).toHaveTextContent('live'))
     await waitFor(() => expect(direct()).toBeEnabled())
@@ -335,7 +334,7 @@ describe('a set from Archives', () => {
     mockSite({ '/api/sets/talia/stream': talia.body })
     renderSite()
     fireEvent.click(await screen.findByRole('button', { name: 'écouter : Talia, samedi 14 novembre 2026' }))
-    mockSite({ [ON_AIR_URL]: OFF_AIR, '/api/sets/talia/stream': talia.body })
+    mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR, '/api/sets/talia/stream': talia.body })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
     await waitFor(() => expect(direct()).toHaveTextContent('hors ondes'))
     await talia.answer(stream('talia'))
@@ -349,9 +348,9 @@ describe('a set from Archives', () => {
     renderSite()
     await playTalia()
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
-    const asks = requestsTo('GET', ON_AIR_URL).length
+    const asks = requestsTo('GET', PLAYER_ON_AIR_URL).length
     await act(() => vi.advanceTimersByTimeAsync(2 * 60 * 1000))
-    expect(requestsTo('GET', ON_AIR_URL)).toHaveLength(asks)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(asks)
     expect(playButton()).toHaveAccessibleName(PAUSE)
   })
 
@@ -532,7 +531,7 @@ describe('a set from Archives', () => {
 
     // What's on air comes and goes without changing what they show.
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(requestsTo('GET', ON_AIR_URL).length).toBeGreaterThan(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL).length).toBeGreaterThan(1))
     expect(session.metadata).toMatchObject({ title: 'Talia' })
     expect(session.playbackState).toBe('playing')
 

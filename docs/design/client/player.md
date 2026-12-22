@@ -30,7 +30,7 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
 ## Invariants
 
 - The radio is where every other listener is: a set at its position by the clock, its video there, plus where the set's
-  track starts in it (see [`GET /api/on-air`](../server/radio.md#get-apion-airupcomingn)), and the live at its live
+  track starts in it (see [`GET /api/on-air`](../server/radio.md#get-apion-air)), and the live at its live
   point. The radio's sets can't be played on their own, from their start: only a set from Archives is. A set's video
   more than 2 seconds away, e.g. once it has waited for the network, is put back there, at most once every 10 seconds,
   so that the sound doesn't keep jumping.
@@ -145,12 +145,15 @@ are the set's. Playing it, from the bar, Archives or the system's controls, goes
 
 ## Asking what's on air
 
-The player asks what's on air when the page loads, then every 30 seconds, and shortly after the set on air ends, though
-never sooner than 10 seconds after its last answer, so that a browser whose clock is ahead doesn't ask again and again.
-A set that ends while it plays only makes it ask, within the same limit. While the tab is hidden and the radio doesn't
-play, it doesn't ask: it asks once the tab is shown again, or the radio is played, if it was due to ask meanwhile.
-When the server can't be asked, the player goes on with what it last heard until that set ends by the browser's clock,
-and the radio is off air only from then on, while a live it last heard of goes on.
+The player asks what's on air, and the sets of the rotation that go on air within the next 24 hours, which it keeps
+along with it, even during a live, since the rotation goes on underneath (see [The live, in
+Radio](../server/radio.md#the-live)). It asks when the page loads, then every 30 seconds, and shortly after the set on
+air ends, or during a live, the rotation's set on air, though never sooner than 10 seconds after its last answer, so
+that a browser whose clock is ahead doesn't ask again and again. A set that ends while it plays only makes it ask,
+within the same limit. While the tab is hidden and the radio doesn't play, it doesn't ask: it asks once the tab is shown
+again, or the radio is played, if it was due to ask meanwhile. When the server can't be asked, the player goes on with
+what it last heard until that set ends by the browser's clock, and the radio is off air only from then on, while a live
+it last heard of goes on.
 
 ## Streams
 
@@ -222,5 +225,5 @@ show a set from Archives' artist, and where they can, its position, which they m
 
 ## Endpoints
 
-- `GET /api/on-air?upcoming=0`, for what's on air, the live included, and `GET /api/sets/:id/stream`, for where to play
-  it from.
+- `GET /api/on-air?hours=24`, for what's on air, the live included, and what comes next, and `GET /api/sets/:id/stream`,
+  for where to play it from.

@@ -4,7 +4,20 @@ import type { Application, ApplicationStatus } from '../../application-fields'
 import { countryName, countryOptions, genreName } from '../../artist-profile'
 import type { Artist, ArtistLinks, GenreId } from '../../artist-profile'
 import type { Collective } from '../../collective-profile'
-import { QUEBEC_TIME_ZONE, daysBetween, formatLongQuebecDay, formatQuebecTime, formatTime, hoursAndMinutes, quebecDay, quebecDayAndTime } from '../../quebec-time'
+import {
+  NBSP,
+  QUEBEC_TIME_ZONE,
+  daysBetween,
+  formatLongQuebecDay,
+  formatMinutes,
+  formatQuebecTime,
+  formatShortDay,
+  formatTime,
+  hoursAndMinutes,
+  quebecDay,
+  quebecDayAndTime,
+  unbroken,
+} from '../../quebec-time'
 import type { Session, SessionStatus, SessionType, SetWithSession, StudioSet } from '../../session-fields'
 import type { ComboboxOption } from '../../combobox'
 import { compareText } from './list'
@@ -61,7 +74,8 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
   },
   'nouvel-accueil': {
     name: 'Nouvel accueil',
-    description: "La page d'accueil montre sa nouvelle version : les noms de la rotation dans une bande noire, puis la vidéo et le chat côte à côte.",
+    description:
+      "La page d'accueil montre sa nouvelle version : les noms de la rotation dans une bande noire, puis la vidéo et le chat côte à côte, et « Aujourd'hui », les sets des prochaines 24 heures.",
   },
 }
 
@@ -250,14 +264,6 @@ export function collectiveEntry(collective: Collective, artists: Map<string, Art
 
 // Instants, in Québec time, like everything the admin pages show (see docs/design/client/admin/layout.md).
 export const dateFormat = new Intl.DateTimeFormat('fr-CA', { dateStyle: 'long', timeZone: QUEBEC_TIME_ZONE })
-// A space that lines never break at, as French typography has it between a number and its unit, e.g. "21 h", and within
-// a short day, e.g. "mer. 7 oct.", so that lines only break between times and days, and after "–" or "→", which stay
-// with what comes before them (see "Dates, times and durations" in docs/design/client/architecture.md, and "Admin" in
-// docs/design/client/admin/layout.md for short days).
-const NBSP = '\u00a0'
-
-// `format`'s `format`, with non-breaking spaces (see `NBSP`).
-const unbroken = (format: Intl.DateTimeFormat) => (date: Date) => format.format(date).replaceAll(' ', NBSP)
 
 // E.g. "21 h – 1 h", or "15 h → mar. 24" with "→", whose sign stays with `start` (see `NBSP`).
 export const fromTo = (start: string, end: string, sign: '–' | '→' = '–') => `${start}${NBSP}${sign} ${end}`
@@ -270,13 +276,7 @@ export function formatDateTime(instant: string): string {
 
 // Days are "YYYY-MM-DD", which are read as midnight UTC, so they're formatted in UTC to be the same day wherever this
 // runs.
-export { formatDay, formatMonth } from '../../quebec-time'
-const shortDayFormat = unbroken(new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
-
-// E.g. "7 oct. 2026".
-export function formatShortDay(day: string): string {
-  return shortDayFormat(new Date(day))
-}
+export { formatDay, formatMonth, formatShortDay } from '../../quebec-time'
 
 const monthNameFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })
 
@@ -381,12 +381,8 @@ export function formatDuration(minutes: number): string {
   return minutes < 60 ? `${minutes}${NBSP}min` : hoursAndMinutes(minutes)
 }
 
-// E.g. "45 min", "1 h 05 min" or "2 h 00 min": a duration that always ends in "min", so that it isn't read as a time of
-// day next to one (see "Dates, times and durations" in docs/design/client/architecture.md).
-export function formatMinutes(minutes: number): string {
-  const hours = Math.floor(minutes / 60)
-  return `${hours > 0 ? `${hours}${NBSP}h${NBSP}${String(minutes % 60).padStart(2, '0')}` : minutes}${NBSP}min`
-}
+// E.g. "45 min" or "1 h 05 min", for a duration next to times of day.
+export { formatMinutes } from '../../quebec-time'
 
 type SessionTimes = Pick<Session, 'start' | 'end' | 'durationMinutes'>
 

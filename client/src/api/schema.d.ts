@@ -5414,8 +5414,10 @@ export interface operations {
     get_on_air: {
         parameters: {
             query?: {
-                /** @description How many of the sets that come next to give, from 0 to 1000, around the rotation as many times as it takes. Without it, one round */
+                /** @description How many of the sets that come next to give, from 0 to 1000, around the rotation as many times as it takes. Without it or `hours`, one round. Not with `hours` */
                 upcoming?: number;
+                /** @description Rather than how many, the sets that come next that start within that many hours from now, from 1 to 48, around the rotation as many times as it takes, but at most 1000 sets. Not with `upcoming` */
+                hours?: number;
             };
             header?: never;
             path?: never;

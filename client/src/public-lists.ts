@@ -1,5 +1,5 @@
 import { normalize } from './normalize'
-import { QUEBEC_TIME_ZONE, quebecDay } from './quebec-time'
+import { QUEBEC_TIME_ZONE, formatShortWeekday, quebecDay } from './quebec-time'
 
 // What the public pages that list things, Programmation and Archives, share: what's searched, counts, and grouping by
 // month.
@@ -19,10 +19,8 @@ export function hasEachWord(fields: string[], words: string[]): boolean {
 export const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
 const monthFormat = new Intl.DateTimeFormat('fr-CA', { timeZone: QUEBEC_TIME_ZONE, month: 'long', year: 'numeric' })
-const weekdayFormat = new Intl.DateTimeFormat('fr-CA', { timeZone: QUEBEC_TIME_ZONE, weekday: 'short' })
-
 // E.g. "mer", the day of the week of `date` in Québec, without the dot Intl writes.
-export const weekday = (date: Date) => weekdayFormat.format(date).replace('.', '')
+export const weekday = (date: Date) => formatShortWeekday(date).replace('.', '')
 
 // A month of a list, e.g. "octobre 2026", with its items, each with whether it's the first of its day, which shows the
 // date.

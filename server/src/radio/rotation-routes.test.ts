@@ -116,4 +116,29 @@ describe('GET /api/on-air', () => {
       expect(response.json(), query).toEqual({ ok: false, error: '`upcoming` must be a whole number from 0 to 1000' })
     }
   })
+
+  it('gives the sets that come next that start within as many hours of the request as `hours` says, a whole number from 1 to 48, given once', async () => {
+    const get = (query: string) => app.inject({ method: 'GET', url: `/api/on-air${query}` })
+    // The set on air ends 50 minutes from now, and comes back every hour, as the rotation's only set.
+    for (const [query, count] of [['?hours=1', 1], ['?hours=24', 24], ['?hours=024', 24], ['?hours=48', 48]] as const) {
+      const response = await get(query)
+      expect(response.statusCode, query).toBe(200)
+      const { upcoming } = response.json()
+      expect(upcoming, query).toHaveLength(count)
+      expect(upcoming[0].startsAt, query).toBe('2026-11-28T15:50:00-05:00')
+    }
+    // From the request's time, rather than from when the set on air started, which the store here never moves along.
+    later(55 * MINUTE)
+    const starts = (await get('?hours=1')).json().upcoming.map(({ startsAt }: { startsAt: string }) => startsAt)
+    expect(starts).toEqual(['2026-11-28T15:50:00-05:00', '2026-11-28T16:50:00-05:00'])
+
+    for (const query of ['?hours=0', '?hours=49', '?hours=-1', '?hours=1.5', '?hours=abc', '?hours=', '?hours=1&hours=2']) {
+      const response = await get(query)
+      expect(response.statusCode, query).toBe(400)
+      expect(response.json(), query).toEqual({ ok: false, error: '`hours` must be a whole number from 1 to 48' })
+    }
+    const both = await get('?upcoming=3&hours=24')
+    expect(both.statusCode).toBe(400)
+    expect(both.json()).toEqual({ ok: false, error: 'Only one of `upcoming` and `hours` can be given' })
+  })
 })

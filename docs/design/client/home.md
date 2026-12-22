@@ -5,7 +5,7 @@ This page is the radio's home page. It's the page shown while the `nouvel-accuei
 is on, it shows nothing between the navigation bar and the footer, since the two versions lay out even what they share,
 the radio's picture and the chat, differently (see [Feature flags](architecture.md#feature-flags)).
 
-From top to bottom, it shows the band, then the radio's picture and the chat, side by side.
+From top to bottom, it shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui ».
 
 ## The band
 
@@ -69,10 +69,49 @@ or the Synth Meetups lightbox, covers it while it's open.
 The chat is WidgetBot's embed of the #chat channel of Parking Radio's Discord server (see [Chat](../server/chat.md)), in
 a frame outlined in black. It lets visitors follow and join the conversation without leaving the site.
 
+## Aujourd'hui
+
+Under the picture and the chat, « Aujourd'hui » lists the sets of the radio's rotation (see [Radio](../server/radio.md))
+that go on air within the next 24 hours, from the set on air, in order. It only lists the rotation's sets, not the live,
+nor Programmation's events. It's in a frame outlined in black, under a black bar with its title, "AUJOURD'HUI", in
+uppercase bold Helvetica. The list is as high as about 10½ of its rows, however many it has, and scrolls inside the
+frame, without a scrollbar: the row cut in half at its bottom shows that there's more.
+
+Each row is a set, with, from left to right:
+
+- When it starts, in Québec time, e.g. "20 h 40" (see [Dates, times and
+  durations](architecture.md#dates-times-and-durations)). The first row that starts on a later day than the day it is in
+  Québec has the day too, abbreviated, e.g. "mer. 0 h 40", with a darker line above it.
+- Its artist, named as the player names them (see [The set on air, in Player](player.md#the-set-on-air)), in uppercase
+  bold Helvetica.
+- Its event, if it has one, in a box, as the player's bar shows it.
+- Its date, its session's day, e.g. "27 oct. 2026".
+- Its length, e.g. "55 min" or "1 h 03 min".
+
+The artist and the event are each on one line, cut short when they don't fit. The row of the set on air reads
+"● rediffusion" in place of when it started, as the player's bar does, on a light grey background. The rows have no
+play button: the radio is played from the player's bar.
+
+During a live, it lists the rotation as it goes on underneath (see [The live, in Radio](../server/radio.md#the-live)),
+from the set on air, which has when it started, like the other rows. Off air, it says « La radio est hors ondes pour le
+moment. », with « écouter les archives → », a link to [Archives](archives.md), and the frame is only as high as that.
+During a live while the rotation is off air, it doesn't show.
+
+It's what the player knows of what's on air and of what comes next (see [Asking what's on air, in
+Player](player.md#asking-whats-on-air)), so it moves along as the player learns of it, as sets end and as the rotation
+changes. Until the player knows, the frame shows with its list empty.
+
+On narrow screens, like phones and most tablets held upright, it goes from edge to edge, without its frame's sides,
+right under the chat. On phones, where the player's bar shows the set without its event (see [The bar, in
+Player](player.md#the-bar)), each row has when it starts, the artist, on as many lines as it takes, with its event under
+it, and its length, without the date, and the list is as high as about 8½ rows, which are taller.
+
+The list is named « Aujourd'hui » for screen readers, and can be focused, so that it scrolls with the keyboard.
+
 ## Endpoints
 
-- `GET /api/on-air`, for the band. The radio's picture shows what the player knows of what's on air (see
-  [Player](player.md#asking-whats-on-air)), and asks nothing of its own.
+- `GET /api/on-air`, for the band. The radio's picture and « Aujourd'hui » show what the player knows of what's on air
+  (see [Player](player.md#asking-whats-on-air)), and ask nothing of their own.
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
 `www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the sets' covers

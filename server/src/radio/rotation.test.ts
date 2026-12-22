@@ -81,7 +81,7 @@ describe('what is on air', () => {
 
   it('gives the sets that come next, once each, or as many as asked, around the rotation', () => {
     const sets = [entry('a', 0, 1), entry('b', 1, 2, ['cancelled']), entry('c', 2, 3)]
-    const next = (count?: number) => upcoming(sets, onAir('c', NOW, 2), count).map(({ entry, startsAt }) => [entry.setId, (startsAt - NOW) / HOUR])
+    const next = (count?: number) => upcoming(sets, onAir('c', NOW, 2), { count }).map(({ entry, startsAt }) => [entry.setId, (startsAt - NOW) / HOUR])
     expect(next()).toEqual([['a', 3]])
     expect(next(0)).toEqual([])
     expect(next(4)).toEqual([
@@ -93,10 +93,29 @@ describe('what is on air', () => {
     expect(upcoming([entry('a', 0)], onAir('a', NOW, 0))).toEqual([])
   })
 
+  it('gives the sets that come next that start before a time, around the rotation as many times as it takes, but only so many', () => {
+    const sets = [entry('a', 0, 1), entry('b', 1, 2, ['cancelled']), entry('c', 2, 3)]
+    const next = (hours: number, count = 1000) =>
+      upcoming(sets, onAir('c', NOW, 2), { count, until: NOW + hours * HOUR }).map(({ entry, startsAt }) => [entry.setId, (startsAt - NOW) / HOUR])
+    // c ends at 3 hours: a set that starts exactly then isn't before it.
+    expect(next(3)).toEqual([])
+    expect(next(7.5)).toEqual([
+      ['a', 3],
+      ['c', 4],
+      ['a', 7],
+    ])
+    expect(next(7.5, 2)).toEqual([
+      ['a', 3],
+      ['c', 4],
+    ])
+    // A rotation of a single set comes back to it.
+    expect(upcoming([entry('a', 0)], onAir('a', NOW, 0), { count: 1000, until: NOW + 2.5 * HOUR }).map(({ startsAt }) => (startsAt - NOW) / HOUR)).toEqual([1, 2])
+  })
+
   it('gives when the sets that come next start from when the set on air started, to the second', () => {
     // Lasting an hour and 700 milliseconds each, from 600 milliseconds into a second.
     const sets = [entry('a', 0), entry('b', 1)].map((set) => ({ ...set, durationMs: HOUR + 700 }))
-    const starts = upcoming(sets, onAir('a', NOW + 600, 0), 2).map(({ startsAt }) => startsAt - NOW)
+    const starts = upcoming(sets, onAir('a', NOW + 600, 0), { count: 2 }).map(({ startsAt }) => startsAt - NOW)
     expect(starts).toEqual([HOUR + 700, 2 * HOUR + 1400])
   })
 })

@@ -365,4 +365,121 @@ test.describe('the new page', () => {
     expect((await boxOf(chat.getByTitle('Parking Radio Discord'))).bottom).toBe(below.bottom)
     expect((await boxOf(page.locator('.footer'))).top).toBeGreaterThanOrEqual(below.bottom)
   })
+
+  test.describe('« Aujourd’hui »', () => {
+    // The browser is in another time zone than Québec's, whose days and times the page shows all the same.
+    test.use({ timezoneId: 'Asia/Tokyo' })
+
+    // Tuesday, December 22, 2026, at 19 h 50 in Québec, already Wednesday in Tokyo.
+    const NOW = new Date('2026-12-23T00:50:00Z')
+    const HOUR = 60 * 60 * 1000
+    // FILMED_SET, by `name`, as one of the rotation's sets, of a takeover's session if it has `takeover`.
+    const named = (i: number, name: string, takeover: string | null = null): Schemas['PublicSet'] => ({
+      ...FILMED_SET,
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      performers: [{ id: FILMED_SET.performers[0].id, name }],
+      session: { ...FILMED_SET.session, title: takeover ?? 'GUEST MIXES', takeover: takeover ? { id: FILMED_SET.session.id, name: takeover } : null },
+    })
+    // On air since 19 h 37, for 63 minutes, then 20 sets of an hour each, from 20 h 40 to past midnight.
+    const STARTED = new Date('2026-12-23T00:37:00Z')
+    const ROTATION = {
+      current: { set: named(0, 'Gaspard Rivet', 'PANKRAT TAKEOVER'), startedAt: STARTED.toISOString(), durationMs: 63 * 60 * 1000 },
+      upcoming: Array.from({ length: 20 }, (_, i) => ({
+        set: named(i + 1, i === 0 ? 'Clémentine Brûlée' : `Artiste ${i + 1}`, i === 0 ? 'ONDE COMMUNE TAKEOVER' : null),
+        startsAt: new Date(STARTED.getTime() + 63 * 60 * 1000 + i * HOUR).toISOString(),
+        durationMs: HOUR,
+      })),
+    }
+
+    // Has the player told `answer`, at NOW.
+    async function answering(page: Page, answer: object) {
+      await page.clock.setFixedTime(NOW)
+      await page.route(isOnAirRequest, (route) => route.fulfill({ json: { ok: true, live: null, ...answer } }))
+    }
+    const list = (page: Page) => page.getByRole('list', { name: "Aujourd'hui" })
+    const rows = (page: Page) => list(page).getByRole('listitem')
+
+    test('lists the rotation’s sets of the next 24 hours from the set on air, in Québec time, in a list that scrolls in its frame', async ({ page, isMobile }) => {
+      await answering(page, ROTATION)
+      await page.goto('/')
+      const today = page.locator('.today')
+      await expect(today.getByRole('heading', { level: 2 })).toHaveText("Aujourd'hui")
+      await expect(rows(page)).toHaveCount(21)
+
+      // The set on air, then each with when it starts, and the first of tomorrow, Wednesday in Québec, with its day.
+      const first = rows(page).nth(0)
+      await expect(first.locator('.today-start')).toHaveText('rediffusion')
+      await expect(first).toHaveAttribute('aria-current', 'true')
+      await expect(first.locator('.today-artist')).toHaveText('Gaspard Rivet')
+      await expect(rows(page).nth(1).locator('.today-start')).toHaveText('20 h 40')
+      await expect(rows(page).nth(1).locator('.today-event')).toHaveText('ONDE COMMUNE TAKEOVER')
+      await expect(rows(page).nth(1).locator('.today-length')).toHaveText('1 h 00 min')
+      await expect(rows(page).nth(4).locator('.today-start')).toHaveText('23 h 40')
+      await expect(rows(page).nth(5).locator('.today-start')).toHaveText('mer. 0 h 40')
+      await expect(page.locator('.today-list li.new-day')).toHaveCount(1)
+      await expect(rows(page).nth(6).locator('.today-start')).toHaveText('1 h 40')
+
+      // Under the picture and the chat, within the page's margins, or from edge to edge on narrow screens.
+      const frame = await boxOf(page.locator('.today-frame'))
+      const chat = await boxOf(page.getByRole('complementary', { name: 'chat Discord' }))
+      const width = page.viewportSize()!.width
+      if (isMobile) expect(frame).toMatchObject({ left: 0, top: chat.bottom, width })
+      else expect(frame.top).toBeGreaterThan(chat.bottom)
+      // The date, except on phones.
+      await expect(first.locator('.today-date')).toBeVisible({ visible: !isMobile })
+
+      // About 10½ rows, or 8½ on phones, which scroll in the frame, without a scrollbar, also with the keyboard.
+      const scroller = list(page)
+      const { clientHeight, scrollHeight, clientWidth, offsetWidth } = await scroller.evaluate((element) => ({
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        clientWidth: element.clientWidth,
+        offsetWidth: (element as HTMLElement).offsetWidth,
+      }))
+      expect(scrollHeight).toBeGreaterThan(clientHeight)
+      expect(clientWidth).toBe(offsetWidth)
+      const row = (await boxOf(rows(page).nth(2))).height
+      expect(Math.abs(clientHeight / row - (isMobile ? 8.5 : 10.5))).toBeLessThan(0.5)
+      await scroller.focus()
+      await page.keyboard.press('PageDown')
+      await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    })
+
+    test('cuts the artist and the event short on one line on narrower screens, and goes edge to edge on tablets held upright', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'phones have the event under the artist, on as many lines as it takes')
+      const [first, ...others] = ROTATION.upcoming
+      const long = named(1, 'Clémentine Brûlée / Miro Velane / Nox Brumal', 'LES TRÈS LONGUES MARÉES DU FLEUVE TAKEOVER')
+      await answering(page, { ...ROTATION, upcoming: [{ ...first, set: long }, ...others] })
+      await page.setViewportSize({ width: 820, height: 1180 })
+      await page.goto('/')
+      await expect(page.locator('.today-frame')).toHaveCSS('border-left-width', '0px')
+      expect((await boxOf(page.locator('.today-frame'))).width).toBe(820)
+      await page.setViewportSize({ width: 761, height: 1000 })
+      const row = rows(page).nth(1)
+      // Cut short, on one line, so that the row is as high as the others.
+      expect((await boxOf(row)).height).toBe((await boxOf(rows(page).nth(2))).height)
+      for (const cut of [row.locator('.today-artist'), row.locator('.today-event span')]) {
+        expect(await cut.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+      }
+    })
+
+    test('lists the rotation as it goes on underneath during a live, from the set on air, with when it started', async ({ page }) => {
+      await answering(page, { ...ROTATION, live: { id: FILMED_VIDEO, title: 'NUIT EN DIRECT', startedAt: STARTED.toISOString() } })
+      await page.goto('/')
+      await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText('live')
+      await expect(rows(page).nth(0).locator('.today-start')).toHaveText('19 h 37')
+      await expect(rows(page).nth(0)).not.toHaveAttribute('aria-current')
+    })
+
+    test('says the radio is off air, in a frame as high as that, with a link to Archives', async ({ page }) => {
+      await answering(page, { current: null, upcoming: [] })
+      await page.goto('/')
+      const today = page.locator('.today')
+      await expect(today).toContainText('La radio est hors ondes pour le moment.')
+      await expect(list(page)).toHaveCount(0)
+      expect((await boxOf(page.locator('.today-frame'))).height).toBeLessThan(150)
+      await today.getByRole('link', { name: 'écouter les archives →' }).click()
+      await expect(page).toHaveURL(/\/archives$/)
+    })
+  })
 })

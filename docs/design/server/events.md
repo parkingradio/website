@@ -53,7 +53,7 @@ Nothing else is public: not who added or changed a session or a set, their statu
 cancelled, nor their applications.
 
 The radio's rotation of sets only puts sets of events on air, and gives them as public sets (see
-[`GET /api/on-air`, in Radio](radio.md#get-apion-airupcomingn)), so it never makes anything else public.
+[`GET /api/on-air`, in Radio](radio.md#get-apion-air)), so it never makes anything else public.
 
 ## Upcoming and past
 

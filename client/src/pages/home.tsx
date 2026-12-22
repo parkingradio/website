@@ -2,6 +2,7 @@ import { useFeature } from '../config-context'
 import { RadioPicture } from '../video/radio-picture'
 import { Band } from './home/band'
 import { Chat } from './home/chat'
+import { Today } from './home/today'
 import { HomeLegacy } from './home-legacy'
 import './home.css'
 
@@ -20,6 +21,7 @@ export function Home() {
             <RadioPicture />
             <Chat />
           </div>
+          <Today />
         </>
       )}
       {nouvel === false && <HomeLegacy />}

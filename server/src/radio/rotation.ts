@@ -108,15 +108,21 @@ export function onAirAt(entries: readonly Entry[], saved: Saved | null, now: num
   return startingAt(sets[index], startedAt)
 }
 
-// The sets that come after `onAir`, which is on air, with when each one starts: `count` of them, around the rotation as
-// many times as it takes, or, without `count`, each other set that isn't skipped, once. The times are worked out from
-// when `onAir` started as the API gives it, to the second, so that adding the sets' lengths to it gives the same times.
-export function upcoming<E extends Entry>(entries: readonly E[], onAir: OnAir, count?: number): { entry: E; startsAt: number }[] {
+// The sets that come after `onAir`, which is on air, with when each one starts, around the rotation as many times as it
+// takes: `count` of them, but only those that start before `until`, if it's given, or, without `count`, each other set
+// that isn't skipped, once. The times are worked out from when `onAir` started as the API gives it, to the second, so
+// that adding the sets' lengths to it gives the same times.
+export function upcoming<E extends Entry>(
+  entries: readonly E[],
+  onAir: OnAir,
+  { count, until = Infinity }: { count?: number; until?: number } = {},
+): { entry: E; startsAt: number }[] {
   const sets = entries.filter(playable)
   const index = sets.findIndex((entry) => entry.setId === onAir.setId)
   let startsAt = toTheSecond(onAir.startedAt) + sets[index].durationMs!
+  count ??= sets.length - 1
   const found: { entry: E; startsAt: number }[] = []
-  for (let i = 1; i <= (count ?? sets.length - 1); i++) {
+  for (let i = 1; i <= count && startsAt < until; i++) {
     const entry = sets[(index + i) % sets.length]
     found.push({ entry, startsAt })
     startsAt += entry.durationMs!
