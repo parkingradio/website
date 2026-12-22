@@ -208,16 +208,17 @@ export async function follow(page: Page, hasDrawer: boolean, link: string) {
   await navLink(page, link).click()
 }
 
-// Whether a request is the player's asking what's on air.
+// Whether a request is the player's asking what's on air, and what comes next (see "Asking what's on air" in
+// docs/design/client/player.md).
 export const isOnAirRequest = (url: URL | string) => {
-  const { pathname, searchParams } = new URL(url)
-  return pathname === '/api/on-air' && searchParams.get('upcoming') === '0'
+  const { pathname, search } = new URL(url)
+  return pathname === '/api/on-air' && search === '?hours=24'
 }
 
-// Whether a request is for the rotation of sets from the set on air, which the home page shows, e.g. in its band.
+// Whether a request is for one round of the rotation of sets from the set on air, which the home page's band shows.
 export const isRotationRequest = (url: URL | string) => {
-  const { pathname, searchParams } = new URL(url)
-  return pathname === '/api/on-air' && !searchParams.has('upcoming')
+  const { pathname, search } = new URL(url)
+  return pathname === '/api/on-air' && search === ''
 }
 
 // Who played a set, as the player names them (see "The set on air" in docs/design/client/player.md).

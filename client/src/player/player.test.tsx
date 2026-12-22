@@ -5,8 +5,10 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers } from '../test-utils'
 import type { Body } from '../test-utils'
+import { PlayerProvider } from './player'
+import { usePlayer } from './player-context'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, saveVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
@@ -41,7 +43,6 @@ const AURORE: Schema<'PublicSet'> = {
 }
 const CYAN: Schema<'PublicSet'> = { ...ON_AIR_SET, id: 'cyan', performers: [{ id: 'c', name: 'Cyan' }] }
 
-const SETS_URL = '/api/on-air?upcoming=0'
 const SERVER_FAILS = { ok: false, error: 'Boom' }
 const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
@@ -56,7 +57,7 @@ function setStream(set: Schema<'PublicSet'>, expiresAt = IN_AN_HOUR()) {
 
 // The site, with `onAir` on air, AURORE by default, which started a minute ago.
 function mockSets({ onAir = airing(AURORE, 60) }: { onAir?: Body | Promise<Body> } = {}) {
-  mockFetch({ [SETS_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN) })
+  mockFetch({ [PLAYER_ON_AIR_URL]: onAir, ...setStream(AURORE), ...setStream(CYAN) })
 }
 
 function renderSite(path = '/contribuer') {
@@ -184,7 +185,7 @@ describe('the player', () => {
     const { body, answer } = held()
     mockSets({ onAir: body })
     renderSite()
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1))
     expect(screen.queryByRole('region', { name: 'lecteur' })).not.toBeInTheDocument()
     expect(document.querySelector('.player')).toBeEmptyDOMElement()
 
@@ -194,7 +195,7 @@ describe('the player', () => {
 
   it("plays the radio even when the configuration can't be read", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [SETS_URL]: airing(AURORE, 60) })
+    mockFetch({ '/api/config': { ok: false, error: 'Boom' }, [PLAYER_ON_AIR_URL]: airing(AURORE, 60) })
     renderSite()
     await barShows('Aurore / Brume')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
@@ -395,7 +396,7 @@ describe('the player', () => {
     expect(seekedTo).toBeLessThan(45)
     expect(bar()).toHaveTextContent('Cyan')
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
   })
 
   it('cuts to the same set from another start, e.g. when the rotation has only it', async () => {
@@ -456,7 +457,7 @@ describe('the player', () => {
 
     mockSets({ onAir: SERVER_FAILS })
     await later(30 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     expect(bar()).toHaveTextContent('Aurore / Brume')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
 
@@ -491,16 +492,16 @@ describe('the player', () => {
     // By the browser's clock, AURORE ended 5 seconds ago, but the server still has it on air.
     mockSets({ onAir: airing(AURORE, 60 * 60 + 5) })
     renderSite()
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1))
 
     // Playing it asks the server first, but no sooner than 10 seconds after its last answer.
     await startRadio()
     await later(8 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     await later(3 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
     await later(5 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
 
     // Then what goes on air plays.
     mockSets({ onAir: airing(CYAN, 0) })
@@ -520,9 +521,9 @@ describe('the player', () => {
     fire('ended')
     fire('ended')
     await later(5 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     await later(5 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
     expect(play).toHaveBeenCalledTimes(1)
 
     mockSets({ onAir: airing(CYAN, 0) })
@@ -549,7 +550,7 @@ describe('the player', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // The stream it gets first expires in a minute and a half.
     mockFetch({
-      [SETS_URL]: airing(AURORE, 60),
+      [PLAYER_ON_AIR_URL]: airing(AURORE, 60),
       ...setStream(AURORE, new Date(Date.now() + 90 * 1000).toISOString()),
     })
     renderSite()
@@ -557,10 +558,10 @@ describe('the player', () => {
 
     mockSets()
     await later(40 * 1000)
-    const asked = requestsTo('GET', SETS_URL).length
+    const asked = requestsTo('GET', PLAYER_ON_AIR_URL).length
     fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
     expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8')
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(asked)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(asked)
   })
 
   it("doesn't ask while the tab is hidden and the radio doesn't play, and asks again once it's shown", async () => {
@@ -573,40 +574,40 @@ describe('the player', () => {
       })
     mockSets()
     renderSite()
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1))
 
     shown('hidden')
     await later(90 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     shown('visible')
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2))
 
     // Shown again within 30 seconds of its last answer, it doesn't.
     shown('hidden')
     await later(1000)
     shown('visible')
     await later(1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
   })
   it('asks once the tab is shown again when it was due to ask while it was hidden, e.g. once a set ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // AURORE ends in 3 seconds.
     mockSets({ onAir: airing(AURORE, 60 * 60 - 3) })
     renderSite()
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1))
 
     // It would ask 10 seconds after its answer, but the tab is hidden then.
     tabShown('hidden')
     mockSets({ onAir: airing(CYAN, 0) })
     await later(12 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(0)
     tabShown('visible')
     await waitFor(() => expect(bar()).toHaveTextContent('Cyan'))
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
 
     // And goes on asking.
     await later(30 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
   })
 
   it('goes on asking while the tab is hidden and the radio plays, and asks when it is played again from the system', async () => {
@@ -618,19 +619,19 @@ describe('the player', () => {
       await playing('aurore')
       tabShown('hidden')
       await later(30 * 1000)
-      expect(requestsTo('GET', SETS_URL)).toHaveLength(2)
+      expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
 
       // Paused from the lock screen, it stops asking, and played again from it, it plays what it knows right away, then
       // what the server says.
       act(() => handlers.pause!({ action: 'pause' }))
       mockSets({ onAir: airing(CYAN, 0) })
       await later(60 * 1000)
-      expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
+      expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(0)
       act(() => handlers.play!({ action: 'play' }))
       expect(play).toHaveBeenCalledTimes(2)
       expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8')
       await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
-      expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+      expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     } finally {
       cleanup()
       Reflect.deleteProperty(navigator, 'mediaSession')
@@ -648,7 +649,7 @@ describe('the player', () => {
     const late = held()
     mockSets({ onAir: late.body })
     await later(11 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
 
     // Playing asks again, since AURORE is over, and that's answered first.
     mockSets({ onAir: airing(CYAN, 0) })
@@ -690,11 +691,11 @@ describe('the player', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     mockSets()
     const { unmount } = renderSite()
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(1))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1))
 
     unmount()
     await later(2 * 60 * 1000)
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
   })
 })
 
@@ -739,7 +740,7 @@ describe("the radio's picture", () => {
 
   // The home page, with FILMED on air, which started a minute ago, once its cover can be clicked.
   async function home(onAir: Body = airing(FILMED, 60)) {
-    mockFetch({ [SETS_URL]: onAir, ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: onAir, ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     const site = renderSite('/')
     await screen.findByRole('button', { name: "voir l'image" })
     return site
@@ -752,7 +753,7 @@ describe("the radio's picture", () => {
   }
 
   it('plays the radio from the video of the set on air, where the radio is, at once in answer to a click on its cover', async () => {
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(FILMED, 60), ...setStream(FILMED) })
     const site = renderSite('/')
     // YouTube's player is made with the home page, laid over the box, unseen, with the video cued where the radio is.
     await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-vid1/maxresdefault.jpg'))
@@ -875,11 +876,11 @@ describe("the radio's picture", () => {
     heard()
     // The server says the same set is on air.
     await later(30 * 1000)
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2))
     expect(player().calls.filter((call) => call.startsWith('load'))).toEqual([])
     expect(play).not.toHaveBeenCalled()
 
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     expect(FakePlayer.players).toHaveLength(1)
@@ -903,7 +904,7 @@ describe("the radio's picture", () => {
     // The cover isn't a button meanwhile: the picture is still on.
     expect(cover()).not.toBeInTheDocument()
 
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     expect(audio()!.hasAttribute('src')).toBe(false)
@@ -921,7 +922,7 @@ describe("the radio's picture", () => {
       sources.push(url)
       src.set!.call(this, url)
     })
-    mockFetch({ [SETS_URL]: airing(CYAN, 1), ...setStream(FILMED), ...setStream(CYAN) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(CYAN, 1), ...setStream(FILMED), ...setStream(CYAN) })
     await later(30 * 1000)
     await waitFor(() => expect(play).toHaveBeenCalled())
     await later(100)
@@ -934,7 +935,7 @@ describe("the radio's picture", () => {
     // It ends 30 seconds from now.
     await home(airing(FILMED, 60, 90 * 1000))
     heard()
-    mockFetch({ [SETS_URL]: SERVER_FAILS, ...setStream(FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: SERVER_FAILS, ...setStream(FILMED) })
     await later(32 * 1000)
     expect(playButton()).toHaveAccessibleName('pause')
     expect(player().calls.filter((call) => call.startsWith('cue'))).toHaveLength(1)
@@ -1010,7 +1011,7 @@ describe("the radio's picture", () => {
 
   it('can’t be turned on for a set that has ended by the clock, e.g. while the server hasn’t moved along yet', async () => {
     // It started a minute ago, and lasted 30 seconds.
-    mockFetch({ [SETS_URL]: airing(FILMED, 60, 30 * 1000), ...setStream(FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(FILMED, 60, 30 * 1000), ...setStream(FILMED) })
     const site = renderSite('/')
     await waitFor(() => expect(site.container.querySelector('.youtube-cover img')).toBeInTheDocument())
     await waitFor(() => expect(player()?.calls).toHaveLength(1))
@@ -1018,7 +1019,7 @@ describe("the radio's picture", () => {
   })
 
   it('makes YouTube’s player once the home page shows, not before, and keeps it from then on', async () => {
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(FILMED, 60), ...setStream(FILMED) })
     renderSite('/contribuer')
     await startRadio()
     await settle()
@@ -1036,7 +1037,7 @@ describe("the radio's picture", () => {
   })
 
   it('makes one player under React’s strict mode', async () => {
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(FILMED, 60), ...setStream(FILMED) })
     render(
       <StrictMode>
         <MemoryRouter initialEntries={['/']}>
@@ -1180,7 +1181,7 @@ describe("the radio's picture", () => {
     const changes = new MutationObserver(() => {})
     changes.observe(shownPicture(), { attributes: true, attributeFilter: ['hidden', 'class'] })
 
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     // Still loading it, 5 seconds later.
@@ -1200,7 +1201,7 @@ describe("the radio's picture", () => {
     expect(floating()).not.toBeInTheDocument()
     await waitFor(() => expect(streamPlays()).toBe(true))
 
-    mockFetch({ [SETS_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(CYAN_FILMED, 1), ...setStream(FILMED), ...setStream(CYAN_FILMED) })
     await later(30 * 1000)
     await waitFor(() => expect(player().calls.at(-1)).toMatch(/^load cyan-video1 at /))
     expect(floating()).toBeInTheDocument()
@@ -1212,7 +1213,7 @@ describe("the radio's picture", () => {
     heard()
     leaveHome()
 
-    mockFetch({ [SETS_URL]: OFF_AIR })
+    mockFetch({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await later(30 * 1000)
     await within(bar()).findByText('hors ondes')
     expect(floating()).not.toBeInTheDocument()
@@ -1224,7 +1225,7 @@ describe("the radio's picture", () => {
       const navigate = useNavigate()
       return <button onClick={() => navigate('/admin')}>admin</button>
     }
-    mockFetch({ [SETS_URL]: airing(FILMED, 60), ...setStream(FILMED), '/api/admin/me': UNAUTHORIZED })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(FILMED, 60), ...setStream(FILMED), '/api/admin/me': UNAUTHORIZED })
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
@@ -1301,7 +1302,7 @@ describe('during a live', () => {
   const streamPlays = () => audio()?.getAttribute('src') === 'https://cdn.test/aurore.m3u8'
   // What's on air: `live`, if any, over the rotation, which has `set` on air, which started a minute ago.
   const onAir = (live: Schema<'LiveVideo'> | null, set = AURORE) => ({ ...airing(set, 60), live })
-  const answer = (live: Schema<'LiveVideo'> | null, set = AURORE) => mockFetch({ [SETS_URL]: onAir(live, set), ...setStream(AURORE), ...setStream(FILMED) })
+  const answer = (live: Schema<'LiveVideo'> | null, set = AURORE) => mockFetch({ [PLAYER_ON_AIR_URL]: onAir(live, set), ...setStream(AURORE), ...setStream(FILMED) })
   // Has the visitor ask for less motion.
   const reduceMotion = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
 
@@ -1432,7 +1433,7 @@ describe('during a live', () => {
     await waitFor(() => expect(playButton()).toBeEnabled())
     fireEvent.click(playButton())
     player().plays()
-    mockFetch({ [SETS_URL]: OFF_AIR })
+    mockFetch({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await later(30 * 1000)
     await waitFor(() => expect(bar()).toHaveTextContent('hors ondes'))
     expect(playButton()).toBeDisabled()
@@ -1463,7 +1464,7 @@ describe('during a live', () => {
     fireEvent.click(playButton())
     player().plays()
     // It started an hour and a minute ago, and lasted an hour.
-    mockFetch({ [SETS_URL]: { ...airing(AURORE, 61 * 60), live: null } })
+    mockFetch({ [PLAYER_ON_AIR_URL]: { ...airing(AURORE, 61 * 60), live: null } })
     await later(30 * 1000)
     await waitFor(() => expect(playButton()).toHaveAccessibleName('écouter la radio'))
     expect(floating()).not.toBeInTheDocument()
@@ -1509,9 +1510,9 @@ describe('during a live', () => {
     player().plays()
     player().report(PlayerState.ENDED)
     expect(playButton()).toHaveAccessibleName('écouter la radio')
-    expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
     await later(10 * 1000)
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2))
   })
 
   it('goes on with the live while the server can’t be asked', async () => {
@@ -1521,9 +1522,9 @@ describe('during a live', () => {
     await waitFor(() => expect(playButton()).toBeEnabled())
     fireEvent.click(playButton())
     player().plays()
-    mockFetch({ [SETS_URL]: SERVER_FAILS })
+    mockFetch({ [PLAYER_ON_AIR_URL]: SERVER_FAILS })
     await later(60 * 1000)
-    await waitFor(() => expect(requestsTo('GET', SETS_URL)).toHaveLength(2))
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2))
     expect(playButton()).toHaveAccessibleName('pause')
     expect(bar()).toHaveTextContent('NUIT EN DIRECT')
   })
@@ -1577,7 +1578,7 @@ describe('during a live', () => {
     // waits, ready where it would float.
     async function loadsBeforeItsBox() {
       const config = held()
-      mockFetch({ '/api/config': config.body, [SETS_URL]: onAir(LIVE), ...setStream(AURORE) })
+      mockFetch({ '/api/config': config.body, [PLAYER_ON_AIR_URL]: onAir(LIVE), ...setStream(AURORE) })
       renderSite('/')
       await waitFor(() => expect(playButton()).toBeEnabled())
       await settle()
@@ -1683,7 +1684,7 @@ describe('during a live', () => {
       saveVolume({ level: 0.4, muted: false })
       mockFetch({
         '/api/config': { ...CONFIG, features: { 'nouvelles-archives': true } },
-        [SETS_URL]: onAir(LIVE),
+        [PLAYER_ON_AIR_URL]: onAir(LIVE),
         ...setStream(AURORE),
         ...setStream(CYAN),
         '/api/sets?recorded=true&cancelled=false': { ok: true, sets: [CYAN] },
@@ -1740,7 +1741,7 @@ describe('during a live', () => {
         'the visitor left the page before the server said what’s on air',
         async () => {
           const { body, answer: respond } = held()
-          mockFetch({ [SETS_URL]: body, ...setStream(AURORE) })
+          mockFetch({ [PLAYER_ON_AIR_URL]: body, ...setStream(AURORE) })
           renderSite('/')
           leaveHome()
           goHome()
@@ -1785,7 +1786,7 @@ describe('during a live', () => {
       // Loads the home page during LIVE, with less than half of the box on screen, until the live is ready.
       async function scrolledAway() {
         const live = held()
-        mockFetch({ [SETS_URL]: live.body, ...setStream(AURORE) })
+        mockFetch({ [PLAYER_ON_AIR_URL]: live.body, ...setStream(AURORE) })
         renderSite('/')
         // Once the box shows, which waits for the configuration (see `loadsBeforeItsBox`).
         await waitFor(() => expect(document.querySelector('.youtube-player')).toBeInTheDocument())
@@ -1839,7 +1840,7 @@ describe('the admin pages', () => {
       const navigate = useNavigate()
       return <button onClick={() => navigate('/admin')}>admin</button>
     }
-    mockFetch({ [SETS_URL]: airing(AURORE, 60), ...setStream(AURORE), '/api/admin/me': UNAUTHORIZED })
+    mockFetch({ [PLAYER_ON_AIR_URL]: airing(AURORE, 60), ...setStream(AURORE), '/api/admin/me': UNAUTHORIZED })
     render(
       <MemoryRouter initialEntries={['/contribuer']}>
         <App />
@@ -1915,5 +1916,108 @@ describe('the mute button', () => {
 
   it('unmutes at half volume after the level was slid down to zero', () => {
     expect(toggledMute({ level: 0, muted: false })).toEqual({ level: 0.5, muted: false })
+  })
+})
+
+describe('the rotation it keeps', () => {
+  const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
+  // AURORE on air, which started `secondsAgo` seconds ago and lasts an hour, then CYAN, then AURORE again, within the next
+  // 24 hours, as the server gives them.
+  function rotation(secondsAgo: number, live: Schema<'LiveVideo'> | null = null) {
+    const startedAt = Date.now() - secondsAgo * 1000
+    const at = (hours: number) => new Date(startedAt + hours * 60 * 60 * 1000).toISOString()
+    return {
+      ...airing(AURORE, secondsAgo),
+      live,
+      upcoming: [
+        { set: CYAN, startsAt: at(1), durationMs: 60 * 60 * 1000 },
+        { set: AURORE, startsAt: at(2), durationMs: 60 * 60 * 1000 },
+      ],
+    }
+  }
+
+  // What the player keeps of the rotation: each set's artist, and when it goes on air.
+  function Kept() {
+    const { rotation } = usePlayer()
+    return (
+      <ol aria-label="rotation">
+        {rotation.map(({ track, startedAt }) => (
+          <li key={startedAt} data-start={startedAt}>
+            {track.artist}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  const keptItems = () => within(screen.getByRole('list', { name: 'rotation' })).queryAllByRole('listitem')
+  const kept = () => keptItems().map((item) => item.textContent)
+
+  function renderKept() {
+    render(
+      <StrictMode>
+        <PlayerProvider>
+          <Kept />
+        </PlayerProvider>
+      </StrictMode>,
+    )
+  }
+
+  it('asks for the sets that go on air within the next 24 hours, and keeps them in order from the set on air', async () => {
+    const answer = rotation(60)
+    mockFetch({ [PLAYER_ON_AIR_URL]: answer })
+    renderKept()
+
+    await waitFor(() => expect(kept()).toEqual(['Aurore / Brume', 'Cyan', 'Aurore / Brume']))
+    expect(keptItems().map((item) => item.dataset.start)).toEqual([answer.current.startedAt, ...answer.upcoming.map(({ startsAt }) => startsAt)])
+  })
+
+  it('moves along as sets end, asking shortly after', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // AURORE ends in 5 seconds.
+    mockFetch({ [PLAYER_ON_AIR_URL]: rotation(60 * 60 - 5) })
+    renderKept()
+    await waitFor(() => expect(kept()).toEqual(['Aurore / Brume', 'Cyan', 'Aurore / Brume']))
+
+    mockFetch({ [PLAYER_ON_AIR_URL]: { ...rotation(0), current: { set: CYAN, startedAt: new Date(Date.now() + 5000).toISOString(), durationMs: 60 * 60 * 1000 } } })
+    await later(5 * 1000)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(0)
+    await later(5 * 1000)
+    await waitFor(() => expect(kept()).toEqual(['Cyan', 'Cyan', 'Aurore / Brume']))
+  })
+
+  it('keeps it during a live, since it goes on underneath, and moves along as its sets end then too', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mockFetch({ [PLAYER_ON_AIR_URL]: rotation(60 * 60 - 15, LIVE) })
+    renderKept()
+    await waitFor(() => expect(kept()).toEqual(['Aurore / Brume', 'Cyan', 'Aurore / Brume']))
+
+    mockFetch({ [PLAYER_ON_AIR_URL]: { ...rotation(0, LIVE), current: { set: CYAN, startedAt: new Date(Date.now() + 15 * 1000).toISOString(), durationMs: 60 * 60 * 1000 } } })
+    // Shortly after AURORE ends, rather than 30 seconds after the last answer.
+    await later(17 * 1000)
+    await waitFor(() => expect(kept()).toEqual(['Cyan', 'Cyan', 'Aurore / Brume']))
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
+  })
+
+  it("keeps what it last heard while the server can't be asked, until the set on air ends, and is then empty", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // AURORE ends in 45 seconds.
+    mockFetch({ [PLAYER_ON_AIR_URL]: rotation(60 * 60 - 45) })
+    renderKept()
+    await waitFor(() => expect(kept()).toEqual(['Aurore / Brume', 'Cyan', 'Aurore / Brume']))
+
+    mockFetch({ [PLAYER_ON_AIR_URL]: SERVER_FAILS })
+    await later(30 * 1000)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
+    expect(kept()).toEqual(['Aurore / Brume', 'Cyan', 'Aurore / Brume'])
+    await later(30 * 1000)
+    await waitFor(() => expect(kept()).toEqual([]))
+  })
+
+  it('is empty while the rotation is off air, during a live too', async () => {
+    mockFetch({ [PLAYER_ON_AIR_URL]: { ...OFF_AIR, live: LIVE } })
+    renderKept()
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).not.toHaveLength(0))
+    await settle()
+    expect(kept()).toEqual([])
   })
 })

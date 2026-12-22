@@ -8,8 +8,8 @@ import { useTabShownCount } from '../../api/use-tab-shown'
 import type { GenreId } from '../../artist-profile'
 import { Combobox } from '../../combobox'
 import type { ComboboxFilter, ComboboxOption } from '../../combobox'
-import { QUEBEC_TIME_ZONE, formatQuebecTime } from '../../quebec-time'
-import { byWhom, capitalized, formatMinutes, genreName, sessionLongDay, sessionName, setInSentence, setName } from './describe'
+import { QUEBEC_TIME_ZONE, formatLength, formatMinutes, formatQuebecTime } from '../../quebec-time'
+import { byWhom, capitalized, genreName, sessionLongDay, sessionName, setInSentence, setName } from './describe'
 import { search } from './list'
 import { OrderedList } from './ordered-list'
 import { useSorting } from './use-sortable'
@@ -204,9 +204,6 @@ function daysChanging(times: (number | null)[]): (string | null)[] {
   })
 }
 
-// A set's length, as the rows say it, e.g. "1 h 05 min", to the nearest minute.
-const lengthText = (ms: number) => formatMinutes(Math.round(ms / 60000))
-
 // A set of the rotation, in columns: when it goes on air, or, for the set on air, when it went on air, `onAir`, in
 // milliseconds since the epoch, with its cover, then what it is, with its genres, then its length. The set on air shows
 // how far into it the radio is, and says it's on air to screen readers, which the play head isn't drawn for.
@@ -228,7 +225,7 @@ function RotationSet({ set, startsAt, onAir }: { set: Schema<'RotationSet'>; sta
         {onAir !== null && set.durationMs !== null && <Progress startedAt={onAir} durationMs={set.durationMs} />}
         <SetState set={set} />
       </SetLines>
-      <span className="rotation-set-length">{set.durationMs !== null && lengthText(set.durationMs)}</span>
+      <span className="rotation-set-length">{set.durationMs !== null && formatLength(set.durationMs)}</span>
     </li>
   )
 }
@@ -364,7 +361,7 @@ function Progress({ startedAt, durationMs }: { startedAt: number | null; duratio
         aria-valuemin={0}
         aria-valuemax={Math.floor(durationMs / 1000)}
         aria-valuenow={Math.floor(elapsed / 1000)}
-        aria-valuetext={`${formatMinutes(Math.floor(elapsed / 60000))} sur ${lengthText(durationMs)}`}
+        aria-valuetext={`${formatMinutes(Math.floor(elapsed / 60000))} sur ${formatLength(durationMs)}`}
         className="rotation-progress-bar"
       >
         <div style={{ width: `${(elapsed / durationMs) * 100}%` }} />
@@ -573,7 +570,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
                     <>
                       {set === head && <span className="visually-hidden">en ondes </span>}
                       {sessionName(set.session)}
-                      {length !== null && ` · ${lengthText(length)}`}
+                      {length !== null && ` · ${formatLength(length)}`}
                     </>
                   }
                   genres={set.genres}

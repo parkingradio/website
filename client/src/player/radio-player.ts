@@ -2,7 +2,7 @@ import { api } from '../api/client'
 import { ArchivePlayback } from './archive-playback'
 import type { ArchiveHost, ArchiveState, ArchivedSet, FetchedStream, Stream } from './archive-playback'
 import { playStream, preloadHls, resumeStream } from './hls'
-import { MAX_STREAM_RETRIES, described, isLive, onAirLive, onAirSet, positionAt, sameLive, sameSet, untilEnd } from './radio'
+import { MAX_STREAM_RETRIES, described, isLive, onAirLive, onAirRotation, positionAt, sameLive, sameSet, untilEnd } from './radio'
 import type { Live, OnAir, Programme, RadioState } from './radio'
 import type { PictureHandle, PictureSource } from './picture'
 import { isSilent, loadVolume, saveVolume, toggledMute } from './volume'
@@ -14,18 +14,21 @@ const NEXT_TRACK_DELAY_MS = 1000
 // MIN_ASK_MS after the last answer, so that a browser whose clock is ahead doesn't ask again and again.
 const ASK_EVERY_MS = 30 * 1000
 const MIN_ASK_MS = 10 * 1000
+// What comes next on the rotation is asked for this many hours ahead (see "Asking what's on air" in
+// docs/design/client/player.md).
+const UPCOMING_HOURS = 24
 // A stream's URL is only used while it has at least this long before it expires, since its HLS playlist has to be loaded
 // by then (see `GET /api/sets/:id/stream` in docs/design/server/events.md). It's longer than ASK_EVERY_MS, so that
 // the stream of the set on air, which is asked for with each answer, is always ready.
 const STREAM_MIN_REMAINING_MS = 60 * 1000
 
-// What the server says is on air: the live, if any, and the set on air of the rotation, or null when it's off air. Not ok
-// when it can't say.
-type OnAirAnswer = { ok: true; live: Live | null; onAir: OnAir | null } | { ok: false }
+// What the server says is on air: the live, if any, and the rotation from its set on air, which goes on during a live, with
+// what comes next within UPCOMING_HOURS, empty when it's off air. Not ok when it can't say.
+type OnAirAnswer = { ok: true; live: Live | null; rotation: OnAir[] } | { ok: false }
 
 async function askOnAir(): Promise<OnAirAnswer> {
-  const result = await api.GET('/api/on-air', { params: { query: { upcoming: 0 } } })
-  return result.ok ? { ok: true, live: result.live && onAirLive(result.live), onAir: result.current && onAirSet(result.current) } : { ok: false }
+  const result = await api.GET('/api/on-air', { params: { query: { hours: UPCOMING_HOURS } } })
+  return result.ok ? { ok: true, live: result.live && onAirLive(result.live), rotation: onAirRotation(result) } : { ok: false }
 }
 
 // Or why it can't be had: the server says the set can't be played at all, with 404, or else it can't right now.
@@ -36,6 +39,10 @@ async function askStream(id: string): Promise<FetchedStream> {
 
 export type PlayerState = {
   radio: RadioState
+  // The rotation, as the server last said, from its set on air, even during a live, since it goes on underneath, then
+  // what comes next within the next UPCOMING_HOURS, or empty when it's off air, or until the server has said. While
+  // `radio` is on air, its set is the first of these.
+  rotation: OnAir[]
   // What's playing, a set or the live, or null when nothing is. It can differ from what's on air for a moment, e.g. while
   // the server hasn't moved along yet once the set that's playing ends.
   playing: Programme | null
@@ -65,6 +72,7 @@ export function shown({ playing, radio }: PlayerState): Programme | null {
 export class RadioPlayer {
   private state: PlayerState = {
     radio: { kind: 'loading' },
+    rotation: [],
     playing: null,
     loading: false,
     volume: loadVolume(),
@@ -506,10 +514,12 @@ export class RadioPlayer {
     const { radio, playing, loading } = this.state
     const live = answer.ok ? answer.live : radio.kind === 'live' ? radio.live : null
     if (answer.ok && this.mutedStartLive === undefined) this.mutedStartLive = live
-    if (live) return this.followLive(live)
-    const known = radio.kind === 'on-air' && untilEnd(radio.onAir, now) > 0 ? radio.onAir : null
-    const onAir = answer.ok ? answer.onAir : known
-    this.update({ radio: onAir ? { kind: 'on-air', onAir } : { kind: 'off-air' } })
+    // Without an answer, the rotation goes on as it was last heard until its set on air ends.
+    const { rotation: heard } = this.state
+    const rotation = answer.ok ? answer.rotation : heard.length > 0 && untilEnd(heard[0], now) > 0 ? heard : []
+    if (live) return this.followLive(live, rotation)
+    const onAir = rotation[0] ?? null
+    this.update({ radio: onAir ? { kind: 'on-air', onAir } : { kind: 'off-air' }, rotation })
     this.askLater()
     if (!onAir) {
       // Unless the server can't say, and a set still plays, from its stream or its picture, e.g. because the browser's
@@ -538,8 +548,8 @@ export class RadioPlayer {
 
   // The live takes over the radio: if it plays, or is about to, from its stream or its picture, it cuts to the live,
   // without a click (see "Transitions" in docs/design/client/player.md).
-  private followLive(live: Live) {
-    this.update({ radio: { kind: 'live', live } })
+  private followLive(live: Live, rotation: OnAir[]) {
+    this.update({ radio: { kind: 'live', live }, rotation })
     this.askLater()
     const { playing, loading } = this.state
     // Paused, its stream is dropped, so that the system's controls can't play the rotation again.
@@ -575,14 +585,14 @@ export class RadioPlayer {
     this.playOnAir(onAir)
   }
 
-  // Asks the server what's on air every ASK_EVERY_MS, and shortly after the set on air ends, or `soon` (in milliseconds),
-  // but never sooner than MIN_ASK_MS after its last answer. While the tab is hidden and the radio doesn't play, it waits
-  // until the tab is shown again, or the radio is played.
+  // Asks the server what's on air every ASK_EVERY_MS, and shortly after the rotation's set on air ends, even during a
+  // live, or `soon` (in milliseconds), but never sooner than MIN_ASK_MS after its last answer. While the tab is hidden and
+  // the radio doesn't play, it waits until the tab is shown again, or the radio is played.
   private askLater(soon = Infinity) {
     clearTimeout(this.refreshTimer)
     const now = Date.now()
-    const { radio } = this.state
-    const ends = radio.kind === 'on-air' ? untilEnd(radio.onAir, now) + NEXT_TRACK_DELAY_MS : Infinity
+    const [onAir] = this.state.rotation
+    const ends = onAir ? untilEnd(onAir, now) + NEXT_TRACK_DELAY_MS : Infinity
     const delay = Math.max(Math.min(ASK_EVERY_MS, ends, soon), this.answeredAt + MIN_ASK_MS - now)
     this.refreshTimer = setTimeout(() => {
       const idle = !this.state.playing && !this.state.loading

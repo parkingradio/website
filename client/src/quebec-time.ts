@@ -9,6 +9,15 @@ export const QUEBEC_TIME_ZONE = 'America/Toronto'
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
+// A space that lines never break at, as French typography has it between a number and its unit, e.g. "21 h", and within
+// a short day, e.g. "mer. 7 oct.", so that lines only break between times and days, and after "–" or "→", which stay
+// with what comes before them (see "Dates, times and durations" in docs/design/client/architecture.md, and "Admin" in
+// docs/design/client/admin/layout.md for short days).
+export const NBSP = '\u00a0'
+
+// `format`'s `format`, with non-breaking spaces (see `NBSP`).
+export const unbroken = (format: Intl.DateTimeFormat) => (date: Date) => format.format(date).replaceAll(' ', NBSP)
+
 // The en-CA locale writes days as YYYY-MM-DD.
 const partsFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: QUEBEC_TIME_ZONE,
@@ -113,6 +122,20 @@ export function formatDay(day: string): string {
   return dayFormat.format(new Date(day))
 }
 
+const shortDayFormat = unbroken(new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
+
+// E.g. "7 oct. 2026", for `day` ("YYYY-MM-DD"), with non-breaking spaces (see `NBSP`).
+export function formatShortDay(day: string): string {
+  return shortDayFormat(new Date(day))
+}
+
+const shortWeekdayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', timeZone: QUEBEC_TIME_ZONE })
+
+// E.g. "mer.", the day of the week it is in Québec at `instant` (ISO 8601, or a Date).
+export function formatShortWeekday(instant: string | Date): string {
+  return shortWeekdayFormat.format(new Date(instant))
+}
+
 // E.g. "novembre 2026", for `month` ("YYYY-MM").
 export function formatMonth(month: string): string {
   return monthFormat.format(new Date(`${month}-01`))
@@ -139,6 +162,16 @@ export function gridDays(month: string): string[] {
 export function hoursAndMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)}\u00a0h${minutes % 60 === 0 ? '' : `\u00a0${String(minutes % 60).padStart(2, '0')}`}`
 }
+
+// E.g. "45 min", "1 h 05 min" or "2 h 00 min": a duration that always ends in "min", so that it isn't read as a time of
+// day next to one (see "Dates, times and durations" in docs/design/client/architecture.md).
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  return `${hours > 0 ? `${hours}${NBSP}h${NBSP}${String(minutes % 60).padStart(2, '0')}` : minutes}${NBSP}min`
+}
+
+// A set's length, `ms`, e.g. "1 h 05 min", to the nearest minute (see `formatMinutes`).
+export const formatLength = (ms: number) => formatMinutes(Math.round(ms / 60_000))
 
 // E.g. "21 h", or "21 h 30", for a time of day, "HH:MM". Times are written this way rather than by Intl, whose French
 // differs between browsers, e.g. "21:30" in Safari (see docs/design/client/architecture.md). The RA bookmarklet

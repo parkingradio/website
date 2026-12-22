@@ -88,6 +88,10 @@ export function recordedSet(id: string, names: string[], start: string, fields: 
 // another answer.
 export const OFF_AIR = { ok: true, current: null, upcoming: [] }
 
+// The player's request for what's on air, and what comes next (see "Asking what's on air" in
+// docs/design/client/player.md).
+export const PLAYER_ON_AIR_URL = '/api/on-air?hours=24'
+
 // The configuration once it's been fetched, as `CONFIG` with these feature flags, e.g. to render a page with a flag on.
 export const configWith = (features: AppConfig['features']): ConfigState => ({ kind: 'loaded', config: { ...CONFIG, features } })
 
@@ -162,7 +166,7 @@ export const asRole = (role: Schema<'TeamRole'>, ui: ReactNode) =>
 export function mockFetch(bodies: Record<string, Body | Promise<Body>> = {}) {
   const all: Record<string, Body | Promise<Body>> = {
     '/api/config': CONFIG,
-    '/api/on-air?upcoming=0': OFF_AIR,
+    [PLAYER_ON_AIR_URL]: OFF_AIR,
     ...bodies,
   }
   vi.stubGlobal(

@@ -6478,7 +6478,18 @@
             "in": "query",
             "name": "upcoming",
             "required": false,
-            "description": "How many of the sets that come next to give, from 0 to 1000, around the rotation as many times as it takes. Without it, one round"
+            "description": "How many of the sets that come next to give, from 0 to 1000, around the rotation as many times as it takes. Without it or `hours`, one round. Not with `hours`"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48
+            },
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "description": "Rather than how many, the sets that come next that start within that many hours from now, from 1 to 48, around the rotation as many times as it takes, but at most 1000 sets. Not with `upcoming`"
           }
         ],
         "responses": {

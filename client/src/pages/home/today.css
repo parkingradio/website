@@ -1,0 +1,228 @@
+/* « Aujourd'hui », on the home page (see today.tsx). */
+
+.today {
+  --today-row: 30px;
+  --today-rows: 10.5;
+  padding: 0 1.5rem 2.5rem;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
+  font-weight: 300;
+  color: #1c1c1c;
+}
+
+.today-frame {
+  border: 1px solid #000;
+}
+
+.today-title {
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  background: #000;
+  color: #f9f9f9;
+  font: 700 1.25rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+/* About 10½ rows, however many there are: the half row says that there are more. The list scrolls inside the frame,
+   without a scrollbar. */
+.today-list {
+  height: calc(var(--today-row) * var(--today-rows));
+  margin: 0.5rem 1.25rem 0.75rem;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* Safari before 18.2, which doesn't know scrollbar-width. */
+.today-list::-webkit-scrollbar {
+  display: none;
+}
+
+.today-list:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+.today-list li {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 6.4rem minmax(0, 1fr) minmax(0, 1fr) 6.4rem 6rem;
+  grid-template-areas: 'start artist event date length';
+  gap: 0.85rem;
+  align-items: center;
+  height: var(--today-row);
+  padding: 0 0.4rem;
+  border-top: 1px solid #eee;
+  font-size: 12px;
+}
+
+.today-list li:first-child {
+  border-top: none;
+}
+
+.today-list li.new-day {
+  border-top-color: #bbb;
+}
+
+.today-list li[aria-current] {
+  background: #eee;
+}
+
+.today-start {
+  grid-area: start;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-start time {
+  font-weight: 700;
+}
+
+.today-day {
+  color: #666;
+  font-weight: 300;
+}
+
+/* The artist and the event, each on one line, cut short when they don't fit, so that the rows keep their height. */
+.today-artist,
+.today-event span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-artist {
+  grid-area: artist;
+  font: 700 0.9rem 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  text-transform: uppercase;
+}
+
+.today-event {
+  grid-area: event;
+  display: flex;
+  min-width: 0;
+}
+
+.today-event span {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-transform: lowercase;
+}
+
+.today-date,
+.today-length {
+  color: #666;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-date {
+  grid-area: date;
+}
+
+.today-length {
+  grid-area: length;
+  text-align: right;
+}
+
+.today-off-air {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1.5rem 1rem;
+  font-size: 14px;
+  text-align: center;
+}
+
+.today-off-air a {
+  padding: 3px 8px;
+  border: 1px solid #000;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.today-off-air a:hover {
+  background: #000;
+  color: #f9f9f9;
+}
+
+/* On narrow screens, like phones and most tablets held upright, where the picture and the chat are from edge to edge (see
+   home.css): from edge to edge too, right under the chat, without the frame's sides. */
+@media (max-width: 900px) {
+  .today {
+    padding: 0 0 2rem;
+  }
+
+  .today-frame {
+    border-inline: none;
+    border-top: none;
+  }
+
+  .today-title {
+    padding-left: 1rem;
+  }
+
+  .today-list {
+    margin: 0.25rem 1rem 0.5rem;
+  }
+}
+
+/* On phones, where the player's bar leaves the event out too (see player.css): when it starts, the artist, on as many
+   lines as it takes, with its event under it, and its length, without the date. The rows are taller, so there are fewer. */
+@media (max-width: 760px) {
+  .today {
+    --today-row: 41px;
+    --today-rows: 8.5;
+  }
+
+  .today-list li {
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'start artist length'
+      'start event length';
+    column-gap: 0.5rem;
+    row-gap: 1px;
+    align-content: center;
+    height: auto;
+    min-height: var(--today-row);
+    padding: 2px 0.3rem 2px 0;
+  }
+
+  .today-artist {
+    font-size: 0.85rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .today-event span {
+    padding: 0;
+    border: none;
+    color: #666;
+    font-weight: 300;
+  }
+
+  .today-event:empty {
+    display: none;
+  }
+
+  /* Without an event, the artist takes its room, in the middle of the row. */
+  .today-list li:has(.today-event:empty) .today-artist {
+    grid-row: 1 / span 2;
+  }
+
+  .today-date {
+    display: none;
+  }
+}

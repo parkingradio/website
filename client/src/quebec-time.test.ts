@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, daysBetween, formatDay, formatMonth, formatTime, gridDays, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants, shiftMonth } from './quebec-time'
+import { addDays, daysBetween, formatDay, formatMinutes, formatMonth, formatTime, gridDays, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants, shiftMonth } from './quebec-time'
 
 describe('Québec time', () => {
   afterEach(() => {
@@ -83,6 +83,22 @@ describe('Québec time', () => {
     const { formatQuebecTime } = await import('./quebec-time')
     expect(formatQuebecTime('2026-11-15T02:00:00Z')).toBe('21\u00a0h')
     expect(formatQuebecTime(Date.parse('2026-07-01T04:05:00Z'))).toBe('0\u00a0h\u00a005')
+  })
+
+  it('writes durations that always end in "min", so that they read apart from times of day', () => {
+    const nb = '\u00a0'
+    expect(formatMinutes(55)).toBe(`55${nb}min`)
+    expect(formatMinutes(63)).toBe(`1${nb}h${nb}03${nb}min`)
+    expect(formatMinutes(120)).toBe(`2${nb}h${nb}00${nb}min`)
+  })
+
+  it("writes short days on one line, and the day of the week it is in Québec, whatever the browser's time zone", async () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    vi.resetModules()
+    const { formatShortDay, formatShortWeekday } = await import('./quebec-time')
+    expect(formatShortDay('2026-10-07')).toBe('7\u00a0oct.\u00a02026')
+    // Wednesday in Tokyo, but still Tuesday in Québec.
+    expect(formatShortWeekday('2026-12-23T04:40:00Z')).toBe('mar.')
   })
 })
 

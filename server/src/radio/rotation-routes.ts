@@ -19,8 +19,10 @@ import type { VideoReads } from '../video/reads.js'
 // sets" in docs/design/server/radio.md). Also where to stream the public sets from, those of the rotation included (see
 // `GET /api/sets/:id/stream` in docs/design/server/events.md), which reads their tracks like the rotation's.
 
-// How many of the sets that come next `GET /api/on-air` gives at most.
+// How many of the sets that come next `GET /api/on-air` gives at most, and for how many hours at most.
 const MAX_UPCOMING = 1000
+const MAX_HOURS = 48
+const HOUR_MS = 60 * 60 * 1000
 // How long `GET /api/on-air` reuses what it read of the rotation, at most, so that listeners, whose players ask what's on
 // air regularly (see docs/design/client/player.md), don't each read it from the database.
 export const ON_AIR_REUSE_MS = 5 * 1000
@@ -97,6 +99,7 @@ const RotationError = ApiError.extend({
 }).meta({ id: 'RotationError' })
 
 const UPCOMING_ERROR = `\`upcoming\` must be a whole number from 0 to ${MAX_UPCOMING}`
+const HOURS_ERROR = `\`hours\` must be a whole number from 1 to ${MAX_HOURS}`
 const NOT_PLAYABLE = { ok: false as const, error: 'Not a public set that can be played' }
 const UNAVAILABLE = { ok: false as const, error: 'This set cannot be played right now' }
 const NOT_A_CANDIDATE = { ok: false as const, error: 'Not a set that can be added to the rotation' }
@@ -187,11 +190,20 @@ export async function rotationRoutes(
         operationId: 'get_on_air',
         summary: "What's on the radio: the YouTube channel's live, if any, and the set on air on the rotation of sets, and what comes next",
         tags: ['Radio'],
-        querystring: z.object({
-          upcoming: wholeNumber(z.int({ error: UPCOMING_ERROR }).min(0, UPCOMING_ERROR).max(MAX_UPCOMING, UPCOMING_ERROR))
-            .optional()
-            .meta({ description: `How many of the sets that come next to give, from 0 to ${MAX_UPCOMING}, around the rotation as many times as it takes. Without it, one round` }),
-        }),
+        querystring: z
+          .object({
+            upcoming: wholeNumber(z.int({ error: UPCOMING_ERROR }).min(0, UPCOMING_ERROR).max(MAX_UPCOMING, UPCOMING_ERROR))
+              .optional()
+              .meta({
+                description: `How many of the sets that come next to give, from 0 to ${MAX_UPCOMING}, around the rotation as many times as it takes. Without it or \`hours\`, one round. Not with \`hours\``,
+              }),
+            hours: wholeNumber(z.int({ error: HOURS_ERROR }).min(1, HOURS_ERROR).max(MAX_HOURS, HOURS_ERROR))
+              .optional()
+              .meta({
+                description: `Rather than how many, the sets that come next that start within that many hours from now, from 1 to ${MAX_HOURS}, around the rotation as many times as it takes, but at most ${MAX_UPCOMING} sets. Not with \`upcoming\``,
+              }),
+          })
+          .refine((query) => query.upcoming === undefined || query.hours === undefined, 'Only one of `upcoming` and `hours` can be given'),
         response: { 200: OnAirNow },
       },
     },
@@ -203,11 +215,13 @@ export async function rotationRoutes(
       if (!isOnAir(saved)) return { ok: true as const, live, current: null, upcoming: [] }
       // What's on air is always a set of the rotation that isn't skipped, which has a length (see `onAirAt`).
       const onAir = rotation.entries.find(({ setId }) => setId === saved.setId)!
+      const { hours } = request.query
+      const limit = hours === undefined ? { count: request.query.upcoming } : { count: MAX_UPCOMING, until: Date.now() + hours * HOUR_MS }
       return {
         ok: true as const,
         live,
         current: { set: publicSet(onAir), startedAt: iso(saved.startedAt), durationMs: onAir.durationMs! },
-        upcoming: upcoming(rotation.entries, saved, request.query.upcoming).map(({ entry, startsAt }) => ({
+        upcoming: upcoming(rotation.entries, saved, limit).map(({ entry, startsAt }) => ({
           set: publicSet(entry),
           startsAt: iso(startsAt),
           durationMs: entry.durationMs!,

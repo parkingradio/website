@@ -165,6 +165,7 @@ describe('the tools of the API', () => {
       }
     }
     expect(properties('get_on_air').upcoming).toMatchObject({ type: 'integer', minimum: 0, maximum: 1000 })
+    expect(properties('get_on_air').hours).toMatchObject({ type: 'integer', minimum: 1, maximum: 48 })
   })
 
   it('only name tools that exist in their descriptions', async () => {

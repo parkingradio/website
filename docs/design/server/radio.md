@@ -158,13 +158,14 @@ send (see [Times, in Conventions](README.md#conventions)), each with the offset 
 tracks uploaded at or after `from` and before `to`. `from` alone gives those from then on, and `to` alone those before
 it.
 
-## `GET /api/on-air[?upcoming=N]`
+## `GET /api/on-air`
 
 What's on air, and what comes next.
 
 | Query parameter | |
 |---|---|
-| `upcoming` | How many of the sets that come next to give, a whole number up to 1000. They go around the rotation as many times as that takes, e.g. to fill the next 24 hours. Without it, a single round: each other set that isn't skipped, once |
+| `upcoming` | How many of the sets that come next to give, a whole number up to 1000. They go around the rotation as many times as that takes. Without it or `hours`, a single round: each other set that isn't skipped, once |
+| `hours` | Rather than how many, for how long: the sets that come next that go on air within that many hours of the request, i.e. whose `startsAt` is before then, a whole number from 1 to 48. They go around the rotation as many times as that takes, but there are never more than 1000 |
 
 | Response field | Type | |
 |---|---|---|
@@ -176,7 +177,8 @@ What's on air, and what comes next.
 A set, here, is a public set (see [What's public, in Events](events.md#whats-public)), so never with a private link to
 its track.
 
-Fails with 400 if `upcoming` is given more than once, or isn't a whole number from 0 to 1000.
+Fails with 400 if `upcoming` or `hours` is given more than once, if `upcoming` isn't a whole number from 0 to 1000, or
+`hours` from 1 to 48, or if both are given.
 
 What's on air can change at any time, e.g. when the team changes the rotation (see [On air](#on-air)), and the set that
 was on air can then stop being streamed, or when a live starts or ends, so a client playing the radio has to ask again
@@ -190,7 +192,7 @@ YouTube saying so (see [Reading YouTube](video.md#reading-youtube)), but it neve
 |---|---|---|
 | `ok` | `true` | |
 | `updatedBy`, `updatedAt` | string or null | Who last changed the rotation (a team member's email), and when, or null until it's first changed |
-| `current` | object or null | The set on air, its `setId` and when it went on air, `startedAt`, as [`GET /api/on-air`](#get-apion-airupcomingn) gives them, or null when the radio is off air |
+| `current` | object or null | The set on air, its `setId` and when it went on air, `startedAt`, as [`GET /api/on-air`](#get-apion-air) gives them, or null when the radio is off air |
 | `sets` | list of objects | The rotation's sets (below), in order, from the play head (see [On air](#on-air)) |
 
 Each of the rotation's sets has:

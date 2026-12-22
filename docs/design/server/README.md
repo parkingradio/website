@@ -190,7 +190,7 @@ What the public site's pages and the public's calendar apps call, and `GET /heal
 |---|---|
 | [`GET /healthz`](#get-healthz) | Whether the server and its database work |
 | [`GET /api/config`](#get-apiconfig) | Environment-specific values the client needs |
-| [`GET /api/on-air`](radio.md#get-apion-airupcomingn) | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
+| [`GET /api/on-air`](radio.md#get-apion-air) | What's on the radio: the YouTube channel's live, if any, and the rotation's set on air, and what comes next |
 | [`GET /api/artists/:id`](artists.md#get-apiartistsid) | A public artist's profile |
 | [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize) | One of the sizes of a photo that a public artist has |
 | [`GET /api/collectives/:id`](collectives.md#get-apicollectivesid) | A public collective's profile, with its members |
