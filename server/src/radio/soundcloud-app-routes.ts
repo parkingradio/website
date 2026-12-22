@@ -131,7 +131,7 @@ export async function soundCloudAppRoutes(app: FastifyInstance, { soundcloud: so
       const saved = { ...credentials, account, updatedBy: request.user!.email, updatedAt: new Date() }
       // The client already has a token, so it's used rather than one that would ask for another.
       await soundcloudApp.save(saved, soundcloud)
-      request.log.info({ clientId: credentials.clientId, account: account.url, by: saved.updatedBy }, 'Changed the credentials of the SoundCloud app of the radio')
+      request.log.info({ clientId: credentials.clientId, account: account.url, by: request.user!.id }, 'Changed the credentials of the SoundCloud app of the radio')
       return credentialsResponse(saved)
     },
   )

@@ -122,7 +122,8 @@ describe("an invite that can't be used", () => {
     const [{ id: adminId }] = await database.db.insert(users).values({ email: 'admin@example.com', passwordHash: 'hash', role: 'admin' }).returning()
     const token = await invite('invited@example.com')
     const [{ id }] = await database.db.select({ id: users.id }).from(users).where(eq(users.email, 'invited@example.com'))
-    expect(await teamStore(database.db).delete(id, adminId)).toEqual({ email: 'invited@example.com' })
+    // Its id as it's saved, whatever the case of the one given.
+    expect(await teamStore(database.db).delete(id.toUpperCase(), adminId)).toEqual({ id })
 
     await expectRefused(token)
   })

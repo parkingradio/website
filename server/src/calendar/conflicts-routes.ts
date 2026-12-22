@@ -170,7 +170,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const approval = { reason: request.body.reason, approvedBy: request.user!.email, approvedAt: now }
       // Not when the conflict is gone meanwhile: its session was moved away, or deleted, or its feed was removed.
       if (!(await approvals.approve({ ...subject(conflict), ...approval }, yearBack(now)))) return reply.status(404).send(NO_SUCH_CONFLICT)
-      request.log.info({ conflict: id, by: approval.approvedBy }, 'Approved a calendar conflict')
+      request.log.info({ conflict: id, by: request.user!.id }, 'Approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(conflict, id, approval) }
     },
   )
@@ -192,7 +192,7 @@ export async function conflictsRoutes(app: FastifyInstance, { feeds, reads, sess
       const found = await conflictWithId(id, new Date())
       if ('error' in found) return reply.status(found.status).send(found.error)
       await approvals.remove(subject(found.conflict))
-      request.log.info({ conflict: id, by: request.user!.email }, 'Un-approved a calendar conflict')
+      request.log.info({ conflict: id, by: request.user!.id }, 'Un-approved a calendar conflict')
       return { ok: true as const, conflict: conflictBody(found.conflict, id, null) }
     },
   )

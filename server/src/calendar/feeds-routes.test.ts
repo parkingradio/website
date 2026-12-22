@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { useZodSchemas } from '../api/schemas.js'
 import type { CalendarFeedsStore, FeedChanges, NewFeed, StoredFeed } from './feeds.js'
 import { LinkTaken } from './feeds.js'
@@ -441,5 +441,19 @@ describe('calendar feeds routes', () => {
 
     expect(logs.some((line) => line.includes('Changed a calendar feed'))).toBe(true)
     for (const line of logs) expect(line).not.toContain(SECRET)
+  })
+
+  it('log who adds, changes and removes a feed by their id', async () => {
+    const logs: string[] = []
+    const app = await buildApp({ logs })
+    expect((await add(app, { name: 'Séjours', kind: 'holds', link: 'https://example.com/stays.ics' })).statusCode).toBe(200)
+    expect((await change(app, FEED_A, { name: 'Équipe' })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'DELETE', url: `${URL}/${FEED_A}`, cookies: await sessionCookies() })).statusCode).toBe(200)
+
+    const lines = logs.map((line) => JSON.parse(line))
+    for (const msg of ['Added a calendar feed', 'Changed a calendar feed', 'Removed a calendar feed']) {
+      expect(lines.find((line) => line.msg === msg), msg).toMatchObject({ by: TEST_ADMIN.id })
+    }
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
   })
 })

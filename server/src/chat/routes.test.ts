@@ -4,7 +4,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { DiscordCredentials } from './credentials.js'
 import { DiscordRefused } from './discord.js'
@@ -141,7 +141,9 @@ describe('chat routes', () => {
     })
     expect((await credentials(app)).credentials.channelId).toBe(OTHER_CHANNEL_ID)
     expect(response.body).not.toContain(NEW_TOKEN)
-    expect(logs.join('')).toContain('Changed the Discord credentials of the chat')
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Changed the Discord credentials of the chat')
+    expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
     expect(logs.join('')).not.toContain(NEW_TOKEN)
   })
 

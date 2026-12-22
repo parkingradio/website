@@ -130,7 +130,7 @@ export async function teamCalendarsRoutes(app: FastifyInstance, { store, feeds, 
     async (request, reply) => {
       const token = await store.replace(request.user!.id)
       if (token === null) return reply.code(401).send(UNAUTHORIZED)
-      request.log.info({ by: request.user!.email }, "Replaced a team member's ICS subscription token")
+      request.log.info({ by: request.user!.id }, "Replaced a team member's ICS subscription token")
       return { ok: true as const, token }
     },
   )

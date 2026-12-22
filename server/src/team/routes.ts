@@ -113,7 +113,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
       if (revoked === 'forbidden') return reply.status(403).send(NOT_AN_ADMIN)
       if (!revoked) return reply.status(404).send(NO_SUCH_TEAM_MEMBER)
       // Nothing else keeps track of it once the team member is gone.
-      request.log.info({ teamMember: revoked.email, by: request.user!.email }, 'Revoked a team member')
+      request.log.info({ teamMember: revoked.id, by: request.user!.id }, 'Revoked a team member')
       return { ok: true as const }
     },
   )
@@ -137,7 +137,7 @@ export async function teamRoutes(app: FastifyInstance, { store, sendEmail, origi
       const changed = await store.changeRole(request.params.id, request.body.role, request.user!.id)
       if (changed === 'forbidden') return reply.status(403).send(NOT_AN_ADMIN)
       if (!changed) return reply.status(404).send(NO_SUCH_TEAM_MEMBER)
-      request.log.info({ teamMember: changed.email, role: changed.role, by: request.user!.email }, "Changed a team member's role")
+      request.log.info({ teamMember: changed.id, role: changed.role, by: request.user!.id }, "Changed a team member's role")
       return { ok: true as const, teamMember: teamMember(changed, request.user!.id, new Date()) }
     },
   )

@@ -47,8 +47,8 @@ const approvals = {
   }),
 } satisfies ConflictApprovalsStore
 
-async function buildApp() {
-  const app = Fastify()
+async function buildApp(logs?: string[]) {
+  const app = Fastify({ logger: logs ? { stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
@@ -251,7 +251,8 @@ describe('approving conflicts', () => {
   const theConflict = async (app: App): Promise<ConflictBody> => (await list(app)).json().conflicts[0]
 
   it("approves a conflict with its reason, trimmed, as the team member, now, or replaces its approval, which the next lists give", async () => {
-    const app = await buildApp()
+    const logs: string[] = []
+    const app = await buildApp(logs)
     const { id } = await theConflict(app)
     const response = await approve(app, id, { reason: "  L'artiste est l'invité qui séjourne au studio " })
     expect(response.statusCode).toBe(200)
@@ -271,10 +272,14 @@ describe('approving conflicts', () => {
 
     vi.setSystemTime(new Date('2026-11-24T17:00:00Z'))
     expect((await approve(app, id, { reason: 'Autre raison' })).json().conflict.approval).toEqual({ ...approval, reason: 'Autre raison', approvedAt: '2026-11-24T12:00:00-05:00' })
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Approved a calendar conflict')
+    expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
   })
 
   it('un-approves a conflict, even one that is not approved', async () => {
-    const app = await buildApp()
+    const logs: string[] = []
+    const app = await buildApp(logs)
     const { id } = await theConflict(app)
     await approve(app, id, { reason: 'Prévu' })
     const response = await unapprove(app, id)
@@ -283,6 +288,9 @@ describe('approving conflicts', () => {
     expect(response.json().conflict.approval).toBeNull()
     expect(approvals.remove).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', unavailability: { feedId: STAYS, start: new Date('2026-11-30T05:00:00Z'), end: new Date('2026-12-03T05:00:00Z'), wholeDay: false, title: 'Séjour' } })
     expect((await unapprove(app, id)).statusCode).toBe(200)
+    const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Un-approved a calendar conflict')
+    expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+    expect(logs.join('')).not.toContain(TEST_ADMIN.email)
   })
 
   it('approves past conflicts, but not those that ended before a year back', async () => {

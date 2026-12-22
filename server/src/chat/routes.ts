@@ -122,7 +122,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
 
       const saved: DiscordCredentials = { ...request.body, ...names, updatedBy: request.user!.email, updatedAt: new Date() }
       await store.save(saved)
-      request.log.info({ channelId: saved.channelId, by: saved.updatedBy }, 'Changed the Discord credentials of the chat')
+      request.log.info({ channelId: saved.channelId, by: request.user!.id }, 'Changed the Discord credentials of the chat')
       return credentialsResponse(saved)
     },
   )

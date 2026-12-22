@@ -122,7 +122,7 @@ describe('assignees', () => {
     await request('PATCH', `/api/admin/sessions/${mine}`, { name: 'SOIRÉE' })
     const [before] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
 
-    expect(await teamStore(database.db).delete(louis, camille)).toEqual({ email: 'louis@example.com' })
+    expect(await teamStore(database.db).delete(louis, camille)).toEqual({ id: louis })
     const [after] = await database.db.select().from(sessions).where(eq(sessions.id, mine))
     expect(after).toEqual(before)
     expect((await request('GET', `/api/admin/sessions/${mine}`)).json().session.assignees).toEqual([{ id: camille, email: 'camille@example.com' }])

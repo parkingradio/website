@@ -192,7 +192,7 @@ export async function videoRoutes(app: FastifyInstance, { youtube, credentials: 
 
       const saved: YouTubeCredentials = { ...request.body, ...channel, updatedBy: request.user!.email, updatedAt: new Date() }
       await store.save(saved)
-      request.log.info({ channelId: saved.channelId, handle: saved.handle, by: saved.updatedBy }, 'Changed the YouTube credentials')
+      request.log.info({ channelId: saved.channelId, handle: saved.handle, by: request.user!.id }, 'Changed the YouTube credentials')
       return credentialsResponse(await reads.entered(saved))
     },
   )

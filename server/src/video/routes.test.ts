@@ -5,7 +5,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
-import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
+import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { YouTubeCredentials } from './credentials.js'
 import { videoReads } from './reads.js'
@@ -168,7 +168,8 @@ describe('video routes', () => {
 
     it("saves the credentials, trimmed, with the channel's uploads and handle, once YouTube accepts the key and finds the channel", async () => {
       entered = null
-      const app = await buildApp()
+      const logs: string[] = []
+      const app = await buildApp({ logs })
 
       const response = await put(app, { channelId: ` ${OTHER_CHANNEL_ID} `, apiKey: ' new-key ' })
 
@@ -187,6 +188,9 @@ describe('video routes', () => {
         updatedAt: new Date(NOW),
       })
       expect((await credentials(app)).credentials.handle).toBe('@otherchannel')
+      const logged = logs.map((line) => JSON.parse(line)).find((line) => line.msg === 'Changed the YouTube credentials')
+      expect(logged).toMatchObject({ by: TEST_ADMIN.id })
+      expect(logs.join('')).not.toContain(TEST_ADMIN.email)
     })
 
     it('saves them for a channel without a handle, and reads the handle again when the same ones are entered again', async () => {
