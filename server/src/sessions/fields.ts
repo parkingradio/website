@@ -3,7 +3,7 @@ import { DATE_TIME_DESCRIPTION, EARLIEST_INSTANT, LATEST_INSTANT, QUEBEC_TIME_RU
 import { multilineText, objectError } from '../api/schemas.js'
 import { OTHER_PERFORMANCE_TYPE_MAX_LENGTH, PERFORMANCE_TYPES } from '../applications/fields.js'
 import { GENRES } from '../artists/profile.js'
-import { raEventId, soundcloudTrackLink, youtubeVideoId } from './links.js'
+import { isPrivateTrackLink, raEventId, soundcloudTrackLink, youtubeVideoId } from './links.js'
 
 // The fields of sessions and sets: the rules every session and set has to follow (see docs/design/server/sessions.md),
 // as the zod schemas the server checks them with, which openapi.json is generated from. Only the team sends them, so
@@ -71,15 +71,15 @@ export function after(date: Date, minutes: number): Date {
 const ENDS_BY_3000 = 'A session ends by the start of the year 3000, in UTC'
 
 // Turns what's sent, trimmed, into what's kept with `parse`, which gives null when it isn't one, which fails with
-// `message`, as a blank string does.
-function parsing<T>(parse: (sent: string) => T | null, message: string) {
+// `message`, as a blank string does, or with why `refusal` says it isn't one, if it does.
+function parsing<T>(parse: (sent: string) => T | null, message: string, refusal?: (sent: string) => string | null) {
   return (sent: string, context: z.RefinementCtx): T => {
     const trimmed = sent.trim()
     // The NUL character is refused, rather than dropped, as parsing a link would at either end (see "Text" in
     // docs/design/server/README.md): what's kept can't have it, but what's sent can't either.
     const parsed = !trimmed || trimmed.includes('\0') ? null : parse(trimmed)
     if (parsed === null) {
-      context.addIssue({ code: 'custom', message })
+      context.addIssue({ code: 'custom', message: refusal?.(trimmed) ?? message })
       return z.NEVER
     }
     return parsed
@@ -87,9 +87,9 @@ function parsing<T>(parse: (sent: string) => T | null, message: string) {
 }
 
 // A value, or null, or a blank string, for none, that's sent as a string, which `parse` turns into what's kept, or null
-// when it isn't one, which fails with `message`. It's trimmed first.
-function orNone<T>(parse: (sent: string) => T | null, message: string, description: string) {
-  const kept = parsing(parse, message)
+// when it isn't one, which fails with `message`, or why `refusal` says (see `parsing`). It's trimmed first.
+function orNone<T>(parse: (sent: string) => T | null, message: string, description: string, refusal?: (sent: string) => string | null) {
+  const kept = parsing(parse, message, refusal)
   return z
     .string({ error: message })
     .nullable()
@@ -264,6 +264,9 @@ export function brokenSetRule({ youtubeVideo, youtubeVideoOffsetMs = 0 }: { yout
   return null
 }
 
+// Without the link, whose secret mustn't end up in the log.
+const PRIVATE_TRACK = 'Only public SoundCloud tracks are supported, and this link is private'
+
 const SET_APPLICATIONS =
   "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
 
@@ -289,7 +292,8 @@ export const SET_FIELDS = {
   soundcloudTrack: orNone(
     soundcloudTrackLink,
     'The SoundCloud track must be a link to it on soundcloud.com, e.g. "https://soundcloud.com/parkingdotradio/3tons"',
-    'A link to the track on soundcloud.com, or its private link',
+    'A link to a public track on soundcloud.com: a private link is refused',
+    (sent) => (isPrivateTrackLink(sent) ? PRIVATE_TRACK : null),
   ),
   youtubeVideo: orNone(youtubeVideoId, 'The YouTube video must be a link to it, or its id', 'A link to the video on YouTube, or its id'),
   youtubeVideoOffsetMs: z

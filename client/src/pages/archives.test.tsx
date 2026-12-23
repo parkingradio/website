@@ -18,8 +18,8 @@ const HAUTE_RIVE = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '202
 const SETS: PublicSet[] = [
   recordedSet('aurore', ['Aurore', 'Brume'], HAUTE_RIVE.start, { genres: ['techno', 'acid'], session: HAUTE_RIVE, staffPick: true }),
   recordedSet('cyan', ['Cyan'], HAUTE_RIVE.start, { genres: ['techno'], session: HAUTE_RIVE, staffPick: true }),
-  // Without a video, and so without a cover, and whose track's link is private.
-  recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { genres: ['ambient'], youtubeVideo: null, cover: null, soundcloudTrack: { id: 'ecume-track', url: null } }),
+  // Without a video, and so without a cover.
+  recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { genres: ['ambient'], youtubeVideo: null, cover: null }),
   // Without performers anymore, and without a track, so not shown this week, though it's a staff pick.
   recordedSet('orphan', [], '2026-10-03T20:00:00-04:00', { soundcloudTrack: null, staffPick: true }),
 ]
@@ -165,9 +165,8 @@ describe('the list', () => {
     expect(soundcloud).toHaveAttribute('target', '_blank')
   })
 
-  it("shows a placeholder for a set without a cover, and no link to a private track or to none, nor a ▶ without a track", () => {
+  it("shows a placeholder for a set without a cover, and no link nor ▶ without a track", () => {
     renderList()
-    expect(within(lineOf('Écume')).queryAllByRole('link')).toHaveLength(0)
     expect(lineOf('Écume').querySelector('.cover .cover-placeholder')).toBeInTheDocument()
     expect(within(lineOf('Écume')).getByRole('button', { name: /^écouter : Écume,/ })).toBeInTheDocument()
     // Without a track, its cover is only a picture, which screen readers skip.

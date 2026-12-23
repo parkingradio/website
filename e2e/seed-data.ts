@@ -759,8 +759,7 @@ export const SEED_SESSIONS: SeedSession[] = [
         performanceTypes: ['dj'],
         genres: ['techno', 'acid'],
         youtubeVideo: 'oNdEcOmMuN1',
-        // Private, so its link never reaches the public.
-        soundcloudTrack: 'https://soundcloud.com/parkingdotradio/onde-commune-clementine-brulee/s-StandIn42',
+        soundcloudTrack: 'https://soundcloud.com/parkingdotradio/onde-commune-clementine-brulee',
         rotation: true,
         applications: [[-30]],
         status: 'done',

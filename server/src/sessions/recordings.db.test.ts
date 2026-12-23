@@ -84,17 +84,15 @@ async function createSession(start: string | null, sets: object[]): Promise<{ id
 type Linked = { id: string; set: { id: string; status: string; performers: { name: string }[]; session: { id: string; title: string; start: string | null } } | null }
 const linkedOf = (items: Linked[]) => Object.fromEntries(items.filter(({ set }) => set).map(({ id, set }) => [id, set]))
 
-it("gives each track and video the set it's linked to, as the sets are at each request, but never a private or made-up one", async () => {
+it("gives each track and video the set it's linked to, as the sets are at each request, but never a made-up one", async () => {
   const ana = (await adminForm('/api/admin/artists', { artist: JSON.stringify({ name: 'Ana', genres: [] }) })).artist.id
   const bob = (await adminForm('/api/admin/artists', { artist: JSON.stringify({ name: 'Bob', genres: [] }) })).artist.id
-  const [first, second, third] = STAND_IN_TRACKS
+  const [first, second] = STAND_IN_TRACKS
   const [firstVideo, secondVideo] = STAND_IN_VIDEOS
   const dated = await createSession('2026-11-14T21:00-05:00', [
     set([ana], first.link, firstVideo.id),
-    // A track the stand-in makes up, through its private link, and a video YouTube doesn't have.
-    set([bob], 'https://soundcloud.com/parkingdotradio/made-up/s-SeCrEt', 'madeUpVideo'),
-    // A private link to one of Parking Radio's public tracks.
-    set([bob], `${third.link}/s-SeCrEt`, null),
+    // A track the stand-in makes up, and a video YouTube doesn't have.
+    set([bob], 'https://soundcloud.com/parkingdotradio/made-up', 'madeUpVideo'),
   ])
   const undated = await createSession(null, [set([ana, bob], second.link, secondVideo.id)])
   await admin('PUT', `/api/admin/sets/${undated.sets[0].id}/status`, { status: 'cancelled' })
@@ -107,19 +105,18 @@ it("gives each track and video the set it's linked to, as the sets are at each r
     performers: [{ id: ana, name: 'Ana' }, { id: bob, name: 'Bob' }],
     session: { id: undated.id, title: 'GUEST MIXES', start: null },
   }
-  const ofThird = { id: dated.sets[2].id, status: 'planned', performers: [{ id: bob, name: 'Bob' }], session }
 
   const tracks = await admin('GET', '/api/admin/radio/soundcloud-tracks')
   expect(tracks.total).toBe(STAND_IN_TRACKS.length)
-  expect(linkedOf(tracks.tracks)).toEqual({ [first.id]: ofFirst, [second.id]: ofSecond, [third.id]: ofThird })
+  expect(linkedOf(tracks.tracks)).toEqual({ [first.id]: ofFirst, [second.id]: ofSecond })
   const videos = await admin('GET', '/api/admin/video/youtube-videos')
   expect(videos.total).toBe(STAND_IN_VIDEOS.length)
   expect(linkedOf(videos.videos)).toEqual({ [firstVideo.id]: ofFirst, [secondVideo.id]: ofSecond })
-  expect((await admin('GET', '/api/admin/radio/soundcloud-tracks?linked=true')).total).toBe(3)
+  expect((await admin('GET', '/api/admin/radio/soundcloud-tracks?linked=true')).total).toBe(2)
 
   // Within the time the tracks and videos are kept, the sets are as they are then.
   await admin('PATCH', `/api/admin/sets/${dated.sets[0].id}`, { soundcloudTrack: null, youtubeVideo: secondVideo.id.replace(/^./, 'x') })
   await admin('PATCH', `/api/admin/sets/${undated.sets[0].id}`, { soundcloudTrack: first.link })
-  expect(linkedOf((await admin('GET', '/api/admin/radio/soundcloud-tracks')).tracks)).toEqual({ [first.id]: ofSecond, [third.id]: ofThird })
+  expect(linkedOf((await admin('GET', '/api/admin/radio/soundcloud-tracks')).tracks)).toEqual({ [first.id]: ofSecond })
   expect(linkedOf((await admin('GET', '/api/admin/video/youtube-videos')).videos)).toEqual({ [secondVideo.id]: ofSecond })
 })

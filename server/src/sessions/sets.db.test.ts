@@ -131,7 +131,7 @@ describe('GET /api/admin/sets', () => {
     const ondes = await createCollective('Les Ondes', [ana])
     // A team member who has chosen their password, whom the session is assigned to.
     const [louis] = await database.db.insert(users).values({ email: 'louis@example.com', passwordHash: 'hash', role: 'resident' }).returning({ id: users.id })
-    const session = await createSession(DAY(10), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/private/s-Secret1' })], {
+    const session = await createSession(DAY(10), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/a-set' })], {
       type: 'takeover',
       takeover: ondes,
       assignees: [louis.id],
@@ -142,7 +142,7 @@ describe('GET /api/admin/sets', () => {
     const { ok, total, sets } = await admin('GET', '/api/admin/sets')
     expect({ ok, total }).toEqual({ ok: true, total: 2 })
     const sessions = [(await admin('GET', `/api/admin/sessions/${undated.id}`)).session, (await admin('GET', `/api/admin/sessions/${session.id}`)).session]
-    // The sessions without a start first, and the set as the session gives it, its private link included.
+    // The sessions without a start first, and the set as the session gives it.
     expect(sets).toEqual(
       sessions.map(({ sets: [set], id, title, start, status, announced, takeover, assignees }) => ({
         ...set,
@@ -151,7 +151,7 @@ describe('GET /api/admin/sets', () => {
     )
     expect(sets[1]).toMatchObject({
       status: 'cancelled',
-      soundcloudTrack: { url: 'https://soundcloud.com/parking/private/s-Secret1' },
+      soundcloudTrack: { url: 'https://soundcloud.com/parking/a-set' },
       session: {
         title: 'LES ONDES TAKEOVER',
         start: '2026-01-10T21:00:00-05:00',
@@ -218,8 +218,8 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
     const takeover = await createSession(
       DAY(20),
       [
-        // Only a private track, which counts as recorded.
-        set([ana, brume], { genres: ['techno', 'house'], soundcloudTrack: 'https://soundcloud.com/parking/private/s-Secret1' }),
+        // Only a track, which counts as recorded.
+        set([ana, brume], { genres: ['techno', 'house'], soundcloudTrack: 'https://soundcloud.com/parking/a-set' }),
         set([cyan], { genres: ['ambient'], youtubeVideo: 'dQw4w9WgXcQ' }),
       ],
       { type: 'takeover', takeover: ondes, announced: true },

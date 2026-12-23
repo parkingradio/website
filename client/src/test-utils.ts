@@ -59,7 +59,7 @@ export const ON_AIR_SET: Schema<'PublicSet'> = {
   cover: null,
   staffPick: false,
   cancelled: false,
-  soundcloudTrack: { id: '1', url: null },
+  soundcloudTrack: { id: '1', url: 'https://soundcloud.com/parkingdotradio/aurore' },
   session: { id: 'session', title: 'GUEST MIXES', start: '2026-10-23T23:00:00.000Z', takeover: null },
 }
 

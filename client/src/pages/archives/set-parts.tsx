@@ -104,12 +104,11 @@ function Tags({ set, genres }: { set: PublicSet; genres?: GenreFilter }) {
   )
 }
 
-// "soundcloud ↗", in the list, for a set whose track's link isn't private.
+// "soundcloud ↗", in the list, for a set that has a track.
 function SoundcloudLink({ set }: { set: PublicSet }) {
-  const url = set.soundcloudTrack?.url
-  if (!url) return null
+  if (!set.soundcloudTrack) return null
   return (
-    <a className="soundcloud" href={url} target="_blank" rel="noreferrer" aria-label={linkLabel('soundcloud', set)}>
+    <a className="soundcloud" href={set.soundcloudTrack.url} target="_blank" rel="noreferrer" aria-label={linkLabel('soundcloud', set)}>
       soundcloud&nbsp;↗
     </a>
   )

@@ -20,17 +20,18 @@ const MINUTE = 60 * 1000
 // How long requests wait for the reads of tracks.
 const READ_WAIT_MS = 4000
 
-// What SoundCloud says of the tracks, by link: by default, that they're playable, last an hour, and that a private link's
-// secret is its last segment.
+// What SoundCloud says of the tracks, by link: by default, that they're playable, and last an hour.
 const answers = new Map<string, TrackRead | Error>()
 async function readAnswer(link: string): Promise<TrackRead> {
   const answer = answers.get(link)
   if (answer instanceof Error) throw answer
-  return answer ?? { state: 'playable', durationMs: HOUR, secretToken: /\/(s-[^/]+)$/.exec(link)?.[1] ?? null }
+  return answer ?? { state: 'playable', durationMs: HOUR }
 }
 const readTrack = vi.fn(readAnswer)
 // SoundCloud's streams: by default, one on cdn.test for each track (see `rotationTestApp`).
 const hlsStream = vi.fn<SoundCloudClient['hlsStream']>(HLS_STREAM)
+// The links that lead to the track of another link, by link.
+const renamed = new Map<string, string>()
 // Whether the credentials of the SoundCloud app are entered.
 let entered = true
 let testApp: RotationTestApp
@@ -42,7 +43,7 @@ const logs: string[] = []
 
 beforeAll(async () => {
   // Requests stop waiting for the reads of tracks after 4 seconds, rather than 8, for the reads that don't end in time.
-  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, readWaitMs: READ_WAIT_MS, logs })
+  testApp = await rotationTestApp(readTrack, { entered: () => entered, hlsStream, readWaitMs: READ_WAIT_MS, renamed, logs })
   ;({ database, app, reads } = testApp)
 })
 
@@ -55,6 +56,7 @@ beforeEach(async () => {
   await resetRotation(testApp)
   logs.length = 0
   answers.clear()
+  renamed.clear()
   readTrack.mockReset()
   readTrack.mockImplementation(readAnswer)
   hlsStream.mockReset()
@@ -74,14 +76,12 @@ async function ok(method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', url: string, paylo
 }
 
 let created = 0
-// The link of a set's track, private unless told otherwise, so that the tests check that private links stay private.
-const trackLink = (n: number, { private: secret = true } = {}) => `https://soundcloud.com/parking/set-${n}${secret ? `/s-SeCrEt${n}` : ''}`
+const trackLink = (n: number) => `https://soundcloud.com/parking/set-${n}`
 const video = (n: number) => `vid${String(n).padStart(8, '0')}`
 
 type Session = { id: string; title: string; start: string; sets: { id: string; soundcloudTrack: { id: string; url: string } | null }[] }
 
-// Adds an announced session of `count` sets, unless told otherwise, each by its own artist, with a track, private for every
-// other set, from the first, and a video.
+// Adds an announced session of `count` sets, unless told otherwise, each by its own artist, with a track and a video.
 async function createSession(count: number, { announced = true, fields = {} as Record<string, unknown>, day = 1 } = {}): Promise<Session> {
   const sets = []
   for (let i = 0; i < count; i++) {
@@ -95,7 +95,7 @@ async function createSession(count: number, { announced = true, fields = {} as R
       performanceTypes: ['dj'],
       otherPerformanceType: '',
       genres: ['techno'],
-      soundcloudTrack: trackLink(n, { private: i % 2 === 0 }),
+      soundcloudTrack: trackLink(n),
       youtubeVideo: video(n),
       applications: [],
       ...fields,
@@ -169,9 +169,7 @@ describe('the rotation of sets', () => {
     const starts = changed.sets.map(({ startsAt }: { startsAt: string }) => Date.parse(startsAt))
     expect(starts[0]).toBeGreaterThanOrEqual(Math.floor(before / 1000) * 1000)
     expect(starts.slice(1)).toEqual([starts[0] + HOUR, starts[0] + 2 * HOUR])
-    // The team endpoints give the private link.
     expect(changed.sets[1].soundcloudTrack.url).toBe(linkOf(session, 0))
-    expect(linkOf(session, 0)).toContain('/s-SeCrEt')
 
     await thumbnailsFound()
     const now = await onAir('?upcoming=4')
@@ -201,9 +199,6 @@ describe('the rotation of sets', () => {
       [a, 4 * HOUR],
     ])
     expect(now.upcoming[0].set.youtubeVideoOffsetMs).toBe(0)
-    // Private links, and their secrets, are never public.
-    expect(now.upcoming[0].set.soundcloudTrack.url).toBeNull()
-    expect(JSON.stringify(await onAir('?upcoming=100'))).not.toContain('SeCrEt')
   })
 
   it('moves along as sets end', async () => {
@@ -327,7 +322,7 @@ describe('the rotation of sets', () => {
     // Tracks that last an hour and 700 milliseconds, p's too, which is skipped, so that its length isn't counted.
     const length = HOUR + 700
     const states = ['playable', 'preview', 'playable', 'playable'] as const
-    states.forEach((state, i) => answers.set(linkOf(session, i), { state, durationMs: length, secretToken: null }))
+    states.forEach((state, i) => answers.set(linkOf(session, i), { state, durationMs: length }))
     await putRotation([a, p, b, c])
     // a went on air 600 milliseconds into a second, which the API drops.
     const startedAt = Math.floor(Date.now() / 1000) * 1000 - 10_000
@@ -374,7 +369,7 @@ describe('the rotation of sets', () => {
   it('skips a set whose track cannot be played in full, or has not been read through its new link, and only streams the others', async () => {
     const session = await createSession(2)
     const [a, b] = setIds(session)
-    answers.set(linkOf(session, 0), { state: 'preview', durationMs: 30_000, secretToken: 's-SeCrEt' })
+    answers.set(linkOf(session, 0), { state: 'preview', durationMs: 30_000 })
     await putRotation([a, b])
     // From b, on air.
     expect((await rotation()).sets.map(({ id, skipped }: { id: string; skipped: string[] }) => [id, skipped])).toEqual([
@@ -481,18 +476,15 @@ describe('the rotation of sets', () => {
 describe("a public set's stream", () => {
   const stream = (id: string) => request('GET', `/api/sets/${id}/stream`)
 
-  it("is got once its track is read, with the secret it was read with, a public one's without one, and never gives its link", async () => {
-    const session = await createSession(2)
-    const [a, b] = setIds(session)
+  it('is got once its track is read, and shared', async () => {
+    const session = await createSession(1)
+    const [a] = setIds(session)
 
     const response = await stream(a.toUpperCase())
     expect(response.statusCode, response.body).toBe(200)
     expect(response.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), expiresAt: expect.any(String) })
-    expect(response.body).not.toContain('SeCrEt')
     expect(readTrack).toHaveBeenCalledExactlyOnceWith(linkOf(session, 0), session.sets[0].soundcloudTrack!.id, expect.anything())
-    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[0].soundcloudTrack!.id, `s-SeCrEt${created - 1}`)
-    expect((await stream(b)).statusCode).toBe(200)
-    expect(hlsStream).toHaveBeenLastCalledWith(session.sets[1].soundcloudTrack!.id, null)
+    expect(hlsStream).toHaveBeenCalledExactlyOnceWith(session.sets[0].soundcloudTrack!.id)
 
     // Within the hour, its track isn't read again, even once it's in the rotation, and its stream is shared.
     await putRotation([a])
@@ -508,12 +500,12 @@ describe("a public set's stream", () => {
     await ok('PUT', `/api/admin/sets/${a}/status`, { status: 'cancelled' })
     expect((await stream(a)).statusCode).toBe(200)
 
-    const link = trackLink(902, { private: false })
+    const link = trackLink(902)
     await ok('PATCH', `/api/admin/sets/${a}`, { soundcloudTrack: link })
     readTrack.mockClear()
     expect((await stream(a)).statusCode).toBe(200)
     expect(readTrack).toHaveBeenCalledExactlyOnceWith(link, `track:${link}`, expect.anything())
-    expect(hlsStream).toHaveBeenLastCalledWith(`track:${link}`, null)
+    expect(hlsStream).toHaveBeenLastCalledWith(`track:${link}`)
   })
 
   it('is not found when the set is not public, has no track, or its track cannot be played in full', async () => {
@@ -528,7 +520,7 @@ describe("a public set's stream", () => {
 
     for (const [i, state] of (['missing', 'unexpected', 'preview', 'blocked', 'not-streamable'] as const).entries()) {
       const session = await createSession(1, { day: 3 + i })
-      answers.set(linkOf(session, 0), { state, durationMs: state === 'missing' ? null : 30_000, secretToken: null })
+      answers.set(linkOf(session, 0), { state, durationMs: state === 'missing' ? null : 30_000 })
       const response = await stream(setIds(session)[0])
       expect(response.statusCode, state).toBe(404)
       expect(response.json()).toEqual(NOT_PLAYABLE)
@@ -560,7 +552,7 @@ describe("a public set's stream", () => {
     expect((await stream(a)).statusCode).toBe(200)
     expect(Date.now() - started).toBeLessThan(READ_WAIT_MS / 2)
     await vi.waitFor(() => expect(readTrack).toHaveBeenCalledTimes(3))
-    answer({ state: 'preview', durationMs: 30_000, secretToken: null })
+    answer({ state: 'preview', durationMs: 30_000 })
     await vi.waitFor(async () => expect((await database.db.execute(sql`select state from set_track_reads`)).rows).toEqual([{ state: 'preview' }]))
     expect((await stream(a)).json()).toEqual(NOT_PLAYABLE)
     expect(readTrack).toHaveBeenCalledTimes(3)
@@ -587,13 +579,13 @@ describe("a public set's stream", () => {
     readTrack.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
     await database.db.execute(sql`update set_track_reads set attempted_at = attempted_at - interval '1 minute'`)
     expect((await stream(a)).statusCode).toBe(503)
-    answer({ state: 'playable', durationMs: HOUR, secretToken: null })
+    answer({ state: 'playable', durationMs: HOUR })
     await vi.waitFor(async () => expect((await database.db.execute(sql`select state from set_track_reads`)).rows).toEqual([{ state: 'playable' }]))
     expect((await stream(a)).statusCode).toBe(200)
     expect(hlsStream).toHaveBeenCalledOnce()
   })
 
-  it("is unavailable when SoundCloud doesn't give it, e.g. past its limit, which is logged once, without the track's secret", async () => {
+  it("is unavailable when SoundCloud doesn't give it, e.g. past its limit, which is logged once", async () => {
     const session = await createSession(2)
     const [a, b] = setIds(session)
     const limited = (trackId: string) => `SoundCloud responded to /tracks/soundcloud:tracks:${trackId}/streams with 429`
@@ -612,7 +604,6 @@ describe("a public set's stream", () => {
         [{ trackId: trackA, error: limited(trackA) }, expect.any(String)],
         [{ trackId: trackB, error: limited(trackB) }, expect.any(String)],
       ])
-      expect(JSON.stringify(errors.mock.calls)).not.toContain('SeCrEt')
     } finally {
       errors.mockRestore()
     }
@@ -629,8 +620,7 @@ describe('a set that can be added to the rotation', () => {
     const [x] = setIds(added)
     await putRotation([a, b])
     readTrack.mockClear()
-    // What streams take, which is never given.
-    answers.set(linkOf(added, 0), { state: 'playable', durationMs: 2 * HOUR, secretToken: 's-StReAmOnLy' })
+    answers.set(linkOf(added, 0), { state: 'playable', durationMs: 2 * HOUR })
 
     await thumbnailsFound()
     const response = await ok('GET', `/api/admin/radio/rotation/candidates/${x.toUpperCase()}`)
@@ -649,7 +639,6 @@ describe('a set that can be added to the rotation', () => {
         skipped: [],
       },
     })
-    expect(JSON.stringify(response)).not.toContain('StReAmOnLy')
     expect(readTrack).toHaveBeenCalledTimes(1)
     // Within the hour, it isn't read again, neither when it's asked for, nor when it's added.
     expect(await candidateSet(x)).toEqual(response.set)
@@ -661,7 +650,7 @@ describe('a set that can be added to the rotation', () => {
 
   it('says why it would be skipped, and why its read failed, which is tried again a minute later, and read again an hour later', async () => {
     const preview = await createSession(1)
-    answers.set(linkOf(preview, 0), { state: 'preview', durationMs: 30_000, secretToken: null })
+    answers.set(linkOf(preview, 0), { state: 'preview', durationMs: 30_000 })
     expect(await candidateSet(setIds(preview)[0])).toMatchObject({ durationMs: 30_000, readError: null, skipped: ['preview'] })
 
     const session = await createSession(1, { day: 2 })
@@ -679,7 +668,7 @@ describe('a set that can be added to the rotation', () => {
     expect(await candidateSet(x)).toMatchObject({ durationMs: HOUR, readError: null, skipped: [] })
     expect(readTrack).toHaveBeenCalledTimes(2)
 
-    answers.set(linkOf(session, 0), { state: 'blocked', durationMs: HOUR, secretToken: null })
+    answers.set(linkOf(session, 0), { state: 'blocked', durationMs: HOUR })
     await database.db.execute(sql`update set_track_reads set read_at = read_at - interval '1 hour'`)
     expect(await candidateSet(x)).toMatchObject({ skipped: ['blocked'] })
     expect(readTrack).toHaveBeenCalledTimes(3)
@@ -721,7 +710,7 @@ describe('a set that can be added to the rotation', () => {
     const changing = putRotation([x, a])
     // Once the change is saved.
     await vi.waitFor(async () => expect((await rotation()).sets.map(({ id }: { id: string }) => id)).toContain(x))
-    answer({ state: 'playable', durationMs: HOUR, secretToken: 's-SeCrEt' })
+    answer({ state: 'playable', durationMs: HOUR })
     expect((await changing).json().current.setId).toBe(x)
     // It's in the rotation by then.
     expect((await asked).statusCode).toBe(404)
@@ -791,10 +780,10 @@ describe("what's read of a set's track", () => {
     const session = await createSession(1)
     const [a] = setIds(session)
     const [track, old] = [session.sets[0].soundcloudTrack!.id, linkOf(session, 0)]
-    // As once the track is renamed: its old link no longer works, and another one leads to it, here its private link
-    // with another secret, whose track is the same (see test-rotation.ts).
-    answers.set(old, { state: 'missing', durationMs: null, secretToken: null })
-    const link = old.replace(/\/s-[^/]+$/, '/s-NeW')
+    // As once the track is renamed: its old link no longer works, and another one leads to it.
+    answers.set(old, { state: 'missing', durationMs: null })
+    const link = `${old}-renamed`
+    renamed.set(link, old)
     await putRotation([a])
     expect(await skippedOf(a)).toEqual(['missing'])
 
@@ -828,7 +817,7 @@ describe("what's read of a set's track", () => {
       expect(await kept()).toEqual([{ set: a, link, readAt: expect.any(String) }])
       const fresh = await kept()
 
-      answer({ state: 'preview', durationMs: 30_000, secretToken: 's-SeCrEt' })
+      answer({ state: 'preview', durationMs: 30_000 })
       await reading
       expect(readTrack.mock.calls.map(([readLink]) => readLink)).toContain(old)
       expect(await kept()).toEqual(fresh)

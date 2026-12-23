@@ -64,7 +64,8 @@ describe('soundcloudTrackLink', () => {
     ['https://soundcloud.com/parkingdotradio/3tons', 'https://soundcloud.com/parkingdotradio/3tons'],
     ['https://www.soundcloud.com/parkingdotradio/3tons/', 'https://soundcloud.com/parkingdotradio/3tons'],
     ['http://m.soundcloud.com/parkingdotradio/3tons?si=abc&utm_source=x', 'https://soundcloud.com/parkingdotradio/3tons'],
-    ['https://soundcloud.com/parkingdotradio/3tons/s-AbC123?si=abc', 'https://soundcloud.com/parkingdotradio/3tons/s-AbC123'],
+    // Opened from a private playlist, whose own link is in its parameters.
+    ['https://soundcloud.com/parkingdotradio/3tons?in=parkingdotradio/sets/rotation/s-AbC123', 'https://soundcloud.com/parkingdotradio/3tons'],
   ])('reduces %s', (sent, link) => {
     expect(soundcloudTrackLink(sent)).toBe(link)
   })
@@ -81,14 +82,22 @@ describe('soundcloudTrackLink', () => {
 })
 
 describe('isPrivateTrackLink', () => {
-  it('tells a private link by the secret it ends with', () => {
-    expect(isPrivateTrackLink('https://soundcloud.com/parkingdotradio/3tons/s-AbC123')).toBe(true)
+  it.each([
+    'https://soundcloud.com/parkingdotradio/3tons/s-AbC123',
+    'http://www.soundcloud.com/parkingdotradio/3tons/s-AbC123/',
+    'https://m.soundcloud.com/parkingdotradio/3tons/s-AbC123?si=abc&utm_source=x',
+    'https://soundcloud.com/s-acct/s-mix/s-AbC123',
+  ])('tells a private link, which is not taken as a track, by the secret after the track: %s', (link) => {
+    expect(isPrivateTrackLink(link)).toBe(true)
+    expect(soundcloudTrackLink(link)).toBeNull()
   })
 
   it.each([
     ['a public link', 'https://soundcloud.com/parkingdotradio/3tons'],
     ['a track whose name starts with s-', 'https://soundcloud.com/parkingdotradio/s-mix'],
     ['an account whose name starts with s-', 'https://soundcloud.com/s-acct/track'],
+    ['a public link opened from a private playlist', 'https://soundcloud.com/parkingdotradio/3tons?in=parkingdotradio/sets/rotation/s-AbC123'],
+    ['a link to another site', 'https://example.com/parkingdotradio/3tons/s-AbC123'],
   ])("doesn't take %s for one", (_, link) => {
     expect(isPrivateTrackLink(link)).toBe(false)
   })

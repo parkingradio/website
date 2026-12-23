@@ -5,16 +5,16 @@ import { MAX_STREAM_RETRIES, setArtist } from './radio'
 
 // A set of Archives, as the player plays and shows it, on its own, from its start (see "A set from Archives" in
 // docs/design/client/player.md): who played it, its session's title, whatever the session, and start, its cover, and the
-// link to its track on SoundCloud, or null when it's private.
-export type ArchivedSet = { id: string; artist: string; session: string; start: string; cover: string | null; url: string | null }
+// link to its track on SoundCloud.
+export type ArchivedSet = { id: string; artist: string; session: string; start: string; cover: string | null; url: string }
 
 /** What screen readers name a link or a button of a set, e.g. "soundcloud : MIRO VELANE, samedi 26 septembre 2026". */
 export const setLabel = (what: string, artist: string, start: string) => `${what} : ${artist}, ${formatLongQuebecDay(start)}`
 
-/** A public set, as `GET /api/sets` gives it, as the player plays and shows it from Archives. */
+/** A public set that has a track, as `GET /api/sets` gives it, as the player plays and shows it from Archives. */
 export function archivedSet(set: Schema<'PublicSet'>): ArchivedSet {
   const { session } = set
-  return { id: set.id, artist: setArtist(set), session: session.title, start: session.start, cover: set.cover, url: set.soundcloudTrack?.url ?? null }
+  return { id: set.id, artist: setArtist(set), session: session.title, start: session.start, cover: set.cover, url: set.soundcloudTrack!.url }
 }
 
 // Why a set can't be played: the server says it can't be at all, or it can't right now, e.g. past SoundCloud's daily

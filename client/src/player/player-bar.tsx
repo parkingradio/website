@@ -71,8 +71,8 @@ const FAILURES = { unplayable: 'ce set ne peut pas être joué', unavailable: 'c
 
 // The bar while the player holds a set from Archives (see "The bar" in docs/design/client/player.md): the play/pause
 // button, its cover, "archives" and its artist, its session and date, and its progress, or why it can't be played, then
-// "● direct", "soundcloud ↗" unless its track's link is private, and the volume. Phones leave out its cover, its session
-// and date, "soundcloud ↗" and the volume's slider (see player.css).
+// "● direct", "soundcloud ↗", and the volume. Phones leave out its cover, its session and date, "soundcloud ↗" and the
+// volume's slider (see player.css).
 function ArchiveBar({ archive }: { archive: ArchiveState }) {
   const { toggleArchive } = usePlayer()
   const { set, playing, loading, durationS, failure } = archive
@@ -107,11 +107,9 @@ function ArchiveBar({ archive }: { archive: ArchiveState }) {
         {!message && <ArchiveProgress durationS={durationS} />}
       </div>
       <DirectButton />
-      {set.url && (
-        <a className="player-link" href={set.url} target="_blank" rel="noreferrer" aria-label={setLabel('soundcloud', set.artist, set.start)}>
-          soundcloud&nbsp;↗
-        </a>
-      )}
+      <a className="player-link" href={set.url} target="_blank" rel="noreferrer" aria-label={setLabel('soundcloud', set.artist, set.start)}>
+        soundcloud&nbsp;↗
+      </a>
       <VolumeControl />
     </section>
   )

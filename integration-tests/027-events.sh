@@ -79,7 +79,7 @@ request "${BASE_URL}/api/weekly-staff-picks"
 expect_status 200
 expect_body '^\{"ok":true,"sets":\[\]\}$'
 echo "  whether a set is a staff pick is public, but not who made it one"
-sql "update sets set soundcloud_track_id = '27', soundcloud_track_url = 'https://soundcloud.com/parkingdotradio/events/s-SeCrEt27' where id = '${set_id}'" >/dev/null
+sql "update sets set soundcloud_track_id = '27', soundcloud_track_url = 'https://soundcloud.com/parkingdotradio/events' where id = '${set_id}'" >/dev/null
 json PUT "${BASE_URL}/api/admin/sets/${set_id}/staff-pick" '{"staffPick":true}'
 expect_status 200
 request "${BASE_URL}/api/sets?${RANGE}&staffPick=true"
@@ -95,7 +95,7 @@ for _ in 1 2; do
     request "${BASE_URL}/api/weekly-staff-picks"
     expect_status 200
     expect_body "^\\{\"ok\":true,\"sets\":\\[\\{\"id\":\"${set_id}\","
-    expect_body_contains '"soundcloudTrack":{"id":"27","url":null}'
+    expect_body_contains '"soundcloudTrack":{"id":"27","url":"https://soundcloud.com/parkingdotradio/events"}'
     expect_body_lacks 'staffPickUpdated'
 done
 request "${BASE_URL}/api/artists/${aube}"

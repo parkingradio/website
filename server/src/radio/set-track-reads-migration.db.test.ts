@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { desc, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrateDatabase } from '../db/migrate.js'
 import { setTrackReads } from '../db/schema.js'
@@ -29,7 +29,6 @@ describe('the migration 0024_set_track_reads', () => {
     // Each set's name, which is its YouTube video's, its track and its link, if it has one.
     const sets: [name: string, track: string | null, link: string | null][] = [
       ['public', '1', 'https://soundcloud.com/a/public'],
-      ['private', '2', 'https://soundcloud.com/a/private/s-SeCrEt'],
       ['relinked', '3', 'https://soundcloud.com/a/new'],
       ['trackless', null, null],
     ]
@@ -42,42 +41,30 @@ describe('the migration 0024_set_track_reads', () => {
     }
     const readAt = new Date('2026-11-27T12:00:00Z')
     const failedAt = new Date('2026-11-27T12:30:00Z')
-    // Each read's track, link, state, length, secret, and why its last read failed.
-    const reads: [track: string, link: string, state: string | null, durationMs: number | null, secret: string | null, error: string | null][] = [
-      ['1', 'https://soundcloud.com/a/public', 'playable', 3_600_000, null, "SoundCloud didn't answer in time"],
-      ['2', 'https://soundcloud.com/a/private/s-SeCrEt', 'preview', 30_000, 's-SeCrEt', null],
+    // Each read's track, link, state, length, and why its last read failed.
+    const reads: [track: string, link: string, state: string | null, durationMs: number | null, error: string | null][] = [
+      ['1', 'https://soundcloud.com/a/public', 'playable', 3_600_000, "SoundCloud didn't answer in time"],
       // Through the link its set had before.
-      ['3', 'https://soundcloud.com/a/old/s-OlD', 'playable', 1_800_000, 's-OlD', null],
+      ['3', 'https://soundcloud.com/a/old', 'playable', 1_800_000, null],
       // Of a set that was deleted.
-      ['4', 'https://soundcloud.com/a/deleted/s-GoNe', 'playable', 1_800_000, 's-GoNe', null],
+      ['4', 'https://soundcloud.com/a/deleted', 'playable', 1_800_000, null],
     ]
-    for (const [track, link, state, durationMs, secret, error] of reads) {
+    for (const [track, link, state, durationMs, error] of reads) {
       await db.execute(sql`
-        insert into soundcloud_track_reads (track_id, link, state, duration_ms, secret_token, read_at, attempted_at, error)
-        values (${track}, ${link}, ${state}, ${durationMs}, ${secret}, ${readAt.toISOString()}, ${failedAt.toISOString()}, ${error})`)
+        insert into soundcloud_track_reads (track_id, link, state, duration_ms, read_at, attempted_at, error)
+        values (${track}, ${link}, ${state}, ${durationMs}, ${readAt.toISOString()}, ${failedAt.toISOString()}, ${error})`)
     }
 
     await migrateDatabase(db)
-    expect(await db.select().from(setTrackReads).orderBy(desc(setTrackReads.durationMs))).toEqual([
+    expect(await db.select().from(setTrackReads)).toEqual([
       {
         setId: ids.public,
         link: 'https://soundcloud.com/a/public',
         state: 'playable',
         durationMs: 3_600_000,
-        secretToken: null,
         readAt: readAt,
         attemptedAt: failedAt,
         error: "SoundCloud didn't answer in time",
-      },
-      {
-        setId: ids.private,
-        link: 'https://soundcloud.com/a/private/s-SeCrEt',
-        state: 'preview',
-        durationMs: 30_000,
-        secretToken: 's-SeCrEt',
-        readAt: readAt,
-        attemptedAt: failedAt,
-        error: null,
       },
     ])
     const { rows: tables } = await db.execute(sql`select table_name from information_schema.tables where table_name = 'soundcloud_track_reads'`)

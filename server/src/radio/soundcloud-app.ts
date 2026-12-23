@@ -18,7 +18,7 @@ export class NoSoundCloudCredentials extends Error {
 }
 
 // Why reading a track failed, as it's kept and shown to the team: only the server's own messages, which never quote what
-// SoundCloud answered, nor a link, since they could have a private track's secret.
+// SoundCloud answered, since it could have a secret.
 export function soundCloudError(error: unknown): string {
   if (error instanceof NoSoundCloudCredentials) return NO_CREDENTIALS
   if (error instanceof SoundCloudStatusError) return error.message

@@ -2,7 +2,7 @@ import type { Loaded } from '../../api/use-api'
 import type { Schema } from '../../api/client'
 import type { ComboboxFilter, ComboboxOption } from '../../combobox'
 import { formatLongQuebecDay } from '../../quebec-time'
-import { soundcloudTrackLink, withScheme, youtubeVideoId, youtubeVideoUrl } from '../../session-links'
+import { isPrivateTrackLink, soundcloudTrackLink, withScheme, youtubeVideoId, youtubeVideoUrl } from '../../session-links'
 import { linkedSetName, titleAndDay } from './describe'
 import { search } from './list'
 
@@ -45,8 +45,9 @@ export type RecordingKind = {
   linkOf: (link: string) => string | null
   // What the field says when the list can't be read, with why.
   notRead: (why: string) => string
-  // What the field says once it's left with what's typed but not picked, or a link to one that's `set`'s, named.
-  unpicked: string
+  // What the field says once it's left with what's typed but not picked, `link` once it has its `https://`, or a link to
+  // one that's `set`'s, named.
+  unpicked: (link: string) => string
   taken: (set: string) => string
 }
 
@@ -58,7 +59,10 @@ export const SOUNDCLOUD: RecordingKind = {
   // Without saying that a link can be given instead: the server reads the set's new track from SoundCloud, which it
   // can't read either then, e.g. until the SoundCloud app's credentials are entered.
   notRead: (why) => `Les pistes n'ont pas pu être lues sur SoundCloud\u00a0: ${why}.`,
-  unpicked: 'Choisissez une piste dans la liste, ou collez son lien sur soundcloud.com.',
+  unpicked: (link) =>
+    isPrivateTrackLink(link)
+      ? 'Ce lien est privé\u00a0: seules les pistes publiques sont acceptées.'
+      : 'Choisissez une piste dans la liste, ou collez son lien sur soundcloud.com.',
   taken: (set) => `Cette piste est celle d'un autre set (${set}).`,
 }
 
@@ -73,13 +77,13 @@ export const YOUTUBE: RecordingKind = {
   },
   // The server doesn't check a set's video against YouTube, so a link still does.
   notRead: (why) => `Les vidéos n'ont pas pu être lues sur YouTube\u00a0: ${why}. Collez le lien de la vidéo.`,
-  unpicked: 'Choisissez une vidéo dans la liste, ou collez son lien.',
+  unpicked: () => 'Choisissez une vidéo dans la liste, ou collez son lien.',
   taken: (set) => `Cette vidéo est celle d'un autre set (${set}).`,
 }
 
 // The options of the field, each keyed by the link the form keeps of it: "none" (''), then those read, the most recent
-// first, as the server gives them. A link that isn't among them, e.g. a private track's, or a renamed track's old one,
-// isn't listed: the field only shows it, as its link, once it's picked. Those linked to another set than the one whose
+// first, as the server gives them. A link that isn't among them, e.g. another account's track's, or a renamed track's old
+// one, isn't listed: the field only shows it, as its link, once it's picked. Those linked to another set than the one whose
 // id is `setId` can't be picked, and are marked with its name, as named on the page of the session whose id is `here`,
 // if it's one.
 export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]>, setId: string | null, here: string | null) {
@@ -94,12 +98,13 @@ export function recordingChoices(kind: RecordingKind, loaded: Loaded<Recording[]
   // As the lists are searched, by title and day, written out.
   const searched = new Map(read.map(({ url, title, dated }) => [url, [title, formatLongQuebecDay(dated)]]))
   const filter: ComboboxFilter = (options, query) => search(options, query, (option) => searched.get(option.key) ?? [option.label])
+  const asLink = (typed: string) => withScheme(typed.trim())
   // A link, with or without its `https://`, stands for the one it leads to, or for itself.
   const typedOption = (query: string): ComboboxOption | null => {
-    const link = kind.linkOf(withScheme(query.trim()))
+    const link = kind.linkOf(asLink(query))
     return link ? (byLink.get(link) ?? { key: link, label: link }) : null
   }
   // An option that can't be picked is another set's, which its detail names.
-  const unpickedError = (_typed: string, unavailable: ComboboxOption | undefined) => (unavailable ? kind.taken(unavailable.detail!) : kind.unpicked)
+  const unpickedError = (typed: string, unavailable: ComboboxOption | undefined) => (unavailable ? kind.taken(unavailable.detail!) : kind.unpicked(asLink(typed)))
   return { options, filter, typedOption, unpickedError }
 }

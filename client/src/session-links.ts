@@ -54,13 +54,19 @@ export function youtubeVideoUrl(id: string): string {
   return `https://www.youtube.com/watch?v=${id}`
 }
 
-// A link to a track on soundcloud.com, or a private track's private link, which ends with its secret. Whether it's a
-// track is up to SoundCloud, which the server asks: this only checks that it can be one.
-const SOUNDCLOUD_TRACK_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^/?#\s]+\/[^/?#\s]+(?:\/s-[^/?#\s]+)?)\/?(?:[?#]\S*)?$/
+// A link to a track on soundcloud.com. Whether it's a track is up to SoundCloud, which the server asks: this only checks
+// that it can be one.
+const SOUNDCLOUD_TRACK_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^/?#\s]+\/[^/?#\s]+)\/?(?:[?#]\S*)?$/
 
-// The link to a track on SoundCloud, reduced to "https://soundcloud.com/<account>/<track>", with "/s-<secret>" for a
-// private link.
+// The link to a track on SoundCloud, reduced to "https://soundcloud.com/<account>/<track>".
 export function soundcloudTrackLink(sent: string): string | null {
   const path = SOUNDCLOUD_TRACK_LINK.exec(sent)?.[1]
   return path ? `https://soundcloud.com${path}` : null
+}
+
+// Whether `sent` is a track's private link, which has its secret after the track, e.g.
+// "https://soundcloud.com/parkingdotradio/3tons/s-AbC123": `soundcloudTrackLink` doesn't take it, and this says why.
+export function isPrivateTrackLink(sent: string): boolean {
+  const url = address(sent)
+  return url !== null && siteOf(url) === 'soundcloud.com' && /^\/[^/]+\/[^/]+\/s-/.test(url.pathname)
 }

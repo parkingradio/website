@@ -3110,6 +3110,12 @@ describe("A set's form", () => {
     // A link that the server doesn't take, e.g. the ones SoundCloud's app shares, or a video's id alone.
     pasteLink('SoundCloud', 'https://on.soundcloud.com/AbCdE')
     expect(await screen.findByText('Choisissez une piste dans la liste, ou collez son lien sur soundcloud.com.')).toBeInTheDocument()
+    // A private link, with or without its `https://`.
+    for (const link of ['https://soundcloud.com/parkingdotradio/cyan-live/s-AbC123?si=abc', ' soundcloud.com/parkingdotradio/cyan-live/s-AbC123']) {
+      pasteLink('SoundCloud', 'https://on.soundcloud.com/AbCdE')
+      pasteLink('SoundCloud', link)
+      expect(screen.getByText(/^Ce lien est privé\s: seules les pistes publiques sont acceptées\.$/)).toBeInTheDocument()
+    }
     pasteLink('YouTube', 'EEEEEEEEEEE')
     expect(screen.getByText('Choisissez une vidéo dans la liste, ou collez son lien.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))

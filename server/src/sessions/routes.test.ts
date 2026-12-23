@@ -604,6 +604,26 @@ describe('sessions routes', () => {
       expect(store.create).not.toHaveBeenCalled()
     })
 
+    it('refuses a private link, in a new set, a changed one, or one added with its session, without asking SoundCloud, nor quoting or logging it', async () => {
+      const logs: string[] = []
+      const app = await buildApp(logs)
+      await sessionWithSet(app)
+      resolveTrack.mockClear()
+      const soundcloudTrack = 'https://m.soundcloud.com/parkingdotradio/3tons/s-SeCrEt?si=abc'
+      const error = 'Only public SoundCloud tracks are supported, and this link is private'
+      const added = await addSet(app, 'session-1', { soundcloudTrack })
+      const changed = await send(app, 'PATCH', '/api/admin/sets/set-2', { soundcloudTrack })
+      const withSession = await sendSession(app, withSets([set({ soundcloudTrack })]))
+      expect([added, changed, withSession].map((response) => [response.statusCode, response.json()])).toEqual([
+        [400, { ok: false, error }],
+        [400, { ok: false, error }],
+        [400, { ok: false, error, setIndex: 0 }],
+      ])
+      expect(resolveTrack).not.toHaveBeenCalled()
+      expect(logs.join('')).toContain(error)
+      expect(logs.join('')).not.toContain('SeCrEt')
+    })
+
     it("says which set's track SoundCloud refuses, can't resolve, or can't be asked for, before storing the flyer", async () => {
       const logs: string[] = []
       const app = await buildApp(logs)

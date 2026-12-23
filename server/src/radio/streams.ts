@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify'
+import { cached } from '../core/cache.js'
 import { soundCloudFailure } from './soundcloud-app.js'
 import type { HlsStream, SoundCloudClient } from './soundcloud.js'
 
@@ -15,46 +16,38 @@ const STREAM_URL_MIN_REMAINING_MS = 2 * 60 * 1000
 // isn't asked for again by every listener who retries, which would run into SoundCloud's limits on requests.
 const STREAM_FAILURE_BACKOFF_MS = 30 * 1000
 
-// Where to stream the track `trackId` from, through `soundcloud`, with its secret if it's private.
-export type TrackStreams = (soundcloud: SoundCloudClient, trackId: string, secretToken: string | null) => Promise<HlsStream>
+// Where to stream the track `trackId` from, through `soundcloud`.
+export type TrackStreams = (soundcloud: SoundCloudClient, trackId: string) => Promise<HlsStream>
 
-// A stream, or the failure to get it, which is reused until `expiresAt`, only known once it's been got.
-type Entry = { result: Promise<HlsStream>; expiresAt: number }
-// By client, so that they're forgotten along with the client when other credentials are entered, then by track and
-// secret, since the secret changes when a private track's link is reset.
-export type StreamsByClient = WeakMap<SoundCloudClient, Map<string, Entry>>
-
-// Each stream is only kept until it expires (30 minutes at most after it was got, 30 seconds after a failure), so that a
-// private track's secret, and its stream, aren't kept for long once nobody asks for it, e.g. once its set is deleted.
+// Each track's stream, or the failure to get it, is reused until it expires: 30 minutes at most after it was asked for, or
+// 30 seconds for a failure.
 //
 // A failure is logged once, as SoundCloud answers, rather than for each request that gets it while it's kept, e.g. past
-// SoundCloud's limit, without what SoundCloud answered, nor the secret.
-//
-// `streamsByClient` is only for tests, to see what's kept.
-export function trackStreams(log: FastifyBaseLogger, streamsByClient: StreamsByClient = new WeakMap()): TrackStreams {
-  return (soundcloud, trackId, secretToken) => {
-    const streams = streamsByClient.get(soundcloud) ?? new Map<string, Entry>()
-    if (!streamsByClient.has(soundcloud)) streamsByClient.set(soundcloud, streams)
-    const key = `${trackId} ${secretToken ?? ''}`
-    const found = streams.get(key)
-    if (found && Date.now() < found.expiresAt) return found.result
+// SoundCloud's limit, without what SoundCloud answered.
+export function trackStreams(log: FastifyBaseLogger): TrackStreams {
+  // By client, so that they're forgotten along with the client when other credentials are entered, then by track.
+  const streamsByClient = new WeakMap<SoundCloudClient, Map<string, () => Promise<HlsStream>>>()
 
-    const startedAt = Date.now()
-    const entry: Entry = { result: soundcloud.hlsStream(trackId, secretToken), expiresAt: Infinity }
-    streams.set(key, entry)
-    const expireAt = (at: number) => {
-      entry.expiresAt = at
-      // Unless another one has replaced it by then. It doesn't keep the server running.
-      setTimeout(() => streams.get(key) === entry && streams.delete(key), at - Date.now()).unref()
-    }
-    entry.result.then(
-      ({ expiresAt }) => expireAt(Math.min(startedAt + STREAM_URL_MAX_AGE_MS, expiresAt - STREAM_URL_MIN_REMAINING_MS)),
-      (error: unknown) => {
-        // The deployments' alarms count this message (see deployment/main/alerts.tf).
-        log.error({ trackId, ...soundCloudFailure(error) }, 'Failed to get the stream of a track from SoundCloud')
-        expireAt(startedAt + STREAM_FAILURE_BACKOFF_MS)
-      },
+  function trackStream(soundcloud: SoundCloudClient, trackId: string) {
+    return cached(
+      () =>
+        soundcloud.hlsStream(trackId).catch((error: unknown) => {
+          // The deployments' alarms count this message (see deployment/main/alerts.tf).
+          log.error({ trackId, ...soundCloudFailure(error) }, 'Failed to get the stream of a track from SoundCloud')
+          throw error
+        }),
+      (outcome, startedAt) =>
+        outcome.status === 'fulfilled'
+          ? Math.min(startedAt + STREAM_URL_MAX_AGE_MS, outcome.value.expiresAt - STREAM_URL_MIN_REMAINING_MS)
+          : startedAt + STREAM_FAILURE_BACKOFF_MS,
     )
-    return entry.result
+  }
+
+  return (soundcloud, trackId) => {
+    const streams = streamsByClient.get(soundcloud) ?? new Map<string, () => Promise<HlsStream>>()
+    streamsByClient.set(soundcloud, streams)
+    const stream = streams.get(trackId) ?? trackStream(soundcloud, trackId)
+    streams.set(trackId, stream)
+    return stream()
   }
 }

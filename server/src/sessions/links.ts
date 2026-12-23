@@ -1,7 +1,8 @@
 // What the links of sessions and sets are reduced to: the id of a session's event on RA, and the link to a set's track
 // on SoundCloud and the id of its video on YouTube (see "Links" in docs/design/server/sessions.md). Each function
-// returns null for what it doesn't take. The client has copies of `raEventId`, `youtubeVideoId` and
-// `soundcloudTrackLink`, with its pattern, in client/src/session-links.ts, which must be changed together with them.
+// returns null, or false, for what it doesn't take. The client has copies of `raEventId`, `youtubeVideoId`,
+// `soundcloudTrackLink` and `isPrivateTrackLink`, with their patterns, in client/src/session-links.ts, which must be
+// changed together with them.
 
 // The address `sent` is, if it's an http(s) one.
 function address(sent: string): URL | null {
@@ -63,20 +64,19 @@ export function setCover({ youtubeVideoId, hasCover }: { youtubeVideoId: string 
   return youtubeVideoId !== null && hasCover ? thumbnailUrl(youtubeVideoId) : null
 }
 
-// A link to a track on soundcloud.com, e.g. "https://soundcloud.com/parkingdotradio/3tons", or a private track's private
-// link, which ends with its secret, e.g. "https://soundcloud.com/parkingdotradio/3tons/s-AbC123". Parameters, e.g.
-// "?si=...", are allowed. Whether it's a track is up to SoundCloud: this only checks that it can be one.
-const SOUNDCLOUD_TRACK_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^/?#\s]+\/[^/?#\s]+(?:\/s-[^/?#\s]+)?)\/?(?:[?#]\S*)?$/
+// A link to a track on soundcloud.com, e.g. "https://soundcloud.com/parkingdotradio/3tons". Parameters, e.g. "?si=...",
+// are allowed. Whether it's a track is up to SoundCloud: this only checks that it can be one.
+const SOUNDCLOUD_TRACK_LINK = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^/?#\s]+\/[^/?#\s]+)\/?(?:[?#]\S*)?$/
 
-// The link to a track on SoundCloud, reduced to "https://soundcloud.com/<account>/<track>", with "/s-<secret>" for a
-// private link.
+// The link to a track on SoundCloud, reduced to "https://soundcloud.com/<account>/<track>".
 export function soundcloudTrackLink(sent: string): string | null {
   const path = SOUNDCLOUD_TRACK_LINK.exec(sent)?.[1]
   return path ? `https://soundcloud.com${path}` : null
 }
 
-// Whether `link`, a track's link as `soundcloudTrackLink` reduces it, is a private link, which ends with its secret, as
-// its third segment: the public mustn't be given it (see "What's public" in docs/design/server/events.md).
-export function isPrivateTrackLink(link: string): boolean {
-  return /^https:\/\/soundcloud\.com\/[^/]+\/[^/]+\/s-/.test(link)
+// Whether `sent` is a track's private link, which has its secret after the track, e.g.
+// "https://soundcloud.com/parkingdotradio/3tons/s-AbC123": `soundcloudTrackLink` doesn't take it, and this says why.
+export function isPrivateTrackLink(sent: string): boolean {
+  const url = address(sent)
+  return url !== null && siteOf(url) === 'soundcloud.com' && /^\/[^/]+\/[^/]+\/s-/.test(url.pathname)
 }

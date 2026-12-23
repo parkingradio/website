@@ -234,7 +234,7 @@ export async function rotationRoutes(
     '/api/sets/:id/stream',
     {
       schema: {
-        summary: 'Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full',
+        summary: 'Where to stream a public set from: its track on SoundCloud, when it can be played in full',
         tags: ['Events'],
         params: z.object({ id: SetId }),
         response: { 200: SetStream, 404: ApiError, 503: ApiError },
@@ -256,8 +256,7 @@ export async function rotationRoutes(
       if (reason) return reply.status(404).send(NOT_PLAYABLE)
       const client = await soundcloud.client()
       try {
-        // A track that can be played was read through the link its set has, which gives its secret, if it's private.
-        const { url, expiresAt } = await streams(client, track.trackId, track.read!.secretToken)
+        const { url, expiresAt } = await streams(client, track.trackId)
         return { ok: true as const, url, expiresAt: iso(expiresAt) }
       } catch {
         // Which `streams` logs, when SoundCloud doesn't give it.

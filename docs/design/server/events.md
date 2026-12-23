@@ -40,8 +40,8 @@ A set of an event has:
 | `durationMinutes` | number or null | |
 | `performanceTypes`, `otherPerformanceType`, `genres` | | As the team endpoints give them (see [Sets](sessions.md#sets)) |
 | `cancelled` | boolean | Whether the set is cancelled |
-| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give them (see [Links](sessions.md#links)), except that `url` is null when the set's link is a private link, which ends with its secret: that link would let anyone play the private track on SoundCloud, and pass it on. The set can still be streamed from the site (see [`GET /api/sets/:id/stream`](#get-apisetsidstream)), like those of the radio's rotation, whose links aren't handed out either (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)) |
-| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
+| `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give it (see [Links](sessions.md#links)) |
+| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included |
 | `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
 | `staffPick` | boolean | Whether it's a staff pick, shown this week or not (see [Staff picks, in Sessions](sessions.md#staff-picks)) |
@@ -73,15 +73,14 @@ those before it. To go through past events, ask for a range, e.g. a few months a
 (by `start`, then by when its session was added), and each event's sets in their order (see
 [Sets' order, in Sessions](sessions.md#sets-order)). It can give only those that match all of the filters it's given:
 an artist among their performers, the collective whose takeover their event is, any of the genres it's given among
-their `genres`, whether they're recorded, i.e. have a `soundcloudTrack`, even one whose `url` is null, or a
-`youtubeVideo`, whether they're cancelled, whether they're staff picks, and a time range, `from` and `to`, like the
-events', which is about their event's `start`.
+their `genres`, whether they're recorded, i.e. have a `soundcloudTrack` or a `youtubeVideo`, whether they're cancelled,
+whether they're staff picks, and a time range, `from` and `to`, like the events', which is about their event's `start`.
 
 ## The week's staff picks
 
 The public is shown 8 of the team's [staff picks](sessions.md#staff-picks) at a time, the week's, which change every
 Monday at 0:00, in Québec. One can be shown while it's a public set that isn't cancelled, and has both a
-`soundcloudTrack`, even one whose `url` is null, and a `youtubeVideo`.
+`soundcloudTrack` and a `youtubeVideo`.
 
 - **Each Monday**, the week's are the 8 that joined a week's the longest ago, those that never did first, at random
   among those that are tied, or all of them when there are 8 or fewer.
@@ -119,7 +118,7 @@ Every query parameter can be left out, and the list only has the public sets tha
 | `artist` | An artist's id: only the sets with that artist among their performers. An unknown artist has none |
 | `takeover` | A collective's id: only the sets of that collective's takeovers. An unknown collective has none |
 | `genre` | A genre, an id of `GENRES` in `server/src/artists/profile.ts`: only the sets with it among their `genres`. It can be given more than once, e.g. `genre=techno&genre=house`, for the sets with any of them |
-| `recorded` | `true` for only the sets with a `soundcloudTrack`, even one whose `url` is null, or a `youtubeVideo`, `false` for only those with neither |
+| `recorded` | `true` for only the sets with a `soundcloudTrack` or a `youtubeVideo`, `false` for only those with neither |
 | `cancelled` | `true` for only the cancelled sets, `false` for only those that aren't |
 | `staffPick` | `true` for only the staff picks, `false` for only the other sets |
 | `from` | An instant: only the sets of the events that start at that instant or after it |
@@ -159,11 +158,11 @@ Fails with 404 when there's no such set, or when its session isn't announced.
 | `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the set through |
 
 Where to stream a public set from: its track on SoundCloud, for every public set that has a `soundcloudTrack`, cancelled
-ones included, whose track can be played in full, e.g. the radio's (see [On air, in Radio](radio.md#on-air)). A private
-track is streamed through its private link, which isn't handed out. Its track is read through the set's link when it's
-due to be read (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)): the request waits for the read, up to
-about 8 seconds, only while nothing has been read of the track through that link, and otherwise goes on with what was
-read last, as the radio does, while the read goes on. Its stream is shared with whoever else asks for that track's (see
+ones included, whose track can be played in full, e.g. the radio's (see [On air, in Radio](radio.md#on-air)). Its track
+is read through the set's link when it's due to be read (see
+[Reading the tracks, in Radio](radio.md#reading-the-tracks)): the request waits for the read, up to about 8 seconds,
+only while nothing has been read of the track through that link, and otherwise goes on with what was read last, as the
+radio does, while the read goes on. Its stream is shared with whoever else asks for that track's (see
 [Streams, in Radio](radio.md#streams)).
 
 Fails with:

@@ -19,15 +19,7 @@ const track = {
   access: 'playable',
   streamable: true,
   sharing: 'public',
-  secret_uri: null,
   playback_count: 12,
-}
-
-// A private track, as SoundCloud describes it.
-const privateTrack = {
-  ...track,
-  sharing: 'private',
-  secret_uri: 'https://api.soundcloud.com/tracks/soundcloud:tracks:42?secret_token=s-XyZ789',
 }
 
 // A CloudFront signed URL as SoundCloud hands them out, with the policy in CloudFront's URL-safe base64.
@@ -61,14 +53,14 @@ function fakeSoundCloud(overrides: Record<string, Route> = {}) {
 }
 
 // What a failure of fetch's gives, as Node's fetch does: the network's error is its cause.
-const networkError = (cause: object = {}, message = 'fetch failed') => new TypeError(message, { cause: Object.assign(new Error('Something about s-SeCrEt42'), cause) })
+const networkError = (cause: object = {}, message = 'fetch failed') => new TypeError(message, { cause: Object.assign(new Error('Something about SeCrEt42'), cause) })
 const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError')
 
 // An answer whose body starts, then fails with `error`.
 const cutShort = (error: Error) =>
   new Response(
     new ReadableStream({
-      start: (body) => body.enqueue(new TextEncoder().encode('{"secret_uri": "s-SeCrEt42')),
+      start: (body) => body.enqueue(new TextEncoder().encode('{"title": "SeCrEt42')),
       pull: (body) => body.error(error),
     }),
   )
@@ -106,7 +98,7 @@ describe('soundCloudClient', () => {
 
   describe('authentication', () => {
     it("authenticates with an app-only token obtained with the app's credentials", async () => {
-      await client().hlsStream('42', null)
+      await client().hlsStream('42')
 
       const [url, init] = fetchMock.mock.calls[0]
       expect(url).toBe(TOKEN_URL)
@@ -118,13 +110,13 @@ describe('soundCloudClient', () => {
 
     it('reuses the token until shortly before it expires', async () => {
       const soundcloud = client()
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       vi.advanceTimersByTime(54 * 60 * 1000)
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       expect(tokenRequests()).toBe(1)
 
       vi.advanceTimersByTime(2 * 60 * 1000)
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       expect(tokenRequests()).toBe(2)
       expect(authorization()).toBe('OAuth token-2')
     })
@@ -132,14 +124,14 @@ describe('soundCloudClient', () => {
     it('shares a token request that is in flight', async () => {
       const soundcloud = client()
 
-      await Promise.all([1, 2, 3].map(() => soundcloud.hlsStream('42', null)))
+      await Promise.all([1, 2, 3].map(() => soundcloud.hlsStream('42')))
 
       expect(tokenRequests()).toBe(1)
     })
 
     it('retries with a new token when SoundCloud rejects the current one', async () => {
       const soundcloud = client()
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       vi.advanceTimersByTime(60 * 1000)
       fakeSoundCloud({
         [STREAMS_URL]: (init) =>
@@ -148,7 +140,7 @@ describe('soundCloudClient', () => {
             : Response.json({ hls_aac_160_url: `${HLS_URL}?x=1` }),
       })
 
-      const { url } = await soundcloud.hlsStream('42', null)
+      const { url } = await soundcloud.hlsStream('42')
 
       expect(url).toBe(signedUrl(new Date('2026-10-01T13:07:00Z')))
       expect(tokenRequests()).toBe(2)
@@ -157,7 +149,7 @@ describe('soundCloudClient', () => {
 
     it('renews a rejected token once for the requests that were using it', async () => {
       const soundcloud = client()
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       vi.advanceTimersByTime(60 * 1000)
       fakeSoundCloud({
         [STREAMS_URL]: (init) =>
@@ -166,52 +158,52 @@ describe('soundCloudClient', () => {
             : Response.json({ hls_aac_160_url: `${HLS_URL}?x=1` }),
       })
 
-      await Promise.all([1, 2, 3].map(() => soundcloud.hlsStream('42', null)))
+      await Promise.all([1, 2, 3].map(() => soundcloud.hlsStream('42')))
 
       expect(tokenRequests()).toBe(2)
     })
 
     it('fails when SoundCloud also rejects the new token', async () => {
       const soundcloud = client()
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       vi.advanceTimersByTime(60 * 1000)
       fakeSoundCloud({ [STREAMS_URL]: () => new Response('', { status: 401 }) })
 
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('with 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('with 401')
       expect(tokenRequests()).toBe(2)
     })
 
     it('waits until a rejected token is a minute old before renewing it', async () => {
       const soundcloud = client()
       fakeSoundCloud({ [STREAMS_URL]: () => new Response('', { status: 401 }) })
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('with 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('with 401')
       expect(tokenRequests()).toBe(1)
 
       vi.advanceTimersByTime(50 * 1000)
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('with 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('with 401')
       expect(tokenRequests()).toBe(1)
 
       vi.advanceTimersByTime(10 * 1000)
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('with 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('with 401')
       expect(tokenRequests()).toBe(2)
 
       // The new token is rejected too, and is just as recent.
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('with 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('with 401')
       expect(tokenRequests()).toBe(2)
     })
 
     it('waits a minute before asking for a token again after failing to get one', async () => {
       const soundcloud = client()
       fakeSoundCloud({ [TOKEN_URL]: () => new Response('', { status: 401 }) })
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('SoundCloud refused to issue a token: 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('SoundCloud refused to issue a token: 401')
 
       fakeSoundCloud()
       vi.advanceTimersByTime(50 * 1000)
-      await expect(soundcloud.hlsStream('42', null)).rejects.toThrow('SoundCloud refused to issue a token: 401')
+      await expect(soundcloud.hlsStream('42')).rejects.toThrow('SoundCloud refused to issue a token: 401')
       expect(tokenRequests()).toBe(1)
 
       vi.advanceTimersByTime(20 * 1000)
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       expect(tokenRequests()).toBe(2)
     })
 
@@ -219,7 +211,7 @@ describe('soundCloudClient', () => {
       fakeSoundCloud({ [TOKEN_URL]: () => Response.json({ access_token: 'secret-token', expires_in: 'soon' }) })
 
       const error = await client()
-        .hlsStream('42', null)
+        .hlsStream('42')
         .catch((error: Error) => error)
 
       expect(error).toBeInstanceOf(Error)
@@ -229,13 +221,13 @@ describe('soundCloudClient', () => {
   })
 
   describe('when it fails', () => {
-    const LINK = 'https://soundcloud.com/parkingdotradio/3tons/s-SeCrEt42'
+    const LINK = 'https://soundcloud.com/parkingdotradio/3tons'
     const TRACK_URL = 'https://api.soundcloud.com/tracks/soundcloud:tracks:42'
     const TRACKS_URL = 'https://api.soundcloud.com/users/soundcloud:users:7/tracks'
     const redirect = (location: string) => () => new Response(null, { status: 302, headers: { location } })
-    const RESOLVED = { [RESOLVE_URL]: redirect(`${TRACK_URL}?secret_token=s-SeCrEt42`) }
+    const RESOLVED = { [RESOLVE_URL]: redirect(TRACK_URL) }
     const readTrack = () => client().readTrack(LINK, '42')
-    const hlsStream = () => client().hlsStream('42', 's-SeCrEt42')
+    const hlsStream = () => client().hlsStream('42')
     const userTracks = () => client().userTracks('soundcloud:users:7')
 
     // Every request, with the URL it's sent to, and its path.
@@ -249,8 +241,8 @@ describe('soundCloudClient', () => {
     ]
 
     it.each(REQUESTS)('says that SoundCloud answered %s with a 429, and with which limit', async (url, send) => {
-      const headers = { 'X-Ratelimit-Limit': '100', 'X-Ratelimit-Remaining': '0', 'X-Ratelimit-Reset': '1792074648', 'Retry-After': '30', 'X-Other': 's-SeCrEt42' }
-      fakeSoundCloud({ ...RESOLVED, [url]: () => new Response('s-SeCrEt42', { status: 429, headers }) })
+      const headers = { 'X-Ratelimit-Limit': '100', 'X-Ratelimit-Remaining': '0', 'X-Ratelimit-Reset': '1792074648', 'Retry-After': '30', 'X-Other': 'SeCrEt42' }
+      fakeSoundCloud({ ...RESOLVED, [url]: () => new Response('SeCrEt42', { status: 429, headers }) })
 
       const error = await failureOf(send())
       expect(error).toBeInstanceOf(SoundCloudStatusError)
@@ -299,13 +291,13 @@ describe('soundCloudClient', () => {
     })
 
     it.each([
-      ['a token answer that is not JSON', { [TOKEN_URL]: () => new Response('s-SeCrEt42') }, readTrack, "SoundCloud's answer to /oauth/token is not JSON"],
-      ['a token answer without a token', { [TOKEN_URL]: () => Response.json({ token: 's-SeCrEt42' }) }, readTrack, 'Unexpected SoundCloud token response'],
-      ['no redirect', { [RESOLVE_URL]: () => new Response('s-SeCrEt42') }, readTrack, 'SoundCloud responded to /resolve with 200'],
-      ['a redirect that is not a URL', { [RESOLVE_URL]: redirect('https://[s-SeCrEt42') }, readTrack, 'malformed URL'],
-      ['a stream that is not a URL', { [HLS_URL]: redirect('https://[s-SeCrEt42') }, hlsStream, 'without a signed policy'],
-      ['a stream whose policy is not JSON', { [HLS_URL]: redirect(`https://cdn.test/?Policy=${btoa('s-SeCrEt42')}`) }, hlsStream, 'policy is not JSON'],
-      ['a next page that is not a URL', { [TRACKS_URL]: () => Response.json({ collection: [], next_href: 'https://[s-SeCrEt42' }) }, userTracks, 'outside of its API'],
+      ['a token answer that is not JSON', { [TOKEN_URL]: () => new Response('SeCrEt42') }, readTrack, "SoundCloud's answer to /oauth/token is not JSON"],
+      ['a token answer without a token', { [TOKEN_URL]: () => Response.json({ token: 'SeCrEt42' }) }, readTrack, 'Unexpected SoundCloud token response'],
+      ['no redirect', { [RESOLVE_URL]: () => new Response('SeCrEt42') }, readTrack, 'SoundCloud responded to /resolve with 200'],
+      ['a redirect that is not a URL', { [RESOLVE_URL]: redirect('https://[SeCrEt42') }, readTrack, 'malformed URL'],
+      ['a stream that is not a URL', { [HLS_URL]: redirect('https://[SeCrEt42') }, hlsStream, 'without a signed policy'],
+      ['a stream whose policy is not JSON', { [HLS_URL]: redirect(`https://cdn.test/?Policy=${btoa('SeCrEt42')}`) }, hlsStream, 'policy is not JSON'],
+      ['a next page that is not a URL', { [TRACKS_URL]: () => Response.json({ collection: [], next_href: 'https://[SeCrEt42' }) }, userTracks, 'outside of its API'],
     ])('says what was unexpected without quoting it: %s', async (_, overrides, send, message) => {
       fakeSoundCloud({ ...RESOLVED, ...overrides })
 
@@ -319,7 +311,7 @@ describe('soundCloudClient', () => {
           new Headers(init.headers)
           return new Response()
         },
-        [TOKEN_URL]: () => Response.json({ access_token: 's-SeCrEt\n42', expires_in: 3599 }),
+        [TOKEN_URL]: () => Response.json({ access_token: 'SeCrEt\n42', expires_in: 3599 }),
       })
 
       expect((await failureOf(readTrack())).message).toBe('fetch failed')
@@ -342,7 +334,7 @@ describe('soundCloudClient', () => {
       const soundcloud = client()
 
       expect(await soundcloud.checkCredentials()).toBe(true)
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
 
       expect(tokenRequests()).toBe(1)
       expect(authorization()).toBe('OAuth token-1')
@@ -373,12 +365,6 @@ describe('soundCloudClient', () => {
       expect(url).toBe(`${RESOLVE_URL}?url=${encodeURIComponent('https://soundcloud.com/parkingdotradio/3tons')}`)
       expect(init.redirect).toBe('manual')
       expect(authorization()).toBe('OAuth token-1')
-    })
-
-    it('returns the id of a private track', async () => {
-      resolve('https://api.soundcloud.com/tracks/soundcloud:tracks:42?secret_token=s-AbC123')
-
-      expect(await client().resolveTrack('https://soundcloud.com/parkingdotradio/3tons/s-AbC123')).toBe('42')
     })
 
     it.each([
@@ -471,8 +457,7 @@ describe('soundCloudClient', () => {
   describe('readTrack', () => {
     const TRACK_URL = 'https://api.soundcloud.com/tracks/soundcloud:tracks:42'
     const LINK = 'https://soundcloud.com/parkingdotradio/3tons'
-    const PRIVATE_LINK = `${LINK}/s-AbC123`
-    // SoundCloud redirects `/resolve` to the track, with the secret of a private link, then gives the track there.
+    // SoundCloud redirects `/resolve` to the track, then gives the track there.
     const readable = (location: string | null, answer: Route = () => Response.json(track), status = 302) =>
       fakeSoundCloud({
         [RESOLVE_URL]: () => new Response(null, { status, headers: location ? { location } : {} }),
@@ -482,39 +467,10 @@ describe('soundCloudClient', () => {
     it('resolves the link, then reads the track where SoundCloud redirects', async () => {
       readable(TRACK_URL)
 
-      expect(await client().readTrack(LINK, '42')).toEqual({ state: 'playable', durationMs: track.duration, secretToken: null })
+      expect(await client().readTrack(LINK, '42')).toEqual({ state: 'playable', durationMs: track.duration })
       const urls = fetchMock.mock.calls.map(([url]) => url as string).filter((url) => url !== TOKEN_URL)
       expect(urls).toEqual([`${RESOLVE_URL}?url=${encodeURIComponent(LINK)}`, TRACK_URL])
       expect(authorization()).toBe('OAuth token-1')
-    })
-
-    it("keeps a private track's own secret, which its streams take, or else that of its private link", async () => {
-      const location = `${TRACK_URL}?secret_token=s-AbC123`
-      readable(location, () => Response.json(privateTrack))
-
-      expect(await client().readTrack(PRIVATE_LINK, '42')).toEqual({ state: 'playable', durationMs: track.duration, secretToken: 's-XyZ789' })
-      expect(fetchMock.mock.calls.at(-1)![0]).toBe(location)
-
-      readable(location, () => Response.json({ ...privateTrack, secret_uri: undefined }))
-      expect((await client().readTrack(PRIVATE_LINK, '42')).secretToken).toBe('s-AbC123')
-    })
-
-    it("falls back on its private link's secret when the track's own is empty", async () => {
-      const location = `${TRACK_URL}?secret_token=s-AbC123`
-      readable(location, () => Response.json({ ...privateTrack, secret_uri: `${TRACK_URL}?secret_token=` }))
-
-      expect((await client().readTrack(PRIVATE_LINK, '42')).secretToken).toBe('s-AbC123')
-    })
-
-    it("says what's unexpected when the track's secret is given outside of SoundCloud's API", async () => {
-      readable(`${TRACK_URL}?secret_token=s-AbC123`, () =>
-        Response.json({ ...privateTrack, secret_uri: 'https://example.com/tracks/soundcloud:tracks:42?secret_token=s-XyZ789' }),
-      )
-
-      const read = await client().readTrack(PRIVATE_LINK, '42')
-      expect(read).toMatchObject({ state: 'unexpected', durationMs: null, secretToken: 's-AbC123' })
-      expect(read.problem).toContain('secret_uri')
-      expect(read.problem).not.toContain('s-XyZ789')
     })
 
     it.each([
@@ -534,7 +490,7 @@ describe('soundCloudClient', () => {
     ])('says the track is missing when %s', async (_, location, status) => {
       readable(location, undefined, status)
 
-      expect(await client().readTrack(LINK, '42')).toEqual({ state: 'missing', durationMs: null, secretToken: null })
+      expect(await client().readTrack(LINK, '42')).toEqual({ state: 'missing', durationMs: null })
     })
 
     it('says the track is missing when SoundCloud shows no track where it redirects', async () => {
@@ -543,20 +499,17 @@ describe('soundCloudClient', () => {
       expect((await client().readTrack(LINK, '42')).state).toBe('missing')
     })
 
-    it("says what's unexpected without quoting SoundCloud's answer, which can have a private track's secret", async () => {
-      const secret = 's-SeCrEt42'
-      readable(`${TRACK_URL}?secret_token=${secret}`, () =>
-        Response.json({ ...track, access: 'everything', secret_uri: `${TRACK_URL}?secret_token=${secret}` }),
-      )
-      const read = await client().readTrack(PRIVATE_LINK, '42')
+    it("says what's unexpected without quoting SoundCloud's answer", async () => {
+      readable(TRACK_URL, () => Response.json({ ...track, access: 'SeCrEt42' }))
+      const read = await client().readTrack(LINK, '42')
       expect(read).toMatchObject({ state: 'unexpected', durationMs: null })
       expect(read.problem).toContain('access')
-      expect(read.problem).not.toContain(secret)
+      expect(read.problem).not.toContain('SeCrEt')
     })
 
     it.each([
-      ['a page', '<html>s-SeCrEt42</html>'],
-      ['an answer cut short that fetch takes for a whole one', '{"secret_uri": "s-SeCrEt42"'],
+      ['a page', '<html>SeCrEt42</html>'],
+      ['an answer cut short that fetch takes for a whole one', '{"title": "SeCrEt42"'],
       ['nothing', ''],
     ])("fails, rather than calling the track unexpected, when SoundCloud's answer isn't JSON: %s", async (_, answer) => {
       readable(TRACK_URL, () => new Response(answer))
@@ -565,10 +518,10 @@ describe('soundCloudClient', () => {
       expect(error.message).toBe("SoundCloud's answer to /tracks/soundcloud:tracks:42 is not JSON")
     })
 
-    it("fails with the server's own message, without the link or the secret, when SoundCloud answers with an error", async () => {
-      readable(`${TRACK_URL}?secret_token=s-SeCrEt42`, () => new Response('s-SeCrEt42', { status: 503 }))
+    it("fails with the server's own message when SoundCloud answers with an error", async () => {
+      readable(TRACK_URL, () => new Response('SeCrEt42', { status: 503 }))
 
-      const failure = client().readTrack(PRIVATE_LINK, '42')
+      const failure = client().readTrack(LINK, '42')
       await expect(failure).rejects.toThrow('SoundCloud responded to /tracks/soundcloud:tracks:42 with 503')
       await expect(failure).rejects.not.toThrow('SeCrEt')
     })
@@ -576,7 +529,7 @@ describe('soundCloudClient', () => {
 
   describe('hlsStream', () => {
     it("returns the signed CDN URL of the track's AAC stream, which expires as its policy says", async () => {
-      const stream = await client().hlsStream('42', null)
+      const stream = await client().hlsStream('42')
 
       expect(fetchMock.mock.calls.map(([url]) => url)).toContain(STREAMS_URL)
       expect(stream).toEqual({
@@ -587,12 +540,6 @@ describe('soundCloudClient', () => {
       expect(url).toBe(`${HLS_URL}?x=1`)
       expect(init.redirect).toBe('manual')
       expect(authorization()).toBe('OAuth token-1')
-    })
-
-    it("asks for a private track's streams with its secret", async () => {
-      await client().hlsStream('42', 's-XyZ789')
-
-      expect(fetchMock.mock.calls.map(([url]) => url)).toContain(`${STREAMS_URL}?secret_token=s-XyZ789`)
     })
 
     it.each([
@@ -613,16 +560,15 @@ describe('soundCloudClient', () => {
     ])('fails when %s, without quoting the stream URL', async (_, overrides) => {
       fakeSoundCloud(overrides)
 
-      await expect(client().hlsStream('42', null)).rejects.not.toThrow('cdn.test')
+      await expect(client().hlsStream('42')).rejects.not.toThrow('cdn.test')
     })
 
-    it("fails with SoundCloud's status when it refuses the stream, e.g. past its limit, without quoting the URL or the secret", async () => {
+    it("fails with SoundCloud's status when it refuses the stream, e.g. past its limit, without quoting the URL", async () => {
       fakeSoundCloud({
-        [STREAMS_URL]: () => Response.json({ hls_aac_160_url: `${HLS_URL}?secret_token=s-XyZ789` }),
         [HLS_URL]: () => new Response('', { status: 429, headers: { location: signedUrl(new Date('2026-10-01T13:07:00Z')) } }),
       })
 
-      const failure = client().hlsStream('42', 's-XyZ789')
+      const failure = client().hlsStream('42')
       await expect(failure).rejects.toThrow(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:42/streams/abc/hls with 429', 429, {}))
       await expect(failure).rejects.toMatchObject({ status: 429 })
     })
@@ -652,14 +598,14 @@ describe('soundCloudClient', () => {
     it('leaves out the tracks that SoundCloud says are private, and keeps those it says nothing of', async () => {
       const unsaid: Partial<typeof other> = { ...other }
       delete unsaid.sharing
-      pages({ collection: [privateTrack, unsaid] })
+      pages({ collection: [{ ...track, sharing: 'private' }, unsaid] })
 
       expect((await client().userTracks('soundcloud:users:7')).map(({ id }) => id)).toEqual(['43'])
     })
 
     it('renews a token that SoundCloud rejects between two pages, and reads on', async () => {
       const soundcloud = client()
-      await soundcloud.hlsStream('42', null)
+      await soundcloud.hlsStream('42')
       vi.advanceTimersByTime(60 * 1000)
       fakeSoundCloud({
         [TRACKS_URL]: () => Response.json({ collection: [track], next_href: NEXT_URL }),

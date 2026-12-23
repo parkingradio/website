@@ -22,9 +22,9 @@ vi.mock('../video/youtube-api', async (importOriginal) => ({
 }))
 
 const TAKEOVER = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '2026-11-14T20:00:00-05:00', takeover: { id: 'haute-rive', name: 'Haute Rive' } }
-// Talia's set, with a cover and a public track, and Écume's, without a cover, whose track's link is private.
+// Talia's set, with a cover, and Écume's, without one.
 const TALIA = recordedSet('talia', ['Talia'], TAKEOVER.start, { session: TAKEOVER })
-const ECUME = recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { cover: null, soundcloudTrack: { id: 'ecume-track', url: null } })
+const ECUME = recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { cover: null })
 // The radio's set on air, which started a minute ago.
 const AURORE: Schema<'PublicSet'> = {
   ...ON_AIR_SET,
@@ -179,13 +179,12 @@ describe('a set from Archives', () => {
     expect([...bar().querySelectorAll('.player-time')].map((time) => time.textContent)).toEqual(['12:34', '50:00'])
   })
 
-  it('shows its placeholder without a cover, and no link to a private track', async () => {
+  it('shows its placeholder without a cover', async () => {
     mockSite()
     renderSite()
     fireEvent.click(await screen.findByRole('button', { name: /^écouter : Écume,/ }))
     await waitFor(() => expect(bar()).toHaveClass('archive'))
     expect(bar().querySelector('.player-cover .cover-placeholder')).toBeInTheDocument()
-    expect(inBar().queryByRole('link')).toBeNull()
   })
 
   it('pauses at its position, keeping its stream, and plays on from there', async () => {

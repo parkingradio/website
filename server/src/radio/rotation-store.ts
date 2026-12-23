@@ -261,7 +261,7 @@ export function rotationStore(db: Queryable): RotationStore {
       // refuses what was read through a link the set no longer has (see "set_track_reads" in db/schema.ts).
       const values =
         'read' in outcome
-          ? { link, state: outcome.read.state, durationMs: outcome.read.durationMs, secretToken: outcome.read.secretToken, readAt: at, attemptedAt: at, error: null }
+          ? { link, state: outcome.read.state, durationMs: outcome.read.durationMs, readAt: at, attemptedAt: at, error: null }
           : { link, attemptedAt: at, error: outcome.error }
       try {
         await db

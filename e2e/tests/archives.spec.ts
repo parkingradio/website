@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/archives')
 })
 
-test('Archives lists the recorded sets by month, those on SoundCloud with their ▶, and their public tracks', async ({ page, isMobile }) => {
+test('Archives lists the recorded sets by month, those on SoundCloud with their ▶, and their tracks', async ({ page, isMobile }) => {
   // Two artists back to back, on YouTube and SoundCloud, whose video isn't linked to.
   const together = lineOf(page, 'NUIT BLANCHE / Œillet')
   await expect(together.getByRole('button', { name: `écouter : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
@@ -40,22 +40,19 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   await expect(soundcloudOnly.getByRole('link')).toHaveCount(1)
   await expect(soundcloudOnly.getByRole('button', { name: /^écouter : COMÈTE,/ })).toBeVisible()
 
-  // A private track, which isn't linked to, but can be played. Without a cover, since YouTube has no thumbnail for its
-  // video: the placeholder.
-  const privateTrack = lineOf(page, 'Clémentine Brûlée')
-  await expect(privateTrack.getByRole('link')).toHaveCount(0)
-  await expect(privateTrack.getByRole('button', { name: /^écouter : Clémentine Brûlée,/ })).toBeVisible()
-  await expect(privateTrack.locator('.cover-placeholder')).toBeVisible()
+  // A takeover's, which shows its event, in lowercase. Without a cover, since YouTube has no thumbnail for its video: the
+  // placeholder.
+  const ofTakeover = lineOf(page, 'Clémentine Brûlée')
+  await expect(ofTakeover.locator('.cover-placeholder')).toBeVisible()
+  const event = ofTakeover.locator('.tag').getByText('ONDE COMMUNE TAKEOVER', { exact: true })
+  await expect(event).toHaveCSS('text-transform', 'lowercase')
+  // Guest mixes don't show theirs.
+  await expect(lineOf(page, 'SIRÈNE').locator('.tag')).toHaveCount(0)
 
   // Only on YouTube: it can't be played, and its cover is only a picture.
   const videoOnly = lineOf(page, 'ARGILE')
   await expect(videoOnly.getByRole('button', { name: /^écouter/ })).toHaveCount(0)
   await expect(videoOnly.getByRole('link')).toHaveCount(0)
-  // A takeover's, which shows its event, in lowercase.
-  const event = privateTrack.locator('.tag').getByText('ONDE COMMUNE TAKEOVER', { exact: true })
-  await expect(event).toHaveCSS('text-transform', 'lowercase')
-  // Guest mixes don't show theirs.
-  await expect(lineOf(page, 'SIRÈNE').locator('.tag')).toHaveCount(0)
 
   // On desktops, only the most common genres show, and on phones, they all do, in a row that scrolls sideways, while
   // the page doesn't.

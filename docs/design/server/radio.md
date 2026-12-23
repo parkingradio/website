@@ -29,7 +29,7 @@ conditions, or while its track can't be played in full. The rotation says why, a
 | `no-youtube-video` | It has no video on YouTube |
 | `not-announced` | Its session isn't announced |
 | `unread` | Its track hasn't been read from SoundCloud through the set's link, e.g. because it was just added, or its link changed (see [Reading the tracks](#reading-the-tracks)) |
-| `missing` | SoundCloud shows no track at the set's link anymore, or shows another track there, e.g. because it was deleted, renamed, made private, or its private link was reset |
+| `missing` | SoundCloud shows no track at the set's link anymore, or shows another track there, e.g. because it was deleted, renamed or made private |
 | `unexpected` | SoundCloud describes the track unexpectedly |
 | `preview` | Only a 30 second preview of the track can be played |
 | `blocked` | The track can't be played at all |
@@ -70,8 +70,7 @@ The server reads each set's track through the SoundCloud app (see [The SoundClou
 set's link: its length, and whether it can be played in full. It keeps what it last read of each set's track, in the
 rotation or not, so that the radio goes on as it was when the server restarts, or while SoundCloud can't be reached. It
 keeps it only while the set has the link it was read through: giving the set another link, removing its track, or
-deleting it or its session forgets it, so that nothing is kept of a private link, or its secret, that the set no longer
-has. It reads:
+deleting it or its session forgets it. It reads:
 
 - every minute, the tracks of the rotation that haven't been read through the link their set has, e.g. those of the sets
   that were just added, or whose link changed, and those whose last read failed a minute ago or more,
@@ -89,9 +88,6 @@ has. It reads:
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
 sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
 haven't been read stay `unread`.
-
-Private tracks play like the others: they're read and streamed through their private link, which ends with its secret,
-and which is never handed out (see [What's public, in Events](events.md#whats-public)).
 
 ## The live
 
@@ -139,9 +135,8 @@ by SoundCloud's id for it, so that they still are once it's renamed (see
 
 Parking Radio's tracks are those of its [SoundCloud account](#parking-radios-account), which
 [`GET /api/admin/radio/soundcloud-tracks`](#get-apiadminradiosoundcloud-tracks) lists, so that a set can be given its
-track by picking it (see [Links, in Sessions](sessions.md#links)). Only public tracks are listed, since SoundCloud only
-shows those to the SoundCloud app they're read through (see [The SoundCloud app](#the-soundcloud-app)): a private track
-is never listed, so a set linked to one never appears as a track's `set`, and it's still given by its private link.
+track by picking it (see [Links, in Sessions](sessions.md#links)). Only public tracks are listed, which are the only
+ones SoundCloud shows the SoundCloud app they're read through (see [The SoundCloud app](#the-soundcloud-app)).
 
 The server reads them from SoundCloud when they're asked for, and keeps the outcome, successful or not, for 2 minutes,
 so SoundCloud is asked at most that often, and they're at most 2 minutes old, as long as the credentials of the
@@ -174,8 +169,7 @@ What's on air, and what comes next.
 | `current` | object or null | The set on air of the rotation, which goes on during a live, or null when the rotation is off air: `set`, a set (below), `startedAt`, when it went on air, and `durationMs`, how long it lasts, in milliseconds: its track's length. It's played from the current time minus `startedAt`, and on air until `startedAt` plus `durationMs` |
 | `upcoming` | list of objects | The sets that come next, in order, each with `set`, `durationMs`, and `startsAt`, when it goes on air if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of `current` and of the sets before it in `upcoming`. Empty when the radio is off air. They can still change |
 
-A set, here, is a public set (see [What's public, in Events](events.md#whats-public)), so never with a private link to
-its track.
+A set, here, is a public set (see [What's public, in Events](events.md#whats-public)).
 
 Fails with 400 if `upcoming` or `hours` is given more than once, if `upcoming` isn't a whole number from 0 to 1000, or
 `hours` from 1 to 48, or if both are given.
