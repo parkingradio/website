@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { addDays, quebecDayAndTime } from '../../client/src/quebec-time.ts'
+import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
 import { test, expect, longDay, playedTo, playerAudio, scrollsSideways, standInMedia, streamOf, withFeature } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
@@ -16,7 +16,7 @@ const cardOf = (page: Page, artist: string) => page.locator('.month .card').filt
 // novembre 2026".
 const dayAgo = (days: number) => longDay(addDays(quebecDayAndTime(new Date()).day, -days))
 
-const search = (page: Page) => page.getByRole('textbox', { name: 'Rechercher un artiste, un événement ou un genre' })
+const search = (page: Page) => page.getByRole('textbox', { name: 'Rechercher un artiste, un événement, un genre ou une date' })
 
 test.beforeEach(async ({ page }) => {
   await withFeature(page, 'nouvelles-archives')
@@ -87,7 +87,7 @@ test("Archives shows the week's staff picks, in the server's order, while it is 
   await expect(picks).toBeVisible()
 })
 
-test("Archives searches the sets, and filters them by month and genre, a set's genre included", async ({ page }) => {
+test("Archives searches the sets, by month too, and filters them by genre, a set's genre included", async ({ page }) => {
   const counts = page.locator('.counts')
   await expect(counts).toHaveText(/^\d+ sets$/)
 
@@ -95,17 +95,12 @@ test("Archives searches the sets, and filters them by month and genre, a set's g
   await expect(lineOf(page, 'NUIT BLANCHE / Œillet')).toBeVisible()
   await expect(lineOf(page, 'COMÈTE')).toHaveCount(0)
   await expect(counts).toHaveText(/^1 sur \d+ sets$/)
-  await search(page).fill('')
 
-  // The month of the sets of 24 days ago, which the menu shows black once chosen, as the pressed buttons are.
-  const months = page.getByRole('combobox', { name: 'mois' })
-  await expect(months).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-  await months.selectOption(addDays(quebecDayAndTime(new Date()).day, -24).slice(0, 7))
+  // The month of the sets of 24 days ago, e.g. "novembre 2026", which TERRAFORMEUSE's, of 80 days ago, is never of.
+  await search(page).fill(formatMonth(monthOf(addDays(quebecDayAndTime(new Date()).day, -24))))
   await expect(lineOf(page, 'COMÈTE')).toBeVisible()
   await expect(lineOf(page, 'TERRAFORMEUSE')).toHaveCount(0)
-  await expect(months).toHaveCSS('background-color', 'rgb(0, 0, 0)')
-  await months.selectOption('')
-  await expect(months).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await search(page).fill('')
 
   // A set's genre selects it in the filters, which then have the focus.
   await lineOf(page, 'COMÈTE').getByRole('button', { name: 'reggae / dub' }).click()

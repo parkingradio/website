@@ -1,11 +1,11 @@
 /* Archives (see docs/design/client/archives.md), on top of what it shares with Programmation (see list-page.css and
    list-filters.css). Its sizes are the mockup's. */
 
-/* The search, the months and the views, then the genres, under them. */
+/* The search and the views, then the genres, under them. */
 .archives .filters {
   display: grid;
-  grid-template-columns: minmax(0, 320px) auto 1fr;
-  gap: 10px 0.5rem;
+  grid-template-columns: minmax(0, 320px) 1fr;
+  gap: 10px 1rem;
   align-items: center;
   padding: 1rem 0;
   border-bottom: 1px solid #ddd;
@@ -383,8 +383,8 @@
   }
 }
 
-/* On phones, the search and the months take the whole width, one under the other, with the views under them, ℗picks'
-   cards are narrower, a little more than 2 of them in view, and the grid has 4 columns. */
+/* On phones, the search takes the whole width, with the views under it, ℗picks' cards are narrower, a little more than
+   2 of them in view, and the grid has 4 columns. */
 @media (max-width: 560px) {
   .archives .filters {
     grid-template-columns: minmax(0, 1fr);
