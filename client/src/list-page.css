@@ -74,7 +74,7 @@
   color: #1c1c1c;
 }
 
-.list-page .tag {
+:is(.list-page, .archived-set) .tag {
   display: inline-block;
   padding: 0 5px;
   border: 1px solid #1c1c1c;

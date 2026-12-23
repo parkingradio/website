@@ -1786,9 +1786,9 @@ describe('during a live', () => {
       })
 
       // Loads the home page during LIVE, with less than half of the box on screen, until the live is ready.
-      async function scrolledAway() {
+      async function scrolledAway(bodies: Record<string, Body> = {}) {
         const live = held()
-        mockFetch({ [PLAYER_ON_AIR_URL]: live.body, ...setStream(AURORE) })
+        mockFetch({ [PLAYER_ON_AIR_URL]: live.body, ...setStream(AURORE), ...bodies })
         renderSite('/')
         // Once the box shows, which waits for the configuration (see `loadsBeforeItsBox`).
         await waitFor(() => expect(document.querySelector('.youtube-player')).toBeInTheDocument())
@@ -1817,6 +1817,20 @@ describe('during a live', () => {
         await settle()
         expect(player().calls).toEqual(['cue liveVideo01', 'play', 'cue liveVideo01'])
         expect(playButton()).toHaveAccessibleName('écouter la radio')
+      })
+
+      it('doesn’t start the live once the visitor has played one of the home page’s ℗picks meanwhile', async () => {
+        await scrolledAway({
+          '/api/config': { ...CONFIG, features: { 'nouvel-accueil': true } },
+          '/api/weekly-staff-picks': { ok: true, sets: [CYAN] },
+          ...setStream(CYAN),
+        })
+        fireEvent.click(await screen.findByRole('button', { name: /^écouter : Cyan,/ }))
+        await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+        visible(0.6)
+        await settle()
+        expect(loads()).toEqual([])
+        expect(playButton()).toHaveAccessibleName(/^pause : Cyan,/)
       })
     })
   })

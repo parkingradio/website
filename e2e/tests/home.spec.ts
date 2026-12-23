@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { centerOf, dragBy } from './drag.ts'
-import { test, expect, artistOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, isRotationRequest, menuButton, NARROW, standInMedia, videoPlays, withFeature } from './fixtures.ts'
+import { test, expect, artistOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, isRotationRequest, menuButton, NARROW, scrollsSideways, standInMedia, videoPlays, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The home page (see docs/design/client/home.md), and the radio's picture in it, through the stand-in for YouTube's
@@ -513,6 +513,49 @@ test.describe('the new page', () => {
       expect((await boxOf(page.locator('.today-frame'))).height).toBeLessThan(150)
       await today.getByRole('link', { name: 'écouter les archives →' }).click()
       await expect(page).toHaveURL(/\/archives$/)
+    })
+  })
+
+  test.describe('℗picks', () => {
+    const picks = (page: Page) => page.getByRole('region', { name: '℗picks' })
+    const card = (page: Page, which: 'first' | 'last') => picks(page).getByRole('listitem')[which]()
+
+    test('are in a row that the arrows scroll to its ends, where the one that leads further is greyed out and keeps the focus', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'phones have no arrows')
+      await page.goto('/')
+      const before = page.getByRole('button', { name: 'sets précédents' })
+      const after = page.getByRole('button', { name: 'sets suivants' })
+      await expect(before).toHaveAttribute('aria-disabled', 'true')
+      await expect(after).not.toHaveAttribute('aria-disabled')
+      await picks(page).getByRole('list').scrollIntoViewIfNeeded()
+      await expect(card(page, 'first')).toBeInViewport({ ratio: 0.9 })
+      await expect(card(page, 'last')).not.toBeInViewport()
+
+      // The seed's 8 picks are about two screens of cards. Pressed with the keyboard, since Safari's buttons don't take
+      // the focus when clicked.
+      await after.focus()
+      await page.keyboard.press('Enter')
+      await expect(after).toHaveAttribute('aria-disabled', 'true')
+      await expect(after).toBeFocused()
+      await expect(card(page, 'last')).toBeInViewport({ ratio: 0.9 })
+      await expect(card(page, 'first')).not.toBeInViewport()
+      await expect(before).not.toHaveAttribute('aria-disabled')
+
+      await before.click()
+      await expect(before).toHaveAttribute('aria-disabled', 'true')
+      await expect(card(page, 'first')).toBeInViewport({ ratio: 0.9 })
+      await expect(after).not.toHaveAttribute('aria-disabled')
+    })
+
+    test('are swiped on phones, from edge to edge, without arrows, and the page doesn’t scroll sideways', async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'larger screens have arrows')
+      await page.goto('/')
+      const row = picks(page).getByRole('list')
+      await expect(row).toBeVisible()
+      await expect(picks(page).getByRole('button', { name: /^sets/ })).toHaveCount(0)
+      expect(await boxOf(row)).toMatchObject({ left: 0, width: page.viewportSize()!.width })
+      expect(await row.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+      expect(await scrollsSideways(page)).toBe(false)
     })
   })
 })

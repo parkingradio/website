@@ -1,0 +1,203 @@
+/* What a set shows wherever it is, in Archives and in the home page's ℗picks (see set-parts.tsx), each set having the
+   class `archived-set`, and ℗picks' row of cards, which both pages have. Its event's tag is in list-page.css, and what
+   only Archives has is in archives.css. */
+
+/* Its artist, in capitals, its event, as a tag, and its genres, filled, as tags once selected. */
+.archived-set .artist {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.archived-set .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.archived-set .genre {
+  padding: 0 5px;
+  border: 1px solid #1c1c1c;
+  background: #1c1c1c;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.archived-set button.genre {
+  cursor: pointer;
+}
+
+.archived-set .genre[aria-pressed='true'] {
+  background: none;
+  color: #1c1c1c;
+}
+
+/* The cover of a set that can be played, which plays it. */
+.archived-set .cover.playable {
+  position: relative;
+  cursor: pointer;
+}
+
+.archived-set .cover.playable:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+.archived-set .cover.playable:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* On cards, ▶ over the cover, darkened, while it's hovered or has the focus, always on screens that can't hover, and
+   while the player holds the set, as pause while it plays. */
+.archived-set .cover-play {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgb(0 0 0 / 35%);
+  color: #fff;
+}
+
+.archived-set .cover-play svg {
+  width: 35%;
+  max-width: 40px;
+}
+
+.archived-set .cover.playable:is(:hover, :focus-visible, .held) .cover-play {
+  display: grid;
+}
+
+@media (hover: none) {
+  .archived-set .cover.playable .cover-play {
+    display: grid;
+  }
+}
+
+/* While the player holds the set, a small equalizer before its artist, whose bars move while it plays. */
+.archived-set .equalizer {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 0.8em;
+  margin-right: 0.4em;
+  vertical-align: baseline;
+}
+
+.archived-set .equalizer span {
+  width: 2px;
+  height: 60%;
+  background: currentColor;
+}
+
+.archived-set .equalizer span:nth-child(2) {
+  height: 100%;
+}
+
+.archived-set .equalizer span:nth-child(3) {
+  height: 40%;
+}
+
+.archived-set .equalizer.playing span {
+  animation: set-equalizer 0.9s ease-in-out infinite alternate;
+}
+
+.archived-set .equalizer.playing span:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.archived-set .equalizer.playing span:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes set-equalizer {
+  from {
+    height: 20%;
+  }
+  to {
+    height: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archived-set .equalizer.playing span {
+    animation: none;
+  }
+}
+
+/* A card, in ℗picks and the grid: its cover, its artist, its date, and its event and genres. */
+.archived-set.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.archived-set.card .cover {
+  align-self: stretch;
+  margin-bottom: 4px;
+  border-color: #000;
+}
+
+.archived-set.card .date {
+  color: #666;
+  font-size: 12px;
+}
+
+/* ℗picks: large cards in a single row, which scrolls sideways. Its width is that of its cards' row, which they're sized
+   after. */
+.picks {
+  container-type: inline-size;
+}
+
+/* The ℗, smaller, raised against the word. */
+.picks h2 .p {
+  font-size: 0.6em;
+  vertical-align: 0.6em;
+}
+
+/* The cards' covers, artists, dates, and events and genres are the rows of the row's grid, which each card's grid
+   shares, so that they line up across the row, however many lines an artist takes. */
+.picks ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--cover);
+  grid-template-rows: repeat(4, auto);
+  column-gap: 16px;
+  /* How far past the cards' edges the row goes on its sides: at least the room for the focus ring, which the scrolling
+     would cut off, or as far as the page's edges where it sets `--edge`. */
+  margin: 1rem calc(-1 * var(--edge, 4px)) 0;
+  padding: 4px var(--edge, 4px);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--edge, 4px);
+  /* About 4 cards and the start of the next one in view, the more the wider the row, from 180 px to 250 px. */
+  --cover: clamp(180px, calc((100cqi - 4rem) / 4.3), 250px);
+}
+
+/* After the cards' own rules, which these take over from. */
+.picks .card {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  scroll-snap-align: start;
+}
+
+.picks .artist {
+  font-size: 0.95rem;
+}
+
+/* On phones, a little more than 2 cards in view. */
+@media (max-width: 560px) {
+  .picks ol {
+    --cover: 150px;
+  }
+}

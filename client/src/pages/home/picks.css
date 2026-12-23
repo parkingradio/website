@@ -1,0 +1,71 @@
+/* ℗picks, on the home page (see picks.tsx), whose row of cards is Archives' (see archives/set-parts.css). */
+
+.home-picks {
+  box-sizing: border-box;
+  /* A little less than its height with its cards, and kept once they're there: browsers going back to the page put it
+     back where it was before they are. */
+  min-height: 20rem;
+  padding: 0 1.5rem 1.5rem;
+  color: #1c1c1c;
+  font-family: 'Overpass Mono', ui-monospace, monospace;
+  font-weight: 300;
+  font-size: 13px;
+}
+
+.home-picks-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ddd;
+}
+
+.home-picks h2 {
+  margin: 0 auto 0 0;
+  font: 700 1.25rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+/* Without a scrollbar, as « Aujourd'hui »'s list. */
+.home-picks ol {
+  scrollbar-width: none;
+}
+
+/* Safari before 18.2, which doesn't know scrollbar-width. */
+.home-picks ol::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-picks ol {
+    scroll-behavior: smooth;
+  }
+}
+
+/* On narrow screens, like phones and most tablets held upright, where the page is from edge to edge (see home.css), the
+   row is too. */
+@media (max-width: 900px) {
+  .home-picks {
+    --edge: 1rem;
+    padding-inline: var(--edge);
+  }
+
+  /* Right under the chat, when « Aujourd'hui » doesn't show. */
+  .home-row + .home-picks {
+    padding-top: 1.5rem;
+  }
+}
+
+/* On phones, where « Aujourd'hui » is laid out for them too (see today.css), the row is swiped. */
+@media (max-width: 760px) {
+  .home-picks button.home-button {
+    display: none;
+  }
+}
+
+/* Where the cards are narrower. */
+@media (max-width: 560px) {
+  .home-picks {
+    min-height: 18rem;
+  }
+}

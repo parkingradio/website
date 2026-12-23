@@ -38,7 +38,7 @@ describe('Home', () => {
   // own tests): here, they wait for it.
   beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))))
 
-  it("shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », while the `nouvel-accueil` flag is on", () => {
+  it("shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », then ℗picks, while the `nouvel-accueil` flag is on", () => {
     const { container } = renderHome(ON)
 
     const home = container.querySelector('.home')!
@@ -48,9 +48,11 @@ describe('Home', () => {
     const chat = screen.getByRole('complementary', { name: 'chat Discord' })
     expect(row.children[1]).toBe(chat)
     expect(within(chat).getByTitle('Parking Radio Discord')).toHaveAttribute('src', DISCORD_CHAT_URL)
-    // What « Aujourd'hui » shows is checked by its own tests (home/today.test.tsx).
-    expect(row.nextElementSibling).toHaveClass('today')
-    expect(row.nextElementSibling).toBe(home.lastElementChild)
+    // What « Aujourd'hui » and ℗picks show is checked by their own tests (home/today.test.tsx and home/picks.test.tsx).
+    const today = row.nextElementSibling!
+    expect(today).toHaveClass('today')
+    expect(today.nextElementSibling).toBe(screen.getByRole('region', { name: '℗picks' }))
+    expect(today.nextElementSibling).toBe(home.lastElementChild)
     expect(container.querySelector('.rotation-banner')).not.toBeInTheDocument()
   })
 

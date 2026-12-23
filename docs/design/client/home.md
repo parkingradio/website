@@ -5,7 +5,8 @@ This page is the radio's home page. It's the page shown while the `nouvel-accuei
 is on, it shows nothing between the navigation bar and the footer, since the two versions lay out even what they share,
 the radio's picture and the chat, differently (see [Feature flags](architecture.md#feature-flags)).
 
-From top to bottom, it shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui ».
+From top to bottom, it shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », then
+℗picks.
 
 ## The band
 
@@ -108,10 +109,30 @@ it, and its length, without the date, and the list is as high as about 8½ rows,
 
 The list is named « Aujourd'hui » for screen readers, and can be focused, so that it scrolls with the keyboard.
 
+## ℗picks
+
+Under « Aujourd'hui », "℗picks", written as on [Archives](archives.md#picks), shows the week's staff picks (see
+[The week's staff picks, in Events](../server/events.md#the-weeks-staff-picks)), in the server's order, as the same
+cards, in a single row that scrolls sideways, without a scrollbar. A card shows its set, and plays it, as on Archives
+(see [A set, in Archives](archives.md#a-set)), even while the `nouvelles-archives` flag is off, except that its genres
+are only tags. The picks are read each time the page is shown. Until they are, the section shows without cards, about as
+high as it is with them, so that going back to the page finds it about where it was. If they can't be read, or if there
+are none, it goes away.
+
+On the right of the title are "←" and "→", which screen readers name « sets précédents » and « sets suivants », then
+« archives → », a link to [Archives](archives.md). The arrows scroll the row by about what it shows, without skipping a
+card, smoothly, except for visitors who asked for less motion. At either end of the row, the arrow that leads further is
+greyed out and does nothing, but keeps the focus. Both are when all the cards fit.
+
+On narrow screens, like phones and most tablets held upright, the row goes from edge to edge. On phones, there are no
+arrows: the row is swiped.
+
 ## Endpoints
 
 - `GET /api/on-air`, for the band. The radio's picture and « Aujourd'hui » show what the player knows of what's on air
   (see [Player](player.md#asking-whats-on-air)), and ask nothing of their own.
+- `GET /api/weekly-staff-picks`, for ℗picks.
+- `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
 `www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the sets' covers

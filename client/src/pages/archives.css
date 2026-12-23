@@ -1,5 +1,5 @@
 /* Archives (see docs/design/client/archives.md), on top of what it shares with Programmation (see list-page.css and
-   list-filters.css). Its sizes are the mockup's. */
+   list-filters.css), and with the home page's ℗picks (see archives/set-parts.css). Its sizes are the mockup's. */
 
 /* The search and the views, then the genres, under them. */
 .archives .filters {
@@ -39,42 +39,7 @@
   border-style: dashed;
 }
 
-/* What every set shows wherever it is: its artist, in capitals, its event, as a tag, and its genres, filled, as tags
-   once selected. */
-.archives .artist {
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  font-weight: 700;
-  font-size: 14px;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-
-.archives .tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-}
-
-.archives .genre {
-  padding: 0 5px;
-  border: 1px solid #1c1c1c;
-  background: #1c1c1c;
-  color: #fff;
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.4;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.archives .genre[aria-pressed='true'] {
-  background: none;
-  color: #1c1c1c;
-}
-
-/* A set that can be played: its ▶, outlined like the views, and filled while the player holds its set, and its cover,
-   which plays it too. */
+/* In the list, the ▶ of a set that can be played, outlined like the views, and filled while the player holds its set. */
 .archives .play {
   width: 24px;
   height: 24px;
@@ -103,162 +68,20 @@
   color: #fff;
 }
 
-.archives .play:disabled,
-.archives .cover.playable:disabled {
+.archives .play:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.archives .cover.playable {
-  position: relative;
-  cursor: pointer;
-}
-
-/* On cards, ▶ over the cover, darkened, while it's hovered or has the focus, always on screens that can't hover, and
-   while the player holds the set, as pause while it plays. */
-.archives .cover-play {
-  position: absolute;
-  inset: 0;
-  display: none;
-  place-items: center;
-  background: rgb(0 0 0 / 35%);
-  color: #fff;
-}
-
-.archives .cover-play svg {
-  width: 35%;
-  max-width: 40px;
-}
-
-.archives .cover.playable:is(:hover, :focus-visible, .held) .cover-play {
-  display: grid;
-}
-
-@media (hover: none) {
-  .archives .cover.playable .cover-play {
-    display: grid;
-  }
-}
-
-/* While the player holds the set, a small equalizer before its artist, whose bars move while it plays. */
-.archives .equalizer {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 1px;
-  height: 0.8em;
-  margin-right: 0.4em;
-  vertical-align: baseline;
-}
-
-.archives .equalizer span {
-  width: 2px;
-  height: 60%;
-  background: currentColor;
-}
-
-.archives .equalizer span:nth-child(2) {
-  height: 100%;
-}
-
-.archives .equalizer span:nth-child(3) {
-  height: 40%;
-}
-
-.archives .equalizer.playing span {
-  animation: archives-equalizer 0.9s ease-in-out infinite alternate;
-}
-
-.archives .equalizer.playing span:nth-child(2) {
-  animation-delay: -0.3s;
-}
-
-.archives .equalizer.playing span:nth-child(3) {
-  animation-delay: -0.6s;
-}
-
-@keyframes archives-equalizer {
-  from {
-    height: 20%;
-  }
-  to {
-    height: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .archives .equalizer.playing span {
-    animation: none;
-  }
-}
-
-/* ℗picks: large cards in a single row, which scrolls sideways. */
-/* Its width is that of its cards' row, which they're sized after. */
+/* ℗picks, whose row of cards is in archives/set-parts.css. */
 .archives .picks {
   margin-top: 2.5rem;
-  container-type: inline-size;
 }
 
 .archives .picks h2 {
   padding-bottom: 0.5rem;
   border-bottom: 1px solid #ddd;
   text-transform: none;
-}
-
-/* The ℗, smaller, raised against the word. */
-.archives .picks h2 .p {
-  font-size: 0.6em;
-  vertical-align: 0.6em;
-}
-
-/* The cards' covers, artists, dates, and events and genres are the rows of the row's grid, which each card's grid shares,
-   so that they line up across the row, however many lines an artist takes. */
-.archives .picks ol {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: var(--cover);
-  grid-template-rows: repeat(4, auto);
-  column-gap: 16px;
-  margin: 1rem 0 0;
-  /* Room for the focus ring, which the scrolling would cut off. */
-  padding: 4px;
-  margin-inline: -4px;
-  list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 4px;
-  /* About 4 cards and the start of the next one in view, the more the wider the row, from 180 px to 250 px. */
-  --cover: clamp(180px, calc((100cqi - 4rem) / 4.3), 250px);
-}
-
-.archives .picks .card {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  scroll-snap-align: start;
-}
-
-.archives .picks .artist {
-  font-size: 0.95rem;
-}
-
-/* A card, in ℗picks and the grid: its cover, its artist, its date, and its event and genres. */
-.archives .card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-}
-
-.archives .card .cover {
-  align-self: stretch;
-  margin-bottom: 4px;
-  border-color: #000;
-}
-
-.archives .card .date {
-  color: #666;
-  font-size: 12px;
 }
 
 /* The list: one line per set. */
@@ -383,15 +206,10 @@
   }
 }
 
-/* On phones, the search takes the whole width, with the views under it, ℗picks' cards are narrower, a little more than
-   2 of them in view, and the grid has 4 columns. */
+/* On phones, the search takes the whole width, with the views under it, and the grid has 4 columns. */
 @media (max-width: 560px) {
   .archives .filters {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .archives .picks ol {
-    --cover: 150px;
   }
 
   .archives .month ol.grid {
