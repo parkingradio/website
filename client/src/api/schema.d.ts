@@ -2434,7 +2434,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session */
+        /** Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session. Only a set with both a SoundCloud track and a YouTube video can be made one */
         put: operations["update_set_staff_pick"];
         post?: never;
         delete?: never;
@@ -2835,6 +2835,23 @@ export interface paths {
         };
         /** A public set, a set of one of Parking Radio's events, with a few of its event's fields */
         get: operations["get_public_set"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/weekly-staff-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The staff picks that the public is shown this week, at most 8, as public sets, the most recent event first, then in their order */
+        get: operations["get_weekly_staff_picks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8723,6 +8740,15 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictError"];
+                };
+            };
+            /** @description Default Response */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -9030,6 +9056,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_weekly_staff_picks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        sets: components["schemas"]["PublicSet"][];
+                    };
                 };
             };
             /** @description Default Response */

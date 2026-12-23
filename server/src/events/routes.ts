@@ -11,6 +11,7 @@ import { isPrivateTrackLink, raEventUrl, setCover, youtubeVideoUrl } from '../se
 import { SessionBody, SetBody, SetsQuery, link } from '../sessions/routes.js'
 import type { StoredSession, StoredSet, StoredSetWithSession } from '../sessions/store.js'
 import type { EventsStore } from './store.js'
+import { WEEKS_PICKS } from './weekly-staff-picks.js'
 
 // The public schedule: the events, which are the announced sessions, with their sets, their sets on their own, and their
 // flyers (see docs/design/server/events.md). Their calendar feed is in calendar.ts.
@@ -186,6 +187,20 @@ export async function eventsRoutes(app: FastifyInstance, { store, photos }: Even
       if (!found) return reply.status(404).send({ ok: false as const, error: 'No such set' })
       return { ok: true as const, set: publicSet(found) }
     },
+  )
+
+  api.get(
+    '/api/weekly-staff-picks',
+    {
+      config: { tool: { title: 'Voir les ℗picks de la semaine' } },
+      schema: {
+        operationId: 'get_weekly_staff_picks',
+        summary: `The staff picks that the public is shown this week, at most ${WEEKS_PICKS}, as public sets, the most recent event first, then in their order`,
+        tags: ['Events'],
+        response: { 200: z.object({ ok: z.literal(true), sets: z.array(PublicSet) }) },
+      },
+    },
+    async () => ({ ok: true as const, sets: (await store.weeklyStaffPicks()).map(publicSet) }),
   )
 
   api.get(

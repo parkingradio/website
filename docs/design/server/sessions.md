@@ -467,9 +467,12 @@ from the video, since where covers come from can change.
 
 ## Staff picks
 
-The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. Any set can be one,
-whatever its status, and whether its session is announced or not. Only staff and admins choose them, with
-[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick).
+The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. A set needs both a
+`soundcloudTrack` and a `youtubeVideo` to be made one, whatever its status, and whether its session is announced or not.
+It stays one if it loses either, until it's un-picked, which it always can be. Only staff and admins choose them, with
+[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). They don't choose when each one is shown: the
+public is shown 8 at a time, which change every week (see
+[The week's staff picks, in Events](events.md#the-weeks-staff-picks)).
 
 ## Events on RA
 
@@ -713,7 +716,9 @@ with that session in `session`, or else while it has a rejected application, wit
 
 Makes a set a staff pick, or not (see [Staff picks](#staff-picks)), and says who did and when, but not that the set
 changed (`updatedBy` and `updatedAt`). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is
-then. Fails with 400 if `staffPick` isn't a boolean, and 404 when there's no such set.
+then. Fails with 400 if `staffPick` isn't a boolean, 404 when there's no such set, and 409 when `staffPick` is `true` and
+the set doesn't have both a `soundcloudTrack` and a `youtubeVideo`, even if it's a staff pick already, with `session` and
+`set` null.
 
 ## `PUT /api/admin/sets/:id/position`
 

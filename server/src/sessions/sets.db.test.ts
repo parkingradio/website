@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import Fastify from 'fastify'
 import fastifyCookie from '@fastify/cookie'
-import { sql } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
@@ -11,7 +11,7 @@ import { artistsStore } from '../artists/store.js'
 import { NO_PHOTOS } from '../artists/test-photos.js'
 import { collectivesRoutes } from '../collectives/routes.js'
 import { collectivesStore } from '../collectives/store.js'
-import { users } from '../db/schema.js'
+import { sets, users } from '../db/schema.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { eventsRoutes } from '../events/routes.js'
@@ -228,7 +228,8 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
     const other = await createSession(DAY(10), [set([brume], { genres: ['house'] }), set([cyan])], { announced: true })
     const [house, cancelled] = other.sets.map(({ id }) => id)
     await admin('PUT', `/api/admin/sets/${cancelled}/status`, { status: 'cancelled' })
-    for (const id of [filmed, cancelled]) await admin('PUT', `/api/admin/sets/${id}/staff-pick`, { staffPick: true })
+    // Staff picks, though neither has both a track and a video, as when they've lost one since.
+    await database.db.update(sets).set({ staffPick: true }).where(inArray(sets.id, [filmed, cancelled]))
 
     for (const [query, ids] of [
       [`?artist=${brume}`, [both, house]],
@@ -262,7 +263,7 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
 
   it('only have the public sets in the public one', async () => {
     const ana = await createArtist('Ana')
-    const hidden = await createSession(DAY(20), [set([ana])])
+    const hidden = await createSession(DAY(20), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/hidden', youtubeVideo: 'dQw4w9WgXcQ' })])
     const event = await createSession(DAY(10), [set([ana])], { announced: true })
     expect(await teamIds()).toEqual([hidden.sets[0].id, event.sets[0].id])
     expect(await publicIds()).toEqual([event.sets[0].id])

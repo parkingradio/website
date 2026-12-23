@@ -566,14 +566,31 @@ describe("A set's page", () => {
     expect(staffPick()).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it("can't be made a ℗pick without both its links, whatever its status, but can still be un-picked", async () => {
+    const LINKS = { soundcloudTrack: ONDES.sets[0].soundcloudTrack, youtubeVideo: ONDES.sets[0].youtubeVideo }
+    const why = 'Il faut une piste SoundCloud et une vidéo YouTube pour faire du set un ℗pick.'
+    const cancelled = SETS.find((set) => set.id === 'set-7')!
+    for (const [set, reason] of [
+      [{ ...cancelled, ...LINKS }, null],
+      [{ ...cancelled, ...LINKS, soundcloudTrack: null }, why],
+      [{ ...cancelled, ...LINKS, youtubeVideo: null }, why],
+      [{ ...cancelled, staffPick: true }, null],
+    ] as const) {
+      mockFetch({ ...PAGES, '/api/admin/sets/set-7': { ok: true, set } })
+      const { unmount } = renderAt('/admin/sets/set-7')
+      await title('LIVE PERFORMANCE : Cyan')
+      if (reason) expectUnavailable(staffPick(), reason)
+      else expectUsable(staffPick())
+      unmount()
+    }
+  })
+
   it("can't un-cancel the set of a cancelled session", async () => {
     mockFetch(PAGES)
     renderAt('/admin/sets/set-7')
 
     await title('LIVE PERFORMANCE : Cyan')
     for (const name of ['planifié', 'joué']) expectUnavailable(statuses().getByRole('button', { name }), 'La session est annulée : on ne peut pas rétablir le set.')
-    // It can still be made a ℗pick.
-    expectUsable(staffPick())
     expectUsable(screen.getByRole('button', { name: 'modifier' }))
   })
 

@@ -12776,7 +12776,7 @@
     "/api/admin/sets/{id}/staff-pick": {
       "put": {
         "operationId": "update_set_staff_pick",
-        "summary": "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session",
+        "summary": "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session. Only a set with both a SoundCloud track and a YouTube video can be made one",
         "tags": [
           "Sessions"
         ],
@@ -12872,6 +12872,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
                 }
               }
             }
@@ -13691,6 +13701,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/weekly-staff-picks": {
+      "get": {
+        "operationId": "get_weekly_staff_picks",
+        "summary": "The staff picks that the public is shown this week, at most 8, as public sets, the most recent event first, then in their order",
+        "tags": [
+          "Events"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicSet"
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "sets"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

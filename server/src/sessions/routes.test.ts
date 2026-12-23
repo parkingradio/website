@@ -90,7 +90,7 @@ function changeSet(id: string, changes: Partial<StoredSet>) {
 const NEW = { updatedBy: null, updatedAt: null, status: 'planned' as const, statusUpdatedBy: null, statusUpdatedAt: null }
 const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdatedAt: null }
 const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
-const NOT_PICKED = { staffPick: false, staffPickUpdatedBy: null, staffPickUpdatedAt: null }
+const NOT_PICKED = { staffPick: false, staffPickUpdatedBy: null, staffPickUpdatedAt: null, staffPickShownAt: null }
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
 function newSet(sessionId: string, { performers: sent, applicationIds, ...set }: NewSet, position: number): StoredSet {

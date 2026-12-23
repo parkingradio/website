@@ -70,8 +70,9 @@ There's no rate limit (see [Conventions](README.md#conventions)).
 Each tool does what one endpoint does, as the connection's user, with its arguments as the request, and gives back the
 endpoint's response: e.g. what it changes has that team member's email in `updatedBy`. The tools are those of the team
 endpoints, `GET /api/on-air`, and the public `GET /api/events`, `GET /api/sets`, `GET /api/sets/:id`,
-`GET /api/artists/:id` and `GET /api/collectives/:id`, e.g. to check that a session is public once it's announced, and
-so are its sets, and its artists' and its collective's profiles, except:
+`GET /api/weekly-staff-picks`, `GET /api/artists/:id` and `GET /api/collectives/:id`, e.g. to check that a session is
+public once it's announced, and so are its sets, and its artists' and its collective's profiles, or which staff picks
+are shown this week, except:
 
 - The endpoints of [The team](team.md) and of [OAuth](oauth.md), and `PUT /api/admin/applications/recipients`,
   which chooses who applications are emailed to: the model reads text that the public wrote, which could try to make it

@@ -16,6 +16,7 @@ const store: EventsStore = {
   getFlyer: async () => null,
   sets: vi.fn<EventsStore['sets']>(async () => []),
   getSet: async () => null,
+  weeklyStaffPicks: async () => [],
 }
 
 async function buildApp() {

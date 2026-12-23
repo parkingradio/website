@@ -1,12 +1,13 @@
-import { and, eq, exists, gte, lt, not, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, inArray, isNotNull, lt, not, sql } from 'drizzle-orm'
 import type { AnyColumn, SQL } from 'drizzle-orm'
 import { RECENT_PAST_EVENTS } from '../api/formats.js'
 import { keyNamed } from '../artists/keys.js'
 import type { Queryable } from '../db/connection.js'
 import { collectiveMembers, sessions, setPerformers, sets } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
-import { endsAfter, hasEnded, sessionsWhere, setWithId, setsWhere } from '../sessions/store.js'
+import { endsAfter, hasEnded, lockSessions, sessionsWhere, setWithId, setsWhere } from '../sessions/store.js'
 import type { SetsFilter, StoredSession, StoredSetWithSession } from '../sessions/store.js'
+import { weeksPicks } from './weekly-staff-picks.js'
 
 // What's public: the events, which are the announced sessions, their sets, which are public on their own too, and the
 // artists and collectives they make public (see docs/design/server/events.md, and "Public profiles" in artists.md and
@@ -59,7 +60,15 @@ export type EventsStore = {
   sets(filter: Omit<SetsFilter, 'statuses'>): Promise<StoredSetWithSession[]>
   // The set, with its event, or null when its session isn't an event.
   getSet(id: string): Promise<StoredSetWithSession | null>
+  // The week's staff picks, each with its event, in the order of `sets`. Those that join them are kept, with when they
+  // did. `now` is the clock, read again once nothing else can change them.
+  weeklyStaffPicks(now?: () => Date): Promise<StoredSetWithSession[]>
 }
+
+// The staff picks that the public can be shown, in the order of `sets`: every one that's public, isn't cancelled, and has
+// both a track and a video.
+const showablePicks = (db: Queryable) =>
+  setsWhere(db, { staffPick: true, cancelled: false }, and(isEvent, isNotNull(sets.soundcloudTrackId), isNotNull(sets.youtubeVideoId)))
 
 export function eventsStore(db: Queryable): EventsStore {
   return {
@@ -83,6 +92,24 @@ export function eventsStore(db: Queryable): EventsStore {
     async getSet(id) {
       const found = isUuid(id) ? await setWithId(db, id) : null
       return found?.session.announced ? found : null
+    },
+
+    async weeklyStaffPicks(now = () => new Date()) {
+      const { picks, joining } = weeksPicks(await showablePicks(db), now())
+      if (joining.length === 0) return picks
+      // They're only chosen under the lock, from what's read then, about once a week.
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const at = now()
+        const { picks, joining } = weeksPicks(await showablePicks(tx), at)
+        if (joining.length > 0) {
+          await tx
+            .update(sets)
+            .set({ staffPickShownAt: at })
+            .where(inArray(sets.id, joining.map(({ set }) => set.id)))
+        }
+        return picks
+      })
     },
   }
 }

@@ -13,10 +13,11 @@ import type { TestDatabase } from '../db/test-database.js'
 import { sessionsRoutes } from './routes.js'
 import { sessionsStore } from './store.js'
 
-// The team's staff picks, against a real database: any set can be one, whatever its status or its session's, and making
-// it one, or not, says who did and when, without counting as changing the set (see "Staff picks" in
-// docs/design/server/sessions.md). Which sets the lists give with `staffPick` is tested with their other filters (see
-// sets.db.test.ts), and what the public sees of it with the rest of what's public (see events/public.db.test.ts).
+// The team's staff picks, against a real database: any set with both a track and a video can be made one, whatever its
+// status or its session's, and making it one, or not, says who did and when, without counting as changing the set (see
+// "Staff picks" in docs/design/server/sessions.md). Which sets the lists give with `staffPick` is tested with their other filters (see
+// sets.db.test.ts), and what the public sees of it with the rest of what's public (see events/public.db.test.ts, and
+// events/weekly-staff-picks.db.test.ts for those of the week).
 
 const STAFF = { id: 'staff-id', email: 'staff-id@example.com', sessionVersion: 0 }
 
@@ -30,11 +31,13 @@ async function request(method: 'GET' | 'PUT' | 'PATCH', url: string, payload?: o
   return response.json()
 }
 
-// A session with two sets of an artist.
+// A session with two sets of an artist, each with its own track and video.
+let added = 0
+const links = () => ({ soundcloudTrack: `https://soundcloud.com/parking/set-${++added}`, youtubeVideo: `video${String(added).padStart(6, '0')}` })
 async function createSession(start = '2026-11-14T21:00-05:00') {
   const [artist] = await database.db.insert(artists).values({ name: 'Ana', country: 'CA', city: 'Québec', genres: [], bio: '', links: {}, phone: '' }).returning({ id: artists.id })
-  const set = { performers: [{ id: artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
-  const session = { start, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets: [set, set] }
+  const set = { performers: [{ id: artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], applications: [] }
+  const session = { start, durationMinutes: 120, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets: [{ ...set, ...links() }, { ...set, ...links() }] }
   const response = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session: JSON.stringify(session) }), cookies: await sessionCookies() })
   expect(response.statusCode, response.body).toBe(200)
   return response.json().session as { id: string; sets: { id: string }[] }
@@ -55,7 +58,7 @@ beforeAll(async () => {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, { [STAFF.id]: 'staff' })
-  await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack: async () => null })
+  await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack: async (link) => `track:${link}` })
 })
 
 afterAll(async () => {
@@ -90,7 +93,7 @@ describe('PUT /api/admin/sets/:id/staff-pick', () => {
     expect(await setWithId(sets[0].id)).toMatchObject({ staffPick: false, staffPickUpdatedBy: 'admin@example.com' })
   })
 
-  it("makes any set a staff pick, whatever its status or its session's, and keeps it one as they change, and when it's moved", async () => {
+  it("makes any set with its links a staff pick, whatever its status or its session's, and keeps it one as they change, and when it's moved", async () => {
     const { id, sets } = await createSession()
     await request('PUT', `/api/admin/sessions/${id}/status`, { status: 'cancelled' })
     expect((await pick(sets[0].id, true)).sets[0]).toMatchObject({ status: 'cancelled', staffPick: true })
@@ -102,6 +105,24 @@ describe('PUT /api/admin/sets/:id/staff-pick', () => {
     const other = await createSession('2026-11-21T21:00-05:00')
     const moved = await request('PUT', `/api/admin/sets/${sets[0].id}/session`, { session: other.id })
     expect(moved.session.sets[2]).toMatchObject({ id: sets[0].id, status: 'done', durationMinutes: 30, staffPick: true, staffPickUpdatedBy: 'admin@example.com' })
+  })
+
+  it.each([['a track', { soundcloudTrack: null }], ['a video', { youtubeVideo: null }]])('refuses a set without %s, even one that is a staff pick already, which it stays until it is un-picked', async (_, removed) => {
+    const { sets } = await createSession()
+    const refused = async (id: string) => {
+      const response = await app.inject({ method: 'PUT', url: `/api/admin/sets/${id}/staff-pick`, payload: { staffPick: true }, cookies: await sessionCookies() })
+      expect(response.statusCode).toBe(409)
+      expect(response.json()).toEqual({ ok: false, error: 'A set needs a SoundCloud track and a YouTube video to be made a staff pick', session: null, set: null })
+    }
+    await request('PATCH', `/api/admin/sets/${sets[1].id}`, removed)
+    await refused(sets[1].id)
+    expect(await setWithId(sets[1].id)).toMatchObject({ staffPick: false, staffPickUpdatedBy: null })
+
+    await pick(sets[0].id, true, STAFF)
+    await request('PATCH', `/api/admin/sets/${sets[0].id}`, removed)
+    await refused(sets[0].id)
+    expect(await setWithId(sets[0].id)).toMatchObject({ staffPick: true, staffPickUpdatedBy: STAFF.email })
+    expect((await pick(sets[0].id, false)).sets[0]).toMatchObject({ staffPick: false, staffPickUpdatedBy: 'admin@example.com' })
   })
 
   it('responds 404 when there is no such set', async () => {

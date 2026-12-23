@@ -365,6 +365,9 @@ export const sets = pgTable(
     staffPick: boolean('staff_pick').notNull().default(false),
     staffPickUpdatedBy: text('staff_pick_updated_by'),
     staffPickUpdatedAt: timestamp('staff_pick_updated_at', { withTimezone: true }),
+    // When the set last joined a week's staff picks, those the public is shown that week, or null when it never did. It's
+    // kept even once it isn't a staff pick anymore (see events/weekly-staff-picks.ts).
+    staffPickShownAt: timestamp('staff_pick_shown_at', { withTimezone: true }),
   },
   (table) => [
     // A track, or a video, belongs to at most one set.

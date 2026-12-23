@@ -870,11 +870,11 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       schema: {
         operationId: 'update_set_staff_pick',
         summary:
-          "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session",
+          "Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session. Only a set with both a SoundCloud track and a YouTube video can be made one",
         tags: ['Sessions'],
         params: ById,
         body: StaffPickBody,
-        response: { 200: SessionResponse, 400: ApiError, 404: ApiError },
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError, 409: ConflictError },
       },
     },
     async (request, reply) => {

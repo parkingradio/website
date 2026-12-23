@@ -69,19 +69,15 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("Archives shows the staff picks, in the server's order, while it is not filtering", async ({ page }) => {
+test("Archives shows the week's staff picks, in the server's order, while it is not filtering", async ({ page }) => {
   const picks = page.getByRole('region', { name: '℗picks' })
-  // In the server's order: the most recent event first, then each event's sets in their order.
-  const seeded = [
-    ...['NUIT BLANCHE / Œillet', 'Talia', 'SIRÈNE', 'ARGILE', 'LUMEN 9', 'TERRAFORMEUSE', 'Grillage', 'Grillage / Pied-de-Biche'],
-    ...['VOLTIGE', 'K-RHUM', 'SILEX', 'Nadia Belle-Île', 'ORAGE', 'Cassis Noir', 'TROPIQUE'],
-  ]
-  await expect(picks.locator('.card').first()).toBeVisible()
-  const artists = await picks.locator('.card .artist').allTextContents()
-  expect(artists.filter((artist) => seeded.includes(artist))).toEqual(seeded)
+  // In the server's order: the most recent event first, then each event's sets in their order. All the seeded ones that
+  // can be shown, as many as the public is shown at a time.
+  const seeded = ['NUIT BLANCHE / Œillet', 'Reinette Jr', 'Talia', 'KALMAR', 'SYNTH3TIC ÉCHO', 'SIRÈNE', 'PLUMEFEUTRE', 'TERRAFORMEUSE']
+  await expect(picks.locator('.card .artist')).toHaveText(seeded)
   await expect(picks.locator('.card').filter({ hasText: 'Talia' }).locator('.date')).toHaveText(new RegExp(`^${dayAgo(33).replace(/^\S+ /, '')}$`))
   // A takeover's, with its event.
-  await expect(picks.locator('.card').filter({ has: page.locator('.artist').getByText('Grillage', { exact: true }) }).locator('.tag')).toHaveText('SAUT DE CLÔTURE TAKEOVER')
+  await expect(picks.locator('.card').filter({ hasText: 'TERRAFORMEUSE' }).locator('.tag')).toHaveText('HAIE VIVE TAKEOVER')
 
   await search(page).fill('talia')
   await expect(picks).toHaveCount(0)

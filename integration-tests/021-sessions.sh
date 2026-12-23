@@ -511,6 +511,8 @@ expect_body_contains "\"updatedBy\":\"${ADMIN_EMAIL}\""
 [ "$(sql "select count(*) from sets where session_id = '${first}' and updated_by is not null")" = 0 ] || fail "expected the sets not to be changed"
 
 echo "  a set is made a staff pick, or not, only with its own endpoint, which says who did, without counting as changing it"
+# Which takes a track too, besides its video.
+sql "update sets set soundcloud_track_id = '41', soundcloud_track_url = 'https://soundcloud.com/parkingdotradio/opening' where id = '${opening}'" >/dev/null
 json PUT "${SETS}/${opening}/staff-pick" '{"staffPick":true}'
 expect_status 200
 expect_body_contains "\"staffPick\":true,\"staffPickUpdatedBy\":\"${ADMIN_EMAIL}\""

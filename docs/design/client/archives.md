@@ -7,9 +7,11 @@ and each event's in their order. It's the page shown while the `nouvelles-archiv
 [Archives (legacy)](archives-legacy.md) while it's off (see [Features](../server/features.md)).
 
 Until it knows whether the flag is on, the page only says that it's loading, without a title or anything else of either
-version's layout (see [Feature flags](architecture.md#feature-flags)). Then, it asks for the sets, and until it has
-them, only shows its title and that it's loading, and if they can't be loaded, for any reason, its title and that they
-couldn't be, with a link to Parking Radio's account on SoundCloud (`https://soundcloud.com/parkingdotradio`) instead.
+version's layout (see [Feature flags](architecture.md#feature-flags)). Then, it asks for the sets and the week's staff
+picks, and until both have answered, only shows its title and that it's loading. If the sets can't be loaded, for any
+reason, it shows its title and that they couldn't be, with a link to Parking Radio's account on SoundCloud
+(`https://soundcloud.com/parkingdotradio`) instead. If only the staff picks can't be, it shows everything else, without
+"℗picks".
 
 The page takes the whole width of the screen, with margins on its sides. From top to bottom, it shows its header, the
 filters, "℗picks", then the sets, as below.
@@ -83,10 +85,11 @@ it, always in view, as Programmation's categories are.
 ## ℗picks
 
 While the page isn't filtering, and there are any: "℗picks", written in lowercase, with a smaller ℗ raised against the
-word, then the sets that are staff picks (see [Staff picks, in Sessions](../server/sessions.md#staff-picks)), in the
-server's order, as large cards in a single row, which scrolls sideways. Each card has the set's cover, its artist, its
-date, e.g. "19 avril 2026", and its event and genres. The cards' dates line up across the row, and so do their events
-and genres, even when an artist takes more lines than the others. They're also among the sets below.
+word, then the week's staff picks (see [The week's staff picks, in Events](../server/events.md#the-weeks-staff-picks)),
+in the server's order, as large cards in a single row, which scrolls sideways. Each card has the set's cover, its
+artist, its date, e.g. "19 avril 2026", and its event and genres. The cards' dates line up across the row, and so do
+their events and genres, even when an artist takes more lines than the others. They're also among the sets below, where
+nothing says which sets are staff picks.
 
 ## The sets
 
@@ -108,6 +111,7 @@ if any, e.g. "Aucun set pour « dub » en novembre 2026.".
 ## Endpoints
 
 - `GET /api/sets`, with `recorded=true` and `cancelled=false`.
+- `GET /api/weekly-staff-picks`, for "℗picks".
 - `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The page also loads the covers it shows from where their `cover` says (see [Covers](../server/sessions.md#covers)).

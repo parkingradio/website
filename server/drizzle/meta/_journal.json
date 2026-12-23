@@ -295,6 +295,13 @@
       "when": 1797511501828,
       "tag": "0041_video_thumbnails",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798054700149,
+      "tag": "0042_staff_pick_shown_at",
+      "breakpoints": true
     }
   ]
 }

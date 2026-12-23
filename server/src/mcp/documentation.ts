@@ -41,6 +41,7 @@ export function areaOf(url: string): Area | undefined {
   const name = /^\/api\/(?:admin\/)?([a-z-]+)/.exec(url)?.[1]
   // The public sets are those of the events.
   if (name === 'sets') return url.startsWith('/api/admin/') ? 'sessions' : 'events'
+  if (name === 'weekly-staff-picks') return 'events'
   if (name === 'on-air') return 'radio'
   if (name === 'team-members') return 'team'
   return isArea(name) ? name : undefined
