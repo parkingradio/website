@@ -24,16 +24,15 @@ admin pages.
 ## Once the app is done connecting
 
 At `/autoriser/termine`: where an app, e.g. the Parking Radio CLI, can send the browser once it's done connecting,
-whether it worked or not (see [Authorizing an app](../../server/oauth.md#authorizing-an-app)), rather than show a page of
-its own. It isn't linked from the site, and doesn't require being logged in: it shows nothing that needs a session, and
-the team member may have been logged out meanwhile. It loads with the public pages, calls no endpoint, and is styled
-like [Page introuvable](../not-found.md).
+rather than show a page of its own. The page's address says whether it worked (see
+[Once an app is done connecting](../../server/oauth.md#once-an-app-is-done-connecting)). It isn't linked from the site,
+and doesn't require being logged in: it shows nothing that needs a session, and the team member may have been logged out
+meanwhile. It loads with the public pages, calls no endpoint, and is styled like [Page introuvable](../not-found.md).
 
-Without `failed` in its query, it's titled « Application connectée », and says « L'application est maintenant connectée
-à Parking Radio. Vous pouvez fermer cet onglet. ». With `failed` in its query, with or without a value (e.g. `?failed` or
-`?failed=1`), it's titled « Échec de connexion », and says « L'application n'a pas pu être connectée à Parking Radio.
-Revenez à l'application pour savoir pourquoi. ». It shows nothing from its address, not even the app's name, since
-anyone can link to it.
+When the app is connected, it's titled « Application connectée », and says « L'application est maintenant connectée à
+Parking Radio. Vous pouvez fermer cet onglet. ». When it couldn't be, it's titled « Échec de connexion », and says
+« L'application n'a pas pu être connectée à Parking Radio. Revenez à l'application pour savoir pourquoi. ». It shows
+nothing from its address, not even the app's name, since anyone can link to it.
 
 ## Endpoints
 
