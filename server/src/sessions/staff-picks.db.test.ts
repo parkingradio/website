@@ -15,9 +15,9 @@ import { sessionsStore } from './store.js'
 
 // The team's staff picks, against a real database: any set with both a track and a video can be made one, whatever its
 // status or its session's, and making it one, or not, says who did and when, without counting as changing the set (see
-// "Staff picks" in docs/design/server/sessions.md). Which sets the lists give with `staffPick` is tested with their other filters (see
-// sets.db.test.ts), and what the public sees of it with the rest of what's public (see events/public.db.test.ts, and
-// events/weekly-staff-picks.db.test.ts for those of the week).
+// "Staff picks" in docs/design/server/sessions.md). Which sets the lists give with `staffPick` is tested with their
+// other filters (see sets.db.test.ts), and what the public sees of it with the rest of what's public (see
+// events/public.db.test.ts, and events/weekly-staff-picks.db.test.ts for those of the week).
 
 const STAFF = { id: 'staff-id', email: 'staff-id@example.com', sessionVersion: 0 }
 

@@ -60,6 +60,7 @@ describe("the week's staff picks", () => {
     expect(ask(new Date('2026-11-22T23:59:59-05:00'), inOrder())).toBe('efghijkl')
     // Then those never shown, and 4 of the others.
     expect(ask(new Date('2026-11-23T00:00:00-05:00'), inOrder())).toBe('abcdefgh')
+    expect(ask(week(1, 3), reversed())).toBe('abcdefgh')
   })
 
   it('show every one before any returns, as long as none is added, and leave out in turn one of 9', () => {

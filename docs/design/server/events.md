@@ -83,14 +83,13 @@ The public is shown 8 of the team's [staff picks](sessions.md#staff-picks) at a 
 Monday at 0:00, in Québec. One can be shown while it's a public set that isn't cancelled, and has both a
 `soundcloudTrack`, even one whose `url` is null, and a `youtubeVideo`.
 
-- **Each Monday**, the week's are the 8 shown least recently, those never shown first, at random among those that are
-  tied, or all of them when there are 8 or fewer.
+- **Each Monday**, the week's are the 8 that joined a week's the longest ago, those that never did first, at random
+  among those that are tied, or all of them when there are 8 or fewer.
 - **During the week**, they stay the same, except that the next in line replaces one that can't be shown anymore. If
-  that one can be shown again that week, it takes its place back from the last that joined. Any other set that can be
-  shown from then on waits for Monday, unless fewer than 8 are shown.
+  that one can be shown again that week, it takes its place back from the last that joined, which is then the next in
+  line. Any other set that can be shown from then on waits for Monday, unless fewer than 8 are shown.
 
-Joining a week's counts as being shown, even for part of the week, and even if the set is un-picked since. A week when
-nobody asks for them doesn't count.
+A set keeps when it last joined a week's, even once it's un-picked. A week when nobody asks for them doesn't count.
 
 ## `GET /api/events`
 
