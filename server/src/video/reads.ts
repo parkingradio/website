@@ -104,8 +104,9 @@ export function videoReads({ youtube, credentials: store, log }: Options): Video
         Object.assign(through, { live: latest(lives), scheduled, error: null, succeededAt: startedAt })
       } catch (error) {
         if (stopping.signal.aborted) return
-        // YouTube's own errors never have the key (see youtube.ts).
-        log.error(error, 'Failed to read YouTube')
+        // YouTube's own errors never have the key (see youtube.ts). A warning: it's read again 30 seconds later. The
+        // deployments' alarms count this message, when it lasts (see deployment/main/alerts.tf).
+        log.warn(error, 'Failed to read YouTube')
         through.error = errorMessage(error)
         if (through.succeededAt === null || startedAt - through.succeededAt >= LIVE_KEPT_FOR_MS) through.live = null
       } finally {

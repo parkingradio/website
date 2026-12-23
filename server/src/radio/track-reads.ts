@@ -61,8 +61,9 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
     } catch (error) {
       if (stopping.signal.aborted) return
       outcome = { error: soundCloudError(error) }
-      // Not the error itself, whose message or cause could quote what SoundCloud answered, or the link.
-      log.error({ setId, trackId, error: outcome.error }, 'Failed to read the track of a set from SoundCloud')
+      // Not the error itself, whose message or cause could quote what SoundCloud answered, or the link. A warning: it's
+      // read again a minute later, while the radio goes on with what was read before.
+      log.warn({ setId, trackId, error: outcome.error }, 'Failed to read the track of a set from SoundCloud')
     }
     await store.saveRead(setId, link, outcome, new Date(now()))
   }

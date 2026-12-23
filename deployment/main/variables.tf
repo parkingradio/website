@@ -24,3 +24,10 @@ variable "app_image_tag" {
   description = "Tag of the app image (in the ghcr_image repository) to deploy."
   type        = string
 }
+
+variable "alert_emails" {
+  description = "Comma-separated email addresses that the alarms notify, if any (see Alerts in docs/deployment.md)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}

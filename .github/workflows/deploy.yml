@@ -61,6 +61,15 @@ jobs:
         working-directory: deployment/main
         run: terraform workspace select -or-create "${{ inputs.environment }}"
 
+      # GitHub masks the secret's whole value, not each address, which an error could print on its own.
+      - name: Mask each alert email
+        env:
+          ALERT_EMAILS: ${{ secrets.ALERT_EMAILS }}
+        run: |
+          tr ',' '\n' <<< "$ALERT_EMAILS" | while read -r email; do
+            if [[ -n $email ]]; then echo "::add-mask::$email"; fi
+          done
+
       - name: Terraform apply
         working-directory: deployment/main
         env:
@@ -68,6 +77,7 @@ jobs:
           TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
           TF_VAR_domain: ${{ vars.DOMAIN }}
           TF_VAR_app_image_tag: ${{ inputs.app_image_tag }}
+          TF_VAR_alert_emails: ${{ secrets.ALERT_EMAILS }}
         run: terraform apply -auto-approve
 
       - name: Wait for /healthz

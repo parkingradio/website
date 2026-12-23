@@ -50,6 +50,7 @@ export function trackStreams(log: FastifyBaseLogger, streamsByClient: StreamsByC
     entry.result.then(
       ({ expiresAt }) => expireAt(Math.min(startedAt + STREAM_URL_MAX_AGE_MS, expiresAt - STREAM_URL_MIN_REMAINING_MS)),
       (error: unknown) => {
+        // The deployments' alarms count this message (see deployment/main/alerts.tf).
         log.error({ trackId, error: soundCloudError(error) }, 'Failed to get the stream of a track from SoundCloud')
         expireAt(startedAt + STREAM_FAILURE_BACKOFF_MS)
       },

@@ -187,6 +187,38 @@ resource "aws_iam_role_policy" "deploy_scoped" {
         Action   = "logs:DescribeLogGroups"
         Resource = "*"
       },
+      # The alerts (see deployment/main/alerts.tf). Their metric filters are on the log groups, above.
+      {
+        Sid      = "AlertsTopic"
+        Effect   = "Allow"
+        Action   = "sns:*"
+        Resource = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:parking-radio-*"
+      },
+      {
+        Sid      = "Alarms"
+        Effect   = "Allow"
+        Action   = "cloudwatch:*"
+        Resource = "arn:aws:cloudwatch:us-east-1:${data.aws_caller_identity.current.account_id}:alarm:parking-radio-*"
+      },
+      # Health checks have generated IDs, and creating one can't be scoped. Only their actions: not the hosted zones'.
+      {
+        Sid      = "HealthCheckCreate"
+        Effect   = "Allow"
+        Action   = "route53:CreateHealthCheck"
+        Resource = "*"
+      },
+      {
+        Sid    = "HealthChecks"
+        Effect = "Allow"
+        Action = [
+          "route53:GetHealthCheck",
+          "route53:UpdateHealthCheck",
+          "route53:DeleteHealthCheck",
+          "route53:ChangeTagsForResource",
+          "route53:ListTagsForResource",
+        ]
+        Resource = "arn:aws:route53:::healthcheck/*"
+      },
       {
         Sid      = "RDS"
         Effect   = "Allow"
