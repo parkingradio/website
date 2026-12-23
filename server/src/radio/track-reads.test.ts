@@ -69,7 +69,7 @@ function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true, onAir
     readTrack.mockClear()
     return ids
   }
-  return { reads: trackReads({ store, soundcloud, log, now: () => clock.now }), readTrack, saved, lines, clock, kept, rotation, asked }
+  return { store, reads: trackReads({ store, soundcloud, log, now: () => clock.now }), readTrack, saved, lines, clock, kept, rotation, asked }
 }
 
 const minutes = (count: number) => count * 60 * 1000
@@ -378,13 +378,13 @@ describe('which tracks of the rotation are read, and when', () => {
   })
 
   it('are read in the order given when the rotation is changed, its first set always, when it is due', async () => {
-    const reads = [stored({ state: 'missing' }), null, stored(), null]
-    const changed = setUp({ reads, onAir: { set: 3, startedAt: NOW } })
+    const reads = [stored({ state: 'missing' }), null, null, stored(), null]
+    const changed = setUp({ reads, onAir: { set: 4, startedAt: NOW } })
     // Before the set on air, unlike from the play head.
     await changed.reads.readChanged(changed.rotation(), 1000)
-    expect(changed.asked()).toEqual([2, 4])
+    expect(changed.asked()).toEqual([2, 3, 5])
 
-    const limited = setUp({ reads, onAir: { set: 3, startedAt: NOW } })
+    const limited = setUp({ reads, onAir: { set: 4, startedAt: NOW } })
     limited.readTrack.mockRejectedValueOnce(LIMITED)
     await limited.reads.readIfDue({ setId: 'x', trackId: '99', link: LINK, read: null }, 1000)
     await limited.reads.readChanged(limited.rotation(), 1000)
@@ -392,5 +392,45 @@ describe('which tracks of the rotation are read, and when', () => {
     // Not when it isn't due.
     await limited.reads.readChanged(limited.rotation(), 1000)
     expect(limited.asked()).toEqual([])
+  })
+
+  it('start with its first set when the rotation is changed, even when reading it failed before, unlike the others', async () => {
+    const failed = readAgo(minutes(2), { state: null, durationMs: null, readAt: null, error: 'x' })
+    const { reads, rotation, asked } = setUp({ reads: [failed, failed, null, null, null] })
+    await reads.readChanged(rotation(), 1000)
+    expect(asked()).toEqual([1, 3, 4, 5, 2])
+  })
+
+  it('are read every minute, even after the rotation could not be read', async () => {
+    vi.useFakeTimers()
+    try {
+      const { reads, store, clock, asked, lines } = setUp({ reads: [null] })
+      vi.spyOn(store, 'onAir').mockRejectedValueOnce(new Error('The database is down'))
+      const pass = async (ms: number) => {
+        clock.now += ms
+        await vi.advanceTimersByTimeAsync(ms)
+      }
+      reads.start()
+      await pass(59_999)
+      expect(asked()).toEqual([])
+      expect(lines.map((line) => JSON.parse(line).msg)).toEqual(['Failed to read the tracks of the rotation'])
+      await pass(1)
+      expect(asked()).toEqual([1])
+      await pass(minutes(59))
+      expect(asked()).toEqual([])
+      await pass(minutes(1))
+      expect(asked()).toEqual([1])
+      reads.stop()
+      await reads.stopped()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('are none once it stopped, even one that someone asks for', async () => {
+    const { reads, asked } = setUp()
+    reads.stop()
+    await reads.readIfDue({ setId: 's1', trackId: '1', link: LINK, read: null }, 1000)
+    expect(asked()).toEqual([])
   })
 })

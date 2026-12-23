@@ -81,9 +81,9 @@ A set's track is due to be read:
 - a minute after its last read, when that failed,
 - otherwise, an hour after it was last read, since a track can be deleted, renamed, made private, or blocked on
   SoundCloud,
-- or sooner, from 15 minutes before its set goes on air, when it's the next one, or the one on air, unless it was read
-  since then, so that a set that can't be played is skipped before it goes on air, or soon after. When the next set is
-  skipped, the one that then comes next is due the same way.
+- or sooner, when the rotation's are read, from 15 minutes before its set goes on air, when it's the next one, or the
+  one on air, unless it was read since then, so that a set that can't be played is skipped before it goes on air, or
+  soon after. When the next set is skipped, the one that then comes next is due the same way.
 
 The server reads those that are due:
 
