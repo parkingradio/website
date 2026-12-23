@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
 import { PlayerProvider } from '../player/player'
-import { configWith, mockFetch, recordedSet, requestsTo, spaced, stubMatchMedia, withStatus } from '../test-utils'
+import { configWith, held, mockFetch, recordedSet, requestsTo, spaced, stubMatchMedia, withStatus } from '../test-utils'
 import { Archives, ArchivesPage } from './archives'
 import type { PublicSet } from './archives/sets'
 
@@ -17,14 +17,18 @@ const HAUTE_RIVE = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '202
 // The recorded sets as the server gives them, the most recent first.
 const SETS: PublicSet[] = [
   recordedSet('aurore', ['Aurore', 'Brume'], HAUTE_RIVE.start, { genres: ['techno', 'acid'], session: HAUTE_RIVE, staffPick: true }),
-  recordedSet('cyan', ['Cyan'], HAUTE_RIVE.start, { genres: ['techno'], session: HAUTE_RIVE }),
+  recordedSet('cyan', ['Cyan'], HAUTE_RIVE.start, { genres: ['techno'], session: HAUTE_RIVE, staffPick: true }),
   // Without a video, and so without a cover, and whose track's link is private.
   recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { genres: ['ambient'], youtubeVideo: null, cover: null, soundcloudTrack: { id: 'ecume-track', url: null } }),
-  // Without performers anymore, and without a track.
+  // Without performers anymore, and without a track, so not shown this week, though it's a staff pick.
   recordedSet('orphan', [], '2026-10-03T20:00:00-04:00', { soundcloudTrack: null, staffPick: true }),
 ]
 
+// The week's staff picks.
+const PICKS = SETS.slice(0, 2)
+
 const SETS_URL = '/api/sets?recorded=true&cancelled=false'
+const PICKS_URL = '/api/weekly-staff-picks'
 const LOADING: ConfigState = { kind: 'loading' }
 const ON = configWith({ 'nouvelles-archives': true })
 
@@ -39,7 +43,7 @@ function renderPage(config: ConfigState) {
   return { ...rendered, rerender: (config: ConfigState) => rendered.rerender(<PlayerProvider>{page(config)}</PlayerProvider>) }
 }
 
-const renderList = (sets: PublicSet[] = SETS) => render(<ArchivesPage sets={sets} />, { wrapper: ({ children }: { children: ReactNode }) => <PlayerProvider>{children}</PlayerProvider> })
+const renderList = (sets: PublicSet[] = SETS, picks: PublicSet[] = PICKS) => render(<ArchivesPage sets={sets} picks={picks} />, { wrapper: ({ children }: { children: ReactNode }) => <PlayerProvider>{children}</PlayerProvider> })
 
 // The lines of the list, the cards of the grid and of ℗picks, and those of the set whose artist is `artist`.
 const lines = () => [...document.querySelectorAll<HTMLElement>('.month .set')]
@@ -55,8 +59,8 @@ const genre = (name: RegExp) => genreFilters().getByRole('button', { name })
 const months = () => screen.getByRole('combobox', { name: 'mois' })
 
 describe('Archives', () => {
-  it('only says that it is loading until it knows whether the flag is on, and then asks for the recorded sets', async () => {
-    mockFetch({ [SETS_URL]: { ok: true, sets: SETS } })
+  it("only says that it is loading until it knows whether the flag is on, and then asks for the recorded sets and the week's staff picks", async () => {
+    mockFetch({ [SETS_URL]: { ok: true, sets: SETS }, [PICKS_URL]: { ok: true, sets: PICKS } })
     const page = renderPage(LOADING)
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(screen.queryByRole('heading')).toBeNull()
@@ -66,6 +70,23 @@ describe('Archives', () => {
     page.rerender(ON)
     expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste, un événement ou un genre' })).toBeInTheDocument()
     expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
+    expect(requestsTo('GET', PICKS_URL)).toHaveLength(1)
+    expect(artists(picks())).toEqual(['Aurore / Brume', 'Cyan'])
+  })
+
+  it("says that it is loading until the week's staff picks have answered too, and shows the sets without them when they fail", async () => {
+    const answer = held()
+    mockFetch({ [SETS_URL]: { ok: true, sets: SETS }, [PICKS_URL]: answer.body })
+    renderPage(ON)
+    await waitFor(() => expect(requestsTo('GET', PICKS_URL)).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve)))
+    expect(screen.getByText('Chargement…')).toBeInTheDocument()
+    expect(lines()).toHaveLength(0)
+    await answer.answer({ ok: false, error: 'Boom' })
+    expect(await screen.findByText('4 sets')).toBeInTheDocument()
+    expect(lines()).toHaveLength(4)
+    expect(document.querySelector('.picks')).toBeNull()
+    expect(screen.queryByText(/Boom|n'ont pas pu/)).toBeNull()
   })
 
   it.each([
@@ -79,14 +100,15 @@ describe('Archives', () => {
   })
 
   it('shows the new page once the flag is on, saying that it is loading until then, or that the sets could not be', async () => {
-    mockFetch({ [SETS_URL]: { ok: true, sets: SETS } })
+    mockFetch({ [SETS_URL]: { ok: true, sets: SETS }, [PICKS_URL]: { ok: true, sets: PICKS } })
     const loaded = renderPage(ON)
     expect(screen.getByRole('heading', { level: 1, name: 'Archives' })).toBeInTheDocument()
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(await screen.findByText('4 sets')).toBeInTheDocument()
     loaded.unmount()
 
-    mockFetch({ [SETS_URL]: { ok: false, error: 'Sets are unavailable right now' } })
+    // Whatever the staff picks answer.
+    mockFetch({ [SETS_URL]: { ok: false, error: 'Sets are unavailable right now' }, [PICKS_URL]: held().body })
     renderPage(ON)
     expect(await screen.findByText(/Les archives n'ont pas pu être chargées/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Archives' })).toBeInTheDocument()
@@ -158,7 +180,7 @@ describe('the list', () => {
   })
 
   it('says when there are no sets', () => {
-    renderList([])
+    renderList([], [])
     expect(screen.getByText('Aucun set pour le moment.')).toBeInTheDocument()
     expect(document.querySelector('.picks')).toBeNull()
   })
@@ -184,10 +206,10 @@ describe('the grid', () => {
 })
 
 describe('℗picks', () => {
-  it('shows the staff picks, the most recent first, with their whole date, but without « soundcloud ↗ », while the page is not filtering', () => {
+  it("shows the week's staff picks, in the server's order, with their whole date, but without « soundcloud ↗ », while the page is not filtering", () => {
     renderList()
     expect(screen.getByRole('region', { name: '℗picks' })).toBeInTheDocument()
-    expect(artists(picks())).toEqual(['Aurore / Brume', 'GUEST MIXES'])
+    expect(artists(picks())).toEqual(['Aurore / Brume', 'Cyan'])
     expect(picks()[0].querySelector('.date')).toHaveTextContent('14 novembre 2026')
     expect(within(picks()[0]).queryAllByRole('link')).toHaveLength(0)
     expect(within(picks()[0]).getByRole('button', { name: /^écouter : Aurore \/ Brume,/ })).toHaveClass('cover')
@@ -203,13 +225,13 @@ describe('℗picks', () => {
     expect(document.querySelector('.picks')).toBeNull()
   })
 
-  it('stays while only spaces or punctuation are searched, and goes away without staff picks', () => {
+  it('stays while only spaces or punctuation are searched, and goes away when none can be shown this week', () => {
     const page = renderList()
     fireEvent.change(search(), { target: { value: ' - ' } })
     expect(picks()).toHaveLength(2)
     expect(counts()).toBe('4 sets')
     page.unmount()
-    renderList(SETS.map((set) => ({ ...set, staffPick: false })))
+    renderList(SETS, [])
     expect(document.querySelector('.picks')).toBeNull()
   })
 

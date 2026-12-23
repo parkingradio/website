@@ -56,10 +56,11 @@ then shows:
   While its session is cancelled, "planifié" and "joué" can't be used, and say « La session est annulée : on ne peut
   pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's
   status can change its session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise,
-  whether the set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), which can be
-  used whatever its status or its session's, and which team member last changed it, and when. Residents can't use it,
-  which says « Les résidents ne peuvent pas choisir les ℗picks. » (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  whether the set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), and which
+  team member last changed it, and when. While the set isn't one, and doesn't have both a track on SoundCloud and a
+  video on YouTube, the button can't be used, and says « Il faut une piste SoundCloud et une vidéo YouTube pour faire du
+  set un ℗pick. » A ℗pick that lost either can still be un-picked. Residents can't use it, which says « Les résidents ne
+  peuvent pas choisir les ℗picks. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see
   [Moving it to another session](#moving-it-to-another-session)).

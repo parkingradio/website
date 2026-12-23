@@ -23,7 +23,8 @@ test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
   await expect(adminMenu(page)).toBeAttached()
-  const sets = SEED_SESSIONS.flatMap((session) => session.sets).filter((set) => set.soundcloudTrack)
+  // Those of a session that isn't announced can't be in it.
+  const sets = SEED_SESSIONS.filter((session) => session.announced).flatMap((session) => session.sets.filter((set) => set.soundcloudTrack))
   const inRotation = sets.filter((set) => set.rotation)
   // Told apart by their videos, from the play head, which moves along with time: the seeded order, around.
   const rotation = await getRotation(page)

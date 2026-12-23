@@ -662,7 +662,7 @@ export type SeedSet = Pick<SetFields, 'durationMinutes'> &
     soundcloudTrack?: string
     // Whether it's in the radio's rotation of sets, in the order the sets come in here.
     rotation?: boolean
-    // Whether it's one of the team's staff picks, its ℗picks.
+    // Whether it's one of the team's staff picks, its ℗picks, which only a set with both a track and a video can be made.
     staffPick?: boolean
     // The applications the set comes from, each one of its performers', at most one per performer, each by its days
     // (see `SeedApplication`), which tell it from their other applications.
@@ -796,8 +796,9 @@ export const SEED_SESSIONS: SeedSession[] = [
     [
       recorded('MIRO VELANE', 'jeysyano', 'ktTsEHfsQdA', ['techno', 'hard-techno', 'acid', 'ebm-industrial']),
       recorded('NOX BRUMAL', 'lexferenda', '00hn04sElAs', ['ambient', 'experimental']),
-      // A staff pick, as are a few other recorded sets of the announced sessions, so that they're public with their
-      // covers, and the guest's set of BÉTON 140, which isn't public, since its session isn't announced.
+      // A staff pick, as are 7 other sets of the announced sessions, as many as the public is shown at a time, so that
+      // it's shown them all, whatever the week, and the guest's set of BÉTON 140, which it's never shown, since its
+      // session isn't announced.
       { ...recorded('TERRAFORMEUSE', 'softwarewolfe', '1HUqys2m2fU'), staffPick: true },
     ],
     { takeover: 'Haie Vive' },
@@ -805,15 +806,19 @@ export const SEED_SESSIONS: SeedSession[] = [
   played(52, [
     { ...recorded('SIRÈNE', 'deneb', 'JZSPYmZZ_1U', ['house', 'disco']), staffPick: true },
     recorded('BOUMIX', 'boomy', 'I40svMNkmdM'),
-    recorded('PLUMEFEUTRE', 'crissemarqueur', '6Cyve922ib4', ['electro']),
+    { ...recorded('PLUMEFEUTRE', 'crissemarqueur', '6Cyve922ib4', ['electro']), staffPick: true },
   ]),
-  played(44, [recorded('lumio', 'esile', 'ZRyaKC8S4aI', ['downtempo']), recorded('Margot Lafleur', 'chloelallouz', 'imjJl6feoM0'), recorded('SYNTH3TIC ÉCHO', 'simulat3dhuman', 'fKOHZ10XrIQ', ['synthwave', 'italo'])]),
+  played(44, [
+    recorded('lumio', 'esile', 'ZRyaKC8S4aI', ['downtempo']),
+    recorded('Margot Lafleur', 'chloelallouz', 'imjJl6feoM0'),
+    { ...recorded('SYNTH3TIC ÉCHO', 'simulat3dhuman', 'fKOHZ10XrIQ', ['synthwave', 'italo']), staffPick: true },
+  ]),
   // Whose sets can be added to the rotation, but aren't in it.
   played(
     43,
     [
       recorded('ORVAL', 'omizs', 'iyiDOPQH6AA', ['ambient', 'techno']),
-      recorded('KALMAR', 'palmeer', 'PmFA8bW89W8', ['house', 'minimal']),
+      { ...recorded('KALMAR', 'palmeer', 'PmFA8bW89W8', ['house', 'minimal']), staffPick: true },
       recorded('BRVCK', 'chvck', 'SnMkR1Rwz7o', ['breakbeat']),
     ],
     { rotation: false },
@@ -821,7 +826,7 @@ export const SEED_SESSIONS: SeedSession[] = [
   played(
     33,
     [
-      recorded('Reinette Jr', 'queeniejr-20261029', 'kLcswPJayeo', ['house', 'disco']),
+      { ...recorded('Reinette Jr', 'queeniejr-20261029', 'kLcswPJayeo', ['house', 'disco']), staffPick: true },
       // Two genres that fit on a line in Rotation radio's column of genres, with little room to spare, which
       // tests/rotation.spec.ts relies on.
       { ...recorded('Talia', 'vayia', '9LRBWCfX5iY', ['tech-house', 'deep-house']), staffPick: true },
@@ -840,40 +845,40 @@ export const SEED_SESSIONS: SeedSession[] = [
     ],
     { rotation: false },
   ),
-  // Older sessions whose sets are only on YouTube, and so not in the rotation, many of them ℗picks, so that Archives has
-  // more sets, and more ℗picks, over more months, a takeover's and a back-to-back among them.
+  // Older sessions whose sets are only on YouTube, and so neither in the rotation nor ℗picks, so that Archives has more
+  // sets, over more months, a takeover's and a back-to-back among them.
   played(
     66,
     [
-      { ...filmed(['ARGILE'], 'xtcSKJvnbDQ', ['techno', 'minimal']), staffPick: true },
+      filmed(['ARGILE'], 'xtcSKJvnbDQ', ['techno', 'minimal']),
       filmed(['Basile Ostiguy'], '2Lcd64A7zQY', ['jazz', 'funk-soul']),
-      { ...filmed(['LUMEN 9'], 's-TFQqGOvKM', ['electro']), staffPick: true },
+      filmed(['LUMEN 9'], 's-TFQqGOvKM', ['electro']),
     ],
     { rotation: false },
   ),
   played(
     95,
     [
-      { ...filmed(['Grillage'], '_W2IQQBrfpk', ['hard-techno']), staffPick: true },
+      filmed(['Grillage'], '_W2IQQBrfpk', ['hard-techno']),
       filmed(['Pied-de-Biche'], 'eitgsdY51jI', ['ebm-industrial', 'noise']),
-      { ...filmed(['Grillage', 'Pied-de-Biche'], 'IMIVOLH6FYE', ['hard-techno', 'trance']), staffPick: true },
+      filmed(['Grillage', 'Pied-de-Biche'], 'IMIVOLH6FYE', ['hard-techno', 'trance']),
     ],
     { takeover: 'Saut de Clôture', rotation: false },
   ),
   played(
     110,
     [
-      { ...filmed(['VOLTIGE'], 'c36Vyuu9-vs', ['drum-and-bass', 'jungle']), staffPick: true },
+      filmed(['VOLTIGE'], 'c36Vyuu9-vs', ['drum-and-bass', 'jungle']),
       filmed(['Ophélie Ross'], 'xVLcZLWPhB0', ['ambient']),
-      { ...filmed(['K-RHUM'], '124UES66Qf0', ['dancehall', 'reggae-dub']), staffPick: true },
+      filmed(['K-RHUM'], '124UES66Qf0', ['dancehall', 'reggae-dub']),
     ],
     { rotation: false },
   ),
   played(
     140,
     [
-      { ...filmed(['SILEX'], '7nF2PsY40FY', ['breakbeat', 'uk-garage']), staffPick: true },
-      { ...filmed(['Nadia Belle-Île'], 'DlUUM_EEfQY', ['house', 'disco']), staffPick: true },
+      filmed(['SILEX'], '7nF2PsY40FY', ['breakbeat', 'uk-garage']),
+      filmed(['Nadia Belle-Île'], 'DlUUM_EEfQY', ['house', 'disco']),
       filmed(['FERRAILLE'], '6_w1nA3WKmY', ['hardcore-gabber']),
     ],
     { rotation: false },
@@ -881,9 +886,9 @@ export const SEED_SESSIONS: SeedSession[] = [
   played(
     170,
     [
-      { ...filmed(['ORAGE'], 'rTcM458fOx8', ['bass', 'dubstep']), staffPick: true },
-      { ...filmed(['Cassis Noir'], 'YdPqIKpH5-E', ['afrobeat', 'amapiano']), staffPick: true },
-      { ...filmed(['TROPIQUE'], 'Rpm1O04Sy7M', ['cumbia', 'reggaeton-latin']), staffPick: true },
+      filmed(['ORAGE'], 'rTcM458fOx8', ['bass', 'dubstep']),
+      filmed(['Cassis Noir'], 'YdPqIKpH5-E', ['afrobeat', 'amapiano']),
+      filmed(['TROPIQUE'], 'Rpm1O04Sy7M', ['cumbia', 'reggaeton-latin']),
     ],
     { rotation: false },
   ),
@@ -899,7 +904,15 @@ export const SEED_SESSIONS: SeedSession[] = [
     durationMinutes: 300,
     status: 'done',
     sets: [
-      { performers: ['DJ.Poutine@Example.com'], durationMinutes: 90, performanceTypes: ['dj'], youtubeVideo: 'bEtOnGuEsT1', status: 'done', staffPick: true },
+      {
+        performers: ['DJ.Poutine@Example.com'],
+        durationMinutes: 90,
+        performanceTypes: ['dj'],
+        youtubeVideo: 'bEtOnGuEsT1',
+        soundcloudTrack: 'https://soundcloud.com/parkingdotradio/beton-140-dj-poutine',
+        staffPick: true,
+        status: 'done',
+      },
       {
         performers: ['Mathis', 'Rosalie'],
         durationMinutes: 210,

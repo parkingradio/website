@@ -166,7 +166,7 @@ describe('GET /api/events', () => {
           otherPerformanceType: 'Synthé',
           durationMinutes: null,
         }),
-        set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', genres: [] }),
+        set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', youtubeVideo: 'aaaaaaaaaaa', genres: [] }),
         set([ana], { performanceTypes: ['live-performance', 'dj'] }),
       ],
       { type: 'takeover', takeover: ondes, raEvent: '6683745', description: 'Une soirée', flyer: JPEG },
@@ -224,7 +224,7 @@ describe('GET /api/events', () => {
               cancelled: true,
               // Its private link is a secret.
               soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
-              youtubeVideo: null,
+              youtubeVideo: { id: 'aaaaaaaaaaa', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
               youtubeVideoOffsetMs: 0,
               cover: null,
               staffPick: true,
@@ -290,7 +290,7 @@ describe('GET /api/sets', () => {
     const ondes = await createCollective('Les Ondes', [ana])
     const takeover = await createSession(
       PAST(10),
-      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1' })],
+      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', youtubeVideo: 'aaaaaaaaaaa' })],
       { type: 'takeover', takeover: ondes },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
@@ -331,7 +331,7 @@ describe('GET /api/sets', () => {
           cancelled: true,
           // Its private link is a secret.
           soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
-          youtubeVideo: null,
+          youtubeVideo: { id: 'aaaaaaaaaaa', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
           youtubeVideoOffsetMs: 0,
           cover: null,
           staffPick: true,

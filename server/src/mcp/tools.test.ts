@@ -49,7 +49,7 @@ describe('the tools of the API', () => {
         ...['delete_session_flyer', 'delete_session'],
         ...['list_sets', 'get_set', 'create_set', 'update_set', 'update_set_status', 'update_set_staff_pick', 'update_set_position'],
         ...['update_set_session', 'delete_set'],
-        ...['list_events', 'list_public_sets', 'get_public_set', 'get_public_artist', 'get_public_collective'],
+        ...['list_events', 'list_public_sets', 'get_public_set', 'get_weekly_staff_picks', 'get_public_artist', 'get_public_collective'],
         ...['get_calendar', 'list_calendar_feeds', 'refresh_calendar_feeds'],
         ...['list_calendar_conflicts', 'update_calendar_conflict_approval', 'delete_calendar_conflict_approval'],
       ].sort(),
@@ -89,7 +89,7 @@ describe('the tools of the API', () => {
     const areas = Object.fromEntries(tools.map(({ name, description }) => [name, /area `([\w-]+)`/.exec(description)![1]]))
     expect(areas).toMatchObject({
       ...{ get_on_air: 'radio', get_soundcloud_app: 'radio', update_rotation_sets: 'radio', get_rotation_candidate: 'radio', get_youtube_credentials: 'video', get_youtube_live: 'video', list_soundcloud_tracks: 'radio', list_youtube_videos: 'video', get_application_recipients: 'applications', update_set: 'sessions', list_ra_events: 'ra-events' },
-      ...{ list_sets: 'sessions', get_set: 'sessions', list_public_sets: 'events', get_public_set: 'events' },
+      ...{ list_sets: 'sessions', get_set: 'sessions', list_public_sets: 'events', get_public_set: 'events', get_weekly_staff_picks: 'events' },
       ...{ list_events: 'events', get_public_artist: 'artists', get_public_collective: 'collectives', list_calendar_feeds: 'calendar', refresh_calendar_feeds: 'calendar' },
       get_calendar: 'calendar',
       list_calendar_conflicts: 'calendar',

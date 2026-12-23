@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useApi } from '../api/use-api'
+import { loadedValue, useApi } from '../api/use-api'
 import type { GenreId } from '../artist-profile'
 import { genreName } from '../artist-profile'
 import { useFeature } from '../config-context'
@@ -32,8 +32,11 @@ export function Archives() {
 
 function RecordedSets() {
   const sets = useApi('/api/sets', { params: { query: RECORDED_SETS } })
-  if (sets.kind !== 'loaded') return <Status failed={sets.kind === 'error'} />
-  return <ArchivesPage sets={sets.value.sets} />
+  const picks = useApi('/api/weekly-staff-picks')
+  if (sets.kind === 'error') return <Status failed />
+  // Both, so that ℗picks doesn't push the sets down once it's loaded.
+  if (sets.kind === 'loading' || picks.kind === 'loading') return <Status failed={false} />
+  return <ArchivesPage sets={sets.value.sets} picks={loadedValue(picks)?.sets ?? []} />
 }
 
 // The page while the sets are loading, or once they couldn't be, with a link to the account on SoundCloud instead.
@@ -65,7 +68,8 @@ const VIEWS: Record<View, string> = { list: 'liste', grid: 'grille' }
 // out.
 const PHONE = '(max-width: 560px)'
 
-export function ArchivesPage({ sets }: { sets: PublicSet[] }) {
+// The page once it's loaded: the recorded sets, and `picks`, the week's staff picks, none when they couldn't be loaded.
+export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: PublicSet[] }) {
   const [search, setSearch] = useState('')
   const [month, setMonth] = useState<string | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<GenreId>>(new Set())
@@ -93,7 +97,7 @@ export function ArchivesPage({ sets }: { sets: PublicSet[] }) {
   const filtering = words.length > 0 || month !== null || selected.size > 0
   const shown = filtered(sets, words, month, selected)
   // What the page shows of all the sets, whatever the filters.
-  const { months, genres, picks } = useMemo(() => ({ months: monthsOf(sets), genres: genresOf(sets), picks: sets.filter((set) => set.staffPick) }), [sets])
+  const { months, genres } = useMemo(() => ({ months: monthsOf(sets), genres: genresOf(sets) }), [sets])
   const { shown: shownChips, others } = shownGenres(genres, selected, allGenres || phone)
 
   const toggle = (genre: GenreId) => {

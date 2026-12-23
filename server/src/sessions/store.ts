@@ -161,6 +161,7 @@ function sameIds(a: string[], b: string[]): boolean {
 export const SESSION_CANCELLED = 'This session is cancelled'
 export const ANNOUNCED_HAS_START = 'An announced session has a start'
 export const HAS_RA_EVENT = 'This session already has an event on RA'
+export const STAFF_PICK_NEEDS_LINKS = 'A set needs a SoundCloud track and a YouTube video to be made a staff pick'
 
 // The rules of sessions that the database enforces, by the constraint that enforces each one, with how to find what's
 // in the way of the session or the set that broke it, as it would have been saved.
@@ -252,7 +253,8 @@ export type SessionsStore = {
   // Makes the set's session follow its sets, as the same team member, at the same time (see `followSets`). Throws a
   // Conflict.
   setSetStatus(id: string, change: StatusChange, onlyAssignedTo: string | null): Promise<StoredSession | null>
-  // Makes the set a staff pick, or not, which changes nothing else.
+  // Makes the set a staff pick, or not, which changes nothing else. Throws a Conflict when it's made one without both a
+  // track and a video.
   setStaffPick(id: string, change: StaffPickChange): Promise<StoredSession | null>
   // Moves the set to `position` among its session's sets, or last when that's past the last, the others keeping their
   // order. Doesn't count as changing it.
@@ -482,8 +484,10 @@ export async function setWithId(db: Queryable, id: string): Promise<StoredSetWit
 //   who an application belongs to and whether it's rejected, which its rules are about (see "Applications" in
 //   docs/design/server/sessions.md), a set's performers and its applications, which go together, whether an
 //   application has sets or sessions that are planned or done, which rejecting it is about, a session's assignees, whom
-//   a resident's change is checked against, and a session's sets' positions and how many there are, which adding,
-//   moving and deleting a set work from, so that the positions stay 0 to n - 1 (see "sets" in db/schema.ts).
+//   a resident's change is checked against, a set's track and its video, which making it a staff pick needs, which staff
+//   picks can be shown, which choosing the week's is about (see `eventsStore` in events/store.ts), and a session's sets'
+//   positions and how many there are, which adding, moving and deleting a set work from, so that the positions stay 0 to
+//   n - 1 (see "sets" in db/schema.ts).
 // - Deleting a session and deleting an artist can't take the artist's rows in set_performers in opposite orders, and
 //   deadlock. Nor can saving a session, which takes a lock on its application's row to check its foreign key once its
 //   own row is written, and deleting that application, which writes the session's row once it has locked its own. Nor
@@ -1030,10 +1034,15 @@ export function sessionsStore(db: Queryable): SessionsStore {
     async setStaffPick(id, change) {
       if (!isUuid(id)) return null
       return db.transaction(async (tx) => {
-        // Like every write to sets, even though no rule is about staff picks (see `lockSessions`).
         await lockSessions(tx)
-        const [updated] = await tx.update(sets).set(change).where(eq(sets.id, id)).returning({ sessionId: sets.sessionId })
-        return updated ? sessionWithId(tx, updated.sessionId) : null
+        const found = await setAndSession(tx, id)
+        if (!found) return null
+        const { set, session } = found
+        // Only checked here: a staff pick stays one when it loses either (see "Staff picks" in
+        // docs/design/server/sessions.md).
+        if (change.staffPick && (set.soundcloudTrackId === null || set.youtubeVideoId === null)) throw new Conflict(STAFF_PICK_NEEDS_LINKS, null)
+        await tx.update(sets).set(change).where(eq(sets.id, id))
+        return sessionWithId(tx, session.id)
       })
     },
 

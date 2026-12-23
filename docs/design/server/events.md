@@ -44,7 +44,7 @@ A set of an event has:
 | `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included, unlike a SoundCloud track's private link |
 | `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
-| `staffPick` | boolean | Whether it's a staff pick (see [Staff picks, in Sessions](sessions.md#staff-picks)) |
+| `staffPick` | boolean | Whether it's a staff pick, shown this week or not (see [Staff picks, in Sessions](sessions.md#staff-picks)) |
 
 A set of an event is also public on its own, as a **public set**: a set of an event, as above, with `session`, its
 session's `id`, `title`, `start` and `takeover`, as its event gives them.
@@ -76,6 +76,20 @@ an artist among their performers, the collective whose takeover their event is, 
 their `genres`, whether they're recorded, i.e. have a `soundcloudTrack`, even one whose `url` is null, or a
 `youtubeVideo`, whether they're cancelled, whether they're staff picks, and a time range, `from` and `to`, like the
 events', which is about their event's `start`.
+
+## The week's staff picks
+
+The public is shown 8 of the team's [staff picks](sessions.md#staff-picks) at a time, the week's, which change every
+Monday at 0:00, in Québec. One can be shown while it's a public set that isn't cancelled, and has both a
+`soundcloudTrack`, even one whose `url` is null, and a `youtubeVideo`.
+
+- **Each Monday**, the week's are the 8 that joined a week's the longest ago, those that never did first, at random
+  among those that are tied, or all of them when there are 8 or fewer.
+- **During the week**, they stay the same, except that the next in line replaces one that can't be shown anymore. If
+  that one can be shown again that week, it takes its place back from the last that joined, which is then the next in
+  line. Any other set that can be shown from then on waits for Monday, unless fewer than 8 are shown.
+
+A set keeps when it last joined a week's, even once it's un-picked. A week when nobody asks for them doesn't count.
 
 ## `GET /api/events`
 
@@ -128,6 +142,13 @@ Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't be
 | `set` | public set | |
 
 Fails with 404 when there's no such set, or when its session isn't announced.
+
+## `GET /api/weekly-staff-picks`
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `sets` | list of public sets | The week's staff picks (see [The week's staff picks](#the-weeks-staff-picks)), at most 8, in the order of [Public sets](#public-sets) |
 
 ## `GET /api/sets/:id/stream`
 

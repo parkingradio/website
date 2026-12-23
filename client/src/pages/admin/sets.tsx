@@ -69,6 +69,11 @@ const CANT_RESTORE = 'La session est annulée\u00a0: on ne peut pas rétablir le
 // Why `set` can't be given another status than cancelled, if it can't.
 const cantRestore = (set: SetWithSession): string | null => (set.session.status === 'cancelled' ? CANT_RESTORE : null)
 
+// Why a set without both its links can't be made a staff pick (see "Staff picks" in docs/design/server/sessions.md).
+const NEEDS_LINKS = 'Il faut une piste SoundCloud et une vidéo YouTube pour faire du set un ℗pick.'
+// Why `set` can't be made a staff pick, if it can't, or null when it is one, since it can always be un-picked.
+const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (set.soundcloudTrack && set.youtubeVideo) ? null : NEEDS_LINKS)
+
 // The columns the list of sets can be sorted by, where statuses are in the order sets go through them.
 type SetColumn = 'date' | 'session' | 'artists' | 'status'
 
@@ -354,7 +359,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const [deleteError, setDeleteError] = useState<ReactNode>(null)
   const notTheirs = useNotTheirs()(set.session)
   // Only staff and admins choose the staff picks, whatever the session (see "Staff picks" in docs/design/server/sessions.md).
-  const cantPick = useNotForResidents('choisir les ℗picks')
+  const cantPick = useNotForResidents('choisir les ℗picks') ?? cantPickSet(set)
   const navigate = useNavigate()
   const address = useSetsAddress()
   // Each of "modifier" and "déplacer" gets the focus back once what it opened closes, saved or not.

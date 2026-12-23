@@ -71,7 +71,15 @@ expect_body '^\{"ok":true,"sets":\[\]\}$'
 request "${BASE_URL}/api/sets/${set_id}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"set\":\\{\"id\":\"${set_id}\","
+echo "  a set without a track can't be made a staff pick"
+json PUT "${BASE_URL}/api/admin/sets/${set_id}/staff-pick" '{"staffPick":true}'
+expect_status 409
+expect_body_contains '"error":"A set needs a SoundCloud track and a YouTube video to be made a staff pick","session":null,"set":null'
+request "${BASE_URL}/api/weekly-staff-picks"
+expect_status 200
+expect_body '^\{"ok":true,"sets":\[\]\}$'
 echo "  whether a set is a staff pick is public, but not who made it one"
+sql "update sets set soundcloud_track_id = '27', soundcloud_track_url = 'https://soundcloud.com/parkingdotradio/events/s-SeCrEt27' where id = '${set_id}'" >/dev/null
 json PUT "${BASE_URL}/api/admin/sets/${set_id}/staff-pick" '{"staffPick":true}'
 expect_status 200
 request "${BASE_URL}/api/sets?${RANGE}&staffPick=true"
@@ -82,6 +90,14 @@ expect_body_lacks 'staffPickUpdated'
 request "${BASE_URL}/api/sets?${RANGE}&staffPick=false"
 expect_status 200
 expect_body '^\{"ok":true,"sets":\[\]\}$'
+echo "  it's then among the week's, which are served to anyone, and stay the same when they're asked for again"
+for _ in 1 2; do
+    request "${BASE_URL}/api/weekly-staff-picks"
+    expect_status 200
+    expect_body "^\\{\"ok\":true,\"sets\":\\[\\{\"id\":\"${set_id}\","
+    expect_body_contains '"soundcloudTrack":{"id":"27","url":null}'
+    expect_body_lacks 'staffPickUpdated'
+done
 request "${BASE_URL}/api/artists/${aube}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"artist\":\\{\"id\":\"${aube}\",\"name\":\"Aube\","

@@ -112,13 +112,19 @@ test("a set's form has its video's offset beside its video, on phones too, witho
 })
 
 test("a set's page makes it a ℗pick, which the list then shows, marked, among the ℗picks only, and goes through them", async ({ page }, testInfo) => {
-  const { unique, day } = own(testInfo)
+  const { unique, day, youtubeVideo } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeAttached()
   const { artistId, addSession } = await ownArtist(page, testInfo)
   const session = await addSession(`E2E ${unique} PICKS`, `${day}T20:00-04:00`, 180, 3)
 
   try {
+    // Only the second one has both a track and a video, which a ℗pick needs.
+    const linked = await page.request.patch(`/api/admin/sets/${session.sets[1].id}`, {
+      data: { soundcloudTrack: `https://soundcloud.com/e2e/${unique}`, youtubeVideo },
+    })
+    expect(linked.ok()).toBe(true)
+    const { updatedAt } = (await linked.json()).session.sets[1]
     await page.goto(`/admin/sets?status=all&search=${encodeURIComponent(`${unique} PICKS`)}`)
     const rows = page.getByRole('table').getByRole('row').filter({ hasText: `E2E ${unique} PICKS` })
     await expect(rows).toHaveCount(3)
@@ -133,7 +139,7 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
     await expect(staffPick).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText(`℗pick changé par ${admin.email} le `, { exact: false })).toBeVisible()
     const saved = (await (await page.request.get(`/api/admin/sets/${session.sets[1].id}`)).json()).set
-    expect(saved).toMatchObject({ staffPick: true, staffPickUpdatedBy: admin.email, updatedBy: null })
+    expect(saved).toMatchObject({ staffPick: true, staffPickUpdatedBy: admin.email, updatedAt })
 
     // Back in the list, marked, and the only one among the ℗picks, which the list's address and its links keep.
     await page.getByRole('link', { name: '← sets' }).click()

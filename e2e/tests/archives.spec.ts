@@ -69,19 +69,15 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test("Archives shows the staff picks, in the server's order, while it is not filtering", async ({ page }) => {
+test("Archives shows the week's staff picks, in the server's order, while it is not filtering", async ({ page }) => {
   const picks = page.getByRole('region', { name: '℗picks' })
-  // In the server's order: the most recent event first, then each event's sets in their order.
-  const seeded = [
-    ...['NUIT BLANCHE / Œillet', 'Talia', 'SIRÈNE', 'ARGILE', 'LUMEN 9', 'TERRAFORMEUSE', 'Grillage', 'Grillage / Pied-de-Biche'],
-    ...['VOLTIGE', 'K-RHUM', 'SILEX', 'Nadia Belle-Île', 'ORAGE', 'Cassis Noir', 'TROPIQUE'],
-  ]
-  await expect(picks.locator('.card').first()).toBeVisible()
-  const artists = await picks.locator('.card .artist').allTextContents()
-  expect(artists.filter((artist) => seeded.includes(artist))).toEqual(seeded)
+  // In the server's order: the most recent event first, then each event's sets in their order. All the seeded ones that
+  // can be shown, as many as the public is shown at a time.
+  const seeded = ['NUIT BLANCHE / Œillet', 'Reinette Jr', 'Talia', 'KALMAR', 'SYNTH3TIC ÉCHO', 'SIRÈNE', 'PLUMEFEUTRE', 'TERRAFORMEUSE']
+  await expect(picks.locator('.card .artist')).toHaveText(seeded)
   await expect(picks.locator('.card').filter({ hasText: 'Talia' }).locator('.date')).toHaveText(new RegExp(`^${dayAgo(33).replace(/^\S+ /, '')}$`))
   // A takeover's, with its event.
-  await expect(picks.locator('.card').filter({ has: page.locator('.artist').getByText('Grillage', { exact: true }) }).locator('.tag')).toHaveText('SAUT DE CLÔTURE TAKEOVER')
+  await expect(picks.locator('.card').filter({ hasText: 'TERRAFORMEUSE' }).locator('.tag')).toHaveText('HAIE VIVE TAKEOVER')
 
   await search(page).fill('talia')
   await expect(picks).toHaveCount(0)
@@ -128,25 +124,29 @@ test("Archives searches the sets, and filters them by month and genre, a set's g
 })
 
 test("Archives lines up the cards' dates, events and genres, in ℗picks and across the grid's rows", async ({ page }) => {
-  // The tops of the cards' dates and tags, of each row of cards, by the top of their covers.
-  const rows = (cards: string) =>
+  // How far apart the tops of the cards' dates, and of their tags, are in each row of cards, by the top of their covers,
+  // in pixels. Browsers place them within a fraction of a pixel.
+  const spreads = (cards: string) =>
     page.locator(cards).evaluateAll((cards) => {
-      const top = (card: Element, part: string) => Math.round(card.querySelector(part)!.getBoundingClientRect().top)
-      const rows = new Map<number, Set<string>>()
+      const top = (card: Element, part: string) => card.querySelector(part)!.getBoundingClientRect().top
+      const rows = new Map<number, Element[]>()
       for (const card of cards) {
-        const row = rows.get(top(card, '.cover')) ?? new Set()
-        row.add(`${top(card, '.date')} ${top(card, '.tags')}`)
-        rows.set(top(card, '.cover'), row)
+        const row = Math.round(top(card, '.cover'))
+        rows.set(row, [...(rows.get(row) ?? []), card])
       }
-      return [...rows.values()].map((row) => row.size)
+      const spread = (tops: number[]) => Math.max(...tops) - Math.min(...tops)
+      return [...rows.values()].flatMap((row) => ['.date', '.tags'].map((part) => spread(row.map((card) => top(card, part)))))
     })
 
   // Among them, "NUIT BLANCHE / Œillet", whose artist takes two lines in the grid, and on phones in ℗picks too.
   await expect(page.locator('.picks .card').first()).toBeVisible()
-  expect(await rows('.picks .card')).toEqual([1])
+  const picks = await spreads('.picks .card')
+  // Those of the dates and of the tags of a single row.
+  expect(picks).toHaveLength(2)
+  expect(Math.max(...picks)).toBeLessThan(0.5)
   await page.getByRole('button', { name: 'grille' }).click()
   await expect(cardOf(page, 'NUIT BLANCHE / Œillet')).toBeVisible()
-  expect((await rows('.month .card')).every((size) => size === 1)).toBe(true)
+  expect(Math.max(...(await spreads('.month .card')))).toBeLessThan(0.5)
 })
 
 // A stream of `durationS` seconds for every set, which the browser plays as `standInMedia` has it.
