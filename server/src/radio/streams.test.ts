@@ -67,18 +67,24 @@ describe('the streams of tracks', () => {
 
   it('logs a failure once, as SoundCloud answers, without quoting it', async () => {
     const { hlsStream, stream, lines } = setUp()
-    hlsStream.mockRejectedValueOnce(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:1/streams with 429', 429))
+    hlsStream.mockRejectedValueOnce(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:1/streams with 429', 429, { 'retry-after': '30' }))
     await expect(stream()).rejects.toThrow()
     await expect(stream()).rejects.toThrow()
     expect(lines.map((line) => JSON.parse(line))).toEqual([
-      expect.objectContaining({ trackId: '1', error: 'SoundCloud responded to /tracks/soundcloud:tracks:1/streams with 429' }),
+      expect.objectContaining({
+        trackId: '1',
+        error: 'SoundCloud responded to /tracks/soundcloud:tracks:1/streams with 429',
+        rateLimit: { 'retry-after': '30' },
+        // The deployments' alarms count this message (see deployment/main/alerts.tf).
+        msg: 'Failed to get the stream of a track from SoundCloud',
+      }),
     ])
 
     await vi.advanceTimersByTimeAsync(30 * 1000)
     hlsStream.mockRejectedValueOnce(new Error('Something quoting https://cdn.test/1.m3u8?secret_token=s-SeCrEt'))
     await expect(stream()).rejects.toThrow()
     expect(lines).toHaveLength(2)
-    expect(JSON.parse(lines[1])).toMatchObject({ trackId: '1', error: "SoundCloud can't be reached, or answered unexpectedly" })
+    expect(JSON.parse(lines[1])).toMatchObject({ trackId: '1', error: 'Unexpected error: Error' })
     expect(lines.join('\n')).not.toContain('SeCrEt')
   })
 

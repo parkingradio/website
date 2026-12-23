@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { errorCode } from '../api/errors.js'
 import { EARLIEST_INSTANT, LATEST_INSTANT } from '../api/formats.js'
 import { cached } from '../core/cache.js'
 import type { TrackState } from './track-states.js'
@@ -8,8 +9,9 @@ import type { TrackState } from './track-states.js'
 // credentials (the "client credentials" grant), with no user attached.
 //
 // SoundCloud's responses are checked against these schemas rather than trusted, and anything unexpected
-// fails the request with an error that says what was wrong. The exception is a track that's unexpected,
-// which `readTrack` only reports, so that its set is skipped rather than its read failing.
+// fails the request with an error that says what was wrong (see `SoundCloudError`). The exception is a
+// track that's unexpected, which `readTrack` only reports, so that its set is skipped rather than its
+// read failing.
 //
 // Private tracks can be read too, through their private link, which ends with its secret, and streamed with their own
 // secret, which SoundCloud gives with the track.
@@ -145,7 +147,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
   )
 
   async function requestToken(): Promise<Token> {
-    const response = await fetch(TOKEN_URL, {
+    const response = await request(TOKEN_URL, {
       method: 'POST',
       headers: {
         Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
@@ -157,18 +159,18 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     })
     if (!response.ok) {
       await response.body?.cancel()
-      throw new SoundCloudStatusError(`SoundCloud refused to issue a token: ${response.status}`, response.status)
+      throw statusError(TOKEN_URL, response, `SoundCloud refused to issue a token: ${response.status}`)
     }
-    // Not parsed with `parse`, which would put the response, and so the token, in the error message.
-    const parsed = TokenResponse.safeParse(await response.json())
-    if (!parsed.success) throw new Error(`Unexpected SoundCloud token response: ${z.prettifyError(parsed.error)}`)
+    // Not parsed with `parse`, whose `UnexpectedAnswer` `readTrack` would take for one about the track it reads.
+    const parsed = TokenResponse.safeParse(await readJson(TOKEN_URL, response))
+    if (!parsed.success) throw new SoundCloudError(`Unexpected SoundCloud token response: ${z.prettifyError(parsed.error)}`)
     return { ...parsed.data, obtainedAt: Date.now() }
   }
 
   // `signal` cuts the request short, besides its timeout.
   async function get(url: string, redirect: 'follow' | 'manual' = 'follow', signal?: AbortSignal): Promise<Response> {
     const send = async (accessToken: Promise<Token>) =>
-      fetch(url, {
+      request(url, {
         headers: { Authorization: `OAuth ${(await accessToken).access_token}`, Accept: 'application/json; charset=utf-8' },
         redirect,
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -189,32 +191,25 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 
   async function getJson<T>(url: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
     const response = await get(url, 'follow', signal)
-    const { pathname } = new URL(url)
     if (!response.ok) {
       await response.body?.cancel()
       throw statusError(url, response)
     }
-    let body: unknown
-    try {
-      body = await response.json()
-    } catch {
-      // Not the error itself, whose message can quote the answer.
-      throw new UnexpectedAnswer(`SoundCloud's answer to ${pathname} is not JSON`)
-    }
-    return parse(schema, body, pathname)
+    return parse(schema, await readJson(url, response), new URL(url).pathname)
   }
 
   // What a link on soundcloud.com leads to on the API, or null when SoundCloud shows nothing there. SoundCloud redirects
   // to it, with the secret of a private link. Following the redirect would download what's there.
   async function resolve(link: string, signal?: AbortSignal): Promise<URL | null> {
-    const response = await get(`${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`, 'manual', signal)
+    const url = `${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`
+    const response = await get(url, 'manual', signal)
     await response.body?.cancel()
     if (response.status === 404) return null
+    if (response.status >= 400) throw statusError(url, response)
     const location = response.headers.get('location')
-    if (response.status < 300 || response.status >= 400 || !location) {
-      throw new Error(`SoundCloud responded to /resolve with ${response.status}`)
-    }
-    const resolved = new URL(location, API_ORIGIN)
+    if (response.status < 300 || !location) throw new UnexpectedAnswer(`SoundCloud responded to /resolve with ${response.status}`)
+    const resolved = URL.parse(location, API_ORIGIN)
+    if (!resolved) throw new UnexpectedAnswer('SoundCloud redirected /resolve to a malformed URL')
     return resolved.origin === API_ORIGIN ? resolved : null
   }
 
@@ -294,7 +289,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       for (let pages = 0; next; pages++) {
         // The token is sent with every page, so only to SoundCloud's API.
         if (pages === MAX_TRACK_PAGES) throw new UnexpectedAnswer(`SoundCloud gave more than ${MAX_TRACK_PAGES} pages of tracks`)
-        if (new URL(next).origin !== API_ORIGIN) throw new UnexpectedAnswer('SoundCloud gave a next page outside of its API')
+        if (URL.parse(next)?.origin !== API_ORIGIN) throw new UnexpectedAnswer('SoundCloud gave a next page outside of its API')
         const page: z.infer<typeof TracksPage> = await getJson(next, TracksPage)
         for (const { urn, permalink_url, title, created_at, duration, sharing } of page.collection) {
           if (sharing !== undefined && sharing !== 'public') continue
@@ -330,31 +325,87 @@ export type SoundCloudClient = ReturnType<typeof soundCloudClient>
 // URL-safe variant of base64. It allows about 2 minutes more than the length of the track.
 // The URLs also have an `expires` parameter, about 2 hours later than that, but it isn't the signed limit.
 function signedUrlExpiry(url: string): number {
-  const encoded = new URL(url).searchParams.get('Policy')
+  const encoded = URL.parse(url)?.searchParams.get('Policy')
   if (!encoded) throw new UnexpectedAnswer('SoundCloud gave a stream URL without a signed policy')
   const json = Buffer.from(encoded.replaceAll('-', '+').replaceAll('_', '=').replaceAll('~', '/'), 'base64').toString()
-  const policy = parse(CloudFrontPolicy, JSON.parse(json), 'stream URL policy')
+  let decoded: unknown
+  try {
+    decoded = JSON.parse(json)
+  } catch {
+    // Not the error itself, whose message can quote the policy.
+    throw new UnexpectedAnswer('SoundCloud gave a stream URL whose policy is not JSON')
+  }
+  const policy = parse(CloudFrontPolicy, decoded, 'stream URL policy')
   return Math.min(...policy.Statement.map((statement) => statement.Condition.DateLessThan['AWS:EpochTime'])) * 1000
 }
 
-// SoundCloud answered with something unexpected. Its message says what was wrong, but never quotes the answer, which can
-// have secrets, e.g. a private track's.
-class UnexpectedAnswer extends Error {}
+// Why asking SoundCloud something failed. Its message is the server's own, so it can be logged: it names requests by their
+// path, without their query, and never quotes what SoundCloud answered (but see `linkForm`), since both can have secrets,
+// e.g. a private track's. For the same reason, it never has the error it comes from, if any, as its cause.
+export class SoundCloudError extends Error {}
 
-// SoundCloud responded with an error status. Its message is the server's own, with the path it requested, but not its
-// query, which can have a secret.
-export class SoundCloudStatusError extends Error {
+// SoundCloud answered with something unexpected, which its message says. About a track, it's what makes it "unexpected".
+class UnexpectedAnswer extends SoundCloudError {}
+
+// The headers that say which limit a 429 is about, and when to ask again
+// (https://developers.soundcloud.com/docs/api/rate-limits).
+const RATE_LIMIT_HEADERS = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after']
+
+// SoundCloud responded with an error status.
+export class SoundCloudStatusError extends SoundCloudError {
   status: number
+  // For a 429, those of RATE_LIMIT_HEADERS that SoundCloud gave, by name.
+  rateLimit?: Record<string, string>
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, rateLimit?: Record<string, string>) {
     super(message)
     this.status = status
+    this.rateLimit = rateLimit
   }
 }
 
-// SoundCloud's error status in answer to `url`, which only names its path, without its query, which can have a secret.
-function statusError(url: string, response: Response): SoundCloudStatusError {
-  return new SoundCloudStatusError(`SoundCloud responded to ${new URL(url).pathname} with ${response.status}`, response.status)
+// SoundCloud's error status in answer to `url`.
+function statusError(url: string, { status, headers }: Response, message = `SoundCloud responded to ${new URL(url).pathname} with ${status}`) {
+  const rateLimit = [...headers].filter(([name]) => RATE_LIMIT_HEADERS.includes(name))
+  return new SoundCloudStatusError(message, status, status === 429 ? Object.fromEntries(rateLimit) : undefined)
+}
+
+// SoundCloud couldn't be reached, or its answer to `url` didn't come, or not whole.
+export class SoundCloudUnreachable extends SoundCloudError {
+  // The path that was requested.
+  path: string
+  timedOut: boolean
+  // The network error's, e.g. "ECONNRESET", or null when it has none.
+  code: string | null
+
+  constructor(url: string, error: unknown) {
+    const timedOut = error instanceof Error && error.name === 'TimeoutError'
+    super(timedOut ? 'The operation was aborted due to timeout' : 'fetch failed')
+    this.path = new URL(url).pathname
+    this.timedOut = timedOut
+    this.code = errorCode(error)
+  }
+}
+
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch (error) {
+    throw new SoundCloudUnreachable(url, error)
+  }
+}
+
+// The JSON of SoundCloud's answer to `url`. One that isn't JSON isn't an `UnexpectedAnswer`, since it says nothing of what
+// was asked for, e.g. a track: it can be an error page, or an answer cut short that fetch takes for a whole one.
+async function readJson(url: string, response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (error) {
+    // Without the error itself, whose message can quote the answer.
+    if (error instanceof SyntaxError) throw new SoundCloudError(`SoundCloud's answer to ${new URL(url).pathname} is not JSON`)
+    // The answer was cut short, e.g. by the request's timeout.
+    throw new SoundCloudUnreachable(url, error)
+  }
 }
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {

@@ -4,6 +4,7 @@ import { errorMessage } from '../api/errors.js'
 import { ApiError, Credential, Ok, Timestamp, zodRoutes } from '../api/schemas.js'
 import { linkSite, parseLink } from '../artists/profile.js'
 import type { SoundCloudClient, SoundCloudCredentials, SoundCloudUser } from './soundcloud.js'
+import { soundCloudFailure } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
@@ -88,7 +89,7 @@ export async function soundCloudAppRoutes(app: FastifyInstance, { soundcloud: so
       if (!account) return { status: 400, error: 'SoundCloud shows no account there' }
       return { credentials, account, soundcloud }
     } catch (error) {
-      app.log.error(error, 'Failed to check SoundCloud credentials')
+      app.log.error(soundCloudFailure(error), 'Failed to check SoundCloud credentials')
       return { status: 503, error: `The credentials cannot be checked with SoundCloud: ${errorMessage(error)}` }
     }
   }

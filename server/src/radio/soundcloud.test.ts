@@ -1,6 +1,7 @@
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SoundCloudStatusError, soundCloudClient } from './soundcloud.js'
+import { SoundCloudError, SoundCloudStatusError, SoundCloudUnreachable, soundCloudClient } from './soundcloud.js'
 
 const TOKEN_URL = 'https://secure.soundcloud.com/oauth/token'
 const RESOLVE_URL = 'https://api.soundcloud.com/resolve'
@@ -57,6 +58,30 @@ function fakeSoundCloud(overrides: Record<string, Route> = {}) {
     if (!route) throw new Error(`Unexpected fetch: ${url}`)
     return routes[route](init)
   })
+}
+
+// What a failure of fetch's gives, as Node's fetch does: the network's error is its cause.
+const networkError = (cause: object = {}, message = 'fetch failed') => new TypeError(message, { cause: Object.assign(new Error('Something about s-SeCrEt42'), cause) })
+const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+
+// An answer whose body starts, then fails with `error`.
+const cutShort = (error: Error) =>
+  new Response(
+    new ReadableStream({
+      start: (body) => body.enqueue(new TextEncoder().encode('{"secret_uri": "s-SeCrEt42')),
+      pull: (body) => body.error(error),
+    }),
+  )
+
+// The error `request` fails with, which has to be safe to log.
+async function failureOf(request: Promise<unknown>): Promise<SoundCloudError> {
+  const error: unknown = await request.then(
+    () => null,
+    (error: unknown) => error,
+  )
+  expect(error).toBeInstanceOf(SoundCloudError)
+  expect(inspect(error, { depth: null })).not.toMatch(/SeCrEt/)
+  return error as SoundCloudError
 }
 
 const client = () => soundCloudClient({ clientId: 'client-id', clientSecret: 'client-secret' })
@@ -200,6 +225,115 @@ describe('soundCloudClient', () => {
       expect(error).toBeInstanceOf(Error)
       expect(String(error)).toContain('Unexpected SoundCloud token response')
       expect(String(error)).not.toContain('secret-token')
+    })
+  })
+
+  describe('when it fails', () => {
+    const LINK = 'https://soundcloud.com/parkingdotradio/3tons/s-SeCrEt42'
+    const TRACK_URL = 'https://api.soundcloud.com/tracks/soundcloud:tracks:42'
+    const TRACKS_URL = 'https://api.soundcloud.com/users/soundcloud:users:7/tracks'
+    const redirect = (location: string) => () => new Response(null, { status: 302, headers: { location } })
+    const RESOLVED = { [RESOLVE_URL]: redirect(`${TRACK_URL}?secret_token=s-SeCrEt42`) }
+    const readTrack = () => client().readTrack(LINK, '42')
+    const hlsStream = () => client().hlsStream('42', 's-SeCrEt42')
+    const userTracks = () => client().userTracks('soundcloud:users:7')
+
+    // Every request, with the URL it's sent to, and its path.
+    const REQUESTS: [string, () => Promise<unknown>, string][] = [
+      [TOKEN_URL, readTrack, '/oauth/token'],
+      [RESOLVE_URL, readTrack, '/resolve'],
+      [TRACK_URL, readTrack, '/tracks/soundcloud:tracks:42'],
+      [STREAMS_URL, hlsStream, '/tracks/soundcloud:tracks:42/streams'],
+      [HLS_URL, hlsStream, '/tracks/soundcloud:tracks:42/streams/abc/hls'],
+      [TRACKS_URL, userTracks, '/users/soundcloud:users:7/tracks'],
+    ]
+
+    it.each(REQUESTS)('says that SoundCloud answered %s with a 429, and with which limit', async (url, send) => {
+      const headers = { 'X-Ratelimit-Limit': '100', 'X-Ratelimit-Remaining': '0', 'X-Ratelimit-Reset': '1792074648', 'Retry-After': '30', 'X-Other': 's-SeCrEt42' }
+      fakeSoundCloud({ ...RESOLVED, [url]: () => new Response('s-SeCrEt42', { status: 429, headers }) })
+
+      const error = await failureOf(send())
+      expect(error).toBeInstanceOf(SoundCloudStatusError)
+      expect(error).toMatchObject({
+        status: 429,
+        rateLimit: { 'x-ratelimit-limit': '100', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1792074648', 'retry-after': '30' },
+      })
+    })
+
+    it('only has the limit of a 429, with the headers it has', async () => {
+      fakeSoundCloud({ [RESOLVE_URL]: () => new Response('', { status: 429, headers: { 'retry-after': '30' } }) })
+      expect(await failureOf(readTrack())).toMatchObject({ message: 'SoundCloud responded to /resolve with 429', rateLimit: { 'retry-after': '30' } })
+
+      fakeSoundCloud({ [RESOLVE_URL]: () => new Response('', { status: 503, headers: { 'retry-after': '30' } }) })
+      expect(await failureOf(readTrack())).toMatchObject({ message: 'SoundCloud responded to /resolve with 503', status: 503, rateLimit: undefined })
+    })
+
+    it.each(REQUESTS)("says which request couldn't reach SoundCloud, or wasn't answered in time: %s", async (url, send, path) => {
+      const failWith = (error: Error) =>
+        fakeSoundCloud({
+          ...RESOLVED,
+          [url]: () => {
+            throw error
+          },
+        })
+
+      failWith(networkError({ code: 'ECONNRESET' }))
+      const unreachable = await failureOf(send())
+      expect(unreachable).toBeInstanceOf(SoundCloudUnreachable)
+      expect(unreachable).toMatchObject({ message: 'fetch failed', path, code: 'ECONNRESET', timedOut: false })
+
+      failWith(networkError())
+      expect(await failureOf(send())).toMatchObject({ message: 'fetch failed', path, code: null, timedOut: false })
+
+      failWith(timeout())
+      expect(await failureOf(send())).toMatchObject({ message: 'The operation was aborted due to timeout', path, code: null, timedOut: true })
+    })
+
+    // Those whose answer is read.
+    it.each(REQUESTS.filter(([url]) => url !== RESOLVE_URL && url !== HLS_URL))('tells an answer that is cut short from one that is not JSON: %s', async (url, send, path) => {
+      fakeSoundCloud({ ...RESOLVED, [url]: () => cutShort(networkError({ code: 'UND_ERR_SOCKET' }, 'terminated')) })
+      expect(await failureOf(send())).toMatchObject({ message: 'fetch failed', path, code: 'UND_ERR_SOCKET', timedOut: false })
+
+      fakeSoundCloud({ ...RESOLVED, [url]: () => cutShort(timeout()) })
+      expect(await failureOf(send())).toMatchObject({ path, timedOut: true })
+    })
+
+    it.each([
+      ['a token answer that is not JSON', { [TOKEN_URL]: () => new Response('s-SeCrEt42') }, readTrack, "SoundCloud's answer to /oauth/token is not JSON"],
+      ['a token answer without a token', { [TOKEN_URL]: () => Response.json({ token: 's-SeCrEt42' }) }, readTrack, 'Unexpected SoundCloud token response'],
+      ['no redirect', { [RESOLVE_URL]: () => new Response('s-SeCrEt42') }, readTrack, 'SoundCloud responded to /resolve with 200'],
+      ['a redirect that is not a URL', { [RESOLVE_URL]: redirect('https://[s-SeCrEt42') }, readTrack, 'malformed URL'],
+      ['a stream that is not a URL', { [HLS_URL]: redirect('https://[s-SeCrEt42') }, hlsStream, 'without a signed policy'],
+      ['a stream whose policy is not JSON', { [HLS_URL]: redirect(`https://cdn.test/?Policy=${btoa('s-SeCrEt42')}`) }, hlsStream, 'policy is not JSON'],
+      ['a next page that is not a URL', { [TRACKS_URL]: () => Response.json({ collection: [], next_href: 'https://[s-SeCrEt42' }) }, userTracks, 'outside of its API'],
+    ])('says what was unexpected without quoting it: %s', async (_, overrides, send, message) => {
+      fakeSoundCloud({ ...RESOLVED, ...overrides })
+
+      expect((await failureOf(send())).message).toContain(message)
+    })
+
+    it('keeps a token that cannot be sent out of the error', async () => {
+      fakeSoundCloud({
+        [RESOLVE_URL]: (init) => {
+          // As fetch does.
+          new Headers(init.headers)
+          return new Response()
+        },
+        [TOKEN_URL]: () => Response.json({ access_token: 's-SeCrEt\n42', expires_in: 3599 }),
+      })
+
+      expect((await failureOf(readTrack())).message).toBe('fetch failed')
+    })
+
+    it("doesn't take a failure to get a token for something about the track", async () => {
+      const soundcloud = client()
+      fakeSoundCloud(RESOLVED)
+      await soundcloud.checkCredentials()
+      vi.advanceTimersByTime(2 * 60 * 1000)
+      // SoundCloud rejects the token once the link is resolved, then doesn't give another one.
+      fakeSoundCloud({ ...RESOLVED, [TRACK_URL]: () => new Response('', { status: 401 }), [TOKEN_URL]: () => new Response('not JSON') })
+
+      expect((await failureOf(soundcloud.readTrack(LINK, '42'))).message).toBe("SoundCloud's answer to /oauth/token is not JSON")
     })
   })
 
@@ -418,11 +552,17 @@ describe('soundCloudClient', () => {
       expect(read).toMatchObject({ state: 'unexpected', durationMs: null })
       expect(read.problem).toContain('access')
       expect(read.problem).not.toContain(secret)
+    })
 
-      readable(TRACK_URL, () => new Response(`{"secret_uri": "${secret}"`))
-      const truncated = await client().readTrack(LINK, '42')
-      expect(truncated).toMatchObject({ state: 'unexpected', problem: "SoundCloud's answer to /tracks/soundcloud:tracks:42 is not JSON" })
-      expect(JSON.stringify(truncated)).not.toContain(secret)
+    it.each([
+      ['a page', '<html>s-SeCrEt42</html>'],
+      ['an answer cut short that fetch takes for a whole one', '{"secret_uri": "s-SeCrEt42"'],
+      ['nothing', ''],
+    ])("fails, rather than calling the track unexpected, when SoundCloud's answer isn't JSON: %s", async (_, answer) => {
+      readable(TRACK_URL, () => new Response(answer))
+
+      const error = await failureOf(client().readTrack(LINK, '42'))
+      expect(error.message).toBe("SoundCloud's answer to /tracks/soundcloud:tracks:42 is not JSON")
     })
 
     it("fails with the server's own message, without the link or the secret, when SoundCloud answers with an error", async () => {
@@ -483,7 +623,7 @@ describe('soundCloudClient', () => {
       })
 
       const failure = client().hlsStream('42', 's-XyZ789')
-      await expect(failure).rejects.toThrow(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:42/streams/abc/hls with 429', 429))
+      await expect(failure).rejects.toThrow(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:42/streams/abc/hls with 429', 429, {}))
       await expect(failure).rejects.toMatchObject({ status: 429 })
     })
   })

@@ -5,8 +5,9 @@ import { cachedFor } from '../core/cache.js'
 import { soundcloudTrackLink } from '../sessions/links.js'
 import { RecordingSet, linkedSets, recordingsList, recordingsQuery } from '../sessions/recordings.js'
 import type { SessionsStore } from '../sessions/store.js'
+import { SoundCloudError } from './soundcloud.js'
 import type { SoundCloudClient } from './soundcloud.js'
-import { NO_CREDENTIALS } from './soundcloud-app.js'
+import { NO_CREDENTIALS, soundCloudFailure } from './soundcloud-app.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
 
 // Parking Radio's public tracks on SoundCloud, read through the SoundCloud app, each with the set it's linked to, if any
@@ -38,7 +39,7 @@ const UNAVAILABLE: ApiError = { ok: false, error: "SoundCloud's tracks cannot be
 async function readTracks(client: SoundCloudClient, userUrn: string): Promise<Track[]> {
   return (await client.userTracks(userUrn)).map(({ id, permalinkUrl, title, createdAt, durationMs }) => {
     const url = soundcloudTrackLink(permalinkUrl)
-    if (!url) throw new Error(`SoundCloud gave a track whose link isn't one: ${id}`)
+    if (!url) throw new SoundCloudError(`SoundCloud gave a track whose link isn't one: ${id}`)
     return { id, url, title, createdAt: createdAt.toISOString(), durationMs }
   })
 }
@@ -56,7 +57,7 @@ export async function soundCloudTracksRoutes(
     // Only asked for once the credentials have an account.
     ({ client, credentials }: EnteredApp) =>
       readTracks(client, credentials.account!.urn).catch((error: unknown) => {
-        app.log.error(error, "Failed to read Parking Radio's tracks from SoundCloud")
+        app.log.error(soundCloudFailure(error), "Failed to read Parking Radio's tracks from SoundCloud")
         return null
       }),
     ({ credentials: a }, { credentials: b }) => a.clientId === b.clientId && a.clientSecret === b.clientSecret && a.account?.urn === b.account?.urn,

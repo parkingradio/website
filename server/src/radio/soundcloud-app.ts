@@ -1,4 +1,5 @@
-import { SoundCloudStatusError } from './soundcloud.js'
+import { errorCode } from '../api/errors.js'
+import { SoundCloudError, SoundCloudStatusError, SoundCloudUnreachable } from './soundcloud.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { SoundCloudCredentialsStore, StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
@@ -16,14 +17,27 @@ export class NoSoundCloudCredentials extends Error {
   }
 }
 
-// Why asking SoundCloud something failed, e.g. reading a track, as it's kept, shown to the team and logged, or getting a
-// stream, as it's logged: only the server's own messages, which never quote what SoundCloud answered, nor a link, since
-// they could have a private track's secret.
+// Why reading a track failed, as it's kept and shown to the team: only the server's own messages, which never quote what
+// SoundCloud answered, nor a link, since they could have a private track's secret.
 export function soundCloudError(error: unknown): string {
   if (error instanceof NoSoundCloudCredentials) return NO_CREDENTIALS
   if (error instanceof SoundCloudStatusError) return error.message
-  if (error instanceof Error && error.name === 'TimeoutError') return "SoundCloud didn't answer in time"
+  if (error instanceof SoundCloudUnreachable && error.timedOut) return "SoundCloud didn't answer in time"
   return "SoundCloud can't be reached, or answered unexpectedly"
+}
+
+// Why asking SoundCloud something failed, as every such failure is logged: all that's known of it, but no link, token or
+// secret, nor what SoundCloud answered (see Logs in docs/design/server/README.md). So an error that isn't the server's own,
+// e.g. the database's, only gives its class and its code, since its message can have any of those.
+export function soundCloudFailure(error: unknown): { error: string; rateLimit?: Record<string, string> } {
+  if (error instanceof SoundCloudUnreachable) {
+    if (error.timedOut) return { error: `SoundCloud didn't answer ${error.path} in time` }
+    return { error: `SoundCloud can't be reached for ${error.path}${error.code ? `: ${error.code}` : ''}` }
+  }
+  if (error instanceof SoundCloudStatusError) return { error: error.message, rateLimit: error.rateLimit }
+  if (error instanceof SoundCloudError || error instanceof NoSoundCloudCredentials) return { error: error.message }
+  const code = errorCode(error)
+  return { error: `Unexpected error: ${error instanceof Error ? error.constructor.name : typeof error}${code ? ` (${code})` : ''}` }
 }
 
 // The credentials that were entered, and the client that uses them.
