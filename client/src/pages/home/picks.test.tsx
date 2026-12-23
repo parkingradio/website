@@ -36,12 +36,12 @@ function renderPicks(picks: Body | Promise<Body>) {
 }
 
 const section = () => screen.queryByRole('region', { name: '℗picks' })
-const cards = () => within(screen.getByRole('list')).getAllByRole('listitem')
+const cards = () => screen.getAllByRole('listitem')
 
 describe('℗picks', () => {
   it("shows the week's staff picks, in the server's order, with their genres as tags only, and links to Archives", async () => {
     renderPicks({ ok: true, sets: SETS })
-    await screen.findByRole('list')
+    await screen.findAllByRole('listitem')
 
     expect(cards().map((card) => card.querySelector('.artist')!.textContent)).toEqual(['Cyan', 'Aurore / Brume'])
     expect(cards().map((card) => spaced(card.querySelector('.date')!.textContent))).toEqual(['2 novembre 2026', '14 novembre 2026'])
@@ -59,7 +59,7 @@ describe('℗picks', () => {
     for (const name of ['sets précédents', 'sets suivants']) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true')
     }
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
 
     await answer({ ok: true, sets: SETS })
     expect(cards()).toHaveLength(2)

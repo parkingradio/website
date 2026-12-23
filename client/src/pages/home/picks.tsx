@@ -58,14 +58,12 @@ export function Picks() {
           archives&nbsp;→
         </Link>
       </div>
-      {shown && (
-        // A list for screen readers, which Safari doesn't make of one without its markers.
-        <ol ref={row} role="list" onScroll={measure}>
-          {sets.map((set) => (
-            <SetCard key={set.id} set={set} pick />
-          ))}
-        </ol>
-      )}
+      {/* A list for screen readers, which Safari doesn't make of one without its markers. */}
+      <ol ref={row} role="list" onScroll={measure}>
+        {sets.map((set) => (
+          <SetCard key={set.id} set={set} pick />
+        ))}
+      </ol>
     </section>
   )
 }

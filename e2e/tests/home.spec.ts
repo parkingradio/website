@@ -520,7 +520,7 @@ test.describe('the new page', () => {
     const picks = (page: Page) => page.getByRole('region', { name: '℗picks' })
     const card = (page: Page, which: 'first' | 'last') => picks(page).getByRole('listitem')[which]()
 
-    test('are in a row that the arrows scroll to its ends, where the one that leads further is greyed out and keeps the focus', async ({ page, isMobile }) => {
+    test('are in a row that the arrows scroll to its ends, where the one that leads further is greyed out and keeps the focus, as both are when all the cards fit', async ({ page, isMobile }) => {
       test.skip(isMobile, 'phones have no arrows')
       await page.goto('/')
       const before = page.getByRole('button', { name: 'sets précédents' })
@@ -545,6 +545,10 @@ test.describe('the new page', () => {
       await expect(before).toHaveAttribute('aria-disabled', 'true')
       await expect(card(page, 'first')).toBeInViewport({ ratio: 0.9 })
       await expect(after).not.toHaveAttribute('aria-disabled')
+
+      await page.setViewportSize({ width: 2560, height: 1300 })
+      await expect(after).toHaveAttribute('aria-disabled', 'true')
+      await expect(before).toHaveAttribute('aria-disabled', 'true')
     })
 
     test('are swiped on phones, from edge to edge, without arrows, and the page doesn’t scroll sideways', async ({ page, isMobile }) => {
