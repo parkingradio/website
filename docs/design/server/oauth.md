@@ -121,9 +121,18 @@ to the app:
 | `invalid_scope` | The app asks for a scope the user can't grant, or asks for none, and the user can't grant any (see [Scopes](#scopes)) |
 | `invalid_target` | `resource` isn't the MCP server |
 
-Once it's done connecting, whether it worked or not, an app can send the browser to the site's page that ends connecting
-it, rather than show one of its own (see
-[Once the app is done connecting](../client/admin/autoriser.md#once-the-app-is-done-connecting)).
+## Once an app is done connecting
+
+Once it's done connecting, whether it worked or not, an app can send the browser to a page of the site that says how it
+went, rather than show one of its own (see
+[Autoriser une application](../client/admin/autoriser.md#once-the-app-is-done-connecting)):
+
+| Address | When |
+|---|---|
+| `<site>/autoriser/termine` | The app is connected |
+| `<site>/autoriser/termine?failed` | It couldn't be connected. `failed` can have a value, which is ignored |
+
+The page shows nothing from its address, so an app can't have it say why it failed.
 
 ## `GET /.well-known/oauth-protected-resource/mcp`
 
