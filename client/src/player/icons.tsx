@@ -1,4 +1,4 @@
-// The play and pause icons of the player's bar, and of the sets that Archives plays, which CSS sizes.
+// The play and pause icons of the player's bar, and of the sets that Archives and ℗picks play, which CSS sizes.
 
 export const PLAY_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">

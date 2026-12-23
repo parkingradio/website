@@ -8,9 +8,10 @@ import { useArchivePlayer } from '../../player/player-context'
 import { setArtist, setEvent } from '../../player/radio'
 import { dateOf, linkLabel } from './sets'
 import type { PublicSet } from './sets'
+import './set-parts.css'
 
 // What Archives shows of each set wherever it is (see "A set" in docs/design/client/archives.md): its line in the list,
-// its card in the grid and in ℗picks, and what they share.
+// its card in the grid and in ℗picks, which the home page has too, and what they share.
 
 // The genres selected in the filters, which each set's genres select or unselect.
 export type GenreFilter = { selected: ReadonlySet<GenreId>; toggle: (genre: GenreId) => void }
@@ -81,17 +82,24 @@ function Artist({ set, playback }: { set: PublicSet; playback: Playback }) {
   )
 }
 
-// The set's event, for a takeover, and its genres, each a button that selects it in the filters, or unselects it.
-function Tags({ set, genres }: { set: PublicSet; genres: GenreFilter }) {
+// The set's event, for a takeover, and its genres, each a button that selects it in the filters, or unselects it, or only
+// a tag without filters.
+function Tags({ set, genres }: { set: PublicSet; genres?: GenreFilter }) {
   const event = setEvent(set)
   return (
     <span className="tags">
       {event && <span className="tag">{event}</span>}
-      {set.genres.map((genre) => (
-        <button key={genre} type="button" className="genre" aria-pressed={genres.selected.has(genre)} onClick={() => genres.toggle(genre)}>
-          {genreName(genre)}
-        </button>
-      ))}
+      {set.genres.map((genre) =>
+        genres ? (
+          <button key={genre} type="button" className="genre" aria-pressed={genres.selected.has(genre)} onClick={() => genres.toggle(genre)}>
+            {genreName(genre)}
+          </button>
+        ) : (
+          <span key={genre} className="genre">
+            {genreName(genre)}
+          </span>
+        ),
+      )}
     </span>
   )
 }
@@ -111,7 +119,7 @@ function SoundcloudLink({ set }: { set: PublicSet }) {
 export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDay: boolean; genres: GenreFilter }) {
   const playback = usePlayback(set)
   return (
-    <li className={playback.held ? 'set held' : 'set'}>
+    <li className={playback.held ? 'archived-set set held' : 'archived-set set'}>
       <span className="date">{firstOfDay && <DayOfMonth instant={set.session.start} />}</span>
       {playback.playable ? <PlayButton playback={playback} /> : <span className="play" />}
       <SetCover set={set} playback={playback} button={false} />
@@ -125,11 +133,11 @@ export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDa
 }
 
 // The set's card, in ℗picks, with its whole date, e.g. "19 avril 2026", or in the grid, under its month, with its day.
-// Its cover is its ▶.
-export function SetCard({ set, genres, pick = false }: { set: PublicSet; genres: GenreFilter; pick?: boolean }) {
+// Its cover is its ▶. On the home page, which has no filters, there are no `genres`.
+export function SetCard({ set, genres, pick = false }: { set: PublicSet; genres?: GenreFilter; pick?: boolean }) {
   const playback = usePlayback(set)
   return (
-    <li className="card">
+    <li className="archived-set card">
       <SetCover set={set} playback={playback} button />
       <Artist set={set} playback={playback} />
       <span className="date">{pick ? <time dateTime={set.session.start}>{dateOf(set)}</time> : <DayOfMonth instant={set.session.start} />}</span>

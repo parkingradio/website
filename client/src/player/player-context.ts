@@ -34,9 +34,9 @@ export function usePlayer(): Player {
   return player
 }
 
-// What Archives needs of the player for each of its sets: the set from Archives it holds, if any, whether it plays, the
-// sets that can't be played, and what plays one. It's apart from the rest, so that the sets are only rendered again as
-// it changes, rather than e.g. as the volume does.
+// What Archives and ℗picks need of the player for each of their sets: the set from Archives it holds, if any, whether it
+// plays, the sets that can't be played, and what plays one. It's apart from the rest, so that the sets are only
+// rendered again as it changes, rather than e.g. as the volume does.
 export type ArchivePlayer = { held: string | null; playing: boolean; unplayable: ReadonlySet<string>; playArchive: RadioPlayer['playArchive'] }
 
 export const ArchivePlayerContext = createContext<ArchivePlayer | null>(null)

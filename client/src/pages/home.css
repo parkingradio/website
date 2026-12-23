@@ -31,6 +31,37 @@
   background: #36393e;
 }
 
+/* The page's links and buttons that are outlined, black when hovered, unless they're greyed out. */
+.home-button {
+  padding: 3px 8px;
+  border: 1px solid #000;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-button:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+.home-button[aria-disabled='true'] {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .home-button:not([aria-disabled='true']):hover {
+    background: #000;
+    color: #f9f9f9;
+  }
+}
+
 /* On narrow screens, like phones and most tablets held upright, where the navigation links are in the drawer (see
    DRAWER_SCREENS), the picture then the chat, from edge to edge, the chat without its frame. */
 @media (max-width: 900px) {

@@ -1,8 +1,9 @@
 # Player
 
 All pages share a single audio player, a black bar fixed at the bottom of the screen, which plays the radio (see
-[Radio](../server/radio.md)), and the sets of [Archives](archives.md) on their own. Since the app is a single-page
-application, it keeps playing while visitors move from page to page.
+[Radio](../server/radio.md)), and recorded sets on their own, from [Archives](archives.md) or the home page's
+[℗picks](home.md#picks). Since the app is a single-page application, it keeps playing while visitors move from page to
+page.
 
 ## States
 
@@ -18,11 +19,11 @@ of the set the radio plays, or else of the set on air, or the live's. It's **on*
 **shows**, docked in the home page's box or floating (see [The floating picture](home.md#the-floating-picture)), unless
 a set's video has nothing to show at this point of the set: before the point at which it starts, or once it has ended.
 
-Instead of the radio, the player can hold a **set from Archives**, which it plays on its own (see
-[A set from Archives](#a-set-from-archives)): it **plays**, waiting for its sound included, or is **paused**, at its
-**position**, from its start to its end, and it's only heard from SoundCloud. While it's held, the radio is stopped,
-but what's on air, the live included, is still followed. It's held, from page to page, until the radio is played, or
-the page is reloaded.
+Instead of the radio, the player can hold a **set from Archives**, a recorded set that it plays on its own, whether it's
+played from Archives or from the home page's ℗picks (see [A set from Archives](#a-set-from-archives)): it **plays**,
+waiting for its sound included, or is **paused**, at its **position**, from its start to its end, and it's only heard
+from SoundCloud. While it's held, the radio is stopped, but what's on air, the live included, is still followed. It's
+held, from page to page, until the radio is played, or the page is reloaded.
 
 The **sound** isn't part of the state: whatever the state, it's muted or not from the bar (see [The bar](#the-bar)), and
 the home page can start the live muted (see [Stopped or paused](#stopped-or-paused)).
@@ -82,7 +83,7 @@ performer's new name. When the server says the radio is off air, it is, and the 
 - A live starts: the radio stays stopped, dropping a paused set's stream, so that the system's controls can't play it.
 - The home page is loaded during a live: it starts that live with the radio muted, once it can start docked in its box.
   - Only the live on air as the page loads starts so, and not if the visitor asked for less motion, or has played the
-    radio or navigated before it can.
+    radio or a set from Archives, or navigated, before it can.
   - When the browser doesn't let it play even muted, the radio stays stopped, with the live's cover in the box.
   - That mute isn't saved as the visitor's volume, and holds, even once another live becomes the live, until they turn
     the sound on from the bar. Until then, the radio stops when the live ends, and stopping it brings their volume back.
@@ -122,12 +123,13 @@ performer's new name. When the server says the radio is off air, it is, and the 
 
 ### A set from Archives
 
-Archives plays a set that has a track on SoundCloud from its start (see [A set, in Archives](archives.md#a-set)),
-in place of the one the player held, if any. While the player holds it, the bar's play and pause, and the system's,
-are the set's. Playing it, from the bar, Archives or the system's controls, goes on from its position.
+Archives and the home page's ℗picks play a set that has a track on SoundCloud from its start (see
+[A set, in Archives](archives.md#a-set)), in place of the one the player held, if any. While the player holds it, the
+bar's play and pause, and the system's, are the set's. Playing it, from the bar, Archives, ℗picks or the system's
+controls, goes on from its position.
 
-- Pause, from the bar, Archives, the system's controls, or by the browser, e.g. once AirPods are taken out: it's
-  paused at its position, its stream kept once it has started, so that the system's controls can play it again.
+- Pause, from the bar, Archives, ℗picks, the system's controls, or by the browser, e.g. once AirPods are taken out:
+  it's paused at its position, its stream kept once it has started, so that the system's controls can play it again.
 - Moving through it, from the bar's progress bar or the system's controls: it goes on from there, playing or paused as
   it was.
 - It ends: it's paused at its end, and playing it again plays it from its start. Nothing plays after it.
@@ -136,8 +138,8 @@ are the set's. Playing it, from the bar, Archives or the system's controls, goes
 - A live starts or ends, another set goes on air, or the radio goes off air: nothing changes for the set, but the
   bar's "● direct" follows (see [The bar](#the-bar)).
 - Its stream can't be had (see [Streams](#streams)): the set is paused, and the bar says it can't be played. When the
-  server says it can't be played at all, it can't be played again until the page is reloaded, from the bar or
-  Archives. Otherwise, e.g. past SoundCloud's daily limit, or when the server can't be reached, it's said to be for
+  server says it can't be played at all, it can't be played again until the page is reloaded, from the bar, Archives or
+  ℗picks. Otherwise, e.g. past SoundCloud's daily limit, or when the server can't be reached, it's said to be for
   now, and playing it asks again.
 - Its stream stops working while it plays: the player asks for it again, and goes on from where the set was. If that
   keeps failing, the set is paused there, and the bar says it can't be played for now.

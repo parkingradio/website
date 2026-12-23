@@ -589,6 +589,22 @@ describe('a set from Archives', () => {
     expect(inBar().queryByRole('button', { name: 'écouter la radio' })).toBeNull()
     expect(FakePlayer.players).toHaveLength(0)
   })
+
+  it('turns the radio’s picture off when it’s played from the home page', async () => {
+    mockSite({
+      '/api/config': { ...CONFIG, features: { 'nouvel-accueil': true } },
+      '/api/weekly-staff-picks': { ok: true, sets: [TALIA] },
+    })
+    renderSite('/')
+    fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
+    FakePlayer.last!.plays()
+    expect(screen.queryByRole('button', { name: "voir l'image" })).toBeNull()
+
+    await playTalia()
+    expect(playButton()).toHaveAccessibleName(PAUSE)
+    expect(FakePlayer.last!.calls.at(-1)).toMatch(/^cue aurore-vid1/)
+    expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
+  })
 })
 
 describe('positions', () => {

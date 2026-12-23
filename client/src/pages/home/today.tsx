@@ -21,7 +21,7 @@ export function Today() {
         </h2>
         {radio.kind === 'off-air' ? (
           <p className="today-off-air">
-            La radio est hors ondes pour le moment. <Link to="/archives">écouter les archives&nbsp;→</Link>
+            La radio est hors ondes pour le moment. <Link className="home-button" to="/archives">écouter les archives&nbsp;→</Link>
           </p>
         ) : (
           // A list for screen readers, which Safari doesn't make of one without its markers, and focusable once it has rows,
