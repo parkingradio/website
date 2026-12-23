@@ -6,6 +6,7 @@ import { useZodSchemas } from '../api/schemas.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { StoredSetWithSession } from '../sessions/store.js'
 import { storedSession, storedSet } from '../sessions/test-rows.js'
+import { SoundCloudUnreachable } from './soundcloud.js'
 import type { SoundCloudClient, UserTrack } from './soundcloud.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
 import { TRACKS_KEPT_FOR_MS, soundCloudTracksRoutes } from './soundcloud-tracks.js'
@@ -42,8 +43,8 @@ const soundcloud = { entered: async () => entered } as unknown as SoundCloudApp
 let recorded: StoredSetWithSession[]
 const listSets = vi.fn(async () => recorded)
 
-async function buildApp(roles: Parameters<typeof acceptSessions>[1] = {}) {
-  const app = Fastify()
+async function buildApp(roles: Parameters<typeof acceptSessions>[1] = {}, logs?: string[]) {
+  const app = Fastify({ logger: logs ? { stream: { write: (line: string) => logs.push(line) } } : false })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, roles)
@@ -174,11 +175,26 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     expect((await list(app)).status).toBe(200)
   })
 
-  it("fails with 503 when a track's link isn't one, as sets keep them", async () => {
-    const app = await buildApp()
+  it('logs why the tracks cannot be read, without the error it comes from', async () => {
+    const logs: string[] = []
+    const app = await buildApp({}, logs)
+    const cause = Object.assign(new Error('Something about s-SeCrEt42'), { code: 'ECONNRESET' })
+    userTracks.mockRejectedValue(new SoundCloudUnreachable('https://api.soundcloud.com/users/soundcloud:users:1/tracks?x=s-SeCrEt42', new TypeError('fetch failed', { cause })))
+
+    expect((await list(app)).status).toBe(503)
+    expect(logs.map((line) => JSON.parse(line))).toContainEqual(
+      expect.objectContaining({ msg: "Failed to read Parking Radio's tracks from SoundCloud", error: "SoundCloud can't be reached for /users/soundcloud:users:1/tracks: ECONNRESET" }),
+    )
+    expect(logs.join('')).not.toContain('SeCrEt')
+  })
+
+  it("fails with 503 when a track's link isn't one, as sets keep them, and logs which track's", async () => {
+    const logs: string[] = []
+    const app = await buildApp({}, logs)
     userTracks.mockResolvedValue([...TRACKS, { ...track('4', '2026-11-02T12:00:00Z'), permalinkUrl: 'https://soundcloud.com/parkingdotradio' }])
 
     expect((await list(app)).status).toBe(503)
+    expect(logs.map((line) => JSON.parse(line).error)).toContain("SoundCloud gave a track whose link isn't one: 4")
   })
 
   it('shares a read under way between requests', async () => {

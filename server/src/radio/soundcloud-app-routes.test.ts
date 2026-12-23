@@ -6,6 +6,7 @@ import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
+import { soundCloudClient } from './soundcloud.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 import { soundCloudApp } from './soundcloud-app.js'
@@ -296,6 +297,25 @@ describe("the SoundCloud app's credentials", () => {
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The credentials cannot be checked with SoundCloud: SoundCloud responded to /resolve with 500' })
       expect(saveCredentials).not.toHaveBeenCalled()
+    })
+
+    it("says and logs that SoundCloud's answer isn't JSON, without quoting it", async () => {
+      vi.stubGlobal('fetch', async () => new Response('s-SeCrEt42 <html>'))
+      newClient.mockImplementationOnce(soundCloudClient)
+      const logs: string[] = []
+      const app = await buildApp(logs)
+
+      const response = await send(app, { clientId: 'id', clientSecret: 'secret', account: 'parkingdotradio' })
+      vi.unstubAllGlobals()
+
+      const why = "SoundCloud's answer to /oauth/token is not JSON"
+      const error = `The credentials cannot be checked with SoundCloud: ${why}`
+      expect(response.statusCode).toBe(503)
+      expect(response.json()).toEqual({ ok: false, error })
+      const lines = logs.map((line) => JSON.parse(line))
+      expect(lines).toContainEqual(expect.objectContaining({ msg: 'Failed to check SoundCloud credentials', error: why }))
+      expect(lines).toContainEqual(expect.objectContaining({ msg: 'request completed', error }))
+      expect(logs.join('')).not.toContain('SeCrEt')
     })
 
     it('accepts credentials of 200 characters once trimmed', async () => {

@@ -191,7 +191,8 @@ Each environment has CloudWatch alarms, `parking-radio-<environment>-<alarm>`, s
 
 - `site-down`: `https://<domain>/healthz` has failed for 2 minutes, as Route 53 checks it from outside.
 - `errors`: the server logged an error, other than SoundCloud's below, or nginx couldn't reach it (502 or 504).
-- `soundcloud`: SoundCloud failed to give a track's stream, e.g. past its daily limit.
+- `soundcloud`: SoundCloud failed to give a track's stream, e.g. past its daily limit. The line's `error` says why, and
+  for a 429, `rateLimit` says which limit was reached, and until when, if SoundCloud does.
 - `youtube`: the server has failed to read YouTube for 10 minutes, e.g. past the key's daily quota.
 
 An alarm notifies when it goes into alarm, and `site-down` also when it's back to OK. The others then stay in alarm for

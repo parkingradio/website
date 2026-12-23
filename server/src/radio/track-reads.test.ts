@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
 import { NO_CREDENTIALS, NoSoundCloudCredentials } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
-import { SoundCloudStatusError } from './soundcloud.js'
+import { SoundCloudStatusError, SoundCloudUnreachable, soundCloudClient } from './soundcloud.js'
 import type { SoundCloudClient, TrackRead } from './soundcloud.js'
 import type { ReadOutcome, RotationStore, StoredTrackRead } from './rotation-store.js'
 import { READ_AGAIN_AFTER_MS, RETRY_AFTER_MS, trackReads } from './track-reads.js'
@@ -40,7 +43,21 @@ function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}
   return { reads: trackReads({ store, soundcloud, log, now: () => NOW }), readTrack, saved, lines }
 }
 
+// Fakes SoundCloud for its real client's `readTrack`, which gets the track `1` from `answer`.
+function answerTrackWith(answer: (init: RequestInit) => Promise<Response>) {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.includes('/oauth/token')) return Response.json({ access_token: 'token', expires_in: 3599 })
+    if (url.includes('/resolve')) return new Response(null, { status: 302, headers: { location: 'https://api.soundcloud.com/tracks/soundcloud:tracks:1' } })
+    return answer(init)
+  })
+}
+const realReadTrack = () => soundCloudClient({ clientId: 'id', clientSecret: 'secret' }).readTrack
+
 describe('reading the tracks of the rotation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('reads those that are due: unread, failed a minute ago, or read an hour ago', async () => {
     const { reads, readTrack, saved } = setUp({
       reads: [
@@ -71,12 +88,17 @@ describe('reading the tracks of the rotation', () => {
     readTrack
       .mockRejectedValueOnce(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:1 with 503', 503))
       .mockRejectedValueOnce(new Error(`Unexpected SoundCloud answer: {"secret_uri": "${LINK}"}`))
-      .mockRejectedValueOnce(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }))
+      .mockRejectedValueOnce(new SoundCloudUnreachable('https://api.soundcloud.com/resolve?url=s-SeCrEt42', new DOMException('Aborted', 'TimeoutError')))
     await reads.readDue()
     expect(saved.map(({ outcome }) => outcome).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual([
       { error: "SoundCloud can't be reached, or answered unexpectedly" },
       { error: "SoundCloud didn't answer in time" },
       { error: 'SoundCloud responded to /tracks/soundcloud:tracks:1 with 503' },
+    ])
+    expect(lines.map((line) => JSON.parse(line).error).sort()).toEqual([
+      "SoundCloud didn't answer /resolve in time",
+      'SoundCloud responded to /tracks/soundcloud:tracks:1 with 503',
+      'Unexpected error: Error',
     ])
     expect(lines.join('\n')).not.toContain('SeCrEt')
   })
@@ -141,5 +163,45 @@ describe('reading the tracks of the rotation', () => {
     // The reads that were cut short keep nothing, and the others never start.
     expect(saved).toEqual([])
     expect(readTrack).toHaveBeenCalledTimes(4)
+  })
+
+  it("takes SoundCloud's answer for a read that failed when it's cut short, even if fetch takes it for a whole one", async () => {
+    const { reads, readTrack, saved, lines } = setUp({ reads: [stored({ readAt: new Date(NOW - READ_AGAIN_AFTER_MS) })] })
+    // Without a length or chunks, an answer over HTTP/1.1 ends when the connection closes.
+    const server = createServer((socket) => socket.once('data', () => socket.end('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"secret_uri": "s-SeCrEt42')))
+    await once(server.listen(0, '127.0.0.1'), 'listening')
+    const { fetch } = globalThis
+    answerTrackWith(() => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+    readTrack.mockImplementation(realReadTrack())
+    await reads.readDue()
+    server.close()
+    // Without a `read`, what was read before is kept.
+    expect(saved).toEqual([{ setId: 's1', link: LINK, outcome: { error: "SoundCloud can't be reached, or answered unexpectedly" } }])
+    expect(lines.map((line) => JSON.parse(line).error)).toEqual(["SoundCloud's answer to /tracks/soundcloud:tracks:1 is not JSON"])
+    expect(lines.join('')).not.toContain('SeCrEt')
+  })
+
+  it("keeps nothing of a read that stops while SoundCloud's answer comes", async () => {
+    const { reads, readTrack, saved, lines } = setUp({ reads: [null] })
+    let answering!: () => void
+    const answered = new Promise<void>((resolve) => (answering = resolve))
+    // The track's answer starts, then nothing comes until the request is aborted, which fails reading it, as with Node's fetch.
+    answerTrackWith(async ({ signal }) => {
+      const body = new ReadableStream({
+        start(body) {
+          body.enqueue(new TextEncoder().encode('{"urn":'))
+          signal!.addEventListener('abort', () => body.error(signal!.reason), { once: true })
+          answering()
+        },
+      })
+      return new Response(body)
+    })
+    readTrack.mockImplementation(realReadTrack())
+    reads.start()
+    await answered
+    reads.stop()
+    await reads.stopped()
+    expect(saved).toEqual([])
+    expect(lines).toEqual([])
   })
 })

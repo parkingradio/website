@@ -8,7 +8,7 @@ import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artist
 import { GENRES, PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
 import { forgetPhoto, storePhoto } from '../artists/store.js'
 import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../artists/store.js'
-import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
+import { NoSoundCloudCredentials, soundCloudFailure } from '../radio/soundcloud-app.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { effectiveDescription } from './descriptions.js'
 import {
@@ -452,7 +452,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       return (await resolveTrack(link)) ?? { status: 400, error: 'SoundCloud shows no track at this link' }
     } catch (error) {
       if (error instanceof NoSoundCloudCredentials) return { status: 409, error: error.message }
-      app.log.error(error, 'Failed to resolve a track through SoundCloud')
+      app.log.error(soundCloudFailure(error), 'Failed to resolve a track through SoundCloud')
       return { status: 503, error: `The track cannot be resolved through SoundCloud: ${errorMessage(error)}` }
     }
   }

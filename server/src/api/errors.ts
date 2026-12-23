@@ -98,8 +98,15 @@ export function errorMessage(error: unknown): string {
 // ECONNREFUSED when none of the host's addresses accept connections.
 export function whyUnreachable(error: unknown): string {
   const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
-  const code = cause instanceof Error && 'code' in cause ? String(cause.code) : ''
-  return errorMessage(cause) || code || errorMessage(error)
+  return errorMessage(cause) || errorCode(cause) || errorMessage(error)
+}
+
+// The code of an error, or else of its cause, e.g. ECONNREFUSED for fetch's or a query's, or null when neither has one.
+// Only strings: a timeout's is a number that says nothing.
+export function errorCode(error: unknown): string | null {
+  const cause = error instanceof Error ? error.cause : undefined
+  for (const from of [error, cause]) if (from instanceof Error && 'code' in from && typeof from.code === 'string') return from.code
+  return null
 }
 
 // Whether a query failed because it broke the constraint `name`, e.g. a unique index. Drizzle wraps the database's
