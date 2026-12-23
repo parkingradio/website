@@ -4,7 +4,6 @@ import type { FastifyBaseLogger } from 'fastify'
 import { SoundCloudStatusError } from './soundcloud.js'
 import type { HlsStream, SoundCloudClient } from './soundcloud.js'
 import { trackStreams } from './streams.js'
-import type { StreamsByClient } from './streams.js'
 
 // Where to stream tracks from: what's kept of each track's stream, and for how long.
 
@@ -16,16 +15,14 @@ function setUp(lasts = 2 * HOUR) {
   let n = 0
   const hlsStream = vi.fn(async (): Promise<HlsStream> => ({ url: `https://cdn.test/${++n}.m3u8`, expiresAt: Date.now() + lasts }))
   const client = { hlsStream } as unknown as SoundCloudClient
-  const kept: StreamsByClient = new WeakMap()
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
-  const streams = trackStreams(log, kept)
+  const streams = trackStreams(log)
   return {
     hlsStream,
     lines,
     streams,
-    stream: (secret: string | null = 's-SeCrEt') => streams(client, '1', secret),
-    keys: () => [...(kept.get(client)?.keys() ?? [])],
+    stream: (trackId = '1') => streams(client, trackId),
   }
 }
 
@@ -38,21 +35,19 @@ describe('the streams of tracks', () => {
     vi.useRealTimers()
   })
 
-  it('forgets a stream, and its secret, once it expires, and gets a new one the next time it is asked for', async () => {
-    const { hlsStream, stream, keys } = setUp()
+  it('reuses a stream for 30 minutes, then gets a new one the next time it is asked for', async () => {
+    const { hlsStream, stream } = setUp()
     const first = await stream()
     await vi.advanceTimersByTimeAsync(29 * MINUTE)
     expect(await stream()).toEqual(first)
-    expect(keys()).toEqual(['1 s-SeCrEt'])
 
     await vi.advanceTimersByTimeAsync(MINUTE)
-    expect(keys()).toEqual([])
     expect(await stream()).not.toEqual(first)
     expect(hlsStream).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps a failure for 30 seconds, then forgets it, and asks again the next time', async () => {
-    const { hlsStream, stream, keys } = setUp()
+  it('keeps a failure for 30 seconds, then asks again the next time', async () => {
+    const { hlsStream, stream } = setUp()
     hlsStream.mockRejectedValueOnce(new Error('SoundCloud is down'))
     await expect(stream()).rejects.toThrow('SoundCloud is down')
     await vi.advanceTimersByTimeAsync(29 * 1000)
@@ -60,7 +55,6 @@ describe('the streams of tracks', () => {
     expect(hlsStream).toHaveBeenCalledTimes(1)
 
     await vi.advanceTimersByTimeAsync(1000)
-    expect(keys()).toEqual([])
     await expect(stream()).resolves.toMatchObject({ url: expect.any(String) })
     expect(hlsStream).toHaveBeenCalledTimes(2)
   })
@@ -81,7 +75,7 @@ describe('the streams of tracks', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(30 * 1000)
-    hlsStream.mockRejectedValueOnce(new Error('Something quoting https://cdn.test/1.m3u8?secret_token=s-SeCrEt'))
+    hlsStream.mockRejectedValueOnce(new Error('Something quoting https://cdn.test/1.m3u8?Signature=SeCrEt'))
     await expect(stream()).rejects.toThrow()
     expect(lines).toHaveLength(2)
     expect(JSON.parse(lines[1])).toMatchObject({ trackId: '1', error: 'Unexpected error: Error' })
@@ -108,17 +102,12 @@ describe('the streams of tracks', () => {
     expect(await stream()).not.toEqual(first)
   })
 
-  it("asks for a private track's stream again with its new secret, and for a public one's without one", async () => {
+  it("gets each track's own stream", async () => {
     const { hlsStream, stream } = setUp()
-    await stream('s-AbC123')
-    await stream('s-DeF456')
-    await stream(null)
-
-    expect(hlsStream.mock.calls).toEqual([
-      ['1', 's-AbC123'],
-      ['1', 's-DeF456'],
-      ['1', null],
-    ])
+    const first = await stream('1')
+    expect(await stream('2')).not.toEqual(first)
+    expect(await stream('1')).toEqual(first)
+    expect(hlsStream.mock.calls).toEqual([['1'], ['2']])
   })
 
   it('asks for a stream again through another client, e.g. once other credentials are entered', async () => {
@@ -126,7 +115,7 @@ describe('the streams of tracks', () => {
     const first = await stream()
     const other = { hlsStream: vi.fn(async () => ({ url: 'https://cdn.test/other.m3u8', expiresAt: Date.now() + 2 * HOUR })) }
 
-    expect(await streams(other as unknown as SoundCloudClient, '1', 's-SeCrEt')).not.toEqual(first)
+    expect(await streams(other as unknown as SoundCloudClient, '1')).not.toEqual(first)
     expect(other.hlsStream).toHaveBeenCalledOnce()
     expect(hlsStream).toHaveBeenCalledOnce()
   })

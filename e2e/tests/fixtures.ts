@@ -510,7 +510,7 @@ export const FILMED_SET: Schemas['PublicSet'] = {
   otherPerformanceType: '',
   genres: [],
   cancelled: false,
-  soundcloudTrack: { id: '1', url: null },
+  soundcloudTrack: { id: '1', url: 'https://soundcloud.com/parkingdotradio/aurore' },
   youtubeVideo: { id: FILMED_VIDEO, url: `https://www.youtube.com/watch?v=${FILMED_VIDEO}` },
   youtubeVideoOffsetMs: 4500,
   cover: `https://i.ytimg.com/vi/${FILMED_VIDEO}/maxresdefault.jpg`,

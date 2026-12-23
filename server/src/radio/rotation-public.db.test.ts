@@ -14,8 +14,8 @@ import type { TrackReads } from './track-reads.js'
 // Property-based tests of what the rotation of sets makes public (see "The rotation of sets" in
 // docs/design/server/radio.md, and "What's public" in events.md), against a real database: random sequences of changes to
 // the rotation, its sets, their sessions and their tracks, and of time passing, after each of which `GET /api/on-air` must
-// only give sets that are in the rotation and can be played, never a private link, and must give one whenever there's
-// one, as the team endpoint does. The rules of what's on air themselves are tested on their own, in rotation.test.ts.
+// only give sets that are in the rotation and can be played, and must give one whenever there's one, as the team endpoint
+// does. The rules of what's on air themselves are tested on their own, in rotation.test.ts.
 //
 // FC_SEED and FC_PATH replay a failure, as fast-check prints them, and FC_NUM_RUNS changes how many sequences are tried,
 // 20 by default, since the rules carry most of the weight.
@@ -28,7 +28,7 @@ const SETS_PER_SESSION = 3
 const states = new Map<string, TrackState>()
 const readTrack = async (link: string): Promise<TrackRead> => {
   const state = states.get(link) ?? 'playable'
-  return { state, durationMs: state === 'missing' ? null : HOUR, secretToken: /\/(s-[^/]+)$/.exec(link)?.[1] ?? null }
+  return { state, durationMs: state === 'missing' ? null : HOUR }
 }
 let testApp: RotationTestApp
 let database: TestDatabase
@@ -53,8 +53,7 @@ async function request(method: string, url: string, payload?: object) {
   return app.inject({ method: method as 'GET', url, payload, cookies: await sessionCookies() })
 }
 
-// What each run starts from: sessions of sets, each with a private track and a video, all announced, and an empty
-// rotation.
+// What each run starts from: sessions of sets, each with a track and a video, all announced, and an empty rotation.
 type World = { sessions: string[]; sets: string[]; links: string[] }
 
 async function setUp(): Promise<World> {
@@ -71,7 +70,7 @@ async function setUp(): Promise<World> {
       performanceTypes: [],
       otherPerformanceType: '',
       genres: [],
-      soundcloudTrack: `https://soundcloud.com/parking/set-${s}-${i}/s-SeCrEt${s}${i}`,
+      soundcloudTrack: `https://soundcloud.com/parking/set-${s}-${i}`,
       youtubeVideo: `vid${s}${i}`.padEnd(11, 'x'),
       applications: [],
     }))
@@ -139,7 +138,7 @@ async function playable(): Promise<Set<string>> {
 }
 
 describe('what the rotation of sets makes public', () => {
-  it('is only ever sets of the rotation that can be played, without private links, and one whenever there is one', async () => {
+  it('is only ever sets of the rotation that can be played, and one whenever there is one', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(operation, { minLength: 1, maxLength: 15 }), async (operations) => {
         const world = await setUp()
@@ -149,7 +148,6 @@ describe('what the rotation of sets makes public', () => {
 
           const onAir = await app.inject({ method: 'GET', url: '/api/on-air?upcoming=20' })
           expect(onAir.statusCode, onAir.body).toBe(200)
-          expect(onAir.body).not.toContain('SeCrEt')
           const { current, upcoming } = onAir.json() as { current: { set: { id: string } } | null; upcoming: { set: { id: string } }[] }
           const allowed = await playable()
           for (const { set: given } of [...(current ? [current] : []), ...upcoming]) expect(allowed, JSON.stringify(op)).toContain(given.id)

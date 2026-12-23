@@ -413,15 +413,15 @@ Requests send each of these as a string, or null, or a blank string, when there'
   [`GET /api/admin/ra-events`](ra-events.md#get-apiadminra-events) gives it, e.g. `"6683745"`, or a link to its page,
   `https://ra.co/events/<id>`, or the same on a subdomain of `ra.co`, e.g. `https://fr.ra.co/events/<id>`. It isn't
   checked against RA, so any event can be given, e.g. another promoter's. Several sessions can have the same one.
-- A set's `soundcloudTrack`: a link to the track on soundcloud.com, e.g.
-  `https://soundcloud.com/parkingdotradio/3tons`, or a private track's private link, which ends with its secret, e.g.
-  `https://soundcloud.com/parkingdotradio/3tons/s-AbC123`. Other links, e.g. the `on.soundcloud.com` ones that
-  SoundCloud's app shares, fail with 400. The link is reduced to `https://soundcloud.com/<account>/<track>`, with
-  `/s-<secret>` for a private link. When the set is saved, the server resolves it to the track through the SoundCloud
-  app (see [The SoundCloud app](radio.md#the-soundcloud-app)), and refuses links where SoundCloud shows no track. The
-  track can be any track SoundCloud shows. A link that reduces to the set's track's `url` isn't resolved again, and a
-  change that doesn't send `soundcloudTrack` keeps the set's track without resolving it, so that a set can be changed
-  while SoundCloud can't be reached.
+- A set's `soundcloudTrack`: a link to a public track on soundcloud.com, e.g.
+  `https://soundcloud.com/parkingdotradio/3tons`. A private link, which ends with its secret, e.g.
+  `https://soundcloud.com/parkingdotradio/3tons/s-AbC123`, fails with 400 (`"Only public SoundCloud tracks are
+  supported, and this link is private"`), and so do other links, e.g. the `on.soundcloud.com` ones that SoundCloud's app
+  shares. The link is reduced to `https://soundcloud.com/<account>/<track>`. When the set is saved, the server resolves
+  it to the track through the SoundCloud app (see [The SoundCloud app](radio.md#the-soundcloud-app)), and refuses links
+  where SoundCloud shows no track. The track can be any track SoundCloud shows. A link that reduces to the set's track's
+  `url` isn't resolved again, and a change that doesn't send `soundcloudTrack` keeps the set's track without resolving
+  it, so that a set can be changed while SoundCloud can't be reached.
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its
@@ -437,7 +437,7 @@ Responses give each one as an object, or null when there's none, with an `id` an
 | Field | `id` | `url` |
 |---|---|---|
 | `raEvent` | The event's id on RA | `https://ra.co/events/<id>` |
-| `soundcloudTrack` | SoundCloud's id for the track, which doesn't change when the track is renamed | The link it was resolved from, reduced as above: a private link mustn't be shown to the public, which events don't (see [Events](events.md#whats-public)) |
+| `soundcloudTrack` | SoundCloud's id for the track, which doesn't change when the track is renamed | The link it was resolved from, reduced as above |
 | `youtubeVideo` | The video's id | `https://www.youtube.com/watch?v=<id>` |
 
 A set's track and its video are recorded apart, the track by the studio and the video as the live's replay on YouTube,

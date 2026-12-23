@@ -479,8 +479,6 @@ export const setTrackReads = pgTable(
     // radio/track-states.ts), and its length in milliseconds, if it's known. Null until a read gets one.
     state: text('state').$type<TrackState>(),
     durationMs: integer('duration_ms'),
-    // What it takes to stream a private track, null for a public one. Never handed out.
-    secretToken: text('secret_token'),
     // When SoundCloud last answered, and when it was last asked.
     readAt: timestamp('read_at', { withTimezone: true }),
     attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),

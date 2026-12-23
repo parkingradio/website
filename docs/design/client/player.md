@@ -194,8 +194,7 @@ While the player holds a set from Archives, the bar is as high, and shows, from 
 the set's cover, or the placeholder (see [Covers, in Sessions](../server/sessions.md#covers)), then, one under the
 other, "archives", in a box, in place of "● rediffusion", with the artist, then its session, in lowercase, and its
 date, then its progress; then "● direct", which plays the radio, "soundcloud ↗", a link to its track that opens in a new
-tab, unless its link is private (see [What's public, in Events](../server/events.md#whats-public)), and the volume. The
-waveform isn't shown.
+tab, and the volume. The waveform isn't shown.
 
 Its progress is its position, a progress bar, and its length, in hours, minutes and seconds, without the hours under an
 hour, e.g. "4:05" or "1:02:50". The length shows once the stream has loaded, and until then, the progress bar can't be

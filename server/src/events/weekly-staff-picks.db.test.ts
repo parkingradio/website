@@ -50,7 +50,7 @@ async function addPicks(count: number): Promise<string[]> {
         const name = `${added}-${position}`
         return {
           ...{ createdBy: 'admin@example.com', sessionId, position, performanceTypes: [], otherPerformanceType: '', genres: [], status: 'done' as const },
-          ...{ soundcloudTrackId: name, soundcloudTrackUrl: `https://soundcloud.com/parking/${name}/s-Secret`, youtubeVideoId: name.padStart(11, '_') },
+          ...{ soundcloudTrackId: name, soundcloudTrackUrl: `https://soundcloud.com/parking/${name}`, youtubeVideoId: name.padStart(11, '_') },
           ...{ staffPick: true, staffPickUpdatedBy: 'admin@example.com' },
         }
       }),
@@ -167,7 +167,7 @@ async function announce(id: string, announced: boolean) {
 }
 
 describe('GET /api/weekly-staff-picks', () => {
-  it('gives them to anyone, as the public sets they are, without who made them staff picks or their private links', async () => {
+  it('gives them to anyone, as the public sets they are, without who made them staff picks', async () => {
     const app = Fastify()
     useZodSchemas(app)
     await app.register(eventsRoutes, { store, photos: NO_PHOTOS })
@@ -176,7 +176,7 @@ describe('GET /api/weekly-staff-picks', () => {
     const response = await app.inject({ method: 'GET', url: '/api/weekly-staff-picks' })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ ok: true, sets: [(await app.inject({ method: 'GET', url: `/api/sets/${id}` })).json().set] })
-    expect(response.json().sets[0]).toMatchObject({ id, staffPick: true, soundcloudTrack: { url: null } })
+    expect(response.json().sets[0]).toMatchObject({ id, staffPick: true })
     expect(Object.keys(response.json().sets[0]).filter((field) => field.startsWith('staffPick'))).toEqual(['staffPick'])
     await app.close()
   })

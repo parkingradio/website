@@ -166,7 +166,7 @@ describe('GET /api/events', () => {
           otherPerformanceType: 'Synthé',
           durationMinutes: null,
         }),
-        set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', youtubeVideo: 'aaaaaaaaaaa', genres: [] }),
+        set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/other-set', youtubeVideo: 'aaaaaaaaaaa', genres: [] }),
         set([ana], { performanceTypes: ['live-performance', 'dj'] }),
       ],
       { type: 'takeover', takeover: ondes, raEvent: '6683745', description: 'Une soirée', flyer: JPEG },
@@ -222,8 +222,7 @@ describe('GET /api/events', () => {
               otherPerformanceType: '',
               genres: [],
               cancelled: true,
-              // Its private link is a secret.
-              soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
+              soundcloudTrack: { id: 'track:https://soundcloud.com/parking/other-set', url: 'https://soundcloud.com/parking/other-set' },
               youtubeVideo: { id: 'aaaaaaaaaaa', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
               youtubeVideoOffsetMs: 0,
               cover: null,
@@ -290,11 +289,11 @@ describe('GET /api/sets', () => {
     const ondes = await createCollective('Les Ondes', [ana])
     const takeover = await createSession(
       PAST(10),
-      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/private-set/s-Secret1', youtubeVideo: 'aaaaaaaaaaa' })],
+      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/other-set', youtubeVideo: 'aaaaaaaaaaa' })],
       { type: 'takeover', takeover: ondes },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })
-    // A staff pick, cancelled, with its private link, though who made it one isn't public.
+    // A staff pick, cancelled, though who made it one isn't public.
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/staff-pick`, { staffPick: true })
     await createSession(PAST(11), [set([cyan])], { announced: false })
     const cancelled = await createSession(PAST(9), [set([cyan])])
@@ -329,8 +328,7 @@ describe('GET /api/sets', () => {
           otherPerformanceType: '',
           genres: ['techno'],
           cancelled: true,
-          // Its private link is a secret.
-          soundcloudTrack: { id: 'track:https://soundcloud.com/parking/private-set/s-Secret1', url: null },
+          soundcloudTrack: { id: 'track:https://soundcloud.com/parking/other-set', url: 'https://soundcloud.com/parking/other-set' },
           youtubeVideo: { id: 'aaaaaaaaaaa', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
           youtubeVideoOffsetMs: 0,
           cover: null,

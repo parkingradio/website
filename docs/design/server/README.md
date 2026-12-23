@@ -203,7 +203,7 @@ What the public site's pages and the public's calendar apps call, and `GET /heal
 | [`GET /api/sets`](events.md#get-apisets) | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded, cancelled or a staff pick, a time range |
 | [`GET /api/sets/:id`](events.md#get-apisetsid) | A public set, with a few of its event's fields |
 | [`GET /api/weekly-staff-picks`](events.md#get-apiweekly-staff-picks) | The staff picks the public is shown this week, at most 8 |
-| [`GET /api/sets/:id/stream`](events.md#get-apisetsidstream) | Where to stream a public set from, the radio's among them: its track on SoundCloud, private ones included, when it can be played in full |
+| [`GET /api/sets/:id/stream`](events.md#get-apisetsidstream) | Where to stream a public set from, the radio's among them: its track on SoundCloud, when it can be played in full |
 | [`GET /api/events/flyers/:image/:size`](events.md#get-apieventsflyersimagesize) | One of the sizes of a flyer that an event has |
 | [`GET /calendar.ics`](events.md#get-calendarics) | The calendar feed of the events, from a year back, however far ahead, in iCalendar, for calendar apps |
 

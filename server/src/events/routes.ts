@@ -7,8 +7,8 @@ import type { Photos } from '../artists/store.js'
 import { effectiveDescription } from '../sessions/descriptions.js'
 import { after, sessionTitle } from '../sessions/fields.js'
 import { lineup } from '../sessions/lineup.js'
-import { isPrivateTrackLink, raEventUrl, setCover, youtubeVideoUrl } from '../sessions/links.js'
-import { SessionBody, SetBody, SetsQuery, link } from '../sessions/routes.js'
+import { raEventUrl, setCover, youtubeVideoUrl } from '../sessions/links.js'
+import { SessionBody, SetBody, SetsQuery, link, soundcloudTrackLink } from '../sessions/routes.js'
 import type { StoredSession, StoredSet, StoredSetWithSession } from '../sessions/store.js'
 import type { EventsStore } from './store.js'
 import { WEEKS_PICKS } from './weekly-staff-picks.js'
@@ -24,17 +24,13 @@ export const EventSet = SetBody.pick({
   performanceTypes: true,
   otherPerformanceType: true,
   genres: true,
+  soundcloudTrack: true,
   youtubeVideo: true,
   youtubeVideoOffsetMs: true,
   cover: true,
   staffPick: true,
 })
-  .extend({
-    cancelled: z.boolean(),
-    soundcloudTrack: z
-      .object({ id: z.string(), url: z.string().nullable().meta({ description: 'Null when the link is a private link, which is a secret' }) })
-      .nullable(),
-  })
+  .extend({ cancelled: z.boolean() })
   .meta({ id: 'EventSet' })
 type EventSet = z.infer<typeof EventSet>
 
@@ -84,8 +80,7 @@ export function eventSet(row: StoredSet): EventSet {
     otherPerformanceType: row.otherPerformanceType,
     genres: row.genres,
     cancelled: row.status === 'cancelled',
-    soundcloudTrack:
-      row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: isPrivateTrackLink(row.soundcloudTrackUrl!) ? null : row.soundcloudTrackUrl },
+    soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     cover: setCover(row),

@@ -12,9 +12,6 @@ import type { TrackState } from './track-states.js'
 // fails the request with an error that says what was wrong (see `SoundCloudError`). The exception is a
 // track that's unexpected, which `readTrack` only reports, so that its set is skipped rather than its
 // read failing.
-//
-// Private tracks can be read too, through their private link, which ends with its secret, and streamed with their own
-// secret, which SoundCloud gives with the track.
 const API_ORIGIN = 'https://api.soundcloud.com'
 const TOKEN_URL = 'https://secure.soundcloud.com/oauth/token'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -36,25 +33,17 @@ const TokenResponse = z.object({
 type Token = z.infer<typeof TokenResponse> & { obtainedAt: number }
 
 const TRACK_URN = /^soundcloud:tracks:\d+$/
-// For a private track, its address on the API, with its secret, which is what's kept: the secret its streams take.
-const SecretUri = z
-  .string()
-  .startsWith(`${API_ORIGIN}/`)
-  .nullish()
-  .transform((uri) => (uri && new URL(uri).searchParams.get('secret_token')) || null)
 
-// What `readTrack` reads of a track: its state, its length in milliseconds, when it's known, and what it takes to stream it
-// when it's private, which mustn't be handed out. `problem` is what was unexpected, for the logs, when it's "unexpected".
-export type TrackRead = { state: TrackState; durationMs: number | null; secretToken: string | null; problem?: string }
+// What `readTrack` reads of a track: its state, and its length in milliseconds, when it's known. `problem` is what was
+// unexpected, for the logs, when it's "unexpected".
+export type TrackRead = { state: TrackState; durationMs: number | null; problem?: string }
 
-// A track, as `readTrack` reads it, which only needs what says whether it can be played, and its secret. It doesn't require
-// a private track's `secret_uri`, since the link it's read through has a secret too.
+// A track, as `readTrack` reads it, which only needs what says whether it can be played.
 const ReadTrack = z.object({
   urn: z.string().regex(TRACK_URN),
   duration: z.number().int().positive(),
   access: z.enum(['playable', 'preview', 'blocked']),
   streamable: z.boolean(),
-  secret_uri: SecretUri,
 })
 
 // A track of a user's, as `userTracks` reads it. `sharing` is checked when it's there, though an app's token is only shown
@@ -199,7 +188,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
   }
 
   // What a link on soundcloud.com leads to on the API, or null when SoundCloud shows nothing there. SoundCloud redirects
-  // to it, with the secret of a private link. Following the redirect would download what's there.
+  // to it. Following the redirect would download what's there.
   async function resolve(link: string, signal?: AbortSignal): Promise<URL | null> {
     const url = `${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`
     const response = await get(url, 'manual', signal)
@@ -230,9 +219,8 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     },
 
     /**
-     * The id of the track a link to it on soundcloud.com leads to, e.g. "https://soundcloud.com/user/name", or
-     * "https://soundcloud.com/user/name/s-secret" for a private one. Null when SoundCloud shows no track there, e.g.
-     * because the link is to a user or a playlist, or the private link was reset.
+     * The id of the track a link to it on soundcloud.com leads to, e.g. "https://soundcloud.com/user/name". Null when
+     * SoundCloud shows no track there, e.g. because the link is to a user or a playlist, or the track is private.
      */
     async resolveTrack(link: string): Promise<string | null> {
       const resolved = await resolve(link)
@@ -254,25 +242,22 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     },
 
     /**
-     * Reads the track with SoundCloud's id `trackId` through `link`, a link to it on soundcloud.com, or a private track's
-     * private link, as the set it's the track of has it. It's resolved, as when the set was saved, then read where SoundCloud
-     * redirects, which has the secret of a private link. A private track's secret is that of its `secret_uri`, which its
-     * streams take, or else, without one, that of the redirect. Throws when SoundCloud can't be reached, or answers with an
-     * error other than a 404, or `signal` aborts.
+     * Reads the track with SoundCloud's id `trackId` through `link`, a link to it on soundcloud.com, as the set it's the
+     * track of has it. It's resolved, as when the set was saved, then read where SoundCloud redirects. Throws when SoundCloud
+     * can't be reached, or answers with an error other than a 404, or `signal` aborts.
      */
     async readTrack(link: string, trackId: string, signal?: AbortSignal): Promise<TrackRead> {
-      const missing: TrackRead = { state: 'missing', durationMs: null, secretToken: null }
+      const missing: TrackRead = { state: 'missing', durationMs: null }
       const resolved = await resolve(link, signal)
       // A link that leads to another track now is as if the set's track were gone.
       if (!resolved || TRACK_PATH.exec(resolved.pathname)?.[1] !== trackId) return missing
-      const secretToken = resolved.searchParams.get('secret_token')
       try {
-        const { duration, access, streamable, secret_uri } = await getJson(resolved.href, ReadTrack, signal)
+        const { duration, access, streamable } = await getJson(resolved.href, ReadTrack, signal)
         const state = access !== 'playable' ? access : streamable ? 'playable' : 'not-streamable'
-        return { state, durationMs: duration, secretToken: secret_uri ?? secretToken }
+        return { state, durationMs: duration }
       } catch (error) {
         if (error instanceof SoundCloudStatusError && error.status === 404) return missing
-        if (error instanceof UnexpectedAnswer) return { state: 'unexpected', durationMs: null, secretToken, problem: error.message }
+        if (error instanceof UnexpectedAnswer) return { state: 'unexpected', durationMs: null, problem: error.message }
         throw error
       }
     },
@@ -300,13 +285,12 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       return tracks
     },
 
-    /** Where a track can be streamed from, without credentials. A private track needs its secret. */
-    async hlsStream(trackId: string, secretToken: string | null): Promise<HlsStream> {
-      const secret = secretToken ? `?secret_token=${encodeURIComponent(secretToken)}` : ''
-      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams${secret}`, Streams)
+    /** Where a track can be streamed from, without credentials. */
+    async hlsStream(trackId: string): Promise<HlsStream> {
+      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams`, Streams)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
-      // Errors don't quote either URL, which can have the track's secret, or be the stream itself.
+      // Errors don't quote the signed URL, which anyone can stream from.
       const response = await get(hls_aac_160_url, 'manual')
       await response.body?.cancel()
       if (response.status >= 400) throw statusError(hls_aac_160_url, response)
@@ -341,7 +325,7 @@ function signedUrlExpiry(url: string): number {
 
 // Why asking SoundCloud something failed. Its message is the server's own, so it can be logged: it names requests by their
 // path, without their query, and never quotes what SoundCloud answered (but see `linkForm`), since both can have secrets,
-// e.g. a private track's. For the same reason, it never has the error it comes from, if any, as its cause.
+// e.g. a token, or a stream's signed URL. For the same reason, it never has the error it comes from, if any, as its cause.
 export class SoundCloudError extends Error {}
 
 // SoundCloud answered with something unexpected, which its message says. About a track, it's what makes it "unexpected".

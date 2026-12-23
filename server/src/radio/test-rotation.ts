@@ -25,9 +25,9 @@ import type { TrackReads } from './track-reads.js'
 // with the routes of the rotation, those of sessions and artists, which its sets are added and changed through, those
 // of the events, which give the public sets that it puts on air, and a fake SoundCloud, which reads tracks with
 // `readTrack` while `entered` says that the credentials of the SoundCloud app are entered, and gives their streams with
-// `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each link is its own track, whose id is
-// the link without its secret. Requests wait for the reads of tracks for `readWaitMs`, when it's given. The app logs to
-// `logs`, when it's given.
+// `hlsStream`, by default one on cdn.test for each track, which lasts 2 hours. Each link is its own track, whose id is made
+// from the link, except those that `renamed` has, each with another link to its track. Requests wait for the reads of
+// tracks for `readWaitMs`, when it's given. The app logs to `logs`, when it's given.
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
@@ -39,8 +39,9 @@ export async function rotationTestApp(
     entered = () => true,
     hlsStream = HLS_STREAM,
     readWaitMs,
+    renamed = new Map(),
     logs,
-  }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream']; readWaitMs?: number; logs?: string[] } = {},
+  }: { entered?: () => boolean; hlsStream?: SoundCloudClient['hlsStream']; readWaitMs?: number; renamed?: Map<string, string>; logs?: string[] } = {},
 ): Promise<RotationTestApp> {
   process.env.JWT_SECRET = 'test-secret'
   const database = await testDatabase()
@@ -48,7 +49,7 @@ export async function rotationTestApp(
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  const resolveTrack = async (link: string) => `track:${link.replace(/\/s-[^/]+$/, '')}`
+  const resolveTrack = async (link: string) => `track:${renamed.get(link) ?? link}`
   await app.register(sessionsRoutes, { store: sessionsStore(database.db), photos: NO_PHOTOS, resolveTrack })
   await app.register(artistsRoutes, { store: artistsStore(database.db), photos: NO_PHOTOS })
   await app.register(eventsRoutes, { store: eventsStore(database.db), photos: NO_PHOTOS })

@@ -5,7 +5,7 @@ import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from './stand-in-tracks.js'
 describe('the stand-in for SoundCloud', () => {
   it('accepts any credentials, and gives no streams', async () => {
     expect(await soundCloudStandIn.checkCredentials()).toBe(true)
-    await expect(soundCloudStandIn.hlsStream('1', null)).rejects.toThrow()
+    await expect(soundCloudStandIn.hlsStream('1')).rejects.toThrow()
   })
 
   it('shows a user at any link to one, with the same URN each time, but none at a link to a track', async () => {
@@ -19,20 +19,18 @@ describe('the stand-in for SoundCloud', () => {
   it('shows the tracks it knows as they are on SoundCloud', async () => {
     for (const { link, id, durationMs } of STAND_IN_TRACKS) {
       expect(await soundCloudStandIn.resolveTrack(link)).toBe(id)
-      expect(await soundCloudStandIn.readTrack(link, id)).toEqual({ state: 'playable', durationMs, secretToken: null })
+      expect(await soundCloudStandIn.readTrack(link, id)).toEqual({ state: 'playable', durationMs })
     }
   })
 
-  it('makes up the same id and length for a link each time, and for its private link, from 40 to 90 minutes', async () => {
+  it('makes up the same id and length for a link each time, from 40 to 90 minutes', async () => {
     const link = 'https://soundcloud.com/parkingdotradio/made-up'
     const id = await soundCloudStandIn.resolveTrack(link)
     expect(id).toMatch(/^\d+$/)
-    expect(await soundCloudStandIn.resolveTrack(`${link}/s-AbC123`)).toBe(id)
     expect(await soundCloudStandIn.resolveTrack('https://soundcloud.com/parkingdotradio/made-up-too')).not.toBe(id)
     const read = await soundCloudStandIn.readTrack(link, id!)
-    expect(await soundCloudStandIn.readTrack(`${link}/s-AbC123`, id!)).toEqual({ ...read, secretToken: 's-AbC123' })
+    expect(await soundCloudStandIn.readTrack(link, id!)).toEqual(read)
     expect(read.state).toBe('playable')
-    expect(read.secretToken).toBeNull()
     expect(read.durationMs! % 1000).toBe(0)
     expect(read.durationMs).toBeGreaterThanOrEqual(40 * 60 * 1000)
     expect(read.durationMs).toBeLessThan(90 * 60 * 1000)
@@ -46,7 +44,7 @@ describe('the stand-in for SoundCloud', () => {
 
   it("shows no track at a link that leads to another one than the set's", async () => {
     const [{ link }] = STAND_IN_TRACKS
-    expect(await soundCloudStandIn.readTrack(link, '1')).toEqual({ state: 'missing', durationMs: null, secretToken: null })
+    expect(await soundCloudStandIn.readTrack(link, '1')).toEqual({ state: 'missing', durationMs: null })
   })
 
   it("lists the tracks it knows as any user's, and none it makes up", async () => {

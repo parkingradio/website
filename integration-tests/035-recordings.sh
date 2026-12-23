@@ -4,7 +4,7 @@
 # SoundCloud and YouTube that .env.example has the server use (SOUNDCLOUD_STAND_IN and YOUTUBE_STAND_IN), which list the
 # tracks of server/src/radio/stand-in-tracks.ts and the videos of server/src/video/stand-in-videos.ts:
 # - once the credentials are entered, with Parking Radio's account, they're listed, the most recent first
-# - each one has the set it's linked to, if any, but a set's private or made-up track, or its made-up video, isn't listed
+# - each one has the set it's linked to, if any, but a set's made-up track, or its made-up video, isn't listed
 # - they're narrowed down to those linked to a set, or those dated in a time range, which has to be one
 # What's refused before the credentials are entered is checked by 015-soundcloud-credentials.sh and 025-video.sh.
 
@@ -17,7 +17,7 @@ readonly VIDEOS="${BASE_URL}/api/admin/video/youtube-videos"
 readonly TRACK='https://soundcloud.com/parkingdotradio/mayb'
 readonly TRACK_ID='2451855138'
 readonly VIDEO='V6ydTaH4Uls'
-readonly MADE_UP_TRACK='https://soundcloud.com/parkingdotradio/integration-recordings/s-SeCrEt35'
+readonly MADE_UP_TRACK='https://soundcloud.com/parkingdotradio/integration-recordings'
 
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 
@@ -34,7 +34,7 @@ expect_status 200
 expect_body '^\{"ok":true,"total":[0-9]+,"videos":\[\{"id":"'
 expect_body_contains '{"id":"ssDxPTmNWIw","url":"https://www.youtube.com/watch?v=ssDxPTmNWIw","title":"CECH | parking.radio | 2026.12.10","publishedAt":"2026-12-11T03:03:34-05:00","liveStartedAt":"2026-12-10T13:32:22-05:00","set":'
 
-echo "  each one has the set it's linked to, if any, but a set's private or made-up track, or its made-up video, isn't listed"
+echo "  each one has the set it's linked to, if any, but a set's made-up track, or its made-up video, isn't listed"
 request --header "Cookie: ${cookie}" --form-string 'artist={"name":"Enregistreuse"}' "${BASE_URL}/api/admin/artists"
 expect_status 200
 artist="$(body_id)"
@@ -54,7 +54,6 @@ expect_status 200
 expect_body_contains "{\"id\":\"${TRACK_ID}\",\"url\":\"${TRACK}\","
 expect_body_contains "$LINKED_SET"
 expect_body_lacks 'integration-recordings'
-expect_body_lacks 'SeCrEt35'
 json GET "$VIDEOS"
 expect_status 200
 expect_body_contains "{\"id\":\"${VIDEO}\","

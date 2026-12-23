@@ -2153,6 +2153,17 @@
               ]
             }
           },
+          "soundcloudTrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
+          },
           "youtubeVideo": {
             "anyOf": [
               {
@@ -2182,33 +2193,6 @@
           },
           "cancelled": {
             "type": "boolean"
-          },
-          "soundcloudTrack": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "url": {
-                    "description": "Null when the link is a private link, which is a secret",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "id",
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -2218,12 +2202,12 @@
           "performanceTypes",
           "otherPerformanceType",
           "genres",
+          "soundcloudTrack",
           "youtubeVideo",
           "youtubeVideoOffsetMs",
           "cover",
           "staffPick",
-          "cancelled",
-          "soundcloudTrack"
+          "cancelled"
         ],
         "additionalProperties": false
       },
@@ -2984,6 +2968,17 @@
               ]
             }
           },
+          "soundcloudTrack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
+          },
           "youtubeVideo": {
             "anyOf": [
               {
@@ -3013,33 +3008,6 @@
           },
           "cancelled": {
             "type": "boolean"
-          },
-          "soundcloudTrack": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "url": {
-                    "description": "Null when the link is a private link, which is a secret",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "id",
-                  "url"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "session": {
             "type": "object",
@@ -3085,12 +3053,12 @@
           "performanceTypes",
           "otherPerformanceType",
           "genres",
+          "soundcloudTrack",
           "youtubeVideo",
           "youtubeVideoOffsetMs",
           "cover",
           "staffPick",
           "cancelled",
-          "soundcloudTrack",
           "session"
         ],
         "additionalProperties": false
@@ -3540,7 +3508,7 @@
                 "type": "null"
               }
             ],
-            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
           },
           "youtubeVideo": {
             "anyOf": [
@@ -3673,7 +3641,7 @@
                 "type": "null"
               }
             ],
-            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
           },
           "youtubeVideo": {
             "anyOf": [
@@ -3866,7 +3834,7 @@
                 "type": "null"
               }
             ],
-            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
           },
           "youtubeVideo": {
             "anyOf": [
@@ -4346,7 +4314,7 @@
                 "type": "null"
               }
             ],
-            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
           },
           "youtubeVideo": {
             "anyOf": [
@@ -4589,7 +4557,7 @@
             "description": "Most important first. Those that are there twice are dropped, keeping the first"
           },
           "soundcloudTrack": {
-            "description": "A link to the track on soundcloud.com, or its private link. Null, or blank, for none",
+            "description": "A link to a public track on soundcloud.com: a private link is refused. Null, or blank, for none",
             "type": [
               "string",
               "null"
@@ -4775,7 +4743,7 @@
                 "type": "null"
               }
             ],
-            "description": "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public"
+            "description": "SoundCloud's id for the track, and the link it was resolved from"
           },
           "youtubeVideo": {
             "anyOf": [
@@ -6532,7 +6500,7 @@
     },
     "/api/sets/{id}/stream": {
       "get": {
-        "summary": "Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full",
+        "summary": "Where to stream a public set from: its track on SoundCloud, when it can be played in full",
         "tags": [
           "Events"
         ],
@@ -12104,7 +12072,7 @@
             "in": "query",
             "name": "recorded",
             "required": false,
-            "description": "true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out"
+            "description": "true for only the sets with a SoundCloud track or a YouTube video, false for only those with neither: both when it is left out"
           },
           {
             "schema": {
@@ -12409,7 +12377,7 @@
                     "description": "Most important first. Those that are there twice are dropped, keeping the first"
                   },
                   "soundcloudTrack": {
-                    "description": "A link to the track on soundcloud.com, or its private link. Null, or blank, for none",
+                    "description": "A link to a public track on soundcloud.com: a private link is refused. Null, or blank, for none",
                     "type": [
                       "string",
                       "null"
@@ -13549,7 +13517,7 @@
             "in": "query",
             "name": "recorded",
             "required": false,
-            "description": "true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out"
+            "description": "true for only the sets with a SoundCloud track or a YouTube video, false for only those with neither: both when it is left out"
           },
           {
             "schema": {

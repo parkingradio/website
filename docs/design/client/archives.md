@@ -33,19 +33,18 @@ Wherever the page shows a set, it shows:
   once it's about to come into view, or, when it has none, a plain placeholder.
 - In the list, "soundcloud ↗", a link to its track on SoundCloud, which opens in a new tab, and which screen readers
   name after the set, with its artist as written rather than in capitals, e.g. "soundcloud : Talia, vendredi 13
-  novembre 2026". A set whose track's link is private, or that has no track, has none. Cards, in ℗picks and in the
-  grid, have no "soundcloud ↗".
+  novembre 2026". A set that has no track has none. Cards, in ℗picks and in the grid, have no "soundcloud ↗".
 
-A set that has a track on SoundCloud, even one whose link is private, can be played: the player plays it from its start,
-as a set from Archives (see [A set from Archives, in Player](player.md#a-set-from-archives)), and its stream is only
-asked for then. Its ▶, in the list, between its date and its cover, plays it, and while it plays, is a pause button,
-which pauses it. Screen readers name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre
-2026", or "pause : …". Its cover does the same, with a click, without being named apart. On cards, the cover is the
-button, named as ▶ is, with ▶ over it, while it's hovered or has the focus, and always on screens that can't hover,
-like phones. While the player holds the set, a small equalizer is shown before its artist, which moves while it plays,
-except for visitors who asked for less motion, and its button stays shown, as pause while it plays. When the player
-says the set can't be played at all, its button can't be pressed. A set that has no track can't be played: its cover,
-or its placeholder, is only a picture, which screen readers skip.
+A set that has a track on SoundCloud can be played: the player plays it from its start, as a set from Archives (see
+[A set from Archives, in Player](player.md#a-set-from-archives)), and its stream is only asked for then. Its ▶, in the
+list, between its date and its cover, plays it, and while it plays, is a pause button, which pauses it. Screen readers
+name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre 2026", or "pause : …". Its cover
+does the same, with a click, without being named apart. On cards, the cover is the button, named as ▶ is, with ▶ over
+it, while it's hovered or has the focus, and always on screens that can't hover, like phones. While the player holds the
+set, a small equalizer is shown before its artist, which moves while it plays, except for visitors who asked for less
+motion, and its button stays shown, as pause while it plays. When the player says the set can't be played at all, its
+button can't be pressed. A set that has no track can't be played: its cover, or its placeholder, is only a picture,
+which screen readers skip.
 
 ## Header
 

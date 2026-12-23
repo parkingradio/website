@@ -15,12 +15,12 @@ import { READ_AGAIN_AFTER_MS, RETRY_AFTER_MS, trackReads } from './track-reads.j
 // SoundCloud app of their own.
 
 const NOW = Date.parse('2026-11-27T12:00:00Z')
-const LINK = 'https://soundcloud.com/parkingdotradio/3tons/s-SeCrEt42'
-const PLAYABLE: TrackRead = { state: 'playable', durationMs: 3_600_000, secretToken: 's-SeCrEt42' }
+const LINK = 'https://soundcloud.com/parkingdotradio/3tons'
+const PLAYABLE: TrackRead = { state: 'playable', durationMs: 3_600_000 }
 
 function stored(fields: Partial<StoredTrackRead> = {}): StoredTrackRead {
   const at = new Date(NOW - 1000)
-  return { setId: 's1', link: LINK, state: 'playable', durationMs: 3_600_000, secretToken: null, readAt: at, attemptedAt: at, error: null, ...fields }
+  return { setId: 's1', link: LINK, state: 'playable', durationMs: 3_600_000, readAt: at, attemptedAt: at, error: null, ...fields }
 }
 
 function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}) {
@@ -83,12 +83,12 @@ describe('reading the tracks of the rotation', () => {
     expect(readTrack.mock.calls.map(([, trackId]) => trackId)).toEqual(['1', '3'])
   })
 
-  it('keeps why a read failed, as its own message, without what SoundCloud answered, nor the secret', async () => {
+  it('keeps why a read failed, as its own message, without what SoundCloud answered', async () => {
     const { reads, readTrack, saved, lines } = setUp({ reads: [null, null, null] })
     readTrack
       .mockRejectedValueOnce(new SoundCloudStatusError('SoundCloud responded to /tracks/soundcloud:tracks:1 with 503', 503))
-      .mockRejectedValueOnce(new Error(`Unexpected SoundCloud answer: {"secret_uri": "${LINK}"}`))
-      .mockRejectedValueOnce(new SoundCloudUnreachable('https://api.soundcloud.com/resolve?url=s-SeCrEt42', new DOMException('Aborted', 'TimeoutError')))
+      .mockRejectedValueOnce(new Error(`Unexpected SoundCloud answer: {"title": "SeCrEt42"}`))
+      .mockRejectedValueOnce(new SoundCloudUnreachable('https://api.soundcloud.com/resolve?url=SeCrEt42', new DOMException('Aborted', 'TimeoutError')))
     await reads.readDue()
     expect(saved.map(({ outcome }) => outcome).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual([
       { error: "SoundCloud can't be reached, or answered unexpectedly" },
@@ -105,7 +105,7 @@ describe('reading the tracks of the rotation', () => {
 
   it('logs what was unexpected about a track, which never quotes its values', async () => {
     const { reads, readTrack, saved, lines } = setUp({ reads: [null] })
-    readTrack.mockResolvedValue({ state: 'unexpected', durationMs: null, secretToken: null, problem: '✖ Invalid option → at access' })
+    readTrack.mockResolvedValue({ state: 'unexpected', durationMs: null, problem: '✖ Invalid option → at access' })
     await reads.readDue()
     expect(saved[0].outcome).toMatchObject({ read: { state: 'unexpected' } })
     expect(lines.join('\n')).toContain('Invalid option')
@@ -168,7 +168,7 @@ describe('reading the tracks of the rotation', () => {
   it("takes SoundCloud's answer for a read that failed when it's cut short, even if fetch takes it for a whole one", async () => {
     const { reads, readTrack, saved, lines } = setUp({ reads: [stored({ readAt: new Date(NOW - READ_AGAIN_AFTER_MS) })] })
     // Without a length or chunks, an answer over HTTP/1.1 ends when the connection closes.
-    const server = createServer((socket) => socket.once('data', () => socket.end('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"secret_uri": "s-SeCrEt42')))
+    const server = createServer((socket) => socket.once('data', () => socket.end('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"title": "SeCrEt42')))
     await once(server.listen(0, '127.0.0.1'), 'listening')
     const { fetch } = globalThis
     answerTrackWith(() => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))

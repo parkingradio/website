@@ -67,9 +67,7 @@ export const SetBody = z
     performanceTypes: z.array(PerformanceType),
     otherPerformanceType: z.string(),
     genres: z.array(Genre),
-    soundcloudTrack: Link.nullable().meta({
-      description: "SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public",
-    }),
+    soundcloudTrack: Link.nullable().meta({ description: "SoundCloud's id for the track, and the link it was resolved from" }),
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video" }),
     cover: z
@@ -154,7 +152,7 @@ export const SetsQuery = {
     .optional()
     .meta({ description: 'Only the sets with any of these genres among their genres' }),
   recorded: trueOrFalse('recorded').meta({
-    description: 'true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out',
+    description: 'true for only the sets with a SoundCloud track or a YouTube video, false for only those with neither: both when it is left out',
   }),
   staffPick: trueOrFalse('staffPick').meta({ description: 'true for only the staff picks, false for only the other sets: both when it is left out' }),
 }
@@ -245,7 +243,7 @@ export function link(id: string | null, url: (id: string) => string): z.infer<ty
   return id === null ? null : { id, url: url(id) }
 }
 
-// A set's track on SoundCloud, as the team endpoints give it, with the link it was resolved from, which can be private.
+// A set's track on SoundCloud, as the endpoints give it, with the link it was resolved from.
 export function soundcloudTrackLink(row: Pick<StoredSet, 'soundcloudTrackId' | 'soundcloudTrackUrl'>): z.infer<typeof Link> | null {
   return row.soundcloudTrackId === null ? null : { id: row.soundcloudTrackId, url: row.soundcloudTrackUrl! }
 }

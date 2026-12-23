@@ -72,7 +72,6 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
     let reading = underWay.get(key)
     if (!reading) {
       reading = read(track)
-        // Without the query's values, which have the link, and the secret of a private track.
         .catch((error: unknown) =>
           log.error({ err: withoutValues(error), setId: track.setId, trackId: track.trackId }, 'Failed to keep what was read of the track of a set'),
         )

@@ -377,10 +377,10 @@ has:
 
 "SoundCloud" picks the set's track among Parking Radio's tracks (see
 [Parking Radio's tracks](../../server/radio.md#parking-radios-tracks)), and "YouTube" its video among the channel's
-videos (see [The channel's videos](../../server/video.md#the-channels-videos)), or takes its link, e.g. a private
-track's, another account's or an unlisted video's, or "Aucune piste SoundCloud" or "Aucune vidéo YouTube". Each field
-lists none first, then those read, the most recent first. A link that isn't among them, e.g. a private track's or a
-renamed track's old link, isn't listed once picked, even the set's own: only the field shows it, as its link. Each one
+videos (see [The channel's videos](../../server/video.md#the-channels-videos)), or takes its link, e.g. another
+account's track's or an unlisted video's, or "Aucune piste SoundCloud" or "Aucune vidéo YouTube". Each field lists none
+first, then those read, the most recent first. A link that isn't among them, e.g. another account's track's or a renamed
+track's old link, isn't listed once picked, even the set's own: only the field shows it, as its link. Each one
 read is shown by its title and the day it's dated by in Québec, e.g. "CECH | parking.radio | 2026.12.10, jeu. 10 déc.
 2026", and searched by them, its day written out, as the lists are searched (see [Searching
 lists](layout.md#searching-lists)). One that's another set's is greyed out, marked with that set's name (see
@@ -389,7 +389,8 @@ belongs to at most one set (see [Rules](../../server/sessions.md#rules)). A link
 video on YouTube, as a set takes them, with or without its `https://`, but not a video's id alone, finds the one it
 leads to among those read, or else is offered as itself, and is sent as the server reduces it. Leaving the field with a
 link to another set's says so, naming it, e.g. « Cette piste est celle d'un autre set (Set de Aurore, HAUTE RIVE
-TAKEOVER, sam. 14 nov. 2026). ». Once a track or a video is picked, the form links to it, showing its address. The
+TAKEOVER, sam. 14 nov. 2026). », and leaving "SoundCloud" with a private link says « Ce lien est privé : seules les
+pistes publiques sont acceptées. ». Once a track or a video is picked, the form links to it, showing its address. The
 fields don't wait for the lists: until they're read, or when they can't be, e.g. until the credentials they're read with
 are entered, only none and links can be picked, and the field says when they couldn't be read. "YouTube" then says to
 paste the video's link, which the server doesn't check against YouTube, but "SoundCloud" doesn't: the server reads a

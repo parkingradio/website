@@ -902,7 +902,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where to stream a public set from: its track on SoundCloud, private ones included, when it can be played in full */
+        /** Where to stream a public set from: its track on SoundCloud, when it can be played in full */
         get: {
             parameters: {
                 query?: never;
@@ -4543,6 +4543,8 @@ export interface components {
             performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
+            soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
@@ -4551,11 +4553,6 @@ export interface components {
             /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
             staffPick: boolean;
             cancelled: boolean;
-            soundcloudTrack: {
-                id: string;
-                /** @description Null when the link is a private link, which is a secret */
-                url: string | null;
-            } | null;
         };
         Feature: {
             id: components["schemas"]["FeatureId"];
@@ -4726,6 +4723,8 @@ export interface components {
             performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
+            soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
@@ -4734,11 +4733,6 @@ export interface components {
             /** @description Whether it's one of the team's staff picks, which the team calls ℗picks */
             staffPick: boolean;
             cancelled: boolean;
-            soundcloudTrack: {
-                id: string;
-                /** @description Null when the link is a private link, which is a secret */
-                url: string | null;
-            } | null;
             /** @description Its session's id, title, start and takeover, as its event gives them */
             session: {
                 id: string;
@@ -4856,7 +4850,7 @@ export interface components {
             /** @description The artists who played, in order */
             performers: components["schemas"]["Reference"][];
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
@@ -4872,7 +4866,7 @@ export interface components {
             /** @description The artists who played, in order */
             performers: components["schemas"]["Reference"][];
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
@@ -4903,7 +4897,7 @@ export interface components {
             /** @description The artists who played, in order */
             performers: components["schemas"]["Reference"][];
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
@@ -4992,7 +4986,7 @@ export interface components {
             performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
@@ -5033,7 +5027,7 @@ export interface components {
             otherPerformanceType: string;
             /** @description Most important first. Those that are there twice are dropped, keeping the first */
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description A link to the track on soundcloud.com, or its private link. Null, or blank, for none */
+            /** @description A link to a public track on soundcloud.com: a private link is refused. Null, or blank, for none */
             soundcloudTrack: string | null;
             /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
             youtubeVideo: string | null;
@@ -5066,7 +5060,7 @@ export interface components {
             performanceTypes: ("dj" | "vinyl" | "live-performance" | "rap" | "full-band")[];
             otherPerformanceType: string;
             genres: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-            /** @description SoundCloud's id for the track, and the link it was resolved from: a private track's private link must not be shown to the public */
+            /** @description SoundCloud's id for the track, and the link it was resolved from */
             soundcloudTrack: components["schemas"]["SessionLink"] | null;
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
@@ -8281,7 +8275,7 @@ export interface operations {
                 takeover?: string;
                 /** @description Only the sets with any of these genres among their genres */
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-                /** @description true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out */
+                /** @description true for only the sets with a SoundCloud track or a YouTube video, false for only those with neither: both when it is left out */
                 recorded?: boolean;
                 /** @description true for only the staff picks, false for only the other sets: both when it is left out */
                 staffPick?: boolean;
@@ -8497,7 +8491,7 @@ export interface operations {
                     otherPerformanceType?: string;
                     /** @description Most important first. Those that are there twice are dropped, keeping the first */
                     genres?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-                    /** @description A link to the track on soundcloud.com, or its private link. Null, or blank, for none */
+                    /** @description A link to a public track on soundcloud.com: a private link is refused. Null, or blank, for none */
                     soundcloudTrack?: string | null;
                     /** @description A link to the video on YouTube, or its id. Null, or blank, for none */
                     youtubeVideo?: string | null;
@@ -8966,7 +8960,7 @@ export interface operations {
                 takeover?: string;
                 /** @description Only the sets with any of these genres among their genres */
                 genre?: ("house" | "deep-house" | "tech-house" | "afro-house" | "amapiano" | "disco" | "nu-disco" | "italo" | "techno" | "hard-techno" | "minimal" | "acid" | "electro" | "trance" | "ebm-industrial" | "drum-and-bass" | "jungle" | "breakbeat" | "uk-garage" | "dubstep" | "bass" | "footwork-juke" | "baile-funk" | "hip-hop" | "rap" | "trap" | "rnb" | "funk-soul" | "jazz" | "reggae-dub" | "dancehall" | "reggaeton-latin" | "afrobeat" | "cumbia" | "ambient" | "downtempo" | "experimental" | "noise" | "leftfield" | "pop" | "indie-rock" | "punk" | "synthwave" | "hardcore-gabber")[];
-                /** @description true for only the sets with a SoundCloud track, even one whose link is private, or a YouTube video, false for only those with neither: both when it is left out */
+                /** @description true for only the sets with a SoundCloud track or a YouTube video, false for only those with neither: both when it is left out */
                 recorded?: boolean;
                 /** @description true for only the staff picks, false for only the other sets: both when it is left out */
                 staffPick?: boolean;
