@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { multipartBody } from '../api/test-multipart.js'
@@ -475,6 +475,101 @@ describe('the rotation of sets', () => {
     const final = await rotation()
     expect(final.sets.every(({ id }: { id: string }) => !all.slice(6).includes(id))).toBe(true)
     if (final.current) expect(final.sets.map(({ id }: { id: string }) => id)).toContain(final.current.setId)
+  })
+})
+
+describe('the tracks of the rotation', () => {
+  // As if every track had been read `ms` earlier.
+  const age = (ms: number) => database.db.execute(sql`update set_track_reads set read_at = read_at - ${`${ms} milliseconds`}::interval`)
+  const missing: TrackRead = { state: 'missing', durationMs: null, secretToken: null }
+
+  it('are read again before their set goes on air, so that one that cannot be played anymore never does', async () => {
+    const session = await createSession(3)
+    const [a, b, c] = setIds(session)
+    await putRotation([a, b, c])
+    await age(50 * MINUTE)
+    await rewind(46 * MINUTE)
+    answers.set(linkOf(session, 1), missing)
+    readTrack.mockClear()
+    await reads.readDue()
+    expect((await onAir()).upcoming.map(({ set }: { set: { id: string } }) => set.id)).toEqual([c])
+    // c, which comes next then, is checked too.
+    await reads.readDue()
+    expect(readTrack.mock.calls.map(([link]) => link)).toEqual([linkOf(session, 1), linkOf(session, 2)])
+    await rewind(14 * MINUTE)
+    expect(await onAirId()).toBe(c)
+  })
+
+  it('are read again when changing the rotation puts their set on air, and the next one goes on air if it cannot be played anymore', async () => {
+    const session = await createSession(3)
+    const [a, b, c] = setIds(session)
+    await putRotation([a, b, c])
+    await age(50 * MINUTE)
+    answers.set(linkOf(session, 1), missing)
+    readTrack.mockClear()
+    const changed = (await putRotation([b, c, a])).json()
+    expect(changed.current.setId).toBe(c)
+    expect(changed.sets.map(({ id, skipped }: { id: string; skipped: string[] }) => [id, skipped])).toEqual([
+      [c, []],
+      [a, []],
+      [b, ['missing']],
+    ])
+    expect(readTrack.mock.calls.map(([link]) => link)).toEqual([linkOf(session, 1)])
+  })
+})
+
+describe('changing the rotation when no more tracks can be read for now', () => {
+  // An app of its own for each test, since what was read in the last minute counts, which reads 3 tracks a minute.
+  let shared: RotationTestApp
+  let limited: RotationTestApp
+  const use = (used: RotationTestApp) => ({ database, app, reads } = used)
+
+  beforeEach(async () => {
+    shared = { database, app, reads }
+    limited = await rotationTestApp(readTrack, { readWaitMs: READ_WAIT_MS, readsPerMinute: 3 })
+    use(limited)
+  })
+
+  afterEach(async () => {
+    use(shared)
+    await limited?.app.close()
+    await limited?.database.drop()
+  })
+
+  const skippedSets = (changed: { sets: { id: string; skipped: string[] }[] }) => changed.sets.filter(({ skipped }) => skipped.length > 0).map(({ id }) => id)
+
+  it('reads the first set given all the same, which goes on air, and the others later', async () => {
+    const [a, b, c] = setIds(await createSession(3))
+    const [x, y] = setIds(await createSession(2, { day: 2 }))
+    await putRotation([a, b, c])
+    readTrack.mockClear()
+    const changed = (await putRotation([x, y, a, b, c])).json()
+    expect(changed.current.setId).toBe(x)
+    expect(skippedSets(changed)).toEqual([y])
+    expect(readTrack).toHaveBeenCalledTimes(1)
+  })
+
+  it('does so after SoundCloud answered with a 429 too', async () => {
+    const session = await createSession(2)
+    const [a, b] = setIds(session)
+    const [x, y] = setIds(await createSession(2, { day: 2 }))
+    answers.set(linkOf(session, 1), new SoundCloudStatusError('SoundCloud responded to /resolve with 429', 429))
+    const first = (await putRotation([a, b])).json()
+    expect(first.sets[1]).toMatchObject({ id: b, skipped: ['unread'], readError: 'SoundCloud responded to /resolve with 429' })
+    const changed = (await putRotation([x, y, a])).json()
+    expect(changed.current.setId).toBe(x)
+    expect(skippedSets(changed)).toEqual([y])
+  })
+
+  it('reads the sets given before the set on air first, in the order given', async () => {
+    const session = await createSession(5)
+    const [a, ...added] = setIds(session)
+    await putRotation([a])
+    readTrack.mockClear()
+    const changed = (await putRotation([...added, a])).json()
+    expect(changed.current.setId).toBe(added[0])
+    expect(readTrack.mock.calls.map(([link]) => link)).toEqual([linkOf(session, 1), linkOf(session, 2)])
+    expect(skippedSets(changed)).toEqual(added.slice(2))
   })
 })
 

@@ -288,7 +288,7 @@ export async function rotationRoutes(
       schema: {
         operationId: 'update_rotation_sets',
         summary:
-          "Makes the radio's rotation of sets these sets, in this order, from the set to have on air: the first that isn't skipped goes on air right away, from its start, unless it's the set already on air, which goes on. So the rotation, as `get_rotation` gives it, changes nothing, and taking out its first set puts the next one on air. Read it again just before changing it: the set on air moves along as sets end, and sending a rotation read before then puts its first set back on air, from its start. Then reads the tracks of the sets it adds that are due to be read, e.g. those not read within the hour by `get_rotation_candidate`. That can put the first of them on air then. Returns the rotation",
+          "Makes the radio's rotation of sets these sets, in this order, from the set to have on air: the first that isn't skipped goes on air right away, from its start, unless it's the set already on air, which goes on. So the rotation, as `get_rotation` gives it, changes nothing, and taking out its first set puts the next one on air. Read it again just before changing it: the set on air moves along as sets end, and sending a rotation read before then puts its first set back on air, from its start. Then reads the tracks of the sets it adds that are due to be read, e.g. those not read within the hour by `get_rotation_candidate`, but at most about 20 a minute: the others are `unread`, and skipped, until they're read, in the minutes that follow. That can put the first of them on air then. Returns the rotation",
         tags: ['Radio'],
         body: RotationRequest,
         response: { 200: RadioRotation, 400: RotationError, 409: RotationError },
@@ -305,7 +305,7 @@ export async function rotationRoutes(
       }
       request.log.info({ sets: request.body.sets.length, by: request.user!.id }, 'Changed the rotation of sets of the radio')
       // Once it's saved, rather than while it holds the sessions' lock (see `replace`).
-      await reads.readDue(readWaitMs)
+      await reads.readChanged(changed, readWaitMs)
       return rotationResponse(await store.afterReads(changed, Date.now()))
     },
   )

@@ -8,8 +8,9 @@ import { NO_CREDENTIALS, NoSoundCloudCredentials } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
 import { SoundCloudStatusError, SoundCloudUnreachable, soundCloudClient } from './soundcloud.js'
 import type { SoundCloudClient, TrackRead } from './soundcloud.js'
-import type { ReadOutcome, RotationStore, StoredTrackRead } from './rotation-store.js'
-import { READ_AGAIN_AFTER_MS, RETRY_AFTER_MS, trackReads } from './track-reads.js'
+import type { Saved } from './rotation.js'
+import type { ReadOutcome, Rotation, RotationStore, StoredTrackRead } from './rotation-store.js'
+import { CHECK_BEFORE_AIR_MS, READS_PER_MINUTE, READ_AGAIN_AFTER_MS, RETRY_AFTER_MS, trackReads } from './track-reads.js'
 
 // Reading the tracks of the rotation of sets (see "Reading the tracks" in docs/design/server/radio.md), with a store and a
 // SoundCloud app of their own.
@@ -23,7 +24,9 @@ function stored(fields: Partial<StoredTrackRead> = {}): StoredTrackRead {
   return { setId: 's1', link: LINK, state: 'playable', durationMs: 3_600_000, secretToken: null, readAt: at, attemptedAt: at, error: null, ...fields }
 }
 
-function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}) {
+// The rotation has a set for each of `reads`, what was read of its track, if anything: the set `s1` has the track `1`, and
+// so on. The set `onAir`, if it's given, is on air since `startedAt`.
+function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true, onAir = null as { set: number; startedAt: number } | null } = {}) {
   const readTrack = vi.fn<SoundCloudClient['readTrack']>(async () => PLAYABLE)
   const client = { readTrack } as unknown as SoundCloudClient
   const soundcloud = {
@@ -32,16 +35,47 @@ function setUp({ reads = [] as (StoredTrackRead | null)[], entered = true } = {}
       return client
     },
   } as unknown as SoundCloudApp
-  // The set `s1` has the track `1`, and so on.
+  const clock = { now: NOW }
+  const kept = reads.map((read, i) => read && { ...read, setId: `s${i + 1}` })
+  const onAirNow: Saved | null = onAir && { setId: `s${onAir.set}`, trackId: String(onAir.set), startedAt: onAir.startedAt, position: onAir.set - 1 }
+  const rotation = () =>
+    ({
+      saved: onAirNow,
+      entries: kept.map((read, position) => ({
+        setId: `s${position + 1}`,
+        position,
+        trackId: String(position + 1),
+        durationMs: read?.durationMs ?? null,
+        skipped: read?.state === 'playable' ? [] : [read?.state ?? 'unread'],
+        set: { soundcloudTrackId: String(position + 1), soundcloudTrackUrl: LINK },
+        read,
+      })),
+    }) as unknown as Rotation
   const saved: { setId: string; link: string; outcome: ReadOutcome }[] = []
   const store = {
-    tracks: async () => reads.map((read, i) => ({ setId: `s${i + 1}`, trackId: String(i + 1), link: LINK, read: read && { ...read, setId: `s${i + 1}` } })),
-    saveRead: async (setId: string, link: string, outcome: ReadOutcome) => void saved.push({ setId, link, outcome }),
+    onAir: async () => rotation(),
+    saveRead: async (setId: string, link: string, outcome: ReadOutcome, at: Date) => {
+      saved.push({ setId, link, outcome })
+      const i = Number(setId.slice(1)) - 1
+      const before = kept[i] ?? { ...stored({ state: null, durationMs: null, readAt: null }), setId }
+      kept[i] = 'read' in outcome ? { ...before, ...outcome.read, readAt: at, attemptedAt: at, error: null } : { ...before, attemptedAt: at, error: outcome.error }
+    },
   } as unknown as RotationStore
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
-  return { reads: trackReads({ store, soundcloud, log, now: () => NOW }), readTrack, saved, lines }
+  // The tracks that were asked for since the last time, in order.
+  const asked = () => {
+    const ids = readTrack.mock.calls.map(([, trackId]) => Number(trackId))
+    readTrack.mockClear()
+    return ids
+  }
+  return { reads: trackReads({ store, soundcloud, log, now: () => clock.now }), readTrack, saved, lines, clock, kept, rotation, asked }
 }
+
+const minutes = (count: number) => count * 60 * 1000
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+const readAgo = (ms: number, fields: Partial<StoredTrackRead> = {}) => stored({ readAt: new Date(NOW - ms), attemptedAt: new Date(NOW - ms), ...fields })
+const LIMITED = new SoundCloudStatusError('SoundCloud responded to /resolve with 429', 429)
 
 // Fakes SoundCloud for its real client's `readTrack`, which gets the track `1` from `answer`.
 function answerTrackWith(answer: (init: RequestInit) => Promise<Response>) {
@@ -76,10 +110,10 @@ describe('reading the tracks of the rotation', () => {
   })
 
   it('reads those that are due once the rotation changes, an old read of a set added again included', async () => {
-    const { reads, readTrack } = setUp({
+    const { reads, readTrack, rotation } = setUp({
       reads: [null, stored(), stored({ readAt: new Date(NOW - READ_AGAIN_AFTER_MS) }), stored({ state: null, error: 'x', attemptedAt: new Date(NOW - 1000) })],
     })
-    await reads.readDue(1000)
+    await reads.readChanged(rotation(), 1000)
     expect(readTrack.mock.calls.map(([, trackId]) => trackId)).toEqual(['1', '3'])
   })
 
@@ -119,10 +153,10 @@ describe('reading the tracks of the rotation', () => {
   })
 
   it('responds once the time is up, while the reads go on and keep what they read once they end', async () => {
-    const { reads, readTrack, saved } = setUp({ reads: [null] })
+    const { reads, readTrack, saved, rotation } = setUp({ reads: [null] })
     let answer!: (read: TrackRead) => void
     readTrack.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    await reads.readDue(10)
+    await reads.readChanged(rotation(), 10)
     expect(saved).toEqual([])
     // Reading it again meanwhile shares the read under way.
     const again = reads.readDue()
@@ -203,5 +237,160 @@ describe('reading the tracks of the rotation', () => {
     await reads.stopped()
     expect(saved).toEqual([])
     expect(lines).toEqual([])
+  })
+})
+
+describe('which tracks of the rotation are read, and when', () => {
+  it('are those never read, from the play head on, then those tried the longest ago', async () => {
+    const { reads, asked } = setUp({
+      reads: [null, readAgo(minutes(70)), stored(), null, stored(), readAgo(minutes(90)), readAgo(minutes(80), { state: 'missing' })],
+      onAir: { set: 3, startedAt: NOW },
+    })
+    await reads.readDue()
+    expect(asked()).toEqual([4, 1, 6, 7, 2])
+  })
+
+  it('are at most 20 a minute, those left coming the next minute', async () => {
+    const { reads, clock, asked } = setUp({ reads: Array(45).fill(null) })
+    await reads.readDue()
+    expect(asked()).toEqual(range(1, READS_PER_MINUTE))
+    clock.now += 59_999
+    await reads.readDue()
+    expect(asked()).toEqual([])
+    clock.now += 1
+    await reads.readDue()
+    expect(asked()).toEqual(range(21, 40))
+    clock.now += minutes(1)
+    await reads.readDue()
+    expect(asked()).toEqual(range(41, 45))
+  })
+
+  it('count the reads that someone waits for, which are never held back, and those that are shared once', async () => {
+    const { reads, asked, readTrack } = setUp({ reads: Array(25).fill(null) })
+    let answer!: (read: TrackRead) => void
+    readTrack.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const candidate = reads.readIfDue({ setId: 's1', trackId: '1', link: LINK, read: null }, 1000)
+    const due = reads.readDue()
+    answer(PLAYABLE)
+    await Promise.all([candidate, due])
+    expect(asked()).toEqual(range(1, 20))
+    await reads.readIfDue({ setId: 'other', trackId: '99', link: LINK, read: null }, 1000)
+    expect(asked()).toEqual([99])
+  })
+
+  it('stop for a minute at a 429, which only the tracks that got one keep, and which come last then', async () => {
+    const { reads, readTrack, clock, asked, saved, kept } = setUp({ reads: range(1, 10).map((i) => readAgo(minutes(100 - i))) })
+    const before = structuredClone(kept)
+    readTrack.mockRejectedValue(LIMITED)
+    await reads.readDue()
+    // Those that were under way.
+    expect(asked()).toEqual([1, 2, 3, 4])
+    expect(saved.map(({ outcome }) => outcome)).toEqual(Array(4).fill({ error: LIMITED.message }))
+    expect(kept[0]).toEqual({ ...before[0], attemptedAt: new Date(NOW), error: LIMITED.message })
+    expect(kept.slice(4)).toEqual(before.slice(4))
+
+    readTrack.mockResolvedValue(PLAYABLE)
+    clock.now += 59_999
+    await reads.readDue()
+    expect(asked()).toEqual([])
+    clock.now += 1
+    await reads.readDue()
+    expect(asked()).toEqual([5, 6, 7, 8, 9, 10, 1, 2, 3, 4])
+  })
+
+  it('stop at a 429 to a read that someone waits for, but not the other way around, nor at other failures', async () => {
+    const { reads, readTrack, asked } = setUp({ reads: [null, null] })
+    readTrack.mockRejectedValueOnce(LIMITED)
+    await reads.readIfDue({ setId: 'x', trackId: '98', link: LINK, read: null }, 1000)
+    await reads.readDue()
+    expect(asked()).toEqual([98])
+    await reads.readIfDue({ setId: 'y', trackId: '99', link: LINK, read: null }, 1000)
+    expect(asked()).toEqual([99])
+
+    const other = setUp({ reads: Array(6).fill(null) })
+    other.readTrack.mockRejectedValue(new SoundCloudStatusError('SoundCloud responded to /resolve with 503', 503))
+    await other.reads.readDue()
+    expect(other.asked()).toEqual(range(1, 6))
+  })
+
+  it('take turns while every read fails', async () => {
+    const { reads, readTrack, clock, asked } = setUp({ reads: Array(40).fill(null) })
+    readTrack.mockRejectedValue(new Error('down'))
+    const tried: number[] = []
+    for (let i = 0; i < 4; i++, clock.now += minutes(1)) {
+      await reads.readDue()
+      tried.push(...asked())
+    }
+    expect(tried).toEqual([...range(1, 40), ...range(1, 40)])
+  })
+
+  it('come first when their set is on air, or next, and were not read since 15 minutes before it goes on air', async () => {
+    // An hour each: s2 is next, in 15 minutes.
+    const onAir = { set: 1, startedAt: NOW - minutes(45) }
+    const before = (at: number, ms = 1) => ({ readAt: new Date(at - CHECK_BEFORE_AIR_MS - ms), attemptedAt: new Date(at - CHECK_BEFORE_AIR_MS - ms) })
+    const next = NOW + minutes(15)
+    const both = setUp({ reads: [stored(before(onAir.startedAt)), stored(before(next)), stored(before(next)), null], onAir })
+    await both.reads.readDue()
+    expect(both.asked()).toEqual([1, 2, 4])
+    // Once read, not again until an hour later.
+    both.clock.now += minutes(14)
+    await both.reads.readDue()
+    expect(both.asked()).toEqual([])
+
+    // Not yet, since then, or whose last read just failed.
+    for (const [read, startedAt] of [
+      [stored(before(next + 1000)), onAir.startedAt + 1000],
+      [stored(before(next, 0)), onAir.startedAt],
+      [stored({ ...before(next), attemptedAt: new Date(NOW - 10_000), error: 'x' }), onAir.startedAt],
+    ] as const) {
+      const { reads, asked } = setUp({ reads: [stored(), read], onAir: { set: 1, startedAt } })
+      await reads.readDue()
+      expect(asked()).toEqual([])
+    }
+  })
+
+  it('are that of the set on air when it went on air without having been read shortly before', async () => {
+    const { reads, asked } = setUp({ reads: [readAgo(minutes(50)), readAgo(minutes(50))], onAir: { set: 1, startedAt: NOW } })
+    await reads.readDue()
+    expect(asked()).toEqual([1])
+    // The only set that can be played is also the next one.
+    const alone = setUp({ reads: [readAgo(minutes(50))], onAir: { set: 1, startedAt: NOW } })
+    await alone.reads.readDue()
+    expect(alone.asked()).toEqual([1])
+  })
+
+  it('are that of the set that comes next once the next one cannot be played', async () => {
+    const old = readAgo(minutes(30))
+    const { reads, readTrack, clock, asked, kept } = setUp({ reads: [stored(), old, old, old], onAir: { set: 1, startedAt: NOW - minutes(50) } })
+    readTrack.mockResolvedValueOnce({ state: 'missing', durationMs: null, secretToken: null })
+    await reads.readDue()
+    expect(asked()).toEqual([2])
+    expect(kept[1]).toMatchObject({ state: 'missing' })
+    clock.now += minutes(1)
+    await reads.readDue()
+    expect(asked()).toEqual([3])
+  })
+
+  it('are only those due anyway while the radio is off air', async () => {
+    const { reads, asked } = setUp({ reads: [readAgo(minutes(50), { state: 'missing' }), readAgo(minutes(61), { state: 'preview' })] })
+    await reads.readDue()
+    expect(asked()).toEqual([2])
+  })
+
+  it('are read in the order given when the rotation is changed, its first set always, when it is due', async () => {
+    const reads = [stored({ state: 'missing' }), null, stored(), null]
+    const changed = setUp({ reads, onAir: { set: 3, startedAt: NOW } })
+    // Before the set on air, unlike from the play head.
+    await changed.reads.readChanged(changed.rotation(), 1000)
+    expect(changed.asked()).toEqual([2, 4])
+
+    const limited = setUp({ reads, onAir: { set: 3, startedAt: NOW } })
+    limited.readTrack.mockRejectedValueOnce(LIMITED)
+    await limited.reads.readIfDue({ setId: 'x', trackId: '99', link: LINK, read: null }, 1000)
+    await limited.reads.readChanged(limited.rotation(), 1000)
+    expect(limited.asked()).toEqual([99, 2])
+    // Not when it isn't due.
+    await limited.reads.readChanged(limited.rotation(), 1000)
+    expect(limited.asked()).toEqual([])
   })
 })

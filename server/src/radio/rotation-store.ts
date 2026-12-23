@@ -71,8 +71,6 @@ export type RotationStore = {
   candidates(): Promise<{ set: StoredSet; session: StoredSession }[]>
   // The set `setId`, an id in lower case, when it's one of the sets that `candidates` gives, or else null.
   candidate(setId: string): Promise<RotationCandidateEntry | null>
-  // The tracks of the rotation's sets, with the links they have, and what was read of them, if anything.
-  tracks(): Promise<Track[]>
   // The track of the set `setId`, an id in lower case, with the link it has, and what was read of it, if anything, when it's
   // a public set, cancelled or not, that has one (see "What's public" in docs/design/server/events.md), or else null.
   publicTrack(setId: string): Promise<Track | null>
@@ -107,13 +105,6 @@ async function setsWithIds(db: Queryable, setIds: string[]): Promise<Map<string,
 // set is skipped.
 function withRead(set: StoredSet, session: StoredSession, read: StoredTrackRead | null) {
   return { read, durationMs: durationOf(read), skipped: skipReasons(set, session, read) }
-}
-
-// What `tracks` and `publicTrack` select of each set's track, and the track they make of it.
-const TRACK_COLUMNS = { setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl, read: setTrackReads }
-// Only for the sets that have a track.
-function toTrack({ trackId, link, ...row }: { setId: string; trackId: string | null; link: string | null; read: StoredTrackRead | null }): Track {
-  return { ...row, trackId: trackId!, link: link! }
 }
 
 // The rotation, as `db` sees it.
@@ -234,26 +225,15 @@ export function rotationStore(db: Queryable): RotationStore {
       )
     },
 
-    async tracks() {
-      const rows = await db
-        .select(TRACK_COLUMNS)
-        .from(rotationSets)
-        .innerJoin(sets, eq(sets.id, rotationSets.setId))
-        .leftJoin(setTrackReads, eq(setTrackReads.setId, sets.id))
-        .where(isNotNull(sets.soundcloudTrackId))
-        .orderBy(asc(rotationSets.position))
-      return rows.map(toTrack)
-    },
-
     async publicTrack(setId) {
       if (!isUuid(setId)) return null
       const [row] = await db
-        .select(TRACK_COLUMNS)
+        .select({ setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl, read: setTrackReads })
         .from(sets)
         .innerJoin(sessions, eq(sessions.id, sets.sessionId))
         .leftJoin(setTrackReads, eq(setTrackReads.setId, sets.id))
         .where(and(eq(sets.id, setId), isEvent, isNotNull(sets.soundcloudTrackId)))
-      return row ? toTrack(row) : null
+      return row ? { ...row, trackId: row.trackId!, link: row.link! } : null
     },
 
     async saveRead(setId, link, outcome, at) {

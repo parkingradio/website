@@ -55,8 +55,9 @@ goes on air right away, from its start. So giving the rotation back as it was gi
 set on air puts the one after it on air.
 
 What happens to sets elsewhere, e.g. a set being cancelled or deleted, its session being un-announced, or its track
-being read again, is taken into account the next time anyone asks what's on air. When the set on air is then skipped,
-out of the rotation, or has another track than the one it went on air with, the first set after its place in the
+being read again, is taken into account the next time anyone asks what's on air, or within about a minute, when the
+server next reads the tracks that are due (see [Reading the tracks](#reading-the-tracks)). When the set on air is then
+skipped, out of the rotation, or has another track than the one it went on air with, the first set after its place in the
 rotation, in the rotation's order and around it, that isn't skipped goes on air from then on. The radio comes back on
 air with the first set from the play head that isn't skipped.
 
@@ -71,24 +72,42 @@ set's link: its length, and whether it can be played in full. It keeps what it l
 rotation or not, so that the radio goes on as it was when the server restarts, or while SoundCloud can't be reached. It
 keeps it only while the set has the link it was read through: giving the set another link, removing its track, or
 deleting it or its session forgets it, so that nothing is kept of a private link, or its secret, that the set no longer
-has. It reads:
+has.
 
-- every minute, the tracks of the rotation that haven't been read through the link their set has, e.g. those of the sets
-  that were just added, or whose link changed, and those whose last read failed a minute ago or more,
-- every hour, every track of the rotation, since a track can be deleted, renamed, made private, or blocked on
+A set's track is due to be read:
+
+- right away, when it was never read through the link the set has, e.g. because the set was just added, or its link
+  changed,
+- a minute after its last read, when that failed,
+- otherwise, an hour after it was last read, since a track can be deleted, renamed, made private, or blocked on
   SoundCloud,
-- when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
-  read then, unless they were read within the hour,
+- or sooner, from 15 minutes before its set goes on air, when it's the next one, or the one on air, unless it was read
+  since then, so that a set that can't be played is skipped before it goes on air, or soon after. When the next set is
+  skipped, the one that then comes next is due the same way.
+
+The server reads those that are due:
+
+- every minute, those of the rotation, skipped sets included,
+- when the rotation is changed, right away, those of the rotation,
 - when one of the sets that can be added is asked for (see
-  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, if it's
-  due to be read as above, so that its length, and whether it would be skipped, are known before it's added,
+  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, so that its
+  length, and whether it would be skipped, are known before it's added,
 - and when a public set's stream is asked for (see
-  [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), its track, if it's due to be read as above,
-  so that only a track that can be played in full is streamed.
+  [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), its track, so that only a track that can be
+  played in full is streamed.
+
+SoundCloud limits how many requests an app can make a minute, so the rotation's tracks are read at most about 20 a
+minute, and those left are still due the next minute. First come those of the set on air and of the next one, then those
+never read through their link, from the play head on, or, when the rotation is changed, in the order it's given, then
+those tried the longest ago, so that every track gets its turn even when reads keep failing. When SoundCloud answers a
+read that it was asked too much (429), no more of them are read for a minute. The reads that someone waits for count
+among these 20, and a 429 to one of them stops the others too, but they're never held back: those of a set that can be
+added and of a public set whose stream is asked for, and, when the rotation is changed, that of its first set that's on
+air, or would be once its track is read.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
-sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
-haven't been read stay `unread`.
+sees why it failed. A track that's only waiting for its turn stays as it was. Until the credentials of the SoundCloud app
+are entered, no track can be read, so the sets that haven't been read stay `unread`.
 
 Private tracks play like the others: they're read and streamed through their private link, which ends with its secret,
 and which is never handed out (see [What's public, in Events](events.md#whats-public)).
@@ -110,7 +129,8 @@ database rather than set when the site is deployed, so that they can be changed 
 is never sent back once it's entered: it can only be replaced. It never appears in the logs, or in any error.
 
 The server checks credentials with SoundCloud before it saves them, so that a typo can't take the radio off air, and
-reads the tracks of the rotation through them within a minute (see [Reading the tracks](#reading-the-tracks)).
+starts reading the tracks of the rotation through them within about a minute, about 20 a minute (see
+[Reading the tracks](#reading-the-tracks)).
 
 In development and in tests, `SOUNDCLOUD_STAND_IN` has the server use a stand-in for SoundCloud instead, so that nothing
 reaches it (see "SoundCloud" in the [README](../../../README.md#soundcloud)): it accepts any credentials and any
@@ -219,11 +239,12 @@ Each of the rotation's sets has:
 Makes the rotation these sets, in this order, which changes what's on air right away (see [On air](#on-air)). A set that
 isn't in the rotation yet can only be added when it meets the conditions of [Which sets](#which-sets), while one that
 already is stays, even when it doesn't meet them anymore, skipped. Then reads the tracks that are due to be read (see
-[Reading the tracks](#reading-the-tracks)), for up to about 8 seconds, those that aren't read by then being read later,
-as they would anyway. When that makes another of the sets the first that can be played, e.g. a set just added at the
-play head whose track hadn't been read, it goes on air then, as if the rotation were given again, unless it has been
-changed again meanwhile. Then responds like [`GET /api/admin/radio/rotation`](#get-apiadminradiorotation). It sets
-`updatedBy` and `updatedAt`, even when nothing changes.
+[Reading the tracks](#reading-the-tracks)), at most about 20 a minute, for up to about 8 seconds, those that aren't read
+by then being read later, as they would anyway. When that makes another of the sets the first that can be played, e.g. a
+set just added at the play head whose track hadn't been read, it goes on air then, as if the rotation were given again,
+unless it has been changed again meanwhile. Then responds like
+[`GET /api/admin/radio/rotation`](#get-apiadminradiorotation). It sets `updatedBy` and `updatedAt`, even when nothing
+changes.
 
 Fails with:
 
