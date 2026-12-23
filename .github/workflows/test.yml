@@ -1,7 +1,7 @@
 #
 # Build the app, lint and run tests. Meanwhile, build the Docker image, and run the integration tests and the browser tests
-# in Chromium against it, and the browser tests in WebKit on macOS. Then, push the image (if this is a push to main and
-# everything passed).
+# in Chromium against it, and the browser tests in WebKit on macOS. If this is a push to main, push the image once
+# everything but WebKit's tests passed, without waiting for those.
 #
 
 name: Test
@@ -193,9 +193,11 @@ jobs:
           retention-days: 14
           overwrite: true
 
-  # Only once everything passed, including test-npm, which nothing else waits for. build-docker is listed for its output.
+  # Once everything but e2e-webkit passed, including test-npm, which nothing else waits for. e2e-webkit is left out
+  # since macOS runners are often unavailable, and pushing the image shouldn't wait for one. build-docker is listed for
+  # its output.
   push:
-    needs: [test-npm, build-docker, integration, e2e-chromium, e2e-webkit]
+    needs: [test-npm, build-docker, integration, e2e-chromium]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10

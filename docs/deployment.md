@@ -72,15 +72,16 @@ Then configure the GitHub repository once. Each deployment has a GitHub environm
 
 ## Building and pushing the app image
 
-The `test.yml` workflow builds the image on every PR and push to `main`. On pushes to `main`, once the tests pass, it
-pushes the image to `ghcr.io/parkingradio/website`, tagged with the commit's short SHA. The EC2 instance pulls it
-without credentials, so that package must be public.
+The `test.yml` workflow builds the image on every PR and push to `main`. On pushes to `main`, once the tests pass (all
+but the browser tests in WebKit, which it doesn't wait for), it pushes the image to `ghcr.io/parkingradio/website`,
+tagged with the commit's short SHA. The EC2 instance pulls it without credentials, so that package must be public.
 
 ## Deploying the web app
 
 Deploying is done manually by triggering the `deploy.yml` GitHub workflow. Select the environment and the
 web app image to use, then launch the workflow, which will run `terraform apply` in `deployment/main`
-against that environment's state with that tag.
+against that environment's state with that tag. Since the image may be pushed before, or despite, the browser tests in
+WebKit, check the commit's `e2e-webkit` result in its `test.yml` run before deploying it.
 
 The server is told which deployment it is, as `ENVIRONMENT`: the workspace's name, e.g. `test` or `production` (see
 what it changes in [MCP server](design/server/mcp.md#the-endpoint) and
