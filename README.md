@@ -223,9 +223,9 @@ E2E_ENGINES=webkit npm run test:e2e -- --project webkit-mobile
 ```
 
 CI runs WebKit on macOS, since Playwright's WebKit on Linux is further from Safari (e.g. it formats times differently),
-so a test can pass in WebKit on Linux and fail on macOS, or the other way around. GitHub's macOS runners have no Docker,
-so CI sets `E2E_STACK=native`: the tree's build runs with Node instead of the image, against a throwaway Postgres 16
-(see `integration-tests/stack.sh`). To try it on a Mac:
+so a test can pass in WebKit on Linux and fail on macOS, or the other way around. Pushing the image on `main` doesn't
+wait for WebKit's tests. GitHub's macOS runners have no Docker, so CI sets `E2E_STACK=native`: the tree's build runs
+with Node instead of the image, against a throwaway Postgres 16 (see `integration-tests/stack.sh`). To try it on a Mac:
 
 ```sh
 brew install postgresql@16
