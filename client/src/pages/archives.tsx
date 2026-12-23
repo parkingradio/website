@@ -6,11 +6,10 @@ import { useFeature } from '../config-context'
 import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
 import { ListHeader } from '../list-page'
 import { byMonth, plural, searchedWords } from '../public-lists'
-import { formatMonth } from '../quebec-time'
 import { useMediaQuery } from '../use-media-query'
 import { SetCard, SetLine } from './archives/set-parts'
 import type { GenreFilter } from './archives/set-parts'
-import { RECORDED_SETS, SOUNDCLOUD_ACCOUNT_URL, filtered, genresOf, monthsOf, shownGenres } from './archives/sets'
+import { RECORDED_SETS, SOUNDCLOUD_ACCOUNT_URL, filtered, genresOf, shownGenres } from './archives/sets'
 import type { PublicSet } from './archives/sets'
 import { ArchivesLegacy } from './archives-legacy'
 import './archives.css'
@@ -71,7 +70,6 @@ const PHONE = '(max-width: 560px)'
 // The page once it's loaded: the recorded sets, and `picks`, the week's staff picks, none when they couldn't be loaded.
 export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: PublicSet[] }) {
   const [search, setSearch] = useState('')
-  const [month, setMonth] = useState<string | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<GenreId>>(new Set())
   const [view, setView] = useState<View>('list')
   const [allGenres, setAllGenres] = useState(false)
@@ -94,10 +92,10 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
   })
 
   const words = searchedWords(search)
-  const filtering = words.length > 0 || month !== null || selected.size > 0
-  const shown = filtered(sets, words, month, selected)
-  // What the page shows of all the sets, whatever the filters.
-  const { months, genres } = useMemo(() => ({ months: monthsOf(sets), genres: genresOf(sets) }), [sets])
+  const filtering = words.length > 0 || selected.size > 0
+  const shown = filtered(sets, words, selected)
+  // The genres of all the sets, whatever the filters.
+  const genres = useMemo(() => genresOf(sets), [sets])
   const { shown: shownChips, others } = shownGenres(genres, selected, allGenres || phone)
 
   const toggle = (genre: GenreId) => {
@@ -109,9 +107,6 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
     focusedGenre.current = genre
   }
   const genreFilter: GenreFilter = { selected, toggle }
-
-  const searched = words.length > 0 ? search.trim() : null
-  const nothing = `${searched ? `Aucun set pour « ${searched} »` : 'Aucun set de ces genres'}${month ? ` en ${formatMonth(month)}` : ''}.`
 
   return (
     <div className="archives list-page">
@@ -128,18 +123,10 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
         <SearchField
           value={search}
           onChange={setSearch}
-          placeholder="artiste / genre"
-          label="Rechercher un artiste, un événement ou un genre"
+          placeholder="artiste / genre / date"
+          label="Rechercher un artiste, un événement, un genre ou une date"
           inputRef={searchField}
         />
-        <select className={month ? 'list-select chosen' : 'list-select'} aria-label="mois" value={month ?? ''} onChange={(event) => setMonth(event.target.value || null)}>
-          <option value="">tous les mois</option>
-          {months.map(({ month, count }) => (
-            <option key={month} value={month}>
-              {formatMonth(month)} · {count}
-            </option>
-          ))}
-        </select>
         <ViewButtons views={VIEWS} view={view} onView={setView} />
         <FilterButtons
           label="genres"
@@ -185,7 +172,10 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
       {sets.length === 0 ? (
         <p className="status">Aucun set pour le moment.</p>
       ) : shown.length === 0 ? (
-        <p className="status">{nothing}</p>
+        // Only a search can leave none: every genre that can be selected has sets.
+        <p className="status">
+          Aucun set pour « {search.trim()} ».
+        </p>
       ) : (
         byMonth(shown, (set) => set.session.start).map(({ month, lines }) => (
           <section key={month} className="month">

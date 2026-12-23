@@ -52,11 +52,10 @@ const picks = () => [...document.querySelectorAll<HTMLElement>('.picks .card')]
 const artists = (of: HTMLElement[]) => of.map((line) => line.querySelector('.artist')!.textContent)
 const lineOf = (artist: string) => lines().find((line) => line.querySelector('.artist')!.textContent === artist)!
 const counts = () => document.querySelector('.counts')!.textContent
-const search = () => screen.getByRole('textbox', { name: 'Rechercher un artiste, un événement ou un genre' })
+const search = () => screen.getByRole('textbox', { name: 'Rechercher un artiste, un événement, un genre ou une date' })
 const genreFilters = () => within(screen.getByRole('group', { name: 'genres' }))
 const genreButtons = () => genreFilters().getAllByRole('button').map((button) => button.textContent)
 const genre = (name: RegExp) => genreFilters().getByRole('button', { name })
-const months = () => screen.getByRole('combobox', { name: 'mois' })
 
 describe('Archives', () => {
   it("only says that it is loading until it knows whether the flag is on, and then asks for the recorded sets and the week's staff picks", async () => {
@@ -68,7 +67,7 @@ describe('Archives', () => {
     expect(requestsTo('GET', SETS_URL)).toHaveLength(0)
 
     page.rerender(ON)
-    expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste, un événement ou un genre' })).toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'Rechercher un artiste, un événement, un genre ou une date' })).toBeInTheDocument()
     expect(requestsTo('GET', SETS_URL)).toHaveLength(1)
     expect(requestsTo('GET', PICKS_URL)).toHaveLength(1)
     expect(artists(picks())).toEqual(['Aurore / Brume', 'Cyan'])
@@ -217,7 +216,6 @@ describe('℗picks', () => {
 
   it.each([
     ['a word is searched', () => fireEvent.change(search(), { target: { value: 'aurore' } })],
-    ['a month is chosen', () => fireEvent.change(months(), { target: { value: '2026-11' } })],
     ['a genre is selected', () => fireEvent.click(genre(/^techno/))],
   ])('hides them while %s', (_, filter) => {
     renderList()
@@ -246,7 +244,7 @@ describe('℗picks', () => {
 })
 
 describe('the filters', () => {
-  it('searches the artists, events, genres and months, whatever their case and accents, until the search is cleared', () => {
+  it('searches the artists, events, genres and dates, whatever their case and accents, until the search is cleared', () => {
     renderList()
     fireEvent.change(search(), { target: { value: 'HAUTE rive' } })
     expect(artists(lines())).toEqual(['Aurore / Brume', 'Cyan'])
@@ -257,16 +255,6 @@ describe('the filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'effacer la recherche' }))
     expect(search()).toHaveValue('')
     expect(search()).toHaveFocus()
-    expect(lines()).toHaveLength(4)
-  })
-
-  it('lists the months that have sets, the most recent first, with how many each has, and shows only the one chosen', () => {
-    renderList()
-    expect(within(months()).getAllByRole('option').map((option) => option.textContent)).toEqual(['tous les mois', 'novembre 2026 · 3', 'octobre 2026 · 1'])
-    fireEvent.change(months(), { target: { value: '2026-10' } })
-    expect(artists(lines())).toEqual(['GUEST MIXES'])
-    expect(counts()).toBe('1 sur 4 sets')
-    fireEvent.change(months(), { target: { value: '' } })
     expect(lines()).toHaveLength(4)
   })
 
@@ -286,18 +274,10 @@ describe('the filters', () => {
     expect(search()).toHaveFocus()
   })
 
-  it('says when the filters keep none of the sets, with what is searched, or else of the genres, and the month', () => {
+  it('says when the filters keep none of the sets, with what is searched', () => {
     renderList()
     fireEvent.change(search(), { target: { value: ' dub ' } })
     expect(screen.getByText('Aucun set pour « dub ».')).toBeInTheDocument()
-    fireEvent.change(months(), { target: { value: '2026-11' } })
-    expect(screen.getByText('Aucun set pour « dub » en novembre 2026.')).toBeInTheDocument()
-    fireEvent.change(search(), { target: { value: '' } })
-    fireEvent.click(genre(/^ambient/))
-    fireEvent.change(months(), { target: { value: '2026-10' } })
-    expect(screen.getByText('Aucun set de ces genres en octobre 2026.')).toBeInTheDocument()
-    fireEvent.change(months(), { target: { value: '' } })
-    fireEvent.click(genre(/^ambient/))
     fireEvent.click(genre(/^acid/))
     fireEvent.change(search(), { target: { value: 'ecume' } })
     expect(screen.getByText('Aucun set pour « ecume ».')).toBeInTheDocument()

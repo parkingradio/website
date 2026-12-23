@@ -70,7 +70,7 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
   'nouvelles-archives': {
     name: 'Nouvelles archives',
     description:
-      'La page « Archives » montre sa nouvelle version : les sets enregistrés, avec leurs liens vers YouTube et SoundCloud, recherche, mois, genres, ℗picks, liste et grille.',
+      'La page « Archives » montre sa nouvelle version : les sets enregistrés, avec leurs liens vers SoundCloud, recherche, genres, ℗picks, liste et grille.',
   },
   'nouvel-accueil': {
     name: 'Nouvel accueil',

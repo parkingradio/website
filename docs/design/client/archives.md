@@ -57,14 +57,12 @@ filters keep, e.g. "7 sur 223 sets". Screen readers announce the count when it c
 
 Under the header, together:
 
-- On the left, a search field, "artiste / genre", which keeps the sets that have each word typed in their artist, their
-  event, if the page shows it, the name of one of their genres or the name of their month, e.g. "août 2026", on its own
+- On the left, a search field, "artiste / genre / date", which keeps the sets that have each word typed in their artist,
+  their event, if the page shows it, the name of one of their genres or their date, e.g. "20 novembre 2026", on its own
   or in a longer word, whatever their case and accents, with "œ" and "æ" the same as "oe" and "ae", and hyphens,
-  apostrophes and dots separating words like spaces, as on [Programmation](programmation.md#filters). A button in the
-  field clears it, and gives it the focus back.
-- Next to it, a menu of months, which screen readers name "mois": "tous les mois", the default, then each month that has
-  sets, the most recent first, with how many sets it has, e.g. "novembre 2026 · 39". Choosing a month keeps only its
-  sets.
+  apostrophes and dots separating words like spaces, as on [Programmation](programmation.md#filters). In the date,
+  though not in the rest, a number has to be the whole day or the whole year, so that "20" isn't found in "2026", and
+  the 1st can also be written "1er". A button in the field clears it, and gives it the focus back.
 - On the right, "liste" and "grille", which show the sets as a list, the default, or as a grid (see
   [The sets](#the-sets)), the one shown pressed.
 - Under them, the genres the sets have, each as a button with how many sets have it, e.g. "techno 9", pressed while it's
@@ -74,13 +72,13 @@ Under the header, together:
   at first, and those selected, with "+ N genres" after them, which shows the others, and gives the focus to the first
   of them. A genre that goes away once it's unselected gives the focus to the search field.
 
-The counts are those of all the sets, whatever the filters. The search, the month and the genres combine: only the sets
-that match all of them are shown. The page is filtering while a word is searched, rather than only spaces or
-punctuation, a month is chosen or a genre is selected.
+The counts are those of all the sets, whatever the filters. The search and the genres combine: only the sets that match
+both are shown. The page is filtering while a word is searched, rather than only spaces or punctuation, or a genre is
+selected.
 
-On narrow screens like phones, the search field and the menu of months take the whole width, one under the other, with
-"liste" and "grille" under them, and the genres are all in a single row that scrolls sideways, with "tout effacer" after
-it, always in view, as Programmation's categories are.
+On narrow screens like phones, the search field takes the whole width, with "liste" and "grille" under it, and the
+genres are all in a single row that scrolls sideways, with "tout effacer" after it, always in view, as Programmation's
+categories are.
 
 ## ℗picks
 
@@ -104,9 +102,8 @@ The sets that the filters keep, in the server's order, grouped by month, e.g. "n
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line
   up across a row.
 
-When there are no sets, the page says "Aucun set pour le moment.", and when the filters keep none of them, "Aucun set
-pour « <what's searched> ».", or, without a search, "Aucun set de ces genres.", either one ending with the month chosen,
-if any, e.g. "Aucun set pour « dub » en novembre 2026.".
+When there are no sets, the page says "Aucun set pour le moment.", and when the filters keep none of them, which only
+happens with a search, since each genre in the filters has sets, "Aucun set pour « <what's searched> ».".
 
 ## Endpoints
 

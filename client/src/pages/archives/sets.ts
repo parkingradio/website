@@ -3,11 +3,11 @@ import { GENRES, genreName } from '../../artist-profile'
 import type { GenreId } from '../../artist-profile'
 import { formatSessionDate, setArtist, setEvent } from '../../player/radio'
 import { setLabel } from '../../player/archive-playback'
-import { hasEachWord } from '../../public-lists'
-import { formatMonth, monthOf, quebecDay } from '../../quebec-time'
+import { hasEachWord, searchedWords } from '../../public-lists'
+import { quebecDay } from '../../quebec-time'
 
 // What Archives does with the recorded sets (see docs/design/client/archives.md): what it shows of them, what's searched,
-// and their months and genres, for the filters. The page itself is archives.tsx.
+// and their genres, for the filters. The page itself is archives.tsx.
 
 export type PublicSet = Schema<'PublicSet'>
 
@@ -19,24 +19,11 @@ export const SOUNDCLOUD_ACCOUNT_URL = 'https://soundcloud.com/parkingdotradio'
 // How many genres the filters show at first, the most common, besides those selected.
 export const FIRST_GENRES = 12
 
-// The month of the set, "YYYY-MM", that of its session's day in Québec.
-const monthOfSet = (set: PublicSet) => monthOf(quebecDay(set.session.start))
-
 // E.g. "19 avril 2026", the set's session's day, as the player writes it.
 export const dateOf = (set: PublicSet) => formatSessionDate(quebecDay(set.session.start))
 
 // What screen readers name a link or a button of the set, e.g. "soundcloud : MIRO VELANE, samedi 26 septembre 2026".
 export const linkLabel = (what: string, set: PublicSet) => setLabel(what, setArtist(set), set.session.start)
-
-// The months that `sets` are in ("YYYY-MM"), the most recent first, with how many sets each has.
-export function monthsOf(sets: PublicSet[]): { month: string; count: number }[] {
-  const counts = new Map<string, number>()
-  for (const set of sets) {
-    const month = monthOfSet(set)
-    counts.set(month, (counts.get(month) ?? 0) + 1)
-  }
-  return [...counts].map(([month, count]) => ({ month, count })).sort((a, b) => b.month.localeCompare(a.month))
-}
 
 type GenreCount = { genre: GenreId; count: number }
 
@@ -56,19 +43,16 @@ export function shownGenres(genres: GenreCount[], selected: ReadonlySet<GenreId>
   return { shown, others: genres.length - shown.length }
 }
 
-// What's searched of the set: its artist, its event, if the page shows it, its genres' names, and its month's, e.g.
-// "août 2026".
-function searchedFields(set: PublicSet): string[] {
-  return [setArtist(set), setEvent(set) ?? '', ...set.genres.map(genreName), formatMonth(monthOfSet(set))]
+// Whether the set has each of `words` (see searchedWords) in its date, its artist, its event, if the page shows it, or
+// its genres' names. In its date, a number has to be the whole day or year: "20" isn't found in "2026". The 1st is "1" or
+// "1er".
+function matches(set: PublicSet, words: string[]): boolean {
+  const [day, month, year] = searchedWords(dateOf(set))
+  const inDate = (word: string) => word === day || (word === '1er' && day === '1') || month.includes(word) || word === year
+  return hasEachWord([setArtist(set), setEvent(set) ?? '', ...set.genres.map(genreName)], words.filter((word) => !inDate(word)))
 }
 
-// The sets of `sets` that have each of `words` (see searchedWords) in what's searched of them, that are of `month`, unless
-// it's null, and that have any of `genres`, unless there are none.
-export function filtered(sets: PublicSet[], words: string[], month: string | null, genres: ReadonlySet<GenreId>): PublicSet[] {
-  return sets.filter(
-    (set) =>
-      (month === null || monthOfSet(set) === month) &&
-      (genres.size === 0 || set.genres.some((genre) => genres.has(genre))) &&
-      hasEachWord(searchedFields(set), words),
-  )
+// The sets of `sets` that have each of `words` (see matches), and that have any of `genres`, unless there are none.
+export function filtered(sets: PublicSet[], words: string[], genres: ReadonlySet<GenreId>): PublicSet[] {
+  return sets.filter((set) => (genres.size === 0 || set.genres.some((genre) => genres.has(genre))) && matches(set, words))
 }
