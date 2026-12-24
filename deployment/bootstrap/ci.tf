@@ -129,14 +129,18 @@ resource "aws_iam_role_policy" "deploy_scoped" {
         Action   = "acm:*"
         Resource = "*"
       },
+      # Deploys only give the app's instance its role (see instance-roles.tf). Writing to IAM would let this role give
+      # itself any permission.
       {
-        Sid    = "IamResources"
-        Effect = "Allow"
-        Action = "iam:*"
-        Resource = [
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/parking-radio-*",
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/parking-radio-*",
-        ]
+        Sid      = "PassInstanceRoles"
+        Effect   = "Allow"
+        Action   = "iam:PassRole"
+        Resource = [for role in aws_iam_role.instance : role.arn]
+        Condition = {
+          StringEquals = {
+            "iam:PassedToService" = "ec2.amazonaws.com"
+          }
+        }
       },
       {
         Sid      = "Ec2"
