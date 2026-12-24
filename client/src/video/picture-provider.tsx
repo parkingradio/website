@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { GripIcon } from '../grip-icon'
 import { usePlayer } from '../player/player-context'
 import { isLive } from '../player/radio'
+import { loadPosition } from './floating-position'
 import { PictureContext } from './picture-context'
 import type { Picture } from './picture-context'
-import { draggedTo, loadPosition, savePosition } from './floating-position'
-import type { FloatingPosition } from './floating-position'
+import { PictureWindow } from './picture-window'
 import { YouTubePicture } from './youtube-picture'
-import type { PictureView } from './youtube-picture'
-import './picture.css'
 
 // While it's shown, YouTube's player docks into the home page's box as long as more than half of the box is on screen,
 // and floats otherwise.
@@ -56,7 +53,7 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
  * `RadioPlayer.startMuted`).
  */
 export function PictureProvider({ children, bar }: { children: ReactNode; bar: ReactNode }) {
-  const { attachPicture, current, startMuted, forgoMutedStart } = usePlayer()
+  const { attachPicture, current, startMuted, forgoMutedStart, pause } = usePlayer()
   const { key } = useLocation()
   const [loadedKey] = useState(key)
   const [picture] = useState(() => new YouTubePicture())
@@ -66,6 +63,7 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   const [box, setBox] = useState<HTMLElement | null>(null)
   // Whether YouTube's player is made: once the home page's box has shown, or once there's a live, on any page.
   const [wanted, setWanted] = useState(false)
+  const [position, setPosition] = useState(loadPosition)
   const live = isLive(current)
   if (live && !wanted) setWanted(true)
   const [onScreen, setOnScreen] = useState(true)
@@ -135,113 +133,19 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   return (
     <PictureContext value={value}>
       {children}
-      <PictureWindow container={container} frame={frame} view={view} docked={docked} parked={view.player ? null : box !== null ? 'docked' : live ? 'floating' : null} />
+      <PictureWindow
+        container={container}
+        frame={frame}
+        shown={view.player}
+        docked={docked}
+        parked={view.player ? null : box !== null ? 'docked' : live ? 'floating' : null}
+        label="image de la radio"
+        closeLabel="arrêter la radio"
+        onClose={pause}
+        position={position}
+        onPosition={setPosition}
+      />
       {bar}
     </PictureContext>
-  )
-}
-
-type PictureWindowProps = {
-  container: RefObject<HTMLDivElement | null>
-  frame: RefObject<HTMLDivElement | null>
-  view: PictureView
-  docked: boolean
-  // Where YouTube's player waits unseen while it isn't shown, if it does: laid over the home page's box, or during a live
-  // without it, where it floats.
-  parked: 'docked' | 'floating' | null
-}
-
-// Where a drag started: the pointer, where the picture was, its box and the room it has, and where it's dragged to.
-type Drag = { pointerId: number; x: number; y: number; from: FloatingPosition; box: DOMRect; room: DOMRect; to: FloatingPosition }
-
-// YouTube's player, laid over the home page's box, or floating, under a bar that drags it and stops the radio.
-function PictureWindow({ container, frame, view, docked, parked }: PictureWindowProps) {
-  const { pause } = usePlayer()
-  const floating = view.player && !docked
-  const [position, setPosition] = useState(loadPosition)
-  const [dragging, setDragging] = useState(false)
-  const drag = useRef<Drag | null>(null)
-  const room = useRef<HTMLDivElement>(null)
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as Element).closest('button')) return
-    event.preventDefault()
-    drag.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      from: position,
-      box: container.current!.getBoundingClientRect(),
-      room: room.current!.getBoundingClientRect(),
-      to: position,
-    }
-    // So that the moves still come to the bar once the pointer is over YouTube's player, or outside the window.
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId)
-    } catch {
-      // E.g. a pointer that's already up.
-    }
-    setDragging(true)
-  }
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const current = drag.current
-    if (!current || event.pointerId !== current.pointerId) return
-    const { box } = current
-    const moved = { left: box.left + event.clientX - current.x, top: box.top + event.clientY - current.y, width: box.width, height: box.height }
-    current.to = draggedTo(current.from, moved, current.room)
-    setPosition(current.to)
-  }
-  const onDragEnd = (event: PointerEvent<HTMLDivElement>) => {
-    const current = drag.current
-    if (!current || event.pointerId !== current.pointerId) return
-    drag.current = null
-    setDragging(false)
-    savePosition(current.to)
-  }
-
-  const className = [
-    'picture',
-    (docked || parked === 'docked') && 'docked',
-    parked && 'idle',
-    (floating || parked === 'floating') && 'floating',
-    dragging && 'dragging',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <>
-      {/* Neither YouTube's player nor what holds it may ever change place among the elements, nor be made again, e.g.
-          with another key or another element in their place, or YouTube's player would load again: from docked to
-          floating, only their attributes change. */}
-      <div
-        ref={container}
-        className={className}
-        hidden={!view.player && !parked}
-        role={floating ? 'region' : undefined}
-        aria-label={floating ? 'image de la radio' : undefined}
-        style={{ '--x': position.x, '--y': position.y } as CSSProperties}
-      >
-        <div
-          className="picture-bar"
-          hidden={!floating}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragEnd}
-          // Not when what the pointer went down on loses it to the bar, as a finger's pointer is captured by it at first.
-          onLostPointerCapture={(event) => event.target === event.currentTarget && onDragEnd(event)}
-        >
-          <GripIcon className="picture-grip" />
-          <button type="button" className="picture-close" aria-label="arrêter la radio" onClick={pause}>
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
-        </div>
-        {/* YouTube's player goes in it (see YouTubePicture), which React leaves to it. */}
-        <div ref={frame} className="youtube-frame" />
-      </div>
-      <div ref={room} className="picture-room" aria-hidden="true" />
-    </>
   )
 }

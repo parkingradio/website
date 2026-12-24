@@ -3,6 +3,7 @@ import { isLive, sameLive, sameSet, untilEnd, videoOf, videoPositionAt } from '.
 import type { Programme } from '../player/radio'
 import { isSilent } from '../player/volume'
 import type { Volume } from '../player/volume'
+import { FramedPlayer, START_WITHIN_MS } from './framed-player'
 import { PlayerState, loadYouTubeApi } from './youtube-api'
 import type { YouTubeApi, YouTubePlayer } from './youtube-api'
 
@@ -11,17 +12,6 @@ import type { YouTubeApi, YouTubePlayer } from './youtube-api'
 const MAX_DRIFT_S = 2
 const MIN_CORRECTION_INTERVAL_MS = 10 * 1000
 const CHECK_EVERY_MS = 1000
-// How long a video that was asked to play has to play, whatever YouTube says of it meanwhile, before it counts as not
-// played, e.g. because the browser refused to play it.
-const START_WITHIN_MS = 10 * 1000
-// How long the video that's heard has been paused before that stops the radio. iOS pauses it itself a little before the
-// page is hidden, e.g. as the phone locks, which turns the picture off instead (see `onVisibilityChange`).
-const PAUSE_GRACE_MS = 1000
-// How long after the radio's stream plays the player the picture let go of as the page was hidden is destroyed (see
-// `release`).
-const RELEASE_AFTER_MS = 500
-// YouTube's player, without its cookies until the video plays.
-const PLAYER_HOST = 'https://www.youtube-nocookie.com'
 
 // What the page shows of the picture: YouTube's player, or else the set's cover, and the video that a click on the cover
 // can start at once, if any (see `ready`).
@@ -64,7 +54,6 @@ export class YouTubePicture implements PictureSource {
   private view: PictureView = { player: false, readyVideo: null }
   private readonly listeners = new Set<() => void>()
   private handle: PictureHandle | null = null
-  private frame: HTMLElement | null = null
 
   // The set or the live the picture shows, or is cued with while it's off, at which volume, and whether its video was
   // asked to play with its sound, when it was last asked to play (see `starting`).
@@ -72,10 +61,10 @@ export class YouTubePicture implements PictureSource {
   private volume: Volume = { level: 1, muted: false }
   private askedSound = false
 
-  private player: YouTubePlayer | null = null
-  // Whether the player is ready, whether it's being made, whether it has played since, and whether YouTube's API
-  // couldn't be loaded, e.g. because an ad blocker blocks it, which is only tried again once the page is shown again.
-  private playerReady = false
+  // YouTube's player, in the frame it's given (see `connect`).
+  private readonly framed = new FramedPlayer()
+  // Whether the player is being made, whether it has played since, and whether YouTube's API couldn't be loaded, e.g.
+  // because an ad blocker blocks it, which is only tried again once the page is shown again.
   private creating = false
   private played = false
   private unavailable = false
@@ -84,10 +73,6 @@ export class YouTubePicture implements PictureSource {
   private video: string | null = null
   private cued = false
   private failed: string | null = null
-  // The player that the picture let go of, stopped, as the page was hidden while it was on, until it's destroyed, and
-  // when it will be (see `release`).
-  private released: YouTubePlayer | null = null
-  private releaseTimer: ReturnType<typeof setTimeout> | undefined
   // What the mode waits for, if anything (see `setMode`), and the checks of the video while it plays.
   private timer: ReturnType<typeof setTimeout> | undefined
   // The video that `start` asked for, which only begins once YouTube's player shows.
@@ -99,6 +84,10 @@ export class YouTubePicture implements PictureSource {
 
   constructor(loadApi: () => Promise<YouTubeApi> = loadYouTubeApi) {
     this.loadApi = loadApi
+  }
+
+  private get player(): YouTubePlayer | null {
+    return this.framed.player
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -113,7 +102,7 @@ export class YouTubePicture implements PictureSource {
    * a function that stops it.
    */
   connect(frame: HTMLElement, handle: PictureHandle): () => void {
-    this.frame = frame
+    this.framed.frame = frame
     this.handle = handle
     document.addEventListener('visibilitychange', this.onVisibilityChange)
     return () => {
@@ -121,9 +110,9 @@ export class YouTubePicture implements PictureSource {
       this.handle = null
       handle.detach()
       this.setMode('idle')
-      this.destroyReleased()
+      this.framed.destroyReleased()
       this.destroyPlayer()
-      this.frame = null
+      this.framed.frame = null
     }
   }
 
@@ -191,13 +180,8 @@ export class YouTubePicture implements PictureSource {
     this.applyVolume()
   }
 
-  // Destroying YouTube's player right as iOS stops its video, e.g. as the phone locks, can keep the radio's stream,
-  // played right after, from being heard: the player it let go of is only destroyed once the stream plays, or the page is
-  // shown again.
   release() {
-    if (!this.released) return
-    clearTimeout(this.releaseTimer)
-    this.releaseTimer = setTimeout(() => this.destroyReleased(), RELEASE_AFTER_MS)
+    this.framed.release()
   }
 
   // A set's video's position, where the radio is, in seconds, which is before its start when it's negative, or null when
@@ -222,12 +206,12 @@ export class YouTubePicture implements PictureSource {
     clearTimeout(this.timer)
     const onAir = this.onAir
     const video = onAir && videoOf(onAir)
-    if (!video || !this.frame) return this.setView({ ...this.view, readyVideo: null })
+    if (!video || !this.framed.frame) return this.setView({ ...this.view, readyVideo: null })
     if (!this.player) {
       if (!this.unavailable) this.createPlayer()
       return
     }
-    if (!this.playerReady) return
+    if (!this.framed.ready) return
     if (video !== this.video) {
       this.failed = null
       this.stopVideo()
@@ -248,34 +232,21 @@ export class YouTubePicture implements PictureSource {
         this.creating = false
         // Not once the page no longer shows the picture, nor while it's hidden, unless it plays on (see `playsHidden`): it's
         // made once it's shown again.
-        if (!this.frame || this.player || (document.hidden && !this.playsHidden())) return
-        const element = document.createElement('div')
-        this.frame.replaceChildren(element)
-        // Nothing comes from a player that was destroyed.
-        const current = () => this.player === player
-        const player: YouTubePlayer = new api.Player(element, {
-          host: PLAYER_HOST,
-          width: '100%',
-          height: '100%',
-          // A stream, not a video: without YouTube's controls, its keyboard shortcuts and its fullscreen button, playing in
-          // the page on iPhones, with only the channel's videos suggested.
-          playerVars: { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin },
-          events: {
-            onReady: () => {
-              if (!current()) return
-              this.playerReady = true
-              this.applyVolume()
-              if (this.mode === 'idle') this.prepare()
-              // What `start` asked for, which waited for the player.
-              else if (this.mode === 'starting') this.begin()
-            },
-            onStateChange: ({ data }) => current() && this.onStateChange(data),
-            // E.g. the video was deleted, made private, or can't be embedded.
-            onError: () => current() && this.onError(),
-            onAutoplayBlocked: () => current() && this.fail(),
+        if (!this.framed.frame || this.player || (document.hidden && !this.playsHidden())) return
+        // A stream, not a video: without YouTube's controls, its keyboard shortcuts and its fullscreen button, playing in
+        // the page on iPhones, with only the channel's videos suggested.
+        this.framed.make(api, { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0 }, {
+          onReady: () => {
+            this.applyVolume()
+            if (this.mode === 'idle') this.prepare()
+            // What `start` asked for, which waited for the player.
+            else if (this.mode === 'starting') this.begin()
           },
+          onStateChange: ({ data }) => this.onStateChange(data),
+          // E.g. the video was deleted, made private, or can't be embedded.
+          onError: () => this.onError(),
+          onAutoplayBlocked: () => this.fail(),
         })
-        this.player = player
       },
       () => {
         this.creating = false
@@ -286,31 +257,17 @@ export class YouTubePicture implements PictureSource {
 
   // Lets go of the player, stopped, until it's destroyed (see `release`). A new one is made once the page is shown again.
   private letGo() {
-    this.destroyReleased()
     this.stopVideo()
-    this.released = this.player
-    this.player = null
+    this.framed.letGo()
     this.forgetPlayer()
   }
 
-  private destroyReleased() {
-    clearTimeout(this.releaseTimer)
-    if (!this.released) return
-    this.released.destroy()
-    this.released = null
-    // Unless another player took its place.
-    if (!this.player) this.frame?.replaceChildren()
-  }
-
   private destroyPlayer() {
-    this.player?.destroy()
-    this.player = null
-    this.frame?.replaceChildren()
+    this.framed.destroy()
     this.forgetPlayer()
   }
 
   private forgetPlayer() {
-    this.playerReady = false
     this.played = false
     this.video = null
     this.cued = false
@@ -335,7 +292,7 @@ export class YouTubePicture implements PictureSource {
     // it's asked to play, and its stream stops.
     this.handle?.heard(true)
     // Once YouTube's player is ready, while it's still being made (see `start`).
-    if (!this.player || !this.playerReady) return this.starting()
+    if (!this.player || !this.framed.ready) return this.starting()
     this.video = video.videoId
     this.cued = false
     this.applyVolume()
@@ -366,25 +323,18 @@ export class YouTubePicture implements PictureSource {
   }
 
   private onStateChange(state: number) {
-    const player = this.player!
     if (state === PlayerState.PLAYING) {
       this.played = true
       // E.g. the system's controls played it while the picture is off, or while the set's cover shows.
       if (this.mode === 'idle' || this.mode === 'away') return this.stopVideo()
       // The visitor played another video, e.g. one YouTube suggested: they've taken the player over.
-      const playing = player.getVideoData()?.video_id
-      if (playing && playing !== this.video) return this.handle?.paused()
+      if (this.framed.hasAnother(this.video)) return this.handle?.paused()
       if (this.mode === 'playing') {
         this.handle?.loading(false)
         // Once it has waited for the network, which put it behind.
         return this.correct(false)
       }
-      // YouTube played it without its sound, since the browser didn't let it play with it:
-      // - only when it was asked to play with its sound, since YouTube can still say it's muted for a moment after the
-      //   sound was turned on while it started muted, which the volume is applied again for;
-      // - only while the sound is still on, since the visitor may have muted it while it started.
-      // Sound that's turned off then on again while it starts with its sound can still be taken for a refusal.
-      if (this.askedSound && !isSilent(this.volume) && player.isMuted()) return this.fail()
+      if (this.framed.playsMuted(this.askedSound, this.volume)) return this.fail()
       this.setMode('playing')
       this.applyVolume()
       this.handle?.loading(false)
@@ -398,9 +348,7 @@ export class YouTubePicture implements PictureSource {
       // which turns the picture off (see `onVisibilityChange`), unless it plays on (see `playsHidden`).
       if (this.mode !== 'playing' || (document.hidden && !this.playsHidden())) return
       clearTimeout(this.timer)
-      this.timer = setTimeout(() => {
-        if (this.player?.getPlayerState() === PlayerState.PAUSED) this.handle?.paused()
-      }, PAUSE_GRACE_MS)
+      this.timer = this.framed.afterPause(() => this.handle?.paused())
     } else if (state === PlayerState.ENDED) {
       if (this.mode !== 'starting' && this.mode !== 'playing') return
       // A live's video ends with the live, which stops the radio, as a pause does.
@@ -408,7 +356,7 @@ export class YouTubePicture implements PictureSource {
       else this.away(null)
     } else if (state === PlayerState.CUED) {
       // Not for a video it was given before the one it has now.
-      const cued = player.getVideoData()?.video_id
+      const cued = this.player!.getVideoData()?.video_id
       if (cued !== undefined && cued !== this.video) return
       this.cued = true
       if (this.mode === 'idle') this.prepare()
@@ -422,7 +370,7 @@ export class YouTubePicture implements PictureSource {
   private onVisibilityChange = () => {
     if (!document.hidden) {
       this.unavailable = false
-      this.destroyReleased()
+      this.framed.destroyReleased()
       if (this.mode === 'idle' && !this.player) this.prepare()
       return
     }
@@ -450,7 +398,7 @@ export class YouTubePicture implements PictureSource {
   // Stops the video, if it plays, by cueing the set's video where the radio is, or the live's, which leaves no paused
   // video that the system's controls could play again, and has a live start again at its live point.
   private stopVideo() {
-    if (!this.player || !this.playerReady) return
+    if (!this.player || !this.framed.ready) return
     const video = this.toLoad()
     if (!video) return this.player.stopVideo()
     this.video = video.videoId
@@ -476,13 +424,8 @@ export class YouTubePicture implements PictureSource {
     if (this.player?.getPlayerState() === PlayerState.PLAYING) this.correct(false)
   }
 
-  // The volume, as YouTube takes it, from 0 to 100, and whether it's muted: iOS ignores the volume a page sets, but not
-  // muting, and browsers let a muted video play without a click.
   private applyVolume() {
-    if (!this.player || !this.playerReady) return
-    this.player.setVolume(Math.round(this.volume.level * 100))
-    if (isSilent(this.volume)) this.player.mute()
-    else this.player.unMute()
+    this.framed.applyVolume(this.volume)
   }
 
   // What the picture does from now on, which drops what it waited for before.
