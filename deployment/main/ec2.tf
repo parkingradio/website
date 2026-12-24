@@ -48,49 +48,6 @@ resource "aws_eip_association" "app" {
   }
 }
 
-# The role that the instance had before deployment/bootstrap created it, with its policies here and in other files.
-# It's only kept until every environment has been deployed without it: deleting it in the same deploy would take
-# the old instance's permissions away before the handover.
-resource "aws_iam_role" "app" {
-  name = "${local.stack_name}-app"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
-      Action    = "sts:AssumeRole"
-    }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "ssm" {
-  role       = aws_iam_role.app.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-}
-
-resource "aws_iam_role_policy" "secrets" {
-  name = "read-secrets"
-  role = aws_iam_role.app.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = "secretsmanager:GetSecretValue"
-      Resource = [
-        aws_db_instance.main.master_user_secret[0].secret_arn,
-        aws_secretsmanager_secret.app.arn,
-      ]
-    }]
-  })
-}
-
-resource "aws_iam_instance_profile" "app" {
-  name = "${local.stack_name}-app"
-  role = aws_iam_role.app.name
-}
-
 # With no subnet, AWS puts the instance in the default VPC's default subnet of a zone it chooses, so
 # that a shortage of the instance type in one zone doesn't block deploys. Each default subnet gives
 # the instance a public IPv4 of its own, which it pulls the images through before the Elastic IP
