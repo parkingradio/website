@@ -12,6 +12,16 @@ log_format visitor '$http_cf_connecting_ip [$time_local] "$request_method $path_
 # query string and referring page included.
 error_log /var/log/nginx/error.log crit;
 
+# Refuses any other hostname, e.g. from someone else's Cloudflare account pointed at the server's address. Not logged,
+# since the image's default format has query strings and referring pages.
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    access_log off;
+    ssl_reject_handshake on;
+    return 444;
+}
+
 server {
     listen 80;
     server_name ${domain};

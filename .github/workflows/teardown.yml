@@ -62,6 +62,9 @@ jobs:
           aws-region: us-east-1
           mask-aws-account-id: true
 
+      - name: Mask the environment's addresses
+        run: bash deployment/scripts/mask-addresses.sh "${{ inputs.environment }}"
+
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
 
       - name: Terraform init
