@@ -120,6 +120,15 @@ export function stubMatchMedia(matches: (query: string) => boolean): { change: (
   }
 }
 
+// Has the tab be shown or hidden, e.g. as the phone locks.
+export function tabShown(state: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(state === 'hidden')
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+
 // The bodies of the `Request`s that `mockFetch`'s `fetch` got, read as it got them, since reading them is asynchronous,
 // or the FormData they were made with. That's what they send in a browser, but in the tests, jsdom's FormData is turned
 // into Node's for its Request, which loses the names and contents of its files.

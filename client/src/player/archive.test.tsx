@@ -1,12 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
-import { MemoryRouter } from 'react-router'
-import type { Schema } from '../api/client'
-import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo, withStatus } from '../test-utils'
+import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
+import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, direct, failure, inBar, playButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { hlsInstances, stubMediaSession } from './test-player'
 import { formatPosition, spokenPosition } from './archive-playback'
 
@@ -26,24 +24,6 @@ const TAKEOVER = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '2026-
 // Talia's set, with a cover, and Écume's, without one.
 const TALIA = recordedSet('talia', ['Talia'], TAKEOVER.start, { session: TAKEOVER })
 const ECUME = recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { cover: null })
-// The radio's set on air, which started a minute ago.
-const AURORE: Schema<'PublicSet'> = {
-  ...ON_AIR_SET,
-  id: 'aurore',
-  youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
-}
-const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
-
-const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
-const airing = (live: Schema<'LiveVideo'> | null = null) => ({
-  ok: true,
-  live,
-  current: { set: AURORE, startedAt: new Date(Date.now() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 },
-  upcoming: [],
-})
-const stream = (id: string, expiresAt = IN_AN_HOUR()) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, expiresAt })
-const NOT_PLAYABLE = () => withStatus(404, { ok: false, error: 'Not a public set that can be played' })
-const UNAVAILABLE = () => withStatus(503, { ok: false, error: 'This set cannot be played right now' })
 
 // The site, with Archives' new page and its sets, the radio on air, and the streams of all the sets, unless `bodies`
 // says otherwise.
@@ -59,27 +39,12 @@ function mockSite(bodies: Record<string, Body | Promise<Body>> = {}) {
   })
 }
 
-function renderSite(path = '/archives') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
-}
-
 // What the bar's play button is named while it holds Talia's set, which pauses or plays it.
 const PAUSE = 'pause : Talia, samedi 14 novembre 2026'
 const PLAY = 'écouter : Talia, samedi 14 novembre 2026'
 
-const bar = () => screen.getByRole('region', { name: 'lecteur' })
 // Archives' page, rather than the bar, which names its play button as Archives' are.
 const archives = () => within(document.querySelector<HTMLElement>('.archives')!)
-const inBar = () => within(bar())
-const playButton = () => inBar().getAllByRole('button')[0]
-const direct = () => bar().querySelector<HTMLButtonElement>('.player-direct')!
-const slider = () => inBar().getByRole('slider', { name: 'position' })
-const failure = () => inBar().getByRole('status')
-const streamAsks = (id: string) => requestsTo('GET', `/api/sets/${id}/stream`).length
 
 // jsdom doesn't play media: the audio element the player plays through is the one it last asked to play, where it was
 // asked to seek is recorded, and it says it's at `now`, and lasts `duration`.
@@ -109,12 +74,6 @@ async function playTalia() {
   fire('loadedmetadata')
   fire('durationchange')
   fire('playing')
-}
-
-// Moves the bar's progress bar to `seconds`, and lets go of it.
-function slideTo(seconds: number) {
-  fireEvent.input(slider(), { target: { value: String(seconds) } })
-  fireEvent.change(slider(), { target: { value: String(seconds) } })
 }
 
 beforeEach(() => {

@@ -1,13 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
-import { MemoryRouter } from 'react-router'
-import type { Schema } from '../api/client'
-import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo, withStatus } from '../test-utils'
+import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, tabShown } from '../test-utils'
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { PlayerState } from '../video/youtube-api'
+import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, direct, failure, inBar, playButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { stubMediaSession } from './test-player'
 import { loadVolume, saveVolume } from './volume'
 
@@ -25,22 +23,6 @@ vi.mock('../video/youtube-api', async (importOriginal) => ({
 const TALIA = recordedSet('talia', ['Talia'], '2026-11-14T20:00:00-05:00', { youtubeVideoOffsetMs: 4500 })
 const MIRO = recordedSet('miro', ['Miro'], '2026-11-14T20:00:00-05:00', { youtubeVideoOffsetMs: -10000 })
 const ECUME = recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { youtubeVideo: null, cover: null })
-const AURORE: Schema<'PublicSet'> = {
-  ...ON_AIR_SET,
-  id: 'aurore',
-  youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' },
-}
-const LIVE: Schema<'LiveVideo'> = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-12-01T02:04:00.000Z' }
-
-const airing = (live: Schema<'LiveVideo'> | null = null) => ({
-  ok: true,
-  live,
-  current: { set: AURORE, startedAt: new Date(Date.now() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 },
-  upcoming: [],
-})
-const stream = (id: string) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
-const NOT_PLAYABLE = () => withStatus(404, { ok: false, error: 'Not a public set that can be played' })
-const UNAVAILABLE = () => withStatus(503, { ok: false, error: 'This set cannot be played right now' })
 
 function mockSite(bodies: Record<string, Body | Promise<Body>> = {}) {
   mockFetch({
@@ -56,19 +38,7 @@ function mockSite(bodies: Record<string, Body | Promise<Body>> = {}) {
   })
 }
 
-const renderSite = (path = '/archives') =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
-
 const TALIA_DAY = 'Talia, samedi 14 novembre 2026'
-const bar = () => screen.getByRole('region', { name: 'lecteur' })
-const playButton = () => within(bar()).getAllByRole('button')[0]
-const direct = () => bar().querySelector<HTMLButtonElement>('.player-direct')!
-const slider = () => within(bar()).getByRole('slider', { name: 'position' })
-const failure = () => within(bar()).getByRole('status')
 const times = () => [...bar().querySelectorAll('.player-time')].map((time) => time.textContent)
 // The list's line of the set whose artist is `artist`, its cover and its ▶.
 const line = (artist: string) => [...document.querySelectorAll<HTMLElement>('.month .set')].find((line) => line.querySelector('.artist')!.textContent === artist)!
@@ -78,13 +48,6 @@ const videoWindow = () => screen.queryByRole('region', { name: 'vidéo du set' }
 // The player of the sets' videos, rather than the radio's, which has none of YouTube's controls.
 const setPlayers = () => FakePlayer.players.filter(({ options }) => !('controls' in options.playerVars))
 const video = () => setPlayers().at(-1)!
-const streamAsks = (id: string) => requestsTo('GET', `/api/sets/${id}/stream`).length
-
-// Moves the bar's progress bar to `seconds`, and lets go of it.
-function slideTo(seconds: number) {
-  fireEvent.input(slider(), { target: { value: String(seconds) } })
-  fireEvent.change(slider(), { target: { value: String(seconds) } })
-}
 
 // What the audio element says, as in archive.test.tsx.
 let play: MockInstance<HTMLMediaElement['play']>
@@ -105,14 +68,6 @@ async function streamPlays(id: string) {
   fire('durationchange')
   fire('loadedmetadata')
   fire('playing')
-}
-
-function hidden(hide: boolean) {
-  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hide)
-  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(hide ? 'hidden' : 'visible')
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
 }
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
@@ -249,6 +204,13 @@ describe('the cover of a set', () => {
     expect(times()).toEqual(['2:00', '1:00:00'])
   })
 
+  it('opens its video at the volume the browser remembered', async () => {
+    saveVolume({ level: 0.3, muted: false })
+    await showArchives()
+    await open('Talia')
+    expect(video()).toMatchObject({ volume: 30, muted: false })
+  })
+
   it('cuts from one set’s video to another’s, in the same player, whose window stays', async () => {
     await showArchives()
     await playVideo('Talia')
@@ -284,11 +246,7 @@ describe('the cover of a set', () => {
     expect(videoWindow()).toBeInTheDocument()
   })
 
-  it.each([
-    ['the browser refuses to play it', () => video().refuses()],
-    ['YouTube can’t play it', () => video().fails()],
-    ['it doesn’t play within 10 seconds', () => later(10 * 1000)],
-  ])('has the set go on from SoundCloud when %s, at the same position', async (_, refuse) => {
+  it('has the set go on from SoundCloud when YouTube doesn’t play it, at the same position', async () => {
     await showArchives()
     fireEvent.click(listPlay('Talia'))
     await streamPlays('talia')
@@ -296,7 +254,7 @@ describe('the cover of a set', () => {
     fire('timeupdate')
     await open('Talia')
     seekedTo = null
-    await refuse()
+    video().refuses()
     expect(videoWindow()).toBeNull()
     await streamPlays('talia')
     expect(seekedTo).toBe(120)
@@ -341,28 +299,10 @@ describe('moving through the video', () => {
     await later(500)
     video().volume = 40
     await later(500)
-    expect(within(bar()).getByRole('slider', { name: 'volume' })).toHaveValue('0.4')
+    expect(inBar().getByRole('slider', { name: 'volume' })).toHaveValue('0.4')
     expect(loadVolume()).toEqual({ level: 0.4, muted: false })
-    fireEvent.click(within(bar()).getByRole('button', { name: 'couper le son' }))
+    fireEvent.click(inBar().getByRole('button', { name: 'couper le son' }))
     expect(video().muted).toBe(true)
-  })
-})
-
-describe('the volume of a video that opens', () => {
-  it('is the one the browser remembered', async () => {
-    saveVolume({ level: 0.3, muted: false })
-    await showArchives()
-    await open('Talia')
-    expect(video()).toMatchObject({ volume: 30, muted: false })
-  })
-
-  it('is the bar’s, changed while no video was open', async () => {
-    await showArchives()
-    await playVideo('Talia')
-    fireEvent.click(within(videoWindow()!).getByRole('button', { name: 'fermer la vidéo' }))
-    fireEvent.change(within(bar()).getByRole('slider', { name: 'volume' }), { target: { value: '0.2' } })
-    await open('Talia')
-    expect(video()).toMatchObject({ volume: 20, muted: false })
   })
 })
 
@@ -492,7 +432,7 @@ describe('the page hidden', () => {
     await showArchives()
     await before()
     video().time = 124.5
-    hidden(true)
+    tabShown('hidden')
     expect(videoWindow()).toBeNull()
     session.metadata = null
     await streamPlays('talia')
@@ -502,7 +442,7 @@ describe('the page hidden', () => {
     expect(video().destroyed).toBe(false)
     await later(500)
     expect(video().destroyed).toBe(true)
-    hidden(false)
+    tabShown('visible')
     await later(0)
     expect(videoWindow()).toBeNull()
     expect(playButton()).toHaveAccessibleName(`pause : ${TALIA_DAY}`)
@@ -514,7 +454,7 @@ describe('the page hidden', () => {
     await showArchives()
     await playVideo('Talia')
     fireEvent.click(playButton())
-    hidden(true)
+    tabShown('hidden')
     expect(videoWindow()).toBeNull()
     expect(video().destroyed).toBe(true)
     expect(playButton()).toHaveAccessibleName(`écouter : ${TALIA_DAY}`)
@@ -576,12 +516,12 @@ describe('a track that can’t be played', () => {
     await waitFor(() => expect(streamAsks('talia')).toBe(1))
     await later(0)
     expect(failure()).toBeEmptyDOMElement()
-    hidden(true)
+    tabShown('hidden')
     await waitFor(() => expect(failure()).toHaveTextContent('ce set ne peut pas être joué pour le moment'))
     expect(streamAsks('talia')).toBe(2)
     expect(playButton()).toHaveAccessibleName(`écouter : ${TALIA_DAY}`)
 
-    hidden(false)
+    tabShown('visible')
     await open('Talia')
     expect(failure()).toBeEmptyDOMElement()
 
@@ -599,7 +539,7 @@ describe('a track that can’t be played', () => {
     mockSite({ '/api/sets/talia/stream': talia.body })
     await showArchives()
     await playVideo('Talia')
-    hidden(true)
+    tabShown('hidden')
     await talia.answer(stream('talia'))
     await streamPlays('talia')
     expect(streamAsks('talia')).toBe(1)

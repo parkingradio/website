@@ -2,6 +2,7 @@ import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { ArchiveVideoEvents } from '../player/archive-video'
+import { tabShown } from '../test-utils'
 import { FakePlayer, fakeYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
 import { YouTubeArchiveVideo } from './youtube-archive-video'
@@ -21,13 +22,6 @@ let disconnect: () => void
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const player = () => FakePlayer.last!
-
-function hidden(hide: boolean) {
-  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hide)
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-}
 
 // Opens A's video 60 seconds in, once YouTube's API has loaded, and lets its player be ready.
 async function opened() {
@@ -212,8 +206,8 @@ describe('pausing and playing', () => {
   it('cues a video that’s paused before it plays in a new player, once another one played', async () => {
     await playing()
     source.close()
-    hidden(true)
-    hidden(false)
+    tabShown('hidden')
+    tabShown('visible')
     source.open('B', 0, events)
     source.pause()
     await later(0)
@@ -406,7 +400,7 @@ describe('closing', () => {
     await before()
     player().time = 75
     const first = player()
-    hidden(true)
+    tabShown('hidden')
     expect(events.closed).toHaveBeenCalledOnce()
     expect(events.paused).not.toHaveBeenCalled()
     await later(2000)
@@ -418,7 +412,7 @@ describe('closing', () => {
     expect(first.destroyed).toBe(true)
 
     // Coming back makes no other one, until the next click.
-    hidden(false)
+    tabShown('visible')
     await later(0)
     expect(FakePlayer.players).toHaveLength(1)
     source.open('A', 80, events)
@@ -428,29 +422,29 @@ describe('closing', () => {
   it('reads where the video is as the page is hidden', async () => {
     await playing()
     player().time = 75
-    hidden(true)
+    tabShown('hidden')
     expect(events.moved).toHaveBeenLastCalledWith(75, 3600)
   })
 
   it('destroys the player it let go of once the page is shown again, if the stream hasn’t played', async () => {
     await playing()
-    hidden(true)
-    hidden(false)
+    tabShown('hidden')
+    tabShown('visible')
     expect(player().destroyed).toBe(true)
   })
 
   it('destroys the player at once as the page is hidden while it’s paused, or closed', async () => {
     await playing()
     source.pause()
-    hidden(true)
+    tabShown('hidden')
     expect(player().destroyed).toBe(true)
     expect(events.closed).toHaveBeenCalledOnce()
 
-    hidden(false)
+    tabShown('visible')
     source.open('A', 80, events)
     await later(0)
     source.close()
-    hidden(true)
+    tabShown('hidden')
     expect(FakePlayer.players.map(({ destroyed }) => destroyed)).toEqual([true, true])
     expect(events.closed).toHaveBeenCalledOnce()
   })
