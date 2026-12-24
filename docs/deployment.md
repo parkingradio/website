@@ -94,7 +94,7 @@ selection.
 
 ```sh
 export AWS_PROFILE=your-aws-profile
-terraform -chdir=deployment/main init
+terraform -chdir=deployment/main init -lockfile=readonly
 terraform -chdir=deployment/main workspace select -or-create test
 terraform -chdir=deployment/main apply -var="app_image_tag=..."          \
                                        -var="cloudflare_api_token=..."   \
