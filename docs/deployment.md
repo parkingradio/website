@@ -7,7 +7,8 @@ provisioned with Terraform, split into two modules under `deployment/`:
 
 - `deployment/bootstrap`: creates the S3 bucket that `deployment/main` uses as its remote state backend,
   the IAM role the GitHub Actions workflows use to authenticate to AWS, and the one each environment's EC2 instance
-  has. It's applied by hand, whenever it changes.
+  has. It's applied by hand, whenever it changes. Deploys can't write to IAM, so roles and their permissions are only
+  changed there.
 - `deployment/main`: the actual stack configuring networking, RDS, the EC2 instance, and the Cloudflare DNS
   record + Origin CA certificate.
 
