@@ -56,13 +56,13 @@ describe('the migration 0024_set_track_reads', () => {
     }
 
     await migrateDatabase(db)
+    // By its track, as the migrations after it keep it.
     expect(await db.select().from(setTrackReads)).toEqual([
       {
         setId: ids.public,
-        link: 'https://soundcloud.com/a/public',
+        trackId: '1',
         state: 'playable',
         durationMs: 3_600_000,
-        readAt: readAt,
         attemptedAt: failedAt,
         error: "SoundCloud didn't answer in time",
       },

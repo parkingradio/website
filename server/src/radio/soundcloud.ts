@@ -11,7 +11,7 @@ import type { TrackState } from './track-states.js'
 // SoundCloud's responses are checked against these schemas rather than trusted, and anything unexpected
 // fails the request with an error that says what was wrong (see `SoundCloudError`). The exception is a
 // track that's unexpected, which `readTrack` only reports, so that its set is skipped rather than its
-// read failing.
+// read failing, and `readTracks` leaves out.
 const API_ORIGIN = 'https://api.soundcloud.com'
 const TOKEN_URL = 'https://secure.soundcloud.com/oauth/token'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -33,18 +33,36 @@ const TokenResponse = z.object({
 type Token = z.infer<typeof TokenResponse> & { obtainedAt: number }
 
 const TRACK_URN = /^soundcloud:tracks:\d+$/
+const trackUrn = (trackId: string) => `soundcloud:tracks:${trackId}`
+const trackIdOf = (urn: string) => urn.slice(trackUrn('').length)
 
 // What `readTrack` reads of a track: its state, and its length in milliseconds, when it's known. `problem` is what was
 // unexpected, for the logs, when it's "unexpected".
 export type TrackRead = { state: TrackState; durationMs: number | null; problem?: string }
 
-// A track, as `readTrack` reads it, which only needs what says whether it can be played.
-const ReadTrack = z.object({
-  urn: z.string().regex(TRACK_URN),
-  duration: z.number().int().positive(),
-  access: z.enum(['playable', 'preview', 'blocked']),
-  streamable: z.boolean(),
-})
+const MISSING: TrackRead = { state: 'missing', durationMs: null }
+
+// A track, as `readTrack` and `readTracks` read it, which only needs what says whether it can be played. An app's token
+// should only be shown public tracks: one that SoundCloud says is private is as if it were gone.
+const ReadTrack = z
+  .object({
+    urn: z.string().regex(TRACK_URN),
+    duration: z.number().int().positive(),
+    access: z.enum(['playable', 'preview', 'blocked']),
+    streamable: z.boolean(),
+    sharing: z.string().optional(),
+  })
+  .transform(({ urn, duration, access, streamable, sharing }): { id: string; read: TrackRead } => {
+    const id = trackIdOf(urn)
+    if (sharing === 'private') return { id, read: MISSING }
+    const state = access !== 'playable' ? access : streamable ? 'playable' : 'not-streamable'
+    return { id, read: { state, durationMs: duration } }
+  })
+
+// How many tracks SoundCloud gives at once, at most.
+export const MAX_TRACKS_AT_ONCE = 200
+// Without this, SoundCloud leaves out of its lists the tracks that can't be played.
+const ANY_ACCESS = 'playable,preview,blocked'
 
 // A track of a user's, as `userTracks` reads it. `sharing` is checked when it's there, though an app's token is only shown
 // public tracks: it isn't required, since its documentation doesn't say that it's always given.
@@ -65,9 +83,7 @@ const UserTrackAnswer = z.object({
 // A page of a list, which `next_href` follows, until there's none.
 const TracksPage = z.object({ collection: z.array(UserTrackAnswer), next_href: z.string().nullish() })
 
-// How many tracks a page of a user's tracks has, at most, as SoundCloud allows, and how many pages are read at most, so
-// that a list that never ends fails rather than being read forever.
-const TRACKS_PAGE_SIZE = 200
+// How many pages of a user's tracks are read at most, so that a list that never ends fails rather than being read forever.
 const MAX_TRACK_PAGES = 50
 
 // A public track of a user's, as `userTracks` gives it: SoundCloud's id for it, its link, as SoundCloud gives it, its
@@ -189,9 +205,9 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 
   // What a link on soundcloud.com leads to on the API, or null when SoundCloud shows nothing there. SoundCloud redirects
   // to it. Following the redirect would download what's there.
-  async function resolve(link: string, signal?: AbortSignal): Promise<URL | null> {
+  async function resolve(link: string): Promise<URL | null> {
     const url = `${API_ORIGIN}/resolve?url=${encodeURIComponent(link)}`
-    const response = await get(url, 'manual', signal)
+    const response = await get(url, 'manual')
     await response.body?.cancel()
     if (response.status === 404) return null
     if (response.status >= 400) throw statusError(url, response)
@@ -242,24 +258,30 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     },
 
     /**
-     * Reads the track with SoundCloud's id `trackId` through `link`, a link to it on soundcloud.com, as the set it's the
-     * track of has it. It's resolved, as when the set was saved, then read where SoundCloud redirects. Throws when SoundCloud
-     * can't be reached, or answers with an error other than a 404, or `signal` aborts.
+     * Reads the track with SoundCloud's id `trackId`. Throws when SoundCloud can't be reached, or answers with an error
+     * other than a 404, or `signal` aborts.
      */
-    async readTrack(link: string, trackId: string, signal?: AbortSignal): Promise<TrackRead> {
-      const missing: TrackRead = { state: 'missing', durationMs: null }
-      const resolved = await resolve(link, signal)
-      // A link that leads to another track now is as if the set's track were gone.
-      if (!resolved || TRACK_PATH.exec(resolved.pathname)?.[1] !== trackId) return missing
+    async readTrack(trackId: string, signal?: AbortSignal): Promise<TrackRead> {
       try {
-        const { duration, access, streamable } = await getJson(resolved.href, ReadTrack, signal)
-        const state = access !== 'playable' ? access : streamable ? 'playable' : 'not-streamable'
-        return { state, durationMs: duration }
+        const { id, read } = await getJson(`${API_ORIGIN}/tracks/${trackUrn(trackId)}`, ReadTrack, signal)
+        if (id !== trackId) throw new UnexpectedAnswer('SoundCloud gave another track than the one it was asked for')
+        return read
       } catch (error) {
-        if (error instanceof SoundCloudStatusError && error.status === 404) return missing
+        if (error instanceof SoundCloudStatusError && error.status === 404) return MISSING
         if (error instanceof UnexpectedAnswer) return { state: 'unexpected', durationMs: null, problem: error.message }
         throw error
       }
+    },
+
+    /**
+     * Reads the tracks with SoundCloud's ids `trackIds`, MAX_TRACKS_AT_ONCE at most, in one request: what it read, by id,
+     * without those that SoundCloud leaves out, e.g. because they were deleted, or describes unexpectedly. Throws when
+     * SoundCloud can't be reached, or answers with an error or anything but a list, or `signal` aborts.
+     */
+    async readTracks(trackIds: string[], signal?: AbortSignal): Promise<Map<string, TrackRead>> {
+      const query = `urns=${trackIds.map(trackUrn).join(',')}&access=${ANY_ACCESS}&limit=${MAX_TRACKS_AT_ONCE}`
+      const answers = await getJson(`${API_ORIGIN}/tracks?${query}`, z.array(z.unknown()), signal)
+      return new Map(answers.flatMap((answer) => ReadTrack.safeParse(answer).data ?? []).map(({ id, read }) => [id, read]))
     },
 
     /**
@@ -268,7 +290,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
      * an error or unexpectedly, e.g. with more pages than it should.
      */
     async userTracks(userUrn: string): Promise<UserTrack[]> {
-      const query = new URLSearchParams({ access: 'playable,preview,blocked', limit: String(TRACKS_PAGE_SIZE), linked_partitioning: 'true' })
+      const query = new URLSearchParams({ access: ANY_ACCESS, limit: String(MAX_TRACKS_AT_ONCE), linked_partitioning: 'true' })
       let next: string | null | undefined = `${API_ORIGIN}/users/${userUrn}/tracks?${query}`
       const tracks: UserTrack[] = []
       for (let pages = 0; next; pages++) {
@@ -278,7 +300,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
         const page: z.infer<typeof TracksPage> = await getJson(next, TracksPage)
         for (const { urn, permalink_url, title, created_at, duration, sharing } of page.collection) {
           if (sharing !== undefined && sharing !== 'public') continue
-          tracks.push({ id: urn.slice('soundcloud:tracks:'.length), permalinkUrl: permalink_url, title, createdAt: created_at, durationMs: duration })
+          tracks.push({ id: trackIdOf(urn), permalinkUrl: permalink_url, title, createdAt: created_at, durationMs: duration })
         }
         next = page.next_href
       }
@@ -287,7 +309,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 
     /** Where a track can be streamed from, without credentials. */
     async hlsStream(trackId: string): Promise<HlsStream> {
-      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/soundcloud:tracks:${trackId}/streams`, Streams)
+      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/${trackUrn(trackId)}/streams`, Streams)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
       // Errors don't quote the signed URL, which anyone can stream from.

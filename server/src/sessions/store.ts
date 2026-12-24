@@ -974,7 +974,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       return db.transaction(async (tx) => {
         await lockSessions(tx)
         // Locked, so that a read of its track that ends meanwhile can't be kept between deleting what was read of it and
-        // changing its link below, which would then fail.
+        // changing its track below, which would then fail.
         const [before] = await tx.select().from(sets).where(eq(sets.id, id)).for('update')
         if (!before) return null
         // Not with `setAndSession`, which doesn't lock the set's row.
@@ -985,8 +985,8 @@ export function sessionsStore(db: Queryable): SessionsStore {
         // included, which stay as they are when they're left out.
         const set = changed(before, changes)
         check(brokenSetRule({ youtubeVideo: set.youtubeVideoId, youtubeVideoOffsetMs: set.youtubeVideoOffsetMs }))
-        // What was read of its track through the link it has goes with that link (see "set_track_reads" in db/schema.ts).
-        if (changes.soundcloudTrackUrl !== undefined && changes.soundcloudTrackUrl !== before.soundcloudTrackUrl) {
+        // What was read of its track goes with it, whatever its link (see "set_track_reads" in db/schema.ts).
+        if (changes.soundcloudTrackId !== undefined && changes.soundcloudTrackId !== before.soundcloudTrackId) {
           await tx.delete(setTrackReads).where(eq(setTrackReads.setId, id))
         }
         if (performers) await checkPerformers(tx, performers)

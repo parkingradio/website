@@ -1,31 +1,36 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { withoutValues } from '../api/errors.js'
-import { eachConcurrently, pause, within } from '../core/pause.js'
+import { pause, within } from '../core/pause.js'
 import { soundCloudError, soundCloudFailure } from './soundcloud-app.js'
 import type { SoundCloudApp } from './soundcloud-app.js'
+import { MAX_TRACKS_AT_ONCE } from './soundcloud.js'
+import type { TrackRead } from './soundcloud.js'
 import type { ReadOutcome, RotationStore, StoredTrackRead } from './rotation-store.js'
 
-// Reads the tracks of the rotation's sets from SoundCloud, of the sets that can be added to it, and of the public sets that
-// are streamed, and keeps what it read (see "Reading the tracks" in docs/design/server/radio.md): every minute, those of
-// the rotation that haven't been read through the link their set has, and those whose last read failed, every hour, all
-// of the rotation's, and a set's, when it's asked for before it's added, or when its stream is asked for. Every server
-// reads them on its own, and they all keep what they read in the same place.
+// Reads the tracks of sets from SoundCloud, and keeps what it read (see "Reading the tracks" in
+// docs/design/server/radio.md): the rotation's, all together, every minute and when it's changed, and a set's on its own,
+// when it's asked for before it's added to the rotation, or when its stream is asked for.
 
-export const CHECK_INTERVAL_MS = 60 * 1000
+// How long after a read of the rotation ends the next one starts. A failure to get a token is kept as long (see
+// soundcloud.ts), so that each read asks for one again.
+export const READ_EVERY_MS = 60 * 1000
 export const RETRY_AFTER_MS = 60 * 1000
 export const READ_AGAIN_AFTER_MS = 60 * 60 * 1000
-// How many tracks are read at the same time.
-const CONCURRENT_READS = 4
+// How many of the tracks that SoundCloud leaves out are asked for on their own each time the rotation is read, out of the
+// 100 requests a minute that SoundCloud allows.
+export const MAX_CONFIRMED = 10
+// While reading the rotation gives the same of a track, that it was read is only kept this often, under
+// READ_AGAIN_AFTER_MS, so that its stream being asked for doesn't have it read on its own.
+export const KEPT_AGAIN_AFTER_MS = 30 * 60 * 1000
 
 export type TrackReads = {
-  // Reads the tracks of the rotation that are due, and resolves once each read has ended, whether it failed or not, or,
-  // with `ms`, after `ms` if that comes first, e.g. once the rotation is changed: the reads that haven't ended by then go
-  // on, and keep what they read once they do.
-  readDue(ms?: number): Promise<void>
-  // Reads `track` if it's due, e.g. that of a set that can be added to the rotation, or of a public set whose stream is
-  // asked for, and resolves once the read has ended, or after `ms` if that comes first, like `readDue`.
+  // Reads the tracks of the rotation, and resolves once that has ended, whether it failed or not.
+  readRotation(): Promise<void>
+  // Reads `track` on its own if it's due, e.g. that of a set that can be added to the rotation, or of a public set whose
+  // stream is asked for, and resolves once the read has ended, or after `ms` if that comes first: the read then goes on,
+  // and what it reads is kept.
   readIfDue(track: Track, ms: number): Promise<void>
-  // Reads the tracks that are due, then every minute, until it stops.
+  // Reads the tracks of the rotation, then again and again, until it stops.
   start(): void
   // Stops reading, and cuts short the reads under way.
   stop(): void
@@ -33,42 +38,54 @@ export type TrackReads = {
   stopped(): Promise<void>
 }
 
-// The track of the set `setId`, with the link the set has, and what was read of it through that link, if anything.
-export type Track = { setId: string; trackId: string; link: string; read: StoredTrackRead | null }
+// The track of the set `setId`, and what was read of it, if anything.
+export type Track = { setId: string; trackId: string; read: StoredTrackRead | null }
 
-// Whether `track` is due to be read at `now`: right away when it was never read through its link, a minute after a read
-// that failed, and an hour after one that didn't.
+// Whether `track` is due to be read on its own at `now`: right away when it was never read, a minute after a read that
+// failed, and an hour after one that didn't.
 function isDue({ read }: Track, now: number): boolean {
-  if (!read) return true
-  if (read.state === null || read.error !== null) return read.attemptedAt.getTime() <= now - RETRY_AFTER_MS
-  return read.readAt!.getTime() <= now - READ_AGAIN_AFTER_MS
+  return !read || read.attemptedAt.getTime() <= now - (read.error === null ? READ_AGAIN_AFTER_MS : RETRY_AFTER_MS)
+}
+
+// Whether `read`, which the rotation's read got of `track` at `now`, has to be kept.
+function isNews({ read: before }: Track, read: TrackRead, now: number): boolean {
+  return (
+    !before ||
+    before.error !== null ||
+    before.state !== read.state ||
+    before.durationMs !== read.durationMs ||
+    before.attemptedAt.getTime() <= now - KEPT_AGAIN_AFTER_MS
+  )
 }
 
 type Options = { store: RotationStore; soundcloud: SoundCloudApp; log: FastifyBaseLogger; now?: () => number }
 
 export function trackReads({ store, soundcloud, log, now = Date.now }: Options): TrackReads {
   const stopping = new AbortController()
-  // The reads under way, by set and link, which reading the same set's track through the same link again shares.
+  // The reads of a track on its own under way, by set and track, which reading it again shares.
   const underWay = new Map<string, Promise<void>>()
-  let running: Promise<void> = Promise.resolve()
+  // The reads of the rotation under way: each one asks SoundCloud on its own, so that one that follows a change has the
+  // sets it added.
+  const rotationReads = new Set<Promise<void>>()
 
-  async function read({ setId, trackId, link }: Track) {
+  async function read(track: Track) {
+    const { setId, trackId } = track
     let outcome: ReadOutcome
     try {
-      const read = await (await soundcloud.client()).readTrack(link, trackId, stopping.signal)
+      const read = await (await soundcloud.client()).readTrack(trackId, stopping.signal)
       if (read.problem) log.warn({ setId, trackId, problem: read.problem }, 'SoundCloud describes a track of a set unexpectedly')
       outcome = { read }
     } catch (error) {
       if (stopping.signal.aborted) return
       outcome = { error: soundCloudError(error) }
-      // A warning: it's read again a minute later, while the radio goes on with what was read before.
+      // A warning: it's read again later, while the radio goes on with what was read before.
       log.warn({ setId, trackId, ...soundCloudFailure(error) }, 'Failed to read the track of a set from SoundCloud')
     }
-    await store.saveRead(setId, link, outcome, new Date(now()))
+    await store.saveRead(track, outcome, new Date(now()))
   }
 
   function readShared(track: Track): Promise<void> {
-    const key = `${track.setId} ${track.link}`
+    const key = `${track.setId} ${track.trackId}`
     let reading = underWay.get(key)
     if (!reading) {
       reading = read(track)
@@ -81,18 +98,54 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
     return reading
   }
 
-  // Reads `tracks`, a few at a time, unless it stops meanwhile.
-  const readAll = (tracks: Track[]) => eachConcurrently(tracks, CONCURRENT_READS, stopping.signal, readShared)
+  // Reads `tracks`, MAX_TRACKS_AT_ONCE at most, in one request, and returns those that SoundCloud left out, or none when the
+  // request failed.
+  async function readTogether(tracks: Track[]): Promise<Track[]> {
+    let found: Map<string, TrackRead>
+    try {
+      found = await (await soundcloud.client()).readTracks(tracks.map(({ trackId }) => trackId), stopping.signal)
+    } catch (failure) {
+      if (stopping.signal.aborted) return []
+      log.warn({ tracks: tracks.length, ...soundCloudFailure(failure) }, 'Failed to read the tracks of the rotation from SoundCloud')
+      const error = soundCloudError(failure)
+      for (const track of tracks) {
+        // It doesn't count as asking for the track on its own, which the order they're asked for in goes by.
+        if (track.read?.error !== error) await store.saveRead(track, { error }, track.read?.attemptedAt ?? new Date(now()))
+      }
+      return []
+    }
+    for (const track of tracks) {
+      const read = found.get(track.trackId)
+      if (read && isNews(track, read, now())) await store.saveRead(track, { read }, new Date(now()))
+    }
+    return tracks.filter(({ trackId }) => !found.has(trackId))
+  }
+
+  // Asks for the tracks of `leftOut`, which SoundCloud left out, on their own, in case its answer was incomplete, but those
+  // already known not to be playable, which are read again as often as any track on its own. Those that were asked for the
+  // longest ago go first, so that one that's left out each time can't keep the others from their turn.
+  async function confirm(leftOut: Track[]) {
+    const waiting = leftOut
+      .filter((track) => (track.read?.state !== 'missing' && track.read?.state !== 'unexpected') || isDue(track, now()))
+      .sort((a, b) => (a.read?.attemptedAt.getTime() ?? 0) - (b.read?.attemptedAt.getTime() ?? 0))
+    if (waiting.length > MAX_CONFIRMED) log.warn({ leftOut: waiting.length }, 'SoundCloud left out many tracks of the rotation')
+    await Promise.all(waiting.slice(0, MAX_CONFIRMED).map(readShared))
+  }
+
+  async function readAll() {
+    const tracks = await store.tracks()
+    const leftOut: Track[] = []
+    for (let i = 0; i < tracks.length; i += MAX_TRACKS_AT_ONCE) leftOut.push(...(await readTogether(tracks.slice(i, i + MAX_TRACKS_AT_ONCE))))
+    await confirm(leftOut)
+  }
 
   const reads: TrackReads = {
-    async readDue(ms) {
-      const at = now()
-      const reading = store.tracks().then((tracks) => readAll(tracks.filter((track) => isDue(track, at))))
-      if (ms === undefined) return reading
-      return within(
-        reading.catch((error: unknown) => log.error({ err: withoutValues(error) }, 'Failed to read the tracks of the rotation')),
-        ms,
-      )
+    readRotation() {
+      const reading = readAll()
+        .catch((error: unknown) => log.error({ err: withoutValues(error) }, 'Failed to read the tracks of the rotation'))
+        .finally(() => rotationReads.delete(reading))
+      rotationReads.add(reading)
+      return reading
     },
 
     async readIfDue(track, ms) {
@@ -101,10 +154,10 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
     },
 
     start() {
-      running = (async () => {
+      void (async () => {
         while (!stopping.signal.aborted) {
-          await reads.readDue().catch((error: unknown) => log.error({ err: withoutValues(error) }, 'Failed to read the tracks of the rotation'))
-          await pause(CHECK_INTERVAL_MS, stopping.signal)
+          await reads.readRotation()
+          await pause(READ_EVERY_MS, stopping.signal)
         }
       })()
     },
@@ -114,8 +167,7 @@ export function trackReads({ store, soundcloud, log, now = Date.now }: Options):
     },
 
     stopped: async () => {
-      await running
-      await Promise.all(underWay.values())
+      await Promise.all([...rotationReads, ...underWay.values()])
     },
   }
   return reads

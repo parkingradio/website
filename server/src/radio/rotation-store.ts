@@ -12,9 +12,9 @@ import type { TrackRead } from './soundcloud.js'
 import type { Track } from './track-reads.js'
 
 // Keeps the radio's rotation of sets in the database: its sets, in order, who last changed it, the set on air, and what
-// was read from SoundCloud of each set's track, through the link the set has (see "The rotation of sets" in
-// docs/design/server/radio.md). It keeps what's on air as the rules of rotation.ts decide it, under a lock, so that no
-// request keeps what another one already changed.
+// was read from SoundCloud of each set's track (see "The rotation of sets" in docs/design/server/radio.md). It keeps
+// what's on air as the rules of rotation.ts decide it, under a lock, so that no request keeps what another one already
+// changed.
 
 export type StoredTrackRead = typeof setTrackReads.$inferSelect
 
@@ -71,15 +71,15 @@ export type RotationStore = {
   candidates(): Promise<{ set: StoredSet; session: StoredSession }[]>
   // The set `setId`, an id in lower case, when it's one of the sets that `candidates` gives, or else null.
   candidate(setId: string): Promise<RotationCandidateEntry | null>
-  // The tracks of the rotation's sets, with the links they have, and what was read of them, if anything.
+  // The tracks of the rotation's sets, in its order, and what was read of them, if anything.
   tracks(): Promise<Track[]>
-  // The track of the set `setId`, an id in lower case, with the link it has, and what was read of it, if anything, when it's
-  // a public set, cancelled or not, that has one (see "What's public" in docs/design/server/events.md), or else null.
+  // The track of the set `setId`, an id in lower case, and what was read of it, if anything, when it's a public set,
+  // cancelled or not, that has one (see "What's public" in docs/design/server/events.md), or else null.
   publicTrack(setId: string): Promise<Track | null>
-  // Keeps what a read of the track of the set `setId` through `link`, which ended `at`, got, as what was read of it, if the
-  // set still has that link: nothing is kept for a set that has another one by then, or is gone. A read that failed keeps
-  // what was read before, if anything.
-  saveRead(setId: string, link: string, outcome: ReadOutcome, at: Date): Promise<void>
+  // Keeps what a read of the track `trackId` of the set `setId` got, and `attemptedAt`, if the set still has that track:
+  // nothing is kept for a set that has another one by then, or is gone. A read that failed keeps what was read before, if
+  // anything.
+  saveRead(track: Pick<Track, 'setId' | 'trackId'>, outcome: ReadOutcome, attemptedAt: Date): Promise<void>
 }
 
 function savedOf(row: typeof radioRotation.$inferSelect): Saved | null {
@@ -110,10 +110,10 @@ function withRead(set: StoredSet, session: StoredSession, read: StoredTrackRead 
 }
 
 // What `tracks` and `publicTrack` select of each set's track, and the track they make of it.
-const TRACK_COLUMNS = { setId: sets.id, trackId: sets.soundcloudTrackId, link: sets.soundcloudTrackUrl, read: setTrackReads }
+const TRACK_COLUMNS = { setId: sets.id, trackId: sets.soundcloudTrackId, read: setTrackReads }
 // Only for the sets that have a track.
-function toTrack({ trackId, link, ...row }: { setId: string; trackId: string | null; link: string | null; read: StoredTrackRead | null }): Track {
-  return { ...row, trackId: trackId!, link: link! }
+function toTrack({ trackId, ...row }: Omit<Track, 'trackId'> & { trackId: string | null }): Track {
+  return { ...row, trackId: trackId! }
 }
 
 // The rotation, as `db` sees it.
@@ -225,10 +225,8 @@ export function rotationStore(db: Queryable): RotationStore {
           if (inRotation) return null
           const { set, session } = found
           // A set that can be added has a track (see `ineligibility` in rotation.ts).
-          const track = { setId, trackId: set.soundcloudTrackId!, link: set.soundcloudTrackUrl! }
-          const [stored] = await tx.select().from(setTrackReads).where(eq(setTrackReads.setId, setId))
-          const facts = withRead(set, session, stored ?? null)
-          return { set, session, ...facts, track: { ...track, read: facts.read } }
+          const [read = null] = await tx.select().from(setTrackReads).where(eq(setTrackReads.setId, setId))
+          return { set, session, ...withRead(set, session, read), track: { setId, trackId: set.soundcloudTrackId!, read } }
         },
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       )
@@ -256,20 +254,20 @@ export function rotationStore(db: Queryable): RotationStore {
       return row ? toTrack(row) : null
     },
 
-    async saveRead(setId, link, outcome, at) {
-      // A read that failed only changes when it was tried, and why it failed. Both change `link`, so that the foreign key
-      // refuses what was read through a link the set no longer has (see "set_track_reads" in db/schema.ts).
+    async saveRead({ setId, trackId }, outcome, attemptedAt) {
+      // A read that failed only changes when it was tried, and why it failed. Both change `trackId`, so that the foreign key
+      // refuses what was read of a track the set no longer has (see "set_track_reads" in db/schema.ts).
       const values =
         'read' in outcome
-          ? { link, state: outcome.read.state, durationMs: outcome.read.durationMs, readAt: at, attemptedAt: at, error: null }
-          : { link, attemptedAt: at, error: outcome.error }
+          ? { trackId, state: outcome.read.state, durationMs: outcome.read.durationMs, attemptedAt, error: null }
+          : { trackId, attemptedAt, error: outcome.error }
       try {
         await db
           .insert(setTrackReads)
           .values({ setId, ...values })
           .onConflictDoUpdate({ target: setTrackReads.setId, set: values })
       } catch (error) {
-        // The set has another link by then, or is gone: there's nothing to keep.
+        // The set has another track by then, or is gone: there's nothing to keep.
         if (!violatesConstraint(error, 'set_track_reads_set_fk')) throw error
       }
     },

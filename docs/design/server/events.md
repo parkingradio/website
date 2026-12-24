@@ -159,10 +159,9 @@ Fails with 404 when there's no such set, or when its session isn't announced.
 
 Where to stream a public set from: its track on SoundCloud, for every public set that has a `soundcloudTrack`, cancelled
 ones included, whose track can be played in full, e.g. the radio's (see [On air, in Radio](radio.md#on-air)). Its track
-is read through the set's link when it's due to be read (see
-[Reading the tracks, in Radio](radio.md#reading-the-tracks)): the request waits for the read, up to about 8 seconds,
-only while nothing has been read of the track through that link, and otherwise goes on with what was read last, as the
-radio does, while the read goes on. Its stream is shared with whoever else asks for that track's (see
+is read when it's due to be read (see [Reading the tracks, in Radio](radio.md#reading-the-tracks)): the request waits for
+the read, up to about 8 seconds, only while nothing has been read of the track, and otherwise goes on with what was read
+last, as the radio does, while the read goes on. Its stream is shared with whoever else asks for that track's (see
 [Streams, in Radio](radio.md#streams)).
 
 Fails with:
@@ -170,7 +169,7 @@ Fails with:
 | Status | When |
 |---|---|
 | 404 | It isn't a public set with a `soundcloudTrack`, or its track, as it was last read, can't be played in full: it's `missing`, `unexpected`, `preview`, `blocked` or `not-streamable` (see [Which sets, in Radio](radio.md#which-sets)): `"Not a public set that can be played"` |
-| 503 | Nothing has been read of its track through its link yet, e.g. because the credentials of the SoundCloud app haven't been entered, SoundCloud can't be reached, or the read hasn't ended in time, or its stream can't be got right now, e.g. past SoundCloud's daily limit: `"This set cannot be played right now"`. Asking again later can succeed |
+| 503 | Nothing has been read of its track yet, e.g. because the credentials of the SoundCloud app haven't been entered, SoundCloud can't be reached, or the read hasn't ended in time, or its stream can't be got right now, e.g. past SoundCloud's daily limit: `"This set cannot be played right now"`. Asking again later can succeed |
 
 ## `GET /api/events/flyers/:image/:size`
 

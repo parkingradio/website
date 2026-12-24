@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Timestamp, Total, firstIssue, objectError, wholeNumber, zodRoutes } from '../api/schemas.js'
 import { cached } from '../core/cache.js'
+import { within } from '../core/pause.js'
 import { PublicSet, publicSet } from '../events/routes.js'
 import { setCover, youtubeVideoUrl } from '../sessions/links.js'
 import { SetBody, link, sessionReference, soundcloudTrackLink } from '../sessions/routes.js'
@@ -26,8 +27,8 @@ const HOUR_MS = 60 * 60 * 1000
 // How long `GET /api/on-air` reuses what it read of the rotation, at most, so that listeners, whose players ask what's on
 // air regularly (see docs/design/client/player.md), don't each read it from the database.
 export const ON_AIR_REUSE_MS = 5 * 1000
-// How long changing the rotation waits for the tracks that are due to be read, e.g. those of the sets it adds, before it
-// responds, and asking for a set that can be added, or for a public set's stream, waits for its track.
+// How long changing the rotation waits for its tracks to be read, those of the sets it adds included, before it responds,
+// and asking for a set that can be added, or for a public set's stream, waits for its track.
 const READ_NEW_TRACKS_MS = 8 * 1000
 
 const SkipReason = z.enum(SKIP_REASONS).meta({ id: 'RotationSkipReason' })
@@ -243,8 +244,8 @@ export async function rotationRoutes(
     async (request, reply) => {
       let track = await store.publicTrack(request.params.id)
       if (!track) return reply.status(404).send(NOT_PLAYABLE)
-      // Reads its track when it's due, but only waits for it while nothing has been read of it through its link: otherwise,
-      // it's streamed as it was last read, as the radio does, and the read goes on.
+      // Reads its track when it's due, but only waits for it while nothing has been read of it: otherwise, it's streamed
+      // as it was last read, as the radio does, and the read goes on.
       if (track.read?.state != null) void reads.readIfDue(track, 0)
       else {
         await reads.readIfDue(track, readWaitMs)
@@ -287,7 +288,7 @@ export async function rotationRoutes(
       schema: {
         operationId: 'update_rotation_sets',
         summary:
-          "Makes the radio's rotation of sets these sets, in this order, from the set to have on air: the first that isn't skipped goes on air right away, from its start, unless it's the set already on air, which goes on. So the rotation, as `get_rotation` gives it, changes nothing, and taking out its first set puts the next one on air. Read it again just before changing it: the set on air moves along as sets end, and sending a rotation read before then puts its first set back on air, from its start. Then reads the tracks of the sets it adds that are due to be read, e.g. those not read within the hour by `get_rotation_candidate`. That can put the first of them on air then. Returns the rotation",
+          "Makes the radio's rotation of sets these sets, in this order, from the set to have on air: the first that isn't skipped goes on air right away, from its start, unless it's the set already on air, which goes on. So the rotation, as `get_rotation` gives it, changes nothing, and taking out its first set puts the next one on air. Read it again just before changing it: the set on air moves along as sets end, and sending a rotation read before then puts its first set back on air, from its start. Then reads the tracks of the rotation, those of the sets it adds included. That can put the first of them on air then. Returns the rotation",
         tags: ['Radio'],
         body: RotationRequest,
         response: { 200: RadioRotation, 400: RotationError, 409: RotationError },
@@ -304,7 +305,7 @@ export async function rotationRoutes(
       }
       request.log.info({ sets: request.body.sets.length, by: request.user!.id }, 'Changed the rotation of sets of the radio')
       // Once it's saved, rather than while it holds the sessions' lock (see `replace`).
-      await reads.readDue(readWaitMs)
+      await within(reads.readRotation(), readWaitMs)
       return rotationResponse(await store.afterReads(changed, Date.now()))
     },
   )

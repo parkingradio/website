@@ -373,8 +373,8 @@ export const sets = pgTable(
     // A track, or a video, belongs to at most one set.
     uniqueIndex('sets_soundcloud_track_id_idx').on(table.soundcloudTrackId),
     uniqueIndex('sets_youtube_video_id_idx').on(table.youtubeVideoId),
-    // Only so that what was read of a set's track can refer to the set with its link (see "set_track_reads" below).
-    uniqueIndex('sets_id_soundcloud_track_url_idx').on(table.id, table.soundcloudTrackUrl),
+    // Only so that what was read of a set's track can refer to the set with its track (see "set_track_reads" below).
+    uniqueIndex('sets_id_soundcloud_track_id_idx').on(table.id, table.soundcloudTrackId),
     check('sets_position', sql`${table.position} >= 0`),
     check('sets_duration', sql`${table.durationMinutes} >= 1`),
     check('sets_soundcloud_track', sql`(${table.soundcloudTrackId} is null) = (${table.soundcloudTrackUrl} is null)`),
@@ -464,29 +464,29 @@ export const radioRotation = pgTable(
   ],
 )
 
-// What was last read from SoundCloud of each set's track, in the radio's rotation or not, through the link the set has (see
-// "Reading the tracks" in docs/design/server/radio.md). It's the set's, through that link only: its foreign key deletes
-// it with the set, and keeps the set's link from changing while it's there, so the server deletes it first, when the
-// link changes or the track is removed (see `updateSet` in sessions/store.ts), and a read that ends once the set has
-// another link, or is gone, can't be kept.
+// What was last read from SoundCloud of each set's track, in the radio's rotation or not (see "Reading the tracks" in
+// docs/design/server/radio.md). It's the set's, while it has that track only: its foreign key deletes it with the set, and
+// keeps the set's track from changing while it's there, so the server deletes it first, when the track changes or is
+// removed (see `updateSet` in sessions/store.ts), and a read that ends once the set has another track, or is gone, can't be
+// kept.
 export const setTrackReads = pgTable(
   'set_track_reads',
   {
     setId: uuid('set_id').primaryKey(),
-    // The set's link it was read through, as sets.soundcloud_track_url has it.
-    link: text('link').notNull(),
+    // SoundCloud's id for the track, as sets.soundcloud_track_id has it.
+    trackId: text('track_id').notNull(),
     // What SoundCloud said of the track, as of the last read that got an answer: "playable", or why it isn't (see
     // radio/track-states.ts), and its length in milliseconds, if it's known. Null until a read gets one.
     state: text('state').$type<TrackState>(),
     durationMs: integer('duration_ms'),
-    // When SoundCloud last answered, and when it was last asked.
-    readAt: timestamp('read_at', { withTimezone: true }),
+    // When the track was last asked for on its own, or read with the rotation's, which only moves it now and then while
+    // nothing changes, and not when that fails (see radio/track-reads.ts).
     attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
     // Why the last read failed, the server's own message, or null when it didn't.
     error: text('error'),
   },
   (table) => [
-    foreignKey({ name: 'set_track_reads_set_fk', columns: [table.setId, table.link], foreignColumns: [sets.id, sets.soundcloudTrackUrl] }).onDelete('cascade'),
+    foreignKey({ name: 'set_track_reads_set_fk', columns: [table.setId, table.trackId], foreignColumns: [sets.id, sets.soundcloudTrackId] }).onDelete('cascade'),
     check('set_track_reads_state', oneOf(table.state, TRACK_STATES)),
     check('set_track_reads_duration', sql`${table.durationMs} > 0`),
   ],
