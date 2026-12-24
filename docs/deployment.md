@@ -6,7 +6,8 @@ Origin CA certificate so traffic between Cloudflare and the origin is encrypted 
 provisioned with Terraform, split into two modules under `deployment/`:
 
 - `deployment/bootstrap`: creates the S3 bucket that `deployment/main` uses as its remote state backend,
-  and the IAM role the GitHub Actions workflows use to authenticate to AWS. It's applied once per AWS account.
+  the IAM role the GitHub Actions workflows use to authenticate to AWS, and the one each environment's EC2 instance
+  has. It's applied by hand, whenever it changes.
 - `deployment/main`: the actual stack configuring networking, RDS, the EC2 instance, and the Cloudflare DNS
   record + Origin CA certificate.
 
@@ -56,7 +57,8 @@ terraform -chdir=deployment/bootstrap init -migrate-state
 ```
 
 From then on, `bootstrap` is used like any other module (`init`, then `apply`) from any machine with credentials for
-the account.
+the account. Apply it from an up-to-date `main`, before deploying what needs its changes: it changes the running
+instances' permissions at once, production's included.
 
 Then configure the GitHub repository once. Each deployment has a GitHub environment, `test` and `production`, with:
 
@@ -68,7 +70,8 @@ Then configure the GitHub repository once. Each deployment has a GitHub environm
   to the domain name's zone, and `Account:Turnstile:Edit`, scoped to the account (Turnstile widgets are an
   account-level concept in Cloudflare). The deployment at the zone apex also sets the zone's Browser Cache TTL to
   *Respect existing headers*, which applies to every proxied name in the zone.
-- Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: the domain name in use and its Cloudflare zone ID.
+- Variables `DOMAIN` and `CLOUDFLARE_ZONE_ID`: the domain name in use and its Cloudflare zone ID. The domain must be the
+  environment's in `deployment/bootstrap/variables.tf` too, or the server can't send emails.
 - Secret `ALERT_EMAILS`, optional: the comma-separated email addresses the alarms notify (see [Alerts](#alerts)), as a
   secret so that the workflows' logs mask them.
 
@@ -227,6 +230,10 @@ aws rds restore-db-instance-to-point-in-time --region us-east-1 --restore-time <
                                              --target-db-instance-identifier parking-radio-production-restored \
                                              --db-subnet-group-name parking-radio-production --no-publicly-accessible
 ```
+
+The restored database has no secret until `aws rds modify-db-instance --manage-master-user-password` creates one, which
+the server can only read if the database is named `parking-radio-<environment>` or
+`parking-radio-<environment>-restored`.
 
 ## Creating admins
 
