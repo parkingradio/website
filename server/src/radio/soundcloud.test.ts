@@ -493,6 +493,10 @@ describe('soundCloudClient', () => {
       expect(read.problem).toContain('access')
       expect(read.problem).not.toContain('SeCrEt')
 
+      // Longer than what the database can keep.
+      readable(() => Response.json({ ...track, duration: 2 ** 31 }))
+      expect(await client().readTrack('42')).toMatchObject({ state: 'unexpected', durationMs: null, problem: expect.stringContaining('duration') })
+
       readable(() => Response.json({ ...track, urn: 'soundcloud:tracks:43' }))
       expect(await client().readTrack('42')).toMatchObject({ state: 'unexpected', problem: expect.stringContaining('another track') })
     })
@@ -538,9 +542,9 @@ describe('soundCloudClient', () => {
     })
 
     it('leaves out the tracks that SoundCloud does, and those it describes unexpectedly', async () => {
-      answering(other(42, { access: 'other' }), other(43, { urn: 'other' }), null, other(45))
+      answering(other(42, { access: 'other' }), other(43, { urn: 'other' }), null, other(45, { duration: 2 ** 31 }), other(46, { duration: 2 ** 31 - 1 }))
 
-      expect([...(await client().readTracks(['42', '43', '44', '45'])).keys()]).toEqual(['45'])
+      expect([...(await client().readTracks(['42', '43', '44', '45', '46'])).keys()]).toEqual(['46'])
     })
   })
 

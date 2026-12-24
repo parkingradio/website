@@ -86,7 +86,8 @@ nothing. It reads:
 
 A track of the rotation that SoundCloud leaves out of its answer, or describes unexpectedly there, is asked for on its
 own before its set is skipped, a few each minute, so when there are many at once, it can take several minutes. Until
-then, the radio goes on with what was read of it before.
+then, the radio goes on with what was read of it before. One that's already `missing` or `unexpected`, and still left
+out, is only asked for on its own again about every hour.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
 sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets whose

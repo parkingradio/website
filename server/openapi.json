@@ -3699,7 +3699,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its track's length, in milliseconds, as last read, or null when it hasn't been read"
+            "description": "Its track's length, in milliseconds, as last read, or null when it hasn't been read, or is `missing` or `unexpected`"
           },
           "readError": {
             "description": "Why the last read of its track failed, or null",
@@ -3892,7 +3892,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its track's length, in milliseconds, as last read, or null when it hasn't been read"
+            "description": "Its track's length, in milliseconds, as last read, or null when it hasn't been read, or is `missing` or `unexpected`"
           },
           "readError": {
             "description": "Why the last read of its track failed, or null",

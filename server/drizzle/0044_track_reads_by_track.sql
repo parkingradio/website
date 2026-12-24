@@ -2,9 +2,9 @@
 -- tracks" in docs/design/server/radio.md), since tracks are now read by their id. Every read is kept, as that of the track
 -- its set has, so that the radio doesn't have to read them again once it's deployed.
 --
--- Older images fail once it's applied, since they read the columns that go: what's on air (/api/on-air), sets' streams, the
--- admin pages of the rotation, and changing a set's track, and no track is read. So a problem found afterwards is fixed
--- forward (see "Database migrations" in docs/deployment.md).
+-- Older images fail once it's applied, since they read the columns that go: what's on air (/api/on-air), sets' streams, and
+-- the admin pages of the rotation, and no track is read. So a problem found afterwards is fixed forward (see "Database
+-- migrations" in docs/deployment.md).
 --
 -- The schema changes are drizzle-kit's, but for the index, which comes first here, since the foreign key needs it, and the
 -- column, which is filled before it's required.

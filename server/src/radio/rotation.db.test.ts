@@ -404,6 +404,27 @@ describe('the rotation of sets', () => {
     expect(await onAir()).toEqual({ ok: true, live: null, current: null, upcoming: [] })
   })
 
+  it('responds once it has waited long enough for a read that hangs, which goes on, and is kept once it ends', async () => {
+    const [a, b] = setIds(await createSession(2))
+    let answer!: () => void
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    readTracks.mockImplementationOnce(async (trackIds) => {
+      await held
+      return readAnswers(trackIds)
+    })
+    // The read ends anyway a while after requests should have stopped waiting for it.
+    const late = setTimeout(answer, 2 * READ_WAIT_MS)
+    const changed = await putRotation([a, b])
+    clearTimeout(late)
+    expect(changed.statusCode, changed.body).toBe(200)
+    expect(changed.json()).toMatchObject({ current: null, sets: [{ id: a, skipped: ['unread'] }, { id: b, skipped: ['unread'] }] })
+
+    answer()
+    await vi.waitFor(async () => expect((await rotation()).sets).toMatchObject([{ skipped: [] }, { skipped: [] }]))
+    expect(await onAirId()).toBe(a)
+    expect(readTracks).toHaveBeenCalledTimes(1)
+  })
+
   it('goes on as it does anyway once the tracks of a change are read, when it has been changed again meanwhile', async () => {
     const [a, b] = setIds(await createSession(2))
     const [x] = setIds(await createSession(1, { day: 2 }))

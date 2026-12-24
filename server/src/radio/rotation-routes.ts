@@ -59,7 +59,7 @@ type RotationCandidate = z.infer<typeof RotationCandidate>
 
 // One of them, with what was read of its track: as it is in the rotation, or as it would be once added.
 const RotationCandidateWithTrack = RotationCandidate.extend({
-  durationMs: z.number().int().positive().nullable().meta({ description: "Its track's length, in milliseconds, as last read, or null when it hasn't been read" }),
+  durationMs: z.number().int().positive().nullable().meta({ description: "Its track's length, in milliseconds, as last read, or null when it hasn't been read, or is `missing` or `unexpected`" }),
   readError: z.string().nullable().meta({ description: 'Why the last read of its track failed, or null' }),
   skipped: z.array(SkipReason).meta({ description: "Why it's skipped, or empty when it isn't" }),
 }).meta({ id: 'RotationCandidateWithTrack' })

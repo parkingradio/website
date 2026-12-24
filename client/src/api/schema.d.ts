@@ -4876,7 +4876,7 @@ export interface components {
                 title: string;
                 start: string | null;
             };
-            /** @description Its track's length, in milliseconds, as last read, or null when it hasn't been read */
+            /** @description Its track's length, in milliseconds, as last read, or null when it hasn't been read, or is `missing` or `unexpected` */
             durationMs: number | null;
             /** @description Why the last read of its track failed, or null */
             readError: string | null;
@@ -4907,7 +4907,7 @@ export interface components {
                 title: string;
                 start: string | null;
             };
-            /** @description Its track's length, in milliseconds, as last read, or null when it hasn't been read */
+            /** @description Its track's length, in milliseconds, as last read, or null when it hasn't been read, or is `missing` or `unexpected` */
             durationMs: number | null;
             /** @description Why the last read of its track failed, or null */
             readError: string | null;

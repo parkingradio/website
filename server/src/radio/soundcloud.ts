@@ -42,12 +42,16 @@ export type TrackRead = { state: TrackState; durationMs: number | null; problem?
 
 const MISSING: TrackRead = { state: 'missing', durationMs: null }
 
+// The longest a track can be, about 25 days: what the database keeps its length in can't hold more (see "set_track_reads"
+// in db/schema.ts).
+const MAX_DURATION_MS = 2 ** 31 - 1
+
 // A track, as `readTrack` and `readTracks` read it, which only needs what says whether it can be played. An app's token
 // should only be shown public tracks: one that SoundCloud says is private is as if it were gone.
 const ReadTrack = z
   .object({
     urn: z.string().regex(TRACK_URN),
-    duration: z.number().int().positive(),
+    duration: z.number().int().positive().max(MAX_DURATION_MS),
     access: z.enum(['playable', 'preview', 'blocked']),
     streamable: z.boolean(),
     sharing: z.string().optional(),
