@@ -54,8 +54,8 @@
   cursor: default;
 }
 
-/* On cards, ▶ over the cover, darkened, while it's hovered or has the focus, always on screens that can't hover, and
-   while the player holds the set, as pause while it plays. */
+/* What a click on the cover does, over it, darkened, while it's hovered or has the focus, always on screens that can't
+   hover, and while the player holds the set. */
 .archived-set .cover-play {
   position: absolute;
   inset: 0;
@@ -66,8 +66,8 @@
 }
 
 .archived-set .cover-play svg {
-  width: 35%;
-  max-width: 40px;
+  /* At least 18 px on the list's small covers. */
+  width: clamp(18px, 35%, 40px);
 }
 
 .archived-set .cover.playable:is(:hover, :focus-visible, .held) .cover-play {

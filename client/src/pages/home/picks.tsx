@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { loadedValue, useApi } from '../../api/use-api'
-import { SetCard } from '../archives/set-parts'
+import { PreparedVideos, SetCard } from '../archives/set-parts'
 import './picks.css'
 
 // ℗picks, at the bottom of the home page (see "℗picks" in docs/design/client/home.md): the week's staff picks, as
@@ -43,6 +43,7 @@ export function Picks() {
   if (picks.kind !== 'loading' && !shown) return null
   return (
     <section className="picks home-picks" aria-labelledby={title}>
+      <PreparedVideos sets={sets} />
       <div className="home-picks-head">
         <h2 id={title}>
           <span className="p">℗</span>picks

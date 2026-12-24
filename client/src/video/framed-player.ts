@@ -16,7 +16,8 @@ const PLAYER_HOST = 'https://www.youtube-nocookie.com'
 
 /**
  * One of YouTube's players at a time, in a frame of the page: making it, its volume, and letting go of it as the page is
- * hidden. What it plays, and when, is up to who has it: the radio's picture (YouTubePicture, in youtube-picture.ts).
+ * hidden. What it plays, and when, is up to who has it: the radio's picture (YouTubePicture, in youtube-picture.ts), and the
+ * videos of the sets from Archives (YouTubeArchiveVideo, in youtube-archive-video.ts).
  */
 export class FramedPlayer {
   // Where YouTube's player goes, while the page has it.

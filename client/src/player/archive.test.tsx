@@ -11,7 +11,8 @@ import { hlsInstances, stubMediaSession } from './test-player'
 import { formatPosition, spokenPosition } from './archive-playback'
 
 // The player playing a set from Archives on its own (see "A set from Archives" in docs/design/client/player.md), from the
-// Archives page, on top of the radio, whose own tests are in player.test.tsx.
+// Archives page, on top of the radio, whose own tests are in player.test.tsx, and without its video, whose tests are in
+// archive-video.test.tsx.
 
 vi.mock('hls.js/light', async () => ({ default: (await import('./test-player')).FakeHls }))
 
@@ -592,7 +593,7 @@ describe('a set from Archives', () => {
   it('turns the radio’s picture off when it’s played from the home page', async () => {
     mockSite({
       '/api/config': { ...CONFIG, features: { 'nouvel-accueil': true } },
-      '/api/weekly-staff-picks': { ok: true, sets: [TALIA] },
+      '/api/weekly-staff-picks': { ok: true, sets: [{ ...TALIA, youtubeVideo: null }] },
     })
     renderSite('/')
     fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))

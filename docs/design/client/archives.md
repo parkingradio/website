@@ -36,15 +36,24 @@ Wherever the page shows a set, it shows:
   novembre 2026". A set that has no track has none. Cards, in ℗picks and in the grid, have no "soundcloud ↗".
 
 A set that has a track on SoundCloud can be played: the player plays it from its start, as a set from Archives (see
-[A set from Archives, in Player](player.md#a-set-from-archives)), and its stream is only asked for then. Its ▶, in the
-list, between its date and its cover, plays it, and while it plays, is a pause button, which pauses it. Screen readers
-name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre 2026", or "pause : …". Its cover
-does the same, with a click, without being named apart. On cards, the cover is the button, named as ▶ is, with ▶ over
-it, while it's hovered or has the focus, and always on screens that can't hover, like phones. While the player holds the
-set, a small equalizer is shown before its artist, which moves while it plays, except for visitors who asked for less
-motion, and its button stays shown, as pause while it plays. When the player says the set can't be played at all, its
-button can't be pressed. A set that has no track can't be played: its cover, or its placeholder, is only a picture,
-which screen readers skip.
+[A set from Archives, in Player](player.md#a-set-from-archives)). A set that has none can't be: its cover, or its
+placeholder, is only a picture, which screen readers skip.
+
+- **Its ▶**, only in the list, plays it, without opening its video, and while it plays, is a pause button, which pauses
+  it. Screen readers name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre 2026", or
+  "pause : …".
+- **Its cover**, when it has a video, is a button which plays it with its video (see
+  [The video of a set from Archives, in Player](player.md#the-video-of-a-set-from-archives)), and pauses it while its
+  video plays, e.g. "voir la vidéo : Talia, vendredi 13 novembre 2026", or "mettre la vidéo en pause : …". It has a ▶ in
+  a screen over it, or pause while the video plays.
+- **Its cover, when it has no video**, does as ▶ does. On cards, it's a button, named as ▶ is, with ▶ over it, or pause
+  while the set plays. In the list, it's only for a click, without being named apart, nor anything over it.
+
+What's over a cover shows while it's hovered or has the focus, while the player holds the set, and always on screens
+that can't hover, like phones. While the player holds the set, a small equalizer is also shown before its artist, which
+moves while it plays, except for visitors who asked for less motion. When the player says the set's track can't be
+played at all, what plays it from SoundCloud can't be pressed: its ▶, unless its video is open, or its cover when it has
+no video.
 
 ## Header
 
@@ -94,8 +103,8 @@ The sets that the filters keep, in the server's order, grouped by month, e.g. "n
 
 - In "liste": each on one line, with its date, e.g. "mer 14", on the first line of its day, which the other lines of the
   day leave out, then its ▶, if it can be played, its cover, its artist, its event and genres, and "soundcloud ↗". On
-  narrow screens like phones, the cover goes under the date, with its ▶ over it, and the event and genres under the
-  artist, as on Programmation.
+  narrow screens like phones, the cover goes under the date, the event and genres under the artist, as on Programmation,
+  and its ▶ on the right of the line, large enough to tap.
 - In "grille": as cards, as many columns as the width allows, 4 on phones, each with the set's cover, its artist, on up
   to two lines, its date, e.g. "mer 14", and its event and genres, on one line, cut at the card's edge, which doesn't
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line
@@ -110,4 +119,6 @@ happens with a search, since each genre in the filters has sets, "Aucun set pour
 - `GET /api/weekly-staff-picks`, for "℗picks".
 - `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
-The page also loads the covers it shows from where their `cover` says (see [Covers](../server/sessions.md#covers)).
+The page also loads the covers it shows from where their `cover` says (see [Covers](../server/sessions.md#covers)), and
+through the player, YouTube's IFrame Player API from `www.youtube.com`, once it has a set with a video, and YouTube's
+player from `www.youtube-nocookie.com`, once one is opened.

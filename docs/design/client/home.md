@@ -55,9 +55,13 @@ While the picture shows, it's docked in the home page's box while more than half
 navigation bar and the player's bar, and otherwise floats: it's in a small box of its own over the page, which follows
 the visitor from page to page. The video goes on from one to the other as it was, without starting again.
 
+The video of a set from Archives floats too, over any page, the home page's box included, and never docks (see [The
+video of a set from Archives, in Player](player.md#the-video-of-a-set-from-archives)). Only one of the two shows at a
+time, in the same place, and they look and move the same.
+
 The floating picture's video is 356 × 200 px, or on narrow screens like phones, as wide as the screen leaves room for,
 8 px from either side, and 200 px high. Above it is a slim bar, which drags it, with « × », which stops the radio, as
-pausing it does.
+pausing it does, or closes the set's video, and pauses the set.
 
 It starts at the bottom right of the screen, above the player's bar. It can be dragged anywhere on the screen, with the
 mouse or a finger, but stays 8 px clear of the screen's edges, of the player's bar, and of the navigation bar where it
@@ -135,5 +139,6 @@ arrows: the row is swiped.
 - `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
-`www.youtube-nocookie.com`, once it's made (see [Invariants, in Player](player.md#invariants)), and the sets' covers
+`www.youtube-nocookie.com`, once it's made, and ℗picks load the API as soon as they show a set that has a video, and
+YouTube's player once one is opened (see [Invariants, in Player](player.md#invariants)). The sets' covers are loaded
 from where their `cover` says, and the lives' from `i.ytimg.com`.

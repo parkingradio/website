@@ -57,6 +57,11 @@ export function setArtist(set: Schema<'PublicSet'>): string {
   return set.performers.map(({ name }) => name).join(' / ') || set.session.title
 }
 
+/** A set's video on YouTube, if it has one. */
+export function setVideo(set: Schema<'PublicSet'>): SetVideo | null {
+  return set.youtubeVideo && { id: set.youtubeVideo.id, offsetMs: set.youtubeVideoOffsetMs }
+}
+
 /** A set's event: its session's title, for a takeover only. */
 export const setEvent = (set: Schema<'PublicSet'>): string | null => (set.session.takeover ? set.session.title : null)
 
@@ -77,8 +82,7 @@ export function onAirRotation({ current, upcoming }: Pick<Schema<'OnAirNow'>, 'c
 export function onAirSet({ set, startedAt, durationMs }: NonNullable<Schema<'OnAirNow'>['current']>): OnAir {
   const { session } = set
   const date = quebecDayAndTime(new Date(session.start)).day
-  const video = set.youtubeVideo && { id: set.youtubeVideo.id, offsetMs: set.youtubeVideoOffsetMs }
-  return { track: { id: set.id, artist: setArtist(set), event: setEvent(set), date, durationMs, video, cover: set.cover }, startedAt }
+  return { track: { id: set.id, artist: setArtist(set), event: setEvent(set), date, durationMs, video: setVideo(set), cover: set.cover }, startedAt }
 }
 
 /** Where `onAir`'s track is at `now` (in milliseconds since the epoch), in seconds from its start. */

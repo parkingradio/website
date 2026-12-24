@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { usePlayer } from '../player/player-context'
 import { isLive } from '../player/radio'
+import { ArchiveVideoWindow } from './archive-video-window'
 import { loadPosition } from './floating-position'
 import { PictureContext } from './picture-context'
 import type { Picture } from './picture-context'
@@ -51,6 +52,8 @@ function placeOver(picture: HTMLElement, box: HTMLElement) {
  * `children`, the page, so that it's drawn over it, and before `bar`, the player's bar, which needs to know whether the
  * live is ready, so that it's drawn under it. During a live, it starts the live muted, docked, as the home page loads (see
  * `RadioPlayer.startMuted`).
+ *
+ * The videos of the sets from Archives play in a window of their own, which floats in the same place.
  */
 export function PictureProvider({ children, bar }: { children: ReactNode; bar: ReactNode }) {
   const { attachPicture, current, startMuted, forgoMutedStart, pause } = usePlayer()
@@ -63,6 +66,7 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   const [box, setBox] = useState<HTMLElement | null>(null)
   // Whether YouTube's player is made: once the home page's box has shown, or once there's a live, on any page.
   const [wanted, setWanted] = useState(false)
+  // Where the picture floats, and the sets' videos.
   const [position, setPosition] = useState(loadPosition)
   const live = isLive(current)
   if (live && !wanted) setWanted(true)
@@ -145,6 +149,7 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
         position={position}
         onPosition={setPosition}
       />
+      <ArchiveVideoWindow position={position} onPosition={setPosition} />
       {bar}
     </PictureContext>
   )

@@ -7,7 +7,7 @@ import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
 import { ListHeader } from '../list-page'
 import { byMonth, plural, searchedWords } from '../public-lists'
 import { useMediaQuery } from '../use-media-query'
-import { SetCard, SetLine } from './archives/set-parts'
+import { PreparedVideos, SetCard, SetLine } from './archives/set-parts'
 import type { GenreFilter } from './archives/set-parts'
 import { RECORDED_SETS, SOUNDCLOUD_ACCOUNT_URL, filtered, genresOf, shownGenres } from './archives/sets'
 import type { PublicSet } from './archives/sets'
@@ -110,6 +110,7 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
 
   return (
     <div className="archives list-page">
+      <PreparedVideos sets={sets} />
       <ListHeader title="Archives">
         <a href={SOUNDCLOUD_ACCOUNT_URL} target="_blank" rel="noreferrer">
           parking.radio sur SoundCloud&nbsp;↗
