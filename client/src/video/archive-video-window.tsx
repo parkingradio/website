@@ -36,8 +36,7 @@ export function ArchiveVideoWindow({ position, onPosition }: { position: Floatin
       container={container}
       frame={frame}
       shown={shown}
-      docked={false}
-      parked={shown ? null : 'floating'}
+      place="floating"
       label="vidéo du set"
       closeLabel="fermer la vidéo"
       onClose={closeArchiveVideo}

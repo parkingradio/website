@@ -51,8 +51,6 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   // Where the page moved it, until YouTube says it's there, and until when that's waited for.
   private movedTo: { seconds: number; until: number } | null = null
 
-  private volume: Volume = { level: 1, muted: false }
-  private askedSound = false
   // Whether YouTube has said the volume that the page last gave it: what it says before that is out of date.
   private volumeKnown = false
 
@@ -86,9 +84,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     return () => {
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       this.closeOnItsOwn()
-      this.framed.destroyReleased()
       this.framed.destroy()
-      this.getFrame = null
     }
   }
 
@@ -104,7 +100,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   ready(): boolean {
-    return this.api !== null && this.getFrame !== null
+    return this.api !== null
   }
 
   open(video: string, seconds: number, events: ArchiveVideoEvents) {
@@ -155,8 +151,9 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
 
   setVolume(volume: Volume) {
     // Not what was just read from the player.
-    if (volume.level === this.volume.level && volume.muted === this.volume.muted) return
-    this.volume = volume
+    const { volume: before } = this.framed
+    if (volume.level === before.level && volume.muted === before.muted) return
+    this.framed.volume = volume
     // A closed video is given it once it's loaded.
     if (this.mode !== 'closed') this.applyVolume()
   }
@@ -185,7 +182,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   private start() {
     this.setMode('starting')
     this.pausing = false
-    this.askedSound = !isSilent(this.volume)
+    this.framed.askedToPlay()
     this.startTimer = setTimeout(() => this.closeOnItsOwn(), START_WITHIN_MS)
   }
 
@@ -230,7 +227,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
       }
       if (this.pausing) return
       // Unless it's the visitor who played it, in YouTube's controls, where they can have muted it.
-      if (this.mode === 'starting' && !this.played && this.framed.playsMuted(this.askedSound, this.volume)) return this.closeOnItsOwn()
+      if (this.mode === 'starting' && !this.played && this.framed.playsMuted()) return this.closeOnItsOwn()
       this.loaded = true
       this.played = true
       this.setMode('playing')
@@ -287,18 +284,19 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   private readVolume() {
+    const { volume } = this.framed
     const said = { level: this.player!.getVolume() / 100, muted: this.player!.isMuted() }
-    const same = Math.round(said.level * 100) === Math.round(this.volume.level * 100) && isSilent(said) === isSilent(this.volume)
+    const same = Math.round(said.level * 100) === Math.round(volume.level * 100) && isSilent(said) === isSilent(volume)
     if (same) this.volumeKnown = true
     else if (this.volumeKnown) {
-      this.volume = said
+      this.framed.volume = said
       this.events?.volume(said)
     }
   }
 
   private applyVolume() {
     this.volumeKnown = false
-    this.framed.applyVolume(this.volume)
+    this.framed.applyVolume()
   }
 
   // What the video does from now on, which drops what it waited for before.

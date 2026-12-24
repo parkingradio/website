@@ -8,12 +8,10 @@ import './picture.css'
 type PictureWindowProps = {
   container: RefObject<HTMLDivElement | null>
   frame: RefObject<HTMLDivElement | null>
-  // Whether YouTube's player is shown, and then whether it's docked, laid over the home page's box, rather than floating.
+  // Whether YouTube's player is shown, and where it is, or waits unseen, if it does, while it isn't shown: docked, laid over
+  // the home page's box, or floating.
   shown: boolean
-  docked: boolean
-  // Where YouTube's player waits unseen while it isn't shown, if it does: laid over the home page's box, or during a live
-  // without it, where it floats.
-  parked: 'docked' | 'floating' | null
+  place: 'docked' | 'floating' | null
   // What screen readers name it while it floats, and its « × », which calls `onClose`.
   label: string
   closeLabel: string
@@ -27,8 +25,8 @@ type PictureWindowProps = {
 type Drag = { pointerId: number; x: number; y: number; from: FloatingPosition; box: DOMRect; room: DOMRect; to: FloatingPosition }
 
 /** YouTube's player, laid over the home page's box, or floating, under a bar that drags it and has its « × ». */
-export function PictureWindow({ container, frame, shown, docked, parked, label, closeLabel, onClose, position, onPosition }: PictureWindowProps) {
-  const floating = shown && !docked
+export function PictureWindow({ container, frame, shown, place, label, closeLabel, onClose, position, onPosition }: PictureWindowProps) {
+  const floating = shown && place === 'floating'
   // Where it's dragged to, while it is.
   const [dragged, setDragged] = useState<FloatingPosition | null>(null)
   const { x, y } = dragged ?? position
@@ -72,15 +70,7 @@ export function PictureWindow({ container, frame, shown, docked, parked, label, 
     savePosition(current.to)
   }
 
-  const className = [
-    'picture',
-    (docked || parked === 'docked') && 'docked',
-    parked && 'idle',
-    (floating || parked === 'floating') && 'floating',
-    dragged && 'dragging',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const className = ['picture', place, !shown && 'idle', dragged && 'dragging'].filter(Boolean).join(' ')
   return (
     <>
       {/* Neither YouTube's player nor what holds it may ever change place among the elements, nor be made again, e.g.
@@ -89,7 +79,7 @@ export function PictureWindow({ container, frame, shown, docked, parked, label, 
       <div
         ref={container}
         className={className}
-        hidden={!shown && !parked}
+        hidden={!place}
         role={floating ? 'region' : undefined}
         aria-label={floating ? label : undefined}
         style={{ '--x': x, '--y': y } as CSSProperties}

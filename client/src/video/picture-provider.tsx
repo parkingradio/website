@@ -132,6 +132,8 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
   }, [box])
 
   const docked = view.player && box !== null && onScreen
+  // While it isn't shown, YouTube's player waits over the box, or during a live without it, where it floats.
+  const place = view.player ? (docked ? 'docked' : 'floating') : box !== null ? 'docked' : live ? 'floating' : null
   const value = useMemo<Picture>(() => ({ view, docked, dock }), [view, docked, dock])
 
   return (
@@ -141,8 +143,7 @@ export function PictureProvider({ children, bar }: { children: ReactNode; bar: R
         container={container}
         frame={frame}
         shown={view.player}
-        docked={docked}
-        parked={view.player ? null : box !== null ? 'docked' : live ? 'floating' : null}
+        place={place}
         label="image de la radio"
         closeLabel="arrêter la radio"
         onClose={pause}

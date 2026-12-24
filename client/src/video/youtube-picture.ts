@@ -1,7 +1,6 @@
 import type { PictureHandle, PictureSource } from '../player/picture'
 import { isLive, sameLive, sameSet, untilEnd, videoOf, videoPositionAt } from '../player/radio'
 import type { Programme } from '../player/radio'
-import { isSilent } from '../player/volume'
 import type { Volume } from '../player/volume'
 import { FramedPlayer, START_WITHIN_MS } from './framed-player'
 import { PlayerState, loadYouTubeApi } from './youtube-api'
@@ -55,11 +54,8 @@ export class YouTubePicture implements PictureSource {
   private readonly listeners = new Set<() => void>()
   private handle: PictureHandle | null = null
 
-  // The set or the live the picture shows, or is cued with while it's off, at which volume, and whether its video was
-  // asked to play with its sound, when it was last asked to play (see `starting`).
+  // The set or the live the picture shows, or is cued with while it's off.
   private onAir: Programme | null = null
-  private volume: Volume = { level: 1, muted: false }
-  private askedSound = false
 
   // YouTube's player, in the frame it's given (see `connect`).
   private readonly framed = new FramedPlayer()
@@ -110,7 +106,6 @@ export class YouTubePicture implements PictureSource {
       this.handle = null
       handle.detach()
       this.setMode('idle')
-      this.framed.destroyReleased()
       this.destroyPlayer()
       this.framed.frame = null
     }
@@ -135,10 +130,10 @@ export class YouTubePicture implements PictureSource {
 
   play(shown: Programme, volume: Volume) {
     this.onAir = shown
-    this.volume = volume
+    this.framed.volume = volume
     const video = this.toLoad()
     if (this.player && video) {
-      this.applyVolume()
+      this.framed.applyVolume()
       // A video that's cued starts where it's put, without loading again, and a live at its live point.
       if (video.startSeconds !== undefined) this.player.seekTo(video.startSeconds, true)
       this.player.playVideo()
@@ -148,7 +143,7 @@ export class YouTubePicture implements PictureSource {
 
   start(shown: Programme, volume: Volume) {
     this.onAir = shown
-    this.volume = volume
+    this.framed.volume = volume
     this.starting()
     // YouTube's player shows from now on: its video begins once the page has drawn it, or once it's made (see `onReady`).
     if (this.player) this.beginning = setTimeout(() => this.begin())
@@ -156,7 +151,7 @@ export class YouTubePicture implements PictureSource {
   }
 
   show(shown: Programme, volume: Volume) {
-    this.volume = volume
+    this.framed.volume = volume
     if (this.mode === 'idle') return
     const previous = this.onAir
     this.onAir = shown
@@ -176,8 +171,8 @@ export class YouTubePicture implements PictureSource {
   }
 
   setVolume(volume: Volume) {
-    this.volume = volume
-    this.applyVolume()
+    this.framed.volume = volume
+    this.framed.applyVolume()
   }
 
   release() {
@@ -237,7 +232,7 @@ export class YouTubePicture implements PictureSource {
         // the page on iPhones, with only the channel's videos suggested.
         this.framed.make(api, { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0 }, {
           onReady: () => {
-            this.applyVolume()
+            this.framed.applyVolume()
             if (this.mode === 'idle') this.prepare()
             // What `start` asked for, which waited for the player.
             else if (this.mode === 'starting') this.begin()
@@ -276,7 +271,7 @@ export class YouTubePicture implements PictureSource {
 
   // Has START_WITHIN_MS for the video it was asked to play to play, at the volume it has then.
   private starting() {
-    this.askedSound = !isSilent(this.volume)
+    this.framed.askedToPlay()
     this.setMode('starting')
     this.handle?.loading(true)
     this.timer = setTimeout(() => this.fail(), START_WITHIN_MS)
@@ -295,7 +290,7 @@ export class YouTubePicture implements PictureSource {
     if (!this.player || !this.framed.ready) return this.starting()
     this.video = video.videoId
     this.cued = false
-    this.applyVolume()
+    this.framed.applyVolume()
     this.player.loadVideoById(video)
     this.starting()
   }
@@ -334,9 +329,9 @@ export class YouTubePicture implements PictureSource {
         // Once it has waited for the network, which put it behind.
         return this.correct(false)
       }
-      if (this.framed.playsMuted(this.askedSound, this.volume)) return this.fail()
+      if (this.framed.playsMuted()) return this.fail()
       this.setMode('playing')
-      this.applyVolume()
+      this.framed.applyVolume()
       this.handle?.loading(false)
       this.checks = setInterval(() => this.check(), CHECK_EVERY_MS)
       // Where it started can be a little behind, e.g. once it took a while to load.
@@ -422,10 +417,6 @@ export class YouTubePicture implements PictureSource {
   // Keeps the video where the radio is, unless it's waiting for the network.
   private check() {
     if (this.player?.getPlayerState() === PlayerState.PLAYING) this.correct(false)
-  }
-
-  private applyVolume() {
-    this.framed.applyVolume(this.volume)
   }
 
   // What the picture does from now on, which drops what it waited for before.

@@ -25,6 +25,10 @@ export class FramedPlayer {
   player: YouTubePlayer | null = null
   // Whether the player is ready: until then, it can't be asked anything.
   ready = false
+  // The volume the player is given (see `applyVolume`), and whether its video was asked to play with its sound, when it was
+  // last asked to play (see `playsMuted`).
+  volume: Volume = { level: 1, muted: false }
+  private askedSound = false
   // The player that was let go of, stopped, until it's destroyed, and when it will be (see `release`).
   private released: YouTubePlayer | null = null
   private releaseTimer: ReturnType<typeof setTimeout> | undefined
@@ -57,10 +61,10 @@ export class FramedPlayer {
    * Gives the player the volume, as YouTube takes it, from 0 to 100, and whether it's muted: iOS ignores the volume a page
    * sets, but not muting, and browsers let a muted video play without a click.
    */
-  applyVolume(volume: Volume) {
+  applyVolume() {
     if (!this.player || !this.ready) return
-    this.player.setVolume(Math.round(volume.level * 100))
-    if (isSilent(volume)) this.player.mute()
+    this.player.setVolume(Math.round(this.volume.level * 100))
+    if (isSilent(this.volume)) this.player.mute()
     else this.player.unMute()
   }
 
@@ -70,15 +74,20 @@ export class FramedPlayer {
     return !!playing && playing !== video
   }
 
+  /** The video is asked to play, at the volume it has now. */
+  askedToPlay() {
+    this.askedSound = !isSilent(this.volume)
+  }
+
   /**
    * Whether YouTube played the video without its sound, since the browser didn't let it play with it:
-   * - only when it was asked to play with its sound (`askedSound`), since YouTube can still say it's muted for a moment
-   *   after the sound was turned on while it started muted, which the volume is applied again for;
+   * - only when it was asked to play with its sound, since YouTube can still say it's muted for a moment after the sound
+   *   was turned on while it started muted, which the volume is applied again for;
    * - only while the sound is still on, since the visitor may have muted it while it started.
    * Sound that's turned off then on again while it starts with its sound can still be taken for a refusal.
    */
-  playsMuted(askedSound: boolean, volume: Volume): boolean {
-    return askedSound && !isSilent(volume) && this.player!.isMuted()
+  playsMuted(): boolean {
+    return this.askedSound && !isSilent(this.volume) && this.player!.isMuted()
   }
 
   /** Calls `paused` if the video, which YouTube says is paused, still is after PAUSE_GRACE_MS. */
@@ -116,7 +125,9 @@ export class FramedPlayer {
     if (!this.player) this.frame?.replaceChildren()
   }
 
+  /** Destroys the player, and the one that was let go of, if any. */
   destroy() {
+    this.destroyReleased()
     this.player?.destroy()
     this.player = null
     this.ready = false
