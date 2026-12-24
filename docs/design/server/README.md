@@ -71,9 +71,10 @@ moving along the radio's rotation, is done once.
   known of it is logged: its path, and SoundCloud's status, with its rate limit's headers for a 429, the network error's
   code, or what was unexpected about the answer, which isn't quoted, since it can have secrets. What someone should look
   into is logged as an error, and failures that are retried on their own as warnings. In production, nginx logs each
-  request too, but those to `/healthz`: the visitor's address (`CF-Connecting-IP`), the time, its method and path
-  without the query string, its status and size, and the browser (`User-Agent`), to protect the site against abuse, and
-  to look into it. There, the server's log is kept for 90 days, and nginx's for 30.
+  request too, except those to `/healthz` and those it refuses for being for another hostname: the visitor's address
+  (`CF-Connecting-IP`), the time, its method and path without the query string, its status and size, and the browser
+  (`User-Agent`), to protect the site against abuse, and to look into it. There, the server's log is kept for 90 days,
+  and nginx's for 30.
 - **Team endpoints.** The endpoints for the team, which are exactly those under `/api/admin/`, require the session of a
   team member (see [The team](team.md), and [Sessions](team.md#sessions)), and fail with 401
   (`{"ok": false, "error": "Unauthorized"}`) without a valid one. That's the only reason they ever fail with 401, so

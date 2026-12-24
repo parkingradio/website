@@ -27,7 +27,8 @@ data "aws_ami" "al2023" {
 resource "aws_eip" "app" {
   domain = "vpc"
 
-  # So that the instance holding the address can be found by name.
+  # So that the workflows can find the address by name, to mask it in their public logs, and so that the
+  # instance holding it can be found.
   tags = {
     Name = local.stack_name
   }
