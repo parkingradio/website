@@ -196,6 +196,19 @@ describe('pausing and playing', () => {
     expect(events.playing).toHaveBeenCalledOnce()
   })
 
+  it('loads it again too when YouTube says it plays just before it cues it, and closes it if it then doesn’t play', async () => {
+    await opened()
+    source.pause()
+    source.play()
+    for (const state of [PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.UNSTARTED, PlayerState.BUFFERING, PlayerState.CUED]) player().report(state)
+    expect(player().calls).toEqual(['load A at 60', 'cue A at 60', 'load A at 60', 'load A at 60'])
+    await later(9900)
+    expect(events.paused).not.toHaveBeenCalled()
+    expect(events.closed).not.toHaveBeenCalled()
+    await later(100)
+    expect(events.closed).toHaveBeenCalledOnce()
+  })
+
   it('cues a video that’s paused before it plays in a new player, once another one played', async () => {
     await playing()
     source.close()

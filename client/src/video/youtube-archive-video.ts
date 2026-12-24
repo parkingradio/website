@@ -247,7 +247,9 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
       })
     } else if (state === PlayerState.CUED) {
       this.pausing = false
-      // YouTube can cue a video only after it was asked to play one right after, which it then has to be asked again.
+      // YouTube can cue a video only after it was asked to play one right after, and can even say that it plays meanwhile: it
+      // then has to be asked again.
+      if (this.mode === 'playing') this.start()
       if (this.mode === 'starting') this.load()
     } else if (state === PlayerState.ENDED) {
       if (!this.loaded) return
