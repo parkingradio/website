@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
+import type { ReactNode } from 'react'
 import { Placeholder } from '../../cover'
 import { genreName } from '../../artist-profile'
 import type { GenreId } from '../../artist-profile'
 import { DayOfMonth } from '../../list-page'
 import { archivedSet } from '../../player/archive-playback'
-import { PAUSE_ICON, PLAY_ICON } from '../../player/icons'
+import { PAUSE_ICON, PLAY_ICON, VIDEO_ICON } from '../../player/icons'
 import { useArchivePlayer } from '../../player/player-context'
 import { setArtist, setEvent } from '../../player/radio'
 import { dateOf, linkLabel } from './sets'
@@ -16,52 +18,65 @@ import './set-parts.css'
 // The genres selected in the filters, which each set's genres select or unselect.
 export type GenreFilter = { selected: ReadonlySet<GenreId>; toggle: (genre: GenreId) => void }
 
-// What the player does with the set: whether it can be played, i.e. it has a track on SoundCloud, and its button can be
-// pressed, unless the player was told it can't be played at all, whether the player holds it, and whether it plays, and
-// what plays or pauses it, the set's ▶, as screen readers name it, e.g. "écouter : Talia, vendredi 13 novembre 2026".
+// What a button of the set does: its name for screen readers, e.g. "écouter : Talia, vendredi 13 novembre 2026", its icon,
+// whether it can be pressed, and what a click on it does.
+type Action = { label: string; icon: ReactNode; usable: boolean; toggle: () => void }
+
+// What the player does with the set: whether it can be played, i.e. it has a track on SoundCloud, whether the player holds
+// it, and whether it plays, and what plays or pauses it: its ▶, unless the player was told that its track can't be played
+// at all, and its video isn't open, and its cover, which plays it with its video, or as ▶ does when it has none.
 function usePlayback(set: PublicSet) {
-  const { held, playing, unplayable, playArchive } = useArchivePlayer()
+  const { held, playing, video, unplayable, playArchive, playArchiveVideo } = useArchivePlayer()
   const isHeld = held === set.id
   const isPlaying = isHeld && playing
-  return {
-    playable: set.soundcloudTrack !== null,
-    usable: !unplayable.has(set.id),
-    held: isHeld,
-    playing: isPlaying,
+  const videoOpen = isHeld && video
+  const videoPlays = videoOpen && playing
+  const play: Action = {
     label: linkLabel(isPlaying ? 'pause' : 'écouter', set),
+    icon: isPlaying ? PAUSE_ICON : PLAY_ICON,
+    usable: videoOpen || !unplayable.has(set.id),
     toggle: () => playArchive(archivedSet(set)),
   }
+  const playVideo: Action | null = set.youtubeVideo && {
+    label: linkLabel(videoPlays ? 'mettre la vidéo en pause' : 'voir la vidéo', set),
+    icon: videoPlays ? PAUSE_ICON : VIDEO_ICON,
+    usable: true,
+    toggle: () => playArchiveVideo(archivedSet(set)),
+  }
+  return { playable: set.soundcloudTrack !== null, held: isHeld, playing: isPlaying, play, playVideo }
 }
 
 type Playback = ReturnType<typeof usePlayback>
 
 // The set's ▶, in the list, which plays it, or pauses it while it plays.
-function PlayButton({ playback }: { playback: Playback }) {
+function PlayButton({ action: { label, icon, usable, toggle } }: { action: Action }) {
   return (
-    <button type="button" className="play" aria-label={playback.label} disabled={!playback.usable} onClick={playback.toggle}>
-      {playback.playing ? PAUSE_ICON : PLAY_ICON}
+    <button type="button" className="play" aria-label={label} disabled={!usable} onClick={toggle}>
+      {icon}
     </button>
   )
 }
 
-// The set's cover, or the placeholder. For a set that can be played, on cards, it's the set's ▶, with ▶ over it; in the
-// list, where the set has its own ▶, a click on it does the same, without screen readers or the keyboard reaching it. It's
-// only a picture otherwise, which screen readers skip.
-function SetCover({ set, playback, button }: { set: PublicSet; playback: Playback; button: boolean }) {
+// The set's cover, or the placeholder. For a set that can be played, it's a button, with its icon over it, which plays it
+// with its video, or without one, on cards, is the set's ▶; in the list, where a set has its own ▶, a click on a cover
+// without a video does the same, without screen readers or the keyboard reaching it. It's only a picture otherwise, which
+// screen readers skip.
+function SetCover({ set, playback, card }: { set: PublicSet; playback: Playback; card: boolean }) {
   const image = set.cover ? <img src={set.cover} alt="" loading="lazy" /> : <Placeholder />
-  const { playable, usable, held, playing, label, toggle } = playback
-  const className = !playable || (!button && !usable) ? 'cover cover-box' : held ? 'cover cover-box playable held' : 'cover cover-box playable'
-  if (!playable || !button) {
+  const { playable, held, play, playVideo } = playback
+  const { label, icon, usable, toggle } = playVideo ?? play
+  if (!playable || (!playVideo && !card)) {
+    const clickable = playable && usable
     return (
-      <span className={className} aria-hidden="true" onClick={playable && usable ? toggle : undefined}>
+      <span className={clickable ? 'cover cover-box playable' : 'cover cover-box'} aria-hidden="true" onClick={clickable ? toggle : undefined}>
         {image}
       </span>
     )
   }
   return (
-    <button type="button" className={className} aria-label={label} disabled={!usable} onClick={toggle}>
+    <button type="button" className={held ? 'cover cover-box playable held' : 'cover cover-box playable'} aria-label={label} disabled={!usable} onClick={toggle}>
       {image}
-      <span className="cover-play">{playing ? PAUSE_ICON : PLAY_ICON}</span>
+      <span className="cover-play">{icon}</span>
     </button>
   )
 }
@@ -120,8 +135,8 @@ export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDa
   return (
     <li className={playback.held ? 'archived-set set held' : 'archived-set set'}>
       <span className="date">{firstOfDay && <DayOfMonth instant={set.session.start} />}</span>
-      {playback.playable ? <PlayButton playback={playback} /> : <span className="play" />}
-      <SetCover set={set} playback={playback} button={false} />
+      {playback.playable ? <PlayButton action={playback.play} /> : <span className="play" />}
+      <SetCover set={set} playback={playback} card={false} />
       <Artist set={set} playback={playback} />
       <Tags set={set} genres={genres} />
       <span className="links">
@@ -132,15 +147,26 @@ export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDa
 }
 
 // The set's card, in ℗picks, with its whole date, e.g. "19 avril 2026", or in the grid, under its month, with its day.
-// Its cover is its ▶. On the home page, which has no filters, there are no `genres`.
+// Its cover is its only play button. On the home page, which has no filters, there are no `genres`.
 export function SetCard({ set, genres, pick = false }: { set: PublicSet; genres?: GenreFilter; pick?: boolean }) {
   const playback = usePlayback(set)
   return (
     <li className="archived-set card">
-      <SetCover set={set} playback={playback} button />
+      <SetCover set={set} playback={playback} card />
       <Artist set={set} playback={playback} />
       <span className="date">{pick ? <time dateTime={set.session.start}>{dateOf(set)}</time> : <DayOfMonth instant={set.session.start} />}</span>
       <Tags set={set} genres={genres} />
     </li>
   )
+}
+
+// Has what the videos of `sets`, which the page shows, take from YouTube loaded, if any of them can be played, so that a
+// click on a cover can open one at once. It shows nothing: on its own, it's all that follows the player, not the page.
+export function PreparedVideos({ sets }: { sets: PublicSet[] }) {
+  const { prepareArchiveVideos } = useArchivePlayer()
+  const some = sets.some((set) => set.soundcloudTrack && set.youtubeVideo)
+  useEffect(() => {
+    if (some) prepareArchiveVideos()
+  }, [some, prepareArchiveVideos])
+  return null
 }

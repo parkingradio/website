@@ -2,9 +2,10 @@ import { act } from '@testing-library/react'
 import { PlayerState } from './youtube-api'
 import type { PlayerOptions, YouTubeApi, YouTubePlayer } from './youtube-api'
 
-// A stand-in for YouTube's IFrame Player API, for the tests of the radio's picture: the players it makes are kept in
-// `players`, newest last, and record what they're asked to do, which tests report YouTube's answers to. The browser tests
-// have their own, in a script (see `stubYouTube` in e2e/tests/fixtures.ts).
+// A stand-in for YouTube's IFrame Player API, for the tests of the radio's picture, and of the videos of the sets from
+// Archives, which each have a player of their own: the players it makes are kept in `players`, newest last, and record
+// what they're asked to do, which tests report YouTube's answers to. The browser tests have their own, in a script (see
+// `stubYouTube` in e2e/tests/fixtures.ts).
 const at = (startSeconds: number | undefined) => (startSeconds === undefined ? '' : ` at ${startSeconds}`)
 
 export class FakePlayer implements YouTubePlayer {
@@ -14,6 +15,8 @@ export class FakePlayer implements YouTubePlayer {
   readonly element: HTMLElement
   video: string | null = null
   time = 0
+  // How long its video is, once it has loaded, for the tests that need it.
+  duration = 0
   state: number = PlayerState.UNSTARTED
   volume = 100
   muted = false
@@ -58,6 +61,10 @@ export class FakePlayer implements YouTubePlayer {
     this.calls.push('play')
   }
 
+  pauseVideo() {
+    this.calls.push('pause')
+  }
+
   // As YouTube's does, it leaves the video cued at its start.
   stopVideo() {
     this.state = PlayerState.CUED
@@ -83,7 +90,9 @@ export class FakePlayer implements YouTubePlayer {
   }
 
   isMuted = () => this.muted
+  getVolume = () => this.volume
   getCurrentTime = () => this.time
+  getDuration = () => this.duration
   getPlayerState = () => this.state
   getVideoData = () => ({ video_id: this.video ?? undefined })
 

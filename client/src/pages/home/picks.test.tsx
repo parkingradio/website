@@ -13,9 +13,9 @@ import { Picks } from './picks'
 
 const HAUTE_RIVE = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '2026-11-14T20:00:00-05:00', takeover: { id: 'haute-rive', name: 'Haute Rive' } }
 
-// Not in the order of their dates.
+// Not in the order of their dates. The first has no video: its cover plays it without one.
 const SETS = [
-  recordedSet('cyan', ['Cyan'], '2026-11-02T20:00:00-05:00', { genres: ['ambient'] }),
+  recordedSet('cyan', ['Cyan'], '2026-11-02T20:00:00-05:00', { genres: ['ambient'], youtubeVideo: null }),
   recordedSet('aurore', ['Aurore', 'Brume'], HAUTE_RIVE.start, { genres: ['techno', 'acid'], session: HAUTE_RIVE }),
 ]
 

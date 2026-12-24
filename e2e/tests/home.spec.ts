@@ -1,6 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { centerOf, dragBy } from './drag.ts'
-import { test, expect, artistOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, isRotationRequest, menuButton, NARROW, scrollsSideways, standInMedia, videoPlays, withFeature } from './fixtures.ts'
+import { test, expect, artistOf, boxOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, GUTTER, isOnAirRequest, isRotationRequest, menuButton, NARROW, scrollsSideways, setVideo, standInMedia, videoPlays, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The home page (see docs/design/client/home.md), and the radio's picture in it, through the stand-in for YouTube's
@@ -51,14 +51,6 @@ async function setHidden(page: Page, hidden: boolean) {
   }, hidden)
 }
 
-// Where `locator` is on the screen, to the nearest pixel, since the floating picture is placed a fraction of the way
-// along its room.
-async function boxOf(locator: Locator) {
-  const { x, y, width, height } = (await locator.boundingBox())!
-  const [left, top, right, bottom] = [x, y, x + width, y + height].map(Math.round)
-  return { left, top, right, bottom, width: right - left, height: bottom - top }
-}
-
 // Checks that YouTube's player is laid over the home page's box, once it has followed it, and nothing floats.
 async function expectDocked(page: Page) {
   await expect(floatingPicture(page)).toHaveCount(0)
@@ -86,8 +78,7 @@ async function expectReadyUnderTheCover(page: Page) {
   await expect(picture).toHaveAttribute('data-calls', `cue ${VIDEO} at 64.5, seek 64.5, play`)
 }
 
-// How far the floating picture stays from the screen's edges and from the bars, and how high the bars are.
-const GUTTER = 8
+// How high the bars are.
 async function bars(page: Page) {
   return { navbar: (await boxOf(page.locator('.navbar'))).height, player: (await boxOf(page.getByRole('region', { name: 'lecteur' }))).height }
 }
@@ -549,6 +540,38 @@ test.describe('the new page', () => {
       await page.setViewportSize({ width: 2560, height: 1300 })
       await expect(after).toHaveAttribute('aria-disabled', 'true')
       await expect(before).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('play their sets’ videos, which float over the picture’s box, and leave it its cover, which turns the picture on in their place', async ({ page, hasTouch }) => {
+      await filmedOnAir(page)
+      await page.goto('/')
+      const radio = page.locator('.youtube-player')
+      await expect(page.getByRole('button', { name: "voir l'image" })).toBeVisible()
+      await card(page, 'first').getByRole('button', { name: /^voir la vidéo : / }).click()
+      await expect(setVideo(page)).toBeVisible()
+      await videoPlays(page)
+
+      // Back at the top, where the radio's picture would dock.
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(radio).toBeInViewport()
+      const placed = await boxOf(setVideo(page))
+      const { player } = await bars(page)
+      expect(placed.right).toBe(page.viewportSize()!.width - GUTTER)
+      expect(placed.bottom).toBe(page.viewportSize()!.height - player - GUTTER)
+      await expect(floatingPicture(page)).toHaveCount(0)
+
+      // Moved over the box, it's drawn over the cover.
+      const bar = await boxOf(setVideo(page).locator('.picture-bar'))
+      const box = await boxOf(radio)
+      await dragBy(page, { x: bar.left + 12, y: bar.top + bar.height / 2 }, { x: 0, y: box.top - bar.top + 20 }, { touch: hasTouch })
+      const over = await boxOf(setVideo(page).locator('.youtube-stand-in'))
+      const at = { x: over.left + over.width / 2, y: over.top + 60 }
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, at)).toBe('youtube-stand-in')
+
+      await setVideo(page).getByRole('button', { name: 'fermer la vidéo' }).click()
+      await expect(setVideo(page)).toHaveCount(0)
+      await page.getByRole('button', { name: "voir l'image" }).click()
+      await expect(page.getByRole('region', { name: 'lecteur' })).not.toHaveClass(/\barchive\b/)
     })
 
     test('are swiped on phones, from edge to edge, without arrows, and the page doesn’t scroll sideways', async ({ page, isMobile }) => {

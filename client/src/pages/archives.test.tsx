@@ -149,12 +149,12 @@ describe('the list', () => {
     expect([...lineOf('Aurore / Brume').querySelectorAll('.genre')].map((button) => button.textContent)).toEqual(['techno', 'acid'])
   })
 
-  it('has a ▶ named after the set, its cover, which screen readers skip, and only « soundcloud ↗ » as a link, in a new tab', () => {
+  it('has a ▶ and a cover, which plays its video, named after the set, and only « soundcloud ↗ » as a link, in a new tab', () => {
     renderList()
     const line = lineOf('Aurore / Brume')
     expect(within(line).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('play')
-    const cover = line.querySelector('.cover')!
-    expect(cover).toHaveAttribute('aria-hidden', 'true')
+    const cover = within(line).getByRole('button', { name: 'voir la vidéo : Aurore / Brume, samedi 14 novembre 2026' })
+    expect(cover).toHaveClass('cover')
     expect(cover.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-video/maxresdefault.jpg')
     expect(cover.querySelector('img')).toHaveAttribute('loading', 'lazy')
     const [soundcloud] = within(line).getAllByRole('link')
@@ -168,7 +168,10 @@ describe('the list', () => {
   it("shows a placeholder for a set without a cover, and no link nor ▶ without a track", () => {
     renderList()
     expect(lineOf('Écume').querySelector('.cover .cover-placeholder')).toBeInTheDocument()
-    expect(within(lineOf('Écume')).getByRole('button', { name: /^écouter : Écume,/ })).toBeInTheDocument()
+    // Without a video, only its ▶ is a button: its cover plays it with a click, which screen readers skip.
+    expect(within(lineOf('Écume')).getAllByRole('button', { name: /Écume,/ })).toHaveLength(1)
+    expect(within(lineOf('Écume')).getByRole('button', { name: /^écouter : Écume,/ })).toHaveClass('play')
+    expect(lineOf('Écume').querySelector('.cover')).toHaveAttribute('aria-hidden', 'true')
     // Without a track, its cover is only a picture, which screen readers skip.
     const orphan = lineOf('GUEST MIXES')
     expect(within(orphan).queryAllByRole('link')).toHaveLength(0)
@@ -194,10 +197,13 @@ describe('the grid', () => {
     const [aurore] = cards()
     expect(spaced(aurore.querySelector('.date')!.textContent)).toBe('sam 14')
     expect(within(aurore).getByText('HAUTE RIVE TAKEOVER')).toBeInTheDocument()
-    // Its cover is its ▶, and it has no link.
+    // Its cover plays its video, or is its ▶ when it has none, and it has no link.
     expect(within(aurore).queryAllByRole('link')).toHaveLength(0)
-    expect(within(aurore).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('cover')
-    expect(within(cards()[3]).queryByRole('button', { name: /^écouter/ })).toBeNull()
+    expect(within(aurore).getByRole('button', { name: 'voir la vidéo : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('cover')
+    expect(within(aurore).queryByRole('button', { name: /^écouter/ })).toBeNull()
+    expect(within(cards()[2]).getByRole('button', { name: /^écouter : Écume,/ })).toHaveClass('cover')
+    // Without a track, it can't be played, even with a video.
+    expect(within(cards()[3]).queryByRole('button', { name: /^(écouter|voir)/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'liste' }))
     expect(lines()).toHaveLength(4)
   })
@@ -210,7 +216,7 @@ describe('℗picks', () => {
     expect(artists(picks())).toEqual(['Aurore / Brume', 'Cyan'])
     expect(picks()[0].querySelector('.date')).toHaveTextContent('14 novembre 2026')
     expect(within(picks()[0]).queryAllByRole('link')).toHaveLength(0)
-    expect(within(picks()[0]).getByRole('button', { name: /^écouter : Aurore \/ Brume,/ })).toHaveClass('cover')
+    expect(within(picks()[0]).getByRole('button', { name: /^voir la vidéo : Aurore \/ Brume,/ })).toHaveClass('cover')
   })
 
   it.each([
@@ -345,9 +351,9 @@ describe('playing a set', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
   }
 
-  it('plays it from its ▶ or its cover, only asking for its stream then, and shows it while the player holds it', async () => {
+  it('plays it from its ▶, or its cover without a video, only asking for its stream then, and shows it while the player holds it', async () => {
     stubMedia()
-    mockFetch({ '/api/sets/aurore/stream': stream('aurore'), '/api/sets/cyan/stream': stream('cyan') })
+    mockFetch({ '/api/sets/aurore/stream': stream('aurore'), '/api/sets/ecume/stream': stream('ecume') })
     renderList()
     await act(() => Promise.resolve())
     expect(streamsAskedFor()).toEqual([])
@@ -357,8 +363,8 @@ describe('playing a set', () => {
     await waitFor(() => expect(streamsAskedFor()).toEqual(['/api/sets/aurore/stream']))
     expect(equalizer(aurore)).toHaveClass('playing')
     expect(aurore).toHaveClass('held')
-    // Its card in ℗picks too, whose ▶ shows over its cover, as pause.
-    const pick = within(picks()[0]).getByRole('button', { name: 'pause : Aurore / Brume, samedi 14 novembre 2026' })
+    // Its card in ℗picks too, whose cover still plays its video.
+    const pick = within(picks()[0]).getByRole('button', { name: 'voir la vidéo : Aurore / Brume, samedi 14 novembre 2026' })
     expect(pick).toHaveClass('held')
     expect(equalizer(picks()[0])).toHaveClass('playing')
 
@@ -368,19 +374,26 @@ describe('playing a set', () => {
     expect(equalizer(aurore)).not.toHaveClass('playing')
 
     // Another set's cover plays it instead.
-    fireEvent.click(lineOf('Cyan').querySelector('.cover')!)
-    await waitFor(() => expect(streamsAskedFor()).toEqual(['/api/sets/aurore/stream', '/api/sets/cyan/stream']))
+    fireEvent.click(lineOf('Écume').querySelector('.cover')!)
+    await waitFor(() => expect(streamsAskedFor()).toEqual(['/api/sets/aurore/stream', '/api/sets/ecume/stream']))
     expect(equalizer(aurore)).toBeNull()
-    expect(equalizer(lineOf('Cyan'))).toHaveClass('playing')
+    expect(equalizer(lineOf('Écume'))).toHaveClass('playing')
   })
 
   it('can no longer be played once the server says it can’t be', async () => {
     stubMedia()
-    mockFetch({ '/api/sets/aurore/stream': withStatus(404, { ok: false, error: 'Not a public set that can be played' }) })
+    const notPlayable = withStatus(404, { ok: false, error: 'Not a public set that can be played' })
+    mockFetch({ '/api/sets/aurore/stream': notPlayable, '/api/sets/ecume/stream': notPlayable })
     renderList()
     fireEvent.click(within(lineOf('Aurore / Brume')).getByRole('button', { name: /^écouter : Aurore/ }))
     await waitFor(() => expect(within(lineOf('Aurore / Brume')).getByRole('button', { name: /^écouter : Aurore/ })).toBeDisabled())
-    expect(within(picks()[0]).getByRole('button', { name: /^écouter : Aurore/ })).toBeDisabled()
     expect(streamsAskedFor()).toHaveLength(1)
+    // Its video still can be, from its covers, but without one, the cover can't be pressed either.
+    expect(within(lineOf('Aurore / Brume')).getByRole('button', { name: /^voir la vidéo : Aurore/ })).toBeEnabled()
+    expect(within(picks()[0]).getByRole('button', { name: /^voir la vidéo : Aurore/ })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'grille' }))
+    const ecume = within(cards()[2]).getByRole('button', { name: /^écouter : Écume/ })
+    fireEvent.click(ecume)
+    await waitFor(() => expect(ecume).toBeDisabled())
   })
 })

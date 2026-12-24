@@ -151,15 +151,15 @@
   white-space: nowrap;
 }
 
-/* Narrower, as on Programmation, each set's line has its date, with its cover under it, and its ▶ over the cover, then
-   two rows: its artist, with its link next to it, and its event and genres. */
+/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its artist, with
+   its link next to it, and its event and genres, then its ▶, on the right, large enough to tap. */
 @media (max-width: 800px) {
   .archives .list .set {
-    grid-template-columns: var(--cover) minmax(0, 1fr) auto;
+    grid-template-columns: var(--cover) minmax(0, 1fr) auto 40px;
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      'date artist links'
-      'date tags tags';
+      'date artist links play'
+      'date tags tags play';
     row-gap: var(--row-gap);
     padding-block: 10px;
     --cover: 3.5rem;
@@ -180,11 +180,9 @@
   }
 
   .archives .list .set .play {
-    grid-area: date;
-    align-self: start;
-    justify-self: center;
-    margin-top: calc(1lh + var(--row-gap) + (var(--cover) - 24px) / 2);
-    z-index: 1;
+    grid-area: play;
+    width: 40px;
+    height: 40px;
   }
 
   .archives .list .set span.play {

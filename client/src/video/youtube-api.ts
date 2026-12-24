@@ -1,23 +1,28 @@
-// YouTube's IFrame Player API, which the radio's picture plays YouTube's videos through (see "The radio's picture" in
-// docs/design/client/home.md). https://developers.google.com/youtube/iframe_api_reference
+// YouTube's IFrame Player API, which the radio's picture, and the videos of the sets from Archives, play through (see "The
+// radio's picture" in docs/design/client/home.md, and "The video of a set from Archives" in
+// docs/design/client/player.md). https://developers.google.com/youtube/iframe_api_reference
 const SCRIPT_URL = 'https://www.youtube.com/iframe_api'
 
 // The player's states, as `onStateChange` gives them.
 export const PlayerState = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } as const
 
-// The parts of a player that the radio's picture uses.
+// The parts of a player that the site uses.
 export type YouTubePlayer = {
   // Without `startSeconds`, a live plays at its live point.
   loadVideoById(options: { videoId: string; startSeconds?: number }): void
   cueVideoById(options: { videoId: string; startSeconds?: number }): void
   playVideo(): void
+  pauseVideo(): void
   stopVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   setVolume(volume: number): void
+  getVolume(): number
   mute(): void
   unMute(): void
   isMuted(): boolean
   getCurrentTime(): number
+  // 0 until the video has loaded.
+  getDuration(): number
   getPlayerState(): number
   // Undefined for a moment once it's given another video.
   getVideoData(): { video_id?: string } | undefined
