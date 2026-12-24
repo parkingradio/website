@@ -37,7 +37,7 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'contribuer' })).toHaveAttribute('href', '/contribuer')
     expect(screen.getByRole('link', { name: 'merch' })).toHaveAttribute(
       'href',
-      'https://parkingdotradio.bigcartel.com',
+      'https://parkingdotradio.bigcartel.com/products',
     )
   })
 

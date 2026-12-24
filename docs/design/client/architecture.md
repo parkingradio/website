@@ -56,8 +56,8 @@ menu closes, since the links are then in the bar.
 Outside production, the navigation bar also has the environment's stamp (see [Environment](#environment)).
 
 The merch link isn't a page within the app: it's a direct external link to Parking Radio's Bigcartel store
-(`https://parkingdotradio.bigcartel.com`), which opens in a new tab, and handles the merch catalog, checkout, and
-payment entirely on its own.
+(`https://parkingdotradio.bigcartel.com/products`), which opens in a new tab, and handles the merch catalog, checkout,
+and payment entirely on its own.
 
 The public pages' navigation bar doesn't link to the admin pages, even for a logged-in team member (see
 [Admin](admin/layout.md)).
