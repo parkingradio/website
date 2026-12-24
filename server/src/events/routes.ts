@@ -70,8 +70,8 @@ const Events = z
 // Where the public gets the sizes of events' flyers.
 const FLYERS = '/api/events/flyers'
 
-// The set as the public sees it: an unlisted one as if it had never been recorded, so that nothing says that it's unlisted
-// (see "What's public" in docs/design/server/events.md).
+// The set as the public sees it: an unlisted one as if it had never been recorded, so that no field says that it's
+// unlisted (see "What's public" in docs/design/server/events.md).
 function asPublic(row: StoredSet): StoredSet {
   if (!row.unlisted) return row
   return { ...row, soundcloudTrackId: null, soundcloudTrackUrl: null, youtubeVideoId: null, youtubeVideoOffsetMs: 0, staffPick: false }

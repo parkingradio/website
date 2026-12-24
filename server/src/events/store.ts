@@ -9,9 +9,9 @@ import { endsAfter, hasEnded, lockSessions, sessionsWhere, setsWhere } from '../
 import type { SetsFilter, StoredSession, StoredSetWithSession } from '../sessions/store.js'
 import { weeksPicks } from './weekly-staff-picks.js'
 
-// What's public: the events, which are the announced sessions, their sets, which are public on their own too, and the
-// artists and collectives they make public (see docs/design/server/events.md, and "Public profiles" in artists.md and
-// collectives.md).
+// What's public: the events, which are the announced sessions, their sets, which are public on their own too, except the
+// unlisted ones, and the artists and collectives they make public (see docs/design/server/events.md, and "Public
+// profiles" in artists.md and collectives.md).
 
 // Whether a session is an event.
 export const isEvent = eq(sessions.announced, true)
