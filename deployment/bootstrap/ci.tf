@@ -1,5 +1,5 @@
-# One-time trust setup for the automated deployment pipeline. This creates an IAM policy with just
-# enough permissions to perform what the CI needs to do. Run it once manually.
+# Trust setup for the automated deployment pipeline. This creates an IAM policy with just enough
+# permissions to perform what the CI needs to do.
 
 data "aws_caller_identity" "current" {}
 
@@ -29,7 +29,7 @@ data "aws_iam_openid_connect_provider" "github_actions" {
 }
 
 # Any job of this repo's workflows that runs in one of the GitHub environments in
-# var.deploy_environments can assume this role, whatever its workflow. Those environments' settings
+# var.environments can assume this role, whatever its workflow. Those environments' settings
 # in GitHub restrict them: production runs only from `main`, test from any branch, and both need a
 # required reviewer's approval. A `sub` claim listing several values matches if any one of them does.
 #
@@ -49,7 +49,7 @@ resource "aws_iam_role" "github_actions_deploy" {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           "token.actions.githubusercontent.com:sub" = [
-            for environment in var.deploy_environments :
+            for environment in keys(var.environments) :
             "repo:parkingradio@274848085/website@1451495823:environment:${environment}"
           ]
         }

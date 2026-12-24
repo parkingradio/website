@@ -5,8 +5,8 @@
 # to the new one's (terraform_data.handover), then moves the Elastic IP and destroys the old one
 # (see "How a deploy hands over" in docs/deployment.md).
 #
-# Its IAM role grants just enough to allow shell access via SSM and fetch the secrets it needs
-# from the AWS Secrets Manager. Other files add what they need to it, e.g. writing its logs (logs.tf).
+# Its IAM role, which grants just what the app needs along with shell access via SSM, comes from
+# deployment/bootstrap (see instance-roles.tf there), so that deploys don't need to write to IAM.
 data "aws_region" "current" {}
 
 data "aws_ami" "al2023" {
@@ -48,6 +48,9 @@ resource "aws_eip_association" "app" {
   }
 }
 
+# The role that the instance had before deployment/bootstrap created it, with its policies here and in other files.
+# It's only kept until every environment has been deployed without it: deleting it in the same deploy would take
+# the old instance's permissions away before the handover.
 resource "aws_iam_role" "app" {
   name = "${local.stack_name}-app"
 
@@ -96,7 +99,10 @@ resource "aws_instance" "app" {
   ami                    = data.aws_ami.al2023.id
   instance_type          = "t4g.micro"
   vpc_security_group_ids = [aws_security_group.ec2.id]
-  iam_instance_profile   = aws_iam_instance_profile.app.name
+
+  # By name, so that deploys don't need to read IAM either. If it doesn't exist, e.g. because bootstrap wasn't
+  # applied, AWS refuses to create the instance, and the old one keeps serving.
+  iam_instance_profile = "${local.stack_name}-instance"
 
   # The app runs in a container on Docker's default bridge network, which adds a hop between the
   # container and the host's NIC. The default hop limit of 1 isn't enough for the AWS SDK running
@@ -136,7 +142,7 @@ resource "aws_instance" "app" {
     replace_triggered_by = [aws_secretsmanager_secret_version.app]
 
     # The new instance is prepared while the old one serves. This also applies to everything the
-    # instance depends on (e.g. the database, the security group, the instance profile, the secret):
+    # instance depends on (e.g. the database, the security group, the secret):
     # a change that replaces one of them would create its replacement first, and collide on its name.
     create_before_destroy = true
   }
