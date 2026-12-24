@@ -175,7 +175,7 @@ describe('Layout menu, with the new bar', () => {
     const names = ['parking.radio', 'archives', 'programmation', 'synth meetups', 'appliquer', 'contribuer', 'merch']
     links.forEach((link, index) => expect(link).toHaveAccessibleName(names[index]))
     const merch = links.at(-1)!
-    expect(merch).toHaveAttribute('href', 'https://parkingdotradio.bigcartel.com')
+    expect(merch).toHaveAttribute('href', 'https://parkingdotradio.bigcartel.com/products')
     expect(merch).toHaveAttribute('target', '_blank')
     expect(screen.getByRole('link', { name: 'archives' })).toHaveAttribute('href', '/archives')
   })

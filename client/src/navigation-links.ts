@@ -9,4 +9,4 @@ export const PAGES = [
   { to: '/contribuer', name: 'contribuer' },
 ]
 
-export const MERCH_URL = 'https://parkingdotradio.bigcartel.com'
+export const MERCH_URL = 'https://parkingdotradio.bigcartel.com/products'
