@@ -7,7 +7,7 @@ import { sessionCookies } from '../team/test-sessions.js'
 import type { TestDatabase } from '../db/test-database.js'
 import type { TrackRead } from './soundcloud.js'
 import type { TrackState } from './track-states.js'
-import { resetRotation, rotationTestApp } from './test-rotation.js'
+import { resetRotation, rotationTestApp, together, trackIdOf } from './test-rotation.js'
 import type { RotationTestApp } from './test-rotation.js'
 import type { TrackReads } from './track-reads.js'
 
@@ -24,10 +24,10 @@ const HOUR = 60 * 60 * 1000
 const SESSIONS = 2
 const SETS_PER_SESSION = 3
 
-// What SoundCloud says of each track, by link, which the operations change.
+// What SoundCloud says of each track, by id, which the operations change. It leaves the missing ones out.
 const states = new Map<string, TrackState>()
-const readTrack = async (link: string): Promise<TrackRead> => {
-  const state = states.get(link) ?? 'playable'
+const readTrack = async (trackId: string): Promise<TrackRead> => {
+  const state = states.get(trackId) ?? 'playable'
   return { state, durationMs: state === 'missing' ? null : HOUR }
 }
 let testApp: RotationTestApp
@@ -36,7 +36,7 @@ let app: FastifyInstance
 let reads: TrackReads
 
 beforeAll(async () => {
-  testApp = await rotationTestApp(readTrack)
+  testApp = await rotationTestApp({ readTrack, readTracks: together(readTrack) })
   ;({ database, app, reads } = testApp)
 })
 
@@ -115,10 +115,8 @@ async function run(world: World, op: Operation) {
     case 'delete':
       return request('DELETE', `/api/admin/sets/${world.sets[op.set]}`)
     case 'track':
-      states.set(world.links[op.set], op.state)
-      // Every track is due to be read again.
-      await database.db.execute(sql`update set_track_reads set read_at = read_at - interval '2 hours'`)
-      await reads.readDue()
+      states.set(trackIdOf(world.links[op.set]), op.state)
+      await reads.readRotation()
       return null
     case 'time':
       await database.db.execute(sql`update radio_rotation set on_air_started_at = on_air_started_at - ${`${op.minutes} minutes`}::interval`)

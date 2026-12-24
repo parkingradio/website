@@ -4,26 +4,32 @@ import { PREVIEW_SUFFIX, STAND_IN_TRACKS } from './stand-in-tracks.js'
 
 // What the server uses in place of SoundCloud with SOUNDCLOUD_STAND_IN, e.g. in development and in tests, so that
 // nothing reaches SoundCloud (see "SoundCloud" in the README). It accepts any credentials, and shows a track at any
-// link to one: the tracks of STAND_IN_TRACKS as they are on SoundCloud, and any other with an id and a length made up
-// from its link. Of a made-up one whose name ends with PREVIEW_SUFFIX, only a preview can be played. It gives no
-// streams, so nothing can be played. It shows a user at any link to one, with a URN made up from its name, and every
-// user's tracks are those of STAND_IN_TRACKS, and only those.
+// link to one: the tracks of STAND_IN_TRACKS as they are on SoundCloud, and any other with an id made up from its link,
+// and a length made up from its id. Of a made-up one whose name ends with PREVIEW_SUFFIX, only a preview can be played,
+// which its id says, since tracks are read by their id, without their link. It gives no streams, so nothing can be
+// played. It shows a user at any link to one, with a URN made up from its name, and every user's tracks are those of
+// STAND_IN_TRACKS, and only those.
 
 // The lengths made up for tracks, in whole seconds, from 40 minutes up to 90.
 const SHORTEST_S = 40 * 60
 const LENGTH_SPAN_S = 50 * 60
 
-const known = new Map(STAND_IN_TRACKS.map((track) => [track.link, track]))
-
-// The track at `link`, as sets keep it: its id, its length, and whether only a preview can be played.
-function trackAt(link: string): { id: string; durationMs: number; preview: boolean } {
-  const found = known.get(link)
-  if (found) return { id: found.id, durationMs: found.durationMs, preview: false }
-  const hash = hashOf(link)
-  return { id: String(hash.readUIntBE(0, 6)), durationMs: (SHORTEST_S + (hash.readUInt32BE(6) % LENGTH_SPAN_S)) * 1000, preview: link.endsWith(PREVIEW_SUFFIX) }
-}
+// What a made-up id ends with when only a preview of the track can be played. The others end with 1.
+const PREVIEW_ID_SUFFIX = '0000'
 
 const hashOf = (text: string) => createHash('sha256').update(text).digest()
+
+// The id of the track at `link`, as sets keep it.
+const idAt = (link: string) =>
+  STAND_IN_TRACKS.find((track) => track.link === link)?.id ??
+  `${hashOf(link).readUIntBE(0, 6)}${link.endsWith(PREVIEW_SUFFIX) ? PREVIEW_ID_SUFFIX : '1'}`
+
+function trackWithId(id: string): TrackRead {
+  const known = STAND_IN_TRACKS.find((track) => track.id === id)
+  if (known) return { state: 'playable', durationMs: known.durationMs }
+  const durationMs = (SHORTEST_S + (hashOf(id).readUInt32BE(0) % LENGTH_SPAN_S)) * 1000
+  return { state: id.endsWith(PREVIEW_ID_SUFFIX) ? 'preview' : 'playable', durationMs }
+}
 
 export const soundCloudStandIn: SoundCloudClient = {
   async checkCredentials() {
@@ -31,7 +37,7 @@ export const soundCloudStandIn: SoundCloudClient = {
   },
 
   async resolveTrack(link) {
-    return trackAt(link).id
+    return idAt(link)
   },
 
   async resolveUser(link) {
@@ -39,11 +45,12 @@ export const soundCloudStandIn: SoundCloudClient = {
     return name ? { urn: `soundcloud:users:${hashOf(name).readUIntBE(0, 6)}`, url: `https://soundcloud.com/${name}` } : null
   },
 
-  async readTrack(link, trackId): Promise<TrackRead> {
-    const { id, durationMs, preview } = trackAt(link)
-    // As SoundCloud, a link that leads to another track is as if the set's track were gone.
-    if (id !== trackId) return { state: 'missing', durationMs: null }
-    return { state: preview ? 'preview' : 'playable', durationMs }
+  async readTrack(trackId) {
+    return trackWithId(trackId)
+  },
+
+  async readTracks(trackIds) {
+    return new Map(trackIds.map((id) => [id, trackWithId(id)]))
   },
 
   async userTracks() {

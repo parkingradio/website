@@ -41,7 +41,7 @@ const SKIP_REASONS: Record<SkipReason, string> = {
   'no-youtube-video': "le set n'a pas de vidéo sur YouTube",
   'not-announced': "la session n'est pas annoncée",
   unread: "la piste n'a pas encore été lue sur SoundCloud",
-  missing: 'SoundCloud ne montre plus de piste à ce lien',
+  missing: 'SoundCloud ne montre plus la piste',
   unexpected: 'SoundCloud décrit la piste de façon inattendue',
   preview: 'seul un extrait de 30 secondes de la piste peut être joué',
   blocked: 'la piste ne peut pas être jouée',

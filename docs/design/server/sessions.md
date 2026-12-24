@@ -89,8 +89,8 @@ A set, as the endpoints below return it, also has:
 
 A set can be in the radio's rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)). Deleting it,
 or its session, takes it out. Cancelling it, removing its video, or un-announcing its session gets it skipped while that
-lasts, and removing its track, or giving it another track or another link to it, gets it skipped until its track is read
-through the link it has by then.
+lasts, and so does removing its track, while giving it another track gets it skipped until that one is read. Another link
+to the same track changes nothing.
 
 ## Times
 
@@ -421,7 +421,9 @@ Requests send each of these as a string, or null, or a blank string, when there'
   it to the track through the SoundCloud app (see [The SoundCloud app](radio.md#the-soundcloud-app)), and refuses links
   where SoundCloud shows no track. The track can be any track SoundCloud shows. A link that reduces to the set's track's
   `url` isn't resolved again, and a change that doesn't send `soundcloudTrack` keeps the set's track without resolving
-  it, so that a set can be changed while SoundCloud can't be reached.
+  it, so that a set can be changed while SoundCloud can't be reached. A track's link changes when it's renamed on
+  SoundCloud, and its old one then leads nowhere: the set keeps the old one until it's given the new one, but its track
+  can still be played, since it's read and streamed by its `id`.
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its

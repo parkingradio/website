@@ -47,10 +47,11 @@ describe('the migration 0043_public_soundcloud_tracks_only', () => {
     await migrateDatabase(db)
     const { rows: links } = await db.execute(sql`select soundcloud_track_id as track, soundcloud_track_url as link, updated_at from sets order by position`)
     expect(links).toEqual(sets.map(([track, , , after]) => ({ track, link: after, updated_at: null })))
-    const { rows: reads } = await db.execute(sql`select * from set_track_reads order by link`)
-    expect(reads.map(({ link, state }) => [link, state])).toEqual([
-      ['https://soundcloud.com/a/public', 'playable'],
-      ['https://soundcloud.com/s-acct/s-mix-2', 'playable'],
+    // By their tracks, as the migrations after it keep them.
+    const { rows: reads } = await db.execute(sql`select * from set_track_reads order by track_id`)
+    expect(reads.map(({ track_id, state }) => [track_id, state])).toEqual([
+      ['4', 'playable'],
+      ['5', 'playable'],
     ])
     expect(JSON.stringify(reads)).not.toContain('SeCrEt')
   })

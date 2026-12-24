@@ -24,7 +24,7 @@ export type SkipReason = (typeof SKIP_REASONS)[number]
 // What a set's place in the rotation depends on, of the set, its session, and what was read of its track.
 export type RotationSetFacts = { status: Status; soundcloudTrackId: string | null; youtubeVideoId: string | null }
 export type RotationSessionFacts = { announced: boolean }
-// What was read of its track is always through the link the set has (see "set_track_reads" in db/schema.ts).
+// What was read of its track is always of the track the set has (see "set_track_reads" in db/schema.ts).
 export type TrackReadFacts = { state: TrackState | null; durationMs: number | null }
 
 // Why a set can't be added to the rotation, or is skipped if it's in it, besides its track: empty when it can be. This is

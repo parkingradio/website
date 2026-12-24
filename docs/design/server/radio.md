@@ -28,8 +28,8 @@ conditions, or while its track can't be played in full. The rotation says why, a
 | `no-soundcloud-track` | It has no track on SoundCloud |
 | `no-youtube-video` | It has no video on YouTube |
 | `not-announced` | Its session isn't announced |
-| `unread` | Its track hasn't been read from SoundCloud through the set's link, e.g. because it was just added, or its link changed (see [Reading the tracks](#reading-the-tracks)) |
-| `missing` | SoundCloud shows no track at the set's link anymore, or shows another track there, e.g. because it was deleted, renamed or made private |
+| `unread` | Its track hasn't been read from SoundCloud yet, e.g. because the set was just added, or was given another track (see [Reading the tracks](#reading-the-tracks)) |
+| `missing` | SoundCloud doesn't show its track anymore, e.g. because it was deleted or made private |
 | `unexpected` | SoundCloud describes the track unexpectedly |
 | `preview` | Only a 30 second preview of the track can be played |
 | `blocked` | The track can't be played at all |
@@ -66,28 +66,32 @@ little ahead of the server's when a set ends.
 
 ### Reading the tracks
 
-The server reads each set's track through the SoundCloud app (see [The SoundCloud app](#the-soundcloud-app)), from the
-set's link: its length, and whether it can be played in full. It keeps what it last read of each set's track, in the
+The server reads tracks through the SoundCloud app (see [The SoundCloud app](#the-soundcloud-app)), by SoundCloud's id
+for them: their length, and whether they can be played in full. It keeps what it last read of each set's track, in the
 rotation or not, so that the radio goes on as it was when the server restarts, or while SoundCloud can't be reached. It
-keeps it only while the set has the link it was read through: giving the set another link, removing its track, or
-deleting it or its session forgets it. It reads:
+keeps it as long as the set has that track: giving the set another track, removing its track, or deleting the set or its
+session forgets it, but giving it another link to the same track, e.g. its new one once the track was renamed, changes
+nothing. It reads:
 
-- every minute, the tracks of the rotation that haven't been read through the link their set has, e.g. those of the sets
-  that were just added, or whose link changed, and those whose last read failed a minute ago or more,
-- every hour, every track of the rotation, since a track can be deleted, renamed, made private, or blocked on
-  SoundCloud,
-- when the rotation is changed, right away, those that are due to be read as above, so that the sets added to it are
-  read then, unless they were read within the hour,
+- every minute, all the tracks of the rotation together, since a track can be deleted, made private, or blocked on
+  SoundCloud. The next read starts a minute after the last one ended,
+- when the rotation is changed, right away, all of them too, those of the sets just added included,
 - when one of the sets that can be added is asked for (see
-  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, if it's
-  due to be read as above, so that its length, and whether it would be skipped, are known before it's added,
+  [`GET /api/admin/radio/rotation/candidates/:id`](#get-apiadminradiorotationcandidatesid)), its track, unless it was
+  read within the hour, so that its length, and whether it would be skipped, are known before it's added. Once a read of
+  it has failed, it's read again, but at most once a minute,
 - and when a public set's stream is asked for (see
-  [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), its track, if it's due to be read as above,
-  so that only a track that can be played in full is streamed.
+  [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), its track, likewise, so that only a track
+  that can be played in full is streamed.
+
+A track of the rotation that SoundCloud leaves out of its answer, or describes unexpectedly there, is asked for on its
+own before its set is skipped, a few each minute, so when there are many at once, it can take several minutes. Until
+then, the radio goes on with what was read of it before. One that's already `missing` or `unexpected`, and still left
+out, is only asked for on its own again about every hour.
 
 When a read fails, e.g. because SoundCloud can't be reached, the radio goes on with what was read before, and the team
-sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets that
-haven't been read stay `unread`.
+sees why it failed. Until the credentials of the SoundCloud app are entered, no track can be read, so the sets whose
+track hasn't been read stay `unread`.
 
 ## The live
 
@@ -199,7 +203,7 @@ Each of the rotation's sets has:
 | `soundcloudTrack`, `youtubeVideo` | object or null | As the team endpoints give them (see [Links](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
 | `session` | object | Its session's `id`, `title` and `start`, which is null when the session no longer has one, which keeps the set from being added, but not from staying in the rotation, skipped as not announced |
-| `durationMs` | number or null | Its track's length, in milliseconds, as it was last read, or null when it hasn't been read |
+| `durationMs` | number or null | Its track's length, in milliseconds, as it was last read, or null when it hasn't been read, or is `missing` or `unexpected` |
 | `readError` | string or null | Why the last read of its track failed, or null when it didn't. The radio goes on with what was read before |
 | `skipped` | list of strings | Why it's skipped, or empty when it isn't (see [Which sets](#which-sets)) |
 | `startsAt` | string or null | When it goes on air next, if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of the set on air and of the sets between it and this one that aren't skipped. For the set on air, when it went on air. Null when it's skipped, or the radio is off air |
@@ -212,11 +216,11 @@ Each of the rotation's sets has:
 
 Makes the rotation these sets, in this order, which changes what's on air right away (see [On air](#on-air)). A set that
 isn't in the rotation yet can only be added when it meets the conditions of [Which sets](#which-sets), while one that
-already is stays, even when it doesn't meet them anymore, skipped. Then reads the tracks that are due to be read (see
-[Reading the tracks](#reading-the-tracks)), for up to about 8 seconds, those that aren't read by then being read later,
-as they would anyway. When that makes another of the sets the first that can be played, e.g. a set just added at the
-play head whose track hadn't been read, it goes on air then, as if the rotation were given again, unless it has been
-changed again meanwhile. Then responds like [`GET /api/admin/radio/rotation`](#get-apiadminradiorotation). It sets
+already is stays, even when it doesn't meet them anymore, skipped. Then reads the tracks of the rotation (see
+[Reading the tracks](#reading-the-tracks)), waiting up to about 8 seconds: a read that hasn't ended by then goes on, and
+what it reads is kept once it ends. When that makes another of the sets the first that can be played, e.g. a set just
+added at the play head whose track hadn't been read, it goes on air then, as if the rotation were given again, unless it
+has been changed again meanwhile. Then responds like [`GET /api/admin/radio/rotation`](#get-apiadminradiorotation). It sets
 `updatedBy` and `updatedAt`, even when nothing changes.
 
 Fails with:
@@ -246,9 +250,9 @@ The errors about one of the sets have `setIndex`, its place in `sets`, from 0. W
 A set that can be added to the rotation, with what its track says of it. First reads its track, when it's due to be read
 (see [Reading the tracks](#reading-the-tracks)), waiting up to about 8 seconds, like changing the rotation: a read that
 hasn't ended by then goes on, and what it reads is kept once it ends. So `skipped` has its track's reasons, if any, e.g.
-`preview`, or `unread` while its track has never been read through its link, e.g. because the read failed or hasn't
-ended. Fails with 404 when it isn't one of the sets that can be added, before or once its track is read, e.g. because
-it's in the rotation already.
+`preview`, or `unread` while its track has never been read, e.g. because the read failed or hasn't ended. Fails with 404
+when it isn't one of the sets that can be added, before or once its track is read, e.g. because it's in the rotation
+already.
 
 ## `GET /api/admin/radio/credentials`
 
