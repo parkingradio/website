@@ -664,6 +664,8 @@ export type SeedSet = Pick<SetFields, 'durationMinutes'> &
     rotation?: boolean
     // Whether it's one of the team's staff picks, its ℗picks, which only a set with both a track and a video can be made.
     staffPick?: boolean
+    // Whether it's unlisted.
+    unlisted?: boolean
     // The applications the set comes from, each one of its performers', at most one per performer, each by its days
     // (see `SeedApplication`), which tell it from their other applications.
     applications?: number[][]
@@ -835,12 +837,23 @@ export const SEED_SESSIONS: SeedSession[] = [
   ),
   // Whose sets aren't in the rotation: two artists back to back, whose genres aren't those that tests/rotation.spec.ts
   // looks for among the sets that can be added, and one whose set is only on SoundCloud, which can't be added to the
-  // rotation, and which Archives shows without a cover.
+  // rotation, and which Archives shows without a cover. Then an unlisted one, which only the event still has, though it
+  // has what being in the rotation and in Archives takes.
   played(
     24,
     [
       { ...recorded('NUIT BLANCHE', 'mayb', 'V6ydTaH4Uls', ['jungle', 'drum-and-bass']), performers: ['NUIT BLANCHE', 'Œillet'], staffPick: true },
       { performers: ['COMÈTE'], durationMinutes: 60, performanceTypes: ['dj'], genres: ['reggae-dub'], soundcloudTrack: 'https://soundcloud.com/parkingdotradio/alexmorin', status: 'done' },
+      {
+        performers: ['Basile Ostiguy'],
+        durationMinutes: 60,
+        performanceTypes: ['dj'],
+        genres: ['jazz'],
+        youtubeVideo: 'uNlIsTeDsE1',
+        soundcloudTrack: 'https://soundcloud.com/parkingdotradio/basile-ostiguy',
+        unlisted: true,
+        status: 'done',
+      },
     ],
     { rotation: false },
   ),

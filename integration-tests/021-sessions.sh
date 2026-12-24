@@ -14,7 +14,7 @@
 # takeover, or changing a set, while that collective, or one of its performers, is deleted, the applications
 # sets and sessions come from, which applications list, their rules, and deleting them, even while a set is given one,
 # what a rejected application keeps its sets and sessions from, even while they change,
-# announcing a session, and its notes, and making a set a staff pick, which don't count as changing them.
+# announcing a session, and its notes, and making a set a staff pick, or unlisting it, which don't count as changing them.
 #
 # These tests can't reach SoundCloud, so they only check what happens to a track's link before it's resolved.
 
@@ -527,6 +527,21 @@ expect_body_contains '"error":"Unknown field: `staffPick`"'
 json PUT "${SETS}/${opening}/staff-pick" '{"staffPick":false}'
 expect_status 200
 [ "$(sql "select staff_pick from sets where id = '${opening}'")" = f ] || fail "expected the set not to be a staff pick anymore"
+echo "  likewise, a set is unlisted, or listed again, only with its own endpoint"
+json PUT "${SETS}/${opening}/unlisted" '{"unlisted":true}'
+expect_status 200
+expect_body_contains "\"unlisted\":true,\"unlistedUpdatedBy\":\"${ADMIN_EMAIL}\""
+[ "$(sql "select unlisted and unlisted_updated_by = '${ADMIN_EMAIL}' and unlisted_updated_at is not null and updated_by is null from sets where id = '${opening}'")" = t ] \
+    || fail "expected the set to be unlisted, without changing who last changed it"
+json GET "${SETS}?unlisted=true"
+expect_status 200
+[ "$(set_ids)" = "${opening} " ] || { _show_body; fail "expected only the unlisted set"; }
+json PATCH "${SETS}/${opening}" '{"unlisted":false}'
+expect_status 400
+expect_body_contains '"error":"Unknown field: `unlisted`"'
+json PUT "${SETS}/${opening}/unlisted" '{"unlisted":false}'
+expect_status 200
+[ "$(sql "select unlisted from sets where id = '${opening}'")" = f ] || fail "expected the set to be listed again"
 json PATCH "${SESSIONS}/${first}" "$(session_json null 120 "\"type\":\"takeover\",\"takeover\":\"${ondes}\",\"raEvent\":\"6683745\"")"
 expect_status 200
 [ "$(set_ids)" = "${opening} ${second} ${unplaced} " ] || { _show_body; fail "expected the sets in their order"; }

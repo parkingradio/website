@@ -88,6 +88,7 @@ describe("the week's staff picks", () => {
     ['cancelled', (id: string) => change(id, { status: 'cancelled' }), (id: string) => change(id, { status: 'done' })],
     ['without a track', (id: string) => change(id, { soundcloudTrackId: null, soundcloudTrackUrl: null }), (id: string) => change(id, { soundcloudTrackId: 'new', soundcloudTrackUrl: 'https://soundcloud.com/parking/new' })],
     ['without a video', (id: string) => change(id, { youtubeVideoId: null }), (id: string) => change(id, { youtubeVideoId: 'newnewnewne' })],
+    ['unlisted', (id: string) => change(id, { unlisted: true }), (id: string) => change(id, { unlisted: false })],
     ['un-announced', (id: string) => announce(id, false), (id: string) => announce(id, true)],
   ])('leave out one that is %s, which another replaces, until it is back', async (_, hide, show) => {
     // Its own session, so that un-announcing it leaves the others.

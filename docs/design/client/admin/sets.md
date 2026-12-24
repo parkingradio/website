@@ -16,7 +16,9 @@ The section lists the sets, each with:
   menu on a laptop's screen. A ℗pick's has a small "℗" in its top-left corner, white on a black square. Screen readers
   skip it, since the row names the set.
 - Its session's day ("Date"), linking to the set's page (see [A set's page](#a-sets-page)), which screen readers read
-  with "℗pick" after it for a ℗pick.
+  with "℗pick" after it for a ℗pick. Under it, an unlisted set (see
+  [Unlisted sets, in Sessions](../../server/sessions.md#unlisted-sets)) has a small grey label, "unlisté", which doesn't
+  look like a button.
 - Its session's title ("Session"), linking to the session's page.
 - "Durée", "Artistes", "Prestation", "Genres", "Liens" and "Statut", as a session's set rows show them (see
   [A session's page](sessions.md#a-sessions-page)). Its status is a dropdown that changes it as soon as another status
@@ -30,10 +32,11 @@ The section lists the sets, each with:
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
-matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. Next to them, a toggle
-button, "℗picks", shows only the ℗picks while it's on (see [Toggle buttons](layout.md#toggle-buttons)). It's off when
-the list opens, and the address has `staffPick=true` while it's on, and leaves it out otherwise. The status buttons and
-the toggle each count what the search and the other find, e.g. "℗picks (4)".
+matches what the buttons show leaves the list as soon as that's saved. With "tous", it stays. Next to them, two toggle
+buttons, "℗picks" and "unlistés", show only the ℗picks, and only the unlisted sets, while they're on (see
+[Toggle buttons](layout.md#toggle-buttons)), and with both on, only the sets that are both. They're off when the list
+opens, and the address has `staffPick=true` and `unlisted=true` while they're on, and leaves each out otherwise. The
+status buttons and the toggles each count what the search and the others find, e.g. "℗picks (4)".
 
 A field above the list searches the sets (see [Searching lists](layout.md#searching-lists)) by their performers, their
 genres, their performance types, their session's title, its takeover's collective, and its day, written out (e.g.
@@ -53,14 +56,18 @@ Under the title, it says who added it and when, and who last changed it and when
 then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
-  While its session is cancelled, "planifié" and "joué" can't be used, and say « La session est annulée : on ne peut
-  pas rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's
-  status can change its session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise,
-  whether the set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), and which
-  team member last changed it, and when. While the set isn't one, and doesn't have both a track on SoundCloud and a
-  video on YouTube, the button can't be used, and says « Il faut une piste SoundCloud et une vidéo YouTube pour faire du
-  set un ℗pick. » A ℗pick that lost either can still be un-picked. Residents can't use it, which says « Les résidents ne
-  peuvent pas choisir les ℗picks. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  While its session is cancelled, "planifié" and "joué" can't be used, and say « La session est annulée : on ne peut pas
+  rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status
+  can change its session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise, whether the
+  set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), and which team member
+  last changed it, and when. While the set isn't one, and doesn't have both a track on SoundCloud and a video on
+  YouTube, the button can't be used, and says « Il faut une piste SoundCloud et une vidéo YouTube pour faire du set un
+  ℗pick. » A ℗pick that lost either can still be un-picked. Residents can't use it, which says « Les résidents ne
+  peuvent pas choisir les ℗picks. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Under it,
+  likewise, whether the set is unlisted (see [Unlisted sets, in Sessions](../../server/sessions.md#unlisted-sets)), as a
+  toggle button, "unlisté", and which team member last changed it, and when, « Visibilité sur le site changée par … ».
+  Unlisting it first asks to confirm, « Unlister ce set ? Son enregistrement ne sera plus sur le site, mais restera sur
+  SoundCloud et YouTube. », while listing it again doesn't.
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see
   [Moving it to another session](#moving-it-to-another-session)).
@@ -93,8 +100,8 @@ saved.
 
 A resident only changes the sets of the sessions they're assigned to (see
 [Assignees](../../server/sessions.md#assignees)). On the page of another session's set, they can't use its status's
-buttons, "déplacer", "modifier" or « supprimer le set », which say « Les résidents ne peuvent modifier que les sessions
-qui leur sont attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+buttons, "unlisté", "déplacer", "modifier" or « supprimer le set », which say « Les résidents ne peuvent modifier que
+les sessions qui leur sont attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 Only one form is open at a time on a set's page, the set's or the panel that moves it: opening one closes the other,
 losing what wasn't saved.
@@ -135,7 +142,7 @@ place of « précédente » and « suivante ».
 - `GET /api/admin/sets`, for the list, and on a set's page, for « précédente » and « suivante », and
   `PUT /api/admin/sets/:id/status`, to change a set's status from the list.
 - `GET /api/admin/sets/:id`, `PUT /api/admin/sets/:id/status`, `PUT /api/admin/sets/:id/staff-pick`,
-  `PATCH /api/admin/sets/:id` and `DELETE /api/admin/sets/:id`, for a set's page.
+  `PUT /api/admin/sets/:id/unlisted`, `PATCH /api/admin/sets/:id` and `DELETE /api/admin/sets/:id`, for a set's page.
 - `GET /api/admin/sessions`, in the panel that moves the set to another session, each time it opens, and
   `PUT /api/admin/sets/:id/session`, to move it.
 - `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and

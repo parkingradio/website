@@ -2381,6 +2381,9 @@ describe('Adding or linking a set or a session from an application’s page', ()
     staffPick: false,
     staffPickUpdatedBy: null,
     staffPickUpdatedAt: null,
+    unlisted: false,
+    unlistedUpdatedBy: null,
+    unlistedUpdatedAt: null,
     ...fields,
   })
   const OTHER_APPLICATION = { id: 'application-2', receivedAt: '2026-09-01T16:00:00.000Z' }

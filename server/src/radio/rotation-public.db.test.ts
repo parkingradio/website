@@ -95,6 +95,7 @@ const operation = fc.oneof(
   fc.record({ kind: fc.constant('rotation' as const), sets: fc.uniqueArray(set, { maxLength: SESSIONS * SETS_PER_SESSION }) }),
   fc.record({ kind: fc.constant('status' as const), set, status: fc.constantFrom('planned', 'done', 'cancelled') }),
   fc.record({ kind: fc.constant('announced' as const), session, announced: fc.boolean() }),
+  fc.record({ kind: fc.constant('unlisted' as const), set, unlisted: fc.boolean() }),
   fc.record({ kind: fc.constant('video' as const), set, removed: fc.boolean() }),
   fc.record({ kind: fc.constant('delete' as const), set }),
   fc.record({ kind: fc.constant('track' as const), set, state: fc.constantFrom<TrackState>('playable', 'preview', 'missing', 'blocked') }),
@@ -110,6 +111,8 @@ async function run(world: World, op: Operation) {
       return request('PUT', `/api/admin/sets/${world.sets[op.set]}/status`, { status: op.status })
     case 'announced':
       return request('PUT', `/api/admin/sessions/${world.sessions[op.session]}/announced`, { announced: op.announced })
+    case 'unlisted':
+      return request('PUT', `/api/admin/sets/${world.sets[op.set]}/unlisted`, { unlisted: op.unlisted })
     case 'video':
       return request('PATCH', `/api/admin/sets/${world.sets[op.set]}`, { youtubeVideo: op.removed ? null : `vid${op.set}`.padEnd(11, 'y') })
     case 'delete':
@@ -131,7 +134,7 @@ async function playable(): Promise<Set<string>> {
       join sets on sets.id = rotation_sets.set_id
       join sessions on sessions.id = sets.session_id
       join set_track_reads reads on reads.set_id = sets.id
-    where sets.status <> 'cancelled' and sets.youtube_video_id is not null and sessions.announced and reads.state = 'playable'`)
+    where sets.status <> 'cancelled' and sets.youtube_video_id is not null and sessions.announced and not sets.unlisted and reads.state = 'playable'`)
   return new Set(rows.map(({ id }) => id))
 }
 

@@ -85,6 +85,7 @@ export type StatusChangedBy = { statusUpdatedBy: string; statusUpdatedAt: Date }
 export type StatusChange = StatusChangedBy & { status: Status }
 export type AnnouncedChange = Pick<SessionRow, 'announced'> & { announcedUpdatedBy: string; announcedUpdatedAt: Date }
 export type StaffPickChange = Pick<SetRow, 'staffPick'> & { staffPickUpdatedBy: string; staffPickUpdatedAt: Date }
+export type UnlistedChange = Pick<SetRow, 'unlisted'> & { unlistedUpdatedBy: string; unlistedUpdatedAt: Date }
 export type NewSet = SetChanges & { createdBy: string }
 
 // Thrown when a session or a set can't be saved. When it's about one of the sets added with a session, `setIndex` is that
@@ -256,6 +257,8 @@ export type SessionsStore = {
   // Makes the set a staff pick, or not, which changes nothing else. Throws a Conflict when it's made one without both a
   // track and a video.
   setStaffPick(id: string, change: StaffPickChange): Promise<StoredSession | null>
+  // Unlists the set, or lists it again, which changes nothing else.
+  setUnlisted(id: string, change: UnlistedChange, onlyAssignedTo: string | null): Promise<StoredSession | null>
   // Moves the set to `position` among its session's sets, or last when that's past the last, the others keeping their
   // order. Doesn't count as changing it.
   moveSet(id: string, position: number, onlyAssignedTo: string | null): Promise<StoredSession | null>
@@ -286,8 +289,8 @@ export type SessionsStore = {
 // What lists of sets can be narrowed to: the sets that match all of those given. `artist` and `takeover` are the ids of
 // an artist among their performers, and of the collective whose takeover their session is, `genres` and `statuses` are
 // those they have any of, `recorded` whether they have a track or a video, `cancelled` whether they're cancelled,
-// `staffPick` whether they're staff picks, and `from` and `to` the range their session starts in, which leaves out the
-// sessions without a start.
+// `staffPick` whether they're staff picks, `unlisted` whether they're unlisted, and `from` and `to` the range their
+// session starts in, which leaves out the sessions without a start.
 export type SetsFilter = {
   artist?: string
   takeover?: string
@@ -296,6 +299,7 @@ export type SetsFilter = {
   recorded?: boolean
   cancelled?: boolean
   staffPick?: boolean
+  unlisted?: boolean
   from?: Date
   to?: Date
 }
@@ -304,7 +308,7 @@ export type SetsFilter = {
 // sessions without a start first, then the others, in the order of `list`, then each session's sets in their order.
 // None when the artist or the collective of `filter` isn't a UUID, since there's no such artist or collective.
 export async function setsWhere(db: Queryable, filter: SetsFilter, where?: SQL): Promise<StoredSetWithSession[]> {
-  const { artist, takeover, genres, statuses, recorded, cancelled, staffPick, from, to } = filter
+  const { artist, takeover, genres, statuses, recorded, cancelled, staffPick, unlisted, from, to } = filter
   if ((artist !== undefined && !isUuid(artist)) || (takeover !== undefined && !isUuid(takeover))) return []
   const conditions: (SQL | undefined)[] = [where]
   if (artist !== undefined) {
@@ -319,6 +323,7 @@ export async function setsWhere(db: Queryable, filter: SetsFilter, where?: SQL):
   }
   if (cancelled !== undefined) conditions.push(cancelled ? eq(sets.status, 'cancelled') : ne(sets.status, 'cancelled'))
   if (staffPick !== undefined) conditions.push(eq(sets.staffPick, staffPick))
+  if (unlisted !== undefined) conditions.push(eq(sets.unlisted, unlisted))
   // A session without a start matches neither, since comparing null gives null.
   if (from !== undefined) conditions.push(gte(sessions.startAt, from))
   if (to !== undefined) conditions.push(lt(sessions.startAt, to))
@@ -458,7 +463,7 @@ async function sessionWithId(db: Queryable, id: string): Promise<StoredSession |
 }
 
 // The set with `id`, whatever its case, and its session.
-export async function setWithId(db: Queryable, id: string): Promise<StoredSetWithSession | null> {
+async function setWithId(db: Queryable, id: string): Promise<StoredSetWithSession | null> {
   const [session] = await sessionsWhere(db, inArray(sessions.id, db.select({ id: sets.sessionId }).from(sets).where(eq(sets.id, id))))
   const set = session?.sets.find((set) => set.id === id.toLowerCase())
   return set ? { session, set } : null
@@ -1043,6 +1048,18 @@ export function sessionsStore(db: Queryable): SessionsStore {
         if (change.staffPick && (set.soundcloudTrackId === null || set.youtubeVideoId === null)) throw new Conflict(STAFF_PICK_NEEDS_LINKS, null)
         await tx.update(sets).set(change).where(eq(sets.id, id))
         return sessionWithId(tx, session.id)
+      })
+    },
+
+    async setUnlisted(id, change, onlyAssignedTo) {
+      if (!isUuid(id)) return null
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const found = await setAndSession(tx, id)
+        if (!found) return null
+        checkAssigned(found.session, onlyAssignedTo)
+        await tx.update(sets).set(change).where(eq(sets.id, id))
+        return sessionWithId(tx, found.session.id)
       })
     },
 

@@ -81,6 +81,9 @@ export const SetBody = z
     staffPick: z.boolean().meta({ description: "Whether it's one of the team's staff picks, which the team calls ℗picks" }),
     staffPickUpdatedBy: z.string().nullable(),
     staffPickUpdatedAt: Timestamp.nullable(),
+    unlisted: z.boolean().meta({ description: "Whether it's unlisted: its recording isn't on the public site, though its event still has the set" }),
+    unlistedUpdatedBy: z.string().nullable(),
+    unlistedUpdatedAt: Timestamp.nullable(),
   })
   .meta({ id: 'Set' })
 type SetBody = z.infer<typeof SetBody>
@@ -283,6 +286,9 @@ function setBody(row: StoredSet): SetBody {
     staffPick: row.staffPick,
     staffPickUpdatedBy: row.staffPickUpdatedBy,
     staffPickUpdatedAt: row.staffPickUpdatedAt?.toISOString() ?? null,
+    unlisted: row.unlisted,
+    unlistedUpdatedBy: row.unlistedUpdatedBy,
+    unlistedUpdatedAt: row.unlistedUpdatedAt?.toISOString() ?? null,
   }
 }
 
@@ -489,6 +495,8 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
   const AnnouncedBody = z.strictObject({ announced: z.boolean({ error: BAD_ANNOUNCED }) }, { error: objectError(BAD_ANNOUNCED) })
   const BAD_STAFF_PICK = 'staffPick must be true or false'
   const StaffPickBody = z.strictObject({ staffPick: z.boolean({ error: BAD_STAFF_PICK }) }, { error: objectError(BAD_STAFF_PICK) })
+  const BAD_UNLISTED = 'unlisted must be true or false'
+  const UnlistedBody = z.strictObject({ unlisted: z.boolean({ error: BAD_UNLISTED }) }, { error: objectError(BAD_UNLISTED) })
 
   api.get(
     '/api/admin/sessions',
@@ -777,6 +785,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
           .object({
             ...SetsQuery,
             status: repeatable(Status).optional().meta({ description: 'Only the sets with any of these statuses' }),
+            unlisted: trueOrFalse('unlisted').meta({ description: 'true for only the unlisted sets, false for only the other sets: both when it is left out' }),
             ...startRange('sets of the sessions', { note: '. Leaves out those without a start' }),
           })
           .refine(...fromBeforeTo),
@@ -816,7 +825,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       schema: {
         operationId: 'update_set',
         summary:
-          "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0",
+          "Changes a set, only the fields it's given, but not its session, its place among the session's sets, its status, or whether it's a staff pick or unlisted, and returns its session. Removing its video resets its video offset to 0",
         tags: ['Sessions'],
         params: ById,
         body: SetChangesBody,
@@ -878,6 +887,27 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     async (request, reply) => {
       const change = { staffPick: request.body.staffPick, staffPickUpdatedBy: request.user!.email, staffPickUpdatedAt: new Date() }
       return saving(reply, NO_SUCH_SET, () => store.setStaffPick(request.params.id, change))
+    },
+  )
+
+  // Nor does this: the set stays as it was, only off the public site, or back on it.
+  api.put(
+    '/api/admin/sets/:id/unlisted',
+    {
+      config: { access: 'assignee', tool: { title: 'Unlister un set, ou le remettre sur le site' } },
+      schema: {
+        operationId: 'update_set_unlisted',
+        summary:
+          "Unlists a set, or lists it again, without counting as changing the set (`updatedBy`), and returns its session. Unlisting it takes its recording off the public site: the set leaves the public sets and the week's staff picks, and is skipped in the radio's rotation, which can change what's on air, while its event keeps it, without its recording. The recording stays on SoundCloud and YouTube",
+        tags: ['Sessions'],
+        params: ById,
+        body: UnlistedBody,
+        response: { 200: SessionResponse, 400: ApiError, 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const change = { unlisted: request.body.unlisted, unlistedUpdatedBy: request.user!.email, unlistedUpdatedAt: new Date() }
+      return saving(reply, NO_SUCH_SET, () => store.setUnlisted(request.params.id, change, sessionsLimitedTo(request.user!)))
     },
   )
 

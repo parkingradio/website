@@ -722,7 +722,7 @@
   margin-top: 1.5rem;
 }
 
-/* Status buttons followed by another filter, e.g. the list of sets' ℗picks toggle, on the same row, set apart from them,
+/* Status buttons followed by another filter, e.g. the list of sets' toggles, on the same row, set apart from them,
    or under them when there's no room. */
 .admin-filter-row {
   column-gap: 1.25rem;
@@ -864,6 +864,17 @@
 
 .admin-sets-table .admin-cover {
   width: 48px;
+}
+
+/* An unlisted set's label, under its day: small and grey, filled rather than outlined like buttons, since it can't be
+   clicked, like the rotation's genres, but darker, so that it shows on the rows of played sets too. */
+.admin-unlisted {
+  display: block;
+  width: fit-content;
+  padding: 0 5px;
+  background: #ddd;
+  color: #555;
+  font-size: 12px;
 }
 
 .admin-sets-table .admin-set-application-artist {

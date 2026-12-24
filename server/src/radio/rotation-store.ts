@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { Queryable } from '../db/connection.js'
-import { isEvent } from '../events/store.js'
+import { isPublicSet } from '../events/store.js'
 import { violatesConstraint } from '../api/errors.js'
 import { radioRotation, rotationSets, sessions, sets, setTrackReads } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
@@ -250,7 +250,7 @@ export function rotationStore(db: Queryable): RotationStore {
         .from(sets)
         .innerJoin(sessions, eq(sessions.id, sets.sessionId))
         .leftJoin(setTrackReads, eq(setTrackReads.setId, sets.id))
-        .where(and(eq(sets.id, setId), isEvent, isNotNull(sets.soundcloudTrackId)))
+        .where(and(eq(sets.id, setId), isPublicSet, isNotNull(sets.soundcloudTrackId)))
       return row ? toTrack(row) : null
     },
 

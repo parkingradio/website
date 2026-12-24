@@ -2,10 +2,10 @@
 
 Parking Radio's public schedule. Publicly, an **event** is an announced [session](sessions.md), with its sets: what's
 played at the studio, once the team has made it public (see [Announced](sessions.md#announced)). It has the session's
-id. Its sets are also public on their own (see [Public sets](#public-sets)). The events are also a calendar feed, which
-calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)). The admin side keeps calling them sessions.
-They have nothing to do with RA events, Parking Radio's events on Resident Advisor, which the server reads from there
-(see [RA events](ra-events.md)).
+id. Its sets are also public on their own, except the unlisted ones (see [Public sets](#public-sets)). The events are
+also a calendar feed, which calendar apps subscribe to (see [`GET /calendar.ics`](#get-calendarics)). The admin side
+keeps calling them sessions. They have nothing to do with RA events, Parking Radio's events on Resident Advisor, which
+the server reads from there (see [RA events](ra-events.md)).
 
 ## What's public
 
@@ -41,18 +41,22 @@ A set of an event has:
 | `performanceTypes`, `otherPerformanceType`, `genres` | | As the team endpoints give them (see [Sets](sessions.md#sets)) |
 | `cancelled` | boolean | Whether the set is cancelled |
 | `soundcloudTrack` | object or null | Its track on SoundCloud, with its `id` and `url`, as the team endpoints give it (see [Links](sessions.md#links)) |
-| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, whatever the video's visibility on YouTube, unlisted included |
+| `youtubeVideo` | object or null | Its video on YouTube, with its `id` and `url`, as the team endpoints give it, even when the video is unlisted on YouTube |
 | `youtubeVideoOffsetMs` | number | Where its track starts in its video (see [Links, in Sessions](sessions.md#links)) |
 | `cover` | string or null | Its cover, as the team endpoints give it (see [Covers, in Sessions](sessions.md#covers)) |
 | `staffPick` | boolean | Whether it's a staff pick, shown this week or not (see [Staff picks, in Sessions](sessions.md#staff-picks)) |
 
-A set of an event is also public on its own, as a **public set**: a set of an event, as above, with `session`, its
-session's `id`, `title`, `start` and `takeover`, as its event gives them.
+An [unlisted set](sessions.md#unlisted-sets) stays in its event, and its performers in the `lineup`, but without its
+recording: its `soundcloudTrack`, its `youtubeVideo` and its `cover` are null, its `youtubeVideoOffsetMs` is 0, and its
+`staffPick` is `false`, as for a set that was never recorded.
+
+A set of an event that isn't unlisted is also public on its own, as a **public set**: a set of an event, as above, with
+`session`, its session's `id`, `title`, `start` and `takeover`, as its event gives them.
 
 Nothing else is public: not who added or changed a session or a set, their statuses, other than whether they're
-cancelled, nor their applications.
+cancelled, whether a set is unlisted, nor their applications.
 
-The radio's rotation of sets only puts sets of events on air, and gives them as public sets (see
+The radio's rotation of sets only puts public sets on air, and gives them as such (see
 [`GET /api/on-air`, in Radio](radio.md#get-apion-air)), so it never makes anything else public.
 
 ## Upcoming and past
@@ -69,12 +73,13 @@ those before it. To go through past events, ask for a range, e.g. a few months a
 
 ## Public sets
 
-[`GET /api/sets`](#get-apisets) gives every public set, cancelled ones included, those of the most recent event first
-(by `start`, then by when its session was added), and each event's sets in their order (see
-[Sets' order, in Sessions](sessions.md#sets-order)). It can give only those that match all of the filters it's given:
-an artist among their performers, the collective whose takeover their event is, any of the genres it's given among
-their `genres`, whether they're recorded, i.e. have a `soundcloudTrack` or a `youtubeVideo`, whether they're cancelled,
-whether they're staff picks, and a time range, `from` and `to`, like the events', which is about their event's `start`.
+[`GET /api/sets`](#get-apisets) gives every public set, i.e. every set of an event that isn't unlisted (see
+[What's public](#whats-public)), cancelled ones included, those of the most recent event first (by `start`, then by when
+its session was added), and each event's sets in their order (see [Sets' order, in Sessions](sessions.md#sets-order)).
+It can give only those that match all of the filters it's given: an artist among their performers, the collective whose
+takeover their event is, any of the genres it's given among their `genres`, whether they're recorded, i.e. have a
+`soundcloudTrack` or a `youtubeVideo`, whether they're cancelled, whether they're staff picks, and a time range, `from`
+and `to`, like the events', which is about their event's `start`.
 
 ## The week's staff picks
 
@@ -140,7 +145,7 @@ Québec's offset then, from the year 2000 to 2999, in UTC, or if `from` isn't be
 | `ok` | `true` | |
 | `set` | public set | |
 
-Fails with 404 when there's no such set, or when its session isn't announced.
+Fails with 404 when there's no such set, when its session isn't announced, or when it's unlisted.
 
 ## `GET /api/weekly-staff-picks`
 

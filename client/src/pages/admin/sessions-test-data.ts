@@ -197,6 +197,9 @@ export function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     staffPick: false,
     staffPickUpdatedBy: null,
     staffPickUpdatedAt: null,
+    unlisted: false,
+    unlistedUpdatedBy: null,
+    unlistedUpdatedAt: null,
     ...fields,
   }
 }

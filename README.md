@@ -88,11 +88,11 @@ artists and the collectives that aren't there, by their email, or by their name 
 artist or a collective again, delete them first. It only seeds the sessions while there are none, so to seed them again,
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
 below), it also gives the sets their tracks, entering the stand-in's credentials, with Parking Radio's account,
-`parkingdotradio`, if none are entered, fills the radio's rotation of sets, and makes some of the sets ℗picks, which need
-a track. With `YOUTUBE_STAND_IN` (see "YouTube" below), it enters the stand-in's credentials if none are entered, so that
-the channel's videos are listed. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of
-the stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of their conflicts, along
-with the sessions.
+`parkingdotradio`, if none are entered, fills the radio's rotation of sets, makes some of the sets ℗picks, which need a
+track, and unlists one. With `YOUTUBE_STAND_IN` (see "YouTube" below), it enters the stand-in's credentials if none are
+entered, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a
+calendar feed of the stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of their
+conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,

@@ -45,7 +45,7 @@ import { ListPager, SearchField, SortHeader, StatusButtons, StatusFilters, Statu
 import { Button, ButtonLink } from './button'
 import { useCantChangeApplication, useNotForResidents } from './logged-in'
 import { ErrorMessage } from './error-message'
-import { errorOf, unlistedError } from './row-error'
+import { errorOf, errorAboveList } from './row-error'
 import type { RowError } from './row-error'
 import { EntryRow } from './span-row'
 
@@ -369,7 +369,7 @@ function ApplicationsList() {
       />
       {artists.kind === 'error' && <ArtistsFailure message={artists.message} />}
       {collectives.kind === 'error' && <CollectivesFailure message={collectives.message} />}
-      <ErrorMessage error={unlistedError(error, listed)} />
+      <ErrorMessage error={errorAboveList(error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">
           {all.length === 0

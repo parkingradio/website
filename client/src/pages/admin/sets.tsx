@@ -32,7 +32,7 @@ import { changedFields } from './checked-form'
 import { useNotForResidents, useNotTheirs } from './logged-in'
 import { ErrorMessage } from './error-message'
 import { SetsFailure } from './profile-details'
-import { errorOf, unlistedError } from './row-error'
+import { errorOf, errorAboveList } from './row-error'
 import type { RowError } from './row-error'
 import { failure, sessionPath, setPath } from './session-errors'
 import { MoveSet } from './session-picker'
@@ -56,13 +56,20 @@ function BackToSets({ to }: { to: string }) {
 // What the list of sets opens on.
 const DEFAULT_STATUS: SessionStatus = 'planned'
 
-// The list of sets as the address says (see `useListAddress`), whose filters also include `staffPick`.
-const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STATUS, ['staffPick'])
+// The list's toggles, which show only the staff picks, and only the unlisted sets: each is named by the field of the sets
+// it shows, which is also its query parameter, and is on or off.
+const TOGGLES = ['staffPick', 'unlisted'] as const
+type Only = Record<(typeof TOGGLES)[number], boolean>
+// Whether the toggle `name` is on, which its parameter being "true" says, and what turns it on or off.
+function useToggle(name: keyof Only): [boolean, (on: boolean) => void] {
+  const [value, setValue] = useQueryFilter(name, ['true'])
+  return [value !== null, (on) => setValue(on ? 'true' : null)]
+}
+// Those of `sets` that every toggle that's on in `only` shows.
+const withOnly = (sets: SetWithSession[], only: Only) => sets.filter((set) => TOGGLES.every((name) => !only[name] || set[name]))
 
-// The list's only value of `staffPick`, which shows only the staff picks, while its absence shows every set.
-const STAFF_PICKS_ONLY: readonly 'true'[] = ['true']
-// Those of `sets` that are staff picks when `only`, or else all of them.
-const withStaffPick = (sets: SetWithSession[], only: boolean) => (only ? sets.filter((set) => set.staffPick) : sets)
+// The list of sets as the address says (see `useListAddress`), whose filters also include its toggles.
+const useSetsAddress = () => useListAddress('/admin/sets', STATUSES, DEFAULT_STATUS, TOGGLES)
 
 // Why a set of a cancelled session can't be given another status (see "Status" in docs/design/server/sessions.md).
 const CANT_RESTORE = 'La session est annulée\u00a0: on ne peut pas rétablir le set.'
@@ -73,6 +80,9 @@ const cantRestore = (set: SetWithSession): string | null => (set.session.status 
 const NEEDS_LINKS = 'Il faut une piste SoundCloud et une vidéo YouTube pour faire du set un ℗pick.'
 // Why `set` can't be made a staff pick, if it can't, or null when it is one, since it can always be un-picked.
 const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (set.soundcloudTrack && set.youtubeVideo) ? null : NEEDS_LINKS)
+
+// What unlisting a set asks to confirm (see "Unlisted sets" in docs/design/server/sessions.md).
+const CONFIRM_UNLISTING = 'Unlister ce set\u00a0? Son enregistrement ne sera plus sur le site, mais restera sur SoundCloud et YouTube.'
 
 // The columns the list of sets can be sorted by, where statuses are in the order sets go through them.
 type SetColumn = 'date' | 'session' | 'artists' | 'status'
@@ -175,6 +185,7 @@ function SetsAcrossSessions({
                 {sessionDay(set.session)}
                 {set.staffPick && <span className="visually-hidden">, ℗pick</span>}
               </Link>
+              {set.unlisted && <span className="admin-unlisted">unlisté</span>}
             </td>
             <td>
               <Link to={sessionPath(set.session)}>{set.session.title}</Link>
@@ -239,29 +250,31 @@ function useSetList() {
   const sets = useApi('/api/admin/sets')
   const { query } = useSearchQuery()
   const address = useSetsAddress()
-  const [staffPick, setStaffPick] = useQueryFilter('staffPick', STAFF_PICKS_ONLY)
-  const staffPicksOnly = staffPick !== null
+  const [staffPick, setStaffPicksOnly] = useToggle('staffPick')
+  const [unlisted, setUnlistedOnly] = useToggle('unlisted')
+  const only: Only = { staffPick, unlisted }
   const ranks = sessionRanks(sets.kind === 'loaded' ? sets.value.sets : [])
   const sorting = useSort(setColumns(address.status, ranks), 'date')
   return {
     sets,
     address,
-    staffPicksOnly,
-    setStaffPicksOnly: (only: boolean) => setStaffPick(only ? 'true' : null),
+    only,
+    setStaffPicksOnly,
+    setUnlistedOnly,
     sorting,
     list(all: SetWithSession[], kept?: SetWithSession) {
       const found = search(all, query, setOnItsOwnSearchFields)
-      const shown = new Set(withStatus(withStaffPick(found, staffPicksOnly), address.status))
+      const shown = new Set(withStatus(withOnly(found, only), address.status))
       return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
     },
   }
 }
 
 // The sets with the status in the `status` query parameter, the default view without one, or every set, and only the
-// staff picks when the `staffPick` query parameter says so, or those of them that the search finds. The status buttons
-// count the sets that the search and the ℗picks' toggle find, and the toggle those that the search and the status find.
+// staff picks and the unlisted sets when their query parameters say so, or those of them that the search finds. Each
+// status button and each toggle counts the sets it would show, with the search and the other filters as they are.
 function SetsList() {
-  const { sets, address, staffPicksOnly, setStaffPicksOnly, sorting, list } = useSetList()
+  const { sets, address, only, setStaffPicksOnly, setUnlistedOnly, sorting, list } = useSetList()
   const changes = useSetChanges()
 
   if (sets.kind === 'error') return <SetsFailure message={sets.message} />
@@ -269,11 +282,11 @@ function SetsList() {
 
   const all = changes.current(sets.value.sets)
   const { found, listed } = list(all)
-  const foundStaffPicks = withStaffPick(found, staffPicksOnly)
+  const count = (status: SessionStatus | null, counted: Only) => withStatus(withOnly(found, counted), status).length
   let empty = 'Aucun set ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucun set.'
-  else if (listed.length === 0 && withStatus(withStaffPick(all, staffPicksOnly), address.status).length === 0)
-    empty = staffPicksOnly ? 'Aucun set ne correspond à ces filtres.' : 'Aucun set avec ce statut.'
+  else if (listed.length === 0 && withStatus(withOnly(all, only), address.status).length === 0)
+    empty = TOGGLES.some((name) => only[name]) ? 'Aucun set ne correspond à ces filtres.' : 'Aucun set avec ce statut.'
   return (
     <>
       <div className="admin-filter-row">
@@ -282,14 +295,17 @@ function SetsList() {
           statuses={STATUSES}
           labels={SET_STATUS_PLURALS}
           status={address.status}
-          count={(status) => withStatus(foundStaffPicks, status).length}
+          count={(status) => count(status, only)}
           onChange={address.setStatus}
         />
-        <ToggleButton pressed={staffPicksOnly} onToggle={setStaffPicksOnly}>
-          ℗picks ({withStatus(found, address.status).filter((set) => set.staffPick).length})
+        <ToggleButton pressed={only.staffPick} onToggle={setStaffPicksOnly}>
+          ℗picks ({count(address.status, { ...only, staffPick: true })})
+        </ToggleButton>
+        <ToggleButton pressed={only.unlisted} onToggle={setUnlistedOnly}>
+          unlistés ({count(address.status, { ...only, unlisted: true })})
         </ToggleButton>
       </div>
-      <ErrorMessage error={unlistedError(changes.error, listed)} />
+      <ErrorMessage error={errorAboveList(changes.error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
       ) : (
@@ -353,9 +369,11 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const [left, setLeft] = useState<Session | null>(null)
   const [open, setOpen] = useState<OpenForm>(null)
   const [busy, setBusy] = useState(false)
-  // Why its status couldn't be changed, why whether it's a staff pick couldn't be, and why it couldn't be deleted.
+  // Why its status couldn't be changed, why whether it's a staff pick, or unlisted, couldn't be, and why it couldn't be
+  // deleted.
   const [statusError, setStatusError] = useState<ReactNode>(null)
   const [staffPickError, setStaffPickError] = useState<ReactNode>(null)
+  const [unlistedError, setUnlistedError] = useState<ReactNode>(null)
   const [deleteError, setDeleteError] = useState<ReactNode>(null)
   const notTheirs = useNotTheirs()(set.session)
   // Only staff and admins choose the staff picks, whatever the session (see "Staff picks" in docs/design/server/sessions.md).
@@ -375,26 +393,35 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const clearMessages = () => {
     setStatusError(null)
     setStaffPickError(null)
+    setUnlistedError(null)
     setDeleteError(null)
     setLeft(null)
   }
 
-  const changeStatus = async (status: SessionStatus) => {
+  // Sends a change to the set with `send`, then shows the set as the server answers, or else, with `setError`, that it
+  // couldn't be changed, as `what` says, and why.
+  const change = async (
+    send: () => Promise<{ ok: true; session: Session } | ({ ok: false } & Parameters<typeof failure>[1])>,
+    setError: (error: ReactNode) => void,
+    what: string,
+  ) => {
     setBusy(true)
     clearMessages()
-    const result = await api.PUT('/api/admin/sets/{id}/status', { params, body: { status } })
+    const result = await send()
     setBusy(false)
     if (result.ok) setAnswered(result.session)
-    else setStatusError(failure("Le statut n'a pas pu être changé", result))
+    else setError(failure(what, result))
   }
 
-  const changeStaffPick = async (staffPick: boolean) => {
-    setBusy(true)
-    clearMessages()
-    const result = await api.PUT('/api/admin/sets/{id}/staff-pick', { params, body: { staffPick } })
-    setBusy(false)
-    if (result.ok) setAnswered(result.session)
-    else setStaffPickError(failure("Le ℗pick n'a pas pu être changé", result))
+  const changeStatus = (status: SessionStatus) =>
+    change(() => api.PUT('/api/admin/sets/{id}/status', { params, body: { status } }), setStatusError, "Le statut n'a pas pu être changé")
+
+  const changeStaffPick = (staffPick: boolean) =>
+    change(() => api.PUT('/api/admin/sets/{id}/staff-pick', { params, body: { staffPick } }), setStaffPickError, "Le ℗pick n'a pas pu être changé")
+
+  const changeUnlisted = (unlisted: boolean) => {
+    if (unlisted && !window.confirm(CONFIRM_UNLISTING)) return
+    change(() => api.PUT('/api/admin/sets/{id}/unlisted', { params, body: { unlisted } }), setUnlistedError, "La visibilité sur le site n'a pas pu être changée")
   }
 
   const remove = async () => {
@@ -436,6 +463,13 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       </div>
       {set.staffPickUpdatedBy && <p className="admin-meta">{byWhom('℗pick changé', set.staffPickUpdatedBy, set.staffPickUpdatedAt)}</p>}
       <ErrorMessage error={staffPickError} />
+      <div className="admin-filters">
+        <ToggleButton pressed={set.unlisted} busy={busy} unavailable={notTheirs} onToggle={changeUnlisted}>
+          unlisté
+        </ToggleButton>
+      </div>
+      {set.unlistedUpdatedBy && <p className="admin-meta">{byWhom('Visibilité sur le site changée', set.unlistedUpdatedBy, set.unlistedUpdatedAt)}</p>}
+      <ErrorMessage error={unlistedError} />
 
       <h2>Session</h2>
       {/* What the page says of the last change comes first, so that the panel that moves the set is right under its

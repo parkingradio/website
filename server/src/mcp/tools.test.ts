@@ -47,7 +47,7 @@ describe('the tools of the API', () => {
         'list_team_members',
         ...['list_sessions', 'get_session', 'create_session', 'update_session', 'update_session_status', 'update_session_announced', 'update_session_notes'],
         ...['delete_session_flyer', 'delete_session'],
-        ...['list_sets', 'get_set', 'create_set', 'update_set', 'update_set_status', 'update_set_staff_pick', 'update_set_position'],
+        ...['list_sets', 'get_set', 'create_set', 'update_set', 'update_set_status', 'update_set_staff_pick', 'update_set_unlisted', 'update_set_position'],
         ...['update_set_session', 'delete_set'],
         ...['list_events', 'list_public_sets', 'get_public_set', 'get_weekly_staff_picks', 'get_public_artist', 'get_public_collective'],
         ...['get_calendar', 'list_calendar_feeds', 'refresh_calendar_feeds'],
@@ -156,7 +156,7 @@ describe('the tools of the API', () => {
       list_calendar_conflicts: ['approved'],
       list_soundcloud_tracks: ['linked'],
       list_youtube_videos: ['linked'],
-      list_sets: ['recorded', 'staffPick'],
+      list_sets: ['recorded', 'staffPick', 'unlisted'],
       list_public_sets: ['recorded', 'staffPick', 'cancelled'],
     }
     for (const [name, args] of Object.entries(booleans)) {

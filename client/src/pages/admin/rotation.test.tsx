@@ -308,11 +308,11 @@ describe('Rotation', () => {
     })
 
     it('says why each skipped set is skipped, and leaves out the length of a set whose track has not been read', async () => {
-      const unread = rotationSet('u', ['Ulysse'], null, { youtubeVideo: null, cover: null, session: { ...GUEST_MIXES, start: null }, skipped: ['not-announced', 'no-youtube-video', 'unread'] })
+      const unread = rotationSet('u', ['Ulysse'], null, { youtubeVideo: null, cover: null, session: { ...GUEST_MIXES, start: null }, skipped: ['not-announced', 'unlisted', 'no-youtube-video', 'unread'] })
       renderPage({ [ROTATION_URL]: { ...ROTATION, sets: [...ROTATION.sets, unread] } })
       await loaded()
 
-      expect(rows().find((row) => row!.startsWith('Ulysse'))).toBe("UlysseGUEST MIXES, date à déterminerPas diffusé : la session n'est pas annoncée, le set n'a pas de vidéo sur YouTube, la piste n'a pas encore été lue sur SoundCloud.")
+      expect(rows().find((row) => row!.startsWith('Ulysse'))).toBe("UlysseGUEST MIXES, date à déterminerPas diffusé : la session n'est pas annoncée, le set est unlisté, le set n'a pas de vidéo sur YouTube, la piste n'a pas encore été lue sur SoundCloud.")
     })
 
     it('warns when the last read of a track failed, and that the radio goes on with what was read before, unless it never was', async () => {
@@ -504,7 +504,7 @@ describe('Rotation', () => {
       // Where « modifier » was.
       expect(document.activeElement).toBe(screen.getByRole('button', { name: named(`réordonner Set de Brume et Cyan, ${SATURDAY}`) }))
       expect(document.querySelector('.rotation-sets')).not.toBeInTheDocument()
-      expect(screen.getByText('Seuls les sets annoncés et joués, avec un lien SoundCloud et YouTube, sont disponibles.')).toBeInTheDocument()
+      expect(screen.getByText('Seuls les sets annoncés, ni annulés ni unlistés, avec un lien SoundCloud et YouTube, sont disponibles.')).toBeInTheDocument()
     })
 
     it("shows each set's genres as when it isn't being changed, those of a set added before and after its track is read", async () => {

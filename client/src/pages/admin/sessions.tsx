@@ -64,7 +64,7 @@ import { ErrorMessage } from './error-message'
 import { ApplicationsFailure, ArtistsFailure, CollectivesFailure, SessionsFailure, ShownImage, TeamFailure } from './profile-details'
 import { PublishButton, RaEventPanel, SessionRaEvent } from './ra-event'
 import { isAssigned } from './roles'
-import { errorOf, unlistedError } from './row-error'
+import { errorOf, errorAboveList } from './row-error'
 import { NewSessionLink } from './new-session-link'
 import { failure, newSessionPath, sessionPath, setPath } from './session-errors'
 import { SessionForm } from './session-form'
@@ -410,7 +410,7 @@ function SessionsList() {
         count={(announced) => withAnnounced(foundWithStatus, announced).length}
         onChange={setAnnounced}
       />
-      <ErrorMessage error={unlistedError(changes.error, listed)} />
+      <ErrorMessage error={errorAboveList(changes.error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
       ) : (

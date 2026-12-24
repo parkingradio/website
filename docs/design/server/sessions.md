@@ -80,17 +80,19 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, unlisting it or listing it again, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
 | `cover` | string or null | See [Covers](#covers) |
 | `staffPick` | boolean | Whether the set is a staff pick: see [Staff picks](#staff-picks) |
 | `staffPickUpdatedBy`, `staffPickUpdatedAt` | string or null | Who last made it a staff pick, or not (a team member's email), and when |
+| `unlisted` | boolean | Whether the set is unlisted: see [Unlisted sets](#unlisted-sets) |
+| `unlistedUpdatedBy`, `unlistedUpdatedAt` | string or null | Who last unlisted it, or listed it again (a team member's email), and when |
 
 A set can be in the radio's rotation (see [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)). Deleting it,
-or its session, takes it out. Cancelling it, removing its video, or un-announcing its session gets it skipped while that
-lasts, and so does removing its track, while giving it another track gets it skipped until that one is read. Another link
-to the same track changes nothing.
+or its session, takes it out. Cancelling it, unlisting it, removing its video, or un-announcing its session gets it
+skipped while that lasts, and so does removing its track, while giving it another track gets it skipped until that one
+is read. Another link to the same track changes nothing.
 
 ## Times
 
@@ -235,13 +237,14 @@ one that's planned can have sets that are done.
 ## Announced
 
 A session is prepared behind the scenes, then announced, which makes it public, as an event, with its sets, which are
-then public on their own too, and makes public the profiles and photos of its sets' performers, and of the collective
-whose takeover it is, with its members (see [Events](events.md)). Un-announcing it makes them private again, unless
-something else makes them public, though the sizes of photos and flyers that were already fetched can still be shown
-(see [Photos](artists.md#photos)). A new session isn't announced. Whether it's announced doesn't depend on its status,
-e.g. a cancelled session can stay announced. Only a session with a start can be announced, and an announced session's
-start can't be removed until it's un-announced, which it always can be: requests that would leave an announced session
-without a start fail with 400 (`"An announced session has a start"`), even when they're sent at the same time.
+then public on their own too, except the unlisted ones (see [Unlisted sets](#unlisted-sets)), and makes public the
+profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members (see
+[Events](events.md)). Un-announcing it makes them private again, unless something else makes them public, though the
+sizes of photos and flyers that were already fetched can still be shown (see [Photos](artists.md#photos)). A new session
+isn't announced. Whether it's announced doesn't depend on its status, e.g. a cancelled session can stay announced. Only
+a session with a start can be announced, and an announced session's start can't be removed until it's un-announced,
+which it always can be: requests that would leave an announced session without a start fail with 400
+(`"An announced session has a start"`), even when they're sent at the same time.
 
 ## Performers
 
@@ -470,11 +473,23 @@ from the video, since where covers come from can change.
 ## Staff picks
 
 The team recommends some of the sets: its staff picks, which it calls ℗picks. A new set isn't one. A set needs both a
-`soundcloudTrack` and a `youtubeVideo` to be made one, whatever its status, and whether its session is announced or not.
-It stays one if it loses either, until it's un-picked, which it always can be. Only staff and admins choose them, with
-[`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). They don't choose when each one is shown: the
-public is shown 8 at a time, which change every week (see
+`soundcloudTrack` and a `youtubeVideo` to be made one, whatever its status, and whether its session is announced or not,
+or the set unlisted or not. It stays one if it loses either, until it's un-picked, which it always can be. Only staff
+and admins choose them, with [`PUT /api/admin/sets/:id/staff-pick`](#put-apiadminsetsidstaff-pick). They don't choose
+when each one is shown: the public is shown 8 at a time, which change every week (see
 [The week's staff picks, in Events](events.md#the-weeks-staff-picks)).
+
+## Unlisted sets
+
+A set can be unlisted, e.g. when an artist wants their recording taken off the site. That takes its recording off the
+public site, not the fact that it was played: the set is no longer public on its own, but its event still has it,
+without its recording (see [What's public, in Events](events.md#whats-public)), and it's skipped in the radio's rotation
+(see [Which sets, in Radio](radio.md#which-sets)). It has nothing to do with who can see the track on SoundCloud or the
+video on YouTube, which stay there as they are.
+
+A new set isn't unlisted. Any set can be, whatever its status, whether it has a track or a video or not, and whether its
+session is announced or not, with [`PUT /api/admin/sets/:id/unlisted`](#put-apiadminsetsidunlisted), which lists it
+again too. It stays unlisted when it's changed, or moved to another session.
 
 ## Events on RA
 
@@ -664,6 +679,7 @@ Every query parameter can be left out, and the list only has the sets that match
 | `status` | A status (see [Status](#status)): only the sets with that status. It can be given more than once, for the sets with any of them |
 | `recorded` | `true` for only the sets with a `soundcloudTrack` or a `youtubeVideo`, `false` for only those with neither |
 | `staffPick` | `true` for only the staff picks, `false` for only the other sets (see [Staff picks](#staff-picks)) |
+| `unlisted` | `true` for only the unlisted sets, `false` for only the other sets (see [Unlisted sets](#unlisted-sets)) |
 | `from` | An instant (see [Times, in Conventions](README.md#conventions)): only the sets of the sessions that start at that instant or after it, which leaves out those without a start |
 | `to` | An instant: only the sets of the sessions that start before it, which leaves out those without a start |
 
@@ -674,9 +690,9 @@ Every query parameter can be left out, and the list only has the sets that match
 | `sets` | list of sets | Whatever their status, each with `session`, its session's `id`, `title`, `start`, `status`, `announced`, `takeover` and `assignees`, e.g. to tell which sets a resident can change (see [Assignees](#assignees)). In the order of their sessions, as [`GET /api/admin/sessions`](#get-apiadminsessions) gives them, then in their order within each one (see [Sets' order](#sets-order)) |
 
 Fails with 400 if a query parameter other than `genre` and `status` is given more than once, if a `genre` isn't one of
-`GENRES`, if a `status` isn't one of the statuses, if `recorded` or `staffPick` isn't `true` or `false`, if `from` or
-`to` is empty or isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999, in UTC,
-or if `from` isn't before `to`.
+`GENRES`, if a `status` isn't one of the statuses, if `recorded`, `staffPick` or `unlisted` isn't `true` or `false`, if
+`from` or `to` is empty or isn't an instant with Québec's offset then (see [Times](#times)), from the year 2000 to 2999,
+in UTC, or if `from` isn't before `to`.
 
 ## `GET /api/admin/sets/:id`
 
@@ -693,10 +709,10 @@ Changes the fields of a set it's sent, even when its session is cancelled, and l
 removing its video resets its `youtubeVideoOffsetMs` (see [Changes, in Conventions](README.md#conventions), and
 [Links](#links)). It doesn't change the set's session (see
 [`PUT /api/admin/sets/:id/session`](#put-apiadminsetsidsession)), its place among its session's sets, its status, or
-whether it's a staff pick. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and only resolves
-`soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`, with the
-session as it is then, and fails like it, but with 400 when there's no field, with 404 when there's no such set, which
-is checked before the track is resolved, and without the 409 for a cancelled session.
+whether it's a staff pick or unlisted. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and
+only resolves `soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`,
+with the session as it is then, and fails like it, but with 400 when there's no field, with 404 when there's no such
+set, which is checked before the track is resolved, and without the 409 for a cancelled session.
 
 ## `PUT /api/admin/sets/:id/status`
 
@@ -721,6 +737,16 @@ changed (`updatedBy` and `updatedAt`). Responds like `POST /api/admin/sessions/:
 then. Fails with 400 if `staffPick` isn't a boolean, 404 when there's no such set, and 409 when `staffPick` is `true` and
 the set doesn't have both a `soundcloudTrack` and a `youtubeVideo`, even if it's a staff pick already, with `session` and
 `set` null.
+
+## `PUT /api/admin/sets/:id/unlisted`
+
+| Request field | Type | |
+|---|---|---|
+| `unlisted` | boolean | Whether the set is unlisted |
+
+Unlists a set, or lists it again (see [Unlisted sets](#unlisted-sets)), and says who did and when, but not that the set
+changed (`updatedBy` and `updatedAt`). Responds like `POST /api/admin/sessions/:id/sets`, with the session as it is
+then. Fails with 400 if `unlisted` isn't a boolean, and 404 when there's no such set.
 
 ## `PUT /api/admin/sets/:id/position`
 

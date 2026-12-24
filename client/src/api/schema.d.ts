@@ -2405,7 +2405,7 @@ export interface paths {
         delete: operations["delete_set"];
         options?: never;
         head?: never;
-        /** Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0 */
+        /** Changes a set, only the fields it's given, but not its session, its place among the session's sets, its status, or whether it's a staff pick or unlisted, and returns its session. Removing its video resets its video offset to 0 */
         patch: operations["update_set"];
         trace?: never;
     };
@@ -2436,6 +2436,23 @@ export interface paths {
         get?: never;
         /** Makes a set one of the team's staff picks, which it calls ℗picks, or not, whatever its status, without counting as changing the set (`updatedBy`), and returns its session. Only a set with both a SoundCloud track and a YouTube video can be made one */
         put: operations["update_set_staff_pick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sets/{id}/unlisted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Unlists a set, or lists it again, without counting as changing the set (`updatedBy`), and returns its session. Unlisting it takes its recording off the public site: the set leaves the public sets and the week's staff picks, and is skipped in the radio's rotation, which can change what's on air, while its event keeps it, without its recording. The recording stays on SoundCloud and YouTube */
+        put: operations["update_set_unlisted"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2816,7 +2833,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order */
+        /** The public sets, those of Parking Radio's events but the unlisted ones, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order */
         get: operations["list_public_sets"];
         put?: never;
         post?: never;
@@ -2833,7 +2850,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A public set, a set of one of Parking Radio's events, with a few of its event's fields */
+        /** A public set, a set of one of Parking Radio's events that isn't unlisted, with a few of its event's fields */
         get: operations["get_public_set"];
         put?: never;
         post?: never;
@@ -4917,7 +4934,7 @@ export interface components {
             startsAt: string | null;
         };
         /** @enum {string} */
-        RotationSkipReason: "cancelled" | "no-soundcloud-track" | "no-youtube-video" | "not-announced" | "unread" | "missing" | "unexpected" | "preview" | "blocked" | "not-streamable";
+        RotationSkipReason: "cancelled" | "no-soundcloud-track" | "no-youtube-video" | "not-announced" | "unlisted" | "unread" | "missing" | "unexpected" | "preview" | "blocked" | "not-streamable";
         SentPerformer: {
             id: string;
         };
@@ -5007,6 +5024,10 @@ export interface components {
             staffPick: boolean;
             staffPickUpdatedBy: string | null;
             staffPickUpdatedAt: string | null;
+            /** @description Whether it's unlisted: its recording isn't on the public site, though its event still has the set */
+            unlisted: boolean;
+            unlistedUpdatedBy: string | null;
+            unlistedUpdatedAt: string | null;
         };
         /** @description An application the set comes from, when it was received, and its artist */
         SetApplicationLink: {
@@ -5081,6 +5102,10 @@ export interface components {
             staffPick: boolean;
             staffPickUpdatedBy: string | null;
             staffPickUpdatedAt: string | null;
+            /** @description Whether it's unlisted: its recording isn't on the public site, though its event still has the set */
+            unlisted: boolean;
+            unlistedUpdatedBy: string | null;
+            unlistedUpdatedAt: string | null;
             /** @description Its session's id, title, start, status, whether it is announced, takeover, and assignees */
             session: {
                 id: string;
@@ -8281,6 +8306,8 @@ export interface operations {
                 staffPick?: boolean;
                 /** @description Only the sets with any of these statuses */
                 status?: components["schemas"]["SessionStatus"][];
+                /** @description true for only the unlisted sets, false for only the other sets: both when it is left out */
+                unlisted?: boolean;
                 /** @description Only the sets of the sessions that start at or after this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-09T00:00-05:00". Leaves out those without a start */
                 from?: string;
                 /** @description Only the sets of the sessions that start before this date and time, in Québec time, with the offset from UTC in effect then, e.g. "2026-11-16T00:00-05:00". Leaves out those without a start */
@@ -8740,6 +8767,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConflictError"];
+                };
+            };
+            /** @description Default Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_set_unlisted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    unlisted: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        session: components["schemas"]["Session"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Default Response */

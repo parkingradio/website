@@ -261,6 +261,18 @@ describe('the lists of sets, the team\'s and the public\'s', () => {
     expect(await publicIds('?cancelled=false')).toEqual([both, filmed, house])
   })
 
+  it('have the unlisted sets in the team one only, which takes a filter for them', async () => {
+    const ana = await createArtist('Ana')
+    const { sets: added } = await createSession(DAY(10), [set([ana]), set([ana])], { announced: true })
+    const [unlisted, listed] = added.map(({ id }) => id)
+    await admin('PUT', `/api/admin/sets/${unlisted}/unlisted`, { unlisted: true })
+    expect(await teamIds()).toEqual([unlisted, listed])
+    expect(await teamIds('?unlisted=true')).toEqual([unlisted])
+    expect(await teamIds('?unlisted=false')).toEqual([listed])
+    // Which the public one ignores.
+    for (const query of ['', '?unlisted=true', '?unlisted=false']) expect(await publicIds(query), query).toEqual([listed])
+  })
+
   it('only have the public sets in the public one', async () => {
     const ana = await createArtist('Ana')
     const hidden = await createSession(DAY(20), [set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/hidden', youtubeVideo: 'dQw4w9WgXcQ' })])

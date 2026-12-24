@@ -394,9 +394,9 @@ async function assigneeIds(server: Server, emails: Record<Assignee, string>): Pr
 // `collectiveIds`, and its sets' performers, in `artistIds`, each by their email, or else, for those without one, by
 // their name (see `seedKey`), and the applications they come from, unless they can't be found (see
 // `applicationWithDays`). Each set is given its status once it's added, and the session its status once its sets are,
-// since a cancelled session can't be added to, then it's announced, if it is, and its assignees, among `assignees`. With
-// `soundcloud`, its sets have their tracks, and those that are staff picks are made so, which takes a track. Returns the
-// ids of those that are in the rotation, in their order.
+// since a cancelled session can't be added to, then it's announced, if it is, and its assignees, among `assignees`. The
+// sets that are unlisted are so before that. With `soundcloud`, its sets have their tracks, and those that are staff picks
+// are made so, which takes a track. Returns the ids of those that are in the rotation, in their order.
 async function addSession(
   server: Server,
   session: SeedSession,
@@ -457,6 +457,7 @@ async function addSession(
     if (set.rotation) rotation.push(setId)
     if (set.status !== 'planned') await server.call('PUT', `/api/admin/sets/${setId}/status`, { status: set.status })
     if (soundcloud && set.staffPick) await server.call('PUT', `/api/admin/sets/${setId}/staff-pick`, { staffPick: true })
+    if (set.unlisted) await server.call('PUT', `/api/admin/sets/${setId}/unlisted`, { unlisted: true })
   }
   if (session.status !== 'planned') await server.call('PUT', `/api/admin/sessions/${id}/status`, { status: session.status })
   if (session.announced) await server.call('PUT', `/api/admin/sessions/${id}/announced`, { announced: true })

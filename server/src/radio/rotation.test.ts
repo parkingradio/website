@@ -21,18 +21,20 @@ function rotation(ids: string, skipped = ''): Entry[] {
 const onAir = (setId: string, startedAt: number, position: number): OnAir => ({ setId, trackId: `t${setId}`, startedAt, position })
 
 describe('which sets', () => {
-  const set = { status: 'done' as const, soundcloudTrackId: '1', youtubeVideoId: 'abcdefghijk' }
+  const set = { status: 'done' as const, soundcloudTrackId: '1', youtubeVideoId: 'abcdefghijk', unlisted: false }
   const announced = { announced: true }
 
-  it('can be added: not cancelled, with a track and a video, whose session is announced', () => {
+  it('can be added: not cancelled, with a track and a video, whose session is announced, and not unlisted', () => {
     expect(ineligibility(set, announced)).toEqual([])
     expect(ineligibility({ ...set, status: 'planned' }, announced)).toEqual([])
-    expect(ineligibility({ ...set, status: 'cancelled', soundcloudTrackId: null, youtubeVideoId: null }, { announced: false })).toEqual([
+    expect(ineligibility({ ...set, status: 'cancelled', soundcloudTrackId: null, youtubeVideoId: null, unlisted: true }, { announced: false })).toEqual([
       'cancelled',
       'no-soundcloud-track',
       'no-youtube-video',
       'not-announced',
+      'unlisted',
     ])
+    expect(ineligibility({ ...set, unlisted: true }, announced)).toEqual(['unlisted'])
   })
 
   it('are skipped while their track was not read, or cannot be played in full', () => {
@@ -42,6 +44,7 @@ describe('which sets', () => {
     expect(skipReasons(set, announced, { ...read, state: null, durationMs: null })).toEqual(['unread'])
     expect(skipReasons(set, announced, { ...read, state: 'preview' })).toEqual(['preview'])
     expect(skipReasons({ ...set, status: 'cancelled' }, { announced: false }, { ...read, state: 'missing' })).toEqual(['cancelled', 'not-announced', 'missing'])
+    expect(skipReasons({ ...set, unlisted: true }, announced, read)).toEqual(['unlisted'])
     // A set without a track has nothing to read.
     expect(skipReasons({ ...set, soundcloudTrackId: null }, announced, null)).toEqual(['no-soundcloud-track'])
   })

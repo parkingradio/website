@@ -366,6 +366,51 @@ describe('GET /api/sets', () => {
   })
 })
 
+describe('an unlisted set', () => {
+  const unlist = (id: string, unlisted: boolean) => admin('PUT', `/api/admin/sets/${id}/unlisted`, { unlisted })
+
+  it('is no longer public on its own, but stays in its event, as if it had never been recorded, until it is listed again', async () => {
+    const [ana, brume] = [await createArtist('Ana'), await createArtist('Brume')]
+    const session = await createSession(PAST(10), [
+      set([ana], { soundcloudTrack: 'https://soundcloud.com/parking/public-set', youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: 4500 }),
+      set([brume], { soundcloudTrack: 'https://soundcloud.com/parking/other-set' }),
+    ])
+    const [unlisted, listed] = session.sets.map(({ id }) => id)
+    await admin('PUT', `/api/admin/sets/${unlisted}/staff-pick`, { staffPick: true })
+    const event = async () => (await get('/api/events')).json().past[0]
+    const ids = async (query = '') => (await get(`/api/sets${query}`)).json().sets.map(({ id }: { id: string }) => id)
+    const before = await event()
+    const publicSet = (await get(`/api/sets/${unlisted}`)).json()
+    expect(before.sets[0]).toMatchObject({ cover: expect.any(String), youtubeVideoOffsetMs: 4500, staffPick: true })
+
+    await unlist(unlisted, true)
+    // Everything else of the event is as it was, its lineup included, and nothing says that the set is unlisted.
+    expect(await event()).toEqual({
+      ...before,
+      sets: [{ ...before.sets[0], soundcloudTrack: null, youtubeVideo: null, youtubeVideoOffsetMs: 0, cover: null, staffPick: false }, before.sets[1]],
+    })
+    for (const query of ['', '?recorded=true', '?recorded=false', '?staffPick=true', '?staffPick=false']) expect(await ids(query), query).not.toContain(unlisted)
+    expect(await ids()).toEqual([listed])
+    expect(await get(`/api/sets/${unlisted}`)).toMatchObject({ statusCode: 404, body: JSON.stringify({ ok: false, error: 'No such set' }) })
+    // Its performers' profiles stay public.
+    expect(await artistStatus(ana)).toBe(200)
+
+    await unlist(unlisted, false)
+    expect(await event()).toEqual(before)
+    expect(await ids()).toEqual([unlisted, listed])
+    expect((await get(`/api/sets/${unlisted}`)).json()).toEqual(publicSet)
+  })
+
+  it('leaves the calendar feed as it is', async () => {
+    const session = await createSession(FUTURE(10), [set([await createArtist('Ana')])])
+    const lineup = async () => (await get('/calendar.ics')).body.match(/^DESCRIPTION:.*$/m)![0]
+    const before = await lineup()
+    expect(before).toContain('Ana')
+    await unlist(session.sets[0].id, true)
+    expect(await lineup()).toBe(before)
+  })
+})
+
 describe('GET /api/sets/:id', () => {
   it('finds a public set by its id, whatever its case, and no set otherwise', async () => {
     const ana = await createArtist('Ana')

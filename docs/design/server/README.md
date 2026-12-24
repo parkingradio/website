@@ -133,8 +133,8 @@ moving along the radio's rotation, is done once.
   sent as they are. A `PATCH` without any field fails with 400. It sets `updatedBy` and `updatedAt`, even when nothing
   actually changes. Likewise, the endpoints of an item's photo or flyer that give, replace or remove it, `PUT` and
   `DELETE` on `…/photo` and `…/flyer`, set them, even when there's no photo or flyer to remove, and the endpoints that
-  change a status, whether a session is announced, whether a set is a staff pick, or the notes of an application or a
-  session, say who changed them and when even when nothing changes.
+  change a status, whether a session is announced, whether a set is a staff pick or unlisted, or the notes of an
+  application or a session, say who changed them and when even when nothing changes.
 
 Requests and responses are described field by field. A field whose type says "or null" is always there, but can be
 `null`.
@@ -201,7 +201,7 @@ What the public site's pages and the public's calendar apps call, and `GET /heal
 | [`GET /api/collectives/photos/:image/:size`](collectives.md#get-apicollectivesphotosimagesize) | One of the sizes of a photo that a public collective has |
 | [`POST /api/applications`](applications.md#post-apiapplications) | A new artist or collective applying, with their profile and maybe a photo |
 | [`GET /api/events`](events.md#get-apievents) | The public schedule, the announced sessions, with their sets: the upcoming ones and the 20 most recent past ones, or every one that starts in a time range when one is given |
-| [`GET /api/sets`](events.md#get-apisets) | The public sets, those of the events, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded, cancelled or a staff pick, a time range |
+| [`GET /api/sets`](events.md#get-apisets) | The public sets, those of the events but the unlisted ones, each with a few of its event's fields, or only those that match the filters given: an artist, a takeover's collective, genres, whether it's recorded, cancelled or a staff pick, a time range |
 | [`GET /api/sets/:id`](events.md#get-apisetsid) | A public set, with a few of its event's fields |
 | [`GET /api/weekly-staff-picks`](events.md#get-apiweekly-staff-picks) | The staff picks the public is shown this week, at most 8 |
 | [`GET /api/sets/:id/stream`](events.md#get-apisetsidstream) | Where to stream a public set from, the radio's among them: its track on SoundCloud, when it can be played in full |
@@ -287,11 +287,12 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`PUT /api/admin/sessions/:id/notes`](sessions.md#put-apiadminsessionsidnotes) | assignee | Changing what the team notes about a session, for each other |
 | [`DELETE /api/admin/sessions/:id`](sessions.md#delete-apiadminsessionsid) | staff | Deleting a session, its flyer if no other session has it, and its sets, which leave the radio's rotation |
 | [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets) | assignee | Adding a set to a session, which can make it planned again |
-| [`GET /api/admin/sets`](sessions.md#get-apiadminsets) | team | Every set, with a few of its session's fields, or only those that match the filters given: an artist, a takeover's collective, genres, statuses, whether it's recorded or a staff pick, a time range |
+| [`GET /api/admin/sets`](sessions.md#get-apiadminsets) | team | Every set, with a few of its session's fields, or only those that match the filters given: an artist, a takeover's collective, genres, statuses, whether it's recorded, a staff pick or unlisted, a time range |
 | [`GET /api/admin/sets/:id`](sessions.md#get-apiadminsetsid) | team | A set, with a few of its session's fields |
 | [`PATCH /api/admin/sets/:id`](sessions.md#patch-apiadminsetsid) | assignee | Changing a set, only the fields it's sent |
 | [`PUT /api/admin/sets/:id/status`](sessions.md#put-apiadminsetsidstatus) | assignee | Marking a set as planned, done or cancelled, which can make its session done, or planned again |
 | [`PUT /api/admin/sets/:id/staff-pick`](sessions.md#put-apiadminsetsidstaff-pick) | staff | Making a set a staff pick, or not |
+| [`PUT /api/admin/sets/:id/unlisted`](sessions.md#put-apiadminsetsidunlisted) | assignee | Unlisting a set, which takes its recording off the public site, or listing it again |
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | assignee | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | assignee | Moving a set to another session, which can change both sessions' statuses |
 | [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | assignee | Deleting a set, which can make its session done, and takes it out of the radio's rotation |

@@ -161,6 +161,59 @@ test("a set's page makes it a ℗pick, which the list then shows, marked, among 
   }
 })
 
+test("a set's page unlists it, which the list then shows, among the unlisted sets only, and its event only has it without its recording", async ({ page }, testInfo) => {
+  const { unique, day, youtubeVideo } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeAttached()
+  const { performer, artistId, addSession } = await ownArtist(page, testInfo)
+  const session = await addSession(`E2E ${unique} UNLISTÉ`, `${day}T20:00-04:00`, 120, 2)
+  const [{ id }] = session.sets
+
+  try {
+    expect((await page.request.patch(`/api/admin/sets/${id}`, { data: { youtubeVideo } })).ok()).toBe(true)
+    expect((await page.request.put(`/api/admin/sessions/${session.id}/announced`, { data: { announced: true } })).ok()).toBe(true)
+    expect((await page.request.get(`/api/sets/${id}`)).status()).toBe(200)
+    await page.goto(`/admin/sets?status=all&search=${encodeURIComponent(`${unique} UNLISTÉ`)}`)
+    const rows = page.getByRole('table').getByRole('row').filter({ hasText: `E2E ${unique} UNLISTÉ` })
+    await expect(rows).toHaveCount(2)
+    await rows.first().locator('a[href^="/admin/sets/"]').click()
+
+    // Only once it's confirmed.
+    const unlisted = page.getByRole('button', { name: 'unlisté', exact: true })
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await unlisted.click()
+    await expect(unlisted).toHaveAttribute('aria-pressed', 'false')
+    page.once('dialog', (dialog) => dialog.accept())
+    await unlisted.click()
+    await expect(unlisted).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(`Visibilité sur le site changée par ${admin.email} le `, { exact: false })).toBeVisible()
+
+    expect((await page.request.get(`/api/sets/${id}`)).status()).toBe(404)
+    const events = await (await page.request.get(`/api/events?from=${encodeURIComponent(`${day}T20:00-04:00`)}`)).json()
+    const event = ([...events.upcoming, ...events.past] as Schemas['Event'][]).find((event) => event.id === session.id)!
+    expect(event.lineup).toEqual([{ id: artistId, name: performer }])
+    expect(event.sets[0]).toMatchObject({ id, performers: [{ id: artistId }], youtubeVideo: null })
+
+    // Back in the list, labelled, and the only one among the unlisted sets.
+    await page.getByRole('link', { name: '← sets' }).click()
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0).getByText('unlisté', { exact: true })).toBeVisible()
+    await expect(rows.nth(1).getByText('unlisté', { exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'unlistés (1)' }).click()
+    await expect(rows).toHaveCount(1)
+    expect(new URL(page.url()).searchParams.get('unlisted')).toBe('true')
+
+    // Listed again without confirming: a dialog would be dismissed.
+    await rows.first().locator('a[href^="/admin/sets/"]').click()
+    await unlisted.click()
+    await expect(unlisted).toHaveAttribute('aria-pressed', 'false')
+    expect((await page.request.get(`/api/sets/${id}`)).status()).toBe(200)
+  } finally {
+    expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
+    expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
+  }
+})
+
 test("a resident changes the sets of the sessions assigned to them, from the list or their pages, but not the others'", async ({ page, hasDrawer }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
@@ -187,11 +240,11 @@ test("a resident changes the sets of the sessions assigned to them, from the lis
 
     // Their set's page, whose controls they can use, and the other one's, whose controls they can't.
     await page.goto(`/admin/sets/${session.sets[0].id}`)
-    await expect(page.getByRole('button', { name: 'modifier', exact: true })).not.toHaveAttribute('aria-disabled')
+    for (const name of ['modifier', 'unlisté']) await expect(page.getByRole('button', { name, exact: true })).not.toHaveAttribute('aria-disabled')
     // But they don't choose the ℗picks, even among their own sets.
     await expect(page.getByRole('button', { name: '℗pick', exact: true })).toHaveAccessibleDescription('Les résidents ne peuvent pas choisir les ℗picks.')
     await page.goto(`/admin/sets/${other.sets[0].id}`)
-    for (const name of ['modifier', 'déplacer', 'supprimer le set']) {
+    for (const name of ['unlisté', 'modifier', 'déplacer', 'supprimer le set']) {
       await expect(page.getByRole('button', { name, exact: true })).toHaveAccessibleDescription(why)
     }
   } finally {
