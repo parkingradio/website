@@ -6,7 +6,7 @@ The version of the [navigation bar](architecture.md#navigation-bar) shown while 
 one too, e.g. staying at the top of the screen, and what it links to.
 
 The logo, the spinning P, is on the left, and leads to the main page. The links are on the right, in this order:
-"parking.radio" (the main page), "archives", "programmation", "synth meetups", "appliquer", "contribuer" and "merch",
+"parking.radio" (the main page), "programmation", "archives", "synth meetups", "appliquer", "contribuer" and "merch",
 which has no arrow. The current page's link is white on black. Outside production, the environment's stamp is over the
 logo's lower right corner (see [Environment](architecture.md#environment)).
 

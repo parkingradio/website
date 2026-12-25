@@ -27,7 +27,8 @@ A time or a duration never breaks across lines, and the "–" or "→" of a rang
 ## Links
 
 A link that reads as an action, e.g. "voir sur RA ↗", ends with an arrow that says where it leads: "↗" to another site,
-which opens in a new tab, or "→" to a page of the site. The arrow never wraps onto a line of its own. These have none:
+which opens in a new tab, or "→" to a page of the site. The arrow never wraps onto a line of its own, and is drawn as
+text, like the words before it, never as an emoji. These have none:
 
 - The navigation bar's and the footer's entries, except the navigation bar's « merch ↗ », which leads to another site
   (see [Navigation bar](#navigation-bar)).
@@ -68,7 +69,7 @@ bar is empty, as high as it is otherwise, so that the page doesn't move when it 
 [Feature flags](#feature-flags)).
 
 The bar is a single row: the spinning P on the left, which leads to the main page, and the links, centred on the bar,
-in lowercase bold Helvetica, in this order: « parking.radio » (the main page), « archives », « programmation »,
+in lowercase bold Helvetica, in this order: « parking.radio » (the main page), « programmation », « archives »,
 « synth meetups », « appliquer », « contribuer » and « merch ↗ ». The current page's link is white on black. The
 environment's stamp is at the P's lower right corner.
 
