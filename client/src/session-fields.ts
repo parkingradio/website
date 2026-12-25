@@ -441,7 +441,8 @@ const TRACK_MAX_LENGTH = 300
 const MAX_TRACKS = 500
 
 // A track after its number, "1. ", "01 - " or "1 ", but not "1:00 " or "1.808 ", whose marks a digit follows.
-const NUMBERED_TRACK = /^(\d+)(?:\s*[.):\-–—]+(?!\d)\s*|\s+)(?=\S)/
+// Not "/" either, which starts names, e.g. "//DL/MS/". \p{Pd} is every dash but the minus sign.
+const NUMBERED_TRACK = /^(\d+)(?:\s*[.):|•·\p{Pd}−]+(?!\d)\s*|\s+)(?=\S)/u
 
 /**
  * The tracks of `typed`, one per line, cleaned up as the server does, without the blank ones, nor their numbers when
