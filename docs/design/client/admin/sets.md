@@ -66,8 +66,8 @@ then shows:
   peuvent pas choisir les ℗picks. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Under it,
   likewise, whether the set is unlisted (see [Unlisted sets, in Sessions](../../server/sessions.md#unlisted-sets)), as a
   toggle button, "unlisté", and which team member last changed it, and when, « Visibilité sur le site changée par … ».
-  Unlisting it first asks to confirm, « Unlister ce set ? Son enregistrement ne sera plus sur le site, mais restera sur
-  SoundCloud et YouTube. », while listing it again doesn't.
+  Unlisting it first asks to confirm, « Unlister ce set ? Il n'apparaîtra plus publiquement sur le site, mais restera
+  sur SoundCloud et YouTube. », while listing it again doesn't.
 - "Session": its session, named with its day (see [Names, in Sessions](sessions.md#names)), linking to its page, and
   "déplacer", which opens the panel that moves the set to another session under it (see
   [Moving it to another session](#moving-it-to-another-session)).

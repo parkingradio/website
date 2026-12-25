@@ -653,7 +653,7 @@ describe("A set's page", () => {
     expectBetween(unlisted(), staffPick(), screen.getByRole('heading', { name: 'Session' }))
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     fireEvent.click(unlisted())
-    expect(confirm).toHaveBeenLastCalledWith('Unlister ce set\u00a0? Son enregistrement ne sera plus sur le site, mais restera sur SoundCloud et YouTube.')
+    expect(confirm).toHaveBeenLastCalledWith("Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube.")
     expect(requestsTo('PUT', '/api/admin/sets/set-6/unlisted')).toHaveLength(0)
     fireEvent.click(unlisted())
     for (const button of [unlisted(), statuses().getByRole('button', { name: 'planifié' })]) expectBusy(button)

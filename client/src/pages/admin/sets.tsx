@@ -82,7 +82,7 @@ const NEEDS_LINKS = 'Il faut une piste SoundCloud et une vidéo YouTube pour fai
 const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (set.soundcloudTrack && set.youtubeVideo) ? null : NEEDS_LINKS)
 
 // What unlisting a set asks to confirm (see "Unlisted sets" in docs/design/server/sessions.md).
-const CONFIRM_UNLISTING = 'Unlister ce set\u00a0? Son enregistrement ne sera plus sur le site, mais restera sur SoundCloud et YouTube.'
+const CONFIRM_UNLISTING = "Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube."
 
 // The columns the list of sets can be sorted by, where statuses are in the order sets go through them.
 type SetColumn = 'date' | 'session' | 'artists' | 'status'
