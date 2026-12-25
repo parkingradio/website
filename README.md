@@ -127,7 +127,7 @@ at an IP address.
 on `calendar.stand-in.invalid` give the events they name, without being read, e.g.
 `https://calendar.stand-in.invalid/demo.ics?event=2026-12-01T21:00/2026-12-02T11:00/Séjour&event=2026-12-05/2026-12-07/Fermé`,
 an unavailability from 21:00 to 11:00 the next day, then whole days from the 5th to the 6th, in Québec time. Other links
-are still read as usual. The integration tests use it. It must never be set in a deployment.
+are still read as usual. The integration tests use it.
 
 ### YouTube
 
@@ -141,8 +141,6 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a
 curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the soonest scheduled live, or a new one
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
-
-It must never be set in a deployment, where anyone could then start a live.
 
 ### Turnstile
 

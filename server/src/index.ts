@@ -85,9 +85,9 @@ app.addHook('onClose', async () => {
   await Promise.all(backgroundTasks.map((task) => task.stopped()))
 })
 
-// Throws if the stand-in is on with a real secret key (see core/config.ts): here, it's before the database is migrated.
 const verifyTurnstile = config.turnstileStandIn ? turnstileStandIn : turnstileVerifier(config.turnstileSecretKey)
 
+// Reading these throws when a stand-in can't be on (see core/config.ts): here, it's before the database is migrated.
 if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
 if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
 if (config.calendarStandIn) app.log.info('Using the stand-in for calendars (CALENDAR_STAND_IN)')
