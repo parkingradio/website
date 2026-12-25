@@ -14,6 +14,7 @@ export type ArchiveVideoSource = {
   // more comes from the one it replaces.
   open(video: string, seconds: number, events: ArchiveVideoEvents): void
   play(): void
+  // Pauses the video, or closes it if it hasn't played yet, which `closed` then says.
   pause(): void
   seek(seconds: number): void
   // Stops the video, and stops showing it. Nothing more comes from it.
@@ -35,6 +36,6 @@ export type ArchiveVideoEvents = {
   moved(seconds: number, lengthS: number | null): void
   // The visitor changed the volume in YouTube's controls.
   volume(volume: Volume): void
-  // It closed on its own: it ended, YouTube doesn't play it, or the page is hidden.
+  // It closed on its own: it ended, YouTube doesn't play it, the page is hidden, or it was paused before it had played.
   closed(): void
 }

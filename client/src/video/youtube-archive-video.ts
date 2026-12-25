@@ -45,8 +45,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   private loaded = false
   // Whether it has played since it was opened: until then, YouTube says it's paused, e.g. as it stops the video before it.
   private played = false
-  // Whether it was paused by the page, or cued in its place, and YouTube hasn't said so yet: it can still say that it
-  // plays.
+  // Whether it was paused by the page, and YouTube hasn't said so yet: it can still say that it plays.
   private pausing = false
   // Where the page moved it, until YouTube says it's there, and until when that's waited for.
   private movedTo: { seconds: number; until: number } | null = null
@@ -125,8 +124,9 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   pause() {
+    // YouTube doesn't pause a video that hasn't played.
+    if (!this.played) return this.closeOnItsOwn()
     this.setMode('paused')
-    if (!this.played) return this.cuePaused()
     if (!this.loaded) return
     this.pausing = this.player!.getPlayerState() !== PlayerState.PAUSED
     this.player!.pauseVideo()
@@ -134,7 +134,6 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
 
   seek(seconds: number) {
     this.seconds = seconds
-    if (this.mode === 'paused' && !this.played) return this.cuePaused()
     if (!this.loaded) return
     this.movedTo = { seconds, until: Date.now() + MOVED_WITHIN_MS }
     this.player!.seekTo(seconds, true)
@@ -167,9 +166,8 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     this.framed.make(this.api!, { iv_load_policy: 3, playsinline: 1, rel: 0 }, {
       onReady: () => {
         this.applyVolume()
-        // What `open` asked for, unless it was paused meanwhile.
+        // What `open` asked for, unless it was closed meanwhile.
         if (this.mode === 'starting') this.load()
-        else if (this.mode === 'paused') this.cuePaused()
       },
       onStateChange: ({ data }) => this.onStateChange(data),
       // E.g. the video was deleted, made private, or can't be embedded.
@@ -202,13 +200,6 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     if (this.framed.ready) this.player!.cueVideoById({ videoId: this.video, startSeconds: this.seconds })
   }
 
-  // Cues the video where it is, once the player is ready, when it's paused before it has played, which YouTube doesn't do
-  // then: it shows the video's thumbnail, and its own ▶, which plays it from there.
-  private cuePaused() {
-    this.pausing = this.framed.ready
-    this.stopVideo()
-  }
-
   private closeOnItsOwn() {
     const { events } = this
     this.close()
@@ -226,8 +217,8 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
         return this.events?.paused()
       }
       if (this.pausing) return
-      // Unless it's the visitor who played it, in YouTube's controls, where they can have muted it.
-      if (this.mode === 'starting' && !this.played && this.framed.playsMuted()) return this.closeOnItsOwn()
+      // Once it has played, the visitor can have muted it, in YouTube's controls.
+      if (!this.played && this.framed.playsMuted()) return this.closeOnItsOwn()
       this.loaded = true
       this.played = true
       this.setMode('playing')

@@ -164,7 +164,7 @@ set's position is the video's, less where its track starts in it (its `youtubeVi
   once it has ended. When the video ends before that position, the set plays from SoundCloud instead, or if it can't be,
   the video opens at the set's start.
 - The cover, while the video is open, or play and pause, from anywhere, YouTube's controls included: the video plays or
-  pauses, and stays open.
+  pauses, and once it has played, stays open.
 - Moving through the set, from the bar, the system's controls or YouTube's: the video moves, and so does the set's
   position. Moving past the video's end closes it, and the set goes on from SoundCloud.
 - The volume is changed in YouTube's controls: the bar follows, and the browser remembers it.
