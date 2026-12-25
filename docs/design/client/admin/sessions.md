@@ -378,12 +378,12 @@ has:
   tracklist can be pasted, with or without its numbers, which the field says. Blank lines are dropped. When there are at
   least 2 other lines, and each one is its number, in order from 1, then a track, the numbers are taken out as the form
   is sent, zeros before them included, with what's between them and the tracks: spaces, or one or more of ".", ")", ":",
-  "|", "•", "·" and dashes, minus signs included, that no digit comes right after. E.g. "1. …", "2) …", "03 - …" and
-  "04 …" lose theirs. Otherwise the lines stay as they are, e.g. "808 State - Pacific", or times, "1:00 …". Once the box's text is changed, it's a change when what it sends
-  differs from the tracklist as it was saved, rather than from what the form would have sent of it (see
-  [Forms](layout.md#forms)), so that numbers it was saved with, e.g. by an app, can be taken out. What's pasted is never
-  cut: a track that's too long, or too many tracks, is an error, e.g. « La piste 12 dépasse 300 caractères. », where 12
-  is the track's place.
+  "|", "•", "·" and dashes, minus signs included, that no digit comes right after. E.g. "1. …", "2) …", "03 - …" and "04
+  …" lose theirs. Otherwise the lines stay as they are, e.g. "808 State - Pacific", or times, "1:00 …". Once the box's
+  text is changed, it's a change when what it sends differs from the tracklist as it was saved, rather than from what
+  the form would have sent of it (see [Forms](layout.md#forms)), so that numbers it was saved with, e.g. by an app, can
+  be taken out. What's pasted is never cut: a track that's too long, or too many tracks, is an error, e.g. « La piste 12
+  dépasse 300 caractères. », where 12 is the track's place.
 
 "SoundCloud" picks the set's track among Parking Radio's tracks (see
 [Parking Radio's tracks](../../server/radio.md#parking-radios-tracks)), and "YouTube" its video among the channel's
