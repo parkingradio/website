@@ -563,8 +563,45 @@ describe('soundCloudClient', () => {
       expect(authorization()).toBe('OAuth token-1')
     })
 
+    const giving = (streams: object) => fakeSoundCloud({ [STREAMS_URL]: () => Response.json(streams) })
+    const [aac160, aac96, mp3, preview] = ['aac160', 'aac96', 'mp3', 'preview'].map((format) => `${HLS_URL}?${format}`)
+
     it.each([
-      ['SoundCloud has no AAC stream for the track', { [STREAMS_URL]: () => Response.json({ hls_mp3_128_url: `${HLS_URL}?y=1` }) }],
+      ['AAC at 160 kbps, whatever else there is', { preview_mp3_128_url: preview, hls_mp3_128_url: mp3, hls_aac_96_url: 'SeCrEt42', hls_aac_160_url: aac160 }, aac160],
+      ['AAC at 96 kbps without it', { hls_mp3_128_url: mp3, hls_aac_96_url: aac96 }, aac96],
+      ['MP3 without AAC', { preview_mp3_128_url: preview, hls_mp3_128_url: mp3 }, mp3],
+      ['the next format when one is null', { hls_aac_160_url: null, hls_aac_96_url: null, hls_mp3_128_url: mp3 }, mp3],
+    ])('streams %s', async (_, streams, url) => {
+      giving(streams)
+
+      expect((await client().hlsStream('42')).url).toBe(signedUrl(new Date('2026-10-01T13:07:00Z')))
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([TOKEN_URL, STREAMS_URL, url])
+    })
+
+    it.each([
+      ['a preview, and formats it does not know', { preview_mp3_128_url: preview, SeCrEt42: aac160, other: 1 }, 'preview_mp3_128_url, 2 unknown'],
+      ['a preview', { preview_mp3_128_url: preview }, 'preview_mp3_128_url'],
+      ['nothing but nulls', { hls_aac_160_url: null, hls_aac_96_url: null, hls_mp3_128_url: null, preview_mp3_128_url: null, SeCrEt42: null }, 'nothing'],
+    ])('says what SoundCloud gave when the full track cannot be streamed: %s', async (_, streams, only) => {
+      giving(streams)
+
+      expect((await failureOf(client().hlsStream('42'))).message).toBe(`SoundCloud gave no full stream for /tracks/soundcloud:tracks:42/streams, only: ${only}`)
+    })
+
+    it.each([
+      ['hls_aac_160_url', { hls_aac_160_url: 'https://cdn.test/SeCrEt42', hls_aac_96_url: aac96, hls_mp3_128_url: mp3 }],
+      ['hls_aac_96_url', { hls_aac_96_url: 42, hls_mp3_128_url: mp3 }],
+      ['hls_mp3_128_url', { hls_mp3_128_url: '' }],
+    ])('fails when %s is malformed, rather than falling back', async (format, streams) => {
+      giving(streams)
+
+      const { message } = await failureOf(client().hlsStream('42'))
+      expect(message).toContain('Unexpected SoundCloud /tracks/soundcloud:tracks:42/streams')
+      expect(message).toContain(`at ${format}`)
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([TOKEN_URL, STREAMS_URL])
+    })
+
+    it.each([
       ['the stream does not redirect', { [HLS_URL]: () => new Response('#EXTM3U') }],
       [
         'the stream URL has no signed policy',

@@ -124,9 +124,10 @@ they are on SoundCloud, `STAND_IN_TRACKS` in `server/src/radio/stand-in-tracks.t
 A track's stream is got from SoundCloud when it's asked for (see
 [`GET /api/sets/:id/stream`, in Events](events.md#get-apisetsidstream)), then shared by everyone who asks for that
 track's stream, on the radio or not, for up to 30 minutes, as long as it has at least 2 minutes left: so it's got at
-most about twice an hour, however many listen. When it can't be got, that's kept for 30 seconds, so that listeners
-asking again don't each ask SoundCloud. SoundCloud limits how many streams an app can get a day: past that, streams
-fail with 503 until it lets the app have more.
+most about twice an hour, however many listen. It's the track's AAC stream at 160 kbps, or else at 96 kbps, or else its
+MP3 stream, depending on what SoundCloud has. When SoundCloud has none of them, the stream can't be got. When it can't
+be got, that's kept for 30 seconds, so that listeners asking again don't each ask SoundCloud. SoundCloud limits how many
+streams an app can get a day: past that, streams fail with 503 until it lets the app have more.
 
 ## Parking Radio's account
 

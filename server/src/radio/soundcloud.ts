@@ -123,11 +123,13 @@ function linkForm(link: string): string {
 // renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".
 export type SoundCloudUser = { urn: string; url: string }
 
-const Streams = z.object({
-  // SoundCloud only serves full tracks as HLS, either as MP3 at 128 kbps or AAC at 160 kbps. AAC sounds
-  // better at that rate, and every browser that plays HLS plays it.
-  hls_aac_160_url: z.string().startsWith(`${API_ORIGIN}/`),
-})
+// The formats a track is streamed in, the preferred one first: SoundCloud doesn't have every track in each of them, and
+// recommends AAC over MP3 (https://github.com/soundcloud/api/issues/441).
+const STREAM_FORMATS = ['hls_aac_160_url', 'hls_aac_96_url', 'hls_mp3_128_url']
+// What else SoundCloud is known to give, which is only a preview.
+const PREVIEW_FORMAT = 'preview_mp3_128_url'
+const Streams = z.record(z.string(), z.unknown())
+const StreamUrl = z.string().startsWith(`${API_ORIGIN}/`)
 
 // https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-custom-policy.html
 // The expiry, in seconds since the epoch, is handed out as a `Timestamp`, so it's kept to the instants requests can send.
@@ -313,13 +315,14 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 
     /** Where a track can be streamed from, without credentials. */
     async hlsStream(trackId: string): Promise<HlsStream> {
-      const { hls_aac_160_url } = await getJson(`${API_ORIGIN}/tracks/${trackUrn(trackId)}/streams`, Streams)
+      const path = `/tracks/${trackUrn(trackId)}/streams`
+      const streamUrl = preferredStream(await getJson(`${API_ORIGIN}${path}`, Streams), path)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
       // Errors don't quote the signed URL, which anyone can stream from.
-      const response = await get(hls_aac_160_url, 'manual')
+      const response = await get(streamUrl, 'manual')
       await response.body?.cancel()
-      if (response.status >= 400) throw statusError(hls_aac_160_url, response)
+      if (response.status >= 400) throw statusError(streamUrl, response)
       const location = response.headers.get('location')
       if (response.status < 300 || !location?.startsWith('https://')) {
         throw new UnexpectedAnswer(`SoundCloud did not redirect to a stream: ${response.status}`)
@@ -330,6 +333,18 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
 }
 
 export type SoundCloudClient = ReturnType<typeof soundCloudClient>
+
+// The URL of the preferred format among `streams`, SoundCloud's answer to `path`. One that's malformed fails, rather than
+// falling back to the next format, so that it's noticed. The error only names fields that the server knows, since names
+// come from the answer too.
+function preferredStream(streams: z.infer<typeof Streams>, path: string): string {
+  const given = Object.keys(streams).filter((name) => streams[name] !== null)
+  const format = STREAM_FORMATS.find((name) => given.includes(name))
+  if (format) return parse(z.object({ [format]: StreamUrl }), streams, path)[format]
+  const unknown = given.filter((name) => name !== PREVIEW_FORMAT).length
+  const others = [given.includes(PREVIEW_FORMAT) && PREVIEW_FORMAT, unknown && `${unknown} unknown`].filter(Boolean)
+  throw new UnexpectedAnswer(`SoundCloud gave no full stream for ${path}, only: ${others.join(', ') || 'nothing'}`)
+}
 
 // Stream URLs are CloudFront signed URLs, whose `Policy` parameter is the policy CloudFront enforces, in a
 // URL-safe variant of base64. It allows about 2 minutes more than the length of the track.
