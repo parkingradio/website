@@ -165,6 +165,8 @@ describe('GET /api/events', () => {
           youtubeVideoOffsetMs: 4500,
           otherPerformanceType: 'Synthé',
           durationMinutes: null,
+          // Which only the team sees.
+          tracklist: ['Brume - Brouillard', 'ID - ID'],
         }),
         set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/other-set', youtubeVideo: 'aaaaaaaaaaa', genres: [] }),
         set([ana], { performanceTypes: ['live-performance', 'dj'] }),
@@ -289,7 +291,7 @@ describe('GET /api/sets', () => {
     const ondes = await createCollective('Les Ondes', [ana])
     const takeover = await createSession(
       PAST(10),
-      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500 }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/other-set', youtubeVideo: 'aaaaaaaaaaa' })],
+      [set([ana], { youtubeVideo: 'dQw4w9WgXcQ', youtubeVideoOffsetMs: -4500, tracklist: ['Ana - Aube'] }), set([cyan], { soundcloudTrack: 'https://soundcloud.com/parking/other-set', youtubeVideo: 'aaaaaaaaaaa' })],
       { type: 'takeover', takeover: ondes },
     )
     await admin('PUT', `/api/admin/sets/${takeover.sets[1].id}/status`, { status: 'cancelled' })

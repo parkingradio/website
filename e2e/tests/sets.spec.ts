@@ -111,6 +111,31 @@ test("a set's form has its video's offset beside its video, on phones too, witho
   await expect(page.getByRole('tooltip')).toHaveText('Où la piste commence dans la vidéo, en secondes. Négatif quand la vidéo commence après la piste.')
 })
 
+test("a set's tracklist is pasted in its form, without its numbers, then shown on its page, numbered, without scrolling sideways", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page)
+  await expect(adminMenu(page)).toBeAttached()
+  const { artistId, addSession } = await ownArtist(page, testInfo)
+  const session = await addSession(`E2E ${unique} PISTES`, `${day}T20:00-04:00`, 60, 1)
+  const [{ id }] = session.sets
+
+  try {
+    await page.goto(`/admin/sets/${id}`)
+    await openSetForm(page, () => page.getByRole('button', { name: 'modifier', exact: true }).click())
+    const tracks = ['Aurore - Aube', '808 State - Pacific', 'x'.repeat(300), ...Array.from({ length: 97 }, () => 'ID - ID')]
+    await page.getByRole('textbox', { name: 'Tracklist' }).fill(tracks.map((track, i) => `${i + 1}. ${track}`).join('\n\n'))
+    await page.getByRole('button', { name: 'enregistrer' }).click()
+
+    const items = page.getByLabel('Set', { exact: true }).locator('ol > li')
+    await expect(items).toHaveText(tracks)
+    expect(await scrollsSideways(page)).toBe(false)
+    expect((await (await page.request.get(`/api/admin/sets/${id}`)).json()).set.tracklist).toEqual(tracks)
+  } finally {
+    expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
+    expect((await page.request.delete(`/api/admin/artists/${artistId}`)).ok()).toBe(true)
+  }
+})
+
 test("a set's page makes it a ℗pick, which the list then shows, marked, among the ℗picks only, and goes through them", async ({ page }, testInfo) => {
   const { unique, day, youtubeVideo } = own(testInfo)
   await logIn(page)

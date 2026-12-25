@@ -193,6 +193,7 @@ export function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     youtubeVideoOffsetMs: 0,
     cover: null,
     applications: [],
+    tracklist: [],
     ...TRACKED,
     staffPick: false,
     staffPickUpdatedBy: null,

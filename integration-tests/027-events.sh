@@ -26,7 +26,7 @@ request --header "Cookie: ${cookie}" --form-string "collective={\"name\":\"Les M
 expect_status 200
 marees="$(first_id)"
 request --header "Cookie: ${cookie}" --form "flyer=@${FILES}/flyer.jpg" --form-string \
-    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":\"eVeNtSvId01\",\"applications\":[]}]}" \
+    "session={\"start\":\"2990-03-01T21:00-05:00\",\"durationMinutes\":120,\"type\":\"takeover\",\"takeover\":\"${marees}\",\"application\":null,\"name\":\"\",\"raEvent\":null,\"description\":\"\",\"assignees\":[],\"sets\":[{\"performers\":[{\"id\":\"${aube}\"}],\"durationMinutes\":60,\"performanceTypes\":[\"dj\"],\"otherPerformanceType\":\"\",\"genres\":[],\"soundcloudTrack\":null,\"youtubeVideo\":\"eVeNtSvId01\",\"applications\":[],\"tracklist\":[\"ID - ID\"]}]}" \
     "${BASE_URL}/api/admin/sessions"
 expect_status 200
 session="$(first_id)"
@@ -60,6 +60,8 @@ expect_body_contains "\"flyer\":{\"320\":\"${flyer}/w320.v2.webp\",\"1280\":\"${
 expect_body_contains "\"lineup\":[{\"id\":\"${aube}\",\"name\":\"Aube\"}]"
 # Without a cover, since the stand-in for YouTube doesn't have the thumbnail of a made-up video.
 expect_body_contains '"youtubeVideo":{"id":"eVeNtSvId01","url":"https://www.youtube.com/watch?v=eVeNtSvId01"},"youtubeVideoOffsetMs":0,"cover":null'
+# Which only the team sees.
+expect_body_lacks 'tracklist'
 echo "  and so are its sets, on their own"
 request "${BASE_URL}/api/sets?${RANGE}&recorded=true"
 expect_status 200

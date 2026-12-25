@@ -103,6 +103,8 @@ async function createSession(count: number, { announced = true, fields = {} as R
       soundcloudTrack: trackLink(n),
       youtubeVideo: video(n),
       applications: [],
+      // Which only the team sees.
+      tracklist: ['ID - ID'],
       ...fields,
     })
   }

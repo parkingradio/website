@@ -26,6 +26,7 @@ import {
   typeName,
   setsMinutes,
   assigneeIds,
+  tracksOf,
 } from './session-fields'
 import type { Session, SessionFormValues, SetFormValues, StudioSet } from './session-fields'
 import { TIME_SLOTS } from './time-slots'
@@ -60,6 +61,7 @@ function studioSet(fields: Partial<StudioSet>): StudioSet {
     youtubeVideoOffsetMs: 0,
     cover: null,
     applications: [],
+    tracklist: [],
     ...TRACKED,
     staffPick: false,
     staffPickUpdatedBy: null,
@@ -462,6 +464,7 @@ describe('checkSet', () => {
         youtubeVideo: null,
         youtubeVideoOffsetMs: 0,
         applications: ['application-1', 'application-2'],
+        tracklist: [],
       },
     })
   })
@@ -512,6 +515,47 @@ describe('checkSet', () => {
   })
 })
 
+describe("a set's tracks", () => {
+  it.each([
+    ['a point', '1. A - x\n2. B - y', ['A - x', 'B - y']],
+    ['a parenthesis, with blank lines', ' 1) A\n\n  2)  B \r\n', ['A', 'B']],
+    ['a dash, and zeros', '01 - A\n02 - 808 State - Pacific', ['A', '808 State - Pacific']],
+    ['longer dashes', '1 – A\n2 — B', ['A', 'B']],
+    ['no space', '1.A\n2.B', ['A', 'B']],
+    ['several marks', '1.) A\n2.- B', ['A', 'B']],
+    ['only a space, or a tab', '01 A\n02\tB', ['A', 'B']],
+    ['a mark that is also in a name', '1. ...And Oceans - A\n2. 2 Unlimited - No Limit', ['...And Oceans - A', '2 Unlimited - No Limit']],
+  ])('lose their numbers when they are all numbered in order from 1, with %s', (_, typed, tracks) => {
+    expect(tracksOf(typed)).toEqual(tracks)
+  })
+
+  it.each([
+    ['there is only one', '1 Giant Leap - My Culture'],
+    ['only the first one starts with a number', '808 State - Pacific\nA - x'],
+    ['one has no number', '1. A\nw/ B\n2. C'],
+    ['they do not start from 1', '2. A\n3. B'],
+    ['one is skipped', '1. A\n3. B'],
+    ['they are times', '1:00 A\n2:00 B'],
+    ['a digit follows the marks', '1.808 State\n2.2 Unlimited'],
+    ['a number has no track', '1. A\n2.\n3. C'],
+  ])('stay as they are when %s', (_, typed) => {
+    expect(tracksOf(typed)).toEqual(typed.split('\n'))
+  })
+
+  it('are cleaned up as the server does, without the blank lines, but with those that are there twice', () => {
+    expect(tracksOf('  ID \t -  ID\n\n \nID - ID')).toEqual(['ID - ID', 'ID - ID'])
+    expect(tracksOf(' \n ')).toEqual([])
+  })
+
+  it('are up to 500, each up to 300 characters without its number, or the first one that is wrong is named', () => {
+    const errorOf = (tracklist: string) => checkSet({ ...newSetFormValues({ durationMinutes: null, sets: [] }), performers: [{ id: 'artist-1', name: 'Aurore' }], tracklist }).errors?.tracklist
+    const numbered = (count: number, length: number) => Array.from({ length: count }, (_, i) => `${i + 1}. ${'x'.repeat(length)}`).join('\n')
+    expect(errorOf(numbered(500, 300))).toBeUndefined()
+    expect(errorOf(numbered(501, 1))).toBe('La tracklist dépasse 500 pistes (501).')
+    expect(errorOf(`A\n\n${'x'.repeat(301)}\n${'x'.repeat(302)}`)).toBe('La piste 2 dépasse 300 caractères.')
+  })
+})
+
 describe("a new session's listed sets", () => {
   const fields = {
     performers: [{ id: 'artist-1' }],
@@ -546,7 +590,10 @@ describe("a new session's listed sets", () => {
       youtubeVideo: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       videoOffset: '',
       applications: [setLink('application-1', 'artist-1')],
+      tracklist: '',
     })
+    // With its tracks, which it has one per line, if any.
+    expect(setFormValues(shownSet({ ...listed, tracklist: ['Aurore - Aube', 'ID - ID'] })).tracklist).toBe('Aurore - Aube\nID - ID')
   })
 })
 

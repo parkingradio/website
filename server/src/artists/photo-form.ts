@@ -19,9 +19,10 @@ import type { PhotoErrors, Photos, SizedPhoto } from './store.js'
 export type PhotoForm = { fields: Record<string, unknown>; photo: Buffer | undefined; memberPhotos: (Buffer | undefined)[] }
 
 // What a request with a photo can send. The photo can be up to PHOTO_MAX_BYTES. There's room for a few more fields and
-// files than a route reads, e.g. a form's submit button.
+// files than a route reads, e.g. a form's submit button. By default, a field can be as large as the JSON bodies of the
+// other endpoints, 1 MB, e.g. for a new session's sets with their tracklists.
 export type FormLimits = { files: number; fields: number; fieldSize: number }
-const LIMITS: FormLimits = { files: 5, fields: 10, fieldSize: 64 * 1024 }
+const LIMITS: FormLimits = { files: 5, fields: 10, fieldSize: 1024 * 1024 }
 
 // Reads a PhotoForm from `request`, with the photo from the part named `photoPart`. The route must have registered the
 // multipart plugin. Files other than the photos it reads are ignored: with `memberPhotos`, the "memberPhoto" parts are

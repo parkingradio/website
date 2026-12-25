@@ -334,6 +334,27 @@ describe('SetFields', () => {
     }
   })
 
+  it('cleans up each track, keeping their order, those that are there twice and their numbers, but not the blank ones', () => {
+    expect(parse({ tracklist: ['  ID \n - \t ID ', ' ', 'Aurore - Aube (Remix) [Label]', '', 'ID - ID', '1. A'] }).tracklist).toEqual([
+      'ID - ID',
+      'Aurore - Aube (Remix) [Label]',
+      'ID - ID',
+      '1. A',
+    ])
+    expect(parse({ tracklist: [] }).tracklist).toEqual([])
+    // Left out, the database's default, none.
+    expect(parse()).not.toHaveProperty('tracklist')
+  })
+
+  it('takes up to 500 tracks, but for the blank ones, of up to 300 characters, and refuses what is not a list of text', () => {
+    expect(parse({ tracklist: [...Array(500).fill(` ${'x'.repeat(300)} `), ' '] }).tracklist).toEqual(Array(500).fill('x'.repeat(300)))
+    for (const tracklist of [Array(501).fill('x'), ['x'.repeat(301)], 'Aurore - Aube', null, [null], [42]]) {
+      expect(setError(setFields({ tracklist })), JSON.stringify(tracklist).slice(0, 40)).toBe(
+        'The tracklist must be a list of up to 500 tracks, each one text, up to 300 characters',
+      )
+    }
+  })
+
   it("takes where the track starts in the video, in whole milliseconds, up to a day either way, which can be left out", () => {
     expect(parse()).not.toHaveProperty('youtubeVideoOffsetMs')
     for (const youtubeVideoOffsetMs of [0, 4500, -4500, MAX_VIDEO_OFFSET_MS, -MAX_VIDEO_OFFSET_MS]) {

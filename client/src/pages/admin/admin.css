@@ -1093,6 +1093,11 @@ dl.admin-record {
   padding-left: 1.5rem;
 }
 
+/* A set's tracks, with room for numbers of 3 digits. */
+.admin-record dd ol.admin-tracklist {
+  padding-left: 2.5rem;
+}
+
 /* Kept as it was written, line breaks included. */
 .admin-text {
   white-space: pre-wrap;

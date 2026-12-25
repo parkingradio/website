@@ -225,6 +225,20 @@ describe('PATCH /api/admin/sets/:id', () => {
     expect((await request('PATCH', `/api/admin/sets/${id}`, { performers: [] })).json()).toEqual({ ok: false, error: 'A set has at least one performer' })
   })
 
+  it('replaces the tracklist as a whole when it is sent, even with none, and otherwise keeps it, even once the set is moved', async () => {
+    const TRACKS = ['Aurore - Aube', 'ID - ID', 'ID - ID']
+    const id = await createSet(await createSession({}), { performers: [{ id: await createArtist('Aurore') }], tracklist: TRACKS })
+    const change = async (changes: object) => (await request('PATCH', `/api/admin/sets/${id}`, changes)).json().session.sets[0]
+    expect((await request('GET', `/api/admin/sets/${id}`)).json().set).toMatchObject({ tracklist: TRACKS, updatedBy: null })
+
+    expect(await change({ genres: ['ambient'] })).toMatchObject({ tracklist: TRACKS })
+    const session = await createSession({ start: '2026-11-21T21:00-05:00' })
+    expect((await request('PUT', `/api/admin/sets/${id}/session`, { session })).json().session.sets[0]).toMatchObject({ tracklist: TRACKS })
+    expect(await change({ tracklist: ['Brume - Brouillard'] })).toMatchObject({ tracklist: ['Brume - Brouillard'], genres: ['ambient'], updatedBy: 'admin@example.com' })
+    expect(await change({ tracklist: [] })).toMatchObject({ tracklist: [] })
+    expect((await request('PATCH', `/api/admin/sets/${id}`, { tracklist: null })).statusCode).toBe(400)
+  })
+
   it('resets the video offset when the video is removed, and refuses another one without a video', async () => {
     const NO_OFFSET = { ok: false, error: 'A set without a video has a video offset of 0' }
     const session = await createSession({})

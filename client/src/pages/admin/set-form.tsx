@@ -13,7 +13,7 @@ import type { Reference, SessionStatus, SetApplicationLink, SetFields, SetFormVa
 import { ApplicationField } from './application-field'
 import { leaving, useCheckedForm } from './checked-form'
 import { artistOption, performersGenres } from './describe'
-import { DurationField, FieldError, FormActions, PerformanceTypesField } from './fields'
+import { DurationField, FieldError, FormActions, Labeled, PerformanceTypesField } from './fields'
 import { OrderedList } from './ordered-list'
 import { ApplicationsFailure, ArtistsFailure, TakeoverFailure } from './profile-details'
 import { GenresField } from './profile-fields'
@@ -93,6 +93,7 @@ export function SetForm({
     soundcloudTrack: !form.soundcloudTrack.trim(),
     youtubeVideo: !form.youtubeVideo.trim(),
     videoOffset: !form.videoOffset.trim(),
+    tracklist: !form.tracklist.trim(),
   }
   // Each performer's "Candidature" is a field of its own, e.g. for what's typed in it but not picked.
   const { form: formRef, submit, busy, error, shown, leave, unpicked } = useCheckedForm<keyof SetFormValues | ApplicationFieldName>(errors, empty, () =>
@@ -205,6 +206,8 @@ export function SetForm({
         />
       )}
 
+      <TracklistField tracklist={form.tracklist} onChange={(tracklist) => update({ tracklist })} error={shown('tracklist')} onLeave={leave('tracklist')} />
+
       <FormActions error={error} busy={busy} submitLabel={submitLabel} onCancel={onCancel} />
     </form>
   )
@@ -259,6 +262,28 @@ function VideoOffsetField({
 
 const VIDEO_OFFSET_TIP = ['Où la piste commence dans la vidéo, en secondes.', 'Négatif quand la vidéo commence après la piste.']
 const VIDEO_FIRST = ["Choisissez d'abord une vidéo."]
+
+// The set's tracks, one per line. It has no maximum length, which would cut what's pasted without saying so.
+function TracklistField({ tracklist, onChange, error, onLeave }: GroupProps<string> & { tracklist: string }) {
+  const hintId = useId()
+  return (
+    <>
+      <Labeled label="Tracklist" error={error}>
+        <textarea
+          value={tracklist}
+          rows={8}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hintId}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={onLeave}
+        />
+      </Labeled>
+      <p id={hintId} className="admin-hint">
+        Une piste par ligne, avec ou sans numéros.
+      </p>
+    </>
+  )
+}
 
 // What a set's form starts with, or what it starts with given the artists and the applications, which it then waits
 // for, or null to show nothing.

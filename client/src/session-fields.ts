@@ -387,6 +387,8 @@ export type SetFormValues = {
   videoOffset: string
   // The applications it comes from, at most one per performer, each one of theirs.
   applications: SetApplicationLink[]
+  // Its tracks, one per line, as they're typed or pasted (see `tracksOf`).
+  tracklist: string
 }
 
 // A set as far as its form goes, which a set that's saved is, and so is one that's listed in a new session's form (see
@@ -394,8 +396,9 @@ export type SetFormValues = {
 export type SetValues = Pick<StudioSet, 'performers' | 'performanceTypes' | 'otherPerformanceType' | 'genres' | 'applications' | 'durationMinutes'> & {
   soundcloudTrack: { url: string } | null
   youtubeVideo: { url: string } | null
-  // Left out for a listed set that's added without one.
+  // Left out for a listed set that's added without them.
   youtubeVideoOffsetMs?: number
+  tracklist?: string[]
 }
 
 const EMPTY_SET_FORM: SetFormValues = {
@@ -408,6 +411,7 @@ const EMPTY_SET_FORM: SetFormValues = {
   youtubeVideo: '',
   videoOffset: '',
   applications: [],
+  tracklist: '',
 }
 
 // Where a set's track starts in its video, in seconds, as the form takes it: e.g. "4,5" or "-4.5", up to a day either way
@@ -433,6 +437,33 @@ export function videoOffsetText(ms: number): string {
   return ms === 0 ? '' : String(ms / 1000).replace('.', ',')
 }
 
+const TRACK_MAX_LENGTH = 300
+const MAX_TRACKS = 500
+
+// A track after its number, "1. ", "01 - " or "1 ", but not "1:00 " or "1.808 ", whose marks a digit follows.
+const NUMBERED_TRACK = /^(\d+)(?:\s*[.):\-–—]+(?!\d)\s*|\s+)(?=\S)/
+
+/**
+ * The tracks of `typed`, one per line, cleaned up as the server does, without the blank ones, nor their numbers when
+ * there are several and they're all numbered in order from 1 (see "A set's form" in
+ * docs/design/client/admin/sessions.md).
+ */
+export function tracksOf(typed: string): string[] {
+  const lines = typed
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+  const numbers = lines.map((line) => NUMBERED_TRACK.exec(line))
+  const numbered = lines.length > 1 && numbers.every((match, i) => match && Number(match[1]) === i + 1)
+  return numbered ? lines.map((line, i) => line.slice(numbers[i]![0].length)) : lines
+}
+
+// What's wrong with a set's tracks, if anything: that there are too many, or the first one that isn't valid.
+function tracklistError(tracks: string[]): string | undefined {
+  if (tracks.length > MAX_TRACKS) return `La tracklist dépasse ${MAX_TRACKS} pistes (${tracks.length}).`
+  return tracks.map((track, i) => checkLine(track, `La piste ${i + 1}`, TRACK_MAX_LENGTH, null).error).find(Boolean)
+}
+
 // A set as the form shows it, to change it.
 export function setFormValues(set: SetValues): SetFormValues {
   return {
@@ -445,6 +476,7 @@ export function setFormValues(set: SetValues): SetFormValues {
     youtubeVideo: set.youtubeVideo?.url ?? '',
     videoOffset: videoOffsetText(set.youtubeVideoOffsetMs ?? 0),
     applications: set.applications,
+    tracklist: (set.tracklist ?? []).join('\n'),
   }
 }
 
@@ -479,6 +511,9 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
   if (youtubeVideoOffsetMs === null) {
     errors.videoOffset = 'Le décalage doit être un nombre de secondes, p. ex. « 4,5 » ou « -4,5 », avec au plus 3 décimales, et au plus un jour.'
   }
+  const tracklist = tracksOf(form.tracklist)
+  const wrongTrack = tracklistError(tracklist)
+  if (wrongTrack) errors.tracklist = wrongTrack
 
   if (Object.keys(errors).length > 0 || durationMinutes === undefined || youtubeVideoOffsetMs === null) return { errors }
   return {
@@ -493,6 +528,7 @@ export function checkSet(form: SetFormValues): { fields: SetFields; errors?: und
       youtubeVideo: youtubeVideo || null,
       youtubeVideoOffsetMs,
       applications: applicationIds(form),
+      tracklist,
     },
   }
 }

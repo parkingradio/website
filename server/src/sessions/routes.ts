@@ -77,6 +77,7 @@ export const SetBody = z
     applications: z
       .array(SetApplicationLink)
       .meta({ description: 'The applications it comes from, at most one per performer, in the order of their artists among the performers' }),
+    tracklist: z.array(z.string()).meta({ description: 'Its tracks, in the order they were played, as free text, or empty for none. Never public' }),
     ...Tracked,
     staffPick: z.boolean().meta({ description: "Whether it's one of the team's staff picks, which the team calls ℗picks" }),
     staffPickUpdatedBy: z.string().nullable(),
@@ -282,6 +283,7 @@ function setBody(row: StoredSet): SetBody {
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
     cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
+    tracklist: row.tracklist,
     ...tracked(row),
     staffPick: row.staffPick,
     staffPickUpdatedBy: row.staffPickUpdatedBy,

@@ -651,7 +651,7 @@ type SessionType = components['schemas']['SessionType']
 type SetFields = components['schemas']['SetFields']
 
 export type SeedSet = Pick<SetFields, 'durationMinutes'> &
-  Partial<Pick<SetFields, 'performanceTypes' | 'otherPerformanceType' | 'genres'>> & {
+  Partial<Pick<SetFields, 'performanceTypes' | 'otherPerformanceType' | 'genres' | 'tracklist'>> & {
     // The artists who played it, in order: artists of SEED_ARTISTS by their email, or artists without one, e.g. those of
     // a collective, by their name.
     performers: string[]
@@ -721,6 +721,27 @@ function filmed(performers: string[], youtubeVideo: string, genres: SetFields['g
   if (!STAND_IN_VIDEOS.some(({ id }) => id === youtubeVideo)) throw new Error(`${youtubeVideo} isn't one of STAND_IN_VIDEOS`)
   return { performers, durationMinutes: 60, performanceTypes: ['dj'], genres, youtubeVideo, status: 'done' }
 }
+
+// A set's tracklist, made up, with tracks that aren't known, one that starts with a number, and one that takes several
+// lines on a phone.
+const TRACKLIST = [
+  'Marée Basse - Écume (Intro)',
+  'ID - ID',
+  'Lac Mégot - Boule à facettes [Quai 9]',
+  'Odile & the Tides - Hold the Shore',
+  '808 Rivières - Crue',
+  'Basse-Ville Disco Club - Rue Saint-Joseph (Extended Mix)',
+  'Nadia Brisant - Sel',
+  'Les Débardeurs - Quart de nuit (Marée Basse Remix) [Entrepôt Records]',
+  'ID - ID',
+  'Phare Ouest - Signal',
+  "Odile & the Tides feat. L'Orchestre des Écluses de la Rivière Saint-Charles - Undertow (Basse-Ville Disco Club's Late Night at the Harbour Extended Dub) [Quai 9]",
+  'Corail - Récif',
+  'Lac Mégot - Jeudi, 4 h',
+  'Vasière - Pelican Theme',
+  'ID - ID (Nadia Brisant Edit)',
+  'Marée Basse - Écume (Reprise)',
+]
 
 // A past session of 3 hours, announced, at 20:00 `day` days ago, guest mixes or else `takeover`'s, with its `sets`, in
 // the radio's rotation of sets unless it's said otherwise.
@@ -805,7 +826,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     { takeover: 'Haie Vive' },
   ),
   played(52, [
-    { ...recorded('SIRÈNE', 'deneb', 'JZSPYmZZ_1U', ['house', 'disco']), staffPick: true },
+    { ...recorded('SIRÈNE', 'deneb', 'JZSPYmZZ_1U', ['house', 'disco']), staffPick: true, tracklist: TRACKLIST },
     recorded('BOUMIX', 'boomy', 'I40svMNkmdM'),
     { ...recorded('PLUMEFEUTRE', 'crissemarqueur', '6Cyve922ib4', ['electro']), staffPick: true },
   ]),

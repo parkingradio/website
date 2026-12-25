@@ -85,6 +85,7 @@ then shows:
     none.
   - "Candidatures": the applications it comes from, in the order of the performers, each linking to its page, and named
     after its artist and by when it was received, e.g. "Aurore, reçue le 1 septembre 2026", or "-" when there are none.
+  - "Tracklist": its tracks, as a numbered list, all of them, or "-" when it has none.
 
   Saving the form closes it, and the details then show the set as it was saved.
 - "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does when the page goes
