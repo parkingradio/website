@@ -1,9 +1,9 @@
 # Player
 
 All pages share a single audio player, a black bar fixed at the bottom of the screen, which plays the radio (see
-[Radio](../server/radio.md)), and recorded sets on their own, from [Archives](archives.md) or the home page's
-[℗picks](home.md#picks). Since the app is a single-page application, it keeps playing while visitors move from page to
-page.
+[Radio](../server/radio.md)), and recorded sets on their own, with or without their video, from [Archives](archives.md)
+or the home page's [℗picks](home.md#picks). Since the app is a single-page application, it keeps playing while visitors
+move from page to page.
 
 ## States
 
@@ -21,9 +21,10 @@ a set's video has nothing to show at this point of the set: before the point at 
 
 Instead of the radio, the player can hold a **set from Archives**, a recorded set that it plays on its own, whether it's
 played from Archives or from the home page's ℗picks (see [A set from Archives](#a-set-from-archives)): it **plays**,
-waiting for its sound included, or is **paused**, at its **position**, from its start to its end, and it's only heard
-from SoundCloud. While it's held, the radio is stopped, but what's on air, the live included, is still followed. It's
-held, from page to page, until the radio is played, or the page is reloaded.
+waiting for its sound included, or is **paused**, at its **position**, from its start to its end. It's heard from
+SoundCloud, or from its video on YouTube while that's **open** (see [The video of a set from
+Archives](#the-video-of-a-set-from-archives)). While it's held, the radio is stopped, but what's on air, the live
+included, is still followed. It's held, from page to page, until the radio is played, or the page is reloaded.
 
 The **sound** isn't part of the state: whatever the state, it's muted or not from the bar (see [The bar](#the-bar)), and
 the home page can start the live muted (see [Stopped or paused](#stopped-or-paused)).
@@ -37,14 +38,18 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
   so that the sound doesn't keep jumping.
 - The radio is heard from the picture's video, with its sound, while the picture shows, and from SoundCloud otherwise,
   never both, and a live only from the picture, since YouTube doesn't let a video's sound be played without its picture.
-  Whichever takes over starts where the radio is, once the other has stopped, so there can be a short silence. A set
-  from Archives is never heard along with the radio.
+  Whichever takes over starts where the radio is, once the other has stopped, so there can be a short silence.
+- A set from Archives is never heard along with the radio, nor from SoundCloud while its video is open.
 - The picture is only on while the radio plays, and while the page is hidden, e.g. for another tab or app, or once the
   phone locks, only during a live, which goes on then: YouTube doesn't let a set's video play where it can't be seen.
-- YouTube's player is made, unseen, once the home page's box shows, or on any page during a live, with the video ready to
-  start at once on a click, which iPhones require: the live's, or a set's from the point at which it starts until the
-  set ends by the clock, unless YouTube can't play it. Until it's ready, e.g. while YouTube's player loads, or if
-  YouTube can't be loaded, the cover isn't a button, and during a live, play can't be pressed.
+- The radio's YouTube player is made, unseen, once the home page's box shows, or on any page during a live, with the
+  video ready to start at once on a click, which iPhones require: the live's, or a set's from the point at which it
+  starts until the set ends by the clock, unless YouTube can't play it. Until it's ready, e.g. while YouTube's player
+  loads, or if YouTube can't be loaded, the cover isn't a button, and during a live, play can't be pressed.
+- The videos of the sets from Archives have a YouTube player of their own, so that the radio's stays ready. It's made by
+  the click that opens the first one, which iPhones require, and kept for the next ones, unseen while none is open,
+  until the page is hidden. What it takes from YouTube is loaded ahead of time, as soon as a page shows a set that has a
+  video.
 
 ## Transitions
 
@@ -123,16 +128,17 @@ performer's new name. When the server says the radio is off air, it is, and the 
 
 ### A set from Archives
 
-Archives and the home page's ℗picks play a set that has a track on SoundCloud from its start (see
-[A set, in Archives](archives.md#a-set)), in place of the one the player held, if any. While the player holds it, the
-bar's play and pause, and the system's, are the set's. Playing it, from the bar, Archives, ℗picks or the system's
-controls, goes on from its position.
+Archives and the home page's ℗picks play a set that has a track on SoundCloud from its start (see [A set, in
+Archives](archives.md#a-set)), in place of the one the player held, if any. While the player holds it, the bar's play
+and pause, and the system's, are the set's. Playing it, from the bar, Archives, ℗picks or the system's controls, goes on
+from its position, from its video if it's open, and otherwise from SoundCloud: only its cover opens its video.
 
 - Pause, from the bar, Archives, ℗picks, the system's controls, or by the browser, e.g. once AirPods are taken out:
   it's paused at its position, its stream kept once it has started, so that the system's controls can play it again.
 - Moving through it, from the bar's progress bar or the system's controls: it goes on from there, playing or paused as
   it was.
-- It ends: it's paused at its end, and playing it again plays it from its start. Nothing plays after it.
+- It ends: it's paused at its end, its video closed, and playing it again plays it from its start. Nothing plays after
+  it.
 - The radio is played, from the bar's "● direct" or the home page's cover: the set is dropped, and the radio plays
   as it does from stopped, or from the cover.
 - A live starts or ends, another set goes on air, or the radio goes off air: nothing changes for the set, but the
@@ -144,6 +150,38 @@ controls, goes on from its position.
 - Its stream stops working while it plays: the player asks for it again, and goes on from where the set was. If that
   keeps failing, the set is paused there, and the bar says it can't be played for now.
 - The browser refuses to play it: it's paused, its stream kept.
+
+### The video of a set from Archives
+
+A set that has a track and a video plays with its video from its cover, in Archives or ℗picks, in place of what the
+player played. The video floats (see [The floating picture](home.md#the-floating-picture)), and never docks in the home
+page's box, and the set is heard from it, with the bar's volume. It has YouTube's own controls, fullscreen included. The
+set's position is the video's, less where its track starts in it (its `youtubeVideoOffsetMs`, see
+[Links, in Sessions](../server/sessions.md#links)), and at least 0.
+
+- The cover of a set that the player doesn't hold: the video opens, at the set's start.
+- The cover of the set that the player holds, its video closed: the video opens, at the set's position, or at its start
+  once it has ended. When the video ends before that position, the set plays from SoundCloud instead, or if it can't be,
+  the video opens at the set's start.
+- The cover, while the video is open, or play and pause, from anywhere, YouTube's controls included: the video plays or
+  pauses, and stays open.
+- Moving through the set, from the bar, the system's controls or YouTube's: the video moves, and so does the set's
+  position. Moving past the video's end closes it, and the set goes on from SoundCloud.
+- The volume is changed in YouTube's controls: the bar follows, and the browser remembers it.
+- Another video is played in it, e.g. one that YouTube suggests: the set is paused, and playing it brings its video
+  back.
+- « × »: the video closes, and the set is paused.
+- The video ends before the set: it closes, and the set goes on from SoundCloud.
+- The page is hidden, e.g. for another tab or app, or once the phone locks: the video closes, and the set goes on from
+  SoundCloud, or stays paused. Coming back doesn't open it again.
+- YouTube can't be loaded, or hasn't been yet: the set plays from SoundCloud, and another click on the cover tries
+  again.
+- YouTube doesn't play the video, as for the radio's (see [A set, with the picture on](#a-set-with-the-picture-on)): it
+  closes, and the set goes on from SoundCloud.
+- Another set is played, or the radio is: the video closes, or shows the other set's when that's played from its cover.
+
+The video can be played even when the track can't: the bar only says so, and greys out its play button, once the video
+closes.
 
 ## Asking what's on air
 
@@ -166,6 +204,7 @@ picks up where the radio is at. If that keeps failing, or if the browser refuses
 
 A set from Archives' stream is only asked for once it's played, never ahead of time, since SoundCloud limits how many
 streams the app gets a day (see [Streams, in Radio](../server/radio.md#streams)), so playing it waits for the server.
+With its video, it's asked for once the video plays, so that the set can go on from it, e.g. once the page is hidden.
 Once its playlist has loaded, it plays to its end even past its `expiresAt`, since its audio stays available a while
 longer (see [`GET /api/sets/:id/stream`](../server/events.md#get-apisetsidstream)). Once that has passed, or once it
 has stopped working, playing it again starts from a new stream, at its position.
@@ -197,8 +236,9 @@ date, then its progress; then "● direct", which plays the radio, "soundcloud �
 tab, and the volume. The waveform isn't shown.
 
 Its progress is its position, a progress bar, and its length, in hours, minutes and seconds, without the hours under an
-hour, e.g. "4:05" or "1:02:50". The length shows once the stream has loaded, and until then, the progress bar can't be
-moved. It's a slider, which the arrow keys move by 10 seconds from the position. When the set can't be played, what it
+hour, e.g. "4:05" or "1:02:50". The length is the track's, once the stream has loaded, or until then the video's, less
+where the track starts in it, once it plays. Until one is known, it doesn't show, and the progress bar can't be moved.
+It's a slider, which the arrow keys move by 10 seconds from the position. When the set can't be played, what it
 says replaces its progress, and screen readers read it: « ce set ne peut pas être joué », with the play button greyed
 out, or « ce set ne peut pas être joué pour le moment ».
 

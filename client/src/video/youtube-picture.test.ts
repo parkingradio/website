@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { PictureHandle } from '../player/picture'
 import type { Live, OnAir, Programme } from '../player/radio'
+import { tabShown } from '../test-utils'
 import { FakePlayer, fakeYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
 import type { PlayerOptions, YouTubeApi } from './youtube-api'
@@ -29,14 +30,6 @@ const live = (id = 'liveVideo01'): Live => ({ kind: 'live', id, title: 'NUIT EN 
 let handle: { [Event in keyof PictureHandle]: Mock<PictureHandle[Event]> }
 let picture: YouTubePicture
 let disconnect: (() => void) | undefined
-
-// Has the page hidden, or shown again.
-function hidden(hide: boolean) {
-  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hide)
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-}
 
 // Lets the API load, and the player be ready.
 const loaded = () => act(() => vi.advanceTimersByTimeAsync(0))
@@ -190,18 +183,18 @@ describe('the radio’s picture, while it’s off', () => {
 
   it('keeps its player while the page is hidden, unless it has played, so that the system’s controls don’t show its video', async () => {
     await cued(aurore(750))
-    hidden(true)
-    hidden(false)
+    tabShown('hidden')
+    tabShown('visible')
     expect(FakePlayer.players).toHaveLength(1)
     expect(player().destroyed).toBe(false)
 
     await playing(aurore(750))
     act(() => picture.hide())
-    hidden(true)
+    tabShown('hidden')
     expect(player().destroyed).toBe(true)
     expect(picture.getView()).toEqual({ player: false, readyVideo: null })
     expect(handle.off).not.toHaveBeenCalled()
-    hidden(false)
+    tabShown('visible')
     await loaded()
     expect(FakePlayer.players).toHaveLength(2)
     expect(player().calls).toEqual(['cue aurore-vid1 at 754.5'])
@@ -230,10 +223,10 @@ describe('the radio’s picture, while it’s off', () => {
     it('makes no player while the page is hidden, but once it’s shown again', async () => {
       const api = slowApi()
       act(() => picture.cue(aurore(750)))
-      hidden(true)
+      tabShown('hidden')
       await api.loaded()
       expect(FakePlayer.players).toHaveLength(0)
-      hidden(false)
+      tabShown('visible')
       await loaded()
       expect(FakePlayer.players).toHaveLength(1)
       expect(picture.getView().readyVideo).toBe('aurore-vid1')
@@ -267,8 +260,8 @@ describe('the radio’s picture, while it’s off', () => {
     await cued(cyan(2))
     expect(loadApi).toHaveBeenCalledOnce()
     expect(picture.getView().readyVideo).toBeNull()
-    hidden(true)
-    hidden(false)
+    tabShown('hidden')
+    tabShown('visible')
     expect(loadApi).toHaveBeenCalledTimes(2)
   })
 })
@@ -498,10 +491,10 @@ describe('the radio’s picture, while it’s on', () => {
   it('destroys the player it let go of as the page was hidden once the page is shown again, if the stream hasn’t played', async () => {
     await playing(aurore(750))
     const first = player()
-    hidden(true)
+    tabShown('hidden')
     act(() => picture.release())
     expect(first.destroyed).toBe(false)
-    hidden(false)
+    tabShown('visible')
     expect(first.destroyed).toBe(true)
     await loaded()
     expect(FakePlayer.players).toHaveLength(2)
@@ -514,7 +507,7 @@ describe('the radio’s picture, while it’s on', () => {
   it('destroys the player it let go of as the page was hidden once the page no longer shows it', async () => {
     await playing(aurore(750))
     const first = player()
-    hidden(true)
+    tabShown('hidden')
     act(() => disconnect!())
     disconnect = undefined
     expect(first.destroyed).toBe(true)
@@ -523,7 +516,7 @@ describe('the radio’s picture, while it’s on', () => {
   it('turns off once the page is hidden while the video starts', async () => {
     await started(aurore(750))
     const first = player()
-    hidden(true)
+    tabShown('hidden')
     expect(handle.off).toHaveBeenCalledOnce()
     expect(first.calls.at(-1)).toBe('cue aurore-vid1 at 754.5')
     // Nor does it turn off again once it would have had to play.
@@ -561,7 +554,7 @@ describe('the radio’s picture, while it’s on', () => {
     // As iOS does as the phone locks.
     player().report(PlayerState.PAUSED)
     await later(100)
-    hidden(true)
+    tabShown('hidden')
     expect(handle.off).toHaveBeenCalledOnce()
     // Stopped, but only destroyed once the radio's stream plays.
     expect(first.calls.at(-1)).toBe('cue aurore-vid1 at 754.6')
@@ -578,7 +571,7 @@ describe('the radio’s picture, while it’s on', () => {
     expect(first.element.isConnected).toBe(false)
 
     // Nothing plays once it's shown again.
-    hidden(false)
+    tabShown('visible')
     await loaded()
     expect(FakePlayer.players).toHaveLength(2)
     expect(player().calls).toEqual(['cue aurore-vid1 at 757.1'])
@@ -689,7 +682,7 @@ describe('the radio’s picture, during a live', () => {
 
   it('goes on playing the live while the page is hidden, unless the browser pauses it, which stops the radio', async () => {
     await playing(live())
-    hidden(true)
+    tabShown('hidden')
     expect(handle.off).not.toHaveBeenCalled()
     expect(player().destroyed).toBe(false)
     expect(picture.getView().player).toBe(true)
@@ -702,7 +695,7 @@ describe('the radio’s picture, during a live', () => {
   })
 
   it('starts a live while the page is hidden, making YouTube’s player then if there’s none', async () => {
-    hidden(true)
+    tabShown('hidden')
     act(() => picture.start(live(), VOLUME))
     await loaded()
     expect(FakePlayer.players).toHaveLength(1)
@@ -711,7 +704,7 @@ describe('the radio’s picture, during a live', () => {
 
   it('turns off when the set that goes on air once the live ends is to show while the page is hidden', async () => {
     await playing(live())
-    hidden(true)
+    tabShown('hidden')
     act(() => picture.show(aurore(750), VOLUME))
     expect(handle.off).toHaveBeenCalledOnce()
     expect(picture.getView().player).toBe(false)

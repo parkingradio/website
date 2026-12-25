@@ -118,14 +118,15 @@ async function stubTurnstile(context: BrowserContext) {
   )
 }
 
-// Stands in for YouTube's IFrame Player API, which the site plays the radio's picture through (see
-// client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests. Each player is an iframe
-// of class `youtube-stand-in`, as YouTube's is, whose attributes say how it was made, `data-host` and `data-player-vars`,
-// and what it was asked: `data-calls`, what it was asked to do, in order, e.g. "cue e2eVideo001 at 64.5, seek 64.5,
-// play", `data-volume`, and `data-muted`. `data-loads` says how many times it loaded, which it does again whenever it's
-// taken out of the page and put back. It reports nothing on its own but that it's ready, and that a video it was asked to
-// cue is cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays, muted if
-// it was muted, and with its sound otherwise.
+// Stands in for YouTube's IFrame Player API, which the site plays the radio's picture, and the videos of the sets from
+// Archives, through (see client/src/video/youtube-api.ts), since the browser can't load it from YouTube in these tests.
+// Each player is an iframe of class `youtube-stand-in`, as YouTube's is, whose attributes say how it was made, `data-host`
+// and `data-player-vars`, and what it was asked: `data-calls`, what it was asked to do, in order, e.g. "cue e2eVideo001 at
+// 64.5, seek 64.5, play", `data-volume`, and `data-muted`. `data-loads` says how many times it loaded, which it does again
+// whenever it's taken out of the page and put back. It reports nothing on its own but that it's ready, and that a video it
+// was asked to cue is cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays,
+// muted if it was muted, and with its sound otherwise. The last player is the last one that was made, which is the sets'
+// once one of their videos was opened. Its videos last an hour.
 // The client's tests have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
   await context.route('https://www.youtube.com/iframe_api', (route) =>
@@ -171,13 +172,16 @@ async function stubYouTube(context: BrowserContext) {
             setTimeout(() => this.calls.length === calls && this.report(5))
           }
           playVideo() { this.call('play') }
+          pauseVideo() { this.call('pause') }
           stopVideo() { Object.assign(this, { time: 0, state: 5 }); this.call('stop') }
           seekTo(seconds) { this.time = seconds; this.call('seek ' + seconds) }
           setVolume(volume) { this.volume = volume; this.show() }
           mute() { this.muted = true; this.show() }
           unMute() { this.muted = false; this.show() }
+          getVolume() { return this.volume }
           isMuted() { return this.muted }
           getCurrentTime() { return this.time }
+          getDuration() { return this.state === -1 ? 0 : 3600 }
           getPlayerState() { return this.state }
           getVideoData() { return { video_id: this.video } }
           destroy() { this.element.remove() }
@@ -608,8 +612,22 @@ export async function playedTo(page: Page, seconds: number | 'end') {
   }, seconds)
 }
 
+// Where `locator` is on the screen, to the nearest pixel, since the floating picture is placed a fraction of the way
+// along its room.
+export async function boxOf(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!
+  const [left, top, right, bottom] = [x, y, x + width, y + height].map(Math.round)
+  return { left, top, right, bottom, width: right - left, height: bottom - top }
+}
+
+// How far the floating picture stays from the screen's edges and from the bars.
+export const GUTTER = 8
+
 // The floating picture, while the radio's picture floats.
 export const floatingPicture = (page: Page) => page.getByRole('region', { name: 'image de la radio' })
+
+// The window of the video of the set from Archives, while it's open.
+export const setVideo = (page: Page) => page.getByRole('region', { name: 'vidéo du set' })
 
 // Has YouTube's stand-in report that the last player's video plays (see `stubYouTube`).
 export const videoPlays = (page: Page) => page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())

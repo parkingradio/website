@@ -40,8 +40,8 @@ export function privateBucket(where: typeof config.privateFiles): PrivateFiles {
           const { Body } = await s3.send(new GetObjectCommand({ Bucket: where.bucket, Key: key }))
           return Body as Readable
         } catch (error) {
-          // S3 only says a file doesn't exist to those who may list the bucket (see private-bucket.tf). It says
-          // access is denied to everyone else, which mustn't be taken for a missing file.
+          // S3 only says a file doesn't exist to those who may list the bucket (see instance-roles.tf in
+          // deployment/bootstrap). It says access is denied to everyone else, which mustn't be taken for a missing file.
           if (error instanceof NoSuchKey) return null
           throw error
         }

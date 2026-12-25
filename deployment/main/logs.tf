@@ -15,20 +15,3 @@ resource "aws_cloudwatch_log_group" "nginx" {
   name              = "${local.stack_name}-nginx"
   retention_in_days = 30
 }
-
-resource "aws_iam_role_policy" "logs" {
-  name = "write-logs"
-  role = aws_iam_role.app.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
-      Resource = [
-        "${aws_cloudwatch_log_group.server.arn}:log-stream:*",
-        "${aws_cloudwatch_log_group.nginx.arn}:log-stream:*",
-      ]
-    }]
-  })
-}

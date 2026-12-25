@@ -28,6 +28,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       forgoMutedStart: player.forgoMutedStart,
       attachPicture: player.attachPicture,
       toggleArchive: player.toggleArchive,
+      attachArchiveVideo: player.attachArchiveVideo,
+      closeArchiveVideo: player.closeArchiveVideo,
       seek: player.seek,
       getPosition: player.getPosition,
       subscribePosition: player.subscribePosition,
@@ -37,8 +39,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const held = state.archive?.set.id ?? null
   const playing = state.archive?.playing ?? false
+  const video = state.archive?.video ?? false
   const { unplayable } = state
-  const archivePlayer = useMemo<ArchivePlayer>(() => ({ held, playing, unplayable, playArchive: player.playArchive }), [held, playing, unplayable, player])
+  const archivePlayer = useMemo<ArchivePlayer>(() => {
+    const { playArchive, playArchiveVideo, prepareArchiveVideos } = player
+    return { held, playing, video, unplayable, playArchive, playArchiveVideo, prepareArchiveVideos }
+  }, [held, playing, video, unplayable, player])
 
   return (
     <PlayerContext value={value}>

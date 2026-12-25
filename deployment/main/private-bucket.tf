@@ -50,26 +50,3 @@ resource "aws_s3_bucket_public_access_block" "private" {
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
-
-resource "aws_iam_role_policy" "private" {
-  name = "manage-private-bucket"
-  role = aws_iam_role.app.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
-        Resource = "${aws_s3_bucket.private.arn}/*"
-      },
-      {
-        # Without it, S3 says access is denied when asked for a file that doesn't exist, rather than that it
-        # doesn't exist.
-        Effect   = "Allow"
-        Action   = "s3:ListBucket"
-        Resource = aws_s3_bucket.private.arn
-      },
-    ]
-  })
-}

@@ -1,6 +1,7 @@
 import { api } from '../api/client'
 import { ArchivePlayback } from './archive-playback'
 import type { ArchiveHost, ArchiveState, ArchivedSet, FetchedStream, Stream } from './archive-playback'
+import type { ArchiveVideoSource } from './archive-video'
 import { playStream, preloadHls, resumeStream } from './hls'
 import { MAX_STREAM_RETRIES, described, isLive, onAirLive, onAirRotation, positionAt, sameLive, sameSet, untilEnd } from './radio'
 import type { Live, OnAir, Programme, RadioState } from './radio'
@@ -122,6 +123,8 @@ export class RadioPlayer {
   private mediaSessionName: string | null = null
   // The radio's picture, once it's attached (see `attachPicture`).
   private pictureSource: PictureSource | null = null
+  // What plays the videos of the sets from Archives, once it's attached (see `attachArchiveVideo`).
+  private archiveVideoSource: ArchiveVideoSource | null = null
   // The live that the home page can start muted as it loads (see `startMuted`): the one on air in the server's first
   // answer, or null when there was none, or once it can no longer start so. Undefined until that answer.
   private mutedStartLive: Live | null | undefined = undefined
@@ -202,16 +205,51 @@ export class RadioPlayer {
    * stream is only asked for then.
    */
   playArchive = (set: ArchivedSet) => {
-    if (this.archive?.set.id === set.id) return this.archive.toggle()
+    if (this.archive?.set.id === set.id) this.archive.toggle()
+    else this.holdArchive(set, false).play()
+  }
+
+  /**
+   * Plays `set` from Archives with its video, which opens, from its start, or from its position if it's the one the player
+   * holds, or plays or pauses it if its video is already open (see "The video of a set from Archives" in
+   * docs/design/client/player.md). It's called in answer to a click, which iPhones require to start the video.
+   */
+  playArchiveVideo = (set: ArchivedSet) => {
+    const archive = this.archive?.set.id === set.id ? this.archive : this.holdArchive(set, true)
+    archive.toggleVideo()
+  }
+
+  /** Closes the video of the set from Archives the player holds, which is paused. */
+  closeArchiveVideo = () => this.archive?.closeVideo()
+
+  /** Loads what the videos of the sets from Archives take from YouTube, once a page shows sets that have one. */
+  prepareArchiveVideos = () => this.archiveVideoSource?.prepare()
+
+  /**
+   * Plays the videos of the sets from Archives through `source`, the YouTube player that every page shares, until the
+   * returned function is called, e.g. when the site goes away.
+   */
+  attachArchiveVideo = (source: ArchiveVideoSource): (() => void) => {
+    this.archiveVideoSource = source
+    source.setVolume(this.state.volume)
+    return () => {
+      this.archiveVideoSource = null
+    }
+  }
+
+  // Holds `set` from Archives in place of what the player played. If its video is about to open (`withVideo`), it opens in
+  // place of the one that's open, if any.
+  private holdArchive(set: ArchivedSet, withVideo: boolean): ArchivePlayback {
     this.mutedStartLive = null
     this.stop()
-    this.archive?.drop()
+    this.archive?.drop(withVideo)
     const failure = this.state.unplayable.has(set.id) ? 'unplayable' : null
-    this.archive = new ArchivePlayback(set, this.archiveHost(), failure)
+    const archive = new ArchivePlayback(set, this.archiveHost(), failure)
+    this.archive = archive
     this.setSeekHandlers(true)
     this.archiveChanged()
     this.showInMediaSession(true)
-    this.archive.play()
+    return archive
   }
 
   /** Plays or pauses the set from Archives the player holds. */
@@ -234,19 +272,28 @@ export class RadioPlayer {
   private archiveHost(): ArchiveHost {
     return {
       audio: this.audio,
-      fetchStream: (id, fresh) => this.fetchStream(id, fresh),
+      videoSource: () => this.archiveVideoSource,
+      fetchStream: async (id, fresh) => {
+        const stream = await this.fetchStream(id, fresh)
+        if (stream === 'unplayable') this.update({ unplayable: new Set([...this.state.unplayable, id]) })
+        return stream
+      },
       changed: () => this.archiveChanged(),
       moved: () => {
         for (const listener of this.positionListeners) listener()
       },
+      // As once the radio's stream plays, after its picture.
+      heard: () => {
+        this.showInMediaSession(true)
+        this.archiveVideoSource?.release()
+      },
+      volumeChanged: (volume) => this.changeVolume(volume),
     }
   }
 
   // What the player shows of the set from Archives it holds changed, e.g. it ended, or it can't be played.
   private archiveChanged() {
-    const archive = this.archive?.state ?? null
-    const unplayable = archive?.failure === 'unplayable' && !this.state.unplayable.has(archive.set.id) ? new Set([...this.state.unplayable, archive.set.id]) : this.state.unplayable
-    this.update({ archive, unplayable })
+    this.update({ archive: this.archive?.state ?? null })
     this.showPosition()
   }
 
@@ -487,6 +534,7 @@ export class RadioPlayer {
     this.update({ volume })
     this.applyVolume()
     this.pictureSource?.setVolume(volume)
+    this.archiveVideoSource?.setVolume(volume)
   }
 
   private applyVolume() {

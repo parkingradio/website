@@ -5,7 +5,7 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers, stubMatchMedia } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers, stubMatchMedia, tabShown } from '../test-utils'
 import type { Body } from '../test-utils'
 import { PlayerProvider } from './player'
 import { usePlayer } from './player-context'
@@ -83,15 +83,6 @@ function fire(type: string) {
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 // Lets what's under way happen, e.g. YouTube's player being made, so that a test can check that nothing more did.
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-
-// Has the tab be shown or hidden, e.g. as the phone locks.
-function tabShown(state: DocumentVisibilityState) {
-  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
-  vi.spyOn(document, 'hidden', 'get').mockReturnValue(state === 'hidden')
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-}
 
 // Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
 // `observedWith` is what the observer was last made with.

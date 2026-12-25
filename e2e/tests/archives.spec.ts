@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
-import { test, expect, longDay, playedTo, playerAudio, scrollsSideways, standInMedia, streamOf, withFeature } from './fixtures.ts'
+import { test, expect, boxOf, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, withFeature } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
 // seeded sessions (see seed-data.ts), and plays them in the player. Other tests announce sessions of their own, so these
 // only look for the seeded ones. Requests to other sites are blocked (see fixtures.ts), so covers don't load. The stand-in
 // for SoundCloud gives no streams, so the tests that play a set give it a stream of their own, which the browser plays as
-// `standInMedia` has it. With the flag off, the page is SoundCloud's player, which navigation.spec.ts reaches.
+// `standInMedia` has it, and their videos play through the stand-in for YouTube's player (see `stubYouTube` in
+// fixtures.ts). With the flag off, the page is SoundCloud's player, which navigation.spec.ts reaches.
 
 // The line, in the list, or the card, in the grid or in ℗picks, of the set whose artist is `artist`.
 const lineOf = (page: Page, artist: string) => page.locator('.month .set').filter({ has: page.locator('.artist').getByText(artist, { exact: true }) })
@@ -195,29 +196,92 @@ test('Archives plays a set in the player, which moves through it, until the radi
   await expect(together.locator('.equalizer')).toHaveCount(0)
 })
 
-test('Archives plays a set from its card, in the grid and in ℗picks, its ▶ shown on screens that can’t hover', async ({ page }) => {
+test('Archives plays a set from its card, in the grid and in ℗picks, with its video if it has one, its icon shown on screens that can’t hover', async ({ page }) => {
   await withStreams(page)
   await page.goto('/archives')
   const pick = page.locator('.picks .card').filter({ has: page.locator('.artist').getByText('Talia', { exact: true }) })
-  const cover = pick.getByRole('button', { name: /^écouter : Talia,/ })
+  const cover = pick.getByRole('button', { name: /^voir la vidéo : Talia,/ })
   // As the browser says, since Playwright's WebKit says its phones can hover, unlike Safari on iPhones.
   const canHover = await page.evaluate(() => matchMedia('(hover: hover)').matches)
   await expect(cover.locator('.cover-play')).toBeVisible({ visible: !canHover })
   await cover.click()
   await expect(bar(page).locator('.player-artist')).toHaveText('Talia')
-  await expect(pick.getByRole('button', { name: /^pause : Talia,/ }).locator('.cover-play')).toBeVisible()
+  await expect(setVideo(page)).toBeVisible()
+  await videoPlays(page)
+  await expect(pick.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ }).locator('.cover-play')).toBeVisible()
   await expect(pick.locator('.equalizer')).toBeVisible()
+
+  // In the grid, a set without a video plays without one, in its place.
+  await page.getByRole('button', { name: 'grille' }).click()
+  await cardOf(page, 'COMÈTE').getByRole('button', { name: /^écouter : COMÈTE,/ }).click()
+  await expect(setVideo(page)).toHaveCount(0)
+  await expect(bar(page).locator('.player-artist')).toHaveText('COMÈTE')
 
   // At its end, it stays in the bar, and plays again from its start.
   await playedTo(page, 'end')
-  await expect(bar(page).getByRole('button', { name: /^écouter : Talia,/ })).toBeVisible()
+  await expect(bar(page).getByRole('button', { name: /^écouter : COMÈTE,/ })).toBeVisible()
   await expect(bar(page)).toHaveClass(/\barchive\b/)
-
-  await page.getByRole('button', { name: 'grille' }).click()
-  await cardOf(page, 'COMÈTE').getByRole('button', { name: /^écouter : COMÈTE,/ }).click()
-  await expect(bar(page).locator('.player-artist')).toHaveText('COMÈTE')
   await expect(cardOf(page, 'COMÈTE').locator('.equalizer')).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test('Archives plays a set’s video from its cover in the list, from the keyboard too, floating from page to page, and closes it', async ({ page, hasDrawer }) => {
+  await withStreams(page)
+  await page.goto('/archives')
+  const line = lineOf(page, 'Talia')
+  const play = line.getByRole('button', { name: /^écouter : Talia,/ })
+  await expect(play).toBeVisible()
+  // The cover is a button of its own, right after ▶, whose icon shows once it has the focus.
+  await play.focus()
+  await tabToNext(page)
+  const cover = line.getByRole('button', { name: `voir la vidéo : Talia, ${dayAgo(33)}` })
+  await expect(cover).toBeFocused()
+  await expect(cover.locator('.cover-play')).toBeVisible()
+  await page.keyboard.press('Enter')
+  const video = page.locator('.youtube-stand-in')
+  await expect(setVideo(page)).toBeVisible()
+  await expect(video).toHaveAttribute('data-calls', /^load \S+ at 0$/)
+  // With YouTube's own controls, its fullscreen button included.
+  const playerVars = JSON.parse((await video.getAttribute('data-player-vars'))!)
+  expect(playerVars).toMatchObject({ playsinline: 1 })
+  for (const hidden of ['controls', 'fs', 'disablekb']) expect(playerVars).not.toHaveProperty(hidden)
+  await videoPlays(page)
+  await expect(line.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ })).toBeVisible()
+  await expect(bar(page).locator('.player-time').last()).toHaveText('1:00:00')
+  expect(await scrollsSideways(page)).toBe(false)
+
+  // At the bottom right, clear of the bar, 200 px high.
+  expect(await boxOf(setVideo(page))).toMatchObject({ right: page.viewportSize()!.width - GUTTER, bottom: (await boxOf(bar(page))).top - GUTTER })
+  expect((await boxOf(video)).height).toBe(200)
+
+  // It goes on on another page, without loading again.
+  await follow(page, hasDrawer, 'contribuer')
+  await expect(page).toHaveURL(/\/contribuer$/)
+  await expect(setVideo(page)).toBeVisible()
+  await expect(video).toHaveAttribute('data-loads', '1')
+
+  // « × » closes it, and pauses the set, which the bar then plays without its video.
+  await setVideo(page).getByRole('button', { name: 'fermer la vidéo' }).click()
+  await expect(setVideo(page)).toHaveCount(0)
+  await expect(video).toBeHidden()
+  await bar(page).getByRole('button', { name: /^écouter : Talia,/ }).click()
+  await expect.poll(() => playerAudio(page)).toMatchObject({ playing: true, src: expect.stringContaining('.m3u8') })
+  await expect(setVideo(page)).toHaveCount(0)
+})
+
+test('Archives has each set’s ▶ on the right of its line on narrow screens, large enough to tap, clear of its cover', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'larger screens have it before the cover')
+  const line = lineOf(page, 'Talia')
+  const play = await boxOf(line.getByRole('button', { name: /^écouter : Talia,/ }))
+  const cover = await boxOf(line.getByRole('button', { name: /^voir la vidéo : Talia,/ }))
+  const artist = await boxOf(line.locator('.artist'))
+  expect(play.width).toBeGreaterThanOrEqual(40)
+  expect(play.height).toBeGreaterThanOrEqual(40)
+  expect(play.left).toBeGreaterThan(artist.right)
+  expect(play.right).toBe((await boxOf(line)).right)
+  expect(cover.right).toBeLessThan(artist.left)
+  // The columns line up on the lines without ▶ too.
+  expect((await boxOf(lineOf(page, 'ARGILE').locator('.artist'))).left).toBe(artist.left)
 })
 
 test('Archives says when a set can’t be played, for now or at all', async ({ page }) => {

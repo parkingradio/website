@@ -46,8 +46,8 @@ screens, like a phone held sideways, where it scrolls away to leave the page roo
 bar stay over the page: nothing a page shows, like the suggestions under a field, is drawn over them, except what covers
 the whole screen on purpose, like the Synth Meetups lightbox, or the navigation bar's own menu on narrow screens. What a
 page scrolls to stops clear of the bars that stay on screen, as far as there's room. While the radio's picture floats,
-it's drawn over whatever the pages show, but clear of both bars, and under what covers the whole screen on purpose (see
-[The floating picture](home.md#the-floating-picture)).
+or the video of a set from Archives, it's drawn over whatever the pages show, but clear of both bars, and under what
+covers the whole screen on purpose (see [The floating picture](home.md#the-floating-picture)).
 
 On narrow screens, like phones, most tablets held upright and narrow windows, the navigation links are behind a menu
 button, which opens them in a menu of their own. When the window is widened until it's no longer a narrow screen, that
