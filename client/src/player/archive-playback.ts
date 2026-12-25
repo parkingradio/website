@@ -190,13 +190,14 @@ export class ArchivePlayback {
   /**
    * Pauses the set at its position, keeping its stream, so that the system's controls can play it again, unless it hasn't
    * started playing from there yet: it's dropped then, since it would start on its own once it has loaded. Its video stays
-   * open.
+   * open, unless it hasn't played yet: it closes then.
    */
   pause() {
     if (!this.playing) return
+    // First, so that the set doesn't go on from its stream if its video closes.
+    this.halt()
     if (this.video) this.video.pause()
     else this.stopStream()
-    this.halt()
   }
 
   /** Moves the set to `seconds` from its start, playing or paused as it was. */

@@ -395,6 +395,16 @@ describe('closing the video', () => {
     expect(video().calls.at(-1)).toBe('load talia-video at 124.5')
   })
 
+  it('happens when it’s paused before it has played, which leaves the set paused, without asking for its stream', async () => {
+    await showArchives()
+    await open('Talia')
+    fireEvent.click(playButton())
+    await later(0)
+    expect(videoWindow()).toBeNull()
+    expect(playButton()).toHaveAccessibleName(`écouter : ${TALIA_DAY}`)
+    expect(streamAsks('talia')).toBe(0)
+  })
+
   it('happens when « ● direct » plays the radio, before it plays', async () => {
     await showArchives()
     await playVideo('Talia')

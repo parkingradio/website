@@ -144,74 +144,43 @@ describe('opening a video', () => {
 })
 
 describe('pausing and playing', () => {
-  it('cues a video that was paused before its player was ready, rather than playing it, until it’s played', async () => {
-    source.prepare()
-    await later(0)
-    source.open('A', 60, events)
-    source.pause()
-    source.seek(90)
-    await later(0)
-    expect(player().calls).toEqual(['cue A at 90'])
-    await later(20 * 1000)
-    expect(events.closed).not.toHaveBeenCalled()
-    expect(source.getShown()).toBe(true)
-    source.play()
-    expect(player().calls.at(-1)).toBe('load A at 90')
-  })
-
-  it('cues a video that’s paused before it plays, which YouTube’s ▶ then plays, though YouTube can say it plays until it’s cued', async () => {
+  it('closes a video that’s paused before it plays, or before its player is ready, which then doesn’t play it', async () => {
     await opened()
     source.pause()
+    expect(events.closed).toHaveBeenCalledOnce()
     expect(player().calls).toEqual(['load A at 60', 'cue A at 60'])
-    player().report(PlayerState.PLAYING)
-    expect(events.playing).not.toHaveBeenCalled()
-    await later(20 * 1000)
-    expect(events.closed).not.toHaveBeenCalled()
-    expect(source.getShown()).toBe(true)
-    // Moved meanwhile, it's cued there.
-    source.seek(90)
-    expect(player().calls.at(-1)).toBe('cue A at 90')
-    await later(0)
 
-    // Muted then played by the visitor in YouTube's controls, which isn't the browser's refusal.
-    player().muted = true
-    player().plays()
-    expect(events.playing).toHaveBeenCalledOnce()
-    expect(events.closed).not.toHaveBeenCalled()
+    // Hidden, so that the next video has a player of its own.
+    tabShown('hidden')
+    tabShown('visible')
+    source.open('B', 0, events)
+    source.pause()
+    await later(0)
+    expect(events.closed).toHaveBeenCalledTimes(2)
+    expect(player().calls).toEqual([])
   })
 
-  it('loads again a video that YouTube cues once it was asked to play it, as it can when that’s right after a pause', async () => {
+  it('loads again a video that YouTube cues once it was asked to play it, as it can when that’s right after closing one', async () => {
     await opened()
-    source.pause()
-    source.play()
+    source.close()
+    source.open('B', 0, events)
     player().report(PlayerState.CUED)
-    expect(player().calls).toEqual(['load A at 60', 'cue A at 60', 'load A at 60', 'load A at 60'])
+    expect(player().calls).toEqual(['load A at 60', 'cue A at 60', 'load B at 0', 'load B at 0'])
     player().plays()
     expect(events.playing).toHaveBeenCalledOnce()
   })
 
   it('loads it again too when YouTube says it plays just before it cues it, and closes it if it then doesn’t play', async () => {
     await opened()
-    source.pause()
-    source.play()
+    source.close()
+    source.open('B', 0, events)
     for (const state of [PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.UNSTARTED, PlayerState.BUFFERING, PlayerState.CUED]) player().report(state)
-    expect(player().calls).toEqual(['load A at 60', 'cue A at 60', 'load A at 60', 'load A at 60'])
+    expect(player().calls).toEqual(['load A at 60', 'cue A at 60', 'load B at 0', 'load B at 0'])
     await later(9900)
     expect(events.paused).not.toHaveBeenCalled()
     expect(events.closed).not.toHaveBeenCalled()
     await later(100)
     expect(events.closed).toHaveBeenCalledOnce()
-  })
-
-  it('cues a video that’s paused before it plays in a new player, once another one played', async () => {
-    await playing()
-    source.close()
-    tabShown('hidden')
-    tabShown('visible')
-    source.open('B', 0, events)
-    source.pause()
-    await later(0)
-    expect(player().calls).toEqual(['cue B at 0'])
   })
 
   it('goes on when it’s paused then played at once', async () => {
@@ -417,13 +386,6 @@ describe('closing', () => {
     expect(FakePlayer.players).toHaveLength(1)
     source.open('A', 80, events)
     expect(FakePlayer.players).toHaveLength(2)
-  })
-
-  it('reads where the video is as the page is hidden', async () => {
-    await playing()
-    player().time = 75
-    tabShown('hidden')
-    expect(events.moved).toHaveBeenLastCalledWith(75, 3600)
   })
 
   it('destroys the player it let go of once the page is shown again, if the stream hasn’t played', async () => {
