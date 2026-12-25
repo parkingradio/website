@@ -123,11 +123,11 @@ function linkForm(link: string): string {
 // renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".
 export type SoundCloudUser = { urn: string; url: string }
 
-// The formats a track is streamed in, the preferred one first: SoundCloud doesn't have every track in each of them, and
-// recommends AAC over MP3 (https://github.com/soundcloud/api/issues/441).
-const STREAM_FORMATS = ['hls_aac_160_url', 'hls_aac_96_url', 'hls_mp3_128_url']
-// What else SoundCloud is known to give, which is only a preview.
-const PREVIEW_FORMAT = 'preview_mp3_128_url'
+// The formats a track is streamed in, the preferred one first: SoundCloud doesn't have every track in each of them.
+const STREAM_FORMATS = ['hls_aac_160_url', 'hls_aac_96_url']
+// What else SoundCloud is known to give: MP3, which Chrome doesn't play in HLS on its own, as the player has it do (see
+// client/src/player/hls.ts), and a preview.
+const OTHER_FORMATS = ['hls_mp3_128_url', 'preview_mp3_128_url']
 const Streams = z.record(z.string(), z.unknown())
 const StreamUrl = z.string().startsWith(`${API_ORIGIN}/`)
 
@@ -341,9 +341,10 @@ function preferredStream(streams: z.infer<typeof Streams>, path: string): string
   const given = Object.keys(streams).filter((name) => streams[name] !== null)
   const format = STREAM_FORMATS.find((name) => given.includes(name))
   if (format) return parse(z.object({ [format]: StreamUrl }), streams, path)[format]
-  const unknown = given.filter((name) => name !== PREVIEW_FORMAT).length
-  const others = [given.includes(PREVIEW_FORMAT) && PREVIEW_FORMAT, unknown && `${unknown} unknown`].filter(Boolean)
-  throw new UnexpectedAnswer(`SoundCloud gave no full stream for ${path}, only: ${others.join(', ') || 'nothing'}`)
+  const known = OTHER_FORMATS.filter((name) => given.includes(name))
+  const unknown = given.length - known.length
+  const others = unknown ? [...known, `${unknown} unknown`] : known
+  throw new UnexpectedAnswer(`SoundCloud gave no AAC stream for ${path}, only: ${others.join(', ') || 'nothing'}`)
 }
 
 // Stream URLs are CloudFront signed URLs, whose `Policy` parameter is the policy CloudFront enforces, in a
