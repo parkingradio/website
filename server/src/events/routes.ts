@@ -70,8 +70,16 @@ const Events = z
 // Where the public gets the sizes of events' flyers.
 const FLYERS = '/api/events/flyers'
 
+// The set as the public sees it: an unlisted one as if it had never been recorded, so that no field says that it's
+// unlisted (see "What's public" in docs/design/server/events.md).
+function asPublic(row: StoredSet): StoredSet {
+  if (!row.unlisted) return row
+  return { ...row, soundcloudTrackId: null, soundcloudTrackUrl: null, youtubeVideoId: null, youtubeVideoOffsetMs: 0, staffPick: false }
+}
+
 // The fields are listed one by one, so that nothing the team endpoints give ends up public unless it's added here.
-export function eventSet(row: StoredSet): EventSet {
+export function eventSet(set: StoredSet): EventSet {
+  const row = asPublic(set)
   return {
     id: row.id,
     performers: row.performers,
@@ -147,7 +155,7 @@ export async function eventsRoutes(app: FastifyInstance, { store, photos }: Even
       schema: {
         operationId: 'list_public_sets',
         summary:
-          "The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
+          "The public sets, those of Parking Radio's events but the unlisted ones, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
         tags: ['Events'],
         querystring: z
           .object({
@@ -171,7 +179,7 @@ export async function eventsRoutes(app: FastifyInstance, { store, photos }: Even
       config: { tool: { title: 'Voir un set public' } },
       schema: {
         operationId: 'get_public_set',
-        summary: "A public set, a set of one of Parking Radio's events, with a few of its event's fields",
+        summary: "A public set, a set of one of Parking Radio's events that isn't unlisted, with a few of its event's fields",
         tags: ['Events'],
         params: ById,
         response: { 200: z.object({ ok: z.literal(true), set: PublicSet }), 404: ApiError },

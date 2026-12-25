@@ -142,6 +142,8 @@ const PICKED_SETS = SETS.map((set) =>
   PICKED.includes(set.id) ? { ...set, staffPick: true, staffPickUpdatedBy: 'staff@example.com', staffPickUpdatedAt: '2026-11-16T16:00:00.000Z' } : set,
 )
 const PICKED_PAGES = pages(PICKED_SETS)
+// The same, with unlisted sets among them: a played ℗pick, and another played set.
+const UNLISTED_PAGES = pages(PICKED_SETS.map((set) => (['set-2', 'set-6'].includes(set.id) ? { ...set, unlisted: true } : set)))
 
 function CurrentPath() {
   const location = useLocation()
@@ -173,6 +175,8 @@ const counts = (name: string) => within(screen.getByRole('group', { name })).get
 const path = () => screen.getByTestId('path').textContent
 // The list's toggle of ℗picks, named with its count.
 const picksToggle = () => screen.getByRole('button', { name: /^℗picks \(\d+\)$/ })
+// Its toggle of the unlisted sets.
+const unlistedToggle = () => screen.getByRole('button', { name: /^unlistés \(\d+\)$/ })
 // Waits for a set's page, titled `name`.
 const title = (name: string) => waitFor(() => expect(screen.getByRole('heading', { level: 1, name: named(name) })).toBeInTheDocument())
 
@@ -370,6 +374,57 @@ describe('The ℗picks, in the list of sets', () => {
   })
 })
 
+describe('The unlisted sets, in the list of sets', () => {
+  it('have a label under their day, which is not part of its link', async () => {
+    mockFetch(UNLISTED_PAGES)
+    renderAt('/admin/sets?status=all')
+
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    const labels = screen.getAllByText('unlisté')
+    expect(labels.map((label) => label.previousElementSibling)).toEqual([
+      screen.getAllByRole('link', { name: named('sam. 14 nov. 2026, ℗pick') })[1],
+      screen.getByRole('link', { name: named('ven. 2 oct. 2026') }),
+    ])
+  })
+
+  it('are the only ones shown while their toggle is on, which their links keep, each filter counting what the search and the others find', async () => {
+    mockFetch(UNLISTED_PAGES)
+    renderAt('/admin/sets?status=all')
+    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    expect(unlistedToggle()).toHaveTextContent('unlistés (2)')
+    expect(unlistedToggle()).toHaveAttribute('aria-pressed', 'false')
+    // Right after the ℗picks'.
+    expect(unlistedToggle().closest('.admin-filter-row')).toBe(picksToggle().closest('.admin-filter-row'))
+    expect(picksToggle().compareDocumentPosition(unlistedToggle())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    fireEvent.click(unlistedToggle())
+    expect(path()).toBe('/admin/sets?status=all&unlisted=true')
+    expect(unlistedToggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(rows()).toHaveLength(2)
+    expect(counts('Statut')).toEqual(['tous (2)', 'planifiés (0)', 'joués (2)', 'annulés (0)'])
+    expect(picksToggle()).toHaveTextContent('℗picks (1)')
+    expect(screen.getByRole('link', { name: named('ven. 2 oct. 2026') })).toHaveAttribute('href', '/admin/sets/set-6?status=all&unlisted=true')
+
+    // Along with the ℗picks', only the sets that are both.
+    fireEvent.click(picksToggle())
+    expect(path()).toBe('/admin/sets?status=all&unlisted=true&staffPick=true')
+    expect(rows()).toHaveLength(1)
+    expect(unlistedToggle()).toHaveTextContent('unlistés (1)')
+    expect(counts('Statut')).toEqual(['tous (1)', 'planifiés (0)', 'joués (1)', 'annulés (0)'])
+
+    fireEvent.click(unlistedToggle())
+    expect(path()).toBe('/admin/sets?status=all&staffPick=true')
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('say when none has the status picked', async () => {
+    mockFetch(UNLISTED_PAGES)
+    renderAt('/admin/sets?unlisted=true')
+
+    expect(await screen.findByText('Aucun set ne correspond à ces filtres.')).toBeInTheDocument()
+  })
+})
+
 describe("Changing a set's status from the list", () => {
   const select = (of: string) => screen.findByRole('combobox', { name: named(`Statut : ${of}`) })
   // ONDES TAKEOVER, its first set played, which makes it done.
@@ -456,6 +511,7 @@ describe("A set's page", () => {
   const details = () => Object.fromEntries(screen.getAllByRole('term').map((term) => [term.textContent, spaced(visibleText(term.nextElementSibling!))]))
   const statuses = () => within(screen.getByRole('group', { name: 'Statut' }))
   const staffPick = () => screen.getByRole('button', { name: '℗pick' })
+  const unlisted = () => screen.getByRole('button', { name: 'unlisté' })
 
   it('says who added it and changed it, its status, its session, linking to it, and everything about it', async () => {
     mockFetch(PAGES)
@@ -583,6 +639,40 @@ describe("A set's page", () => {
       else expectUsable(staffPick())
       unmount()
     }
+  })
+
+  it('unlists it, once confirmed, or lists it again, without confirming, whatever its links, saying who changed that last, and why when it can’t', async () => {
+    const answer = held()
+    const changed = (unlisted: boolean): SetWithSession => ({ ...PICKED_SETS.find((set) => set.id === 'set-6')!, unlisted, unlistedUpdatedBy: 'admin@example.com', unlistedUpdatedAt: '2026-11-16T16:00:00.000Z' })
+    mockFetch({ ...PAGES, 'PUT /api/admin/sets/set-6/unlisted': answer.body })
+    const { unmount } = renderAt('/admin/sets/set-6')
+
+    await title('SOIRÉE : Brume')
+    expect(unlisted()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText(/^Visibilité sur le site/)).not.toBeInTheDocument()
+    expectBetween(unlisted(), staffPick(), screen.getByRole('heading', { name: 'Session' }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    fireEvent.click(unlisted())
+    expect(confirm).toHaveBeenLastCalledWith("Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube.")
+    expect(requestsTo('PUT', '/api/admin/sets/set-6/unlisted')).toHaveLength(0)
+    fireEvent.click(unlisted())
+    for (const button of [unlisted(), statuses().getByRole('button', { name: 'planifié' })]) expectBusy(button)
+    await answer.answer({ ok: true, session: { ...SOIREE, sets: [changed(true)] } })
+    expect(unlisted()).toHaveAttribute('aria-pressed', 'true')
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-6/unlisted')[0])).toEqual({ unlisted: true })
+    expect(screen.getByText(/^Visibilité sur le site/)).toHaveTextContent(/^Visibilité sur le site changée par admin@example\.com le 16 novembre 2026/)
+    // Not a change to the set.
+    expect(screen.queryByText(/^Modifié par/)).not.toBeInTheDocument()
+    unmount()
+
+    mockFetch({ ...PAGES, '/api/admin/sets/set-6': { ok: true, set: changed(true) }, 'PUT /api/admin/sets/set-6/unlisted': { ok: false, error: 'Boom' } })
+    renderAt('/admin/sets/set-6')
+    await title('SOIRÉE : Brume')
+    fireEvent.click(unlisted())
+    expect(await screen.findByRole('alert')).toHaveTextContent("La visibilité sur le site n'a pas pu être changée : Boom")
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(jsonBody(requestsTo('PUT', '/api/admin/sets/set-6/unlisted')[0])).toEqual({ unlisted: false })
+    expect(unlisted()).toHaveAttribute('aria-pressed', 'true')
   })
 
   it("can't un-cancel the set of a cancelled session", async () => {
@@ -724,7 +814,7 @@ describe("A set's page", () => {
 
     await title('ONDES TAKEOVER : Aurore et Brume')
     const why = 'Les résidents ne peuvent modifier que les sessions qui leur sont attribuées.'
-    for (const button of [...statuses().getAllByRole('button'), ...['déplacer', 'modifier', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))]) {
+    for (const button of [...statuses().getAllByRole('button'), unlisted(), ...['déplacer', 'modifier', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))]) {
       expectUnavailable(button, why)
     }
     // Nor can they choose the ℗picks.
@@ -733,7 +823,7 @@ describe("A set's page", () => {
 
     renderAt('/admin/sets/set-6')
     await title('SOIRÉE : Brume')
-    for (const name of ['déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
+    for (const name of ['unlisté', 'déplacer', 'modifier', 'supprimer le set']) expectUsable(screen.getByRole('button', { name }))
     // Not even among the sets of their own sessions.
     expectUnavailable(staffPick(), 'Les résidents ne peuvent pas choisir les ℗picks.')
   })
@@ -1314,6 +1404,17 @@ describe('Going through the list from a set’s page', () => {
     expect(href('← précédente')).toBe('/admin/sets/set-1?status=all&staffPick=true')
     expect(href('suivante →')).toBe('/admin/sets/set-7?status=all&staffPick=true')
     expect(href('← sets')).toBe('/admin/sets?status=all&staffPick=true')
+  })
+
+  it('goes through the unlisted sets only, likewise', async () => {
+    mockFetch(UNLISTED_PAGES)
+    renderAt('/admin/sets/set-2?status=done&unlisted=true')
+
+    await title('ONDES TAKEOVER : Cyan')
+    // The latest first.
+    expect(await position()).toHaveTextContent('1 / 2')
+    expect(href('suivante →')).toBe('/admin/sets/set-6?status=done&unlisted=true')
+    expect(href('← sets')).toBe('/admin/sets?status=done&unlisted=true')
   })
 
   it('has nothing to go through without the list’s status, e.g. from an artist’s page, and says when the list could not be loaded', async () => {

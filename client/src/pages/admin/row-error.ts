@@ -9,5 +9,5 @@ export type RowError = { id: string; message: ReactNode }
 export const errorOf = (error: RowError | null | undefined, id: string): ReactNode => (error?.id === id ? error.message : null)
 
 // What `error` says above the list, when its entry isn't among those `listed`.
-export const unlistedError = (error: RowError | null, listed: { id: string }[]): ReactNode =>
+export const errorAboveList = (error: RowError | null, listed: { id: string }[]): ReactNode =>
   error && !listed.some(({ id }) => id === error.id) ? error.message : null

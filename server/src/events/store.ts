@@ -5,16 +5,19 @@ import { keyNamed } from '../artists/keys.js'
 import type { Queryable } from '../db/connection.js'
 import { collectiveMembers, sessions, setPerformers, sets } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
-import { endsAfter, hasEnded, lockSessions, sessionsWhere, setWithId, setsWhere } from '../sessions/store.js'
+import { endsAfter, hasEnded, lockSessions, sessionsWhere, setsWhere } from '../sessions/store.js'
 import type { SetsFilter, StoredSession, StoredSetWithSession } from '../sessions/store.js'
 import { weeksPicks } from './weekly-staff-picks.js'
 
-// What's public: the events, which are the announced sessions, their sets, which are public on their own too, and the
-// artists and collectives they make public (see docs/design/server/events.md, and "Public profiles" in artists.md and
-// collectives.md).
+// What's public: the events, which are the announced sessions, their sets, which are public on their own too, except the
+// unlisted ones, and the artists and collectives they make public (see docs/design/server/events.md, and "Public
+// profiles" in artists.md and collectives.md).
 
 // Whether a session is an event.
 export const isEvent = eq(sessions.announced, true)
+
+// Whether a set, joined with its session, is a public set, i.e. public on its own, with its recording.
+export const isPublicSet = and(isEvent, eq(sets.unlisted, false))!
 
 // Whether the collective whose id is `collectiveId` is public: it has a takeover that's an event.
 export function isPublicCollective(db: Queryable, collectiveId: AnyColumn): SQL {
@@ -55,10 +58,10 @@ export type EventsStore = {
   feed(since: Date): Promise<StoredSession[]>
   // The key of the flyer named `name` (see `photoName` in artists/keys.ts) that an event has, or null when none has it.
   getFlyer(name: string): Promise<string | null>
-  // The sets of the events that match `filter` (see `setsWhere` in sessions/store.ts), each with its event, the most
-  // recent event first.
-  sets(filter: Omit<SetsFilter, 'statuses'>): Promise<StoredSetWithSession[]>
-  // The set, with its event, or null when its session isn't an event.
+  // The public sets that match `filter` (see `setsWhere` in sessions/store.ts), each with its event, the most recent event
+  // first.
+  sets(filter: Omit<SetsFilter, 'statuses' | 'unlisted'>): Promise<StoredSetWithSession[]>
+  // The set, with its event, or null when it isn't a public set.
   getSet(id: string): Promise<StoredSetWithSession | null>
   // The week's staff picks, each with its event, in the order of `sets`. Those that join them are kept, with when they
   // did. `now` is the clock, read again once nothing else can change them.
@@ -68,7 +71,7 @@ export type EventsStore = {
 // The staff picks that the public can be shown, in the order of `sets`: every one that's public, isn't cancelled, and has
 // both a track and a video.
 const showablePicks = (db: Queryable) =>
-  setsWhere(db, { staffPick: true, cancelled: false }, and(isEvent, isNotNull(sets.soundcloudTrackId), isNotNull(sets.youtubeVideoId)))
+  setsWhere(db, { staffPick: true, cancelled: false }, and(isPublicSet, isNotNull(sets.soundcloudTrackId), isNotNull(sets.youtubeVideoId)))
 
 export function eventsStore(db: Queryable): EventsStore {
   return {
@@ -87,11 +90,11 @@ export function eventsStore(db: Queryable): EventsStore {
 
     getFlyer: (name) => keyNamed(db, sessions.flyerKey, 'sessions', name, isEvent),
 
-    sets: (filter) => setsWhere(db, filter, isEvent),
+    sets: (filter) => setsWhere(db, filter, isPublicSet),
 
     async getSet(id) {
-      const found = isUuid(id) ? await setWithId(db, id) : null
-      return found?.session.announced ? found : null
+      if (!isUuid(id)) return null
+      return (await setsWhere(db, {}, and(isPublicSet, eq(sets.id, id))))[0] ?? null
     },
 
     async weeklyStaffPicks(now = () => new Date()) {

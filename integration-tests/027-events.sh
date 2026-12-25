@@ -98,6 +98,28 @@ for _ in 1 2; do
     expect_body_contains '"soundcloudTrack":{"id":"27","url":"https://soundcloud.com/parkingdotradio/events"}'
     expect_body_lacks 'staffPickUpdated'
 done
+echo "  once it's unlisted, only its event has it, without its recording, until it's listed again"
+json PUT "${BASE_URL}/api/admin/sets/${set_id}/unlisted" '{"unlisted":true}'
+expect_status 200
+for url in "/api/sets?${RANGE}" /api/weekly-staff-picks; do
+    request "${BASE_URL}${url}"
+    expect_status 200
+    expect_body '^\{"ok":true,"sets":\[\]\}$'
+done
+for url in "/api/sets/${set_id}" "/api/sets/${set_id}/stream"; do
+    request "${BASE_URL}${url}"
+    expect_status 404
+done
+request "${BASE_URL}/api/events?${RANGE}"
+expect_status 200
+expect_body_contains "\"sets\":[{\"id\":\"${set_id}\","
+expect_body_contains '"soundcloudTrack":null,"youtubeVideo":null,"youtubeVideoOffsetMs":0,"cover":null,"staffPick":false'
+expect_body_contains "\"lineup\":[{\"id\":\"${aube}\",\"name\":\"Aube\"}]"
+expect_body_lacks 'unlisted'
+json PUT "${BASE_URL}/api/admin/sets/${set_id}/unlisted" '{"unlisted":false}'
+expect_status 200
+request "${BASE_URL}/api/sets/${set_id}"
+expect_status 200
 request "${BASE_URL}/api/artists/${aube}"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"artist\":\\{\"id\":\"${aube}\",\"name\":\"Aube\","

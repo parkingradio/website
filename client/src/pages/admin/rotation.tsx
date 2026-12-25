@@ -40,6 +40,7 @@ const SKIP_REASONS: Record<SkipReason, string> = {
   'no-soundcloud-track': "le set n'a pas de piste sur SoundCloud",
   'no-youtube-video': "le set n'a pas de vidéo sur YouTube",
   'not-announced': "la session n'est pas annoncée",
+  unlisted: 'le set est unlisté',
   unread: "la piste n'a pas encore été lue sur SoundCloud",
   missing: 'SoundCloud ne montre plus la piste',
   unexpected: 'SoundCloud décrit la piste de façon inattendue',
@@ -613,7 +614,7 @@ function EditRotation({ rotation, onCancel, onSaved }: { rotation: RadioRotation
           />
           <FieldError message={unpicked} />
         </div>
-        <p className="admin-hint">Seuls les sets annoncés et joués, avec un lien SoundCloud et YouTube, sont disponibles.</p>
+        <p className="admin-hint">Seuls les sets annoncés, ni annulés ni unlistés, avec un lien SoundCloud et YouTube, sont disponibles.</p>
       </div>
       {candidates.kind === 'error' && (
         <p className="admin-error" role="alert">

@@ -16,8 +16,9 @@ A set can be added to the rotation when:
 
 - it isn't cancelled,
 - it has both a `soundcloudTrack` and a `youtubeVideo`,
-- and its session is announced, so that the rotation never makes anyone public on its own (see
-  [What's public, in Events](events.md#whats-public)).
+- its session is announced, so that the rotation never makes anyone public on its own (see
+  [What's public, in Events](events.md#whats-public)),
+- and it isn't unlisted (see [Unlisted sets, in Sessions](sessions.md#unlisted-sets)).
 
 Once in the rotation, a set stays in its place whatever happens to it, but it's **skipped** while it doesn't meet these
 conditions, or while its track can't be played in full. The rotation says why, as a list of reasons:
@@ -28,6 +29,7 @@ conditions, or while its track can't be played in full. The rotation says why, a
 | `no-soundcloud-track` | It has no track on SoundCloud |
 | `no-youtube-video` | It has no video on YouTube |
 | `not-announced` | Its session isn't announced |
+| `unlisted` | The set is unlisted |
 | `unread` | Its track hasn't been read from SoundCloud yet, e.g. because the set was just added, or was given another track (see [Reading the tracks](#reading-the-tracks)) |
 | `missing` | SoundCloud doesn't show its track anymore, e.g. because it was deleted or made private |
 | `unexpected` | SoundCloud describes the track unexpectedly |
@@ -54,11 +56,11 @@ its first set that isn't skipped is on air. When that's the set already on air, 
 goes on air right away, from its start. So giving the rotation back as it was given changes nothing, and taking out the
 set on air puts the one after it on air.
 
-What happens to sets elsewhere, e.g. a set being cancelled or deleted, its session being un-announced, or its track
-being read again, is taken into account the next time anyone asks what's on air. When the set on air is then skipped,
-out of the rotation, or has another track than the one it went on air with, the first set after its place in the
-rotation, in the rotation's order and around it, that isn't skipped goes on air from then on. The radio comes back on
-air with the first set from the play head that isn't skipped.
+What happens to sets elsewhere, e.g. a set being cancelled, unlisted or deleted, its session being un-announced, or its
+track being read again, is taken into account the next time anyone asks what's on air. When the set on air is then
+skipped, out of the rotation, or has another track than the one it went on air with, the first set after its place in
+the rotation, in the rotation's order and around it, that isn't skipped goes on air from then on. The radio comes back
+on air with the first set from the play head that isn't skipped.
 
 The rotation's sets that aren't skipped are public sets, so every one of them can be streamed with
 [`GET /api/sets/:id/stream`](events.md#get-apisetsidstream), not only the one on air, since a listener's clock can be a

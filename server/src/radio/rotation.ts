@@ -12,6 +12,7 @@ export const SKIP_REASONS = [
   'no-soundcloud-track',
   'no-youtube-video',
   'not-announced',
+  'unlisted',
   'unread',
   'missing',
   'unexpected',
@@ -22,7 +23,7 @@ export const SKIP_REASONS = [
 export type SkipReason = (typeof SKIP_REASONS)[number]
 
 // What a set's place in the rotation depends on, of the set, its session, and what was read of its track.
-export type RotationSetFacts = { status: Status; soundcloudTrackId: string | null; youtubeVideoId: string | null }
+export type RotationSetFacts = { status: Status; soundcloudTrackId: string | null; youtubeVideoId: string | null; unlisted: boolean }
 export type RotationSessionFacts = { announced: boolean }
 // What was read of its track is always of the track the set has (see "set_track_reads" in db/schema.ts).
 export type TrackReadFacts = { state: TrackState | null; durationMs: number | null }
@@ -35,6 +36,7 @@ export function ineligibility(set: RotationSetFacts, session: RotationSessionFac
   if (set.soundcloudTrackId === null) reasons.push('no-soundcloud-track')
   if (set.youtubeVideoId === null) reasons.push('no-youtube-video')
   if (!session.announced) reasons.push('not-announced')
+  if (set.unlisted) reasons.push('unlisted')
   return reasons
 }
 

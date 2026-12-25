@@ -368,6 +368,11 @@ export const sets = pgTable(
     // When the set last joined a week's staff picks, those the public is shown that week, or null when it never did. It's
     // kept even once it isn't a staff pick anymore (see events/weekly-staff-picks.ts).
     staffPickShownAt: timestamp('staff_pick_shown_at', { withTimezone: true }),
+    // Whether the set is unlisted, i.e. its recording isn't on the public site, and the email of the team member who last
+    // unlisted it, or listed it again, and when (null until then).
+    unlisted: boolean('unlisted').notNull().default(false),
+    unlistedUpdatedBy: text('unlisted_updated_by'),
+    unlistedUpdatedAt: timestamp('unlisted_updated_at', { withTimezone: true }),
   },
   (table) => [
     // A track, or a video, belongs to at most one set.

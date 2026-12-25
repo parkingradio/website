@@ -92,6 +92,7 @@ const NEW = { updatedBy: null, updatedAt: null, status: 'planned' as const, stat
 const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdatedAt: null }
 const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
 const NOT_PICKED = { staffPick: false, staffPickUpdatedBy: null, staffPickUpdatedAt: null, staffPickShownAt: null }
+const LISTED = { unlisted: false, unlistedUpdatedBy: null, unlistedUpdatedAt: null }
 
 // A set, as the database would add it to the session `sessionId`, at `position`.
 function newSet(sessionId: string, { performers: sent, applicationIds, ...set }: NewSet, position: number): StoredSet {
@@ -100,6 +101,7 @@ function newSet(sessionId: string, { performers: sent, applicationIds, ...set }:
     createdAt: CREATED_AT,
     ...NEW,
     ...NOT_PICKED,
+    ...LISTED,
     ...set,
     // The database's default.
     youtubeVideoOffsetMs: set.youtubeVideoOffsetMs ?? 0,
@@ -174,6 +176,7 @@ const store: SessionsStore = {
   ),
   setSetStatus: vi.fn<SessionsStore['setSetStatus']>(async (id, change) => changeSet(id, change)),
   setStaffPick: vi.fn<SessionsStore['setStaffPick']>(async (id, change) => changeSet(id, change)),
+  setUnlisted: vi.fn<SessionsStore['setUnlisted']>(async (id, change) => changeSet(id, change)),
   moveSet: vi.fn<SessionsStore['moveSet']>(async (id, position) => {
     const session = sessionOf(id)
     if (!session) return null
@@ -1249,6 +1252,8 @@ describe('sessions routes', () => {
         ['recorded=false&from=2026-11-09T00:00-05:00', { recorded: false, from }],
         ['staffPick=true', { staffPick: true }],
         ['staffPick=false&recorded=true', { staffPick: false, recorded: true }],
+        ['unlisted=true', { unlisted: true }],
+        ['unlisted=false&staffPick=true', { unlisted: false, staffPick: true }],
         // Only the public list takes it.
         ['cancelled=true', {}],
       ] as const) {
@@ -1270,6 +1275,8 @@ describe('sessions routes', () => {
         ['recorded=true&recorded=false', '`recorded` must be true or false'],
         ['staffPick=1', '`staffPick` must be true or false'],
         ['staffPick=true&staffPick=true', '`staffPick` must be true or false'],
+        ['unlisted=1', '`unlisted` must be true or false'],
+        ['unlisted=true&unlisted=true', '`unlisted` must be true or false'],
         ['from=2026-11-09T00:00-05:00&to=2026-11-09T00:00-05:00', '`from` must be before `to`'],
       ]) {
         const response = await send(app, 'GET', `/api/admin/sets?${query}`)
@@ -1658,6 +1665,7 @@ describe('sessions routes', () => {
           staffPick: false,
           staffPickUpdatedBy: null,
           staffPickUpdatedAt: null,
+          ...LISTED,
         },
       ])
       // The link is reduced before it's resolved.
@@ -2018,6 +2026,59 @@ describe('sessions routes', () => {
       expect((await addSet(app, 'session-1', { staffPick: true })).json()).toEqual({ ok: false, error: 'Unknown field: `staffPick`' })
       expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { staffPick: true })).json()).toEqual({ ok: false, error: 'Unknown field: `staffPick`' })
       expect(rows[0].sets[0].staffPick).toBe(false)
+    })
+  })
+
+  describe('PUT /api/admin/sets/:id/unlisted', () => {
+    const URL = '/api/admin/sets/set-2/unlisted'
+
+    it('unlists the set, or lists it again, says who did, without changing the set, and returns its session', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      let response = await send(app, 'PUT', URL, { unlisted: true })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().session.sets[0]).toMatchObject({
+        unlisted: true,
+        unlistedUpdatedBy: 'admin@example.com',
+        unlistedUpdatedAt: expect.any(String),
+        updatedBy: null,
+        updatedAt: null,
+        statusUpdatedBy: null,
+        staffPickUpdatedBy: null,
+      })
+      response = await send(app, 'PUT', URL, { unlisted: false })
+      expect(response.json().session.sets[0]).toMatchObject({ unlisted: false, unlistedUpdatedBy: 'admin@example.com', updatedBy: null })
+      expect(store.setUnlisted).toHaveBeenLastCalledWith('set-2', { unlisted: false, unlistedUpdatedBy: 'admin@example.com', unlistedUpdatedAt: expect.any(Date) }, null)
+    })
+
+    it('refuses anything but whether it is unlisted, and responds 404 for a set that does not exist', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      for (const payload of [{}, { unlisted: null }, { unlisted: 'true' }, { unlisted: 1 }]) {
+        const response = await send(app, 'PUT', URL, payload)
+        expect(response.statusCode).toBe(400)
+        expect(response.json()).toEqual({ ok: false, error: 'unlisted must be true or false' })
+      }
+      expect((await send(app, 'PUT', URL, { unlisted: true, by: 'x' })).json()).toEqual({ ok: false, error: 'Unknown field: `by`' })
+      expect(store.setUnlisted).not.toHaveBeenCalled()
+      const response = await send(app, 'PUT', '/api/admin/sets/set-9/unlisted', { unlisted: true })
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ ok: false, error: 'No such set' })
+    })
+
+    it("tells the store that a resident's request is only for their sessions", async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      await app.inject({ method: 'PUT', url: URL, payload: { unlisted: true }, cookies: await sessionCookies(RESIDENT) })
+      expect(store.setUnlisted).toHaveBeenLastCalledWith('set-2', expect.objectContaining({ unlistedUpdatedBy: RESIDENT.email }), RESIDENT.id)
+    })
+
+    it('is the only way to unlist a set: adding or changing a set refuses it', async () => {
+      const app = await buildApp()
+      await sessionWithSet(app)
+      expect((await addSet(app, 'session-1', { unlisted: true })).json()).toEqual({ ok: false, error: 'Unknown field: `unlisted`' })
+      expect((await send(app, 'PATCH', '/api/admin/sets/set-2', { unlisted: true })).json()).toEqual({ ok: false, error: 'Unknown field: `unlisted`' })
+      expect(rows[0].sets[0].unlisted).toBe(false)
     })
   })
 

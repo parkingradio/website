@@ -294,6 +294,33 @@ describe('the rotation of sets', () => {
     ])
   })
 
+  it('skips a set once it is unlisted, going on with the next one, and has it on air again in its place once it is listed', async () => {
+    const session = await createSession(3)
+    const [a, b, c] = setIds(session)
+    await putRotation([a, b])
+    const unlist = (id: string, unlisted: boolean) => ok('PUT', `/api/admin/sets/${id}/unlisted`, { unlisted })
+    await unlist(a, true)
+    expect(await onAir()).toMatchObject({ current: { set: { id: b } }, upcoming: [] })
+    expect((await rotation()).sets).toMatchObject([
+      { id: b, skipped: [] },
+      { id: a, skipped: ['unlisted'], startsAt: null },
+    ])
+    expect((await request('GET', `/api/sets/${a}/stream`)).statusCode).toBe(404)
+    // The only one that can be played.
+    await unlist(b, true)
+    expect((await onAir()).current).toBeNull()
+    await unlist(a, false)
+    expect(await onAirId()).toBe(a)
+
+    // Nor can one be added, but one that's there already stays.
+    await unlist(c, true)
+    expect((await ok('GET', '/api/admin/radio/rotation/candidates')).sets).toEqual([])
+    const refused = await putRotation([a, b, c])
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json()).toMatchObject({ setIndex: 2, reasons: ['unlisted'] })
+    expect((await putRotation([b, a])).statusCode).toBe(200)
+  })
+
   it('takes a deleted set, or the sets of a deleted session, out of the rotation, and puts the next one on air', async () => {
     const [a, b] = setIds(await createSession(2))
     const other = await createSession(1, { day: 2 })
@@ -537,7 +564,9 @@ describe("a public set's stream", () => {
   it('is not found when the set is not public, has no track, or its track cannot be played in full', async () => {
     const [hidden] = setIds(await createSession(1, { announced: false }))
     const [noTrack] = setIds(await createSession(1, { day: 2, fields: { soundcloudTrack: null } }))
-    for (const id of ['nope', '00000000-0000-4000-8000-000000000000', hidden, noTrack]) {
+    const [unlisted] = setIds(await createSession(1, { day: 9 }))
+    await ok('PUT', `/api/admin/sets/${unlisted}/unlisted`, { unlisted: true })
+    for (const id of ['nope', '00000000-0000-4000-8000-000000000000', hidden, noTrack, unlisted]) {
       const response = await stream(id)
       expect(response.statusCode, id).toBe(404)
       expect(response.json()).toEqual(NOT_PLAYABLE)

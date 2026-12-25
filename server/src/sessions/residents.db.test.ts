@@ -79,6 +79,7 @@ function requests({ session, set }: { session: string; set: string }, to: string
     ['PUT', `/api/admin/sessions/${session}/notes`, { notes: 'Deux platines' }],
     ['PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45 }],
     ['PUT', `/api/admin/sets/${set}/status`, { status: 'done' }],
+    ['PUT', `/api/admin/sets/${set}/unlisted`, { unlisted: true }],
     ['PUT', `/api/admin/sets/${set}/position`, { position: 0 }],
     ['PUT', `/api/admin/sets/${set}/session`, { session: to }],
     // Last, since the set's session is then another one.
@@ -148,7 +149,7 @@ describe("a resident's requests", () => {
     const [changed] = await database.db.select().from(sessions).where(eq(sessions.id, mine.session))
     expect(changed).toMatchObject({ name: 'SOIRÉE', status: 'done', announced: true, notes: 'Deux platines', updatedBy: 'resident@example.com' })
     const [set] = await database.db.select().from(sets).where(eq(sets.id, mine.set))
-    expect(set).toMatchObject({ sessionId: alsoMine.session, durationMinutes: 45, status: 'done' })
+    expect(set).toMatchObject({ sessionId: alsoMine.session, durationMinutes: 45, status: 'done', unlisted: true, unlistedUpdatedBy: 'resident@example.com' })
 
     // A set of their own artist's, which plans the session again.
     const added = await asResident('POST', `/api/admin/sessions/${mine.session}/sets`, newSet(artist))

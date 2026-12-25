@@ -970,6 +970,9 @@ describe('A collective’s page', () => {
       staffPick: false,
       staffPickUpdatedBy: null,
       staffPickUpdatedAt: null,
+      unlisted: false,
+      unlistedUpdatedBy: null,
+      unlistedUpdatedAt: null,
     })
     const sets = [cancelledSet('set-1', [{ id: 'artist-1', name: 'Aurore' }]), cancelledSet('set-2', [{ id: 'artist-3', name: 'Cyan' }])]
     const cancelled: Session = { ...TAKEOVER, status: 'cancelled', sets }

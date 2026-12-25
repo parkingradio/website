@@ -128,6 +128,7 @@ const UNTRACKED_STATUS = { statusUpdatedBy: null, statusUpdatedAt: null }
 const UNANNOUNCED = { announced: false, announcedUpdatedBy: null, announcedUpdatedAt: null }
 const NO_NOTES = { notes: '', notesUpdatedBy: null, notesUpdatedAt: null }
 const NOT_PICKED = { staffPick: false, staffPickUpdatedBy: null, staffPickUpdatedAt: null, staffPickShownAt: null }
+const LISTED = { unlisted: false, unlistedUpdatedBy: null, unlistedUpdatedAt: null }
 
 // A session, a takeover of Les Ondes without a date by default, as the sessions' store would find it.
 function storedSession(changes: Partial<StoredSession>): StoredSession {
@@ -163,6 +164,7 @@ function storedSet(changes: Partial<StoredSet>): StoredSet {
     ...TRACKED,
     ...UNTRACKED_STATUS,
     ...NOT_PICKED,
+    ...LISTED,
     position: 0,
     durationMinutes: 60,
     performers: [],

@@ -3943,6 +3943,7 @@
           "no-soundcloud-track",
           "no-youtube-video",
           "not-announced",
+          "unlisted",
           "unread",
           "missing",
           "unexpected",
@@ -4410,6 +4411,27 @@
                 "type": "null"
               }
             ]
+          },
+          "unlisted": {
+            "type": "boolean",
+            "description": "Whether it's unlisted: its recording isn't on the public site, though its event still has the set"
+          },
+          "unlistedUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unlistedUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4433,7 +4455,10 @@
           "statusUpdatedAt",
           "staffPick",
           "staffPickUpdatedBy",
-          "staffPickUpdatedAt"
+          "staffPickUpdatedAt",
+          "unlisted",
+          "unlistedUpdatedBy",
+          "unlistedUpdatedAt"
         ],
         "additionalProperties": false
       },
@@ -4840,6 +4865,27 @@
               }
             ]
           },
+          "unlisted": {
+            "type": "boolean",
+            "description": "Whether it's unlisted: its recording isn't on the public site, though its event still has the set"
+          },
+          "unlistedUpdatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unlistedUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "session": {
             "type": "object",
             "properties": {
@@ -4923,6 +4969,9 @@
           "staffPick",
           "staffPickUpdatedBy",
           "staffPickUpdatedAt",
+          "unlisted",
+          "unlistedUpdatedBy",
+          "unlistedUpdatedAt",
           "session"
         ],
         "additionalProperties": false
@@ -12097,6 +12146,15 @@
           },
           {
             "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "unlisted",
+            "required": false,
+            "description": "true for only the unlisted sets, false for only the other sets: both when it is left out"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "in": "query",
@@ -12272,7 +12330,7 @@
       },
       "patch": {
         "operationId": "update_set",
-        "summary": "Changes a set, only the fields it's given, but not its session, its place among the session's sets, or its status, and returns its session. Removing its video resets its video offset to 0",
+        "summary": "Changes a set, only the fields it's given, but not its session, its place among the session's sets, its status, or whether it's a staff pick or unlisted, and returns its session. Removing its video resets its video offset to 0",
         "tags": [
           "Sessions"
         ],
@@ -12867,6 +12925,122 @@
         }
       }
     },
+    "/api/admin/sets/{id}/unlisted": {
+      "put": {
+        "operationId": "update_set_unlisted",
+        "summary": "Unlists a set, or lists it again, without counting as changing the set (`updatedBy`), and returns its session. Unlisting it takes its recording off the public site: the set leaves the public sets and the week's staff picks, and is skipped in the radio's rotation, which can change what's on air, while its event keeps it, without its recording. The recording stays on SoundCloud and YouTube",
+        "tags": [
+          "Sessions"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "unlisted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "unlisted"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/Session"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "session"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/sets/{id}/position": {
       "put": {
         "operationId": "update_set_position",
@@ -13429,7 +13603,7 @@
     "/api/sets": {
       "get": {
         "operationId": "list_public_sets",
-        "summary": "The public sets, those of Parking Radio's events, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
+        "summary": "The public sets, those of Parking Radio's events but the unlisted ones, cancelled ones included, each with a few of its event's fields, or only those that match the filters given, the most recent event first, then in their order",
         "tags": [
           "Events"
         ],
@@ -13612,7 +13786,7 @@
     "/api/sets/{id}": {
       "get": {
         "operationId": "get_public_set",
-        "summary": "A public set, a set of one of Parking Radio's events, with a few of its event's fields",
+        "summary": "A public set, a set of one of Parking Radio's events that isn't unlisted, with a few of its event's fields",
         "tags": [
           "Events"
         ],

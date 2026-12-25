@@ -23,8 +23,8 @@ test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in
   test.skip(!oncePerServer, 'seeding is the same whatever the screen')
   await logIn(page)
   await expect(adminMenu(page)).toBeAttached()
-  // Those of a session that isn't announced can't be in it.
-  const sets = SEED_SESSIONS.filter((session) => session.announced).flatMap((session) => session.sets.filter((set) => set.soundcloudTrack))
+  // Those of a session that isn't announced can't be in it, nor can the unlisted ones.
+  const sets = SEED_SESSIONS.filter((session) => session.announced).flatMap((session) => session.sets.filter((set) => set.soundcloudTrack && !set.unlisted))
   const inRotation = sets.filter((set) => set.rotation)
   // Told apart by their videos, from the play head, which moves along with time: the seeded order, around.
   const rotation = await getRotation(page)
@@ -39,6 +39,8 @@ test("the radio's rotation of sets has the seeded sets that seed-data.ts puts in
   expect(candidates.sets.map((set) => set.youtubeVideo!.id)).toEqual(
     expect.arrayContaining(sets.filter((set) => !set.rotation && set.youtubeVideo).map((set) => set.youtubeVideo)),
   )
+  const [unlisted] = SEED_SESSIONS.flatMap((session) => session.sets.filter((set) => set.unlisted))
+  expect(candidates.sets.map((set) => set.youtubeVideo!.id)).not.toContain(unlisted.youtubeVideo)
 })
 
 // How far into the set of the row `row` the radio is, on the row under the play head.
