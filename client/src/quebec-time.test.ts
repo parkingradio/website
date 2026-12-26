@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, daysBetween, formatDay, formatMinutes, formatMonth, formatTime, gridDays, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants, shiftMonth } from './quebec-time'
+import { addDays, daysBetween, formatDay, formatMinutes, formatMonth, formatTime, gridDays, quebecDateTime, quebecDayAndTime, quebecInstant, quebecInstants, shiftMonth, startOfWeek } from './quebec-time'
 
 describe('Québec time', () => {
   afterEach(() => {
@@ -99,6 +99,14 @@ describe('Québec time', () => {
     expect(formatShortDay('2026-10-07')).toBe('7\u00a0oct.\u00a02026')
     // Wednesday in Tokyo, but still Tuesday in Québec.
     expect(formatShortWeekday('2026-12-23T04:40:00Z')).toBe('mar.')
+  })
+})
+
+describe('startOfWeek', () => {
+  it('gives the Sunday of the week, from Sunday to Saturday, in the month before too', () => {
+    expect(startOfWeek('2026-09-27')).toBe('2026-09-27')
+    expect(startOfWeek('2026-10-01')).toBe('2026-09-27')
+    expect(startOfWeek('2026-10-03')).toBe('2026-09-27')
   })
 })
 

@@ -371,17 +371,45 @@ describe('cette semaine', () => {
       day.querySelector('.nothing')?.textContent,
     ])
 
-  it('shows the next 7 days from today, with the events that start each day, or a dash', () => {
+  // The column of the day of the month `number`, and the classes of its events.
+  const columnOf = (number: number) => [...document.querySelectorAll('.week > ol > li')].find((day) => day.querySelector('.day')!.textContent === String(number))!
+  const classesOf = (number: number) => [...columnOf(number).querySelectorAll('ul li')].map((event) => event.className)
+
+  it('shows the current week, from Sunday to Saturday, with the events that start each day, or a dash', () => {
     renderList()
     expect(days()).toEqual([
+      ['27 dim', [], '—'],
+      ['28 lun', [], '—'],
+      ['29 mar', [], '—'],
+      ['30 mer', [], '—'],
       ['1 auj.', [], '—'],
       ['2 demain', [], '—'],
       ['3 sam', ['18 h – 21 hSYNTH MEETUPSOPEN JAM', '21 h – 23 h 30GUEST MIXESAurore / Brume / Cyan'], undefined],
-      ['4 dim', [], '—'],
-      ['5 lun', [], '—'],
-      ['6 mar', [], '—'],
-      ['7 mer', [], '—'],
     ])
+    expect(columnOf(1)).toHaveAttribute('aria-current', 'date')
+    expect(document.querySelectorAll('.week [aria-current]')).toHaveLength(1)
+  })
+
+  it('greys out the days before today, and the past events, those over earlier today included, but not one still going on', () => {
+    // On Thursday, October 1, at noon: a cancelled one on Monday, one from yesterday evening that's still going on, and
+    // two today.
+    const past = [
+      publicEvent({ id: 'morning', title: 'MATIN', start: '2026-10-01T08:00:00-04:00', end: '2026-10-01T10:00:00-04:00' }),
+      publicEvent({ id: 'monday', title: 'LUNDI', start: '2026-09-28T20:00:00-04:00', end: '2026-09-28T22:00:00-04:00', cancelled: true }),
+    ]
+    const upcoming = [
+      publicEvent({ id: 'going-on', title: 'MARATHON', start: '2026-09-30T20:00:00-04:00', end: '2026-10-01T14:00:00-04:00' }),
+      publicEvent({ id: 'evening', title: 'SOIR', start: '2026-10-01T20:00:00-04:00', end: '2026-10-01T22:00:00-04:00' }),
+    ]
+    renderList({ ok: true, upcoming, past })
+    expect([27, 28, 29, 30, 1, 2, 3].map((day) => columnOf(day).className)).toEqual(['empty before-today', 'before-today', 'empty before-today', 'before-today', '', 'empty', 'empty'])
+    expect(classesOf(28)).toEqual(['past cancelled'])
+    expect(columnOf(28).querySelector('ul li')).toHaveTextContent(/annulé$/)
+    expect(classesOf(30)).toEqual([''])
+    expect([...columnOf(1).querySelectorAll('.title')].map((title) => title.textContent)).toEqual(['MATIN', 'SOIR'])
+    expect(classesOf(1)).toEqual(['past', ''])
+    // The past ones are only in the week, not in the list.
+    expect(lineTitles()).toEqual(['MARATHON', 'SOIR'])
   })
 
   it('crosses out a cancelled event, with an « annulé » tag, and the performers of its sets', () => {
@@ -403,10 +431,12 @@ describe('cette semaine', () => {
     expect(within(mixes).queryAllByRole('link')).toHaveLength(0)
   })
 
-  it('lists an event that started yesterday and is still going on only in the list', () => {
+  it('leaves an event that started before the week, and is still going on, to the list', () => {
+    // On Sunday, October 4, at 1 h.
     vi.setSystemTime(new Date('2026-10-04T01:00:00-04:00'))
-    renderList({ ...events, upcoming: events.upcoming.slice(1) })
+    renderList({ ...events, upcoming: [{ ...events.upcoming[1], end: '2026-10-04T02:00:00-04:00' }, ...events.upcoming.slice(2)] })
     expect(days()[0]).toEqual(['4 auj.', [], '—'])
+    expect(document.querySelector('.week')).not.toHaveTextContent('GUEST MIXES')
     expect(lineTitles()[0]).toBe('GUEST MIXES')
   })
 
@@ -423,16 +453,16 @@ describe('cette semaine', () => {
     expect(screen.queryByRole('heading', { name: 'cette semaine' })).toBeNull()
   })
 
-  it("starts from today in Québec, whatever the browser's time zone", async () => {
-    // 23 h 30 on October 1 in Québec, which is already October 2 in Tokyo. Loaded again in Tokyo's time zone, since
-    // formatters keep the one they're created in.
+  it("shows the week it is in Québec, whatever the browser's time zone", async () => {
+    // 23 h 30 on Saturday, October 3, in Québec, which is already Sunday in Tokyo. Loaded again in Tokyo's time zone,
+    // since formatters keep the one they're created in.
     vi.stubEnv('TZ', 'Asia/Tokyo')
     vi.resetModules()
     try {
-      vi.setSystemTime(new Date('2026-10-01T23:30:00-04:00'))
+      vi.setSystemTime(new Date('2026-10-03T23:30:00-04:00'))
       const { ProgrammationPage: TokyoPage } = await import('./programmation')
       render(<TokyoPage upcoming={events.upcoming} past={events.past} />)
-      expect(days().slice(0, 3).map(([day]) => day)).toEqual(['1 auj.', '2 demain', '3 sam'])
+      expect(days().map(([day]) => day)).toEqual(['27 dim', '28 lun', '29 mar', '30 mer', '1 jeu', '2 ven', '3 auj.'])
       expect(lines()[0].querySelector('.date')).toHaveTextContent('sam 3')
     } finally {
       vi.unstubAllEnvs()

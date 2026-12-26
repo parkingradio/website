@@ -62,14 +62,19 @@ single row that scrolls sideways, with "tout effacer" after it, always in view.
 
 ## Cette semaine
 
-In "à venir", while it's not filtering and has events, even when none is in the next 7 days: "cette semaine", the next
-7 days, from today, in Québec, one column per day. Each column has the day of the month, with "auj." for today, which
-stands out, "demain" for tomorrow, or the day of the week, e.g. "lun", and then the upcoming events that start that day,
-or "—" when there are none, and then the day is greyed out. So an event that started the day before and is still going
-on is only in the list. Each event has its times, its title and its lineup, as in the list, and, when it's cancelled,
-it's crossed out, with an "annulé" tag, as in the list too. They're in the list as well. The box of an event that has an
-event on RA links to it, the whole box (see [Boxes linking to RA](#boxes-linking-to-ra)). On narrow screens like phones,
-the days scroll sideways, a few at a time, and the boxes aren't links: the list's lines have theirs.
+In "à venir", while it's not filtering and has events, even when none is this week: "cette semaine", the current week in
+Québec, from Sunday to Saturday, one column per day. Each column has the day of the month, with "auj." for today, which
+stands out, "demain" for tomorrow, or the day of the week, e.g. "lun", and then the events that start that day, upcoming
+and past, or "—" on a grey background when there are none. The numbers of the days before today, and the past events, are
+greyed out, as in the calendar. An event that's still going on isn't greyed out, even under the day before. One that
+started before the week is only in the list. Each event has its times, its title and its lineup, as in the list, and,
+when it's cancelled, it's crossed out, with an "annulé" tag, as in the list too. The upcoming ones are in the list as
+well. The box of an event that has an event on RA links to it, the whole box (see
+[Boxes linking to RA](#boxes-linking-to-ra)).
+
+On narrow screens like phones, the days scroll sideways, a few at a time, and the boxes aren't links: the lists' lines
+have theirs. The row starts at today, or as far as it goes, each time the week shows, and again when the days' width
+changes, e.g. when a phone is rotated, without animation, and without scrolling the page.
 
 ## The list
 

@@ -147,13 +147,16 @@ export const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
 // 0 for Sunday, up to 6 for Saturday.
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 
+// The Sunday that the week of `day` ("YYYY-MM-DD") starts on, as in Québec.
+export const startOfWeek = (day: string) => addDays(day, -weekday(day))
+
 // The days of the grid of `month` ("YYYY-MM") in a calendar whose weeks start on Sunday, as in Québec: from the Sunday of
 // its first week to the Saturday of its last, 4 to 6 weeks.
 export function gridDays(month: string): string[] {
   const first = `${month}-01`
   const last = addDays(`${shiftMonth(month, 1)}-01`, -1)
-  const from = addDays(first, -weekday(first))
-  const to = addDays(last, 6 - weekday(last))
+  const from = startOfWeek(first)
+  const to = addDays(startOfWeek(last), 6)
   return Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i))
 }
 

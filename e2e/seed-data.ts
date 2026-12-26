@@ -1078,7 +1078,7 @@ export const SEED_SESSIONS: SeedSession[] = [
     sets: [],
   },
   // Upcoming synth meetups, announced, so that Synth Meetups lists them: one with its event on RA and a flyer, in two
-  // days, so that it's in Programmation's "cette semaine", the other with neither.
+  // days, so in Programmation's "cette semaine" unless that's next week, the other with neither.
   {
     type: 'synth-meetup',
     announced: true,
