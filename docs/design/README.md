@@ -57,7 +57,7 @@ design: when they disagree, these documents still win.
 | [Architecture](client/architecture.md) | The single-page application, the navigation bar, and what every page shares |
 | [Navigation bar (legacy)](client/navigation-bar-legacy.md) | The navigation bar while the `nouveau-menu` feature flag is off, with its links in a drawer on narrow screens |
 | [Player](client/player.md) | The audio player shared by every page, which plays the radio and recorded sets on their own, with their videos, and the radio's picture: their states, and what changes them |
-| [Home](client/home.md) | The main page: the rotation's artists in a band, the radio's picture and the chat, « Aujourd'hui », the rotation's sets of the next 24 hours, and ℗picks, the week's staff picks |
+| [Home](client/home.md) | The main page: the rotation's artists in a band, the radio's picture and the chat, « Aujourd'hui », the rotation's sets of the next 24 hours, ℗picks, the week's staff picks, and links to À propos and Appliquer |
 | [Home (legacy)](client/home-legacy.md) | Home while the `nouvel-accueil` feature flag is off |
 | [Archives](client/archives.md) | The recorded sets, which the player plays, with or without their video, with their links to SoundCloud |
 | [Archives (legacy)](client/archives-legacy.md) | Archives while the `nouvelles-archives` feature flag is off: SoundCloud's player |
@@ -66,6 +66,7 @@ design: when they disagree, these documents still win.
 | [Synth Meetups](client/synth-meetups.md) | The Synth Meetups |
 | [Appliquer](client/appliquer.md) | The form artists apply through |
 | [Contribuer](client/contribuer.md) | Donations |
+| [À propos](client/a-propos.md) | What Parking Radio is |
 | [Confidentialité](client/confidentialite.md) | The site's privacy policy |
 | [Page introuvable](client/not-found.md) | Any URL that isn't one of the site's pages |
 | [Admin](client/admin/layout.md) | What every admin page shares: logging in, the menu, what each role sees |

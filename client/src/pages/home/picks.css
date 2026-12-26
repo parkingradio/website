@@ -50,11 +50,6 @@
     --edge: 1rem;
     padding-inline: var(--edge);
   }
-
-  /* Right under the chat, when « Aujourd'hui » doesn't show. */
-  .home-row + .home-picks {
-    padding-top: 1.5rem;
-  }
 }
 
 /* On phones, where « Aujourd'hui » is laid out for them too (see today.css), the row is swiped. */

@@ -4,7 +4,7 @@ import { loadedValue, useApi } from '../../api/use-api'
 import { PreparedVideos, SetCard } from '../archives/set-parts'
 import './picks.css'
 
-// ℗picks, at the bottom of the home page (see "℗picks" in docs/design/client/home.md): the week's staff picks, as
+// ℗picks, on the home page (see "℗picks" in docs/design/client/home.md): the week's staff picks, as
 // Archives' cards, in a row that scrolls sideways, with arrows. It shows without cards while they're read, and goes
 // away if they can't be, or if there are none.
 export function Picks() {

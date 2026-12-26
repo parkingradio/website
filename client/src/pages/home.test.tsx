@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
 import { PlayerProvider } from '../player/player'
-import { configWith } from '../test-utils'
+import { configWith, spaced } from '../test-utils'
 import { PictureProvider } from '../video/picture-provider'
 import { Home } from './home'
 import { DISCORD_CHAT_URL } from './home/chat'
@@ -38,7 +38,7 @@ describe('Home', () => {
   // own tests): here, they wait for it.
   beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))))
 
-  it("shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », then ℗picks, while the `nouvel-accueil` flag is on", () => {
+  it("shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », then ℗picks, then the links to À propos and Appliquer, while the `nouvel-accueil` flag is on", () => {
     const { container } = renderHome(ON)
 
     const home = container.querySelector('.home')!
@@ -51,8 +51,14 @@ describe('Home', () => {
     // What « Aujourd'hui » and ℗picks show is checked by their own tests (home/today.test.tsx and home/picks.test.tsx).
     const today = row.nextElementSibling!
     expect(today).toHaveClass('today')
-    expect(today.nextElementSibling).toBe(screen.getByRole('region', { name: '℗picks' }))
-    expect(today.nextElementSibling).toBe(home.lastElementChild)
+    const picks = today.nextElementSibling!
+    expect(picks).toBe(screen.getByRole('region', { name: '℗picks' }))
+    const links = picks.nextElementSibling as HTMLElement
+    expect(within(links).getAllByRole('link').map((link) => [spaced(link.textContent), link.getAttribute('href')])).toEqual([
+      ['À propos → le projet parking.radio', '/a-propos'],
+      ['Appliquer → jouer à parking.radio', '/appliquer'],
+    ])
+    expect(links).toBe(home.lastElementChild)
     expect(container.querySelector('.rotation-banner')).not.toBeInTheDocument()
   })
 
@@ -62,6 +68,7 @@ describe('Home', () => {
     // What it shows is checked by its own tests (home-legacy.test.tsx).
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
     expect(container.querySelector('.band')).not.toBeInTheDocument()
+    expect(container.querySelector('.home-links')).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'chat Discord' })).not.toBeInTheDocument()
   })
 

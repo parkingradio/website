@@ -41,6 +41,7 @@ move through something or back, e.g. « suivante → », a month's or a week's a
 ## Navigation bar
 
 All pages share a common navigation bar at the top, from which all pages can be reached, except
+[À propos](a-propos.md), which only [Home](home.md#à-propos-and-appliquer) links to, and
 [Confidentialité](confidentialite.md), which every page links to from its footer (see [Footer](#footer)). It stays at
 the top of the screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short
 screens, like a phone held sideways, where it scrolls away to leave the page room. The navigation bar and the player's

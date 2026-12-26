@@ -585,4 +585,43 @@ test.describe('the new page', () => {
       expect(await scrollsSideways(page)).toBe(false)
     })
   })
+
+  test('the links to À propos and Appliquer are side by side under ℗picks, within the page’s margins, from edge to edge on narrow screens, and one under the other on phones', async ({ page, isMobile }) => {
+    await page.goto('/')
+    const about = page.getByRole('link', { name: 'À propos → le projet parking.radio' })
+    await expect(about).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Appliquer → jouer à parking.radio' })).toBeVisible()
+    const lines = page.locator('.home-links')
+    // Both at once, since the row moves down as ℗picks' cards arrive.
+    const boxes = () =>
+      lines.getByRole('link').evaluateAll((links) =>
+        links.map((link) => {
+          const { left, top, right, bottom } = link.getBoundingClientRect()
+          return { left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom) }
+        }),
+      )
+
+    if (isMobile) {
+      const width = page.viewportSize()!.width
+      const [first, second] = await boxes()
+      expect(first).toMatchObject({ left: 0, right: width })
+      expect(second).toMatchObject({ left: 0, right: width, top: first.bottom })
+    } else {
+      // Then on an iPad held upright.
+      for (const viewport of [page.viewportSize()!, { width: 820, height: 1180 }]) {
+        await page.setViewportSize(viewport)
+        const { left, right } = await boxOf(page.locator('.today-frame'))
+        await expect.poll(() => boxOf(lines)).toMatchObject({ left, right })
+        const [first, second] = await boxes()
+        expect(second).toMatchObject({ top: first.top, bottom: first.bottom, left: first.right })
+        expect(Math.abs(first.right - first.left - (second.right - second.left))).toBeLessThanOrEqual(1)
+      }
+    }
+    expect(await scrollsSideways(page)).toBe(false)
+
+    // Nothing else links to À propos.
+    await about.click()
+    await expect(page).toHaveURL('/a-propos')
+    await expect(page.getByRole('heading', { level: 1, name: 'À propos' })).toBeVisible()
+  })
 })

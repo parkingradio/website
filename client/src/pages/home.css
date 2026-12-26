@@ -71,6 +71,12 @@
     padding: 0;
   }
 
+  /* What's right under the chat is apart from it, except « Aujourd'hui », which it touches: when « Aujourd'hui » doesn't
+     show, ℗picks, or the links under it. */
+  .home-row + :not(.today) {
+    margin-top: 1.5rem;
+  }
+
   .home-chat {
     contain: none;
     aspect-ratio: 16 / 11;
