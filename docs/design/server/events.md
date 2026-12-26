@@ -160,6 +160,7 @@ Fails with 404 when there's no such set, when its session isn't announced, or wh
 |---|---|---|
 | `ok` | `true` | |
 | `url` | string | An HLS playlist on SoundCloud's CDN, which needs no credentials |
+| `format` | string | What its audio is in: `"aac"`, or `"mp3"` when SoundCloud doesn't give the track in AAC at 160 kbps (see [Streams, in Radio](radio.md#streams)). Some browsers, e.g. Chrome, play HLS themselves, but not in MP3 |
 | `expiresAt` | string | When `url` stops working: the playlist has to be loaded by then. The audio it lists stays available for a while longer (about 2 hours), enough to play the set through |
 
 Where to stream a public set from: its track on SoundCloud, for every public set that has a `soundcloudTrack`, cancelled

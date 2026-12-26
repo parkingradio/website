@@ -5073,6 +5073,8 @@ export interface components {
             /** @constant */
             ok: true;
             url: string;
+            /** @enum {string} */
+            format: "aac" | "mp3";
             /** Format: date-time */
             expiresAt: string;
         };

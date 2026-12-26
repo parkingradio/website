@@ -31,7 +31,7 @@ import type { TrackReads } from './track-reads.js'
 
 export type RotationTestApp = { database: TestDatabase; app: FastifyInstance; reads: TrackReads }
 
-export const HLS_STREAM: SoundCloudClient['hlsStream'] = async (trackId) => ({ url: `https://cdn.test/${encodeURIComponent(trackId)}.m3u8`, expiresAt: Date.now() + 7_200_000 })
+export const HLS_STREAM: SoundCloudClient['hlsStream'] = async (trackId) => ({ url: `https://cdn.test/${encodeURIComponent(trackId)}.m3u8`, format: 'aac', expiresAt: Date.now() + 7_200_000 })
 
 // What SoundCloud says of tracks together, as `readTrack` says of each: it leaves out those that are missing.
 export const together =

@@ -1,6 +1,7 @@
+import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 
-// What the player's tests share: stand-ins for hls.js and for the system's media controls.
+// What the player's tests share: stand-ins for hls.js, for Chrome's own HLS and for the system's media controls.
 
 /**
  * A stand-in for hls.js, for browsers that don't play HLS themselves, which a test has the player use with
@@ -32,6 +33,8 @@ export class FakeHls {
 
   attachMedia(media: HTMLMediaElement) {
     this.media = media
+    // It gives it a stream of its own.
+    media.load()
   }
 
   destroy() {
@@ -45,6 +48,38 @@ export class FakeHls {
 }
 
 export const hlsInstances: FakeHls[] = []
+
+/** Lets what's under way happen, e.g. YouTube's player being made, so that a test can check that nothing more did. */
+export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+/**
+ * Has audio elements, whose methods the test already mocks, say whether they're paused, in a browser that has the
+ * MediaSource that hls.js needs, and plays HLS itself, but not in MP3, like Chrome. Returns what has `audio` fail to load
+ * its stream: it then refuses to play until it's given another one, e.g. by hls.js.
+ */
+export function stubChrome(): (audio: HTMLMediaElement) => void {
+  vi.stubGlobal('MediaSource', class {})
+  const media = HTMLMediaElement.prototype
+  let paused = true
+  let failed = false
+  vi.spyOn(media, 'paused', 'get').mockImplementation(() => paused)
+  vi.mocked(media.play).mockImplementation(async () => {
+    if (failed) throw new DOMException('The element has no supported sources.', 'NotSupportedError')
+    paused = false
+  })
+  vi.mocked(media.pause).mockImplementation(() => {
+    paused = true
+  })
+  vi.mocked(media.load).mockImplementation(() => {
+    failed = false
+  })
+  return (audio) => {
+    failed = true
+    act(() => {
+      audio.dispatchEvent(new Event('error'))
+    })
+  }
+}
 
 /**
  * Stands in for the system's media controls, which jsdom doesn't have, until `navigator.mediaSession` is deleted again:

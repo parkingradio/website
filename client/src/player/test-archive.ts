@@ -23,7 +23,7 @@ export const airing = (live: Schema<'LiveVideo'> | null = null) => ({
   current: { set: AURORE, startedAt: new Date(Date.now() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 },
   upcoming: [],
 })
-export const stream = (id: string, expiresAt = IN_AN_HOUR()) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, expiresAt })
+export const stream = (id: string, expiresAt = IN_AN_HOUR()) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, format: 'aac', expiresAt })
 export const NOT_PLAYABLE = () => withStatus(404, { ok: false, error: 'Not a public set that can be played' })
 export const UNAVAILABLE = () => withStatus(503, { ok: false, error: 'This set cannot be played right now' })
 export const streamAsks = (id: string) => requestsTo('GET', `/api/sets/${id}/stream`).length

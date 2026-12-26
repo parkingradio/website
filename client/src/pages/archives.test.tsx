@@ -342,7 +342,7 @@ describe('playing a set', () => {
       .mocked(fetch)
       .mock.calls.map(([input]) => new URL((input as Request).url).pathname)
       .filter((path) => STREAM.test(path))
-  const stream = (id: string) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
+  const stream = (id: string) => ({ ok: true, url: `https://cdn.test/${id}.m3u8`, format: 'aac', expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
   const equalizer = (of: HTMLElement) => of.querySelector('.equalizer')
 
   // The browser plays HLS itself, like Safari, and plays what it's asked to.

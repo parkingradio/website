@@ -30,7 +30,7 @@ async function filmedOnAir(page: Page) {
     route.fulfill({ json: { ok: true, current: { set: SET, startedAt: new Date(NOW.getTime() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 }, upcoming: [] } }),
   )
   await page.route(`/api/sets/${SET.id}/stream`, (route) =>
-    route.fulfill({ json: { ok: true, url: 'https://cdn.test/aurore.m3u8', expiresAt: new Date(NOW.getTime() + 60 * 60 * 1000).toISOString() } }),
+    route.fulfill({ json: { ok: true, url: 'https://cdn.test/aurore.m3u8', format: 'aac', expiresAt: new Date(NOW.getTime() + 60 * 60 * 1000).toISOString() } }),
   )
 }
 
