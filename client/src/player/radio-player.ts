@@ -769,7 +769,7 @@ export class RadioPlayer {
     // As it's shown now, e.g. with a performer's new name, when it's asked for again.
     const { playing } = this.state
     this.update({ playing: playing && sameSet(playing, onAir) ? playing : onAir, loading: true })
-    this.stopStream = playStream(this.audio, stream.url, () => positionAt(onAir, Date.now()), {
+    this.stopStream = playStream(this.audio, stream, () => positionAt(onAir, Date.now()), {
       // The stream is dropped right away, so that it isn't paused, or played again, while it doesn't work.
       onError: () => {
         this.stopPlaying()

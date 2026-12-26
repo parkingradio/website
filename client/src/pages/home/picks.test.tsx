@@ -22,7 +22,7 @@ const SETS = [
 function renderPicks(picks: Body | Promise<Body>) {
   mockFetch({
     '/api/weekly-staff-picks': picks,
-    '/api/sets/cyan/stream': { ok: true, url: 'https://cdn.test/cyan.m3u8', expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() },
+    '/api/sets/cyan/stream': { ok: true, url: 'https://cdn.test/cyan.m3u8', format: 'aac', expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() },
   })
   return render(
     <StrictMode>

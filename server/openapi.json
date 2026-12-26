@@ -4659,6 +4659,13 @@
           "url": {
             "type": "string"
           },
+          "format": {
+            "type": "string",
+            "enum": [
+              "aac",
+              "mp3"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time"
@@ -4667,6 +4674,7 @@
         "required": [
           "ok",
           "url",
+          "format",
           "expiresAt"
         ],
         "additionalProperties": false

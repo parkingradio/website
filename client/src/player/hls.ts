@@ -1,5 +1,8 @@
+import type { Schema } from '../api/client'
+
 // Sets are streamed as HLS playlists on SoundCloud's CDN (see `GET /api/sets/:id/stream`). Safari, and recent
-// versions of Chrome, play HLS themselves. Other browsers, like Firefox, go through hls.js, which is only loaded for them.
+// versions of Chrome, play HLS themselves, but Chrome not in MP3, which some sets are only in. Other browsers, like
+// Firefox, go through hls.js, and so does Chrome for MP3. It's only loaded when it's needed.
 
 // The light build is enough: it leaves out subtitles, alternate audio tracks and DRM, which the streams don't use.
 type HlsModule = typeof import('hls.js/light')
@@ -25,41 +28,62 @@ function loadHls(): Promise<HlsModule> {
 }
 
 type Callbacks = {
-  // The stream can't be played anymore, e.g. because its URL expired: a new one has to be asked for. It's reported by
-  // the audio element where the browser plays HLS itself, and by hls.js otherwise.
+  // The stream can't be played, or not anymore, e.g. because its URL expired: a new one has to be asked for. It's reported
+  // by the audio element where the browser plays it itself, and by hls.js otherwise.
   onError: () => void
   // The browser refused to start playing, e.g. because it wasn't in answer to a click.
   onBlocked: () => void
 }
 
 /**
- * Plays the HLS playlist at `url` in `audio`, from `position()` seconds into it. `position` is only called once the
- * playlist has loaded, so that the time that took doesn't put the radio behind. Returns a function that stops it.
+ * Plays a set's stream in `audio`, from `position()` seconds into it. Returns a function that stops it.
  *
  * Where the browser plays HLS itself, playing starts right away, so that a browser that only lets a page play sound in
- * answer to a click (like Safari) still counts it as one.
+ * answer to a click (like Safari) still counts it as one, and `position` is only called once the playlist has loaded, so
+ * that the time that took doesn't put the radio behind. hls.js is given the position before it loads the playlist.
+ *
+ * A browser can't be asked whether it plays HLS in MP3: Chrome says it probably does. So a stream in MP3 that fails before
+ * it has loaded goes on through hls.js, whatever the reason, since the browser gives the same error once the URL has
+ * expired. iPhones don't have the MediaSource it needs, and play MP3 themselves.
  */
-export function playStream(audio: HTMLAudioElement, url: string, position: () => number, callbacks: Callbacks): () => void {
-  if (playsHlsNatively()) {
-    const seek = () => {
-      audio.currentTime = position()
-    }
-    audio.addEventListener('loadedmetadata', seek, { once: true })
-    audio.addEventListener('error', callbacks.onError)
-    audio.src = url
-    play(audio, callbacks.onBlocked)
-    return () => {
-      audio.removeEventListener('loadedmetadata', seek)
-      audio.removeEventListener('error', callbacks.onError)
-      stopAudio(audio)
-    }
-  }
+export function playStream(audio: HTMLAudioElement, { url, format }: Schema<'SetStream'>, position: () => number, callbacks: Callbacks): () => void {
+  if (!playsHlsNatively()) return playThroughHls(audio, url, position, callbacks)
 
+  let loaded = false
+  let stop = () => stopAudio(audio)
+  const onLoaded = () => {
+    loaded = true
+    audio.currentTime = position()
+  }
+  const onError = () => {
+    if (loaded || format !== 'mp3' || !('MediaSource' in window)) return callbacks.onError()
+    stopListening()
+    stop = playThroughHls(audio, url, position, callbacks, true)
+  }
+  const stopListening = () => {
+    audio.removeEventListener('loadedmetadata', onLoaded)
+    audio.removeEventListener('error', onError)
+  }
+  audio.addEventListener('loadedmetadata', onLoaded, { once: true })
+  audio.addEventListener('error', onError)
+  audio.src = url
+  play(audio, callbacks.onBlocked)
+  return () => {
+    stopListening()
+    stop()
+  }
+}
+
+// `takingOver` says that `audio` was already asked to play the stream, which the browser failed to load.
+function playThroughHls(audio: HTMLAudioElement, url: string, position: () => number, callbacks: Callbacks, takingOver = false): () => void {
   let stopped = false
   let hls: InstanceType<HlsModule['default']> | null = null
   loadHls()
     .then(({ default: Hls }) => {
       if (stopped) return
+      // It was paused meanwhile, so its stream is dropped, to be asked for again. It isn't kept without playing: if the
+      // visitor has pressed play again since, the browser refused to, having failed to load it, and it would never start.
+      if (takingOver && audio.paused) return callbacks.onError()
       hls = new Hls({ startPosition: position() })
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) callbacks.onError()

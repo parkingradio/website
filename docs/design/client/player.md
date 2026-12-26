@@ -198,9 +198,11 @@ it last heard of goes on.
 ## Streams
 
 The sets are streamed from SoundCloud, in HLS. Browsers that can't play HLS themselves (e.g. Firefox) play it through a
-library, which only they load. The player gets the stream of the set on air ahead of time, so that pressing play can
-start it right away. When a stream stops working, e.g. because its address expired, the player asks for it again and
-picks up where the radio is at. If that keeps failing, or if the browser refuses to play, the radio stops.
+library, which is only loaded when it's needed. So do those that play HLS themselves but fail to load a stream in MP3
+(e.g. Chrome), from where the radio, or the set, is at by then. The player gets the stream of the set on air ahead of
+time, so that pressing play can start it right away. When a stream stops working, e.g. because its address expired, the
+player asks for it again and picks up where the radio is at. If that keeps failing, or if the browser refuses to play,
+the radio stops.
 
 A set from Archives' stream is only asked for once it's played, never ahead of time, since SoundCloud limits how many
 streams the app gets a day (see [Streams, in Radio](../server/radio.md#streams)), so playing it waits for the server.

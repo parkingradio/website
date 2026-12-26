@@ -49,7 +49,7 @@ const OnAirNow = z
   })
   .meta({ id: 'OnAirNow' })
 
-const SetStream = z.object({ ok: z.literal(true), url: z.string(), expiresAt: Timestamp }).meta({ id: 'SetStream' })
+const SetStream = z.object({ ok: z.literal(true), url: z.string(), format: z.enum(['aac', 'mp3']), expiresAt: Timestamp }).meta({ id: 'SetStream' })
 
 // A set of the rotation, or one that can be added to it, as the team endpoints give it.
 const RotationCandidate = SetBody.pick({ id: true, performers: true, genres: true, soundcloudTrack: true, youtubeVideo: true, cover: true })
@@ -257,8 +257,8 @@ export async function rotationRoutes(
       if (reason) return reply.status(404).send(NOT_PLAYABLE)
       const client = await soundcloud.client()
       try {
-        const { url, expiresAt } = await streams(client, track.trackId)
-        return { ok: true as const, url, expiresAt: iso(expiresAt) }
+        const { url, format, expiresAt } = await streams(client, track.trackId)
+        return { ok: true as const, url, format, expiresAt: iso(expiresAt) }
       } catch {
         // Which `streams` logs, when SoundCloud doesn't give it.
         return reply.status(503).send(UNAVAILABLE)

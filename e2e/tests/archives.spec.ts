@@ -147,7 +147,7 @@ async function withStreams(page: Page, durationS = 3600) {
   await page.addInitScript(standInMedia, { durationS })
   await page.route(
     (url) => streamOf(url) !== undefined,
-    (route) => route.fulfill({ json: { ok: true, url: `https://cdn.test/${streamOf(route.request().url())}.m3u8`, expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() } }),
+    (route) => route.fulfill({ json: { ok: true, url: `https://cdn.test/${streamOf(route.request().url())}.m3u8`, format: 'aac', expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() } }),
   )
 }
 

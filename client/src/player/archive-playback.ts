@@ -246,7 +246,7 @@ export class ArchivePlayback {
       if (typeof stream !== 'object') return this.halt(stream)
       this.broken = false
       this.dropStream()
-      const stop = playStream(this.audio, stream.url, () => this.position, { onError: this.failed, onBlocked: this.blocked })
+      const stop = playStream(this.audio, stream, () => this.position, { onError: this.failed, onBlocked: this.blocked })
       this.current = { stream, stop }
     })
   }

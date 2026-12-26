@@ -12,7 +12,8 @@ import { usePlayer } from './player-context'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, saveVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
-import { hlsInstances, stubMediaSession } from './test-player'
+import { streamAsks } from './test-archive'
+import { hlsInstances, settle, stubChrome, stubMediaSession } from './test-player'
 import { PlayerState } from '../video/youtube-api'
 
 vi.mock('hls.js/light', async () => ({ default: (await import('./test-player')).FakeHls }))
@@ -51,8 +52,8 @@ function airing(set: Schema<'PublicSet'>, secondsAgo: number, durationMs = 60 * 
   return { ok: true, current: { set, startedAt: new Date(Date.now() - secondsAgo * 1000).toISOString(), durationMs }, upcoming: [] }
 }
 
-function setStream(set: Schema<'PublicSet'>, expiresAt = IN_AN_HOUR()) {
-  return { [`/api/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, expiresAt } }
+function setStream(set: Schema<'PublicSet'>, expiresAt = IN_AN_HOUR(), format: Schema<'SetStream'>['format'] = 'aac') {
+  return { [`/api/sets/${set.id}/stream`]: { ok: true, url: `https://cdn.test/${set.id}.m3u8`, format, expiresAt } }
 }
 
 // The site, with `onAir` on air, AURORE by default, which started a minute ago.
@@ -81,8 +82,6 @@ function fire(type: string) {
 }
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-// Lets what's under way happen, e.g. YouTube's player being made, so that a test can check that nothing more did.
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 // Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
 // `observedWith` is what the observer was last made with.
@@ -263,6 +262,132 @@ describe('the player', () => {
     // Pausing keeps the stream.
     fireEvent.click(screen.getByRole('button', { name: 'pause' }))
     expect(hlsInstances[1].destroyed).toBe(false)
+  })
+
+  describe('a set in MP3', () => {
+    // AURORE is on air, a minute in, and only in MP3, unless `onAir` says otherwise. CYAN is in AAC.
+    const mockMp3 = (onAir = airing(AURORE, 60)) =>
+      mockFetch({ [PLAYER_ON_AIR_URL]: onAir, ...setStream(AURORE, IN_AN_HOUR(), 'mp3'), ...setStream(CYAN) })
+    // Presses play, and waits for the browser to be asked to play the stream itself.
+    async function startMp3() {
+      mockMp3()
+      renderSite()
+      await startRadio()
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    }
+
+    it('goes on through hls.js, where the radio is at by then, when the browser fails to load it, like Chrome', async () => {
+      const failToLoad = stubChrome()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await startMp3()
+      expect(hlsInstances).toHaveLength(0)
+      await later(10 * 1000)
+      failToLoad(audio()!)
+
+      await waitFor(() => expect(hlsInstances).toHaveLength(1))
+      const [hls] = hlsInstances
+      expect(hls.source).toBe('https://cdn.test/aurore.m3u8')
+      expect(hls.media).toBe(audio())
+      expect(hls.config.startPosition).toBeGreaterThanOrEqual(70)
+      expect(hls.config.startPosition).toBeLessThan(75)
+      expect(play).toHaveBeenCalledTimes(2)
+      expect(streamAsks('aurore')).toBe(1)
+      expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+
+      // Once hls.js can't play it either, it's asked for again.
+      fire('playing')
+      act(() => hls.fail())
+      await waitFor(() => expect(streamAsks('aurore')).toBe(2))
+      expect(hls.destroyed).toBe(true)
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    })
+
+    it('is played by a browser that loads it itself, like Safari, which asks for it again when it stops working', async () => {
+      const failToLoad = stubChrome()
+      await startMp3()
+      fire('loadedmetadata')
+      fire('playing')
+      expectAMinuteIn(seekedTo)
+
+      failToLoad(audio()!)
+      await waitFor(() => expect(streamAsks('aurore')).toBe(2))
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+      expect(hlsInstances).toHaveLength(0)
+    })
+
+    it('is asked for again when it fails without the MediaSource that hls.js needs, like on iPhones', async () => {
+      vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false)
+      await startMp3()
+      fire('error')
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+      expect(streamAsks('aurore')).toBe(2)
+      expect(hlsInstances).toHaveLength(0)
+    })
+
+    it('stays paused when it’s paused before hls.js takes over, and plays again', async () => {
+      const failToLoad = stubChrome()
+      await startMp3()
+      failToLoad(audio()!)
+      fireEvent.click(screen.getByRole('button', { name: 'pause' }))
+      await settle()
+      expect(hlsInstances).toHaveLength(0)
+      expect(play).toHaveBeenCalledTimes(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+      failToLoad(audio()!)
+      await waitFor(() => expect(hlsInstances).toHaveLength(1))
+      expectAMinuteIn(hlsInstances[0].config.startPosition)
+    })
+
+    it('plays when it’s paused, then played again, before hls.js takes over', async () => {
+      const failToLoad = stubChrome()
+      await startMp3()
+      failToLoad(audio()!)
+      fireEvent.click(screen.getByRole('button', { name: 'pause' }))
+      fireEvent.click(screen.getByRole('button', { name: 'écouter la radio' }))
+
+      // The browser refused to play it, so it's asked for again.
+      await waitFor(() => expect(streamAsks('aurore')).toBe(2))
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(3))
+      failToLoad(audio()!)
+      await waitFor(() => expect(hlsInstances).toHaveLength(1))
+      expect(audio()!.paused).toBe(false)
+      expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+    })
+
+    it('comes after one in AAC, and before another, which the browser plays itself', async () => {
+      const failToLoad = stubChrome()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      mockMp3(airing(CYAN, 60))
+      renderSite()
+      await playing('cyan')
+
+      mockMp3(airing(AURORE, 0))
+      await later(30 * 1000)
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+      failToLoad(audio()!)
+      await waitFor(() => expect(hlsInstances).toHaveLength(1))
+      fire('playing')
+
+      mockMp3(airing(CYAN, 0))
+      await later(30 * 1000)
+      await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/cyan.m3u8'))
+      expect(hlsInstances).toHaveLength(1)
+      expect(hlsInstances[0].destroyed).toBe(true)
+    })
+  })
+
+  it('asks for a stream in AAC again when the browser fails to load it, without hls.js', async () => {
+    const failToLoad = stubChrome()
+    mockSets()
+    renderSite()
+    await startRadio()
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/aurore.m3u8'))
+    failToLoad(audio()!)
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+    expect(streamAsks('aurore')).toBe(2)
+    expect(hlsInstances).toHaveLength(0)
   })
 
   it('asks for a stream again when it stops working, and stops when it keeps failing', async () => {

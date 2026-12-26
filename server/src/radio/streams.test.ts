@@ -13,7 +13,7 @@ const HOUR = 60 * MINUTE
 // A stream that lasts `lasts`, a new one each time it's asked for, through `client`, and what's logged, line by line.
 function setUp(lasts = 2 * HOUR) {
   let n = 0
-  const hlsStream = vi.fn(async (): Promise<HlsStream> => ({ url: `https://cdn.test/${++n}.m3u8`, expiresAt: Date.now() + lasts }))
+  const hlsStream = vi.fn(async (): Promise<HlsStream> => ({ url: `https://cdn.test/${++n}.m3u8`, format: 'aac', expiresAt: Date.now() + lasts }))
   const client = { hlsStream } as unknown as SoundCloudClient
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger

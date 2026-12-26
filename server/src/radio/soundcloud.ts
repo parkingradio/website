@@ -123,11 +123,14 @@ function linkForm(link: string): string {
 // renamed, and its link, e.g. "https://soundcloud.com/parkingdotradio".
 export type SoundCloudUser = { urn: string; url: string }
 
-// The formats a track is streamed in, the preferred one first: SoundCloud doesn't have every track in each of them.
-const STREAM_FORMATS = ['hls_aac_160_url', 'hls_aac_96_url']
-// What else SoundCloud is known to give: MP3, which Chrome doesn't play in HLS on its own, as the player has it do (see
-// client/src/player/hls.ts), and a preview.
-const OTHER_FORMATS = ['hls_mp3_128_url', 'preview_mp3_128_url']
+// What a track's stream can be in, with the field SoundCloud gives it in, the preferred one first: it only gives some
+// tracks in MP3.
+const STREAM_FORMATS = [
+  { field: 'hls_aac_160_url', format: 'aac' },
+  { field: 'hls_mp3_128_url', format: 'mp3' },
+] as const
+// The other fields SoundCloud is known to give, or documents, which aren't streamed: AAC at 96 kbps, and a preview.
+const OTHER_FIELDS = ['hls_aac_96_url', 'preview_mp3_128_url']
 const Streams = z.record(z.string(), z.unknown())
 const StreamUrl = z.string().startsWith(`${API_ORIGIN}/`)
 
@@ -140,6 +143,7 @@ const CloudFrontPolicy = z.object({
 
 export type HlsStream = {
   url: string
+  format: 'aac' | 'mp3'
   // When `url` stops working, in milliseconds since the epoch.
   expiresAt: number
 }
@@ -316,7 +320,7 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
     /** Where a track can be streamed from, without credentials. */
     async hlsStream(trackId: string): Promise<HlsStream> {
       const path = `/tracks/${trackUrn(trackId)}/streams`
-      const streamUrl = preferredStream(await getJson(`${API_ORIGIN}${path}`, Streams), path)
+      const { url: streamUrl, format } = preferredStream(await getJson(`${API_ORIGIN}${path}`, Streams), path)
       // That URL is on the API, so it needs the token. It redirects to a signed URL on SoundCloud's CDN,
       // which doesn't, and that's what's handed out. Following the redirect would download the HLS playlist.
       // Errors don't quote the signed URL, which anyone can stream from.
@@ -327,24 +331,27 @@ export function soundCloudClient({ clientId, clientSecret }: SoundCloudCredentia
       if (response.status < 300 || !location?.startsWith('https://')) {
         throw new UnexpectedAnswer(`SoundCloud did not redirect to a stream: ${response.status}`)
       }
-      return { url: location, expiresAt: signedUrlExpiry(location) }
+      return { url: location, format, expiresAt: signedUrlExpiry(location) }
     },
   }
 }
 
 export type SoundCloudClient = ReturnType<typeof soundCloudClient>
 
-// The URL of the preferred format among `streams`, SoundCloud's answer to `path`. One that's malformed fails, rather than
-// falling back to the next format, so that it's noticed. The error only names fields that the server knows, since names
-// come from the answer too.
-function preferredStream(streams: z.infer<typeof Streams>, path: string): string {
+// The preferred stream among `streams`, SoundCloud's answer to `path`. One whose URL is malformed fails, rather than falling
+// back to the next format, so that it's noticed. The error only names fields that the server knows, since names come from
+// the answer too.
+function preferredStream(streams: z.infer<typeof Streams>, path: string): Pick<HlsStream, 'url' | 'format'> {
   const given = Object.keys(streams).filter((name) => streams[name] !== null)
-  const format = STREAM_FORMATS.find((name) => given.includes(name))
-  if (format) return parse(z.object({ [format]: StreamUrl }), streams, path)[format]
-  const known = OTHER_FORMATS.filter((name) => given.includes(name))
+  const preferred = STREAM_FORMATS.find(({ field }) => given.includes(field))
+  if (preferred) {
+    const { field, format } = preferred
+    return { url: parse(z.object({ [field]: StreamUrl }), streams, path)[field], format }
+  }
+  const known = OTHER_FIELDS.filter((name) => given.includes(name))
   const unknown = given.length - known.length
   const others = unknown ? [...known, `${unknown} unknown`] : known
-  throw new UnexpectedAnswer(`SoundCloud gave no AAC stream for ${path}, only: ${others.join(', ') || 'nothing'}`)
+  throw new UnexpectedAnswer(`SoundCloud gave neither AAC at 160 kbps nor MP3 for ${path}, only: ${others.join(', ') || 'nothing'}`)
 }
 
 // Stream URLs are CloudFront signed URLs, whose `Policy` parameter is the policy CloudFront enforces, in a

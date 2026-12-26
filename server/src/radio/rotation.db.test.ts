@@ -415,7 +415,7 @@ describe('the rotation of sets', () => {
     expect((await request('GET', `/api/sets/${a}/stream`)).json()).toEqual(NOT_PLAYABLE)
     const stream = await request('GET', `/api/sets/${b}/stream`)
     expect(stream.statusCode, stream.body).toBe(200)
-    expect(stream.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), expiresAt: expect.any(String) })
+    expect(stream.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), format: 'aac', expiresAt: expect.any(String) })
     expect(readTrack).not.toHaveBeenCalled()
 
     // Another track: unread until it's read, and its read failing is kept, with why.
@@ -535,7 +535,7 @@ describe("a public set's stream", () => {
 
     const response = await stream(a.toUpperCase())
     expect(response.statusCode, response.body).toBe(200)
-    expect(response.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), expiresAt: expect.any(String) })
+    expect(response.json()).toEqual({ ok: true, url: expect.stringContaining('https://cdn.test/'), format: 'aac', expiresAt: expect.any(String) })
     expect(readTrack).toHaveBeenCalledExactlyOnceWith(session.sets[0].soundcloudTrack!.id, expect.anything())
     expect(hlsStream).toHaveBeenCalledExactlyOnceWith(session.sets[0].soundcloudTrack!.id)
 
@@ -546,6 +546,12 @@ describe("a public set's stream", () => {
     expect((await stream(a)).json()).toEqual(response.json())
     expect(readTrack).not.toHaveBeenCalled()
     expect(hlsStream).not.toHaveBeenCalled()
+  })
+
+  it('says that it is in MP3 when SoundCloud gives it so', async () => {
+    const [a] = setIds(await createSession(1))
+    hlsStream.mockImplementation(async (trackId) => ({ ...(await HLS_STREAM(trackId)), format: 'mp3' }))
+    expect((await stream(a)).json()).toMatchObject({ ok: true, format: 'mp3' })
   })
 
   it('is got for a cancelled set too, and for a set given another track once that one is read', async () => {

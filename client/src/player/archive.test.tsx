@@ -5,7 +5,7 @@ import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, reque
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, direct, failure, inBar, playButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
-import { hlsInstances, stubMediaSession } from './test-player'
+import { hlsInstances, settle, stubChrome, stubMediaSession } from './test-player'
 import { formatPosition, spokenPosition } from './archive-playback'
 
 // The player playing a set from Archives on its own (see "A set from Archives" in docs/design/client/player.md), from the
@@ -524,6 +524,35 @@ describe('a set from Archives', () => {
     await waitFor(() => expect(hlsInstances.at(-1)).not.toBe(hls))
     expect(hls.destroyed).toBe(true)
     expect(hlsInstances.at(-1)!.config.startPosition).toBe(400)
+  })
+
+  it('goes on through hls.js, from its position, when the browser fails to load it in MP3, like Chrome, unless it’s paused first', async () => {
+    const failToLoad = stubChrome()
+    mockSite({ '/api/sets/talia/stream': { ...stream('talia'), format: 'mp3' } })
+    renderSite()
+    fireEvent.click(await screen.findByRole('button', { name: PLAY }))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/talia.m3u8'))
+    failToLoad(audio())
+    await waitFor(() => expect(hlsInstances).toHaveLength(1))
+    expect(hlsInstances[0].source).toBe('https://cdn.test/talia.m3u8')
+    fire('durationchange')
+    fire('playing')
+    at(400)
+
+    // It stops working, and is then paused as the browser fails to load it again.
+    act(() => hlsInstances[0].fail())
+    await waitFor(() => expect(audio().src).toBe('https://cdn.test/talia.m3u8'))
+    failToLoad(audio())
+    fireEvent.click(playButton())
+    await settle()
+    expect(hlsInstances).toHaveLength(1)
+    expect(playButton()).toHaveAccessibleName(PLAY)
+
+    fireEvent.click(playButton())
+    await waitFor(() => expect(audio().src).toBe('https://cdn.test/talia.m3u8'))
+    failToLoad(audio())
+    await waitFor(() => expect(hlsInstances).toHaveLength(2))
+    expect(hlsInstances[1].config.startPosition).toBe(400)
   })
 
   it('is dropped once the home page’s cover plays the radio from its picture', async () => {
