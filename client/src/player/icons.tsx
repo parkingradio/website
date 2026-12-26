@@ -1,14 +1,15 @@
 // The play and pause icons of the player's bar, and of the sets that Archives and ℗picks play, and the one that plays a
-// set's video, which CSS sizes.
+// set's video, which CSS sizes. Each has a key, so that one replaces the other rather than being changed into it: Safari on
+// iPhones otherwise leaves the play icon under the pause icon, once that blinks.
 
 export const PLAY_ICON = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
+  <svg key="play" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M7 4v16l13-8z" fill="currentColor" />
   </svg>
 )
 
 export const PAUSE_ICON = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
+  <svg key="pause" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" />
   </svg>
 )

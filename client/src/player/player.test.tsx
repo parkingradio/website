@@ -5,14 +5,14 @@ import type { MockInstance } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router'
 import type { Schema } from '../api/client'
 import App from '../app'
-import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, requestsTo, runningTimers, stubMatchMedia, tabShown } from '../test-utils'
+import { CONFIG, OFF_AIR, ON_AIR_SET, PLAYER_ON_AIR_URL, UNAUTHORIZED, held, mockFetch, recordedSet, requestsTo, runningTimers, stubMatchMedia, tabShown } from '../test-utils'
 import type { Body } from '../test-utils'
 import { PlayerProvider } from './player'
 import { usePlayer } from './player-context'
 import { described, positionAt, untilEnd, videoPositionAt } from './radio'
 import { loadVolume, saveVolume, toggledMute } from './volume'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
-import { streamAsks } from './test-archive'
+import { LIVE, NOT_PLAYABLE, UNAVAILABLE, bar, playButton, streamAsks } from './test-archive'
 import { hlsInstances, settle, stubChrome, stubMediaSession } from './test-player'
 import { PlayerState } from '../video/youtube-api'
 
@@ -81,6 +81,20 @@ function fire(type: string) {
   })
 }
 
+// Waits for the audio element to be given the stream of the set `id`, and has it report that it's heard.
+const streamLoads = (id: string) => waitFor(() => expect(audio()?.getAttribute('src')).toBe(`https://cdn.test/${id}.m3u8`))
+function sounds() {
+  fire('loadedmetadata')
+  fire('playing')
+}
+
+// Plays the radio until its sound arrives.
+async function playing(id: string) {
+  await startRadio()
+  await streamLoads(id)
+  sounds()
+}
+
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 // Stands in for IntersectionObserver, which jsdom doesn't have: `visible` says how much of the box is on screen, and
@@ -144,14 +158,6 @@ describe('the player', () => {
     await barShows('hors ondes')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeDisabled()
     expect(bar().querySelector('.live-dot, .player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
-  }
-
-  // Plays the radio until its sound arrives.
-  async function playing(id: string) {
-    await startRadio()
-    await waitFor(() => expect(audio()?.src).toBe(`https://cdn.test/${id}.m3u8`))
-    fire('loadedmetadata')
-    fire('playing')
   }
 
   it('shows the set on air at the bottom of the page: its performers, takeover and day in Québec', async () => {
@@ -392,7 +398,7 @@ describe('the player', () => {
     expect(hlsInstances).toHaveLength(0)
   })
 
-  it('asks for a stream again when it stops working, and stops when it keeps failing', async () => {
+  it('asks for a stream again at once when it stops working, then waits when it fails again', async () => {
     mockSets()
     renderSite()
     await startRadio()
@@ -409,15 +415,16 @@ describe('the player', () => {
     fire('loadedmetadata')
     expectAMinuteIn(seekedTo)
 
-    // Once it failed again and again without playing in between, the player gives up.
+    // Once it failed again without playing in between, it isn't asked for again at once.
     fire('error')
-    await waitFor(() => expect(play).toHaveBeenCalledTimes(3))
-    fire('error')
-    expect(await screen.findByRole('button', { name: 'écouter la radio' })).toBeInTheDocument()
-    expect(play).toHaveBeenCalledTimes(3)
+    await settle()
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expect(requestsTo('GET', '/api/sets/aurore/stream')).toHaveLength(1)
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
   })
 
-  it('stops when the browser refuses to play', async () => {
+  it('stops when the browser refuses to play while the page is visible', async () => {
     play.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'))
     mockSets()
     renderSite()
@@ -590,6 +597,11 @@ describe('the player', () => {
     expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
     fire('ended')
     await later(10 * 1000)
+    // The radio then waits, until the server says that it's off air.
+    await barShows('la radio reprendra dès que possible')
+    expect(screen.getByRole('button', { name: 'pause' })).toBeInTheDocument()
+    mockSets({ onAir: OFF_AIR })
+    await later(30 * 1000)
     await expectOffAir()
   })
 
@@ -814,6 +826,522 @@ describe('the player', () => {
     unmount()
     await later(2 * 60 * 1000)
     expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(1)
+  })
+})
+
+describe('while the radio waits', () => {
+  const HOUR = 60 * 60 * 1000
+  const status = () => within(bar()).getByRole('status')
+
+  // The server, with `onAir` on air, which has to be the same from one time to the next for the same set to go on, and
+  // these streams, or why they can't be had.
+  const answer = (onAir: Body | Promise<Body>, ...streams: Record<string, Body | Promise<Body>>[]) => mockFetch(Object.assign({ [PLAYER_ON_AIR_URL]: onAir }, ...streams))
+  const noStream = (set: Schema<'PublicSet'>, body = UNAVAILABLE()) => ({ [`/api/sets/${set.id}/stream`]: body })
+  // Until the player next asks what's on air.
+  const nextPoll = () => later(30 * 1000)
+  // Lets what's under way happen, without going on to the next poll.
+  const settleTimers = () => later(100)
+
+  async function expectWaiting() {
+    await waitFor(() => expect(status()).toHaveTextContent('la radio reprendra dès que possible'))
+    expect(bar().querySelector('.player-meta')).toHaveTextContent(/^la radio reprendra dès que possible$/)
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar().querySelector('.player-wave')).not.toHaveClass('moving')
+  }
+  function expectHeard() {
+    expect(status()).toBeEmptyDOMElement()
+    expect(playButton()).toHaveAccessibleName('pause')
+    expect(bar().querySelector('.player-wave')).toHaveClass('moving')
+  }
+  function expectStopped() {
+    expect(playButton()).toHaveAccessibleName('écouter la radio')
+    expect(screen.queryByText('la radio reprendra dès que possible')).not.toBeInTheDocument()
+  }
+  // Plays AURORE, which started a minute ago, and lasts `durationMs`, until it's heard. Returns what the server answers.
+  async function playAurore(durationMs = 10 * HOUR) {
+    const aurore = airing(AURORE, 60, durationMs)
+    answer(aurore, setStream(AURORE))
+    renderSite()
+    await playing('aurore')
+    expectHeard()
+    return aurore
+  }
+
+  // Presses play on AURORE, whose stream can't be had. Returns what the server answers.
+  async function waitForAurore(set = AURORE, path?: string) {
+    const aurore = airing(set, 60, 10 * HOUR)
+    answer(aurore, noStream(set))
+    renderSite(path)
+    await startRadio()
+    await expectWaiting()
+    return aurore
+  }
+
+  beforeEach(() => {
+    FakePlayer.players = []
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
+  it('says so once the next set’s stream can’t be had, and is heard again once it can, where the radio is by then', async () => {
+    await playAurore()
+    // Screen readers only read what changes in what was already there.
+    const said = status()
+
+    const cyan = airing(CYAN, 10)
+    answer(cyan, noStream(CYAN))
+    await nextPoll()
+    await expectWaiting()
+    expect(status()).toBe(said)
+    expect(bar()).toHaveTextContent('Cyan')
+
+    answer(cyan, setStream(CYAN))
+    await nextPoll()
+    await streamLoads('cyan')
+    // It isn't heard yet.
+    await expectWaiting()
+    sounds()
+    expect(seekedTo).toBeGreaterThanOrEqual(70)
+    expect(seekedTo).toBeLessThan(80)
+    expectHeard()
+    expect(bar().querySelector('.player-meta')).toHaveTextContent(/^23 octobre 2026$/)
+  })
+
+  // Safari moves an element that's played again without waiting for its sound, and only says that it plays before it has.
+  it('shows that it’s heard again after a pause, whether the browser says so before or after it has moved to where the radio is', async () => {
+    const seeking = vi.spyOn(HTMLMediaElement.prototype, 'seeking', 'get').mockReturnValue(false)
+    const paused = vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false)
+    const ready = vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(HTMLMediaElement.HAVE_ENOUGH_DATA)
+    await playAurore()
+    fireEvent.click(playButton())
+    paused.mockReturnValue(true)
+    fireEvent.click(playButton())
+    // It hasn't started yet.
+    fire('seeked')
+    expect(bar()).toHaveClass('loading')
+    paused.mockReturnValue(false)
+    seeking.mockReturnValue(true)
+    fire('playing')
+    expect(bar()).toHaveClass('loading')
+    seeking.mockReturnValue(false)
+    // Without any sound yet.
+    ready.mockReturnValue(HTMLMediaElement.HAVE_METADATA)
+    fire('seeked')
+    expect(bar()).toHaveClass('loading')
+    ready.mockReturnValue(HTMLMediaElement.HAVE_ENOUGH_DATA)
+    fire('seeked')
+    expect(bar()).not.toHaveClass('loading')
+    expectHeard()
+  })
+
+  it('doesn’t say anything while a stream only takes a while', async () => {
+    const stream = held()
+    answer(airing(AURORE, 60), { '/api/sets/aurore/stream': stream.body })
+    renderSite()
+    await startRadio()
+    await later(5 * 1000)
+    expect(bar()).toHaveClass('loading')
+    expect(status()).toBeEmptyDOMElement()
+  })
+
+  it('goes through a set that can’t be played at all, trying once with each answer, and plays the next one', async () => {
+    await playAurore()
+    const cyan = airing(CYAN, 0)
+    answer(cyan, noStream(CYAN, NOT_PLAYABLE()))
+    for (let poll = 1; poll <= 10; poll++) {
+      await nextPoll()
+      await waitFor(() => expect(streamAsks('cyan')).toBe(poll))
+    }
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(10)
+    await expectWaiting()
+    expect(play).toHaveBeenCalledOnce()
+
+    answer(airing(AURORE, 0), setStream(AURORE))
+    await nextPoll()
+    await streamLoads('aurore')
+    sounds()
+    expectHeard()
+  })
+
+  it('is heard without another click after play was pressed without a stream, which readies the audio element', async () => {
+    const aurore = airing(AURORE, 60)
+    answer(aurore, noStream(AURORE))
+    renderSite()
+    await waitFor(() => expect(bar()).toHaveTextContent('Aurore / Brume'))
+    await waitFor(() => expect(streamAsks('aurore')).toBe(1))
+    expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled()
+    fireEvent.click(playButton())
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledOnce()
+    await expectWaiting()
+
+    answer(aurore, setStream(AURORE))
+    await nextPoll()
+    await streamLoads('aurore')
+    sounds()
+    expectHeard()
+  })
+
+  it('plays once when a stream takes longer to arrive than the player takes to ask again', async () => {
+    const aurore = await waitForAurore()
+    const stream = held()
+    answer(aurore, { '/api/sets/aurore/stream': stream.body })
+    await later(75 * 1000)
+    expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2)
+    expect(streamAsks('aurore')).toBe(1)
+    await stream.answer(setStream(AURORE)['/api/sets/aurore/stream'])
+    await streamLoads('aurore')
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('tries a stream that fails to load once with each answer, asking for it again', async () => {
+    const aurore = await playAurore()
+    // Asked for again at once the first time only.
+    fire('error')
+    await streamLoads('aurore')
+    fire('error')
+    await expectWaiting()
+
+    answer(aurore, setStream(AURORE))
+    for (let poll = 1; poll <= 3; poll++) {
+      await nextPoll()
+      await streamLoads('aurore')
+      fire('error')
+      await settleTimers()
+      expect(streamAsks('aurore')).toBe(poll)
+      expect(play).toHaveBeenCalledTimes(2 + poll)
+    }
+    await expectWaiting()
+  })
+
+  it('still waits when the browser says that it plays as it moves to where the radio is, then fails', async () => {
+    await playAurore()
+    const seeking = vi.spyOn(HTMLMediaElement.prototype, 'seeking', 'get').mockReturnValue(true)
+    fire('error')
+    await streamLoads('aurore')
+    sounds()
+    await expectWaiting()
+    fire('error')
+    await settleTimers()
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(streamAsks('aurore')).toBe(2)
+
+    await nextPoll()
+    await streamLoads('aurore')
+    sounds()
+    await expectWaiting()
+    seeking.mockReturnValue(false)
+    fire('playing')
+    expectHeard()
+  })
+
+  it('asks again at once at most every 30 seconds for a stream that starts, then breaks, over and over', async () => {
+    const aurore = await playAurore()
+    answer(aurore, setStream(AURORE))
+    fire('error')
+    await streamLoads('aurore')
+    fire('playing')
+    expectHeard()
+
+    fire('error')
+    await settleTimers()
+    await expectWaiting()
+    expect(streamAsks('aurore')).toBe(1)
+
+    await nextPoll()
+    await streamLoads('aurore')
+    fire('playing')
+    expect(streamAsks('aurore')).toBe(2)
+    await later(5 * 1000)
+    fire('error')
+    await streamLoads('aurore')
+    expect(streamAsks('aurore')).toBe(3)
+  })
+
+  it.each([
+    ['', 'maybe' as const],
+    [' through hls.js', '' as const],
+  ])('starts again a stream that is still loading at the next answer%s, without asking for it again', async (_, playsHls) => {
+    vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue(playsHls)
+    const aurore = await waitForAurore()
+    answer(aurore, setStream(AURORE))
+    await nextPoll()
+    await waitFor(() => expect(play).toHaveBeenCalledOnce())
+    await nextPoll()
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+    expect(hlsInstances.map(({ destroyed }) => destroyed)).toEqual(playsHls ? [] : [true, false])
+    expect(streamAsks('aurore')).toBe(1)
+    fire('playing')
+    expectHeard()
+    await nextPoll()
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  // Has CYAN go on air while the page is hidden, where the browser refuses to play it.
+  async function refusedWhileHidden() {
+    await playAurore()
+    tabShown('hidden')
+    play.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'))
+    answer(airing(CYAN, 0), setStream(CYAN))
+    await nextPoll()
+    await expectWaiting()
+    expect(audio()!.hasAttribute('src')).toBe(false)
+  }
+
+  it('waits when the browser refuses to play while the page is hidden, and tries again as soon as it’s shown', async () => {
+    await refusedWhileHidden()
+    play.mockResolvedValue()
+    await later(1000)
+    tabShown('visible')
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL)).toHaveLength(2))
+    await streamLoads('cyan')
+    sounds()
+    expectHeard()
+    expect(streamAsks('cyan')).toBe(1)
+  })
+
+  it('stays paused when the browser says that it refused to play once the radio is paused', async () => {
+    let refuse!: (error: Error) => void
+    play.mockImplementation(() => new Promise((_, reject) => (refuse = reject)))
+    const aurore = airing(AURORE, 60)
+    answer(aurore, setStream(AURORE))
+    renderSite()
+    await startRadio()
+    await streamLoads('aurore')
+    fireEvent.click(playButton())
+    tabShown('hidden')
+    await act(async () => refuse(new DOMException('Not allowed', 'NotAllowedError')))
+    await nextPoll()
+    await nextPoll()
+    expectStopped()
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('stops when the browser still refuses to play once the page is shown', async () => {
+    await refusedWhileHidden()
+    tabShown('visible')
+    await waitFor(expectStopped)
+  })
+
+  it('waits when a set ends while the server can’t be reached, and plays what’s on air once the server has moved along', async () => {
+    // AURORE ends in a minute.
+    const aurore = await playAurore(2 * 60 * 1000)
+    answer(SERVER_FAILS)
+    await later(60 * 1000)
+    fire('ended')
+    await later(15 * 1000)
+    await expectWaiting()
+    expect(bar()).toHaveTextContent('Aurore / Brume')
+
+    // The server is back, but still has AURORE on air, which has ended.
+    answer(aurore, setStream(AURORE))
+    await nextPoll()
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL).length).toBeGreaterThan(0))
+    await settleTimers()
+    expect(play).toHaveBeenCalledOnce()
+    await expectWaiting()
+
+    answer(airing(CYAN, 0), setStream(CYAN))
+    await nextPoll()
+    await streamLoads('cyan')
+    sounds()
+    expectHeard()
+  })
+
+  it('doesn’t try again a set that has ended by the clock, which the server still has on air', async () => {
+    const aurore = await waitForAurore()
+    answer(aurore, setStream(AURORE))
+    vi.setSystemTime(Date.now() + 3 * HOUR)
+    aurore.current.durationMs = 2 * HOUR
+    await nextPoll()
+    await waitFor(() => expect(streamAsks('aurore')).toBe(1))
+    await settleTimers()
+    expect(play).not.toHaveBeenCalled()
+    await expectWaiting()
+  })
+
+  it('says nothing over a set that’s still heard once it has ended by the clock, while the server can’t be reached', async () => {
+    await playAurore(2 * 60 * 1000)
+    answer(SERVER_FAILS)
+    await later(90 * 1000)
+    await waitFor(() => expect(requestsTo('GET', PLAYER_ON_AIR_URL).length).toBeGreaterThanOrEqual(3))
+    await settleTimers()
+    expectHeard()
+  })
+
+  it('says so when the browser never says that the set has ended, while the server can’t be reached', async () => {
+    await playAurore(2 * 60 * 1000)
+    answer(SERVER_FAILS)
+    fire('waiting')
+    await later(90 * 1000)
+    await expectWaiting()
+    answer(airing(CYAN, 0), setStream(CYAN))
+    await nextPoll()
+    await streamLoads('cyan')
+    sounds()
+    expectHeard()
+  })
+
+  it('stays stopped when play is pressed once the set has ended, and the server can’t be reached', async () => {
+    answer(airing(AURORE, 60 * 60 + 5))
+    renderSite()
+    await waitFor(() => expect(playButton()).toHaveAccessibleName('écouter la radio'))
+    expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled()
+    // The audio element is readied all the same, since what's on air by then can be played.
+    await startRadio()
+    expect(HTMLMediaElement.prototype.load).toHaveBeenCalledOnce()
+    answer(SERVER_FAILS)
+    await later(11 * 1000)
+    await waitFor(() => expect(bar()).toHaveTextContent('hors ondes'))
+    expectStopped()
+  })
+
+  it('tries again even when the server can’t say what’s on air, until the set ends', async () => {
+    await waitForAurore()
+    answer(SERVER_FAILS, setStream(AURORE))
+    await nextPoll()
+    await streamLoads('aurore')
+    sounds()
+    expectHeard()
+  })
+
+  it('no longer waits once it’s paused, and ignores a stream that arrives afterwards', async () => {
+    const aurore = await waitForAurore()
+    const stream = held()
+    answer(aurore, { '/api/sets/aurore/stream': stream.body })
+    await nextPoll()
+    await waitFor(() => expect(streamAsks('aurore')).toBe(1))
+    fireEvent.click(playButton())
+    expectStopped()
+    await stream.answer(setStream(AURORE)['/api/sets/aurore/stream'])
+    await nextPoll()
+    await nextPoll()
+    expectStopped()
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('cuts to a live that starts', async () => {
+    const aurore = await waitForAurore()
+    answer({ ...aurore, live: LIVE }, setStream(AURORE))
+    await nextPoll()
+    await waitFor(() => expect(FakePlayer.last?.calls).toEqual(['load liveVideo01']))
+    FakePlayer.last!.plays()
+    expectHeard()
+    await nextPoll()
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('plays from the picture once its cover is clicked, which the next answers leave alone, and waits again if YouTube fails', async () => {
+    const filmed = { ...AURORE, youtubeVideo: { id: 'aurore-vid1', url: 'https://www.youtube.com/watch?v=aurore-vid1' } }
+    const aurore = await waitForAurore(filmed, '/')
+    fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
+    expect(status()).toBeEmptyDOMElement()
+    FakePlayer.last!.plays()
+    expectHeard()
+    answer(aurore, setStream(filmed))
+    await nextPoll()
+    await waitFor(() => expect(streamAsks('aurore')).toBe(1))
+    expectHeard()
+    expect(play).not.toHaveBeenCalled()
+
+    // It's paused, and turned on again, but YouTube doesn't play it this time, nor SoundCloud.
+    fireEvent.click(playButton())
+    answer(aurore, noStream(filmed))
+    vi.setSystemTime(Date.now() + 2 * HOUR)
+    fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
+    FakePlayer.last!.refuses()
+    await expectWaiting()
+  })
+
+  it('is over once a set from Archives is played, which the next answers leave alone', async () => {
+    const talia = recordedSet('talia', ['Talia'], '2026-11-14T20:00:00-05:00')
+    const archives = { '/api/config': { ...CONFIG, features: { 'nouvelles-archives': true } }, '/api/sets?recorded=true&cancelled=false': { ok: true, sets: [talia] } }
+    const aurore = airing(AURORE, 60)
+    answer(aurore, noStream(AURORE), setStream(talia), archives)
+    renderSite('/archives')
+    await startRadio()
+    await expectWaiting()
+
+    fireEvent.click(await screen.findByRole('button', { name: /^écouter : Talia,/ }))
+    await streamLoads('talia')
+    fire('playing')
+    answer(aurore, setStream(AURORE), archives)
+    await nextPoll()
+    await waitFor(() => expect(streamAsks('aurore')).toBe(1))
+    expect(audio()!.src).toBe('https://cdn.test/talia.m3u8')
+    expect(play).toHaveBeenCalledOnce()
+    expect(playButton()).toHaveAccessibleName(/^pause : Talia,/)
+  })
+
+  it('stops once it has waited for 4 hours, whatever the sets meanwhile, even as a live starts', async () => {
+    await waitForAurore()
+    const cyan = airing(CYAN, 0, 10 * HOUR)
+    answer(cyan, noStream(CYAN))
+    vi.setSystemTime(Date.now() + 3.9 * HOUR)
+    await nextPoll()
+    await waitFor(() => expect(bar()).toHaveTextContent('Cyan'))
+    await expectWaiting()
+
+    vi.setSystemTime(Date.now() + 0.1 * HOUR)
+    answer({ ...cyan, live: LIVE }, setStream(CYAN))
+    await nextPoll()
+    await waitFor(() => expect(bar()).toHaveTextContent('NUIT EN DIRECT'))
+    expectStopped()
+    expect(FakePlayer.last?.calls ?? []).not.toContain('load liveVideo01')
+  })
+
+  it('stops as soon as the page is shown again after 4 hours, before a stream that was loading can be heard', async () => {
+    const aurore = await waitForAurore()
+    answer(aurore, setStream(AURORE))
+    await nextPoll()
+    await streamLoads('aurore')
+    tabShown('hidden')
+    vi.setSystemTime(Date.now() + 8 * HOUR)
+    tabShown('visible')
+    expect(audio()!.hasAttribute('src')).toBe(false)
+    expectStopped()
+  })
+
+  it.each([
+    ['before the server says what’s next', false],
+    ['while the next set’s stream is asked for', true],
+  ])('stops 4 hours after a set ended when the phone suspended the page %s, although nothing had failed', async (_, answered) => {
+    await playAurore(2 * 60 * 1000)
+    const [next, stream] = [held(), held()]
+    const cyan = airing(CYAN, -60, 10 * HOUR)
+    answer(answered ? cyan : next.body, { '/api/sets/cyan/stream': stream.body })
+    await later(60 * 1000)
+    fire('ended')
+    await later(11 * 1000)
+    if (answered) await waitFor(() => expect(streamAsks('cyan')).toBe(1))
+    expect(bar()).toHaveClass('loading')
+    expect(status()).toBeEmptyDOMElement()
+
+    tabShown('hidden')
+    vi.setSystemTime(Date.now() + 8 * HOUR)
+    tabShown('visible')
+    expectStopped()
+    await next.answer(cyan)
+    await stream.answer(setStream(CYAN)['/api/sets/cyan/stream'])
+    await nextPoll()
+    expectStopped()
+    expect(play).toHaveBeenCalledOnce()
+  })
+
+  it('counts the 4 hours again once it has been heard', async () => {
+    const aurore = await waitForAurore()
+    vi.setSystemTime(Date.now() + 3 * HOUR)
+    answer(aurore, setStream(AURORE))
+    await nextPoll()
+    await streamLoads('aurore')
+    sounds()
+    expectHeard()
+
+    answer(aurore, noStream(AURORE))
+    fire('error')
+    await expectWaiting()
+    vi.setSystemTime(Date.now() + 3 * HOUR)
+    await nextPoll()
+    await waitFor(() => expect(streamAsks('aurore')).toBe(2))
+    await expectWaiting()
   })
 })
 
