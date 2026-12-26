@@ -573,6 +573,29 @@ describe('a set from Archives', () => {
     failToLoad(audio())
     await waitFor(() => expect(hlsInstances).toHaveLength(2))
     expect(hlsInstances[1].config.startPosition).toBe(400)
+
+    // The element's errors are hls.js's to handle from then on.
+    fire('error')
+    await settle()
+    expect(hlsInstances).toHaveLength(2)
+
+    // Moved while hls.js loads it, it goes on from there.
+    slideTo(900)
+    fire('loadedmetadata')
+    expect(seekedTo).toBe(900)
+  })
+
+  it('leaves the radio alone when it’s played before hls.js takes over', async () => {
+    const failToLoad = stubChrome()
+    mockSite({ '/api/sets/talia/stream': { ...stream('talia'), format: 'mp3' } })
+    renderSite()
+    fireEvent.click(await screen.findByRole('button', { name: PLAY }))
+    await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/talia.m3u8'))
+    failToLoad(audio())
+    fireEvent.click(radioButton())
+    await settle()
+    expect(audio().src).toBe('https://cdn.test/aurore.m3u8')
+    expect(hlsInstances).toHaveLength(0)
   })
 
   it('is dropped once the home page’s cover plays the radio from its picture', async () => {

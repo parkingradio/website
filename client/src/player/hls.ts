@@ -57,7 +57,8 @@ export function playStream(audio: HTMLAudioElement, { url, format }: Schema<'Set
   }
   const onError = () => {
     if (loaded || format !== 'mp3' || !('MediaSource' in window)) return callbacks.onError()
-    stopListening()
+    // `onLoaded` stays, since the position may change until hls.js has loaded the stream, e.g. as a set is moved.
+    audio.removeEventListener('error', onError)
     stop = playThroughHls(audio, url, position, callbacks, true)
   }
   const stopListening = () => {
@@ -81,8 +82,9 @@ function playThroughHls(audio: HTMLAudioElement, url: string, position: () => nu
   loadHls()
     .then(({ default: Hls }) => {
       if (stopped) return
-      // It was paused meanwhile, so its stream is dropped, to be asked for again. It isn't kept without playing: if the
-      // visitor has pressed play again since, the browser refused to, having failed to load it, and it would never start.
+      // It was paused meanwhile, so its stream is dropped, and loaded again once it's played. It isn't kept without
+      // playing: if the visitor has pressed play again since, the browser refused to, having failed to load it, and it
+      // would never start.
       if (takingOver && audio.paused) return callbacks.onError()
       hls = new Hls({ startPosition: position() })
       hls.on(Hls.Events.ERROR, (_event, data) => {
