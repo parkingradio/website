@@ -36,7 +36,7 @@ text, like the words before it, never as an emoji. These have none:
 - Links within a sentence, and the admin pages' links that look like buttons, e.g. « nouvelle session ».
 
 The rule isn't about arrows that are part of a name, e.g. « Parking Radio → RA », that are in a range of times, or that
-move through something or back, e.g. « suivante → », a month's arrows or "← sessions".
+move through something or back, e.g. « suivante → », a month's or a week's arrows, or "← sessions".
 
 ## Navigation bar
 

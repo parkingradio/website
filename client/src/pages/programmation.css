@@ -1,9 +1,9 @@
 /* Programmation (see docs/design/client/programmation.md), on top of what it shares with Archives (see list-page.css). Its
    sizes are the mockup's. */
 
-/* The calendar's arrows and the links to RA, outlined like the tabs and the categories (see list-filters.css), which
-   are black when pressed: these are black when hovered. */
-.programmation .calendar-nav button,
+/* The week's and the calendar's arrows and the links to RA, outlined like the tabs and the categories (see
+   list-filters.css), which are black when pressed: these are black when hovered. */
+.programmation .period-arrows button,
 .programmation .event .ra a {
   display: inline-block;
   border: 1px solid #000;
@@ -18,7 +18,7 @@
 
 /* Only where there's a pointer to hover with: on touch screens, what was tapped would stay black. */
 @media (hover: hover) {
-  .programmation .calendar-nav button:not([aria-disabled='true']):hover,
+  .programmation .period-arrows button:not([aria-disabled='true']):hover,
   .programmation .event .ra a:hover {
     background: #000;
     color: #f9f9f9;
@@ -108,10 +108,36 @@
   text-decoration: line-through;
 }
 
-/* Cette semaine: one column per day, on a grey background when it has no events, with today's number in a black box. The
-   numbers of the days before it, and the past events, are greyed out as in the calendar, below. */
+/* The arrows of the week and of the calendar. */
+.programmation .period-arrows {
+  display: flex;
+  gap: 6px;
+}
+
+.programmation .period-arrows button {
+  padding: 3px 9px;
+}
+
+/* At either end, greyed out, doing nothing, but keeping the focus. */
+.programmation .period-arrows button[aria-disabled='true'] {
+  border-color: #ccc;
+  color: #ccc;
+  cursor: default;
+}
+
+/* Cette semaine, or another week: one column per day, on a grey background when it has no events, with today's number in
+   a black box. The numbers of the days before it, and the past events, are greyed out as in the calendar, below. */
 .programmation .week {
   margin-top: 2.5rem;
+}
+
+/* The title, then the arrows, at the end of the line, where they stay as the week changes, even when a title takes two
+   lines. */
+.programmation .week-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .programmation .week > ol {
@@ -208,22 +234,6 @@
   align-items: center;
   gap: 0.5rem 1rem;
   margin-bottom: 0.6rem;
-}
-
-.programmation .calendar-nav {
-  display: flex;
-  gap: 6px;
-}
-
-.programmation .calendar-nav button {
-  padding: 3px 9px;
-}
-
-/* At either end, greyed out, doing nothing, but keeping the focus. */
-.programmation .calendar-nav button[aria-disabled='true'] {
-  border-color: #ccc;
-  color: #ccc;
-  cursor: default;
 }
 
 .programmation .calendar-bar .feed {
@@ -537,6 +547,13 @@
   /* As narrow as the screen, however long the row of categories, which scrolls sideways instead. */
   .programmation .filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Like the list's months, for the longest titles to fit next to the arrows, whose middle its first line is level
+     with. */
+  .programmation .week h2 {
+    padding-top: 3px;
+    font-size: 16px;
   }
 
   .programmation .calendar-month th {

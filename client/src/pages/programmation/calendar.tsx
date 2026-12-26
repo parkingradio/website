@@ -4,6 +4,7 @@ import { useGridFocus } from '../../use-grid-focus'
 import { useMediaQuery } from '../../use-media-query'
 import { CalendarLink } from './calendar-link'
 import { BoxLink, EventLine, Lineup } from './event-line'
+import { PeriodArrows } from './period-arrows'
 import { byMonth, plural } from '../../public-lists'
 import { eventClasses, eventsByDay } from './events'
 import type { PublicEvent } from './events'
@@ -51,14 +52,7 @@ export function Calendar({ events, past, months, today, month, onMonth, selected
         <h2 id={nameId} aria-live="polite">
           {formatMonth(month)}
         </h2>
-        <div className="calendar-nav">
-          <MonthButton label="mois précédent" to={month > months.first ? shiftMonth(month, -1) : null} onMonth={onMonth}>
-            ←
-          </MonthButton>
-          <MonthButton label="mois suivant" to={month < months.last ? shiftMonth(month, 1) : null} onMonth={onMonth}>
-            →
-          </MonthButton>
-        </div>
+        <PeriodArrows labels={{ previous: 'mois précédent', next: 'mois suivant' }} shown={month} range={months} shift={shiftMonth} onShow={onMonth} />
         <CalendarLink className="feed" />
       </div>
       <div className="calendar-days">
@@ -71,15 +65,6 @@ export function Calendar({ events, past, months, today, month, onMonth, selected
         {listed.length === 0 && <p className="status">{daySelected ? 'Rien ce jour-là.' : nothing}</p>}
       </div>
     </section>
-  )
-}
-
-// "←" or "→", which shows the month `to`, or else is greyed out and does nothing, but keeps the focus.
-function MonthButton({ label, to, onMonth, children }: { label: string; to: string | null; onMonth: (month: string) => void; children: string }) {
-  return (
-    <button type="button" aria-label={label} aria-disabled={to === null || undefined} onClick={() => to !== null && onMonth(to)}>
-      {children}
-    </button>
   )
 }
 

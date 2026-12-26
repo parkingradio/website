@@ -1,5 +1,5 @@
 import type { Schema } from '../../api/client'
-import { addDays, monthOf, quebecDay, startOfWeek } from '../../quebec-time'
+import { addDays, formatMonthName, monthOf, quebecDay } from '../../quebec-time'
 import { hasEachWord } from '../../public-lists'
 
 // What Programmation does with the public events (see docs/design/client/programmation.md): their categories, what's
@@ -78,10 +78,8 @@ export function eventsByDay(events: PublicEvent[], days: string[]): Map<string, 
   return byDay
 }
 
-// The 7 days of the week of `today` ("YYYY-MM-DD", in Québec), from Sunday, each with the events of `events` that start
-// that day.
-export function weekOf(events: PublicEvent[], today: string): { day: string; events: PublicEvent[] }[] {
-  const sunday = startOfWeek(today)
+// The 7 days of the week that starts on `sunday` ("YYYY-MM-DD"), each with the events of `events` that start that day.
+export function weekOf(events: PublicEvent[], sunday: string): { day: string; events: PublicEvent[] }[] {
   const byDay = eventsByDay(events, Array.from({ length: 7 }, (_, offset) => addDays(sunday, offset)))
   return [...byDay].map(([day, events]) => ({ day, events }))
 }
@@ -92,9 +90,16 @@ export function eventClasses(event: PublicEvent, past: ReadonlySet<string>, base
   return [base, past.has(event.id) && 'past', event.cancelled && 'cancelled'].filter(Boolean).join(' ') || undefined
 }
 
-// The months the calendar shows ("YYYY-MM"): from the month the earliest of `events` starts in, in Québec, to the month
-// the latest one starts in, with the month of `today` ("YYYY-MM-DD") always among them.
-export function calendarMonths(events: PublicEvent[], today: string): { first: string; last: string } {
-  const months = [monthOf(today), ...events.map((event) => monthOf(quebecDay(event.start)))].sort()
-  return { first: months[0], last: months.at(-1)! }
+// The name of the week that starts on `sunday` ("YYYY-MM-DD"), other than the current one, e.g. "semaine du 27 décembre",
+// or "semaine du 1er novembre", which Intl writes "1 novembre".
+export function weekName(sunday: string): string {
+  const day = Number(sunday.slice(8))
+  return `semaine du ${day === 1 ? '1er' : day} ${formatMonthName(monthOf(sunday))}`
+}
+
+// The first and last days ("YYYY-MM-DD") among those that `events` start on, in Québec, and `today`. The calendar goes
+// from the first one's month to the last one's, and the week from the first one's week to the last one's.
+export function daySpan(events: PublicEvent[], today: string): { first: string; last: string } {
+  const days = [today, ...events.map((event) => quebecDay(event.start))].sort()
+  return { first: days[0], last: days.at(-1)! }
 }

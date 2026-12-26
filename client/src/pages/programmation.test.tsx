@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Schema } from '../api/client'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
-import { configWith, mockFetch, requestsTo, spaced, stubMatchMedia } from '../test-utils'
+import { configWith, mockFetch, requestsTo, spaced, stubMatchMedia, tabShown } from '../test-utils'
 import { Programmation, ProgrammationPage } from './programmation'
 import { EVERY_EVENT } from './programmation/events'
 
@@ -162,6 +162,20 @@ describe('Programmation', () => {
     expect(await screen.findByText(/La programmation n'a pas pu être chargée/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Programmation' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Resident Advisor\s↗$/ })).toHaveAttribute('href', 'https://ra.co/promoters/183980')
+  })
+
+  it('follows the day once the tab is shown again, without asking for the events again', async () => {
+    mockFetch({ [EVERY_EVENT_URL]: events })
+    renderPage(ON)
+    await screen.findByRole('heading', { name: 'cette semaine' })
+    // Until the page's effects have run, one of which listens for the tab.
+    await act(async () => {})
+    const today = () => document.querySelector('.week [aria-current="date"] time')
+    expect(today()).toHaveAttribute('datetime', '2026-10-01')
+    vi.setSystemTime(new Date('2026-10-02T09:00:00-04:00'))
+    tabShown('visible')
+    expect(today()).toHaveAttribute('datetime', '2026-10-02')
+    expect(requestsTo('GET', EVERY_EVENT_URL)).toHaveLength(1)
   })
 })
 
@@ -431,7 +445,7 @@ describe('cette semaine', () => {
     expect(within(mixes).queryAllByRole('link')).toHaveLength(0)
   })
 
-  it('leaves an event that started before the week, and is still going on, to the list', () => {
+  it('leaves an event that started before the week, and is still going on, to the week before and the list', () => {
     // On Sunday, October 4, at 1 h.
     vi.setSystemTime(new Date('2026-10-04T01:00:00-04:00'))
     renderList({ ...events, upcoming: [{ ...events.upcoming[1], end: '2026-10-04T02:00:00-04:00' }, ...events.upcoming.slice(2)] })
@@ -467,6 +481,76 @@ describe('cette semaine', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  describe('its arrows', () => {
+    const previous = () => screen.getByLabelText('semaine précédente')
+    const next = () => screen.getByLabelText('semaine suivante')
+    const title = () => document.querySelector('.week h2')!
+    const dayNames = () => days().map(([day]) => day)
+
+    it('show a week at a time, from that of the earliest event to that of the latest, keeping the focus at either end', () => {
+      renderList()
+      next().focus()
+      const titles = ['semaine du 4 octobre', 'semaine du 11 octobre', 'semaine du 18 octobre', 'semaine du 25 octobre', 'semaine du 1er novembre']
+      for (const name of titles) {
+        expect(next()).not.toHaveAttribute('aria-disabled')
+        fireEvent.click(next())
+        expect(title()).toHaveTextContent(name)
+      }
+      expect(dayNames()).toEqual(['1 dim', '2 lun', '3 mar', '4 mer', '5 jeu', '6 ven', '7 sam'])
+      expect(columnOf(7)).toHaveTextContent('ATELIER DE DJing')
+      expect(document.querySelector('.week [aria-current]')).toBeNull()
+      expect(next()).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(next())
+      expect(title()).toHaveTextContent('semaine du 1er novembre')
+      expect(next()).toHaveFocus()
+
+      // Back to the current week, then to that of the earliest event, on September 5.
+      for (let i = 0; i < 5; i++) fireEvent.click(previous())
+      expect(title()).toHaveTextContent('cette semaine')
+      for (let i = 0; i < 4; i++) fireEvent.click(previous())
+      expect(title()).toHaveTextContent('semaine du 30 août')
+      expect(classesOf(5)).toEqual(['past'])
+      expect(previous()).toHaveAttribute('aria-disabled', 'true')
+      // Screen readers announce the week.
+      expect(title()).toHaveAttribute('aria-live', 'polite')
+    })
+
+    it('leave the week as it is when changing tabs, and while filtering', () => {
+      renderList()
+      fireEvent.click(next())
+      fireEvent.click(screen.getByRole('button', { name: 'passés' }))
+      fireEvent.click(screen.getByRole('button', { name: 'à venir' }))
+      expect(title()).toHaveTextContent('semaine du 4 octobre')
+      fireEvent.change(search(), { target: { value: 'atelier' } })
+      expect(document.querySelector('.week')).toBeNull()
+      fireEvent.change(search(), { target: { value: '' } })
+      expect(title()).toHaveTextContent('semaine du 4 octobre')
+    })
+
+    it('lead to the week today is in once the tab is shown again past midnight, from the one shown, which stays', () => {
+      vi.setSystemTime(new Date('2026-10-03T23:59:00-04:00'))
+      // Nothing after that Saturday, so that only today is in the next week once it's past midnight.
+      renderList({ ...events, upcoming: events.upcoming.slice(0, 2) })
+      expect(title()).toHaveTextContent('cette semaine')
+      expect(dayNames()[6]).toBe('3 auj.')
+      expect(next()).toHaveAttribute('aria-disabled', 'true')
+
+      vi.setSystemTime(new Date('2026-10-04T00:01:00-04:00'))
+      tabShown('visible')
+      expect(title()).toHaveTextContent('semaine du 27 septembre')
+      fireEvent.click(next())
+      expect(title()).toHaveTextContent('cette semaine')
+      expect(dayNames().slice(0, 2)).toEqual(['4 auj.', '5 demain'])
+    })
+
+    it('show tomorrow as « demain » in the next week, on a Saturday', () => {
+      vi.setSystemTime(new Date('2026-10-03T12:00:00-04:00'))
+      renderList()
+      fireEvent.click(next())
+      expect(dayNames().slice(0, 2)).toEqual(['4 demain', '5 lun'])
+    })
   })
 
   it('is hidden when nothing is coming up', () => {
@@ -579,6 +663,18 @@ describe('calendrier', () => {
     expect(monthShown()).toHaveAccessibleName('octobre 2026')
     expect([previous(), next()].map((button) => button.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
     expect(status()).toBe('Aucun événement en octobre 2026.')
+  })
+
+  it("can show today's month once the tab is shown again past midnight into it, even without events in it", () => {
+    vi.setSystemTime(new Date('2026-10-31T23:59:00-04:00'))
+    renderList({ ...events, upcoming: events.upcoming.slice(0, 3) })
+    openCalendar()
+    expect(next()).toHaveAttribute('aria-disabled', 'true')
+    vi.setSystemTime(new Date('2026-11-01T00:01:00-04:00'))
+    tabShown('visible')
+    expect(monthShown()).toHaveAccessibleName('octobre 2026')
+    fireEvent.click(next())
+    expect(monthShown()).toHaveAccessibleName('novembre 2026')
   })
 
   it('counts every event, upcoming and past, and keeps the filters when changing tabs', () => {
@@ -743,15 +839,14 @@ describe('calendrier', () => {
       expect(status()).toBeUndefined()
     })
 
-    it('stays on its month, with its day selected, once the clock goes past midnight into the next month', () => {
+    it('stays on its month, with its day selected, once the tab is shown again past midnight into the next month', () => {
       vi.setSystemTime(new Date('2026-10-31T23:59:00-04:00'))
       renderList()
       openCalendar()
       fireEvent.click(day('2026-10-31'))
       expect(status()).toBe('Rien ce jour-là.')
       vi.setSystemTime(new Date('2026-11-01T00:01:00-04:00'))
-      // Rendered again.
-      fireEvent.change(search(), { target: { value: 'atelier' } })
+      tabShown('visible')
       expect(monthShown()).toHaveAccessibleName('octobre 2026')
       expect(day('2026-10-31')).toHaveAttribute('aria-pressed', 'true')
       expect(status()).toBe('Rien ce jour-là.')
