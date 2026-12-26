@@ -141,6 +141,8 @@ for (const { bar, flag } of BARS) {
     test('nothing on the page is drawn over the navigation bar, whatever its z-index', async ({ page }) => {
       await page.goto('/synth-meetups')
       await expect(page.getByRole('heading', { name: 'dates à venir' })).toBeVisible()
+      // It only shows once the app has read its configuration, which the page doesn't wait for.
+      await expect(page.locator('nav')).toBeVisible()
       await page.locator('main').evaluate((main) => {
         const overlay = document.createElement('div')
         overlay.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647'
