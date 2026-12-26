@@ -279,7 +279,7 @@ function TracklistField({ tracklist, onChange, error, onLeave }: GroupProps<stri
         />
       </Labeled>
       <p id={hintId} className="admin-hint">
-        Une piste par ligne, avec ou sans numéros.
+        Une piste par ligne.
       </p>
     </>
   )

@@ -722,8 +722,7 @@ function filmed(performers: string[], youtubeVideo: string, genres: SetFields['g
   return { performers, durationMinutes: 60, performanceTypes: ['dj'], genres, youtubeVideo, status: 'done' }
 }
 
-// A set's tracklist, made up, with tracks that aren't known, one that starts with a number, and one that takes several
-// lines on a phone.
+// A set's tracklist, made up, with tracks that aren't known, and one that takes several lines, even on a desktop.
 const TRACKLIST = [
   'Marée Basse - Écume (Intro)',
   'ID - ID',

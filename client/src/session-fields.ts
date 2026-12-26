@@ -440,23 +440,12 @@ export function videoOffsetText(ms: number): string {
 const TRACK_MAX_LENGTH = 300
 const MAX_TRACKS = 500
 
-// A track after its number, "1. ", "01 - " or "1 ", but not "1:00 " or "1.808 ", whose marks a digit follows.
-// Not "/" either, which starts names, e.g. "//DL/MS/". \p{Pd} is every dash but the minus sign.
-const NUMBERED_TRACK = /^(\d+)(?:\s*[.):|•·\p{Pd}−]+(?!\d)\s*|\s+)(?=\S)/u
-
-/**
- * The tracks of `typed`, one per line, cleaned up as the server does, without the blank ones, nor their numbers when
- * there are several and they're all numbered in order from 1 (see "A set's form" in
- * docs/design/client/admin/sessions.md).
- */
-export function tracksOf(typed: string): string[] {
-  const lines = typed
+// The tracks of `typed`, one per line, cleaned up as the server does, without the blank ones.
+function tracksOf(typed: string): string[] {
+  return typed
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
-  const numbers = lines.map((line) => NUMBERED_TRACK.exec(line))
-  const numbered = lines.length > 1 && numbers.every((match, i) => match && Number(match[1]) === i + 1)
-  return numbered ? lines.map((line, i) => line.slice(numbers[i]![0].length)) : lines
 }
 
 // What's wrong with a set's tracks, if anything: that there are too many, or the first one that isn't valid.

@@ -321,7 +321,7 @@ export const SET_FIELDS = {
     .max(MAX_TRACKS, TRACKLIST)
     .optional()
     .meta({
-      description: `The set's tracks, in the order they were played, one per item, without their numbers, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${TRACK_MAX_LENGTH} characters. Blank ones are dropped, then up to ${MAX_TRACKS}. Empty for none, as it is when left out when the set is added. Never public`,
+      description: `The set's tracks, in the order they were played, one per item, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${TRACK_MAX_LENGTH} characters. Blank ones are dropped, then up to ${MAX_TRACKS}. Empty for none, as it is when left out when the set is added. Never public`,
     }),
 }
 

@@ -5058,7 +5058,7 @@ export interface components {
             youtubeVideoOffsetMs?: number;
             /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none */
             applications: string[];
-            /** @description The set's tracks, in the order they were played, one per item, without their numbers, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public */
+            /** @description The set's tracks, in the order they were played, one per item, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public */
             tracklist?: string[];
         };
         SetPosition: {
@@ -8532,7 +8532,7 @@ export interface operations {
                     youtubeVideoOffsetMs?: number;
                     /** @description The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs */
                     applications?: string[];
-                    /** @description The set's tracks, in the order they were played, one per item, without their numbers, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public */
+                    /** @description The set's tracks, in the order they were played, one per item, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public */
                     tracklist?: string[];
                 };
             };

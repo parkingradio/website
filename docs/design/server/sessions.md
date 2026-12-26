@@ -72,7 +72,7 @@ from 0, `setIndex` (see [`POST /api/admin/sessions`](#post-apiadminsessions)). A
 | `youtubeVideo` | object or null | The set's video on YouTube: see [Links](#links) |
 | `youtubeVideoOffsetMs` | number | Where the set's track starts in its video, or 0 when it has no video: see [Links](#links) |
 | `applications` | list | The applications the set comes from, at most one per performer, each one of its performers': see [Applications](#applications) |
-| `tracklist` | list of strings | The set's tracks, in the order they were played, each one as free text, e.g. `"Artist - Track (Remix) [Label]"`, or `[]` when there's none. In each one, each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 300 characters. Blank ones are dropped, then there are at most 500. The same one can be there several times, e.g. `"ID - ID"`. A track's place in the list is its number, so apps send tracks without theirs. Only the team sees it: it's never public, even once the set's session is announced |
+| `tracklist` | list of strings | The set's tracks, in the order they were played, each one as free text, e.g. `"Artist - Track (Remix) [Label]"`, or `[]` when there's none. In each one, each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 300 characters. Blank ones are dropped, then there are at most 500. The same one can be there several times, e.g. `"ID - ID"`. Only the team sees it: it's never public, even once the set's session is announced |
 
 A set, as the endpoints below return it, also has:
 

@@ -111,7 +111,7 @@ test("a set's form has its video's offset beside its video, on phones too, witho
   await expect(page.getByRole('tooltip')).toHaveText('Où la piste commence dans la vidéo, en secondes. Négatif quand la vidéo commence après la piste.')
 })
 
-test("a set's tracklist is pasted in its form, without its numbers, then shown on its page, numbered, without scrolling sideways", async ({ page }, testInfo) => {
+test("a set's tracklist is pasted in its form, then shown on its page, without scrolling sideways", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page)
   await expect(adminMenu(page)).toBeAttached()
@@ -123,10 +123,10 @@ test("a set's tracklist is pasted in its form, without its numbers, then shown o
     await page.goto(`/admin/sets/${id}`)
     await openSetForm(page, () => page.getByRole('button', { name: 'modifier', exact: true }).click())
     const tracks = ['Aurore - Aube', '808 State - Pacific', 'x'.repeat(300), ...Array.from({ length: 97 }, () => 'ID - ID')]
-    await page.getByRole('textbox', { name: 'Tracklist' }).fill(tracks.map((track, i) => `${i + 1}. ${track}`).join('\n\n'))
+    await page.getByRole('textbox', { name: 'Tracklist' }).fill(tracks.join('\n\n'))
     await page.getByRole('button', { name: 'enregistrer' }).click()
 
-    const items = page.getByLabel('Set', { exact: true }).locator('ol > li')
+    const items = page.getByLabel('Set', { exact: true }).getByRole('list').last().getByRole('listitem')
     await expect(items).toHaveText(tracks)
     expect(await scrollsSideways(page)).toBe(false)
     expect((await (await page.request.get(`/api/admin/sets/${id}`)).json()).set.tracklist).toEqual(tracks)

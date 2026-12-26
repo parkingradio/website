@@ -13,6 +13,9 @@ beforeAll(() => import('./admin-pages'))
 
 const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 
+// The tracks that a set's page lists.
+const tracks = () => Array.from(document.querySelectorAll('.admin-tracklist > li'), (item) => item.textContent)
+
 const COVER = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'
 
 // Saturday, November 14th, 2026, from 21:00 to 1:00 in Québec: a recorded set, a played one, from an application, then
@@ -539,7 +542,7 @@ describe("A set's page", () => {
       Tracklist: 'Aurore - AubeID - IDID - ID',
     })
     const record = within(screen.getByLabelText('Set', { selector: 'dl' }))
-    expect(Array.from(document.querySelectorAll('dl ol > li'), (item) => item.textContent)).toEqual(['Aurore - Aube', 'ID - ID', 'ID - ID'])
+    expect(tracks()).toEqual(['Aurore - Aube', 'ID - ID', 'ID - ID'])
     expect(record.getByRole('img', { name: named('Pochette de Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026') })).toHaveAttribute('src', COVER)
     expect(record.getByRole('link', { name: 'Brume, reçue le 1 septembre 2026' })).toHaveAttribute('href', '/admin/candidatures/application-1')
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent('Le set sera supprimé pour de bon. Ses artistes et sa candidature restent.')
@@ -1044,12 +1047,12 @@ describe("A set's form, on its page", () => {
       return requestsTo('PATCH', '/api/admin/sets/set-2').map(jsonBody)
     }
 
-    it('shows one track per line, and is sent as a whole once it is changed, then shown numbered', async () => {
+    it('shows one track per line, and is sent as a whole once it is changed, then shown', async () => {
       await open(['Cyan - Bleu', 'ID - ID'])
       expect(field()).toHaveValue('Cyan - Bleu\nID - ID')
-      type('1. Cyan - Bleu\n2. ID - ID\n3. Aurore - Aube')
+      type('Cyan - Bleu\nID - ID\nAurore - Aube')
       expect(await save()).toEqual([{ tracklist: ['Cyan - Bleu', 'ID - ID', 'Aurore - Aube'] }])
-      expect(Array.from(document.querySelectorAll('dl ol > li'), (item) => item.textContent)).toEqual(['Answered'])
+      expect(tracks()).toEqual(['Answered'])
     })
 
     it('is emptied', async () => {
@@ -1058,22 +1061,10 @@ describe("A set's form, on its page", () => {
       expect(await save()).toEqual([{ tracklist: [] }])
     })
 
-    it('is not sent when only its blank lines, its spaces or its numbers change', async () => {
+    it('is not sent when only its blank lines or its spaces change', async () => {
       await open(['Cyan - Bleu', 'ID - ID'])
-      type('1. Cyan -  Bleu\n\n2. ID - ID ')
+      type('Cyan -  Bleu\n\nID - ID ')
       expect(await save()).toEqual([])
-    })
-
-    it('is not sent along with another change, even when it was saved with numbers', async () => {
-      await open(['1. Cyan - Bleu', '2. ID - ID'])
-      fireEvent.change(duration().getByLabelText('heures'), { target: { value: '2' } })
-      expect(await save()).toEqual([{ durationMinutes: 150 }])
-    })
-
-    it('loses the numbers it was saved with when they are deleted by hand', async () => {
-      await open(['1. Cyan - Bleu', '2. ID - ID'])
-      type('Cyan - Bleu\nID - ID')
-      expect(await save()).toEqual([{ tracklist: ['Cyan - Bleu', 'ID - ID'] }])
     })
 
     it('says which track is too long once it is left, and is not sent', async () => {

@@ -534,22 +534,18 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
 // nothing was changed, which only closes the form.
 function SetEditForm({ set, onCancel, onSaved }: { set: SetWithSession; onCancel: () => void; onSaved: (session: Session | null) => void }) {
   // The set as it was when its form opened, when this mounted, which the form starts from, and compares with.
-  const [opened] = useState(set)
-  const initial = setFormValues(opened)
+  const [opened] = useState(() => setFormValues(set))
   const form = (takeover: Loaded<TakeoverCollective> | null) => (
     <SetFormWithChoices
       title={setTitle(set)}
-      initial={initial}
+      initial={opened}
       takeover={takeover}
       setId={set.id}
       status={set.status}
       submitLabel="enregistrer"
       onCancel={onCancel}
-      onSubmit={async (fields, form) => {
-        const unchanged = checkSet(initial).fields
-        // Once its text is changed, the tracklist is compared with the one that was saved, so that numbers it was saved
-        // with, which `checkSet` takes out, can be removed (see "A set's form" in docs/design/client/admin/sessions.md).
-        const changes = changedFields(fields, form.tracklist === initial.tracklist ? unchanged : { ...unchanged, tracklist: opened.tracklist })
+      onSubmit={async (fields) => {
+        const changes = changedFields(fields, checkSet(opened).fields)
         if (!changes) {
           onSaved(null)
           return null
@@ -607,10 +603,19 @@ function SetRecord({ set, name }: { set: SetWithSession; name: string }) {
       <dt>Candidatures</dt>
       <dd>{applications.length > 0 ? <ul>{applications}</ul> : MISSING}</dd>
       <dt>Tracklist</dt>
-      <dd>{set.tracklist.length > 0 ? <ol className="admin-tracklist">{set.tracklist.map((track, i) => <li key={i}>{track}</li>)}</ol> : MISSING}</dd>
+      <dd>{set.tracklist.length > 0 ? <Tracks tracks={set.tracklist} /> : MISSING}</dd>
     </dl>
   )
 }
+
+// A set's tracks, one per line. With its role, since Safari doesn't read a list without markers as one.
+const Tracks = ({ tracks }: { tracks: string[] }) => (
+  <ul role="list" className="admin-tracklist">
+    {tracks.map((track, i) => (
+      <li key={i}>{track}</li>
+    ))}
+  </ul>
+)
 
 // What deleting a set deletes, and what stays of what it has: its artists and its applications.
 function deleteText(set: SetWithSession): string {

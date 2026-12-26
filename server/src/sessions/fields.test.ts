@@ -334,12 +334,11 @@ describe('SetFields', () => {
     }
   })
 
-  it('cleans up each track, keeping their order, those that are there twice and their numbers, but not the blank ones', () => {
-    expect(parse({ tracklist: ['  ID \n - \t ID ', ' ', 'Aurore - Aube (Remix) [Label]', '', 'ID - ID', '1. A'] }).tracklist).toEqual([
+  it('cleans up each track, keeping their order and those that are there twice, but not the blank ones', () => {
+    expect(parse({ tracklist: ['  ID \n - \t ID ', ' ', 'Aurore - Aube (Remix) [Label]', '', 'ID - ID'] }).tracklist).toEqual([
       'ID - ID',
       'Aurore - Aube (Remix) [Label]',
       'ID - ID',
-      '1. A',
     ])
     expect(parse({ tracklist: [] }).tracklist).toEqual([])
     // Left out, the database's default, none.

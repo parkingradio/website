@@ -2925,8 +2925,8 @@ describe("A set's form", () => {
 
     const tracklist = screen.getByRole('textbox', { name: 'Tracklist' })
     expect(tracklist).toHaveValue('')
-    expect(tracklist).toHaveAccessibleDescription('Une piste par ligne, avec ou sans numéros.')
-    fireEvent.change(tracklist, { target: { value: '01. Aurore - Aube\n\n02. ID - ID\n' } })
+    expect(tracklist).toHaveAccessibleDescription('Une piste par ligne.')
+    fireEvent.change(tracklist, { target: { value: 'Aurore - Aube\n\nID - ID\n' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
