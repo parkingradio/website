@@ -140,11 +140,11 @@ describe('the player', () => {
   // Waits for the bar to show `text`: it's hidden until what's on air is known.
   const barShows = (text: string) => waitFor(() => within(bar()).getByText(text))
 
-  // Waits for the bar to say the radio is off air: only "● hors ondes", next to a play button that can't be pressed.
+  // Waits for the bar to say the radio is off air: only "hors ondes", next to a play button that can't be pressed.
   async function expectOffAir() {
     await barShows('hors ondes')
     expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeDisabled()
-    expect(bar().querySelector('.player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
+    expect(bar().querySelector('.live-dot, .player-artist, .player-wave, .player-meta, .volume')).not.toBeInTheDocument()
   }
 
   // Plays the radio until its sound arrives.
@@ -160,6 +160,8 @@ describe('the player', () => {
     renderSite()
     await barShows('Aurore / Brume')
     expect(bar().querySelector('.player-label')).toHaveTextContent('rediffusion')
+    // Only a live has a dot.
+    expect(bar().querySelector('.live-dot')).not.toBeInTheDocument()
     expect(bar()).toHaveTextContent('HAUTE RIVE TAKEOVER')
     expect(bar().querySelector('.player-meta')).toHaveTextContent(/^19 avril 2026$/)
     expect(within(bar()).getByRole('button', { name: 'écouter la radio' })).toBeEnabled()
@@ -1305,6 +1307,7 @@ describe('during a live', () => {
     answer(LIVE)
     renderSite()
     await waitFor(() => expect(bar().querySelector('.player-label')).toHaveTextContent('live'))
+    expect(bar().querySelector('.player-label .live-dot')).toHaveAttribute('aria-hidden', 'true')
     expect(bar().querySelector('.player-artist')).toHaveTextContent('NUIT EN DIRECT')
     expect(bar().querySelector('.player-meta')).toHaveTextContent('depuis 21 h 04')
     expect(bar().querySelector('.player-event')).not.toBeInTheDocument()

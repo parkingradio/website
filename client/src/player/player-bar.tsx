@@ -12,11 +12,14 @@ import { VolumeControl } from './volume-control'
 import { Waveform } from './waveform'
 import './player.css'
 
+// The red dot, which only what's live has.
+const LIVE_DOT = <span className="live-dot" aria-hidden="true" />
+
 /**
- * The player's black bar, at the bottom of every page: a single row with the play/pause button, "● rediffusion", the
+ * The player's black bar, at the bottom of every page: a single row with the play/pause button, "rediffusion", the
  * artist, the event of a takeover, a waveform, the date, and the volume, or during a live, "● live", its title and when
  * it started (see described in radio.ts). While the radio is off air, unless something is still playing, it only says
- * "● hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player has
+ * "hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player has
  * the live ready. Until what's on air is known, it's there, empty and hidden from screen readers, so that nothing moves
  * once it is. While the player holds a set from Archives, it shows that set instead (see ArchiveBar).
  */
@@ -26,12 +29,11 @@ export function PlayerBar() {
   if (archive) return <ArchiveBar archive={archive} />
   if (!current && radio.kind === 'loading') return <section className="player" aria-label="lecteur" aria-hidden="true" />
   const shown = current && described(current)
-  const state = !shown ? 'off-air' : loading && playing ? 'loading' : null
   // A live only plays from the radio's picture, which a click can only start once its video is ready.
   const playable = current !== null && (playing !== null || !isLive(current) || view.readyVideo === videoOf(current))
 
   return (
-    <section className={state ? `player ${state}` : 'player'} aria-label="lecteur">
+    <section className={loading && playing ? 'player loading' : 'player'} aria-label="lecteur">
       <button
         type="button"
         className="player-play"
@@ -44,7 +46,7 @@ export function PlayerBar() {
       <div className="player-now">
         <div className="player-info">
           <span className="player-label">
-            <span className="on-air-dot" aria-hidden="true" />
+            {isLive(current) && LIVE_DOT}
             {shown?.label ?? 'hors ondes'}
           </span>
           {shown && (
@@ -71,8 +73,8 @@ const FAILURES = { unplayable: 'ce set ne peut pas être joué', unavailable: 'c
 
 // The bar while the player holds a set from Archives (see "The bar" in docs/design/client/player.md): the play/pause
 // button, its cover, "archives" and its artist, its session and date, and its progress, or why it can't be played, then
-// "● direct", "soundcloud ↗", and the volume. Phones leave out its cover, its session and date, "soundcloud ↗" and the
-// volume's slider (see player.css).
+// « écouter la radio », "soundcloud ↗", and the volume. Phones leave out its cover, its session and date, "soundcloud ↗"
+// and the volume's slider (see player.css).
 function ArchiveBar({ archive }: { archive: ArchiveState }) {
   const { toggleArchive } = usePlayer()
   const { set, playing, loading, durationS, failure } = archive
@@ -106,7 +108,7 @@ function ArchiveBar({ archive }: { archive: ArchiveState }) {
         </p>
         {!message && <ArchiveProgress durationS={durationS} />}
       </div>
-      <DirectButton />
+      <RadioButton />
       <a className="player-link" href={set.url} target="_blank" rel="noreferrer" aria-label={setLabel('soundcloud', set.artist, set.start)}>
         soundcloud&nbsp;↗
       </a>
@@ -181,26 +183,24 @@ function ArchiveProgress({ durationS }: { durationS: number | null }) {
   )
 }
 
-// "● direct", which plays the radio in place of the set from Archives, or during a live, "● live", which can only be
-// pressed once the live is ready in YouTube's player, as the bar's play button, or while the radio is off air,
-// "● hors ondes", which can't be pressed.
-function DirectButton() {
+// « écouter la radio », which plays the radio in place of the set from Archives, only « radio » on narrow screens (see
+// player.css), or during a live, "● live", which can only be pressed once the live is ready in YouTube's player, as the
+// bar's play button. While the radio is off air, it's "hors ondes", which can't be pressed, nor can « écouter la radio »
+// until the page knows what's on air.
+function RadioButton() {
   const { radio, current, play } = usePlayer()
   const { view } = usePicture()
   const live = isLive(current)
-  const offAir = radio.kind !== 'on-air' && !live
-  const label = live ? 'live' : offAir && radio.kind === 'off-air' ? 'hors ondes' : 'direct'
-  const ready = !offAir && (!live || view.readyVideo === videoOf(current))
+  const ready = live ? view.readyVideo === videoOf(current) : radio.kind === 'on-air'
+  // Its name for screen readers, where what it shows isn't enough, and what it shows.
+  const [name, text] = live
+    ? ['live : écouter le live', <>{LIVE_DOT}live</>]
+    : radio.kind === 'off-air'
+      ? [undefined, 'hors ondes']
+      : ['écouter la radio', <><span className="player-radio-verb">écouter la </span>radio</>]
   return (
-    <button
-      type="button"
-      className={offAir ? 'player-direct off-air' : live ? 'player-direct live' : 'player-direct'}
-      aria-label={offAir ? label : `${label} : ${live ? 'écouter le live' : 'écouter la radio'}`}
-      disabled={!ready}
-      onClick={play}
-    >
-      <span className="on-air-dot" aria-hidden="true" />
-      {label}
+    <button type="button" className="player-radio" aria-label={name} disabled={!ready} onClick={play}>
+      {text}
     </button>
   )
 }

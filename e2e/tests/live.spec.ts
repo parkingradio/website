@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withFeature, withLive } from './fixtures.ts'
+import { test, expect, boxOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withFeature, withLive } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The live, which is on the radio while it lasts (see "The live" in docs/design/client/player.md), as the page sees it
@@ -43,6 +43,25 @@ test('during a live, the bar says « ● live », with its title and since when,
   await expect(floatingPicture(page)).toHaveCount(0)
   await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play, cue ${LIVE.id}`)
   await expect(youtube(page)).toHaveAttribute('data-loads', '1')
+})
+
+test('during a live, « ● live » has the bar’s only dot, also with a set from Archives, which pulses unless the visitor asked for less motion', async ({ page }) => {
+  await withFeature(page, 'nouvelles-archives')
+  await withLive(page, LIVE)
+  await page.goto('/archives')
+  const dot = bar(page).locator('.live-dot')
+  const pulses = async () => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(dot).toHaveCSS('animation-name', 'live-pulse')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(dot).toHaveCSS('animation-name', 'none')
+  }
+  await expect(bar(page).locator('.player-label')).toHaveText('live')
+  await pulses()
+
+  await page.getByRole('button', { name: /^écouter : COMÈTE,/ }).click()
+  await expect(bar(page).getByRole('button', { name: 'live : écouter le live' })).toHaveText('live')
+  await pulses()
 })
 
 test('during a live, the home page starts it on its own, muted, in its box, and the bar’s speaker turns its sound on', async ({ page, hasDrawer }) => {
@@ -100,21 +119,32 @@ test('during a live, the home page’s box shows its cover, which plays it there
 test('a live that starts takes over the set’s video without a click, and the set’s video comes back once it ends', async ({ page }) => {
   // FILMED_SET is on air, rather than the rotation's set, which other tests change, since a minute before NOW.
   const NOW = new Date('2026-11-29T20:00:00Z')
+  // Of a takeover, whose event the bar shows too, on larger screens than phones.
+  const ON_AIR = { ...FILMED_SET, session: { ...FILMED_SET.session, title: 'PANKRAT TAKEOVER', takeover: { id: FILMED_SET.session.id, name: 'Pankrat' } } }
   let live: Schemas['LiveVideo'] | null = null
   await page.clock.install({ time: NOW })
   await page.route(isOnAirRequest, (route) =>
-    route.fulfill({ json: { ok: true, live, current: { set: FILMED_SET, startedAt: new Date(NOW.getTime() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 }, upcoming: [] } }),
+    route.fulfill({ json: { ok: true, live, current: { set: ON_AIR, startedAt: new Date(NOW.getTime() - 60 * 1000).toISOString(), durationMs: 60 * 60 * 1000 }, upcoming: [] } }),
   )
   await page.goto('/')
+  // Where the bar, the set's artist or the live's title, and the set's date or since when the live is on, are from top to
+  // bottom: the same whichever is on air.
+  const placed = () =>
+    Promise.all([bar(page), bar(page).locator('.player-artist'), bar(page).locator('.player-meta')].map(async (part) => {
+      const { top, height } = await boxOf(part)
+      return { top, height }
+    }))
   await page.getByRole('button', { name: "voir l'image" }).click()
   await expect(youtube(page)).toHaveAttribute('data-calls', /, play$/)
   await videoPlays(page)
+  const before = await placed()
 
   // The player asks what's on air every 30 seconds.
   live = LIVE
   await page.clock.runFor(30 * 1000)
   await expect(youtube(page)).toHaveAttribute('data-calls', new RegExp(`, load ${LIVE.id}$`))
   await expect(bar(page).locator('.player-label')).toHaveText('live')
+  expect(await placed()).toEqual(before)
   await videoPlays(page)
 
   live = null

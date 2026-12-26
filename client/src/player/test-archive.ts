@@ -35,7 +35,7 @@ export function renderSite(path = '/archives') {
 export const bar = () => screen.getByRole('region', { name: 'lecteur' })
 export const inBar = () => within(bar())
 export const playButton = () => inBar().getAllByRole('button')[0]
-export const direct = () => bar().querySelector<HTMLButtonElement>('.player-direct')!
+export const radioButton = () => bar().querySelector<HTMLButtonElement>('.player-radio')!
 export const failure = () => inBar().getByRole('status')
 export const slider = () => inBar().getByRole('slider', { name: 'position' })
 

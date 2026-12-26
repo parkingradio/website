@@ -5,7 +5,7 @@ import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, tabSh
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
 import { PlayerState } from '../video/youtube-api'
-import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, direct, failure, inBar, playButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
+import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, failure, inBar, playButton, radioButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { stubMediaSession } from './test-player'
 import { loadVolume, saveVolume } from './volume'
 
@@ -405,10 +405,10 @@ describe('closing the video', () => {
     expect(streamAsks('talia')).toBe(0)
   })
 
-  it('happens when « ● direct » plays the radio, before it plays', async () => {
+  it('happens when « écouter la radio » plays the radio, before it plays', async () => {
     await showArchives()
     await playVideo('Talia')
-    fireEvent.click(direct())
+    fireEvent.click(radioButton())
     expect(videoWindow()).toBeNull()
     expect(video().calls.at(-1)).toMatch(/^cue talia-video/)
     expect(bar()).not.toHaveClass('archive')
@@ -562,20 +562,20 @@ describe('the radio, while the video is open', () => {
     await playVideo('Talia')
     mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     await later(30 * 1000)
-    await waitFor(() => expect(direct()).toHaveTextContent('live'))
-    await waitFor(() => expect(direct()).toBeEnabled())
+    await waitFor(() => expect(radioButton()).toHaveTextContent('live'))
+    await waitFor(() => expect(radioButton()).toBeEnabled())
     expect(videoWindow()).toBeInTheDocument()
     expect(playButton()).toHaveAccessibleName(`pause : ${TALIA_DAY}`)
 
     mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await later(30 * 1000)
-    await waitFor(() => expect(direct()).toHaveTextContent('hors ondes'))
+    await waitFor(() => expect(radioButton()).toHaveTextContent('hors ondes'))
     expect(videoWindow()).toBeInTheDocument()
 
     mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     await later(30 * 1000)
-    await waitFor(() => expect(direct()).toBeEnabled())
-    fireEvent.click(direct())
+    await waitFor(() => expect(radioButton()).toBeEnabled())
+    fireEvent.click(radioButton())
     expect(videoWindow()).toBeNull()
     expect(screen.getByRole('region', { name: 'image de la radio' })).toBeInTheDocument()
     expect(FakePlayer.players.find((player) => player !== video())!.calls.at(-1)).toBe('play')
