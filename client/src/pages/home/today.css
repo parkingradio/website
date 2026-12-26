@@ -71,9 +71,6 @@
 
 .today-start {
   grid-area: start;
-  display: flex;
-  align-items: center;
-  gap: 5px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

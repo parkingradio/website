@@ -4,7 +4,7 @@ import type { MockInstance } from 'vitest'
 import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
 import { FakePlayer, fakeYouTube } from '../video/test-youtube'
-import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, direct, failure, inBar, playButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
+import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, failure, inBar, playButton, radioButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { hlsInstances, stubMediaSession } from './test-player'
 import { formatPosition, spokenPosition } from './archive-playback'
 
@@ -42,6 +42,9 @@ function mockSite(bodies: Record<string, Body | Promise<Body>> = {}) {
 // What the bar's play button is named while it holds Talia's set, which pauses or plays it.
 const PAUSE = 'pause : Talia, samedi 14 novembre 2026'
 const PLAY = 'écouter : Talia, samedi 14 novembre 2026'
+
+// The red dot, which the bar's button that plays the radio only has during a live.
+const dot = () => bar().querySelector('.live-dot')
 
 // Archives' page, rather than the bar, which names its play button as Archives' are.
 const archives = () => within(document.querySelector<HTMLElement>('.archives')!)
@@ -130,7 +133,9 @@ describe('a set from Archives', () => {
     expect(soundcloud).toHaveAttribute('href', TALIA.soundcloudTrack!.url)
     expect(soundcloud).toHaveAttribute('target', '_blank')
     expect(inBar().getByRole('slider', { name: 'volume' })).toBeInTheDocument()
-    expect(direct()).toHaveAccessibleName('direct : écouter la radio')
+    expect(radioButton()).toHaveTextContent('écouter la radio')
+    expect(radioButton()).toHaveAccessibleName('écouter la radio')
+    expect(dot()).toBeNull()
     expect(failure()).toBeEmptyDOMElement()
 
     at(754.4)
@@ -238,13 +243,13 @@ describe('a set from Archives', () => {
     expect(playButton()).toHaveAccessibleName(PLAY)
   })
 
-  it('goes back to the radio with « ● direct », where the radio is at', async () => {
+  it('goes back to the radio with « écouter la radio », where the radio is at', async () => {
     const { handlers, session } = stubMediaSession()
     mockSite()
     renderSite()
     await playTalia()
     expect(handlers.seekto).toBeTruthy()
-    fireEvent.click(direct())
+    fireEvent.click(radioButton())
     expect(bar()).not.toHaveClass('archive')
     // The radio's stream was got ahead of time, and plays right away, in answer to the click.
     expect(audio().src).toBe('https://cdn.test/aurore.m3u8')
@@ -257,34 +262,49 @@ describe('a set from Archives', () => {
     expect(session.positionState).toBeUndefined()
   })
 
-  it('goes on as the radio changes, a live or the radio going off air included, which « ● direct » follows', async () => {
+  it('goes on as the radio changes, a live or the radio going off air included, which « écouter la radio » follows', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     renderSite()
     await playTalia()
     // YouTube's player is made for the live, which « ● live » plays once it's ready, as the bar's play button does.
-    expect(direct()).toHaveTextContent('live')
-    expect(direct()).toHaveAccessibleName('live : écouter le live')
-    await waitFor(() => expect(direct()).toBeEnabled())
+    expect(radioButton()).toHaveTextContent('live')
+    expect(radioButton()).toHaveAccessibleName('live : écouter le live')
+    expect(dot()).toBeInTheDocument()
+    await waitFor(() => expect(radioButton()).toBeEnabled())
     expect(FakePlayer.last!.calls).toEqual(['cue liveVideo01'])
 
     mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(direct()).toHaveTextContent('hors ondes'))
-    expect(direct()).toBeDisabled()
-    expect(direct()).toHaveAccessibleName('hors ondes')
+    await waitFor(() => expect(radioButton()).toHaveTextContent('hors ondes'))
+    expect(radioButton()).toBeDisabled()
+    expect(radioButton()).toHaveAccessibleName('hors ondes')
+    expect(dot()).toBeNull()
     expect(playButton()).toHaveAccessibleName(PAUSE)
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
 
     mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(direct()).toHaveTextContent('live'))
-    await waitFor(() => expect(direct()).toBeEnabled())
+    await waitFor(() => expect(radioButton()).toHaveTextContent('live'))
+    await waitFor(() => expect(radioButton()).toBeEnabled())
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
-    fireEvent.click(direct())
+    fireEvent.click(radioButton())
     expect(FakePlayer.last!.calls.at(-1)).toBe('play')
     expect(bar()).not.toHaveClass('archive')
     expect(playButton()).toHaveAccessibleName('pause')
+  })
+
+  it('can’t go back to the radio until the page knows what’s on air', async () => {
+    const onAir = held()
+    mockSite({ [PLAYER_ON_AIR_URL]: onAir.body })
+    renderSite()
+    await playTalia()
+    expect(radioButton()).toHaveAccessibleName('écouter la radio')
+    expect(radioButton()).toBeDisabled()
+    expect(dot()).toBeNull()
+    await onAir.answer(airing())
+    expect(radioButton()).toHaveAccessibleName('écouter la radio')
+    expect(radioButton()).toBeEnabled()
   })
 
   it('plays on once the server says the radio is off air while its stream is asked for', async () => {
@@ -295,7 +315,7 @@ describe('a set from Archives', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'écouter : Talia, samedi 14 novembre 2026' }))
     mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR, '/api/sets/talia/stream': talia.body })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
-    await waitFor(() => expect(direct()).toHaveTextContent('hors ondes'))
+    await waitFor(() => expect(radioButton()).toHaveTextContent('hors ondes'))
     await talia.answer(stream('talia'))
     await waitFor(() => expect(audio()?.src).toBe('https://cdn.test/talia.m3u8'))
     expect(playButton()).toHaveAccessibleName(PAUSE)
@@ -545,7 +565,7 @@ describe('a set from Archives', () => {
     fire('playing')
     await playTalia()
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
-    expect(inBar().queryByRole('button', { name: 'écouter la radio' })).toBeNull()
+    expect(playButton()).toHaveAccessibleName(PAUSE)
     expect(FakePlayer.players).toHaveLength(0)
   })
 
