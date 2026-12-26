@@ -17,14 +17,15 @@ const LIVE_DOT = <span className="live-dot" aria-hidden="true" />
 
 /**
  * The player's black bar, at the bottom of every page: a single row with the play/pause button, "rediffusion", the
- * artist, the event of a takeover, a waveform, the date, and the volume, or during a live, "● live", its title and when
- * it started (see described in radio.ts). While the radio is off air, unless something is still playing, it only says
- * "hors ondes", next to the play button, which can't be pressed, nor can it during a live until YouTube's player has
- * the live ready. Until what's on air is known, it's there, empty and hidden from screen readers, so that nothing moves
- * once it is. While the player holds a set from Archives, it shows that set instead (see ArchiveBar).
+ * artist, the event of a takeover, a waveform, the date, or while the radio waits, that it will be back, and the volume,
+ * or during a live, "● live", its title and when it started (see described in radio.ts). While the radio is off air,
+ * unless something is still playing, it only says "hors ondes", next to the play button, which can't be pressed, nor can
+ * it during a live until YouTube's player has the live ready. Until what's on air is known, it's there, empty and hidden
+ * from screen readers, so that nothing moves once it is. While the player holds a set from Archives, it shows that set
+ * instead (see ArchiveBar).
  */
 export function PlayerBar() {
-  const { radio, playing, loading, current, archive, toggleRadio } = usePlayer()
+  const { radio, playing, loading, waiting, current, archive, toggleRadio } = usePlayer()
   const { view } = usePicture()
   if (archive) return <ArchiveBar archive={archive} />
   if (!current && radio.kind === 'loading') return <section className="player" aria-label="lecteur" aria-hidden="true" />
@@ -59,7 +60,11 @@ export function PlayerBar() {
         {shown && (
           <>
             <Waveform trackId={shown.id} moving={playing !== null && !loading} />
-            <span className="player-meta">{shown.meta}</span>
+            <span className={waiting ? 'player-meta waiting' : 'player-meta'}>
+              {!waiting && shown.meta}
+              {/* Always there, so that screen readers read what it says once it changes. */}
+              <span role="status">{waiting && 'la radio reprendra dès que possible'}</span>
+            </span>
           </>
         )}
       </div>

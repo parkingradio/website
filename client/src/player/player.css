@@ -159,6 +159,14 @@
   white-space: nowrap;
 }
 
+/* That the radio will be back, in place of the date, on two lines, so that it takes little more room than the date.
+   Phones, which have it under the artist, only do so when it doesn't fit on one. */
+.player-meta.waiting {
+  flex: none;
+  max-width: 19ch;
+  white-space: normal;
+}
+
 /* The volume, at the far right: the part of the slider left of its thumb is drawn in full, the rest dimmed. */
 .volume {
   display: flex;
@@ -419,6 +427,10 @@
 
   .player-meta {
     font-size: 11px;
+  }
+
+  .player-meta.waiting {
+    max-width: none;
   }
 }
 
