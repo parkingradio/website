@@ -209,7 +209,7 @@ describe.each([
   const open = () => fireEvent.click(button())
   // The new bar's button says what it does while the drawer is open, and the legacy bar's is an icon.
   const OPEN_BUTTON = nouveauMenu ? 'fermer' : 'menu'
-  const SITE = ['parking.radio', 'archives', 'programmation', 'synth meetups', 'appliquer', 'contribuer', 'merch']
+  const SITE = ['parking.radio', 'programmation', 'archives', 'synth meetups', 'appliquer', 'contribuer', 'merch']
   // Expects the drawer's links to be named `names`, in this order, as screen readers read them, e.g. without the new
   // bar's numbers.
   const expectLinks = (names: string[]) => {
