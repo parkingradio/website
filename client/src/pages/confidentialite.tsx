@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import './confidentialite.css'
+import './text-page.css'
 
 // When the policy's text last changed (see docs/design/client/confidentialite.md).
 const UPDATED = '9 décembre 2026'
@@ -21,7 +21,7 @@ const Contact = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
 // The site's privacy policy, which is also Radio Parking's governance of personal information.
 export function Confidentialite() {
   return (
-    <div className="confidentialite">
+    <div className="text-page">
       <article className="content">
         <h1>Politique de confidentialité</h1>
         <p>

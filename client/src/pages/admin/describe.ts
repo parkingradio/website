@@ -75,7 +75,7 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
   'nouvel-accueil': {
     name: 'Nouvel accueil',
     description:
-      "La page d'accueil montre sa nouvelle version : les noms de la rotation dans une bande noire, puis la vidéo et le chat côte à côte, « Aujourd'hui », les sets des prochaines 24 heures, et les ℗picks de la semaine.",
+      "La page d'accueil montre sa nouvelle version : les noms de la rotation dans une bande noire, puis la vidéo et le chat côte à côte, « Aujourd'hui », les sets des prochaines 24 heures, les ℗picks de la semaine, et des liens vers « À propos » et « Appliquer ».",
   },
   'nouveau-menu': {
     name: 'Nouveau menu',

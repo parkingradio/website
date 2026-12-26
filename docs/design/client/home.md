@@ -6,7 +6,7 @@ is on, it shows nothing between the navigation bar and the footer, since the two
 the radio's picture and the chat, differently (see [Feature flags](architecture.md#feature-flags)).
 
 From top to bottom, it shows the band, then the radio's picture and the chat, side by side, then « Aujourd'hui », then
-℗picks.
+℗picks, then links to À propos and Appliquer.
 
 ## The band
 
@@ -130,6 +130,18 @@ greyed out and does nothing, but keeps the focus. Both are when all the cards fi
 
 On narrow screens, like phones and most tablets held upright, the row goes from edge to edge. On phones, there are no
 arrows: the row is swiped.
+
+## À propos and Appliquer
+
+The page ends with two links, side by side, each taking half of the page's width, with a black line above them, one
+below and one between them: « À propos → », with « le projet parking.radio » next to it, to [À propos](a-propos.md), and
+« Appliquer → », with « jouer à parking.radio », to [Appliquer](appliquer.md). The titles are in uppercase bold
+Helvetica, and the text next to them in small grey type. The arrow stays with the title, rather than ending the link
+(see [Links](architecture.md#links)), since the title is the action, and the small text only describes it. The whole
+half is the link, which is white on black when hovered. They always show, whatever the sections above them do.
+
+On narrow screens, like phones and most tablets held upright, they go from edge to edge, and on phones, they're one
+under the other.
 
 ## Endpoints
 
