@@ -94,7 +94,7 @@ Each row is a set, with, from left to right:
 - Its length, e.g. "55 min" or "1 h 03 min".
 
 The artist and the event are each on one line, cut short when they don't fit. The row of the set on air reads
-"● rediffusion" in place of when it started, as the player's bar does, on a light grey background. The rows have no
+"rediffusion" in place of when it started, as the player's bar does, on a light grey background. The rows have no
 play button: the radio is played from the player's bar.
 
 During a live, it lists the rotation as it goes on underneath (see [The live, in Radio](../server/radio.md#the-live)),

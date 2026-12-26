@@ -4347,6 +4347,13 @@
             },
             "description": "The applications it comes from, at most one per performer, in the order of their artists among the performers"
           },
+          "tracklist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its tracks, in the order they were played, as free text, or empty for none. Never public"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4446,6 +4453,7 @@
           "youtubeVideoOffsetMs",
           "cover",
           "applications",
+          "tracklist",
           "createdAt",
           "createdBy",
           "updatedBy",
@@ -4607,6 +4615,16 @@
               "type": "string"
             },
             "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
+          },
+          "tracklist": {
+            "description": "The set's tracks, in the order they were played, one per item, e.g. \"Artist - Track (Remix) [Label]\". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Empty for none"
+            }
           }
         },
         "required": [
@@ -4808,6 +4826,13 @@
             },
             "description": "The applications it comes from, at most one per performer, in the order of their artists among the performers"
           },
+          "tracklist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its tracks, in the order they were played, as free text, or empty for none. Never public"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4967,6 +4992,7 @@
           "youtubeVideoOffsetMs",
           "cover",
           "applications",
+          "tracklist",
           "createdAt",
           "createdBy",
           "updatedBy",
@@ -12468,6 +12494,16 @@
                       "type": "string"
                     },
                     "description": "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none. Sent, it replaces those the set has, so giving it another one takes sending those it has along with it, and taking a performer out takes sending them without theirs"
+                  },
+                  "tracklist": {
+                    "description": "The set's tracks, in the order they were played, one per item, e.g. \"Artist - Track (Remix) [Label]\". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Blank ones are dropped, then up to 500. Empty for none, as it is when left out when the set is added. Never public",
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "description": "Each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to 300 characters. Empty for none"
+                    }
                   }
                 },
                 "additionalProperties": false,

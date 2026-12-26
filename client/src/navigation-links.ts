@@ -2,8 +2,8 @@
 // docs/design/client/architecture.md), and the merch store, which comes after them.
 export const PAGES = [
   { to: '/', name: 'parking.radio' },
-  { to: '/archives', name: 'archives' },
   { to: '/programmation', name: 'programmation' },
+  { to: '/archives', name: 'archives' },
   { to: '/synth-meetups', name: 'synth meetups' },
   { to: '/appliquer', name: 'appliquer' },
   { to: '/contribuer', name: 'contribuer' },

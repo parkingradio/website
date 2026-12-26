@@ -72,6 +72,7 @@ from 0, `setIndex` (see [`POST /api/admin/sessions`](#post-apiadminsessions)). A
 | `youtubeVideo` | object or null | The set's video on YouTube: see [Links](#links) |
 | `youtubeVideoOffsetMs` | number | Where the set's track starts in its video, or 0 when it has no video: see [Links](#links) |
 | `applications` | list | The applications the set comes from, at most one per performer, each one of its performers': see [Applications](#applications) |
+| `tracklist` | list of strings | The set's tracks, in the order they were played, each one as free text, e.g. `"Artist - Track (Remix) [Label]"`, or `[]` when there's none. In each one, each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then up to 300 characters. Blank ones are dropped, then there are at most 500. The same one can be there several times, e.g. `"ID - ID"`. Only the team sees it: it's never public, even once the set's session is announced |
 
 A set, as the endpoints below return it, also has:
 
@@ -565,7 +566,7 @@ Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart
 JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
 `name`, `raEvent`, `description` and `assignees`, as above, none of them left out, along with `sets`, which can be left
 out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
-the request fails.
+the request fails. The `session` part can be up to 1 MB: with a larger one, the request is malformed.
 
 `sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets) takes it,
 refusing the fields it doesn't take, which are added in order, as that endpoint would add each one right after the
@@ -649,7 +650,7 @@ stay, and so do their applications. Fails with 404 when there's no such session.
 Adds a set to a session, as `"planned"`, after its other sets (see [Sets' order](#sets-order)), which makes the session
 planned again if it's done (see [Status](#status)). The request has the set's `performers`, `durationMinutes`,
 `performanceTypes`, `otherPerformanceType`, `genres`, `soundcloudTrack`, `youtubeVideo` and `applications`, as above,
-none of them left out, and `youtubeVideoOffsetMs`, which can be (see [Links](#links)).
+none of them left out, and `youtubeVideoOffsetMs` (see [Links](#links)) and `tracklist`, which can be.
 
 | Response field | Type | |
 |---|---|---|

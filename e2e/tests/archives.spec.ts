@@ -171,9 +171,18 @@ test('Archives plays a set in the player, which moves through it, until the radi
   expect((await player.boundingBox())!.height).toBe(radioHeight)
   await expect(together.locator('.equalizer')).toBeVisible()
   await expect(together.getByRole('button', { name: `pause : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
-  // On phones, only its play button, "archives" and the artist, with its progress, « ● direct » and the speaker.
+  // On phones, only its play button, "archives" and the artist, with its progress, « radio » and the speaker.
   for (const part of ['.player-cover', '.player-session', '.player-link']) await expect(player.locator(part)).toBeVisible({ visible: !isMobile })
-  await expect(player.getByRole('button', { name: 'direct : écouter la radio' })).toBeVisible()
+  const radio = player.getByRole('button', { name: 'écouter la radio', exact: true })
+  await expect(radio).toHaveText(isMobile ? 'radio' : 'écouter la radio', { useInnerText: true })
+  // It's as short on a tablet held upright, and up to the width where the navigation links are in the bar.
+  if (!isMobile) {
+    const { height } = page.viewportSize()!
+    for (const [width, text] of [[900, 'radio'], [901, 'écouter la radio']] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(radio).toHaveText(text, { useInnerText: true })
+    }
+  }
   await expect(player.getByRole('button', { name: /son$/ })).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
 
@@ -189,8 +198,8 @@ test('Archives plays a set in the player, which moves through it, until the radi
   await expect(player.getByRole('button', { name: `écouter : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
   expect(await playerAudio(page)).toMatchObject({ playing: false, time: 764 })
 
-  // « ● direct » plays the radio instead.
-  await player.getByRole('button', { name: 'direct : écouter la radio' }).click()
+  // « écouter la radio » plays the radio instead.
+  await radio.click()
   await expect(player).not.toHaveClass(/\barchive\b/)
   await expect(player.locator('.player-label')).toHaveText('rediffusion')
   await expect(together.locator('.equalizer')).toHaveCount(0)

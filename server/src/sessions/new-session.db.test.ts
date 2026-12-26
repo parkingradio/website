@@ -128,6 +128,14 @@ describe('a session added with its sets', () => {
     await checkSessionsInvariants(database.db)
   })
 
+  it('has the longest tracklist a set can have, in any script, and none when it is left out', async () => {
+    const performers = [{ id: await createArtist('Aurore') }]
+    const tracklist = Array.from({ length: 500 }, (_, i) => `${i} `.padEnd(300, 'あ'))
+    const response = await createSession({}, [set({ performers, tracklist }), set({ performers })])
+    expect(response.statusCode).toBe(200)
+    expect(response.json().session.sets.map((added: { tracklist: string[] }) => added.tracklist)).toEqual([tracklist, []])
+  })
+
   it("saves nothing when one of them can't be added, saying which, the first one that fails", async () => {
     const [aurore, brume] = [await createArtist('Aurore'), await createArtist('Brume')]
     const before = { sessions: 0, sets: 0 }

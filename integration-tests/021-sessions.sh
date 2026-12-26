@@ -420,7 +420,7 @@ expect_body_contains '"start":null'
 
 echo "  a set is added to a session, as planned, with its performers in order, and its duration, but no times"
 json POST "${SESSIONS}/${first}/sets" "$(set_json "$(performers "$brume" "$ana")" 60 \
-    '"performanceTypes":["live-performance","dj","dj"],"otherPerformanceType":" Synthé \n modulaire ","genres":["ambient","techno","ambient"],"youtubeVideo":"https://youtu.be/dQw4w9WgXcQ?si=x"')"
+    '"performanceTypes":["live-performance","dj","dj"],"otherPerformanceType":" Synthé \n modulaire ","genres":["ambient","techno","ambient"],"youtubeVideo":"https://youtu.be/dQw4w9WgXcQ?si=x","tracklist":[" Brume -\n Brouillard ","","ID - ID","ID - ID"]')"
 expect_status 200
 opening="$(last_set)"
 expect_body_contains "\"id\":\"${first}\",\"start\":\"2026-11-14T21:00:00-05:00\""
@@ -430,6 +430,7 @@ expect_body_contains '"performanceTypes":["dj","live-performance"],"otherPerform
 # Without a cover: the stand-in for YouTube only has the thumbnails of its own videos.
 expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0,"cover":null'
 expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\",\"updatedBy\":null,\"updatedAt\":null,\"status\":\"planned\""
+expect_body_contains '"tracklist":["Brume - Brouillard","ID - ID","ID - ID"]'
 
 echo "  performers have to be artists who exist, a set's session has to exist, and nothing is saved otherwise"
 for performer in "$NOBODY" not-a-uuid "$ondes"; do
@@ -1001,7 +1002,7 @@ expect_body_contains "\"application\":{\"id\":\"${collectives_application}\",\"r
 json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$brume" "$candidate")" 60 "\"applications\":[\"${artists_application}\"]")"
 expect_status 200
 expect_body_contains "\"applications\":[{\"id\":\"${artists_application}\",\"receivedAt\":\""
-expect_body_contains "\"artistId\":\"${candidate}\"}],\"createdAt\""
+expect_body_contains "\"artistId\":\"${candidate}\"}],\"tracklist\":[],\"createdAt\""
 applied_set="$(last_set)"
 json POST "${SESSIONS}/${applied}/sets" "$(set_json "$(performers "$candidate")" 60 "\"applications\":[\"${artists_application}\"]")"
 expect_status 200

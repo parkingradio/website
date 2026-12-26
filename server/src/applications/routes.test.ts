@@ -165,6 +165,7 @@ function storedSet(changes: Partial<StoredSet>): StoredSet {
     ...UNTRACKED_STATUS,
     ...NOT_PICKED,
     ...LISTED,
+    tracklist: [],
     position: 0,
     durationMinutes: 60,
     performers: [],

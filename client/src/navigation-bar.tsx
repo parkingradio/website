@@ -64,8 +64,11 @@ export function NavigationBar({ drawer, stamp }: { drawer: DrawerControls; stamp
             <span className="nav-number" aria-hidden="true">
               {number(PAGES.length)}
             </span>
+            {/* With U+FE0E, so that iPhones don't draw the arrow as a colored emoji, since this font doesn't have it. The
+                site's other arrows don't need it: they're in monospace text, where iPhones take them from a font that has
+                them, and U+FE0E would make them smaller. */}
             <span className="nav-name">
-              merch<span className="nav-arrow" aria-hidden="true">↗</span>
+              merch<span className="nav-arrow" aria-hidden="true">{'\u2197\ufe0e'}</span>
             </span>
           </a>
         </div>

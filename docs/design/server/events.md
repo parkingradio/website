@@ -54,7 +54,7 @@ A set of an event that isn't unlisted is also public on its own, as a **public s
 `session`, its session's `id`, `title`, `start` and `takeover`, as its event gives them.
 
 Nothing else is public: not who added or changed a session or a set, their statuses, other than whether they're
-cancelled, whether a set is unlisted, nor their applications.
+cancelled, whether a set is unlisted, its tracklist, or whether it has one, nor their applications.
 
 The radio's rotation of sets only puts public sets on air, and gives them as such (see
 [`GET /api/on-air`, in Radio](radio.md#get-apion-air)), so it never makes anything else public.

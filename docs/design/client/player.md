@@ -139,10 +139,10 @@ from its position, from its video if it's open, and otherwise from SoundCloud: o
   it was.
 - It ends: it's paused at its end, its video closed, and playing it again plays it from its start. Nothing plays after
   it.
-- The radio is played, from the bar's "● direct" or the home page's cover: the set is dropped, and the radio plays
-  as it does from stopped, or from the cover.
+- The radio is played, from the bar's « écouter la radio » or the home page's cover: the set is dropped, and the
+  radio plays as it does from stopped, or from the cover.
 - A live starts or ends, another set goes on air, or the radio goes off air: nothing changes for the set, but the
-  bar's "● direct" follows (see [The bar](#the-bar)).
+  bar's « écouter la radio » follows (see [The bar](#the-bar)).
 - Its stream can't be had (see [Streams](#streams)): the set is paused, and the bar says it can't be played. When the
   server says it can't be played at all, it can't be played again until the page is reloaded, from the bar, Archives or
   ℗picks. Otherwise, e.g. past SoundCloud's daily limit, or when the server can't be reached, it's said to be for
@@ -222,20 +222,26 @@ time. A set from Archives has its artist and its date, and its session is its se
 The bar is on every page, always: until the page knows what's on air, it shows empty, hidden from screen readers, so
 that nothing moves once it knows.
 
-The bar is a single row, from left to right: the play/pause button, "● rediffusion", since the rotation's sets were
+The bar is a single row, from left to right: the play/pause button, "rediffusion", since the rotation's sets were
 recorded before, the artist, the event, if the set has one (e.g. "qrtz takeover", in a box), a waveform, the date of the
 session (e.g. "19 avril 2026"), and the volume. During a live, it's "● live", the live's title on YouTube in place of
 the artist, without an event, and when the live started, in Québec time, in place of the date (e.g. "depuis 21 h 04").
-Its text is in the site's monospace font, except for the artist, or the live's title, in bold Helvetica. There's no
-cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own for each set and each live,
-which scrolls to the left while the radio plays and isn't waiting for its sound (see [States](#states)), and stands
-still, in grey, otherwise. It doesn't scroll for visitors who asked for less motion.
+The dot is red, and says that something is live: nothing else has one. It pulses, except for visitors who asked for less
+motion.
+
+The bar's text is in the site's monospace font, except for the artist, or the live's title, in bold Helvetica. There's
+no cover and no progress bar. The waveform isn't drawn from the sound: it's a shape of its own for each set and each
+live, which scrolls to the left while the radio plays and isn't waiting for its sound (see [States](#states)), and
+stands still, in grey, otherwise. It doesn't scroll for visitors who asked for less motion.
 
 While the player holds a set from Archives, the bar is as high, and shows, from left to right: the play/pause button,
 the set's cover, or the placeholder (see [Covers, in Sessions](../server/sessions.md#covers)), then, one under the
-other, "archives", in a box, in place of "● rediffusion", with the artist, then its session, in lowercase, and its
-date, then its progress; then "● direct", which plays the radio, "soundcloud ↗", a link to its track that opens in a new
-tab, and the volume. The waveform isn't shown.
+other, "archives", in a box, in place of "rediffusion", with the artist, then its session, in lowercase, and its
+date, then its progress; then « écouter la radio », a button that plays the radio, "soundcloud ↗", a link to its track
+that opens in a new tab, and the volume. The waveform isn't shown. On narrow screens, like phones and most tablets held
+upright, where the navigation links are behind the navigation bar's menu button (see
+[Navigation bar](architecture.md#navigation-bar)), the button only reads « radio », so that the set has room, but screen
+readers still name it « écouter la radio ».
 
 Its progress is its position, a progress bar, and its length, in hours, minutes and seconds, without the hours under an
 hour, e.g. "4:05" or "1:02:50". The length is the track's, once the stream has loaded, or until then the video's, less
@@ -244,22 +250,22 @@ It's a slider, which the arrow keys move by 10 seconds from the position. When t
 says replaces its progress, and screen readers read it: « ce set ne peut pas être joué », with the play button greyed
 out, or « ce set ne peut pas être joué pour le moment ».
 
-During a live, "● direct" is "● live", which can't be pressed until the live is ready, as the play button. While the
-radio is off air, it's "● hors ondes", with a grey dot, and can't be pressed, nor can "● direct" until the page knows
+During a live, « écouter la radio » is "● live", which can't be pressed until the live is ready, as the play button.
+While the radio is off air, it's "hors ondes", and can't be pressed, nor can « écouter la radio » until the page knows
 what's on air.
 
-When the radio is off air, unless a set still plays, the bar only says "● hors ondes", with a grey dot, and its play
-button greyed out, as it can't be pressed.
+When the radio is off air, unless a set still plays, the bar only says "hors ondes", with its play button greyed
+out, as it can't be pressed.
 
 The volume is a speaker button, which mutes or unmutes the sound, and a slider. Its icon shows the level (one or two
 waves) or that the sound is muted. Unmuting after sliding the volume down to zero sets it back to half. The browser
 remembers the volume for the next visit. It's the picture's volume too.
 
-On narrow screens like phones, the bar shows "● rediffusion" and the artist, with the date under them, or during a live,
+On phones, the bar shows "rediffusion" and the artist, with the date under them, or during a live,
 "● live" and its title, with when it started under them, without the event or the waveform, so that the artist has room,
 and of the volume, only the speaker button: the device's own buttons set the volume (and iOS ignores the volume a page
 sets), but not whether the radio is muted. With a set from Archives, it only shows its play button, "archives" and
-the artist, with its progress under them, "● direct" and the speaker button.
+the artist, with its progress under them, « radio » and the speaker button.
 
 The system's controls, e.g. media keys or AirPods, play and pause the radio as the bar does, and show the artist, or the
 live's title. While the radio is heard from the picture, the browser can give them to YouTube's player, which then shows

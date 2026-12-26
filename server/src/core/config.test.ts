@@ -139,6 +139,23 @@ describe('config', () => {
     })
   })
 
+  describe('the stand-ins in a deployment', () => {
+    it.each([
+      ['CHAT_STAND_IN', () => config.chatStandIn],
+      ['SOUNDCLOUD_STAND_IN', () => config.soundcloudStandIn],
+      ['CALENDAR_STAND_IN', () => config.calendarStandIn],
+      ['YOUTUBE_STAND_IN', () => config.youtubeStandIn],
+    ])('throw when %s is true', (name, read) => {
+      process.env[name] = 'true'
+      for (const environment of ['production', 'test']) {
+        process.env.ENVIRONMENT = environment
+        expect(read).toThrow(`${name} can't be on in a deployment (ENVIRONMENT is ${environment})`)
+      }
+      delete process.env[name]
+      expect(read()).toBe(false)
+    })
+  })
+
   describe('turnstileStandIn', () => {
     it('is on only when TURNSTILE_STAND_IN is true', () => {
       process.env.TURNSTILE_SECRET_KEY = '1x0000000000000000000000000000000AA'

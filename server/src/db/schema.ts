@@ -345,6 +345,7 @@ export const sets = pgTable(
     performanceTypes: text('performance_types').array().$type<PerformanceTypeId[]>().notNull(), // ids, in the order of PERFORMANCE_TYPES
     otherPerformanceType: text('other_performance_type').notNull(), // free text, "" for none
     genres: text('genres').array().$type<GenreId[]>().notNull(), // ids, most important first
+    tracklist: text('tracklist').array().notNull().default([]), // free text, a track each, in order; never public
     // SoundCloud's id for the track, and the link it was resolved from, both null when the set has no track.
     soundcloudTrackId: text('soundcloud_track_id'),
     soundcloudTrackUrl: text('soundcloud_track_url'),

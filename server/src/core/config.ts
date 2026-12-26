@@ -10,6 +10,16 @@ function required(name: string): string {
   return value
 }
 
+// Whether a stand-in for an outside service is on: when its variable is `true`. Throws in a deployment, which is any
+// environment but development, since stand-ins give made-up data.
+function standIn(name: string): boolean {
+  if (process.env[name] !== 'true') return false
+  if (config.environment !== 'development') {
+    throw new Error(`${name} can't be on in a deployment (ENVIRONMENT is ${config.environment})`)
+  }
+  return true
+}
+
 // Cloudflare's test secret key that accepts any token but an empty one (see .env.example).
 const TURNSTILE_TEST_SECRET_KEY = '1x0000000000000000000000000000000AA'
 
@@ -86,22 +96,22 @@ export const config = {
   // Whether the server uses a stand-in for Discord, so that nothing reaches it, e.g. in development and in tests (see "The
   // chat" in the README): when CHAT_STAND_IN is `true`.
   get chatStandIn() {
-    return process.env.CHAT_STAND_IN === 'true'
+    return standIn('CHAT_STAND_IN')
   },
   // Whether the server uses a stand-in for SoundCloud, so that nothing reaches it, e.g. in development and in tests (see
   // "SoundCloud" in the README): when SOUNDCLOUD_STAND_IN is `true`.
   get soundcloudStandIn() {
-    return process.env.SOUNDCLOUD_STAND_IN === 'true'
+    return standIn('SOUNDCLOUD_STAND_IN')
   },
   // Whether the server uses a stand-in for calendars, which gives the calendars of links on its own host, without reading
   // them, e.g. in development and in tests (see "Calendar feeds" in the README): when CALENDAR_STAND_IN is `true`.
   get calendarStandIn() {
-    return process.env.CALENDAR_STAND_IN === 'true'
+    return standIn('CALENDAR_STAND_IN')
   },
   // Whether the server uses a stand-in for YouTube, so that nothing reaches it, e.g. in development and in tests (see
   // "YouTube" in the README): when YOUTUBE_STAND_IN is `true`.
   get youtubeStandIn() {
-    return process.env.YOUTUBE_STAND_IN === 'true'
+    return standIn('YOUTUBE_STAND_IN')
   },
   // Whether the server uses a stand-in for Turnstile, in the browser tests (see "Turnstile" in the README): when
   // TURNSTILE_STAND_IN is `true`. Throws unless the secret key is the test one, so that it can't weaken a deployment.

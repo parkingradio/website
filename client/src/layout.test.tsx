@@ -165,14 +165,14 @@ describe('Layout menu, with the new bar', () => {
     const links = menu.getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
       '01parking.radio',
-      '02archives',
-      '03programmation',
+      '02programmation',
+      '03archives',
       '04synth meetups',
       '05appliquer',
       '06contribuer',
-      '07merch↗',
+      '07merch↗\ufe0e',
     ])
-    const names = ['parking.radio', 'archives', 'programmation', 'synth meetups', 'appliquer', 'contribuer', 'merch']
+    const names = ['parking.radio', 'programmation', 'archives', 'synth meetups', 'appliquer', 'contribuer', 'merch']
     links.forEach((link, index) => expect(link).toHaveAccessibleName(names[index]))
     const merch = links.at(-1)!
     expect(merch).toHaveAttribute('href', 'https://parkingdotradio.bigcartel.com/products')

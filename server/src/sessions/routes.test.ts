@@ -103,8 +103,9 @@ function newSet(sessionId: string, { performers: sent, applicationIds, ...set }:
     ...NOT_PICKED,
     ...LISTED,
     ...set,
-    // The database's default.
+    // The database's defaults.
     youtubeVideoOffsetMs: set.youtubeVideoOffsetMs ?? 0,
+    tracklist: set.tracklist ?? [],
     sessionId,
     position,
     ...performers(sent),
@@ -419,6 +420,7 @@ describe('sessions routes', () => {
     for (const changes of [
       { performers: [{ id: 'artist-1\0' }] },
       { otherPerformanceType: 'Synthé\0' },
+      { tracklist: ['Aurore - Aube', 'ID\0 - ID'] },
       { soundcloudTrack: 'https://soundcloud.com/parkingdotradio/2t\0ne' },
       { youtubeVideo: 'https://youtu.be/dQw4w9WgXcQ\0' },
     ]) {
@@ -1634,7 +1636,7 @@ describe('sessions routes', () => {
   describe('POST /api/admin/sessions/:id/sets', () => {
     it('adds the set, as planned, with its track resolved through SoundCloud, and returns its session', async () => {
       const app = await buildApp()
-      const response = await sessionWithSet(app)
+      const response = await sessionWithSet(app, { tracklist: ['Ana - Aube', ' ', 'ID - ID'] })
 
       expect(response.statusCode).toBe(200)
       expect(response.json().session).toMatchObject({ id: 'session-1', start: '2026-11-14T21:00:00-05:00' })
@@ -1655,6 +1657,7 @@ describe('sessions routes', () => {
           youtubeVideoOffsetMs: 0,
           cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
           applications: [],
+          tracklist: ['Ana - Aube', 'ID - ID'],
           createdAt: '2026-11-01T07:00:00-05:00',
           createdBy: 'admin@example.com',
           updatedBy: null,

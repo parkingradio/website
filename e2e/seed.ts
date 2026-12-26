@@ -449,6 +449,7 @@ async function addSession(
       soundcloudTrack: (soundcloud && set.soundcloudTrack) || null,
       youtubeVideo: set.youtubeVideo ?? null,
       applications: await performersApplications(server, performers, set.applications ?? []),
+      tracklist: set.tracklist,
     }
     const { sets } = (await server.call<SessionResponse>('POST', `/api/admin/sessions/${id}/sets`, fields)).session
     // The set just added, the one that wasn't there before.

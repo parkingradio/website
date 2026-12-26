@@ -48,10 +48,7 @@ const Rows = memo(function Rows({ rotation, onAir }: { rotation: OnAir[]; onAir:
       <li key={`${track.id} ${startedAt}`} className={newDay ? 'new-day' : undefined} aria-current={current || undefined}>
         <span className="today-start">
           {current ? (
-            <>
-              <span className="on-air-dot" aria-hidden="true" />
-              rediffusion
-            </>
+            'rediffusion'
           ) : (
             <time dateTime={startedAt}>
               {newDay && <span className="today-day">{formatShortWeekday(startedAt)} </span>}

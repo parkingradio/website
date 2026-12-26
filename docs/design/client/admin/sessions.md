@@ -374,6 +374,9 @@ has:
   [Tooltips](layout.md#tooltips)). While "YouTube" has no video, it can't be used, saying « Choisissez d'abord une
   vidéo. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)): picking "Aucune vidéo YouTube"
   empties it, since a set without a video has 0. The video's link is under both.
+- "Tracklist": the set's tracks (see [Sets](../../server/sessions.md#sets)), in a text box, one per line, which the
+  field says, so that a tracklist can be pasted. Blank lines are dropped. What's pasted is never cut: a track that's too
+  long, or too many tracks, is an error, e.g. « La piste 12 dépasse 300 caractères. », where 12 is the track's place.
 
 "SoundCloud" picks the set's track among Parking Radio's tracks (see
 [Parking Radio's tracks](../../server/radio.md#parking-radios-tracks)), and "YouTube" its video among the channel's

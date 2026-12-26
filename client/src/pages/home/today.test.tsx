@@ -69,10 +69,9 @@ describe("Aujourd'hui", () => {
       'mer. 0 h 40Boumix8 oct. 202655 min',
       '1 h 35Gaspard RivetPANKRAT TAKEOVER27 oct. 20261 h 03 min',
     ])
-    // The set on air, without a time, but with when it started for what reads it.
+    // The set on air, without a time.
     expect(all[0]).toHaveAttribute('aria-current', 'true')
     expect(all[0].querySelector('time')).toBeNull()
-    expect(all[0].querySelector('.on-air-dot')).toHaveAttribute('aria-hidden', 'true')
     expect(all.slice(1).every((row) => !row.hasAttribute('aria-current'))).toBe(true)
     expect(all[1].querySelector('time')).toHaveAttribute('dateTime', '2026-12-22T20:40:00-05:00')
     expect(all.map((row) => row.classList.contains('new-day'))).toEqual([false, false, false, false, true, false])

@@ -602,9 +602,20 @@ function SetRecord({ set, name }: { set: SetWithSession; name: string }) {
       <dd>{set.cover ? <img className="admin-set-cover" src={set.cover} alt={`Pochette de ${name}`} /> : MISSING}</dd>
       <dt>Candidatures</dt>
       <dd>{applications.length > 0 ? <ul>{applications}</ul> : MISSING}</dd>
+      <dt>Tracklist</dt>
+      <dd>{set.tracklist.length > 0 ? <Tracks tracks={set.tracklist} /> : MISSING}</dd>
     </dl>
   )
 }
+
+// A set's tracks, one per line. With its role, since Safari doesn't read a list without markers as one.
+const Tracks = ({ tracks }: { tracks: string[] }) => (
+  <ul role="list" className="admin-tracklist">
+    {tracks.map((track, i) => (
+      <li key={i}>{track}</li>
+    ))}
+  </ul>
+)
 
 // What deleting a set deletes, and what stays of what it has: its artists and its applications.
 function deleteText(set: SetWithSession): string {

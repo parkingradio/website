@@ -13,6 +13,9 @@ beforeAll(() => import('./admin-pages'))
 
 const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 
+// The tracks that a set's page lists.
+const tracks = () => Array.from(document.querySelectorAll('.admin-tracklist > li'), (item) => item.textContent)
+
 const COVER = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'
 
 // Saturday, November 14th, 2026, from 21:00 to 1:00 in Québec: a recorded set, a played one, from an application, then
@@ -46,6 +49,7 @@ const ONDES: Session = {
       youtubeVideoOffsetMs: -4500,
       cover: COVER,
       applications: [{ id: 'application-1', receivedAt: '2026-09-01T16:00:00.000Z', artistId: 'artist-2' }],
+      tracklist: ['Aurore - Aube', 'ID - ID', 'ID - ID'],
       updatedBy: 'other@example.com',
       updatedAt: '2026-10-02T16:00:00.000Z',
     }),
@@ -535,8 +539,10 @@ describe("A set's page", () => {
       'Décalage de la vidéo': '-4,5 s',
       Pochette: '',
       Candidatures: 'Brume, reçue le 1 septembre 2026',
+      Tracklist: 'Aurore - AubeID - IDID - ID',
     })
     const record = within(screen.getByLabelText('Set', { selector: 'dl' }))
+    expect(tracks()).toEqual(['Aurore - Aube', 'ID - ID', 'ID - ID'])
     expect(record.getByRole('img', { name: named('Pochette de Set de Aurore et Brume, ONDES TAKEOVER, sam. 14 nov. 2026') })).toHaveAttribute('src', COVER)
     expect(record.getByRole('link', { name: 'Brume, reçue le 1 septembre 2026' })).toHaveAttribute('href', '/admin/candidatures/application-1')
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent('Le set sera supprimé pour de bon. Ses artistes et sa candidature restent.')
@@ -547,7 +553,7 @@ describe("A set's page", () => {
     renderAt('/admin/sets/set-3')
 
     await title('ONDES TAKEOVER')
-    expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '-', Pochette: '-', Candidatures: '-' })
+    expect(details()).toMatchObject({ Artistes: '-', Prestation: '-', SoundCloud: '-', YouTube: '-', 'Décalage de la vidéo': '-', Pochette: '-', Candidatures: '-', Tracklist: '-' })
     expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent(/^Le set sera supprimé pour de bon\.$/)
   })
 
@@ -1025,6 +1031,52 @@ describe("A set's form, on its page", () => {
     expect(jsonBody(requestsTo('PATCH', '/api/admin/sets/set-2')[0])).toEqual({
       durationMinutes: 150,
       soundcloudTrack: 'https://soundcloud.com/parkingdotradio/cyan',
+    })
+  })
+
+  describe('its tracklist', () => {
+    // SESSION, whose second set has `tracklist`.
+    const withTracks = (tracklist: string[]): Session => ({ ...SESSION, sets: [SET, { ...CYAN_SET, tracklist }, SESSION.sets[2]] })
+    const field = () => screen.getByRole('textbox', { name: 'Tracklist' })
+    const type = (value: string) => fireEvent.change(field(), { target: { value } })
+    const open = (tracklist: string[]) => openSet('set-2', { session: withTracks(tracklist), mocks: { 'PATCH /api/admin/sets/set-2': { ok: true, session: withTracks(['Answered']) } } })
+    // Saves the form, and returns what's sent, once the form is closed.
+    async function save() {
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'enregistrer' })).not.toBeInTheDocument())
+      return requestsTo('PATCH', '/api/admin/sets/set-2').map(jsonBody)
+    }
+
+    it('shows one track per line, and is sent as a whole once it is changed, then shown', async () => {
+      await open(['Cyan - Bleu', 'ID - ID'])
+      expect(field()).toHaveValue('Cyan - Bleu\nID - ID')
+      type('Cyan - Bleu\nID - ID\nAurore - Aube')
+      expect(await save()).toEqual([{ tracklist: ['Cyan - Bleu', 'ID - ID', 'Aurore - Aube'] }])
+      expect(tracks()).toEqual(['Answered'])
+    })
+
+    it('is emptied', async () => {
+      await open(['Cyan - Bleu'])
+      type(' \n')
+      expect(await save()).toEqual([{ tracklist: [] }])
+    })
+
+    it('is not sent when only its blank lines or its spaces change', async () => {
+      await open(['Cyan - Bleu', 'ID - ID'])
+      type('Cyan -  Bleu\n\nID - ID ')
+      expect(await save()).toEqual([])
+    })
+
+    it('says which track is too long once it is left, and is not sent', async () => {
+      await open([])
+      type(`Cyan - Bleu\n${'x'.repeat(301)}`)
+      expect(field()).not.toBeInvalid()
+      fireEvent.blur(field())
+      expect(field()).toBeInvalid()
+      expect(screen.getByText('La piste 2 dépasse 300 caractères.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'enregistrer' }))
+      await waitFor(() => expect(field()).toHaveFocus())
+      expect(requestsTo('PATCH', '/api/admin/sets/set-2')).toHaveLength(0)
     })
   })
 

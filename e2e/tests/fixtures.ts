@@ -199,10 +199,10 @@ async function stubYouTube(context: BrowserContext) {
 // A link of the navigation bar, whichever the bar. Not the logo, which links to the home page too, under the same name.
 // On phones, the links are hidden while the drawer is closed, but they're still the bar's: clicking one still waits for
 // it to show. Finding hidden links, Playwright reads what screen readers skip into their names: the new bar's numbers
-// before them, e.g. "02archives", and « merch »'s arrow after it.
+// before them, e.g. "02programmation", and « merch »'s arrow after it.
 export function navLink(page: Page, name: string) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return page.locator('#nav-links').getByRole('link', { name: new RegExp(`^(\\d\\d ?)?${escaped}( ?↗)?$`), includeHidden: true })
+  return page.locator('#nav-links').getByRole('link', { name: new RegExp(`^(\\d\\d ?)?${escaped}( ?↗\ufe0e)?$`), includeHidden: true })
 }
 
 // The button that opens and closes the drawer, on narrow screens, whichever the bar: the new bar's reads « fermer » while

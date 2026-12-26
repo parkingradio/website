@@ -90,8 +90,9 @@ against that environment's state with that tag. Since the image may be pushed be
 WebKit, check the commit's `e2e-webkit` result in its `test.yml` run before deploying it.
 
 The server is told which deployment it is, as `ENVIRONMENT`: the workspace's name, e.g. `test` or `production` (see
-what it changes in [MCP server](design/server/mcp.md#the-endpoint) and
-[Environment](design/client/architecture.md#environment)).
+what it changes in [MCP server](design/server/mcp.md#the-endpoint),
+[Environment](design/client/architecture.md#environment) and "Stand-ins" in
+[Conventions](design/server/README.md#conventions)).
 
 Alternatively, deployment can be triggered locally without going through the workflow. Note the workspace
 selection.

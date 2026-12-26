@@ -111,6 +111,9 @@ moving along the radio's rotation, is done once.
   the token, the request fails with 503. In the browser tests, `TURNSTILE_STAND_IN` has the server use a stand-in for
   Cloudflare instead (see "Turnstile" in the [README](../../../README.md#turnstile)), which only accepts Cloudflare's
   test token. The server refuses to start with it unless its secret key is the test key that accepts any token.
+- **Stand-ins.** In development and in tests, the server can use stand-ins for Discord, SoundCloud, calendars and
+  YouTube, each turned on by a variable of its own. It refuses to start with any of them in a deployment, i.e. when
+  `ENVIRONMENT` is set to anything but `development`: they give made-up data, and YouTube's lets anyone start a live.
 - **Emails.** The server sends emails from `noreply@<MAIL_DOMAIN>`. When `MAIL_DOMAIN` isn't set, e.g. in development,
   it doesn't send any.
 - **Lists.** A field that takes one of a list of values, e.g. an artist's genres, only ever holds values of that list,

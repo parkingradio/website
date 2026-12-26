@@ -227,7 +227,7 @@ test.describe('with the new bar', () => {
     expect(await drawer.evaluate((drawer) => getComputedStyle(drawer).backgroundColor)).toBe('rgb(0, 0, 0)')
     // The links, numbered, one under the other, the current page's name black on white.
     const links = drawer.getByRole('link')
-    await expect(links).toHaveText(['01parking.radio', '02archives', '03programmation', '04synth meetups', '05appliquer', '06contribuer', '07merch↗'])
+    await expect(links).toHaveText(['01parking.radio', '02programmation', '03archives', '04synth meetups', '05appliquer', '06contribuer', '07merch↗\ufe0e'])
     const tops = await links.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top))
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
     expect(await navLink(page, 'appliquer').locator('.nav-name').evaluate((name) => getComputedStyle(name).backgroundColor)).toBe('rgb(249, 249, 249)')

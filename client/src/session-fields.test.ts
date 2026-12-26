@@ -60,6 +60,7 @@ function studioSet(fields: Partial<StudioSet>): StudioSet {
     youtubeVideoOffsetMs: 0,
     cover: null,
     applications: [],
+    tracklist: [],
     ...TRACKED,
     staffPick: false,
     staffPickUpdatedBy: null,
@@ -462,6 +463,7 @@ describe('checkSet', () => {
         youtubeVideo: null,
         youtubeVideoOffsetMs: 0,
         applications: ['application-1', 'application-2'],
+        tracklist: [],
       },
     })
   })
@@ -512,6 +514,21 @@ describe('checkSet', () => {
   })
 })
 
+describe("a set's tracks", () => {
+  const check = (tracklist: string) => checkSet({ ...newSetFormValues({ durationMinutes: null, sets: [] }), performers: [{ id: 'artist-1', name: 'Aurore' }], tracklist })
+
+  it('are its lines, cleaned up as the server does, without the blank ones, but with those that are there twice', () => {
+    expect(check('  ID \t -  ID\n\n \nID - ID').fields?.tracklist).toEqual(['ID - ID', 'ID - ID'])
+    expect(check(' \n ').fields?.tracklist).toEqual([])
+  })
+
+  it('are up to 500, each up to 300 characters, or the first one that is wrong is named', () => {
+    expect(check(Array(500).fill('x'.repeat(300)).join('\n')).errors).toBeUndefined()
+    expect(check(Array(501).fill('x').join('\n')).errors?.tracklist).toBe('La tracklist dépasse 500 pistes (501).')
+    expect(check(`A\n\n${'x'.repeat(301)}\n${'x'.repeat(302)}`).errors?.tracklist).toBe('La piste 2 dépasse 300 caractères.')
+  })
+})
+
 describe("a new session's listed sets", () => {
   const fields = {
     performers: [{ id: 'artist-1' }],
@@ -546,7 +563,10 @@ describe("a new session's listed sets", () => {
       youtubeVideo: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       videoOffset: '',
       applications: [setLink('application-1', 'artist-1')],
+      tracklist: '',
     })
+    // With its tracks, which it has one per line, if any.
+    expect(setFormValues(shownSet({ ...listed, tracklist: ['Aurore - Aube', 'ID - ID'] })).tracklist).toBe('Aurore - Aube\nID - ID')
   })
 })
 
