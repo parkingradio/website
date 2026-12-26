@@ -38,6 +38,14 @@ text, like the words before it, never as an emoji. These have none:
 The rule isn't about arrows that are part of a name, e.g. « Parking Radio → RA », that are in a range of times, or that
 move through something or back, e.g. « suivante → », a month's or a week's arrows, or "← sessions".
 
+## Fades where there's more
+
+On the public pages, a row that scrolls sideways on its own, and « Aujourd'hui », which scrolls up and down (see
+[Home](home.md#aujourdhui)), fade out to white at each edge past which there's more. A fade goes away once that end is
+reached, and nothing fades when everything fits. The fades leave the frame, the scrollbar and the focus outline as they
+are, and clicks go through them. What gets the keyboard's focus stops clear of them, as far as there's room. Browsers
+that can't draw them cut what scrolls sharply instead.
+
 ## Navigation bar
 
 All pages share a common navigation bar at the top, from which all pages can be reached, except

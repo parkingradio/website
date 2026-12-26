@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { loadedValue, useApi } from '../../api/use-api'
 import { PreparedVideos, SetCard } from '../archives/set-parts'
+import { revealFocused } from '../../reveal-focused'
 import './picks.css'
 
 // ℗picks, on the home page (see "℗picks" in docs/design/client/home.md): the week's staff picks, as
@@ -11,7 +12,7 @@ export function Picks() {
   const picks = useApi('/api/weekly-staff-picks')
   const sets = loadedValue(picks)?.sets ?? []
   const title = useId()
-  const row = useRef<HTMLOListElement>(null)
+  const row = useRef<HTMLDivElement>(null)
   // Whether the row is at its start, and at its end, where the arrow that leads further is greyed out.
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(true)
@@ -32,12 +33,20 @@ export function Picks() {
     return () => observer.disconnect()
   }, [shown])
 
-  // As many cards as fit whole, so that none is skipped. At the row's ends, it does nothing.
+  // Scrolls to a card, as far as it can without skipping one that isn't whole, clear of the fades: forward, to the first
+  // one past the row's end, and back, to the first one from which the last one before its start fits. By a distance, it
+  // would stop at another card, since the row's end isn't where one stops. At the row's ends, it does nothing.
   const scroll = (direction: 1 | -1) => {
-    const [first, second] = row.current?.children ?? []
-    if (!second) return
-    const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
-    row.current!.scrollBy({ left: direction * Math.floor(row.current!.clientWidth / step) * step })
+    const scroller = row.current!
+    const { left, right } = scroller.getBoundingClientRect()
+    // Where the cards stop (see .picks-row in set-parts.css). Browsers can leave them a fraction of a pixel from it.
+    const padding = parseFloat(getComputedStyle(scroller).scrollPaddingLeft)
+    const [start, end] = [left + padding, right - padding]
+    const cards = [...scroller.querySelectorAll('.card')].map((card) => card.getBoundingClientRect())
+    const before = cards.findLast((card) => card.left < start - 1)
+    const next =
+      direction === 1 ? cards.find((card) => card.right > end + 1) : before && cards.find((card) => card.left >= before.right - (end - start) - 1)
+    if (next) scroller.scrollBy({ left: next.left - start })
   }
 
   if (picks.kind !== 'loading' && !shown) return null
@@ -59,12 +68,14 @@ export function Picks() {
           archives&nbsp;→
         </Link>
       </div>
-      {/* A list for screen readers, which Safari doesn't make of one without its markers. */}
-      <ol ref={row} role="list" onScroll={measure}>
-        {sets.map((set) => (
-          <SetCard key={set.id} set={set} pick />
-        ))}
-      </ol>
+      <div ref={row} className="picks-row scroll-fades-x" onScroll={measure} onFocus={revealFocused}>
+        {/* A list for screen readers, which Safari doesn't make of one without its markers. */}
+        <ol role="list">
+          {sets.map((set) => (
+            <SetCard key={set.id} set={set} pick />
+          ))}
+        </ol>
+      </div>
     </section>
   )
 }

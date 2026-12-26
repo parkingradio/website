@@ -1,0 +1,86 @@
+/* The fades of what scrolls on its own (see "Fades where there's more" in docs/design/client/architecture.md): white
+   gradients over its edges, on `.scroll-fades-x`, a flex container that scrolls sideways, and `.scroll-fades-y`, a block
+   that scrolls up and down. They're inside of what scrolls, where they stay in place, so that its frame, its scrollbar and
+   its focus outline are clear of them, and take no room. They follow how far it's scrolled, near its ends, without a
+   script, and stay transparent when everything fits. What has the classes sets, wherever it scrolls, `--fades: block`,
+   without which it has none, `--fade`, how long they are, and for a row, `--gap`, the gap between its items, and
+   `--padding`, its padding, if any, which the fades would otherwise stop short of its edges by.
+
+   There are none in browsers without scroll-driven animations, nor in print or in forced colors, where they'd be white over
+   what's there. */
+@supports (animation-timeline: scroll()) {
+  @media screen and (forced-colors: none) {
+    /* For what only goes with the fades, e.g. to stop clear of them. It's unset without them. */
+    :is(.scroll-fades-x, .scroll-fades-y) {
+      --fade-room: var(--fade);
+    }
+
+    :is(.scroll-fades-x, .scroll-fades-y)::before,
+    :is(.scroll-fades-x, .scroll-fades-y)::after {
+      content: '';
+      display: var(--fades, none);
+      --length: var(--fade);
+      --pull: calc(-1 * (var(--length) + var(--gap, 0px)));
+      flex: none;
+      position: sticky;
+      z-index: 1;
+      background: linear-gradient(var(--toward), #fff, rgb(255 255 255 / 0%));
+      opacity: 0;
+      pointer-events: none;
+      animation: scroll-fade linear;
+      /* Explicit, since with the default range, a fade can stay on in Chromium once everything fits. */
+      animation-range: 0% 100%;
+    }
+
+    :is(.scroll-fades-x, .scroll-fades-y)::after {
+      animation-direction: reverse;
+    }
+
+    .scroll-fades-x::before,
+    .scroll-fades-x::after {
+      width: var(--length);
+      margin-block: calc(-1 * var(--padding, 0px));
+      animation-timeline: scroll(nearest inline);
+    }
+
+    .scroll-fades-x::before {
+      left: calc(-1 * var(--padding, 0px));
+      margin-right: var(--pull);
+      --toward: to right;
+    }
+
+    .scroll-fades-x::after {
+      right: calc(-1 * var(--padding, 0px));
+      margin-left: var(--pull);
+      --toward: to left;
+    }
+
+    .scroll-fades-y::before,
+    .scroll-fades-y::after {
+      height: var(--length);
+      animation-timeline: scroll(nearest block);
+    }
+
+    .scroll-fades-y::before {
+      top: 0;
+      margin-bottom: var(--pull);
+      --toward: to bottom;
+    }
+
+    .scroll-fades-y::after {
+      bottom: 0;
+      margin-top: var(--pull);
+      --toward: to top;
+    }
+  }
+}
+
+@keyframes scroll-fade {
+  from {
+    opacity: 0;
+  }
+  2%,
+  to {
+    opacity: 1;
+  }
+}

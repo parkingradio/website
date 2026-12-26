@@ -14,6 +14,7 @@ import { byMonth, plural, searchedWords } from '../public-lists'
 import { CATEGORIES, EVERY_EVENT, categoriesOf, daySpan, eventClasses, filtered, weekName, weekOf } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
+import '../scroll-fades.css'
 import './programmation.css'
 
 // Programmation (see docs/design/client/programmation.md), while the `nouvelle-programmation` flag is on, and otherwise
@@ -228,7 +229,7 @@ function Week({ events, past, weeks, today, sunday, onWeek }: WeekProps) {
           onShow={onWeek}
         />
       </div>
-      <ol>
+      <ol className="scroll-fades-x">
         {weekOf(events, sunday).map(({ day, events }, weekday) => {
           const isToday = day === today
           const classes = [events.length === 0 && 'empty', day < today && 'before-today'].filter(Boolean).join(' ')

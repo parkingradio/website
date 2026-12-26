@@ -338,6 +338,66 @@ export const tabToNext = (page: Page) => page.keyboard.press(engineOf(page) === 
 // Whether the page scrolls sideways, which it shouldn't, on phones too.
 export const scrollsSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
 
+// Whether the browser has scroll-driven animations, without which nothing fades (see client/src/scroll-fades.css).
+export const hasFades = (page: Page) => page.evaluate(() => CSS.supports('animation-timeline: scroll()'))
+
+// Checks which edges of what scrolls, `locator`, fade out, in browsers that have the fades.
+export async function expectFades(locator: Locator, { start, end }: { start: boolean; end: boolean }, options?: { timeout: number }) {
+  if (!(await hasFades(locator.page()))) return
+  const opacities = () => locator.evaluate((element) => ['::before', '::after'].map((edge) => Number(getComputedStyle(element, edge).opacity)))
+  await expect.poll(opacities, options).toEqual([Number(start), Number(end)])
+}
+
+// How far the fades of what scrolls, `locator`, are from its edges, inside of its border, in pixels: the first one from its
+// left and its top, and the last one from its right and its bottom. Browsers don't give the boxes of pseudo-elements, so
+// these are those of elements with their style, in their place.
+const fadesInsets = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const edges = element.getBoundingClientRect()
+    const boxOf = (edge: '::before' | '::after', put: 'prepend' | 'append') => {
+      const fade = document.createElement('i')
+      const style = getComputedStyle(element, edge)
+      for (const property of style) fade.style.setProperty(property, style.getPropertyValue(property))
+      element[put](fade)
+      const box = fade.getBoundingClientRect()
+      fade.remove()
+      return box
+    }
+    const [first, last] = [boxOf('::before', 'prepend'), boxOf('::after', 'append')]
+    return [first.left - edges.left, first.top - edges.top, edges.right - last.right, edges.bottom - last.bottom].map((inset) => inset - element.clientLeft)
+  })
+
+// Checks that `locator`, scrolled to its start, its middle, then its end, only fades out where there's more, and up to its
+// edges.
+export async function expectFadesAsItScrolls(locator: Locator) {
+  for (const [to, start, end] of [[0, false, true], [0.5, true, true], [1, true, false]] as const) {
+    // Until it stays there, since a smooth scroll that's still going, e.g. the keyboard's, goes on from there.
+    await expect(async () => {
+      await locator.evaluate((element, to) => {
+        const { scrollWidth, clientWidth, scrollHeight, clientHeight } = element
+        element.scrollTo({ left: to * (scrollWidth - clientWidth), top: to * (scrollHeight - clientHeight), behavior: 'instant' })
+      }, to)
+      await expectFades(locator, { start, end }, { timeout: 500 })
+      if (to === 0.5 && (await hasFades(locator.page()))) for (const inset of await fadesInsets(locator)) expect(Math.abs(inset)).toBeLessThan(0.5)
+    }).toPass({ timeout: 5000 })
+  }
+}
+
+// Which of the items of `row`, by the selector `items`, are whole, by their place in it: clear of where it stops what's
+// scrolled to, its `scroll-padding`, at each edge past which there's more.
+export const wholeItems = (row: Locator, items: string) =>
+  row.evaluate((row, items) => {
+    const { left, right } = row.getBoundingClientRect()
+    const clear = parseFloat(getComputedStyle(row).scrollPaddingLeft)
+    const from = row.scrollLeft > 1 ? left + clear : left
+    const to = row.scrollLeft + row.clientWidth < row.scrollWidth - 1 ? right - clear : right
+    // Browsers can leave them a fraction of a pixel from it.
+    return [...row.querySelectorAll(items)].flatMap((item, i) => {
+      const box = item.getBoundingClientRect()
+      return box.left >= from - 1 && box.right <= to + 1 ? [i] : []
+    })
+  }, items)
+
 // How much of `locator` is out of view, behind the navigation bar, which stays at the top of the screen, or the player's,
 // at its bottom, or beyond them, in pixels. A page scrolled to bring it into view can leave a fraction of a pixel of it
 // out, e.g. WebKit on macOS, which draws phones' screens at three device pixels to the pixel.

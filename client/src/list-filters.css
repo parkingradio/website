@@ -113,7 +113,13 @@
     overflow-x: auto;
     scrollbar-width: none;
     /* Room for the focus ring, which the scrolling would cut off. */
-    margin: -4px;
-    padding: 4px;
+    --padding: 4px;
+    margin: calc(-1 * var(--padding));
+    padding: var(--padding);
+    /* What the keyboard focuses stops clear of the fades. */
+    scroll-padding-inline: var(--fade-room, var(--padding));
+    --fades: block;
+    --fade: 1.5rem;
+    --gap: 6px;
   }
 }

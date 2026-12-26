@@ -1,4 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
+import { revealFocused } from './reveal-focused'
+import './scroll-fades.css'
 import './list-filters.css'
 
 // The filters that the public pages that list things share, Programmation and Archives: a search field, buttons that
@@ -68,7 +70,7 @@ type FilterButtonsProps<Key extends string> = {
 export function FilterButtons<Key extends string>({ label, className, buttons, selected, onToggle, more, onClear }: FilterButtonsProps<Key>) {
   return (
     <div className={`filter-buttons ${className}`}>
-      <div role="group" aria-label={label}>
+      <div className="scroll-fades-x" role="group" aria-label={label} onFocus={revealFocused}>
         {buttons.map(({ key, name, count }) => (
           <button key={key} type="button" data-key={key} aria-pressed={selected.has(key)} onClick={() => onToggle(key, count)}>
             {name} <span className="count">{count}</span>

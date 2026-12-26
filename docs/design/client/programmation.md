@@ -83,6 +83,8 @@ list as well. The box of an event that has an event on RA links to it, the whole
 On narrow screens like phones, the days scroll sideways, a few at a time, and the boxes aren't links: the lists' lines
 have theirs. The row starts at today, or as far as it goes, and in another week, at its Sunday, each time a week shows,
 and again when the days' width changes, e.g. when a phone is rotated, without animation, and without scrolling the page.
+The fade at the row's start (see [Fades where there's more](architecture.md#fades-where-theres-more)) is no wider than
+the days' margin, so that the day it starts at stays whole.
 
 ## The list
 
