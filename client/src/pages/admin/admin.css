@@ -1093,6 +1093,12 @@ dl.admin-record {
   padding-left: 1.5rem;
 }
 
+/* A set's tracks: the lines of a track that wraps are indented after its first one, which tells it from the next. */
+.admin-tracklist li {
+  padding-left: 1.5rem;
+  text-indent: -1.5rem;
+}
+
 /* Kept as it was written, line breaks included. */
 .admin-text {
   white-space: pre-wrap;

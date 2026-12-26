@@ -198,6 +198,9 @@ expect_body_contains "\\\"total\\\":1,\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\",\
 expect_body_contains '\"status\":\"planned\"'
 expect_body_contains "\\\"session\\\":{\\\"id\\\":\\\"${session}\\\""
 expect_body_lacks 'performanceTypes'
+expect_body_lacks 'tracklist'
+call get_set "{\"id\":\"${set}\"}"
+expect_body_contains '\"tracklist\":[]'
 call list_public_sets '{"from":"2026-11-14T21:00-05:00","to":"2026-11-14T21:01-05:00","recorded":"false"}'
 expect_body_contains "\\\"sets\\\":[{\\\"id\\\":\\\"${set}\\\",\\\"performers\\\":"
 expect_body_contains '\"cancelled\":false'

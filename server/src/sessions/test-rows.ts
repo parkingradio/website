@@ -49,6 +49,7 @@ export const storedSet = (names: string[], status: StoredSet['status'] = 'planne
   performanceTypes: ['dj'],
   otherPerformanceType: '',
   genres: [],
+  tracklist: [],
   soundcloudTrackId: null,
   soundcloudTrackUrl: null,
   youtubeVideoId: null,

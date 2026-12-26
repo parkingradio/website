@@ -78,8 +78,8 @@ export type SetChanges = Pick<
   | 'soundcloudTrackUrl'
   | 'youtubeVideoId'
 > &
-  // Left out when a set is added, 0.
-  Partial<Pick<SetRow, 'youtubeVideoOffsetMs'>> & { performers: SentPerformer[]; applicationIds: string[] }
+  // Left out when a set is added, 0 and none.
+  Partial<Pick<SetRow, 'youtubeVideoOffsetMs' | 'tracklist'>> & { performers: SentPerformer[]; applicationIds: string[] }
 // Who changes a status, and when, and to what.
 export type StatusChangedBy = { statusUpdatedBy: string; statusUpdatedAt: Date }
 export type StatusChange = StatusChangedBy & { status: Status }

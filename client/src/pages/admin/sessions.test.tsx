@@ -2923,6 +2923,11 @@ describe("A set's form", () => {
     await moveWithKeyboard(screen.getByRole('button', { name: 'réordonner Aurore' }), -1)
     expect(foldedGenres()).toBe('techno, house, acid')
 
+    const tracklist = screen.getByRole('textbox', { name: 'Tracklist' })
+    expect(tracklist).toHaveValue('')
+    expect(tracklist).toHaveAccessibleDescription('Une piste par ligne.')
+    fireEvent.change(tracklist, { target: { value: 'Aurore - Aube\n\nID - ID\n' } })
+
     fireEvent.click(screen.getByRole('button', { name: 'ajouter le set' }))
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
     expect(rows(setsTable())).toHaveLength(4)
@@ -2937,6 +2942,7 @@ describe("A set's form", () => {
       youtubeVideoOffsetMs: 0,
       // Aurore's, picked as she was added, Cyan's being planned already.
       applications: ['application-3'],
+      tracklist: ['Aurore - Aube', 'ID - ID'],
     })
   })
 
@@ -4061,7 +4067,7 @@ describe("A new session's sets", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ajouter la session' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\/session-1$/))
-    const common = { performanceTypes: ['dj'], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0 }
+    const common = { performanceTypes: ['dj'], otherPerformanceType: '', soundcloudTrack: null, youtubeVideoOffsetMs: 0, tracklist: [] }
     // With their artists' genres and applications, picked as they were added, and what those applications do.
     expect(sentSession(requestsTo('POST', '/api/admin/sessions')[0]).sets).toEqual([
       { ...common, performers: [{ id: 'artist-1' }], durationMinutes: null, genres: ['techno', 'acid'], youtubeVideo: 'https://www.youtube.com/watch?v=EEEEEEEEEEE', applications: ['application-3'] },
@@ -4307,6 +4313,7 @@ describe('From an application', () => {
         youtubeVideo: null,
         youtubeVideoOffsetMs: 0,
         applications: ['application-3'],
+        tracklist: [],
       })
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nouveau set' })).not.toBeInTheDocument())
       expect(path()).toHaveTextContent(/^\/admin\/sessions\/session-1$/)

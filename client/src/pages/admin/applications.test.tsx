@@ -2371,6 +2371,7 @@ describe('Adding or linking a set or a session from an application’s page', ()
     youtubeVideoOffsetMs: 0,
     cover: null,
     applications: [],
+    tracklist: [],
     createdAt: '2026-10-01T16:00:00.000Z',
     createdBy: 'admin@example.com',
     updatedBy: null,

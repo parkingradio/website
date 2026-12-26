@@ -270,6 +270,10 @@ const PRIVATE_TRACK = 'Only public SoundCloud tracks are supported, and this lin
 const SET_APPLICATIONS =
   "The ids of the applications the set comes from, in any order: each one of its performers', at most one per performer. An id that's there more than once, whatever its case, counts once. Empty for none"
 
+const TRACK_MAX_LENGTH = 300
+const MAX_TRACKS = 500
+const TRACKLIST = `The tracklist must be a list of up to ${MAX_TRACKS} tracks, each one text, up to ${TRACK_MAX_LENGTH} characters`
+
 // A set's fields, as the team sends them, cleaned up as they're checked: links are reduced to what's kept (see
 // sessions/links.ts), performance types are in the order of PERFORMANCE_TYPES, and performance types and genres are
 // without duplicates. Each one on its own, like a session's, then together, in `SetFields`. A set's place among its
@@ -311,6 +315,14 @@ export const SET_FIELDS = {
     .array(z.string({ error: APPLICATIONS }).toLowerCase(), { error: APPLICATIONS })
     .overwrite((ids) => ids.filter((id, i) => ids.indexOf(id) === i))
     .meta({ description: SET_APPLICATIONS }),
+  tracklist: z
+    .array(line(TRACK_MAX_LENGTH, TRACKLIST), { error: TRACKLIST })
+    .overwrite((tracks) => tracks.filter((track) => track !== ''))
+    .max(MAX_TRACKS, TRACKLIST)
+    .optional()
+    .meta({
+      description: `The set's tracks, in the order they were played, one per item, e.g. "Artist - Track (Remix) [Label]". In each one, each run of spaces, tabs or line breaks becomes a single space, and it is trimmed, then up to ${TRACK_MAX_LENGTH} characters. Blank ones are dropped, then up to ${MAX_TRACKS}. Empty for none, as it is when left out when the set is added. Never public`,
+    }),
 }
 
 // What changing a set takes (see "Applications" in docs/design/server/sessions.md).
