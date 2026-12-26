@@ -281,14 +281,7 @@ export function formatDateTime(instant: string): string {
 
 // Days are "YYYY-MM-DD", which are read as midnight UTC, so they're formatted in UTC to be the same day wherever this
 // runs.
-export { formatDay, formatMonth, formatShortDay } from '../../quebec-time'
-
-const monthNameFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })
-
-// E.g. "novembre", for a month as "YYYY-MM", without its year.
-export function formatMonthName(month: string): string {
-  return monthNameFormat.format(new Date(`${month}-01`))
-}
+export { formatDay, formatMonth, formatMonthName, formatShortDay } from '../../quebec-time'
 
 const weekdayAndNumberFormat = unbroken(new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))
 

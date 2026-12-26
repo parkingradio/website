@@ -114,6 +114,7 @@ export function shiftMonth(month: string, months: number): string {
 // Days and months are formatted in UTC, as midnight UTC, to be the same wherever this runs.
 const dayFormat = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const monthFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthNameFormat = new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })
 
 // E.g. "mercredi 7 octobre 2026", for `day` ("YYYY-MM-DD"). The admin lists' search relies on the weekday, the day, the
 // month and the year being next to each other, in that order, with the weekday and the month written out (see search in
@@ -139,6 +140,11 @@ export function formatShortWeekday(instant: string | Date): string {
 // E.g. "novembre 2026", for `month` ("YYYY-MM").
 export function formatMonth(month: string): string {
   return monthFormat.format(new Date(`${month}-01`))
+}
+
+// E.g. "novembre", for `month` ("YYYY-MM"), without its year.
+export function formatMonthName(month: string): string {
+  return monthNameFormat.format(new Date(`${month}-01`))
 }
 
 // The days of the week of a month's grid (see gridDays), from Sunday, as in Québec.

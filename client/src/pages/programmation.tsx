@@ -1,15 +1,17 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../api/use-api'
+import { useTabShownCount } from '../api/use-tab-shown'
 import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
-import { WEEKDAYS, addDays, formatMonth, monthOf, quebecDayAndTime } from '../quebec-time'
+import { WEEKDAYS, addDays, formatMonth, monthOf, quebecDayAndTime, startOfWeek } from '../quebec-time'
 import { Calendar } from './programmation/calendar'
 import { BoxLink, EventLine, Lineup, Times } from './programmation/event-line'
 import { LoadStatus } from './programmation/load-status'
+import { PeriodArrows } from './programmation/period-arrows'
 import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
 import { ListHeader } from '../list-page'
 import { byMonth, plural, searchedWords } from '../public-lists'
-import { CATEGORIES, EVERY_EVENT, calendarMonths, categoriesOf, eventClasses, filtered, weekOf } from './programmation/events'
+import { CATEGORIES, EVERY_EVENT, categoriesOf, daySpan, eventClasses, filtered, weekName, weekOf } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
 import './programmation.css'
@@ -69,19 +71,20 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   // Where the focus goes when what has it goes away, e.g. « tout effacer » once it's clicked.
   const focusSearch = () => searchField.current?.focus()
 
+  // Renders the page again when the browser's tab is, for one left open past midnight to follow the day.
+  useTabShownCount()
   const today = quebecDayAndTime(new Date()).day
-  // The day the page opened, whose month the calendar first shows, and always can, even once the clock goes past midnight
-  // into the next month.
-  const [openedOn] = useState(today)
-  // The calendar's month, and the day selected in it on phones, which stay as they are when changing tabs.
-  const [month, setMonth] = useState(() => monthOf(openedOn))
+  // The week shown, by its Sunday, the calendar's month, and the day selected in it on phones. They stay as they are when
+  // changing tabs, and once the clock goes past midnight, even into the next week or month.
+  const [week, setWeek] = useState(() => startOfWeek(today))
+  const [month, setMonth] = useState(() => monthOf(today))
   const [day, setDay] = useState<string | null>(null)
 
   // What the calendar and the week need of every event, whatever the filters.
   const every = useMemo(() => {
     const all = [...upcoming, ...past]
-    return { all, past: new Set(past.map(({ id }) => id)), months: calendarMonths(all, openedOn) }
-  }, [upcoming, past, openedOn])
+    return { all, past: new Set(past.map(({ id }) => id)), span: daySpan(all, today) }
+  }, [upcoming, past, today])
 
   const tabEvents = { upcoming, past, calendar: every.all }[tab]
   const words = searchedWords(search)
@@ -135,13 +138,22 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
         />
       </div>
 
-      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week events={every.all} past={every.past} today={today} />}
+      {tab === 'upcoming' && !filtering && upcoming.length > 0 && (
+        <Week
+          events={every.all}
+          past={every.past}
+          weeks={{ first: startOfWeek(every.span.first), last: startOfWeek(every.span.last) }}
+          today={today}
+          sunday={week}
+          onWeek={setWeek}
+        />
+      )}
 
       {tab === 'calendar' ? (
         <Calendar
           events={shown}
           past={every.past}
-          months={every.months}
+          months={{ first: monthOf(every.span.first), last: monthOf(every.span.last) }}
           today={today}
           month={month}
           onMonth={(shown) => {
@@ -170,13 +182,26 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   )
 }
 
-// "cette semaine": the current week in Québec, from Sunday to Saturday, with the events that start each day, of `events`,
-// upcoming and past, whose ids are `past`. On narrow screens, where the days scroll sideways, they start at today.
-function Week({ events, past, today }: { events: PublicEvent[]; past: ReadonlySet<string>; today: string }) {
-  const todayColumn = useRef<HTMLLIElement>(null)
+type WeekProps = {
+  // Every event, upcoming and past, and the ids of the past ones.
+  events: PublicEvent[]
+  past: ReadonlySet<string>
+  // The first and last weeks that can be shown, and the one shown, by their Sundays.
+  weeks: { first: string; last: string }
+  sunday: string
+  today: string
+  onWeek: (sunday: string) => void
+}
+
+// "cette semaine", or another week: its days, from Sunday to Saturday, with the events that start each day. On narrow
+// screens, where the days scroll sideways, they start at today, or in another week, at its Sunday.
+function Week({ events, past, weeks, today, sunday, onWeek }: WeekProps) {
+  const isCurrent = sunday === startOfWeek(today)
+  const start = isCurrent ? today : sunday
+  const startColumn = useRef<HTMLLIElement>(null)
   useLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
-    const column = todayColumn.current!
+    const column = startColumn.current!
     const row = column.parentElement!
     let width = 0
     // Which also measures the column at first, once it's laid out: Safari can get here before the stylesheets are loaded.
@@ -189,17 +214,26 @@ function Week({ events, past, today }: { events: PublicEvent[]; past: ReadonlySe
     })
     observer.observe(column)
     return () => observer.disconnect()
-  }, [today])
+  }, [start])
 
   return (
     <section className="week">
-      <h2>cette semaine</h2>
+      <div className="week-bar">
+        <h2 aria-live="polite">{isCurrent ? 'cette semaine' : weekName(sunday)}</h2>
+        <PeriodArrows
+          labels={{ previous: 'semaine précédente', next: 'semaine suivante' }}
+          shown={sunday}
+          range={weeks}
+          shift={(sunday, by) => addDays(sunday, 7 * by)}
+          onShow={onWeek}
+        />
+      </div>
       <ol>
-        {weekOf(events, today).map(({ day, events }, weekday) => {
+        {weekOf(events, sunday).map(({ day, events }, weekday) => {
           const isToday = day === today
           const classes = [events.length === 0 && 'empty', day < today && 'before-today'].filter(Boolean).join(' ')
           return (
-            <li key={day} ref={isToday ? todayColumn : undefined} className={classes || undefined} aria-current={isToday ? 'date' : undefined}>
+            <li key={day} ref={day === start ? startColumn : undefined} className={classes || undefined} aria-current={isToday ? 'date' : undefined}>
               <time className="week-day" dateTime={day}>
                 <span className="day">{Number(day.slice(8))}</span>{' '}
                 <span className="label">{isToday ? 'auj.' : day === addDays(today, 1) ? 'demain' : WEEKDAYS[weekday]}</span>

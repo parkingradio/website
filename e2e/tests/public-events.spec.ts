@@ -74,7 +74,7 @@ test.describe('« cette semaine »', () => {
   // As on Wednesday, December 9, 2026, at noon.
   const EVENTS: Schemas['Events'] = {
     ok: true,
-    upcoming: [event('4', 'SOIR', '2026-12-09T20:00:00-05:00', '2026-12-09T22:00:00-05:00'), event('5', 'PLUS TARD', '2026-12-18T20:00:00-05:00', '2026-12-18T22:00:00-05:00')],
+    upcoming: [event('4', 'SOIR', '2026-12-09T20:00:00-05:00', '2026-12-09T22:00:00-05:00'), event('5', 'PLUS TARD', '2027-01-08T20:00:00-05:00', '2027-01-08T22:00:00-05:00')],
     past: [
       event('3', 'MATIN', '2026-12-09T08:00:00-05:00', '2026-12-09T10:00:00-05:00'),
       event('2', 'MARDI', '2026-12-08T20:00:00-05:00', '2026-12-08T22:00:00-05:00', { cancelled: true }),
@@ -92,6 +92,8 @@ test.describe('« cette semaine »', () => {
   }
   const todayIn = (page: Page) => page.locator('.week [aria-current="date"]')
   const row = (page: Page) => page.locator('.week > ol')
+  const arrow = (page: Page, name: 'semaine précédente' | 'semaine suivante') => page.getByRole('button', { name })
+  const title = (page: Page) => page.locator('.week h2')
 
   test('shows the week from Sunday to Saturday, with what is past greyed out', async ({ page, isMobile }) => {
     await openOn(page, '2026-12-09')
@@ -109,6 +111,19 @@ test.describe('« cette semaine »', () => {
     const link = boxOfEvent('LUNDI').getByRole('link', { name: 'voir sur RA : LUNDI, lundi 7 décembre 2026' })
     if (isMobile) await expect(link).toHaveCount(0)
     else await expect(link).toHaveAttribute('href', 'https://ra.co/events/1')
+  })
+
+  test('shows the other weeks with its arrows, which stay in place whatever the title, even on the narrowest phones', async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 320, height: 568 })
+    await openOn(page, '2026-12-09')
+    const places = async () => [await boxOf(arrow(page, 'semaine précédente')), await boxOf(arrow(page, 'semaine suivante'))].map(({ left, top }) => [left, top])
+    const before = await places()
+    for (const name of ['semaine du 13 décembre', 'semaine du 20 décembre', 'semaine du 27 décembre', 'semaine du 3 janvier']) {
+      await arrow(page, 'semaine suivante').click()
+      await expect(title(page)).toHaveText(name)
+      expect(await places()).toEqual(before)
+    }
+    expect(await scrollsSideways(page)).toBe(false)
   })
 
   test.describe('on phones, where the days scroll sideways', () => {
@@ -131,6 +146,35 @@ test.describe('« cette semaine »', () => {
       await page.setViewportSize({ width: 1000, height })
       await expect.poll(() => row(page).evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(false)
       await page.setViewportSize({ width, height })
+      await expectAtToday(page)
+    })
+
+    test('starts at the Sunday of another week, wherever the row was scrolled to, and at today again in the current one', async ({ page }) => {
+      await openOn(page, '2026-12-09')
+      await expectAtToday(page)
+      const scrollTo = (left: number) => row(page).evaluate((days, left) => (days.scrollLeft = left), left)
+      // Once the page has drawn the week, so that it's where the row stays.
+      const expectAtSunday = async (name: string) => {
+        await expect(title(page)).toHaveText(name)
+        await nextFrames(page)
+        expect(await row(page).evaluate((days) => days.scrollLeft)).toBe(0)
+      }
+      await arrow(page, 'semaine suivante').click()
+      await expectAtSunday('semaine du 13 décembre')
+      // From the end of the row, then from its middle, then going back.
+      await scrollTo(10_000)
+      await arrow(page, 'semaine suivante').click()
+      await expectAtSunday('semaine du 20 décembre')
+      await scrollTo(300)
+      await arrow(page, 'semaine suivante').click()
+      await expectAtSunday('semaine du 27 décembre')
+      await scrollTo(10_000)
+      await arrow(page, 'semaine précédente').click()
+      await expectAtSunday('semaine du 20 décembre')
+      await arrow(page, 'semaine précédente').click()
+      await arrow(page, 'semaine précédente').click()
+      await expect(title(page)).toHaveText('cette semaine')
+      await nextFrames(page)
       await expectAtToday(page)
     })
 

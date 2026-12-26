@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Schema } from '../../api/client'
 import { gridDays } from '../../quebec-time'
 import { searchedWords } from '../../public-lists'
-import { calendarMonths, categoriesOf, eventsByDay, filtered, lineupOf, thumbnailOf, weekOf } from './events'
+import { categoriesOf, daySpan, eventsByDay, filtered, lineupOf, thumbnailOf, weekName, weekOf } from './events'
 import type { Category, PublicEvent } from './events'
 
 // A public event, of type `other`, with no lineup, flyer or event on RA unless it's given them.
@@ -128,7 +128,7 @@ describe('thumbnailOf', () => {
 })
 
 describe('weekOf', () => {
-  const week = (events: PublicEvent[], today: string) => weekOf(events, today).map(({ day, events }) => [day, ids(events)])
+  const week = (events: PublicEvent[], sunday: string) => weekOf(events, sunday).map(({ day, events }) => [day, ids(events)])
 
   // Around the week of Sunday, November 1, 2026, the day the clocks fall back.
   const events = [
@@ -140,12 +140,8 @@ describe('weekOf', () => {
     publicEvent({ id: 'after', start: '2026-11-08T00:30:00-05:00' }),
   ]
 
-  it.each([
-    ['its Sunday', '2026-11-01'],
-    ['the middle of it', '2026-11-04'],
-    ['its Saturday', '2026-11-07'],
-  ])('gives the days of the week from Sunday to Saturday, each with the events that start that day in Québec, on %s', (_, today) => {
-    expect(week(events, today)).toEqual([
+  it('gives the days of the week from Sunday to Saturday, each with the events that start that day in Québec', () => {
+    expect(week(events, '2026-11-01')).toEqual([
       ['2026-11-01', ['first']],
       ['2026-11-02', []],
       ['2026-11-03', ['tuesday']],
@@ -158,7 +154,7 @@ describe('weekOf', () => {
 
   it('has its 7 days when the clocks spring forward, on its Sunday', () => {
     const spring = [publicEvent({ id: 'late', start: '2027-03-14T23:30:00-04:00' }), publicEvent({ id: 'last', start: '2027-03-20T23:30:00-04:00' })]
-    const days = week(spring, '2027-03-17')
+    const days = week(spring, '2027-03-14')
     expect(days).toHaveLength(7)
     expect([days[0], days[6]]).toEqual([
       ['2027-03-14', ['late']],
@@ -218,19 +214,25 @@ describe('eventsByDay', () => {
   })
 })
 
-describe('calendarMonths', () => {
-  it('goes from the month the earliest event starts in, in Québec, to that of the latest one', () => {
+describe('weekName', () => {
+  it('names a week by its Sunday, with the 1st as « 1er »', () => {
+    expect(['2026-12-27', '2027-01-03', '2026-11-01'].map(weekName)).toEqual(['semaine du 27 décembre', 'semaine du 3 janvier', 'semaine du 1er novembre'])
+  })
+})
+
+describe('daySpan', () => {
+  it('goes from the day the earliest event starts on, in Québec, to that of the latest one', () => {
     const events = [
       publicEvent({ id: 'a', start: '2026-06-01T18:00:00-04:00' }),
       // 23 h 30 on February 28 in Québec, which is March 1 in UTC.
       publicEvent({ id: 'b', start: '2026-02-28T23:30:00-05:00' }),
       publicEvent({ id: 'c', start: '2027-01-15T18:00:00-05:00' }),
     ]
-    expect(calendarMonths(events, '2026-12-09')).toEqual({ first: '2026-02', last: '2027-01' })
+    expect(daySpan(events, '2026-12-09')).toEqual({ first: '2026-02-28', last: '2027-01-15' })
   })
 
-  it("always has today's month, even without events", () => {
-    expect(calendarMonths([publicEvent({ id: 'a', start: '2026-03-01T18:00:00-05:00' })], '2026-12-09')).toEqual({ first: '2026-03', last: '2026-12' })
-    expect(calendarMonths([], '2026-12-09')).toEqual({ first: '2026-12', last: '2026-12' })
+  it('always has today, even without events', () => {
+    expect(daySpan([publicEvent({ id: 'a', start: '2026-03-01T18:00:00-05:00' })], '2026-12-09')).toEqual({ first: '2026-03-01', last: '2026-12-09' })
+    expect(daySpan([], '2026-12-09')).toEqual({ first: '2026-12-09', last: '2026-12-09' })
   })
 })
