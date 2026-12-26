@@ -5,7 +5,7 @@ import { useMediaQuery } from '../../use-media-query'
 import { CalendarLink } from './calendar-link'
 import { BoxLink, EventLine, Lineup } from './event-line'
 import { byMonth, plural } from '../../public-lists'
-import { eventsByDay } from './events'
+import { eventClasses, eventsByDay } from './events'
 import type { PublicEvent } from './events'
 
 // "calendrier", Programmation's month (see "Calendrier" in docs/design/client/programmation.md): a month at a time, its days
@@ -18,9 +18,6 @@ const NARROW = '(max-width: 800px)'
 
 // E.g. "aucun événement", "1 événement" or "2 événements".
 const eventCount = (count: number) => (count === 0 ? 'aucun événement' : plural(count, 'événement'))
-
-// The classes of what stands for `event` in a day: past or not, cancelled or not.
-const eventClasses = (base: string, event: PublicEvent, past: ReadonlySet<string>) => [base, past.has(event.id) && 'past', event.cancelled && 'cancelled'].filter(Boolean).join(' ')
 
 type CalendarProps = {
   // The events that the filters keep, upcoming and past.
@@ -136,7 +133,7 @@ function Month({ month, grid, byDay, past, today, nameId, narrow, selected, onSe
                       <span className="number">{Number(day.slice(8))}</span>
                       <span className="marks">
                         {events.map((event) => (
-                          <span key={event.id} className={eventClasses('mark', event, past)} />
+                          <span key={event.id} className={eventClasses(event, past, 'mark')} />
                         ))}
                       </span>
                     </button>
@@ -165,7 +162,7 @@ function DayEvents({ day, events, past }: { day: string; events: PublicEvent[]; 
       {events.length > 0 && (
         <ul>
           {events.map((event) => (
-            <li key={event.id} className={eventClasses('event-box', event, past)}>
+            <li key={event.id} className={eventClasses(event, past, 'event-box')}>
               <span className="start">{formatQuebecTime(event.start)}</span> <span className="title">{event.title}</span> <Lineup event={event} />
               {event.cancelled && (
                 <>

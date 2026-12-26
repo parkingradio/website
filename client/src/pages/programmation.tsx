@@ -1,15 +1,15 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../api/use-api'
 import { useFeature } from '../config-context'
 import { RA_PROMOTER_URL } from '../ra'
-import { formatMonth, monthOf, quebecDayAndTime, quebecInstant } from '../quebec-time'
+import { WEEKDAYS, addDays, formatMonth, monthOf, quebecDayAndTime } from '../quebec-time'
 import { Calendar } from './programmation/calendar'
 import { BoxLink, EventLine, Lineup, Times } from './programmation/event-line'
 import { LoadStatus } from './programmation/load-status'
 import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
 import { ListHeader } from '../list-page'
-import { byMonth, plural, searchedWords, weekday } from '../public-lists'
-import { CATEGORIES, EVERY_EVENT, calendarMonths, categoriesOf, filtered, weekOf } from './programmation/events'
+import { byMonth, plural, searchedWords } from '../public-lists'
+import { CATEGORIES, EVERY_EVENT, calendarMonths, categoriesOf, eventClasses, filtered, weekOf } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
 import './programmation.css'
@@ -77,13 +77,13 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   const [month, setMonth] = useState(() => monthOf(openedOn))
   const [day, setDay] = useState<string | null>(null)
 
-  // What the calendar needs of every event, whatever the filters.
-  const calendar = useMemo(() => {
+  // What the calendar and the week need of every event, whatever the filters.
+  const every = useMemo(() => {
     const all = [...upcoming, ...past]
     return { all, past: new Set(past.map(({ id }) => id)), months: calendarMonths(all, openedOn) }
   }, [upcoming, past, openedOn])
 
-  const tabEvents = { upcoming, past, calendar: calendar.all }[tab]
+  const tabEvents = { upcoming, past, calendar: every.all }[tab]
   const words = searchedWords(search)
   const filtering = words.length > 0 || selected.size > 0
   const shown = filtered(tabEvents, words, selected)
@@ -135,13 +135,13 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
         />
       </div>
 
-      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week upcoming={upcoming} today={today} />}
+      {tab === 'upcoming' && !filtering && upcoming.length > 0 && <Week events={every.all} past={every.past} today={today} />}
 
       {tab === 'calendar' ? (
         <Calendar
           events={shown}
-          past={calendar.past}
-          months={calendar.months}
+          past={every.past}
+          months={every.months}
           today={today}
           month={month}
           onMonth={(shown) => {
@@ -170,26 +170,46 @@ export function ProgrammationPage({ upcoming, past }: { upcoming: PublicEvent[];
   )
 }
 
-// "cette semaine": the next 7 days from today, in Québec, with the events that start each day.
-function Week({ upcoming, today }: { upcoming: PublicEvent[]; today: string }) {
+// "cette semaine": the current week in Québec, from Sunday to Saturday, with the events that start each day, of `events`,
+// upcoming and past, whose ids are `past`. On narrow screens, where the days scroll sideways, they start at today.
+function Week({ events, past, today }: { events: PublicEvent[]; past: ReadonlySet<string>; today: string }) {
+  const todayColumn = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const column = todayColumn.current!
+    const row = column.parentElement!
+    let width = 0
+    // Which also measures the column at first, once it's laid out: Safari can get here before the stylesheets are loaded.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      // Its height can change on its own, e.g. as a font loads, which leaves the row where it was scrolled to.
+      if (contentRect.width === width) return
+      width = contentRect.width
+      // Rather than scrollIntoView, which would scroll the page too.
+      row.scrollLeft = column.offsetLeft - (row.firstElementChild as HTMLElement).offsetLeft
+    })
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [today])
+
   return (
     <section className="week">
       <h2>cette semaine</h2>
       <ol>
-        {weekOf(upcoming, today).map(({ day, events }, offset) => {
-          const noon = quebecInstant(day, '12:00')!
+        {weekOf(events, today).map(({ day, events }, weekday) => {
+          const isToday = day === today
+          const classes = [events.length === 0 && 'empty', day < today && 'before-today'].filter(Boolean).join(' ')
           return (
-            <li key={day} className={events.length === 0 ? 'empty' : undefined} aria-current={offset === 0 ? 'date' : undefined}>
+            <li key={day} ref={isToday ? todayColumn : undefined} className={classes || undefined} aria-current={isToday ? 'date' : undefined}>
               <time className="week-day" dateTime={day}>
                 <span className="day">{Number(day.slice(8))}</span>{' '}
-                <span className="label">{offset === 0 ? 'auj.' : offset === 1 ? 'demain' : weekday(noon)}</span>
+                <span className="label">{isToday ? 'auj.' : day === addDays(today, 1) ? 'demain' : WEEKDAYS[weekday]}</span>
               </time>
               {events.length === 0 ? (
                 <p className="nothing">—</p>
               ) : (
                 <ul>
                   {events.map((event) => (
-                    <li key={event.id} className={event.cancelled ? 'cancelled' : undefined}>
+                    <li key={event.id} className={eventClasses(event, past)}>
                       <Times event={event} />
                       <span className="title">{event.title}</span>
                       <Lineup event={event} />

@@ -128,41 +128,41 @@ describe('thumbnailOf', () => {
 })
 
 describe('weekOf', () => {
-  const week = (upcoming: PublicEvent[], today: string) => weekOf(upcoming, today).map(({ day, events }) => [day, ids(events)])
+  const week = (events: PublicEvent[], today: string) => weekOf(events, today).map(({ day, events }) => [day, ids(events)])
 
-  it('gives the 7 days from today, each with the events that start that day in Québec, across a change of the clocks', () => {
-    const upcoming = [
-      // 23 h 30 on Saturday, October 31, the night the clocks fall back.
-      publicEvent({ id: 'late', start: '2026-10-31T23:30:00-04:00', end: '2026-11-01T02:00:00-05:00' }),
-      // 0 h 30 on Monday, November 2, right after midnight, and 23 h 30 on Tuesday, which is Wednesday in UTC.
-      publicEvent({ id: 'early', start: '2026-11-02T00:30:00-05:00' }),
-      publicEvent({ id: 'tuesday', start: '2026-11-03T23:30:00-05:00' }),
-      // A week later, out of the week.
-      publicEvent({ id: 'later', start: '2026-11-06T18:00:00-05:00' }),
-    ]
-    expect(week(upcoming, '2026-10-30')).toEqual([
-      ['2026-10-30', []],
-      ['2026-10-31', ['late']],
-      ['2026-11-01', []],
-      ['2026-11-02', ['early']],
+  // Around the week of Sunday, November 1, 2026, the day the clocks fall back.
+  const events = [
+    // 23 h 30 on Saturday, October 31, which is Sunday in UTC, and goes on into it.
+    publicEvent({ id: 'before', start: '2026-10-31T23:30:00-04:00', end: '2026-11-01T02:00:00-05:00' }),
+    publicEvent({ id: 'first', start: '2026-11-01T00:30:00-04:00' }),
+    publicEvent({ id: 'tuesday', start: '2026-11-03T23:30:00-05:00' }),
+    publicEvent({ id: 'last', start: '2026-11-07T23:30:00-05:00' }),
+    publicEvent({ id: 'after', start: '2026-11-08T00:30:00-05:00' }),
+  ]
+
+  it.each([
+    ['its Sunday', '2026-11-01'],
+    ['the middle of it', '2026-11-04'],
+    ['its Saturday', '2026-11-07'],
+  ])('gives the days of the week from Sunday to Saturday, each with the events that start that day in Québec, on %s', (_, today) => {
+    expect(week(events, today)).toEqual([
+      ['2026-11-01', ['first']],
+      ['2026-11-02', []],
       ['2026-11-03', ['tuesday']],
       ['2026-11-04', []],
       ['2026-11-05', []],
+      ['2026-11-06', []],
+      ['2026-11-07', ['last']],
     ])
   })
 
-  it('lists an event only under the day it starts, even when it goes on past midnight, or started the day before', () => {
-    const upcoming = [
-      // Started yesterday at 22 h, and still going on.
-      publicEvent({ id: 'going-on', start: '2027-03-12T22:00:00-05:00', end: '2027-03-13T03:00:00-05:00' }),
-      // Over midnight, the night the clocks spring forward.
-      publicEvent({ id: 'overnight', start: '2027-03-13T22:00:00-05:00', end: '2027-03-14T04:00:00-04:00' }),
-      publicEvent({ id: 'after', start: '2027-03-14T23:30:00-04:00' }),
-    ]
-    expect(week(upcoming, '2027-03-13').slice(0, 3)).toEqual([
-      ['2027-03-13', ['overnight']],
-      ['2027-03-14', ['after']],
-      ['2027-03-15', []],
+  it('has its 7 days when the clocks spring forward, on its Sunday', () => {
+    const spring = [publicEvent({ id: 'late', start: '2027-03-14T23:30:00-04:00' }), publicEvent({ id: 'last', start: '2027-03-20T23:30:00-04:00' })]
+    const days = week(spring, '2027-03-17')
+    expect(days).toHaveLength(7)
+    expect([days[0], days[6]]).toEqual([
+      ['2027-03-14', ['late']],
+      ['2027-03-20', ['last']],
     ])
   })
 })

@@ -1,5 +1,5 @@
 import type { Schema } from '../../api/client'
-import { addDays, monthOf, quebecDay } from '../../quebec-time'
+import { addDays, monthOf, quebecDay, startOfWeek } from '../../quebec-time'
 import { hasEachWord } from '../../public-lists'
 
 // What Programmation does with the public events (see docs/design/client/programmation.md): their categories, what's
@@ -78,10 +78,18 @@ export function eventsByDay(events: PublicEvent[], days: string[]): Map<string, 
   return byDay
 }
 
-// The 7 days from `today` ("YYYY-MM-DD", in Québec), each with the events of `upcoming` that start that day.
-export function weekOf(upcoming: PublicEvent[], today: string): { day: string; events: PublicEvent[] }[] {
-  const byDay = eventsByDay(upcoming, Array.from({ length: 7 }, (_, offset) => addDays(today, offset)))
+// The 7 days of the week of `today` ("YYYY-MM-DD", in Québec), from Sunday, each with the events of `events` that start
+// that day.
+export function weekOf(events: PublicEvent[], today: string): { day: string; events: PublicEvent[] }[] {
+  const sunday = startOfWeek(today)
+  const byDay = eventsByDay(events, Array.from({ length: 7 }, (_, offset) => addDays(sunday, offset)))
   return [...byDay].map(([day, events]) => ({ day, events }))
+}
+
+// The classes of what stands for `event` in a day, of the week or of the calendar: `base`, if any, whether it's past, i.e.
+// one of `past`, the ids of the past events, and whether it's cancelled.
+export function eventClasses(event: PublicEvent, past: ReadonlySet<string>, base?: string): string | undefined {
+  return [base, past.has(event.id) && 'past', event.cancelled && 'cancelled'].filter(Boolean).join(' ') || undefined
 }
 
 // The months the calendar shows ("YYYY-MM"): from the month the earliest of `events` starts in, in Québec, to the month

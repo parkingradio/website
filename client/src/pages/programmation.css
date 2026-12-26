@@ -108,7 +108,8 @@
   text-decoration: line-through;
 }
 
-/* Cette semaine: one column per day, grey when it has no events, and today's number in a black box. */
+/* Cette semaine: one column per day, on a grey background when it has no events, with today's number in a black box. The
+   numbers of the days before it, and the past events, are greyed out as in the calendar, below. */
 .programmation .week {
   margin-top: 2.5rem;
 }
@@ -263,6 +264,7 @@
   line-height: 1.5;
 }
 
+.programmation .week .before-today .day,
 .programmation .calendar-month .before-today .number {
   /* As dark as the past events' words, to be readable, as AA has it. */
   color: #707070;
@@ -312,16 +314,16 @@
   margin-top: 3px;
 }
 
-.programmation .calendar-month :is(.past, .other-month .event-box) {
+.programmation :is(.past, .other-month .event-box) {
   border-color: #bbb;
   color: #707070;
 }
 
-.programmation .calendar-month :is(.past, .other-month .event-box) :is(.title, .lineup) {
+.programmation :is(.past, .other-month .event-box) :is(.title, .lineup) {
   color: inherit;
 }
 
-.programmation .calendar-month :is(.past, .other-month .event-box) .tag {
+.programmation :is(.past, .other-month .event-box) .tag {
   border-color: #bbb;
 }
 
@@ -463,7 +465,7 @@
     scroll-snap-type: x mandatory;
   }
 
-  /* The boxes aren't links, the list's lines having theirs. */
+  /* The boxes aren't links, the lists' lines having theirs. */
   .programmation .week .box-link {
     display: none;
   }
