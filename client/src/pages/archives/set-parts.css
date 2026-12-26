@@ -151,8 +151,8 @@
   font-size: 12px;
 }
 
-/* ℗picks: large cards in a single row, which scrolls sideways. Its width is that of its cards' row, which they're sized
-   after. */
+/* ℗picks: large cards in a single row, inside of `.picks-row`, which scrolls sideways. Its width is that of its cards'
+   row, which they're sized after. */
 .picks {
   container-type: inline-size;
 }
@@ -163,22 +163,33 @@
   vertical-align: 0.6em;
 }
 
+.picks-row {
+  /* So that the row is as wide as its cards, however many. */
+  display: flex;
+  /* How far past the cards' edges the row goes on its sides: at least the room for the focus ring, which the scrolling
+     would cut off, or as far as the page's edges where it sets `--edge`. The cards' row has as much padding. */
+  --edge-room: var(--edge, 4px);
+  margin: 1rem calc(-1 * var(--edge-room)) 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  /* The cards stop clear of the fades. */
+  scroll-padding-inline: var(--fade-room, var(--edge-room));
+  --fades: block;
+  --fade: 3rem;
+}
+
 /* The cards' covers, artists, dates, and events and genres are the rows of the row's grid, which each card's grid
    shares, so that they line up across the row, however many lines an artist takes. */
 .picks ol {
+  flex: none;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: var(--cover);
   grid-template-rows: repeat(4, auto);
   column-gap: 16px;
-  /* How far past the cards' edges the row goes on its sides: at least the room for the focus ring, which the scrolling
-     would cut off, or as far as the page's edges where it sets `--edge`. */
-  margin: 1rem calc(-1 * var(--edge, 4px)) 0;
-  padding: 4px var(--edge, 4px);
+  margin: 0;
+  padding: 4px var(--edge-room);
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--edge, 4px);
   /* About 4 cards and the start of the next one in view, the more the wider the row, from 180 px to 250 px. */
   --cover: clamp(180px, calc((100cqi - 4rem) / 4.3), 250px);
 }
@@ -197,6 +208,10 @@
 
 /* On phones, a little more than 2 cards in view. */
 @media (max-width: 560px) {
+  .picks-row {
+    --fade: 1.5rem;
+  }
+
   .picks ol {
     --cover: 150px;
   }

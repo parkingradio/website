@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
-import { test, expect, boxOf, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, withFeature } from './fixtures.ts'
+import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
 // seeded sessions (see seed-data.ts), and plays them in the player. Other tests announce sessions of their own, so these
@@ -61,10 +61,22 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   if (isMobile) {
     await expect(genres.getByRole('button', { name: /^\+ \d+ genres?$/ })).toHaveCount(0)
     expect(await genres.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true)
+    await expectFadesAsItScrolls(genres)
   } else {
     await expect(genres.getByRole('button', { name: /^\+ \d+ genres?$/ })).toBeVisible()
   }
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test('Archives keeps the genre that the keyboard focuses clear of the fades, on phones, where they scroll sideways', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The genres only scroll sideways on phones')
+  const genres = page.getByRole('group', { name: 'genres' })
+  await page.getByRole('button', { name: 'grille' }).focus()
+  for (let i = 0; i < 8; i++) {
+    await tabToNext(page)
+    await expect(genres.getByRole('button').nth(i)).toBeFocused()
+    await expect.poll(() => wholeItems(genres, 'button')).toContain(i)
+  }
 })
 
 test("Archives shows the week's staff picks, in the server's order, while it is not filtering", async ({ page }) => {
@@ -73,6 +85,7 @@ test("Archives shows the week's staff picks, in the server's order, while it is 
   // can be shown, as many as the public is shown at a time.
   const seeded = ['NUIT BLANCHE / Œillet', 'Reinette Jr', 'Talia', 'KALMAR', 'SYNTH3TIC ÉCHO', 'SIRÈNE', 'PLUMEFEUTRE', 'TERRAFORMEUSE']
   await expect(picks.locator('.card .artist')).toHaveText(seeded)
+  await expectFadesAsItScrolls(picks.locator('.picks-row'))
   await expect(picks.locator('.card').filter({ hasText: 'Talia' }).locator('.date')).toHaveText(new RegExp(`^${dayAgo(33).replace(/^\S+ /, '')}$`))
   // A takeover's, with its event.
   await expect(picks.locator('.card').filter({ hasText: 'TERRAFORMEUSE' }).locator('.tag')).toHaveText('HAIE VIVE TAKEOVER')

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import { centerOf, dragBy } from './drag.ts'
-import { test, expect, artistOf, boxOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, GUTTER, isOnAirRequest, isRotationRequest, menuButton, NARROW, scrollsSideways, setVideo, standInMedia, videoPlays, withFeature } from './fixtures.ts'
+import { centerOf, dragBy, nextFrames } from './drag.ts'
+import { test, expect, artistOf, boxOf, expectFades, expectFadesAsItScrolls, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, GUTTER, hasFades, isOnAirRequest, isRotationRequest, menuButton, NARROW, scrollsSideways, setVideo, standInMedia, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The home page (see docs/design/client/home.md), and the radio's picture in it, through the stand-in for YouTube's
@@ -452,7 +452,8 @@ test.describe('the new page', () => {
       // The date, except on phones.
       await expect(first.locator('.today-date')).toBeVisible({ visible: !isMobile })
 
-      // About 10½ rows, or 8½ on phones, which scroll in the frame, without a scrollbar, also with the keyboard.
+      // 11 rows, or about 9 on phones, or half a row less without the fades, which scroll in the frame, without a scrollbar,
+      // also with the keyboard.
       const scroller = list(page)
       const { clientHeight, scrollHeight, clientWidth, offsetWidth } = await scroller.evaluate((element) => ({
         clientHeight: element.clientHeight,
@@ -463,10 +464,11 @@ test.describe('the new page', () => {
       expect(scrollHeight).toBeGreaterThan(clientHeight)
       expect(clientWidth).toBe(offsetWidth)
       const row = (await boxOf(rows(page).nth(2))).height
-      expect(Math.abs(clientHeight / row - (isMobile ? 8.5 : 10.5))).toBeLessThan(0.5)
+      expect(clientHeight / row).toBeCloseTo((isMobile ? 8.5 : 10.5) + ((await hasFades(page)) ? 0.5 : 0), 1)
       await scroller.focus()
       await page.keyboard.press('PageDown')
       await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+      await expectFadesAsItScrolls(scroller)
     })
 
     test('cuts the artist and the event short on one line on narrower screens, and goes edge to edge on tablets held upright', async ({ page, isMobile }) => {
@@ -509,6 +511,7 @@ test.describe('the new page', () => {
 
   test.describe('℗picks', () => {
     const picks = (page: Page) => page.getByRole('region', { name: '℗picks' })
+    const row = (page: Page) => picks(page).locator('.picks-row')
     const card = (page: Page, which: 'first' | 'last') => picks(page).getByRole('listitem')[which]()
 
     test('are in a row that the arrows scroll to its ends, where the one that leads further is greyed out and keeps the focus, as both are when all the cards fit', async ({ page, isMobile }) => {
@@ -537,9 +540,50 @@ test.describe('the new page', () => {
       await expect(card(page, 'first')).toBeInViewport({ ratio: 0.9 })
       await expect(after).not.toHaveAttribute('aria-disabled')
 
+      // From the row's end, where the fades have to go away too.
+      await expectFadesAsItScrolls(row(page))
       await page.setViewportSize({ width: 2560, height: 1300 })
       await expect(after).toHaveAttribute('aria-disabled', 'true')
       await expect(before).toHaveAttribute('aria-disabled', 'true')
+      await expectFades(row(page), { start: false, end: false })
+    })
+
+    test('are all shown whole by the arrows, clear of the fades, from one end of the row to the other', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'phones have no arrows')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      // Where « ← », from the row's end, used to go past a card.
+      await page.setViewportSize({ width: 800, height: 1000 })
+      await page.goto('/')
+      await expect(card(page, 'first')).toBeVisible()
+      const whole = () => wholeItems(row(page), '.card')
+      const count = await picks(page).getByRole('listitem').count()
+      for (const [name, last] of [['sets suivants', count - 1], ['sets précédents', 0]] as const) {
+        const arrow = page.getByRole('button', { name })
+        const seen = new Set(await whole())
+        while (!seen.has(last)) {
+          const scrolled = await row(page).evaluate((row) => row.scrollLeft)
+          await arrow.click()
+          await expect.poll(() => row(page).evaluate((row) => row.scrollLeft)).not.toBe(scrolled)
+          await nextFrames(page)
+          for (const i of await whole()) seen.add(i)
+        }
+        expect(seen.size).toBe(count)
+      }
+    })
+
+    test('are whole, clear of the fades, once the keyboard focuses them', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'as on larger screens')
+      await page.setViewportSize({ width: 800, height: 1000 })
+      await page.goto('/')
+      await expect(card(page, 'first')).toBeVisible()
+      await picks(page).getByRole('link', { name: /^archives/ }).focus()
+      for (let i = 0; i < (await picks(page).getByRole('listitem').count()); i++) {
+        await tabToNext(page)
+        await expect(picks(page).getByRole('listitem').nth(i).getByRole('button')).toBeFocused()
+        // Once the row has stopped where one of its cards does, which could pull it back.
+        await nextFrames(page, 10)
+        expect(await wholeItems(row(page), '.card')).toContain(i)
+      }
     })
 
     test('play their sets’ videos, which float over the picture’s box, and leave it its cover, which turns the picture on in their place', async ({ page, hasTouch }) => {
@@ -577,11 +621,10 @@ test.describe('the new page', () => {
     test('are swiped on phones, from edge to edge, without arrows, and the page doesn’t scroll sideways', async ({ page, isMobile }) => {
       test.skip(!isMobile, 'larger screens have arrows')
       await page.goto('/')
-      const row = picks(page).getByRole('list')
-      await expect(row).toBeVisible()
+      await expect(card(page, 'first')).toBeVisible()
       await expect(picks(page).getByRole('button', { name: /^sets/ })).toHaveCount(0)
-      expect(await boxOf(row)).toMatchObject({ left: 0, width: page.viewportSize()!.width })
-      expect(await row.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+      expect(await boxOf(row(page))).toMatchObject({ left: 0, width: page.viewportSize()!.width })
+      expect(await row(page).evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
       expect(await scrollsSideways(page)).toBe(false)
     })
   })

@@ -473,6 +473,13 @@
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    --fades: block;
+    --fade: 1.5rem;
+  }
+
+  /* Only over the days' padding, so that the day the row starts at stays whole. */
+  .programmation .week > ol::before {
+    --length: 10px;
   }
 
   /* The boxes aren't links, the lists' lines having theirs. */

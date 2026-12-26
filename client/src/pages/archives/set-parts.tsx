@@ -10,6 +10,7 @@ import { useArchivePlayer } from '../../player/player-context'
 import { setArtist, setEvent } from '../../player/radio'
 import { dateOf, linkLabel } from './sets'
 import type { PublicSet } from './sets'
+import '../../scroll-fades.css'
 import './set-parts.css'
 
 // What Archives shows of each set wherever it is (see "A set" in docs/design/client/archives.md): its line in the list,

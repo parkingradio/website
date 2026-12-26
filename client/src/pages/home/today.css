@@ -23,15 +23,18 @@
   text-transform: uppercase;
 }
 
-/* About 10½ rows, however many there are: the half row says that there are more. The list scrolls inside the frame,
-   without a scrollbar. */
+/* About 10½ rows, however many there are: the half row says that there are more. With the fades (see
+   scroll-fades.css), which are a row high, they do, and it's whole. The list scrolls inside the frame, without a
+   scrollbar. */
 .today-list {
-  height: calc(var(--today-row) * var(--today-rows));
+  height: calc(var(--today-row) * var(--today-rows) + var(--fade-room, 0px) / 2);
   margin: 0.5rem 1.25rem 0.75rem;
   padding: 0;
   list-style: none;
   overflow-y: auto;
   scrollbar-width: none;
+  --fades: block;
+  --fade: var(--today-row);
 }
 
 /* Safari before 18.2, which doesn't know scrollbar-width. */

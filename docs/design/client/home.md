@@ -79,8 +79,10 @@ a frame outlined in black. It lets visitors follow and join the conversation wit
 Under the picture and the chat, « Aujourd'hui » lists the sets of the radio's rotation (see [Radio](../server/radio.md))
 that go on air within the next 24 hours, from the set on air, in order. It only lists the rotation's sets, not the live,
 nor Programmation's events. It's in a frame outlined in black, under a black bar with its title, "AUJOURD'HUI", in
-uppercase bold Helvetica. The list is as high as about 10½ of its rows, however many it has, and scrolls inside the
-frame, without a scrollbar: the row cut in half at its bottom shows that there's more.
+uppercase bold Helvetica. The list is as high as 11 of its rows, however many it has, and scrolls inside the frame,
+without a scrollbar, fading out where there's more (see [Fades where there's
+more](architecture.md#fades-where-theres-more)). In browsers without the fades, it's half a row shorter, and the row cut
+in half at its bottom shows that there's more.
 
 Each row is a set, with, from left to right:
 
@@ -109,7 +111,7 @@ changes. Until the player knows, the frame shows with its list empty.
 On narrow screens, like phones and most tablets held upright, it goes from edge to edge, without its frame's sides,
 right under the chat. On phones, where the player's bar shows the set without its event (see [The bar, in
 Player](player.md#the-bar)), each row has when it starts, the artist, on as many lines as it takes, with its event under
-it, and its length, without the date, and the list is as high as about 8½ rows, which are taller.
+it, and its length, without the date, and the list is as high as about 9 rows, which are taller.
 
 The list is named « Aujourd'hui » for screen readers, and can be focused, so that it scrolls with the keyboard.
 

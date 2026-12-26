@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatLongQuebecDay, formatMonth, monthOf, quebecDayAndTime, quebecInstant, shiftMonth, startOfWeek } from '../../client/src/quebec-time.ts'
 import { nextFrames } from './drag.ts'
-import { test, expect, boxOf, scrollsSideways, withFeature } from './fixtures.ts'
+import { test, expect, boxOf, expectFadesAsItScrolls, scrollsSideways, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // Programmation, with the `nouvelle-programmation` flag on or off, and Synth Meetups, which list the public events, the
@@ -61,7 +61,10 @@ test('Programmation lists the announced sessions by month, with a line each, and
 
   // On a phone, the page doesn't scroll sideways, but the week does.
   expect(await scrollsSideways(page)).toBe(false)
-  if (isMobile) expect(await page.locator('.week > ol').evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(true)
+  if (isMobile) {
+    expect(await page.locator('.week > ol').evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(true)
+    await expectFadesAsItScrolls(page.locator('.week > ol'))
+  }
 })
 
 test.describe('« cette semaine »', () => {
@@ -279,7 +282,11 @@ test('Programmation shows the events a month at a time in « calendrier », with
 
   // On a phone, the page doesn't scroll sideways, though the categories, every event's, are too many for its width, and
   // scroll sideways instead.
-  if (isMobile) expect(await page.locator('.categories [role="group"]').evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true)
+  if (isMobile) {
+    const categories = page.getByRole('group', { name: 'catégories' })
+    expect(await categories.evaluate((row) => row.scrollWidth > row.clientWidth)).toBe(true)
+    await expectFadesAsItScrolls(categories)
+  }
   expect(await scrollsSideways(page)).toBe(false)
 })
 

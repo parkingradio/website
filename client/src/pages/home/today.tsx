@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usePlayer } from '../../player/player-context'
 import type { OnAir } from '../../player/radio'
 import { formatLength, formatQuebecTime, formatShortDay, formatShortWeekday, quebecDay, quebecDayAndTime } from '../../quebec-time'
+import '../../scroll-fades.css'
 import './today.css'
 
 // « Aujourd'hui », under the home page's picture and chat (see "Aujourd'hui" in docs/design/client/home.md): the
@@ -26,7 +27,7 @@ export function Today() {
         ) : (
           // A list for screen readers, which Safari doesn't make of one without its markers, and focusable once it has rows,
           // so that it scrolls with the keyboard, which Safari doesn't otherwise allow.
-          <ol className="today-list" role="list" tabIndex={rotation.length > 0 ? 0 : undefined} aria-labelledby={title}>
+          <ol className="today-list scroll-fades-y" role="list" tabIndex={rotation.length > 0 ? 0 : undefined} aria-labelledby={title}>
             <Rows rotation={rotation} onAir={radio.kind === 'on-air'} />
           </ol>
         )}

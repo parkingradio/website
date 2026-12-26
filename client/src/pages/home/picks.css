@@ -28,17 +28,20 @@
   box-sizing: border-box;
   min-height: calc(var(--cover) + 6rem);
   align-content: start;
-  /* Without a scrollbar, as « Aujourd'hui »'s list. */
+}
+
+/* Without a scrollbar, as « Aujourd'hui »'s list. */
+.home-picks .picks-row {
   scrollbar-width: none;
 }
 
 /* Safari before 18.2, which doesn't know scrollbar-width. */
-.home-picks ol::-webkit-scrollbar {
+.home-picks .picks-row::-webkit-scrollbar {
   display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-picks ol {
+  .home-picks .picks-row {
     scroll-behavior: smooth;
   }
 }

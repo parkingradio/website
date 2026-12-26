@@ -7,6 +7,7 @@ import { FilterButtons, SearchField, ViewButtons } from '../list-filters'
 import { ListHeader } from '../list-page'
 import { byMonth, plural, searchedWords } from '../public-lists'
 import { useMediaQuery } from '../use-media-query'
+import { revealFocused } from '../reveal-focused'
 import { PreparedVideos, SetCard, SetLine } from './archives/set-parts'
 import type { GenreFilter } from './archives/set-parts'
 import { RECORDED_SETS, SOUNDCLOUD_ACCOUNT_URL, filtered, genresOf, shownGenres } from './archives/sets'
@@ -162,11 +163,13 @@ export function ArchivesPage({ sets, picks }: { sets: PublicSet[]; picks: Public
           <h2 id="picks">
             <span className="p">℗</span>picks
           </h2>
-          <ol>
-            {picks.map((set) => (
-              <SetCard key={set.id} set={set} genres={genreFilter} pick />
-            ))}
-          </ol>
+          <div className="picks-row scroll-fades-x" onFocus={revealFocused}>
+            <ol>
+              {picks.map((set) => (
+                <SetCard key={set.id} set={set} genres={genreFilter} pick />
+              ))}
+            </ol>
+          </div>
         </section>
       )}
 
