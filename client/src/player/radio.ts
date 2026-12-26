@@ -19,10 +19,6 @@ export type SetVideo = { id: string; offsetMs: number }
 // in docs/design/client/player.md).
 export type Live = { kind: 'live'; id: string; title: string; startedAt: string }
 
-// How many times in a row a stream that stops working is asked for again, e.g. because its URL expired, before the player
-// gives up on it.
-export const MAX_STREAM_RETRIES = 2
-
 // What the radio plays: a set of the rotation, or the live.
 export type Programme = OnAir | Live
 

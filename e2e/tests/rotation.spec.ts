@@ -3,7 +3,7 @@ import { SEED_SESSIONS } from '../seed-data.ts'
 import { PREVIEW_SUFFIX } from '../../server/src/radio/stand-in-tracks.ts'
 import { addDays, QUEBEC_TIME_ZONE, quebecDayAndTime, quebecInstant } from '../../client/src/quebec-time.ts'
 import { centerOf, drag, pickUp, pressInPlace } from './drag.ts'
-import { test, expect, adminMenu, artistOf, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
+import { test, expect, adminMenu, artistOf, boxOf, isOnAirRequest, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, streamOf } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The radio's rotation of sets, which global-setup.ts seeds. There's only one on each server, so every test that reads it
@@ -500,10 +500,20 @@ test('the player and the banner show the set on air, and playing it asks for its
   }
   await expect(page.locator('.rotation-banner-track').first()).toContainText(`${artist} · `)
 
-  // The stand-in gave no stream, so it's asked for again, and since it gives none, the player stops.
+  // The stand-in gave no stream, so it's asked for again, and since it gives none, the radio waits, which the bar says in
+  // place of the date, in full, and as high as it was.
+  const { height } = await boxOf(bar)
   const stream = page.waitForRequest((request) => streamOf(request.url()) === set.id)
   await bar.getByRole('button', { name: 'écouter la radio' }).click()
   await stream
+  const said = bar.locator('.player-meta')
+  await expect(said).toHaveText('la radio reprendra dès que possible')
+  expect(await said.evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)).toBe(true)
+  const [inBar, around] = [await boxOf(said), await boxOf(bar)]
+  expect(around.height).toBe(height)
+  expect(inBar.top).toBeGreaterThanOrEqual(around.top)
+  expect(inBar.bottom).toBeLessThanOrEqual(around.bottom)
+  await bar.getByRole('button', { name: 'pause' }).click()
   await expect(bar.getByRole('button', { name: 'écouter la radio' })).toBeVisible()
 })
 
