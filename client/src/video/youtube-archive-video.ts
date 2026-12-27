@@ -22,17 +22,14 @@ type Mode = 'closed' | 'starting' | 'playing' | 'paused'
 
 /**
  * The videos of the sets from Archives, through a YouTube player of their own (see ArchiveVideoSource in
- * player/archive-video.ts). The player is made in the click that opens the first video, as iPhones require, and kept for
- * the next ones, until the page is hidden. It knows nothing of React: ArchiveVideoWindow (archive-video-window.tsx) shows
- * its window.
+ * player/archive-video.ts). The player is made ahead of time, unseen, so that the click that opens a video starts it at
+ * once, as iPhones require, and is only made again once the page has been hidden. It knows nothing of React:
+ * ArchiveVideoWindow (archive-video-window.tsx) shows its window.
  */
 export class YouTubeArchiveVideo implements ArchiveVideoSource {
   private mode: Mode = 'closed'
-  // Whether its window shows, or null until a video is first opened.
-  private shown: boolean | null = null
   private readonly listeners = new Set<() => void>()
   private events: ArchiveVideoEvents | null = null
-  private getFrame: (() => HTMLElement) | null = null
 
   private readonly loadApi: () => Promise<YouTubeApi>
   private api: YouTubeApi | null = null
@@ -71,27 +68,27 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     return () => this.listeners.delete(listener)
   }
 
-  getShown = (): boolean | null => this.shown
+  /** Whether its window shows. */
+  getShown = (): boolean => this.mode !== 'closed'
 
-  /**
-   * Plays the videos in the frame that `getFrame` gives, right as one opens, once their window shows. Returns a function
-   * that stops it.
-   */
-  connect(getFrame: () => HTMLElement): () => void {
-    this.getFrame = getFrame
+  /** Plays the videos in `frame`, where YouTube's player goes, from now on. Returns a function that stops it. */
+  connect(frame: HTMLElement): () => void {
+    this.framed.frame = frame
     document.addEventListener('visibilitychange', this.onVisibilityChange)
     return () => {
       document.removeEventListener('visibilitychange', this.onVisibilityChange)
       this.closeOnItsOwn()
       this.framed.destroy()
+      this.framed.frame = null
     }
   }
 
   prepare() {
-    if (this.api) return
+    if (this.api) return this.makePlayer()
     this.loadApi().then(
       (api) => {
         this.api = api
+        this.makePlayer()
       },
       // E.g. an ad blocker blocks it: it's tried again the next time.
       () => {},
@@ -99,7 +96,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   ready(): boolean {
-    return this.api !== null
+    return this.player !== null
   }
 
   open(video: string, seconds: number, events: ArchiveVideoEvents) {
@@ -109,12 +106,9 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     this.loaded = false
     this.played = false
     this.start()
-    this.setShown(true)
-    this.framed.frame = this.getFrame!()
     clearInterval(this.readings)
     this.readings = setInterval(() => this.read(), READ_EVERY_MS)
-    if (this.player) this.load()
-    else this.makePlayer()
+    this.load()
   }
 
   play() {
@@ -145,7 +139,6 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     clearInterval(this.readings)
     this.events = null
     this.stopVideo()
-    this.setShown(false)
   }
 
   setVolume(volume: Volume) {
@@ -161,14 +154,14 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     this.framed.release()
   }
 
+  // Makes the player, once YouTube's API has loaded, unless there's one. Not once the page no longer has its window, nor
+  // while it's hidden: it's made once it's shown again.
   private makePlayer() {
+    if (!this.api || !this.framed.frame || this.player || document.hidden) return
     // With YouTube's own controls, playing in the page on iPhones, with only the channel's videos suggested.
-    this.framed.make(this.api!, { iv_load_policy: 3, playsinline: 1, rel: 0 }, {
-      onReady: () => {
-        this.applyVolume()
-        // What `open` asked for, unless it was closed meanwhile.
-        if (this.mode === 'starting') this.load()
-      },
+    this.framed.make(this.api, { iv_load_policy: 3, playsinline: 1, rel: 0 }, {
+      // What `open` asked for before the player was ready, unless it was closed meanwhile.
+      onReady: () => this.mode === 'starting' && this.load(),
       onStateChange: ({ data }) => this.onStateChange(data),
       // E.g. the video was deleted, made private, or can't be embedded.
       onError: () => this.loaded && this.closeOnItsOwn(),
@@ -184,7 +177,7 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     this.startTimer = setTimeout(() => this.closeOnItsOwn(), START_WITHIN_MS)
   }
 
-  // Has the player play the video from where it is, once it's ready.
+  // Has the player play the video from where it is, or once it's ready (see `makePlayer`).
   private load() {
     if (!this.framed.ready) return
     this.loaded = true
@@ -249,16 +242,19 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   // YouTube doesn't let a video play where it can't be seen: once the page is hidden, it closes. The player is destroyed
-  // then, so that the system's controls, e.g. on the lock screen, show the set rather than the video, once the set's
-  // stream plays if the video played (see `release`), a pause that hasn't lasted included, since iOS pauses it itself
-  // just before. The next click makes another one.
+  // then, if it has played, so that the system's controls, e.g. on the lock screen, show the set rather than the video. If
+  // the video was playing, a pause that hasn't lasted included, since iOS pauses it itself just before, that's once the
+  // set's stream plays (see `release`). Another one is made once the page is shown.
   private onVisibilityChange = () => {
-    if (!document.hidden) return this.framed.destroyReleased()
+    if (!document.hidden) {
+      this.framed.destroyReleased()
+      return this.makePlayer()
+    }
     this.read()
-    const played = this.mode === 'starting' || this.mode === 'playing'
+    const playing = this.mode === 'starting' || this.mode === 'playing'
     this.closeOnItsOwn()
-    if (played) this.framed.letGo()
-    else this.framed.destroy()
+    if (playing) this.framed.letGo()
+    else if (this.framed.hasPlayed) this.framed.destroy()
   }
 
   // Reads the volume, then where the video is, and not where another one is. Only once it has played: a browser can mute it
@@ -295,11 +291,6 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
     clearTimeout(this.startTimer)
     clearTimeout(this.pauseTimer)
     this.mode = mode
-  }
-
-  private setShown(shown: boolean) {
-    if (shown === this.shown) return
-    this.shown = shown
     for (const listener of this.listeners) listener()
   }
 }

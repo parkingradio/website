@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { flushSync } from 'react-dom'
 import { usePlayer } from '../player/player-context'
 import type { FloatingPosition } from './floating-position'
 import { PictureWindow } from './picture-window'
@@ -7,8 +6,8 @@ import { YouTubeArchiveVideo } from './youtube-archive-video'
 
 /**
  * The video of the set from Archives that the player holds, while it's open, which always floats (see "The video of a set
- * from Archives" in docs/design/client/player.md). Its window is only there once a video was first opened: it then waits
- * unseen, with YouTube's player, for the next one.
+ * from Archives" in docs/design/client/player.md). While none is, its window waits unseen, with YouTube's player, once it's
+ * made (see `YouTubeArchiveVideo.prepare`).
  */
 export function ArchiveVideoWindow({ position, onPosition }: { position: FloatingPosition; onPosition: (position: FloatingPosition) => void }) {
   const { attachArchiveVideo, closeArchiveVideo } = usePlayer()
@@ -19,18 +18,13 @@ export function ArchiveVideoWindow({ position, onPosition }: { position: Floatin
 
   useEffect(() => {
     const detach = attachArchiveVideo(video)
-    // YouTube's player has to be made in the click itself, in the window, which is rendered right then.
-    const disconnect = video.connect(() => {
-      flushSync(() => {})
-      return frame.current!
-    })
+    const disconnect = video.connect(frame.current!)
     return () => {
       disconnect()
       detach()
     }
   }, [video, attachArchiveVideo])
 
-  if (shown === null) return null
   return (
     <PictureWindow
       container={container}

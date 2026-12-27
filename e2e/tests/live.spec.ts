@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, boxOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, videoPlays, withFeature, withLive } from './fixtures.ts'
+import { test, expect, boxOf, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, isOnAirRequest, radioPlayer, videoPlays, withFeature, withLive } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The live, which is on the radio while it lasts (see "The live" in docs/design/client/player.md), as the page sees it
@@ -12,7 +12,7 @@ import type { Schemas } from './fixtures.ts'
 const LIVE: Schemas['LiveVideo'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT', startedAt: '2026-11-30T21:04:00-05:00' }
 
 const bar = (page: Page) => page.getByRole('region', { name: 'lecteur' })
-const youtube = (page: Page) => page.locator('.youtube-stand-in')
+const youtube = radioPlayer
 
 test('during a live, the bar says « ● live », with its title and since when, and plays it from any page, floating', async ({ page, hasDrawer }) => {
   await withLive(page, LIVE)
@@ -34,7 +34,7 @@ test('during a live, the bar says « ● live », with its title and since when,
   await bar(page).getByRole('button', { name: 'écouter la radio' }).click()
   await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play`)
   await expect(floatingPicture(page)).toBeVisible()
-  await videoPlays(page)
+  await videoPlays(youtube(page))
 
   // It goes on from page to page, until it's paused, which has it ready at its live point again.
   await follow(page, hasDrawer, 'archives')
@@ -70,9 +70,9 @@ test('during a live, the home page starts it on its own, muted, in its box, and 
   await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, load ${LIVE.id}`)
   await expect(youtube(page)).toHaveAttribute('data-muted', 'true')
   await expect(youtube(page)).toBeVisible()
-  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  await expect(page.locator('.picture.docked')).toHaveCount(1)
   await expect(floatingPicture(page)).toHaveCount(0)
-  await videoPlays(page)
+  await videoPlays(youtube(page))
   await expect(bar(page).getByRole('button', { name: 'pause' })).toBeVisible()
 
   // On phones, the bar shows the speaker, which is as easy to tap as the play button, without the slider.
@@ -96,11 +96,11 @@ test('during a live, the new home page starts it on its own, muted, over its box
   await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, load ${LIVE.id}`)
   await expect(youtube(page)).toHaveAttribute('data-muted', 'true')
   await expect(youtube(page)).toBeVisible()
-  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  await expect(page.locator('.picture.docked')).toHaveCount(1)
   const box = (await page.locator('.youtube-player').boundingBox())!
   await expect.poll(() => youtube(page).boundingBox()).toEqual(box)
   await expect(floatingPicture(page)).toHaveCount(0)
-  await videoPlays(page)
+  await videoPlays(youtube(page))
 })
 
 test('during a live, the home page’s box shows its cover, which plays it there', async ({ page }) => {
@@ -112,7 +112,7 @@ test('during a live, the home page’s box shows its cover, which plays it there
   await page.getByRole('button', { name: "voir l'image" }).click()
   await expect(youtube(page)).toHaveAttribute('data-calls', `cue ${LIVE.id}, play`)
   await expect(youtube(page)).toBeVisible()
-  await expect(page.locator('.picture')).toHaveClass(/\bdocked\b/)
+  await expect(page.locator('.picture.docked')).toHaveCount(1)
   await expect(floatingPicture(page)).toHaveCount(0)
 })
 
@@ -136,7 +136,7 @@ test('a live that starts takes over the set’s video without a click, and the s
     }))
   await page.getByRole('button', { name: "voir l'image" }).click()
   await expect(youtube(page)).toHaveAttribute('data-calls', /, play$/)
-  await videoPlays(page)
+  await videoPlays(youtube(page))
   const before = await placed()
 
   // The player asks what's on air every 30 seconds.
@@ -145,7 +145,7 @@ test('a live that starts takes over the set’s video without a click, and the s
   await expect(youtube(page)).toHaveAttribute('data-calls', new RegExp(`, load ${LIVE.id}$`))
   await expect(bar(page).locator('.player-label')).toHaveText('live')
   expect(await placed()).toEqual(before)
-  await videoPlays(page)
+  await videoPlays(youtube(page))
 
   live = null
   await page.clock.runFor(30 * 1000)

@@ -153,6 +153,6 @@ under the other.
 - `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
-`www.youtube-nocookie.com`, once it's made, and ℗picks load the API as soon as they show a set that has a video, and
-YouTube's player once one is opened (see [Invariants, in Player](player.md#invariants)). The sets' covers are loaded
-from where their `cover` says, and the lives' from `i.ytimg.com`.
+`www.youtube-nocookie.com`, once it's made, and ℗picks load both as soon as they show a set that can be played with its
+video (see [Invariants, in Player](player.md#invariants)). The sets' covers are loaded from where their `cover` says, and
+the lives' from `i.ytimg.com`.

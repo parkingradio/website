@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, logIn, openAdminMenu } from './fixtures.ts'
+import { test, expect, logIn, openAdminMenu, radioPlayer } from './fixtures.ts'
 
 // The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
 // start and end, after entering credentials for it on the Configuration page: « En direct » shows them, and the site
@@ -64,7 +64,7 @@ test('a live the server detects is on the radio, on every page, until it ends', 
     await expect(bar.locator('.player-label')).toHaveText('live')
     await expect(bar.locator('.player-artist')).toHaveText(live.title)
     await bar.getByRole('button', { name: 'écouter la radio' }).click()
-    await expect(page.locator('.youtube-stand-in')).toHaveAttribute('data-calls', `cue ${live.id}, play`)
+    await expect(radioPlayer(page)).toHaveAttribute('data-calls', `cue ${live.id}, play`)
     await expect(page.getByRole('region', { name: 'image de la radio' })).toBeVisible()
   } finally {
     await standIn(page, 'delete', 'live')

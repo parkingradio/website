@@ -244,7 +244,7 @@ export class RadioPlayer {
   /** Closes the video of the set from Archives the player holds, which is paused. */
   closeArchiveVideo = () => this.archive?.closeVideo()
 
-  /** Loads what the videos of the sets from Archives take from YouTube, once a page shows sets that have one. */
+  /** Has YouTube's player ready for the videos of the sets from Archives, once a page shows sets that have one. */
   prepareArchiveVideos = () => this.archiveVideoSource?.prepare()
 
   /**

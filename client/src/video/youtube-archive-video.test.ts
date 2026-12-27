@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { ArchiveVideoEvents } from '../player/archive-video'
 import { tabShown } from '../test-utils'
-import { FakePlayer, fakeYouTube } from './test-youtube'
+import { FakePlayer, fakeYouTube, slowYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
 import { YouTubeArchiveVideo } from './youtube-archive-video'
 
@@ -23,12 +23,16 @@ let disconnect: () => void
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 const player = () => FakePlayer.last!
 
-// Opens A's video 60 seconds in, once YouTube's API has loaded, and lets its player be ready.
-async function opened() {
+// Has the player made, and lets it be ready.
+async function prepared() {
   source.prepare()
   await later(0)
+}
+
+// Opens A's video 60 seconds in, once the player is ready.
+async function opened() {
+  await prepared()
   source.open('A', 60, events)
-  await later(0)
 }
 
 // The same, until it plays, an hour long.
@@ -45,7 +49,7 @@ beforeEach(() => {
   source.setVolume(HALF)
   events = newEvents()
   frame = document.createElement('div')
-  disconnect = source.connect(() => frame)
+  disconnect = source.connect(frame)
 })
 
 afterEach(() => {
@@ -54,30 +58,84 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('opening a video', () => {
-  it('makes a player in the click itself, with YouTube’s controls, once its API has loaded, and plays it once it’s ready', async () => {
-    expect(source.ready()).toBe(false)
-    source.prepare()
-    await later(0)
-    expect(source.ready()).toBe(true)
-    expect(FakePlayer.players).toHaveLength(0)
-    expect(source.getShown()).toBeNull()
+describe('the player', () => {
+  function slowApi() {
+    const api = slowYouTube()
+    disconnect()
+    source = new YouTubeArchiveVideo(api.loadApi)
+    disconnect = source.connect(frame)
+    return api
+  }
 
+  it('is made once, unseen, with YouTube’s controls, once its API has loaded, however many times it’s prepared', async () => {
+    const api = slowApi()
+    source.prepare()
+    source.prepare()
+    expect(source.ready()).toBe(false)
+    await api.loaded()
+    source.prepare()
+    expect(source.ready()).toBe(true)
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().options.playerVars).toEqual({ iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin })
+    expect(player().calls).toEqual([])
+    expect(source.getShown()).toBe(false)
+  })
+
+  it('isn’t made once the page no longer has its window, but is once it has again, as React’s strict mode does', async () => {
+    const api = slowApi()
+    source.prepare()
+    disconnect()
+    await api.loaded()
+    expect(FakePlayer.players).toHaveLength(0)
+    disconnect = source.connect(frame)
+    source.prepare()
+    expect(FakePlayer.players).toHaveLength(1)
+  })
+
+  it('isn’t made while the page is hidden, but once it’s shown', async () => {
+    const api = slowApi()
+    source.prepare()
+    tabShown('hidden')
+    await api.loaded()
+    expect(FakePlayer.players).toHaveLength(0)
+    tabShown('visible')
+    expect(FakePlayer.players).toHaveLength(1)
+  })
+
+  it('isn’t made as the page is shown when no page has asked for it', () => {
+    tabShown('hidden')
+    tabShown('visible')
+    expect(FakePlayer.players).toHaveLength(0)
+  })
+})
+
+describe('opening a video', () => {
+  it('plays it in the click itself, in the player that’s ready', async () => {
+    await prepared()
     source.open('A', 60, events)
     expect(FakePlayer.players).toHaveLength(1)
     expect(source.getShown()).toBe(true)
-    expect(player().options.playerVars).toEqual({ iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin })
-    await later(0)
     expect(player().calls).toEqual(['load A at 60'])
     expect(player()).toMatchObject({ volume: 50, muted: false })
     player().plays()
     expect(events.playing).toHaveBeenCalledOnce()
   })
 
+  it('plays it once the player is ready, when it’s opened before', async () => {
+    await opened()
+    // Hidden while it's open, so that another player is made.
+    tabShown('hidden')
+    tabShown('visible')
+    source.open('B', 0, events)
+    expect(player().calls).toEqual([])
+    await later(0)
+    expect(player().calls).toEqual(['load B at 0'])
+  })
+
   it('tries YouTube’s API again each time it’s asked to, once it couldn’t be loaded', async () => {
     const loadApi = vi.fn().mockRejectedValueOnce(new Error('Blocked')).mockResolvedValue(fakeYouTube)
     const blocked = new YouTubeArchiveVideo(loadApi)
-    const stop = blocked.connect(() => frame)
+    const stop = blocked.connect(document.createElement('div'))
     blocked.prepare()
     await later(0)
     expect(blocked.ready()).toBe(false)
@@ -150,13 +208,14 @@ describe('pausing and playing', () => {
     expect(events.closed).toHaveBeenCalledOnce()
     expect(player().calls).toEqual(['load A at 60', 'cue A at 60'])
 
-    // Hidden, so that the next video has a player of its own.
+    // Hidden while it's open, so that another player is made.
+    source.open('A', 60, events)
     tabShown('hidden')
     tabShown('visible')
     source.open('B', 0, events)
     source.pause()
     await later(0)
-    expect(events.closed).toHaveBeenCalledTimes(2)
+    expect(events.closed).toHaveBeenCalledTimes(3)
     expect(player().calls).toEqual([])
   })
 
@@ -312,6 +371,16 @@ describe('its volume', () => {
     expect(player()).toMatchObject({ volume: 20, muted: false })
   })
 
+  it('never mutes the player while it waits, which YouTube could still say of it once its first video plays with its sound', async () => {
+    const mute = vi.spyOn(FakePlayer.prototype, 'mute')
+    source.setVolume({ level: 0.5, muted: true })
+    await prepared()
+    source.setVolume(HALF)
+    source.open('A', 60, events)
+    expect(mute).not.toHaveBeenCalled()
+    expect(player()).toMatchObject({ volume: 50, muted: false })
+  })
+
   it('isn’t read until the video plays: a browser that mutes it to let it start isn’t the visitor', async () => {
     await opened()
     await later(500)
@@ -380,19 +449,35 @@ describe('closing', () => {
     await later(1)
     expect(first.destroyed).toBe(true)
 
-    // Coming back makes no other one, until the next click.
+    // Coming back makes another one, which waits for the next click.
+    expect(FakePlayer.players).toHaveLength(1)
     tabShown('visible')
     await later(0)
-    expect(FakePlayer.players).toHaveLength(1)
-    source.open('A', 80, events)
     expect(FakePlayer.players).toHaveLength(2)
+    expect(player().calls).toEqual([])
+    expect(source.getShown()).toBe(false)
   })
 
-  it('destroys the player it let go of once the page is shown again, if the stream hasn’t played', async () => {
+  it('destroys the player it let go of once the page is shown again, if the stream hasn’t played, and not the next one', async () => {
     await playing()
+    const first = player()
     tabShown('hidden')
     tabShown('visible')
-    expect(player().destroyed).toBe(true)
+    expect(first.destroyed).toBe(true)
+    expect(FakePlayer.players).toHaveLength(2)
+    source.release()
+    await later(1000)
+    expect(player().destroyed).toBe(false)
+    expect(frame).toContainElement(player().element)
+  })
+
+  it('keeps the player as the page is hidden while no video is open, when it has never played', async () => {
+    await opened()
+    source.close()
+    tabShown('hidden')
+    tabShown('visible')
+    expect(FakePlayer.players).toHaveLength(1)
+    expect(player().destroyed).toBe(false)
   })
 
   it('destroys the player at once as the page is hidden while it’s paused, or closed', async () => {
@@ -403,8 +488,9 @@ describe('closing', () => {
     expect(events.closed).toHaveBeenCalledOnce()
 
     tabShown('visible')
-    source.open('A', 80, events)
     await later(0)
+    source.open('A', 80, events)
+    player().plays()
     source.close()
     tabShown('hidden')
     expect(FakePlayer.players.map(({ destroyed }) => destroyed)).toEqual([true, true])

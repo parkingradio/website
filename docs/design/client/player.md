@@ -50,10 +50,11 @@ the home page can start the live muted (see [Stopped or paused](#stopped-or-paus
   video ready to start at once on a click, which iPhones require: the live's, or a set's from the point at which it
   starts until the set ends by the clock, unless YouTube can't play it. Until it's ready, e.g. while YouTube's player
   loads, or if YouTube can't be loaded, the cover isn't a button, and during a live, play can't be pressed.
-- The videos of the sets from Archives have a YouTube player of their own, so that the radio's stays ready. It's made by
-  the click that opens the first one, which iPhones require, and kept for the next ones, unseen while none is open,
-  until the page is hidden. What it takes from YouTube is loaded ahead of time, as soon as a page shows a set that has a
-  video.
+- The videos of the sets from Archives have a YouTube player of their own, so that the radio's stays ready. It's made as
+  soon as a page shows a set that can be played with its video, so that a click on a cover can start one at once, which
+  iPhones require, and kept from page to page, unseen while no video is open. Once it has played, it goes away when the
+  page is hidden, and is made again once the page is shown. A video opened before the player is ready only starts once
+  it is, which the browser can refuse.
 
 ## Transitions
 
