@@ -66,7 +66,7 @@ design: when they disagree, these documents still win.
 | [Synth Meetups](client/synth-meetups.md) | The Synth Meetups |
 | [Appliquer](client/appliquer.md) | The form artists apply through |
 | [Contribuer](client/contribuer.md) | Donations |
-| [À propos](client/a-propos.md) | What Parking Radio is |
+| [À propos](client/a-propos.md) | What Parking Radio is, in French or in English |
 | [Confidentialité](client/confidentialite.md) | The site's privacy policy |
 | [Page introuvable](client/not-found.md) | Any URL that isn't one of the site's pages |
 | [Admin](client/admin/layout.md) | What every admin page shares: logging in, the menu, what each role sees |

@@ -80,7 +80,7 @@ export const FEATURE_LABELS: Record<FeatureId, { name: string; description: stri
   'nouveau-menu': {
     name: 'Nouveau menu',
     description:
-      'Le menu de navigation montre sa nouvelle version : une seule rangée, les liens au centre, et sur téléphone, un menu plein écran numéroté.',
+      'Le menu de navigation montre sa nouvelle version : une seule rangée, les liens au centre, avec « À propos », et sur téléphone, un menu plein écran numéroté.',
   },
 }
 

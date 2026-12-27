@@ -3,7 +3,8 @@
 The version of the [navigation bar](architecture.md#navigation-bar) shown while the `nouveau-menu` feature flag is off
 (see [Features](../server/features.md)). Until it knows whether the flag is on, the bar is empty (see
 [Navigation bar](architecture.md#navigation-bar)). What the navigation bar says there of both versions applies to this
-one too, e.g. staying at the top of the screen, and what it links to.
+one too, e.g. staying at the top of the screen. It links to the same pages, except [À propos](a-propos.md), which it has
+no room for.
 
 The logo, the spinning P, is on the left, and leads to the main page. The links are on the right, in this order:
 "parking.radio" (the main page), "programmation", "archives", "synth meetups", "appliquer", "contribuer" and "merch",

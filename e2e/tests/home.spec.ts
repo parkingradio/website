@@ -662,7 +662,6 @@ test.describe('the new page', () => {
     }
     expect(await scrollsSideways(page)).toBe(false)
 
-    // Nothing else links to À propos.
     await about.click()
     await expect(page).toHaveURL('/a-propos')
     await expect(page.getByRole('heading', { level: 1, name: 'À propos' })).toBeVisible()

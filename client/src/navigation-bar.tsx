@@ -4,6 +4,9 @@ import type { DrawerControls } from './drawer-context'
 import { MERCH_URL, PAGES } from './navigation-links'
 import './navigation-bar.css'
 
+// The bar's pages, in order: À propos too, which the legacy bar has no room for.
+const BAR_PAGES = [...PAGES, { to: '/a-propos', name: 'à propos' }]
+
 // The links' numbers in the full-screen menu, e.g. "01", which screen readers skip.
 const number = (index: number) => String(index + 1).padStart(2, '0')
 
@@ -40,7 +43,7 @@ export function NavigationBar({ drawer, stamp }: { drawer: DrawerControls; stamp
       <div ref={links} id="nav-links" className="nav-links">
         <div ref={setPlace} className="drawer-place" />
         <div className="nav-pages">
-          {PAGES.map(({ to, name }, index) => (
+          {BAR_PAGES.map(({ to, name }, index) => (
             <NavLink key={to} to={to} end={to === '/'} className="nav-page">
               <span className="nav-number" aria-hidden="true">
                 {number(index)}
@@ -62,7 +65,7 @@ export function NavigationBar({ drawer, stamp }: { drawer: DrawerControls; stamp
             }}
           >
             <span className="nav-number" aria-hidden="true">
-              {number(PAGES.length)}
+              {number(BAR_PAGES.length)}
             </span>
             {/* With U+FE0E, so that iPhones don't draw the arrow as a colored emoji, since this font doesn't have it. The
                 site's other arrows don't need it: they're in monospace text, where iPhones take them from a font that has

@@ -1,5 +1,5 @@
-// The site's pages that the navigation bar links to, whichever the bar, in its order (see "Navigation bar" in
-// docs/design/client/architecture.md), and the merch store, which comes after them.
+// The site's pages that both navigation bars link to, in their order (see "Navigation bar" in
+// docs/design/client/architecture.md), and the merch store, which comes last.
 export const PAGES = [
   { to: '/', name: 'parking.radio' },
   { to: '/programmation', name: 'programmation' },
