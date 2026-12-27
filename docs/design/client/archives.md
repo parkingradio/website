@@ -31,9 +31,10 @@ Wherever the page shows a set, it shows:
   list under the visitor.
 - Its cover (see [Covers, in Sessions](../server/sessions.md#covers)), as a square cropped from its middle, downloaded
   once it's about to come into view, or, when it has none, a plain placeholder.
-- In the list, "soundcloud ↗", a link to its track on SoundCloud, which opens in a new tab, and which screen readers
-  name after the set, with its artist as written rather than in capitals, e.g. "soundcloud : Talia, vendredi 13
-  novembre 2026". A set that has no track has none. Cards, in ℗picks and in the grid, have no "soundcloud ↗".
+- In the list, except on narrow screens like phones, "soundcloud ↗", a link to its track on SoundCloud, which opens in a
+  new tab, and which screen readers name after the set, with its artist as written rather than in capitals, e.g.
+  "soundcloud : Talia, vendredi 13 novembre 2026". A set that has no track has none. Cards, in ℗picks and in the grid,
+  have no "soundcloud ↗".
 
 A set that has a track on SoundCloud can be played: the player plays it from its start, as a set from Archives (see
 [A set from Archives, in Player](player.md#a-set-from-archives)). A set that has none can't be: its cover, or its
@@ -49,7 +50,7 @@ placeholder, is only a picture, which screen readers skip.
 - **Its cover, when it has no video**, does as ▶ does. On cards, it's a button, named as ▶ is, with ▶ over it, or pause
   while the set plays. In the list, it's only for a click, without being named apart, nor anything over it.
 
-What's over a cover shows while it's hovered or has the focus, while the player holds the set, and always on screens
+What's over a cover shows while it's hovered or has the focus, and while the player holds the set, but never on screens
 that can't hover, like phones. While the player holds the set, a small equalizer is also shown before its artist, which
 moves while it plays, except for visitors who asked for less motion. When the player says the set's track can't be
 played at all, what plays it from SoundCloud can't be pressed: its ▶, unless its video is open, or its cover when it has
@@ -103,8 +104,8 @@ The sets that the filters keep, in the server's order, grouped by month, e.g. "n
 
 - In "liste": each on one line, with its date, e.g. "mer 14", on the first line of its day, which the other lines of the
   day leave out, then its ▶, if it can be played, its cover, its artist, its event and genres, and "soundcloud ↗". On
-  narrow screens like phones, the cover goes under the date, the event and genres under the artist, as on Programmation,
-  and its ▶ on the right of the line, large enough to tap.
+  narrow screens like phones, which don't have "soundcloud ↗", the cover goes under the date, the event and genres under
+  the artist, as on Programmation, and its ▶ on the right of the line, large enough to tap.
 - In "grille": as cards, as many columns as the width allows, 4 on phones, each with the set's cover, its artist, on up
   to two lines, its date, e.g. "mer 14", and its event and genres, on one line, cut at the card's edge, which doesn't
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line
