@@ -134,3 +134,15 @@ export class FakePlayer implements YouTubePlayer {
 }
 
 export const fakeYouTube: YouTubeApi = { Player: FakePlayer }
+
+// The API, for `loadApi` to give, which only loads once `loaded` is called.
+export function slowYouTube() {
+  let resolve!: (api: YouTubeApi) => void
+  const api = new Promise<YouTubeApi>((resolved) => (resolve = resolved))
+  return { loadApi: () => api, loaded: () => act(async () => resolve(fakeYouTube)) }
+}
+
+// The players of the radio's picture, which show none of YouTube's controls, and those of the sets' videos.
+const isRadios = ({ options }: FakePlayer) => 'controls' in options.playerVars
+export const radioPlayers = () => FakePlayer.players.filter(isRadios)
+export const setPlayers = () => FakePlayer.players.filter((player) => !isRadios(player))

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
-import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
+import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setPlayer, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
 // seeded sessions (see seed-data.ts), and plays them in the player. Other tests announce sessions of their own, so these
@@ -235,7 +235,7 @@ test('Archives plays a set from its card, in the grid and in ℗picks, with its 
   await cover.click()
   await expect(bar(page).locator('.player-artist')).toHaveText('Talia')
   await expect(setVideo(page)).toBeVisible()
-  await videoPlays(page)
+  await videoPlays(setPlayer(page))
   await expect(pick.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ }).locator('.cover-play')).toBeVisible({ visible: !isMobile })
   await expect(pick.locator('.equalizer')).toBeVisible()
 
@@ -253,6 +253,30 @@ test('Archives plays a set from its card, in the grid and in ℗picks, with its 
   expect(await scrollsSideways(page)).toBe(false)
 })
 
+test('Archives has YouTube’s player wait for a click on a cover, unseen, large enough to play, and clear of the clicks on what’s under it', async ({ page }) => {
+  // On a narrow phone, where it's over the covers.
+  await page.setViewportSize({ width: 360, height: 800 })
+  const video = setPlayer(page)
+  await expect(video).toHaveAttribute('data-calls', '')
+  await expect(video).toBeHidden()
+  const waiting = await boxOf(video)
+  expect(waiting.width).toBeGreaterThanOrEqual(200)
+  expect(waiting.height).toBeGreaterThanOrEqual(200)
+  expect(await scrollsSideways(page)).toBe(false)
+
+  const cover = lineOf(page, 'Talia').getByRole('button', { name: /^voir la vidéo : Talia,/ })
+  await page.evaluate((y) => window.scrollBy(0, y), (await boxOf(cover)).top - waiting.top - 50)
+  const { left, right, top, bottom } = await boxOf(cover)
+  expect(left).toBeGreaterThanOrEqual(waiting.left)
+  expect(right).toBeLessThanOrEqual(waiting.right)
+  expect(top).toBeGreaterThanOrEqual(waiting.top)
+  expect(bottom).toBeLessThanOrEqual(waiting.bottom)
+  await cover.click()
+  await expect(setVideo(page)).toBeVisible()
+  await expect(video).toHaveAttribute('data-calls', /^load \S+ at 0$/)
+  await expect(video).toHaveAttribute('data-loads', '1')
+})
+
 test('Archives plays a set’s video from its cover in the list, from the keyboard too, floating from page to page, and closes it', async ({ page, hasDrawer, isMobile }) => {
   await withStreams(page)
   await page.goto('/archives')
@@ -266,14 +290,14 @@ test('Archives plays a set’s video from its cover in the list, from the keyboa
   await expect(cover).toBeFocused()
   await expect(cover.locator('.cover-play')).toBeVisible({ visible: !isMobile })
   await page.keyboard.press('Enter')
-  const video = page.locator('.youtube-stand-in')
+  const video = setPlayer(page)
   await expect(setVideo(page)).toBeVisible()
   await expect(video).toHaveAttribute('data-calls', /^load \S+ at 0$/)
   // With YouTube's own controls, its fullscreen button included.
   const playerVars = JSON.parse((await video.getAttribute('data-player-vars'))!)
   expect(playerVars).toMatchObject({ playsinline: 1 })
   for (const hidden of ['controls', 'fs', 'disablekb']) expect(playerVars).not.toHaveProperty(hidden)
-  await videoPlays(page)
+  await videoPlays(video)
   await expect(line.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ })).toBeVisible()
   await expect(bar(page).locator('.player-time').last()).toHaveText('1:00:00')
   expect(await scrollsSideways(page)).toBe(false)

@@ -121,5 +121,6 @@ happens with a search, since each genre in the filters has sets, "Aucun set pour
 - `GET /api/sets/:id/stream`, through the player, for a set it plays (see [Player](player.md#endpoints)).
 
 The page also loads the covers it shows from where their `cover` says (see [Covers](../server/sessions.md#covers)), and
-through the player, YouTube's IFrame Player API from `www.youtube.com`, once it has a set with a video, and YouTube's
-player from `www.youtube-nocookie.com`, once one is opened.
+through the player, YouTube's IFrame Player API from `www.youtube.com`, and YouTube's player from
+`www.youtube-nocookie.com`, once it has a set that can be played with its video (see
+[Invariants, in Player](player.md#invariants)).

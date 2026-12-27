@@ -6,9 +6,11 @@ import type { Volume } from './volume'
 // it's open, and the source plays it, and says what happens to it through the events it's given. Its times are the
 // video's, in seconds, not the set's.
 export type ArchiveVideoSource = {
-  // Loads what it takes from YouTube, unless it's there already, so that a video can be opened at once.
+  // Makes YouTube's player, unseen, once what it takes from YouTube has loaded, unless it's there already, so that a video
+  // can be opened at once.
   prepare(): void
-  // Whether a video can be opened at once, in answer to a click, as iPhones require.
+  // Whether there's a player to open a video in. It may not be ready yet: the video then only starts once it is, which the
+  // browser can refuse.
   ready(): boolean
   // Opens `video`, by its id, in place of the one that's open, if any, and plays it from `seconds`, right away. Nothing
   // more comes from the one it replaces.

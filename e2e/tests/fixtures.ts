@@ -124,16 +124,14 @@ async function stubTurnstile(context: BrowserContext) {
 // and `data-player-vars`, and what it was asked: `data-calls`, what it was asked to do, in order, e.g. "cue e2eVideo001 at
 // 64.5, seek 64.5, play", `data-volume`, and `data-muted`. `data-loads` says how many times it loaded, which it does again
 // whenever it's taken out of the page and put back. It reports nothing on its own but that it's ready, and that a video it
-// was asked to cue is cued: `window.youtubeStandIn.plays()` reports what YouTube would once the last player's video plays,
-// muted if it was muted, and with its sound otherwise. The last player is the last one that was made, which is the sets'
-// once one of their videos was opened. Its videos last an hour.
+// was asked to cue is cued: its iframe's `videoPlays()` reports what YouTube would once its video plays, muted if it was
+// muted, and with its sound otherwise (see `videoPlays`). Its videos last an hour.
 // The client's tests have their own, in client/src/video/test-youtube.ts.
 async function stubYouTube(context: BrowserContext) {
   await context.route('https://www.youtube.com/iframe_api', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
       body: `(() => {
-        const players = []
         const at = (startSeconds) => (startSeconds === undefined ? '' : ' at ' + startSeconds)
         class Player {
           constructor(element, options) {
@@ -147,8 +145,8 @@ async function stubYouTube(context: BrowserContext) {
             })
             this.element.dataset.host = options.host
             this.element.dataset.playerVars = JSON.stringify(options.playerVars)
+            this.element.videoPlays = () => { this.report(3); this.report(1) }
             element.replaceWith(this.element)
-            players.push(this)
             this.show()
             setTimeout(() => options.events.onReady())
           }
@@ -187,9 +185,6 @@ async function stubYouTube(context: BrowserContext) {
           destroy() { this.element.remove() }
         }
         window.YT = { Player }
-        window.youtubeStandIn = {
-          plays: () => { players.at(-1).report(3); players.at(-1).report(1) },
-        }
         setTimeout(() => window.onYouTubeIframeAPIReady?.())
       })()`,
     }),
@@ -689,5 +684,11 @@ export const floatingPicture = (page: Page) => page.getByRole('region', { name: 
 // The window of the video of the set from Archives, while it's open.
 export const setVideo = (page: Page) => page.getByRole('region', { name: 'vidéo du set' })
 
-// Has YouTube's stand-in report that the last player's video plays (see `stubYouTube`).
-export const videoPlays = (page: Page) => page.evaluate(() => (window as unknown as { youtubeStandIn: { plays(): void } }).youtubeStandIn.plays())
+// YouTube's stand-ins (see `stubYouTube`): the player of the radio's picture, which shows none of YouTube's controls, and
+// the one of the videos of the sets from Archives.
+const RADIOS = `[data-player-vars*='"controls":0']`
+export const radioPlayer = (page: Page) => page.locator(`.youtube-stand-in${RADIOS}`)
+export const setPlayer = (page: Page) => page.locator(`.youtube-stand-in:not(${RADIOS})`)
+
+// Has one of them report that its video plays.
+export const videoPlays = (player: Locator) => player.evaluate((iframe) => (iframe as unknown as { videoPlays(): void }).videoPlays())
