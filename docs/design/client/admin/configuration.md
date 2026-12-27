@@ -5,11 +5,15 @@ top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.
-- "Connexion YouTube": the YouTube channel the server reads the lives from, and the key it reads it with.
+- "Connexion YouTube": the YouTube channel, the key the server reads it with, and the Google login with which it can act
+  as the channel.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
 - "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
   read from.
 - "Features": the feature flags.
+
+Under its title, it says when the YouTube channel was just connected (see
+[Connexion de la chaîne YouTube](connexion-youtube.md)), once: « La chaîne YouTube est connectée. ».
 
 ## Envoi des candidatures par e-mail
 
@@ -40,18 +44,58 @@ verified, it's only greyed out. Until then, "enregistrer" says « Vérifiez d'ab
 
 ## Connexion YouTube
 
-The YouTube channel the server reads the lives from, and the API key it reads it with (see
-[The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says that the channel's id is found in the
-advanced settings of its YouTube account, linking to them (`https://www.youtube.com/account_advanced`), and the key in
-the credentials of a Google Cloud project, linking to them (`https://console.cloud.google.com/apis/credentials`),
-restricted to the YouTube Data API v3. It shows which team member last changed them, and when, or, until they're
-entered, that no live is detected. When the last read of YouTube failed, it says why.
+How the server reaches Parking Radio's YouTube channel, in two parts, each under its own subheading: "Clé d'API", with
+which it reads the channel, and "Connexion Google", with which it can act as the channel. It starts by saying what each
+one is for, and that they're independent: either one can be missing, or stop working, without the other.
+
+### Clé d'API
+
+The YouTube channel, and the API key the server reads it with (see
+[The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says what the key is used for: the
+channel's lives, under way and scheduled, its public videos, among which sets are given theirs, and its handle, which
+RA's events link to. It says that the channel's id is found in the advanced settings of its YouTube account, linking to
+them (`https://www.youtube.com/account_advanced`), and the key in the credentials of a Google Cloud project, linking to
+them (`https://console.cloud.google.com/apis/credentials`), restricted to the YouTube Data API v3. It shows which team
+member last changed them, and when, or, until they're entered, that no live is detected, nor any video listed. When the
+last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
 one, with the channel's handle under it, as a link, when it has one, and the key, whose field only shows dots in its
 place, since it's never sent back, and has to be typed. "vérifier" asks YouTube whether it accepts the key and finds the
 channel, without saving them, and "enregistrer" saves them, which it only allows once they've been verified, each with a
 check mark like the SoundCloud app's.
+
+### Connexion Google
+
+The channel's Google login, and the OAuth client it's made with (see
+[The channel's Google login](../../server/video.md#the-channels-google-login)). It says that the login lets the site act
+as the channel, which the key can't, that nothing on the site uses it yet, and that it's made on Google's page, with the
+Google account that owns the channel.
+
+Loading it checks the login with Google, which can take a while: meanwhile, this part says « Vérification auprès de
+Google… », and the rest of the page doesn't wait for it. Then it shows one of:
+
+- **Not connected:** « Aucune chaîne connectée. », and "connecter".
+- **Connected:** the channel, by its handle, or its id when it has none, which links to it, who connected it and when,
+  "reconnecter", and "déconnecter".
+- **Not working:** the same, and why, as the server says it.
+
+"connecter" and "reconnecter" send the browser to Google's page, which sends it back to
+[Connexion de la chaîne YouTube](connexion-youtube.md). Until the client, and the channel's id with its key, are
+entered, they can't be used, and say what's missing, e.g. « Entrez d'abord le client OAuth. » (see
+[Controls that can't be used](layout.md#controls-that-cant-be-used)). "déconnecter" disconnects the channel, once the
+team member confirms: it says that the site's access is removed at Google too, and that connecting the channel again
+takes logging in again. When either one fails, the page says why under them, and a channel that couldn't be disconnected
+stays connected.
+
+Under that, it says that the login goes through an OAuth client of a Google Cloud project, of type "Web application",
+linking to the project's credentials, where it's created, and gives the redirect address to enter there, with "copier",
+which copies it. It shows which team member last changed the client, and when, or that there's none. A form replaces it,
+like the key's, with the same buttons and check marks: "ID du client OAuth", filled in with the current one, and "Secret
+du client OAuth", whose field only shows dots in its place.
+
+Once the key's form or the client's is saved, the login is shown as it then is, e.g. not working anymore because the
+channel's id was changed.
 
 ## Chat
 
@@ -129,7 +173,10 @@ retired flag is removed too.
 - `GET /api/admin/radio/credentials`, `POST /api/admin/radio/credentials/check` and
   `PUT /api/admin/radio/credentials`, for "Connexion SoundCloud".
 - `GET /api/admin/video/credentials`, `POST /api/admin/video/credentials/check` and
-  `PUT /api/admin/video/credentials`, for "Connexion YouTube".
+  `PUT /api/admin/video/credentials`, for "Clé d'API".
+- `GET /api/admin/video/google-login`, `POST /api/admin/video/google-login/start` and
+  `DELETE /api/admin/video/google-login`, and for the client, `POST /api/admin/video/google-client/check` and
+  `PUT /api/admin/video/google-client`, for "Connexion Google".
 - `GET /api/admin/chat/discord`, `POST /api/admin/chat/discord/check` and `PUT /api/admin/chat/discord`, for "Chat".
 - `GET /api/admin/calendar/feeds`, `POST /api/admin/calendar/feeds`, `PATCH /api/admin/calendar/feeds/:id` and
   `DELETE /api/admin/calendar/feeds/:id`, for "Calendriers externes".

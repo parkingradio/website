@@ -1,18 +1,35 @@
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { CalendarFeeds } from './configuration/calendar-feeds'
 import { DiscordCredentials } from './configuration/discord'
 import { Features } from './configuration/features'
 import { Recipients } from './configuration/recipients'
 import { SoundCloudCredentials } from './configuration/soundcloud'
-import { YouTubeCredentials } from './configuration/youtube'
+import { YouTube } from './configuration/youtube'
 
-// The settings that change what the site does: who applications are emailed to, the SoundCloud app the server reads
-// SoundCloud through, the YouTube channel it reads the lives from, the Discord bot it reaches the chat through,
-// the calendars that the studio's unavailabilities, and the time protected for sessions, are read from, and the feature
-// flags.
+// The settings that change what the site does (see docs/design/client/admin/configuration.md), each part on its own, in
+// configuration/.
+
+// What the page that connects the YouTube channel leaves in the history as it leads here (see connect-youtube.tsx).
+export type ConfigurationState = { youtubeConnected: true }
+
 export function Configuration() {
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  // Said once: it's then taken out of the history, so that loading the page again doesn't say it again.
+  const [youtubeConnected] = useState((state as ConfigurationState | null)?.youtubeConnected)
+  useEffect(() => {
+    if (state) navigate('.', { replace: true, state: null })
+  }, [state, navigate])
+
   return (
     <>
       <h1>Configuration</h1>
+      {youtubeConnected && (
+        <p className="admin-notice" role="status">
+          La chaîne YouTube est connectée.
+        </p>
+      )}
 
       <h2>Envoi des candidatures par e-mail</h2>
       <Recipients />
@@ -21,7 +38,7 @@ export function Configuration() {
       <SoundCloudCredentials />
 
       <h2>Connexion YouTube</h2>
-      <YouTubeCredentials />
+      <YouTube />
 
       <h2>Chat</h2>
       <h3 className="admin-subheading">Connexion Discord</h3>

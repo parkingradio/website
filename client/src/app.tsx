@@ -55,6 +55,8 @@ function App() {
               <Route path="artistes/collectifs/:id" element={<AdminPage page="CollectivePage" />} />
               <Route path="integrations" element={<AdminPage page="Integrations" />} />
               <Route path="configuration" element={<AdminPage page="Configuration" />} />
+              {/* Where Google sends admins back once they've logged in to connect the YouTube channel. */}
+              <Route path="configuration/youtube" element={<AdminPage page="ConnectYouTube" />} />
               {/* Unknown paths under /admin are shown like the pages a team member's role isn't for: once logged in, with the menu. */}
               <Route path="*" element={<NotFound admin />} />
             </Route>

@@ -2,15 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
-import { loggedInAs, mockFetch } from '../../test-utils'
+import { held, loggedInAs, mockFetch } from '../../test-utils'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
 
-// Who applications are emailed to, the SoundCloud app, the YouTube channel, the Discord bot, the calendar feeds and the
-// feature flags have their own tests, in configuration/recipients.test.tsx, configuration/soundcloud.test.tsx,
-// configuration/youtube.test.tsx, configuration/discord.test.tsx, configuration/calendar-feeds.test.tsx and
-// configuration/features.test.tsx: these are for the section that gathers them.
+// Each part of the section has its own tests, in configuration/: these are for the section that gathers them.
 
 const LOGGED_IN = { '/api/admin/me': loggedInAs('admin') }
 // No flags, so that these tests don't depend on flags that are bound to be retired.
@@ -21,6 +18,7 @@ const NO_RECIPIENTS = { '/api/admin/applications/recipients': { ok: true, recipi
 const NO_CREDENTIALS = {
   '/api/admin/radio/credentials': { ok: true, credentials: null },
   '/api/admin/video/credentials': { ok: true, credentials: null },
+  '/api/admin/video/google-login': { ok: true, redirectAddress: 'https://radio.example/admin/configuration/youtube', client: null, login: null },
   '/api/admin/chat/discord': { ok: true, credentials: null },
 }
 // No calendar feeds either.
@@ -49,13 +47,24 @@ describe('The configuration section', () => {
       'Calendriers externes',
       'Features',
     ])
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Connexion Discord'])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(["Clé d'API", 'Connexion Google', 'Connexion Discord'])
     await screen.findByText('Aucune feature pour le moment.')
     await screen.findByRole('textbox', { name: "Adresse e-mail d'un destinataire" })
     await screen.findByRole('textbox', { name: 'Client ID' })
     await screen.findByRole('textbox', { name: 'ID de la chaîne' })
+    await screen.findByRole('textbox', { name: 'ID du client OAuth' })
     await screen.findByRole('textbox', { name: 'ID du salon Discord' })
     await screen.findByText('Aucun calendrier externe pour le moment.')
+  })
+
+  it("doesn't wait for the YouTube channel's login, which the server checks with Google", async () => {
+    mockFetch({ ...PAGE, '/api/admin/video/google-login': held().body })
+    renderAt('/admin/configuration')
+
+    expect(await screen.findByText('Vérification auprès de Google…')).toBeInTheDocument()
+    await screen.findByText('Aucune feature pour le moment.')
+    await screen.findByText('Aucun calendrier externe pour le moment.')
+    await screen.findByRole('textbox', { name: 'ID de la chaîne' })
   })
 
   it('says when the recipients could not be loaded, and still shows the features', async () => {

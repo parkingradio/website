@@ -82,5 +82,6 @@ design: when they disagree, these documents still win.
 | [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the team member, and the page that ends connecting an app |
 | [Équipe](client/admin/equipe.md) | The team, who can access the admin pages |
 | [Configuration](client/admin/configuration.md) | The settings that change what the site does |
+| [Connexion de la chaîne YouTube](client/admin/connexion-youtube.md) | Where Google sends the browser back when an admin connects the YouTube channel |
 
 The deployment is described in [deployment.md](../deployment.md).

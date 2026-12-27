@@ -12,4 +12,10 @@ describe('Confidentialite', () => {
       expect(link).toHaveAttribute('href', 'mailto:contact@parking.radio')
     }
   })
+
+  it("links to Google's page for removing access, at the address YouTube's policies give", () => {
+    render(<Confidentialite />)
+
+    expect(screen.getByRole('link', { name: 'paramètres de sécurité de Google' })).toHaveAttribute('href', 'https://security.google.com/settings/security/permissions')
+  })
 })

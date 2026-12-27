@@ -202,8 +202,9 @@ before, so that none of them acts on a login or a client that another is replaci
    which is enough to create and change broadcasts, and offline access, so that the login lasts. Google asks for the
    account and for the admin's consent each time, since it only gives a refresh token when it asks for consent.
 2. Google sends the browser back to the redirect address, with a `code` and the `state` that the server gave it, or an
-   `error`. That page sends the code and the state to the server (see
-   [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)), once: neither works twice.
+   `error`. That page (see [Connexion de la chaîne YouTube](../client/admin/connexion-youtube.md)) sends the code and
+   the state to the server (see [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)), once: neither
+   works twice.
 3. The server exchanges the code for the login's tokens, and keeps the login if it has the scope and a refresh token,
    and the account's channel is the one entered with [the YouTube credentials](#the-youtube-credentials). It replaces
    the one before, if any. When it's refused, the one before stays as it was. Either way, nothing is revoked at Google,

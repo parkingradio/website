@@ -32,12 +32,15 @@ describe('Roles', () => {
     expect(notTheirs({ id: 'staff-id', role: 'staff' }, assignees())).toBeNull()
   })
 
-  it('shows the pages that add sessions, artists, collectives and applications to staff and admins, but not to residents', () => {
+  it('shows the pages that add sessions, artists, collectives and applications to staff and admins, but not to residents, and the one that connects YouTube to admins', () => {
     for (const page of ['NewSessionPage', 'NewArtistPage', 'NewCollectivePage', 'NewApplicationPage'] as const) {
       expect(seesPage('admin', page), page).toBe(true)
       expect(seesPage('staff', page), page).toBe(true)
       expect(seesPage('resident', page), page).toBe(false)
     }
+    // The end of connecting the YouTube channel is Configuration's.
+    expect(seesPage('admin', 'ConnectYouTube')).toBe(true)
+    expect(seesPage('staff', 'ConnectYouTube')).toBe(false)
     // Their sections are for every role.
     expect(seesPage('resident', 'ArtistsPage')).toBe(true)
   })
