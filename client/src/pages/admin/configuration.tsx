@@ -16,8 +16,9 @@ export type ConfigurationState = { youtubeConnected: true }
 export function Configuration() {
   const { state } = useLocation()
   const navigate = useNavigate()
-  // Said once: it's then taken out of the history, so that loading the page again doesn't say it again.
-  const [youtubeConnected] = useState((state as ConfigurationState | null)?.youtubeConnected)
+  // Until the channel's connections are changed on the page, and only once: it's then taken out of the history, so that
+  // loading the page again doesn't say it again.
+  const [youtubeConnected, setYoutubeConnected] = useState((state as ConfigurationState | null)?.youtubeConnected ?? false)
   useEffect(() => {
     if (state) navigate('.', { replace: true, state: null })
   }, [state, navigate])
@@ -38,7 +39,7 @@ export function Configuration() {
       <SoundCloudCredentials />
 
       <h2>Connexion YouTube</h2>
-      <YouTube />
+      <YouTube onChanged={() => setYoutubeConnected(false)} />
 
       <h2>Chat</h2>
       <h3 className="admin-subheading">Connexion Discord</h3>

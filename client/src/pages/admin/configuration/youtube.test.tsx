@@ -26,7 +26,7 @@ describe("The YouTube channel's key", () => {
 
   it('shows who entered the credentials, the channel id, and dots for the key, which is never sent back', async () => {
     mockKey({ [URL]: entered() })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(channelId()).toHaveValue(CHANNEL_ID))
     expect(screen.getByText(/^Changés par admin@example.com le 7 octobre 2026/)).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe("The YouTube channel's key", () => {
 
   it("links to the channel by its handle, under its id, and shows nothing there when it has none", async () => {
     mockKey({ [URL]: entered() })
-    const { unmount } = render(<YouTube />)
+    const { unmount } = render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(screen.getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio'))
     // Right under the channel's id, with nothing else.
@@ -48,7 +48,7 @@ describe("The YouTube channel's key", () => {
     unmount()
 
     mockKey({ [URL]: entered(null, null) })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
     await waitFor(() => expect(channelId()).toHaveValue(CHANNEL_ID))
     expect(channelId().closest('label')!.nextElementSibling!.tagName).toBe('LABEL')
     expect(screen.queryByRole('link', { name: /^@/ })).not.toBeInTheDocument()
@@ -56,7 +56,7 @@ describe("The YouTube channel's key", () => {
 
   it('says that no live is detected, nor video listed, until the credentials are entered', async () => {
     mockKey(NONE)
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(screen.getByText("Aucun identifiant : aucun direct n'est détecté, et aucune vidéo n'est listée.")).toBeInTheDocument())
     expect(channelId()).toHaveValue('')
@@ -66,14 +66,14 @@ describe("The YouTube channel's key", () => {
 
   it('says why the last read of YouTube failed', async () => {
     mockKey({ [URL]: entered('YouTube refused this key: API key expired.') })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(failedRead()).toHaveTextContent('La dernière lecture de YouTube a échoué : YouTube refused this key: API key expired.'))
   })
 
   it('verifies the credentials with YouTube, then saves them, and says why the read that follows failed, if it did', async () => {
     mockKey({ ...NONE, [`POST ${CHECK_URL}`]: { ok: true }, [`PUT ${URL}`]: entered('YouTube cannot be reached: fetch failed') })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(channelId()).toBeInTheDocument())
     fireEvent.change(channelId(), { target: { value: CHANNEL_ID } })
@@ -91,7 +91,7 @@ describe("The YouTube channel's key", () => {
 
   it('says why the credentials could not be verified', async () => {
     mockKey({ ...NONE, [`POST ${CHECK_URL}`]: { ok: false, error: 'YouTube finds no such channel' } })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(channelId()).toBeInTheDocument())
     fireEvent.change(channelId(), { target: { value: CHANNEL_ID } })
@@ -104,7 +104,7 @@ describe("The YouTube channel's key", () => {
 
   it('says when the credentials could not be loaded', async () => {
     mockKey({ [URL]: { ok: false, error: 'Boom' } })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Les identifiants YouTube n'ont pas pu être chargés : Boom"))
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

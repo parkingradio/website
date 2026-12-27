@@ -38,7 +38,7 @@ describe('Roles', () => {
       expect(seesPage('staff', page), page).toBe(true)
       expect(seesPage('resident', page), page).toBe(false)
     }
-    // The end of connecting the YouTube channel is Configuration's.
+    // Which completes the YouTube channel's connection.
     expect(seesPage('admin', 'ConnectYouTube')).toBe(true)
     expect(seesPage('staff', 'ConnectYouTube')).toBe(false)
     // Their sections are for every role.

@@ -8,8 +8,8 @@ import { CredentialsForm } from './credentials-form'
 import { GoogleLogin } from './google-login'
 
 // How the server reaches the YouTube channel, in the configuration section: the API key it reads it with, and the Google
-// login with which it can act as it.
-export function YouTube() {
+// login with which it can act as it. `onChanged` is called once either one is changed here.
+export function YouTube({ onChanged }: { onChanged: () => void }) {
   const credentials = useApi('/api/admin/video/credentials')
   // How many times the credentials were saved since.
   const [saves, setSaves] = useState(0)
@@ -19,13 +19,19 @@ export function YouTube() {
   return (
     <>
       <p>
-        Le site a deux accès à la chaîne YouTube de Parking Radio, indépendants l'un de l'autre&nbsp;: une clé d'API, avec
-        laquelle il la lit, et une connexion Google, avec laquelle il peut agir en son nom.
+        Le site a deux accès à la chaîne YouTube de Parking Radio&nbsp;: une clé d'API, avec laquelle il la lit, et une
+        connexion Google, avec laquelle il peut agir en son nom.
       </p>
       <h3 className="admin-subheading">Clé d'API</h3>
-      <YouTubeCredentials loaded={credentials} onSaved={() => setSaves((saves) => saves + 1)} />
+      <YouTubeCredentials
+        loaded={credentials}
+        onSaved={() => {
+          setSaves((saves) => saves + 1)
+          onChanged()
+        }}
+      />
       <h3 className="admin-subheading">Connexion Google</h3>
-      <GoogleLogin channelEntered={entered} version={saves} />
+      <GoogleLogin channelEntered={entered} version={saves} onChanged={onChanged} />
     </>
   )
 }

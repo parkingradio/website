@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from '../../app'
 import { held, loggedInAs, mockFetch } from '../../test-utils'
+import type { ConfigurationState } from './configuration'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -25,7 +26,7 @@ const NO_CREDENTIALS = {
 const NO_FEEDS = { '/api/admin/calendar/feeds': { ok: true, total: 0, feeds: [] } }
 const PAGE = { ...LOGGED_IN, ...NO_FEATURES, ...NO_RECIPIENTS, ...NO_CREDENTIALS, ...NO_FEEDS }
 
-function renderAt(path: string) {
+function renderAt(path: string | { pathname: string; state: ConfigurationState }) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -65,6 +66,20 @@ describe('The configuration section', () => {
     await screen.findByText('Aucune feature pour le moment.')
     await screen.findByText('Aucun calendrier externe pour le moment.')
     await screen.findByRole('textbox', { name: 'ID de la chaîne' })
+  })
+
+  it('says that the YouTube channel was just connected, until its connections are changed', async () => {
+    const LOGIN = '/api/admin/video/google-login'
+    const login = { channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA', handle: '@parkingdotradio', connectedBy: 'admin@example.com', connectedAt: '2026-12-21T12:00:00-05:00', error: null }
+    mockFetch({ ...PAGE, [LOGIN]: { ...NO_CREDENTIALS[LOGIN], login }, [`DELETE ${LOGIN}`]: NO_CREDENTIALS[LOGIN] })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAt({ pathname: '/admin/configuration', state: { youtubeConnected: true } })
+
+    expect(await screen.findByText('La chaîne YouTube est connectée.')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'déconnecter' }))
+
+    await waitFor(() => expect(screen.queryByText('La chaîne YouTube est connectée.')).not.toBeInTheDocument())
+    expect(screen.getByText('Aucune chaîne connectée.')).toBeInTheDocument()
   })
 
   it('says when the recipients could not be loaded, and still shows the features', async () => {

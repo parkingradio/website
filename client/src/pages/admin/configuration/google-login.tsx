@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../../../api/client'
 import type { Schema } from '../../../api/client'
-import { useApi } from '../../../api/use-api'
+import type { Loaded } from '../../../api/use-api'
 import { browser } from '../../../browser'
 import { Button } from '../button'
 import { CopyableAddress } from '../copyable'
@@ -15,11 +15,22 @@ import { CredentialsForm } from './credentials-form'
 type Login = Schema<'GoogleLogin'>
 
 // `channelEntered` is whether the channel's id and its key are, which connecting needs, and `version` changes whenever
-// they're saved, since the login only works for the channel entered.
-export function GoogleLogin({ channelEntered, version }: { channelEntered: boolean; version: number }) {
-  const loaded = useApi('/api/admin/video/google-login', { version })
-  // What the server answered since, once the client or the login was changed here, until it's loaded again.
-  const [changed, setChanged] = useState<{ since: typeof loaded; login: Login } | null>(null)
+// they're saved, since the login only works for the channel entered. `onChanged` is called once the client or the login is
+// changed here.
+export function GoogleLogin({ channelEntered, version, onChanged }: { channelEntered: boolean; version: number; onChanged: () => void }) {
+  // From the last answer to arrive, whether the login was loaded or changed, since the server does these one at a time.
+  const [loaded, setLoaded] = useState<Loaded<Login>>({ kind: 'loading' })
+
+  useEffect(() => {
+    let cancelled = false
+    api.GET('/api/admin/video/google-login').then((result) => {
+      if (cancelled) return
+      setLoaded(result.ok ? { kind: 'loaded', value: result } : { kind: 'error', message: result.error })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [version])
 
   return (
     <>
@@ -32,9 +43,12 @@ export function GoogleLogin({ channelEntered, version }: { channelEntered: boole
       {loaded.kind === 'error' && <ErrorMessage error={<>La connexion Google n'a pas pu être chargée&nbsp;: {loaded.message}</>} />}
       {loaded.kind === 'loaded' && (
         <LoadedLogin
-          shown={changed?.since === loaded ? changed.login : loaded.value}
+          shown={loaded.value}
           channelEntered={channelEntered}
-          onChanged={(login) => setChanged({ since: loaded, login })}
+          onChanged={(login) => {
+            setLoaded({ kind: 'loaded', value: login })
+            onChanged()
+          }}
         />
       )}
     </>
@@ -59,7 +73,7 @@ function LoadedLogin({ shown, channelEntered, onChanged }: { shown: Login; chann
   }
 
   const disconnect = async () => {
-    if (!window.confirm("Déconnecter la chaîne\u00a0? L'accès du site sera aussi retiré chez Google. Pour la reconnecter, il faudra s'y connecter à nouveau.")) return
+    if (!window.confirm("Déconnecter la chaîne\u00a0? L'accès du site sera aussi retiré chez Google. Pour la reconnecter, il faudra se connecter à nouveau avec son compte Google.")) return
     setBusy(true)
     setError(null)
     const result = await api.DELETE('/api/admin/video/google-login')

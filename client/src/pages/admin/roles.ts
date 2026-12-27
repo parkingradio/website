@@ -42,36 +42,37 @@ export const notTheirs = (user: { id: string; role: Role }, session: { assignees
 export const isAssigned = (session: { assignees: { id: string }[] }, id: string | undefined): boolean => session.assignees.some((assignee) => assignee.id === id)
 
 // The sections after the first, in the menu's order. Those that are only for a role, and those above it, name their
-// pages, as AdminPage knows them, which give way to « Page introuvable » for a team member whose role they aren't for,
-// without being shown, so that they don't send requests the server would refuse, and the menu doesn't list them for
+// page, as AdminPage knows it, which gives way to « Page introuvable » for a team member whose role it isn't for,
+// without being shown, so that it doesn't send requests the server would refuse, and the menu doesn't list them for
 // that team member.
-export const SECTIONS: readonly { path: string; label: string; only?: { role: Restricted; pages: readonly PageName[] } }[] = [
+export const SECTIONS: readonly { path: string; label: string; only?: { role: Restricted; page: PageName } }[] = [
   { path: '/admin/candidatures', label: 'candidatures' },
   { path: '/admin/sessions', label: 'sessions' },
   { path: '/admin/sets', label: 'sets' },
   { path: '/admin/artistes', label: 'artistes' },
-  { path: '/admin/rotation', label: 'rotation radio', only: { role: 'staff', pages: ['Rotation'] } },
-  { path: '/admin/direct', label: 'en direct', only: { role: 'staff', pages: ['Direct'] } },
+  { path: '/admin/rotation', label: 'rotation radio', only: { role: 'staff', page: 'Rotation' } },
+  { path: '/admin/direct', label: 'en direct', only: { role: 'staff', page: 'Direct' } },
   { path: '/admin/integrations', label: 'intégrations' },
-  { path: '/admin/equipe', label: 'équipe', only: { role: 'admin', pages: ['Team'] } },
-  { path: '/admin/configuration', label: 'configuration', only: { role: 'admin', pages: ['Configuration', 'ConnectYouTube'] } },
+  { path: '/admin/equipe', label: 'équipe', only: { role: 'admin', page: 'Team' } },
+  { path: '/admin/configuration', label: 'configuration', only: { role: 'admin', page: 'Configuration' } },
 ]
 
-// The section that `page` is of, as AdminPage knows it, if it's one that's only for a role.
-export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.pages.includes(page))
+// The section that `page` is, as AdminPage knows it, if it's one that's only for a role.
+export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.page === page)
 
 // Whether `role` sees `section`, e.g. to list it in the menu, or to link to it.
 export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
 
-// Pages that only some roles see, the role and those above it, within sections every role sees, which give way to
-// « Page introuvable » like the sections that are: residents don't add sessions, artists, collectives or applications
-// (see "Roles" in docs/design/server/team.md).
+// Pages other than the sections that only some roles see, the role and those above it, which give way to « Page
+// introuvable » like the sections that are: residents don't add sessions, artists, collectives or applications (see
+// "Roles" in docs/design/server/team.md), and only admins connect the YouTube channel.
 const PAGES: Partial<Record<PageName, Restricted>> = {
   NewSessionPage: 'staff',
   NewArtistPage: 'staff',
   NewCollectivePage: 'staff',
   NewApplicationPage: 'staff',
+  ConnectYouTube: 'admin',
 }
 
-// Whether `role` sees `page`, as AdminPage knows it: whether it sees its section, if it's of one, and the page itself.
+// Whether `role` sees `page`, as AdminPage knows it: whether it sees its section, if it's one, and the page itself.
 export const seesPage = (role: Role, page: PageName) => sees(role, sectionOf(page)) && (!PAGES[page] || isAtLeast(role, PAGES[page]))

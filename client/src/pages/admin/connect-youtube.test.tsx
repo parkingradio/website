@@ -64,6 +64,7 @@ describe('Connexion de la chaîne YouTube', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("La chaîne n'a pas pu être connectée : This Google account has no YouTube channel")
     await waitFor(() => expect(address()).toBe(PAGE))
+    expect(screen.queryByText(/Rechargez la page/)).not.toBeInTheDocument()
     expectWayBack()
     expect(requestsTo('POST', URL)).toHaveLength(1)
   })
@@ -74,6 +75,7 @@ describe('Connexion de la chaîne YouTube', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("La chaîne n'a pas pu être connectée")
     expect(address()).toBe(BACK)
+    expect(screen.getByText(/^Rechargez la page pour réessayer, ou retournez à la page/)).toBeInTheDocument()
     expectWayBack()
   })
 

@@ -24,7 +24,8 @@ export function ConnectYouTube() {
   const navigate = useNavigate()
   // As the page opened, since it's then taken out of its address.
   const [answer] = useState(() => answerIn(search))
-  const [error, setError] = useState('error' in answer ? answer.error : null)
+  // Why the channel couldn't be connected, and whether loading the page again tries again.
+  const [failure, setFailure] = useState<{ error: string; retriable?: boolean } | null>('error' in answer ? answer : null)
   // Sent only once, since it doesn't work twice, while React runs effects twice in development, in StrictMode.
   const request = useRef<ReturnType<typeof connect>>(null)
 
@@ -41,7 +42,7 @@ export function ConnectYouTube() {
         if (result.status === 401) return
         navigate(pathname, { replace: true })
       }
-      setError(`La chaîne n'a pas pu être connectée\u00a0: ${result.error}`)
+      setFailure({ error: `La chaîne n'a pas pu être connectée\u00a0: ${result.error}`, retriable: result.fromServer === false })
     })
     return () => {
       cancelled = true
@@ -51,16 +52,23 @@ export function ConnectYouTube() {
   return (
     <>
       <h1>Connexion de la chaîne YouTube</h1>
-      {error === null ? (
+      {failure === null ? (
         <p className="admin-notice" role="status">
           Connexion de la chaîne en cours…
         </p>
       ) : (
         <>
-          <ErrorMessage error={error} />
-          <p>
-            Pour recommencer, retournez à la page <SectionLink page="Configuration">Configuration</SectionLink>.
-          </p>
+          <ErrorMessage error={failure.error} />
+          {failure.retriable ? (
+            <p>
+              Rechargez la page pour réessayer, ou retournez à la page <SectionLink page="Configuration">Configuration</SectionLink>{' '}
+              pour recommencer.
+            </p>
+          ) : (
+            <p>
+              Pour recommencer, retournez à la page <SectionLink page="Configuration">Configuration</SectionLink>.
+            </p>
+          )}
         </>
       )}
     </>

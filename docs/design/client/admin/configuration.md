@@ -12,8 +12,9 @@ top to bottom, it shows:
   read from.
 - "Features": the feature flags.
 
-Under its title, it says when the YouTube channel was just connected (see
-[Connexion de la chaîne YouTube](connexion-youtube.md)), once: « La chaîne YouTube est connectée. ».
+Under its title, it says when the YouTube channel was just connected (see [Connexion de la chaîne
+YouTube](connexion-youtube.md)): « La chaîne YouTube est connectée. ». It no longer does once the key, the client or the
+login is changed on the page, nor when the page is loaded again.
 
 ## Envoi des candidatures par e-mail
 
@@ -46,7 +47,7 @@ verified, it's only greyed out. Until then, "enregistrer" says « Vérifiez d'ab
 
 How the server reaches Parking Radio's YouTube channel, in two parts, each under its own subheading: "Clé d'API", with
 which it reads the channel, and "Connexion Google", with which it can act as the channel. It starts by saying what each
-one is for, and that they're independent: either one can be missing, or stop working, without the other.
+one is for. The key works without the login, while the login needs the channel's id, which is entered with the key.
 
 ### Clé d'API
 
@@ -80,12 +81,12 @@ Google… », and the rest of the page doesn't wait for it. Then it shows one of
   "reconnecter", and "déconnecter".
 - **Not working:** the same, and why, as the server says it.
 
-"connecter" and "reconnecter" send the browser to Google's page, which sends it back to
-[Connexion de la chaîne YouTube](connexion-youtube.md). Until the client, and the channel's id with its key, are
-entered, they can't be used, and say what's missing, e.g. « Entrez d'abord le client OAuth. » (see
-[Controls that can't be used](layout.md#controls-that-cant-be-used)). "déconnecter" disconnects the channel, once the
-team member confirms: it says that the site's access is removed at Google too, and that connecting the channel again
-takes logging in again. When either one fails, the page says why under them, and a channel that couldn't be disconnected
+"connecter" and "reconnecter" send the browser to Google's page, which sends it back to [Connexion de la chaîne
+YouTube](connexion-youtube.md). Until the client, and the channel's id with its key, are entered, they can't be used,
+and say what's missing, e.g. « Entrez d'abord le client OAuth. » (see [Controls that can't be
+used](layout.md#controls-that-cant-be-used)). "déconnecter" disconnects the channel, once the team member confirms: it
+says that the site's access is removed at Google too, and that connecting the channel again takes logging in again with
+its Google account. When either one fails, the page says why under them, and a channel that couldn't be disconnected
 stays connected.
 
 Under that, it says that the login goes through an OAuth client of a Google Cloud project, of type "Web application",

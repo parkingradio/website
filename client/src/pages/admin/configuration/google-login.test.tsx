@@ -29,7 +29,7 @@ const UNCONNECTED: Login = { ...NOTHING, client }
 const CONNECTED: Login = { ...UNCONNECTED, login }
 
 const button = (name: string) => screen.getByRole('button', { name })
-const renderLogin = (channelEntered = true) => render(<GoogleLogin channelEntered={channelEntered} version={0} />)
+const renderLogin = (channelEntered = true) => render(<GoogleLogin channelEntered={channelEntered} version={0} onChanged={() => {}} />)
 
 describe('The Google login of the YouTube channel', () => {
   let go: ReturnType<typeof vi.spyOn>
@@ -98,7 +98,7 @@ describe('The Google login of the YouTube channel', () => {
     renderLogin()
 
     fireEvent.click(await screen.findByRole('button', { name: 'déconnecter' }))
-    expect(confirm).toHaveBeenCalledWith("Déconnecter la chaîne\u00a0? L'accès du site sera aussi retiré chez Google. Pour la reconnecter, il faudra s'y connecter à nouveau.")
+    expect(confirm).toHaveBeenCalledWith("Déconnecter la chaîne\u00a0? L'accès du site sera aussi retiré chez Google. Pour la reconnecter, il faudra se connecter à nouveau avec son compte Google.")
     expect(requestsTo('DELETE', URL)).toHaveLength(0)
     fireEvent.click(button('déconnecter'))
 
@@ -149,7 +149,7 @@ describe('The Google login of the YouTube channel', () => {
       [`POST ${CREDENTIALS_URL}/check`]: { ok: true },
       [`PUT ${CREDENTIALS_URL}`]: { ok: true, credentials },
     })
-    render(<YouTube />)
+    render(<YouTube onChanged={() => {}} />)
     await waitFor(() => expectUnavailable(button('connecter'), "Entrez d'abord l'ID de la chaîne et la clé d'API."))
     expect(requestsTo('GET', URL)).toHaveLength(1)
 
@@ -161,5 +161,48 @@ describe('The Google login of the YouTube channel', () => {
 
     await waitFor(() => expect(requestsTo('GET', URL)).toHaveLength(2))
     expectUsable(button('connecter'))
+  })
+
+  it("shows the last answer to arrive, when the login is changed while it's loaded again", async () => {
+    const [reload, disconnected, saved] = [held(), held(), held()]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const other = { [`POST ${CLIENT_URL}/check`]: { ok: true }, [`PUT ${CLIENT_URL}`]: saved.body }
+    mockFetch({ [URL]: CONNECTED, ...other })
+    const { rerender } = renderLogin()
+    await screen.findByRole('link', { name: '@parkingdotradio' })
+
+    // As once the key is saved.
+    mockFetch({ [URL]: reload.body, [`DELETE ${URL}`]: disconnected.body, ...other })
+    rerender(<GoogleLogin channelEntered version={1} onChanged={() => {}} />)
+    fireEvent.click(button('déconnecter'))
+    await reload.answer(CONNECTED)
+    await disconnected.answer(NOTHING)
+    expect(await screen.findByText('Aucune chaîne connectée.')).toBeInTheDocument()
+    expectUnavailable(button('connecter'), "Entrez d'abord le client OAuth.")
+
+    const again = held()
+    mockFetch({ [URL]: again.body, ...other })
+    rerender(<GoogleLogin channelEntered version={2} onChanged={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Secret du client OAuth'), { target: { value: 'the-secret' } })
+    fireEvent.click(button('vérifier'))
+    await screen.findByRole('status', { name: 'Identifiants acceptés par Google' })
+    fireEvent.click(button('enregistrer'))
+    await again.answer(NOTHING)
+    await saved.answer(UNCONNECTED)
+    await waitFor(() => expectUsable(button('connecter')))
+  })
+
+  it('ignores the answer of a load that a newer one replaced', async () => {
+    const [older, newer] = [held(), held()]
+    mockFetch({ [URL]: older.body })
+    const { rerender } = renderLogin()
+    await waitFor(() => expect(requestsTo('GET', URL)).toHaveLength(1))
+    mockFetch({ [URL]: newer.body })
+    rerender(<GoogleLogin channelEntered version={1} onChanged={() => {}} />)
+
+    await newer.answer(UNCONNECTED)
+    await older.answer(CONNECTED)
+
+    expect(screen.getByText('Aucune chaîne connectée.')).toBeInTheDocument()
   })
 })
