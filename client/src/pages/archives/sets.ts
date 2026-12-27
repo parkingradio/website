@@ -22,8 +22,8 @@ export const FIRST_GENRES = 12
 // E.g. "19 avril 2026", the set's session's day, as the player writes it.
 export const dateOf = (set: PublicSet) => formatSessionDate(quebecDay(set.session.start))
 
-// What screen readers name a button of the set, e.g. "écouter : MIRO VELANE, samedi 26 septembre 2026".
-export const buttonLabel = (what: string, set: PublicSet) => setLabel(what, setArtist(set), set.session.start)
+// What screen readers name a link or a button of the set, e.g. "soundcloud : MIRO VELANE, samedi 26 septembre 2026".
+export const linkLabel = (what: string, set: PublicSet) => setLabel(what, setArtist(set), set.session.start)
 
 type GenreCount = { genre: GenreId; count: number }
 

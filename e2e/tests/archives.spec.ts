@@ -14,7 +14,7 @@ import type { Schemas } from './fixtures.ts'
 const lineOf = (page: Page, artist: string) => page.locator('.month .set').filter({ has: page.locator('.artist').getByText(artist, { exact: true }) })
 const cardOf = (page: Page, artist: string) => page.locator('.month .card').filter({ has: page.locator('.artist').getByText(artist, { exact: true }) })
 
-// The day `days` days from today, in Québec, as screen readers hear it in the names of buttons, e.g. "dimanche 22
+// The day `days` days from today, in Québec, as screen readers hear it in the names of links, e.g. "dimanche 22
 // novembre 2026".
 const dayAgo = (days: number) => longDay(addDays(quebecDayAndTime(new Date()).day, -days))
 
@@ -25,16 +25,24 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/archives')
 })
 
-test('Archives lists the recorded sets by month, those on SoundCloud with their ▶', async ({ page, isMobile }) => {
-  // Two artists back to back, on YouTube and SoundCloud.
+test('Archives lists the recorded sets by month, those on SoundCloud with their ▶, and their tracks, except on phones', async ({ page, isMobile }) => {
+  // Two artists back to back, on YouTube and SoundCloud, whose video isn't linked to.
   const together = lineOf(page, 'NUIT BLANCHE / Œillet')
   await expect(together.getByRole('button', { name: `écouter : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
+  // On phones, no link that the keyboard or screen readers could reach either.
+  await expect(together.getByRole('link')).toHaveCount(isMobile ? 0 : 1)
+  if (!isMobile) {
+    const track = together.getByRole('link', { name: `soundcloud : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })
+    await expect(track).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio/mayb')
+    await expect(track).toHaveText('soundcloud ↗', { useInnerText: true })
+  }
   await expect(together.locator('.artist')).toHaveCSS('text-transform', 'uppercase')
   await expect(together.getByRole('button', { name: 'jungle' })).toBeVisible()
 
   // Only on SoundCloud: a placeholder in place of its cover.
   const soundcloudOnly = lineOf(page, 'COMÈTE')
   await expect(soundcloudOnly.locator('.cover .cover-placeholder')).toBeVisible()
+  await expect(soundcloudOnly.getByRole('link')).toHaveCount(isMobile ? 0 : 1)
   await expect(soundcloudOnly.getByRole('button', { name: /^écouter : COMÈTE,/ })).toBeVisible()
 
   // A takeover's, which shows its event, in lowercase. Without a cover, since YouTube has no thumbnail for its video: the
@@ -49,6 +57,7 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   // Only on YouTube: it can't be played, and its cover is only a picture.
   const videoOnly = lineOf(page, 'ARGILE')
   await expect(videoOnly.getByRole('button', { name: /^écouter/ })).toHaveCount(0)
+  await expect(videoOnly.getByRole('link')).toHaveCount(0)
 
   // On desktops, only the most common genres show, and on phones, they all do, in a row that scrolls sideways, while
   // the page doesn't.
