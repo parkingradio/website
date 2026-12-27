@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
-import { test, expect, artistOf, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
-import type { Schemas } from './fixtures.ts'
+import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
 // seeded sessions (see seed-data.ts), and plays them in the player. Other tests announce sessions of their own, so these
@@ -298,63 +297,19 @@ test('Archives plays a set’s video from its cover in the list, from the keyboa
   await expect(setVideo(page)).toHaveCount(0)
 })
 
-test('Archives has each set’s ▶ before its artist on narrow screens, with its event and genres under both, and room to tap around it', async ({ page, isMobile }) => {
+test('Archives has each set’s ▶ on the right of its line on narrow screens, large enough to tap, clear of its cover', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'larger screens have it before the cover')
-  await withStreams(page)
-  const long = 'Clémentine Brûlée-Desrochers et les Très Longues Marées du Fleuve'
-  await page.route(
-    (url) => url.pathname === '/api/sets',
-    async (route) => {
-      const response = await route.fetch()
-      const body: { sets: Schemas['PublicSet'][] } = await response.json()
-      body.sets.find((set) => artistOf(set) === 'COMÈTE')!.performers[0].name = long
-      await route.fulfill({ response, json: body })
-    },
-  )
-  await page.goto('/archives')
-  const [talia, wrapped] = [lineOf(page, 'Talia'), lineOf(page, long)]
-  const button = talia.getByRole('button', { name: /^(écouter|pause) : Talia,/ })
-
-  // The phone's own width, then a very narrow one.
-  for (const viewport of [page.viewportSize()!, { width: 320, height: 700 }]) {
-    await page.setViewportSize(viewport)
-    const play = await boxOf(button)
-    const artist = await boxOf(talia.locator('.artist'))
-    const tags = await boxOf(talia.locator('.tags'))
-    expect(play.left).toBeGreaterThan((await boxOf(talia.locator('.cover'))).right)
-    expect(play.right).toBeLessThan(artist.left)
-    expect(tags.left).toBe(play.left)
-    expect(tags.top).toBeGreaterThanOrEqual(Math.max(play.bottom, artist.bottom))
-
-    // A name that takes several lines wraps next to ▶, which is on its first line.
-    const besideWrapped = await boxOf(wrapped.getByRole('button', { name: /^écouter/ }))
-    const wrappedArtist = await boxOf(wrapped.locator('.artist'))
-    expect(wrappedArtist.height).toBeGreaterThan(1.5 * artist.height)
-    expect(wrappedArtist.left).toBe(artist.left)
-    expect(Math.abs(besideWrapped.top - wrappedArtist.top - (play.top - artist.top))).toBeLessThanOrEqual(1)
-    expect((await boxOf(wrapped.locator('.tags'))).top).toBeGreaterThanOrEqual(wrappedArtist.bottom)
-
-    // Without ▶, the artist takes its place.
-    expect((await boxOf(lineOf(page, 'ARGILE').locator('.artist'))).left).toBe(play.left)
-    expect(await scrollsSideways(page)).toBe(false)
-
-    // Near ▶, the cover and the first of the event and genres still get their own taps, just inside their edges, and a
-    // tap above ▶ and on its left, outside of its border, plays the set, without its video.
-    await talia.scrollIntoViewIfNeeded()
-    expect(
-      await talia.evaluate((line) => {
-        const [play, cover, tag] = [line.querySelector('button.play')!, line.querySelector('.cover')!, line.querySelector('.tags')!.firstElementChild!]
-        const gets = (element: Element, x: number, y: number) => element.contains(document.elementFromPoint(x, y))
-        const { right, top } = cover.getBoundingClientRect()
-        return { cover: gets(cover, right - 3, top + 3), tag: gets(tag, play.getBoundingClientRect().left + 3, tag.getBoundingClientRect().top + 3) }
-      }),
-    ).toEqual({ cover: true, tag: true })
-    await button.tap({ position: { x: -8, y: -8 } })
-    await expect(button).toHaveAccessibleName(/^pause/)
-    await expect(setVideo(page)).toHaveCount(0)
-    await button.tap()
-    await expect(button).toHaveAccessibleName(/^écouter/)
-  }
+  const line = lineOf(page, 'Talia')
+  const play = await boxOf(line.getByRole('button', { name: /^écouter : Talia,/ }))
+  const cover = await boxOf(line.getByRole('button', { name: /^voir la vidéo : Talia,/ }))
+  const artist = await boxOf(line.locator('.artist'))
+  expect(play.width).toBeGreaterThanOrEqual(40)
+  expect(play.height).toBeGreaterThanOrEqual(40)
+  expect(play.left).toBeGreaterThan(artist.right)
+  expect(play.right).toBe((await boxOf(line)).right)
+  expect(cover.right).toBeLessThan(artist.left)
+  // The columns line up on the lines without ▶ too.
+  expect((await boxOf(lineOf(page, 'ARGILE').locator('.artist'))).left).toBe(artist.left)
 })
 
 test('Archives says when a set can’t be played, for now or at all', async ({ page }) => {

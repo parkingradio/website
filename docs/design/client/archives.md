@@ -104,11 +104,8 @@ The sets that the filters keep, in the server's order, grouped by month, e.g. "n
 
 - In "liste": each on one line, with its date, e.g. "mer 14", on the first line of its day, which the other lines of the
   day leave out, then its ▶, if it can be played, its cover, its artist, its event and genres, and "soundcloud ↗". On
-  narrow screens like phones, which don't have "soundcloud ↗", the cover goes under the date, as on Programmation, and
-  next to them, its ▶ is before its artist, or before the first line of one that takes several, with its event and
-  genres under both. The artist of a set that has no ▶ takes its place. ▶ is as small as on wider screens, but taps
-  right around it are for it too, so that it's large enough to tap, except on the cover, the event and genres, and the
-  other sets' lines.
+  narrow screens like phones, which don't have "soundcloud ↗", the cover goes under the date, the event and genres under
+  the artist, as on Programmation, and its ▶ on the right of the line, large enough to tap.
 - In "grille": as cards, as many columns as the width allows, 4 on phones, each with the set's cover, its artist, on up
   to two lines, its date, e.g. "mer 14", and its event and genres, on one line, cut at the card's edge, which doesn't
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line

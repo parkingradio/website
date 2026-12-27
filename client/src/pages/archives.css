@@ -41,8 +41,8 @@
 
 /* In the list, the ▶ of a set that can be played, outlined like the views, and filled while the player holds its set. */
 .archives .play {
-  width: var(--play);
-  height: var(--play);
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -89,7 +89,7 @@
   display: grid;
   /* The link has the same width on every line, whether it has one or not, so that the columns line up: "soundcloud ↗",
      in characters of the line's monospaced font. */
-  grid-template-columns: 4rem var(--play) var(--cover) minmax(0, 1fr) minmax(0, 1.4fr) 15ch;
+  grid-template-columns: 4rem 24px var(--cover) minmax(0, 1fr) minmax(0, 1.4fr) 15ch;
   align-items: center;
   column-gap: 14px;
   padding: 4px 0;
@@ -97,7 +97,6 @@
   font-size: 12px;
   /* The cover's size, which the narrow layout makes larger. */
   --cover: 32px;
-  --play: 24px;
 }
 
 .archives .list .set .date .day {
@@ -152,61 +151,51 @@
   white-space: nowrap;
 }
 
-/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its ▶ and its
-   artist, and under both, its event and genres, without its link. Without ▶, whose column is then empty, the artist takes
-   its place. */
+/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its artist,
+   and its event and genres, then its ▶, on the right, large enough to tap, but not its link. */
 @media (max-width: 800px) {
   .archives .list .set {
-    grid-template-columns: calc(var(--cover) + 14px) auto minmax(0, 1fr);
-    grid-template-rows: minmax(var(--play), auto) 1fr;
+    grid-template-columns: var(--cover) minmax(0, 1fr) 40px;
+    grid-template-rows: auto 1fr;
     grid-template-areas:
-      'date play artist'
-      'date tags tags';
-    align-items: start;
-    gap: var(--row-gap) 0;
-    padding-block: var(--line-padding);
+      'date artist play'
+      'date tags play';
+    row-gap: var(--row-gap);
+    padding-block: 10px;
     --cover: 3.5rem;
     --row-gap: 4px;
-    --line-padding: 10px;
   }
 
   .archives .list .set .date {
     grid-area: date;
+    align-self: start;
   }
 
   /* Under the date's line, as far from it as the rows are from each other, even on the lines without a date, so that
      the covers line up down the list. */
   .archives .list .set .cover {
     grid-area: date;
+    align-self: start;
     margin-top: calc(1lh + var(--row-gap));
   }
 
   .archives .list .set .play {
     grid-area: play;
-    position: relative;
-    margin-right: 8px;
-  }
-
-  /* Taps around ▶ are for it too, so that it's large enough to tap: up to the line's edge, down to the event and genres,
-     and near the cover. It's placed from inside ▶'s border, of 1px. */
-  .archives .list .set .play::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1px - var(--line-padding)) -7px calc(-1px - var(--row-gap)) -11px;
+    width: 40px;
+    height: 40px;
   }
 
   .archives .list .set span.play {
     display: none;
   }
 
-  /* Its first line is centred on ▶, however many it takes. */
   .archives .list .set .artist {
     grid-area: artist;
-    padding-top: calc((var(--play) - 1lh) / 2);
   }
 
   .archives .list .set .tags {
     grid-area: tags;
+    align-self: start;
   }
 
   .archives .list .set .links {
