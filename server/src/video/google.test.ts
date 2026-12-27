@@ -177,6 +177,12 @@ describe('google', () => {
       await expect(google.revoke('the-refresh-token')).resolves.toBeUndefined()
     })
 
+    it("doesn't take another refusal for a login that's revoked", async () => {
+      answers({ error: 'invalid_request' }, 400)
+
+      expect(await failure(google.revoke('the-refresh-token'))).toBeInstanceOf(GoogleRefused)
+    })
+
     it("fails when Google can't revoke it for now", async () => {
       answers({}, 503)
 

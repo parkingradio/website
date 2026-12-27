@@ -150,6 +150,8 @@ describe('the Google login of the channel', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       const connecting = login.connect({ code: 'code', state: await begin() }, ADMIN)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(google.exchange).not.toHaveBeenCalled()
       refuse()
 
       expect((await checking).login?.error).toBe(ENDED.message)
@@ -304,6 +306,22 @@ describe('the Google login of the channel', () => {
       expect(google.revoke).toHaveBeenCalledOnce()
     })
 
+    it('has a connection started meanwhile wait, so that it only forgets the login before', async () => {
+      const { login, google, saved, begin } = setUp()
+      let revoked = () => {}
+      google.revoke.mockImplementationOnce(() => new Promise((resolve) => (revoked = resolve)))
+      const disconnecting = login.disconnect(ADMIN)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const connecting = login.connect({ code: 'code', state: await begin() }, ADMIN)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(google.exchange).not.toHaveBeenCalled()
+      revoked()
+
+      await Promise.all([disconnecting, connecting])
+      expect(saved.login?.refreshToken).toBe('secret-refresh-new')
+    })
+
     it("keeps the login when Google can't be reached, so that it can still be revoked", async () => {
       const { login, google, saved } = setUp()
       google.revoke.mockRejectedValueOnce(UNREACHABLE)
@@ -314,7 +332,7 @@ describe('the Google login of the channel', () => {
   })
 
   describe('access tokens', () => {
-    it('gives the same one until it expires, or YouTube refuses it', async () => {
+    it('gives the same one until shortly before it expires, or YouTube refuses it', async () => {
       const { login, google } = setUp()
 
       expect(await login.accessToken()).toEqual({ token: 'secret-access-1' })
@@ -323,7 +341,7 @@ describe('the Google login of the channel', () => {
       expect(await login.accessToken('secret-access-1')).toEqual({ token: 'secret-access-2' })
       // Refused again, by a request that was sent before: it already has a newer one.
       expect(await login.accessToken('secret-access-1')).toEqual({ token: 'secret-access-2' })
-      vi.setSystemTime(NOW + HOUR / 2 + HOUR)
+      vi.setSystemTime(NOW + HOUR / 2 + HOUR - 60 * 1000)
       expect(await login.accessToken()).toEqual({ token: 'secret-access-3' })
       expect(google.refresh).toHaveBeenCalledTimes(3)
     })

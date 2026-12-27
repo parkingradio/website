@@ -191,6 +191,9 @@ Neither the secret nor the refresh token is ever sent back, and like the access 
 they never appear in the logs, or in any error. Google's answers about them are never quoted: what the server says of
 them is its own words, or at most Google's error code, e.g. `invalid_grant`.
 
+Saving the client, connecting, disconnecting and checking the login are done one at a time, each waiting for the one
+before, so that none of them acts on a login or a client that another is replacing.
+
 ### Connecting
 
 1. The server gives the address of Google's page (see
@@ -203,8 +206,10 @@ them is its own words, or at most Google's error code, e.g. `invalid_grant`.
    [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)), once: neither works twice.
 3. The server exchanges the code for the login's tokens, and keeps the login if it has the scope and a refresh token,
    and the account's channel is the one entered with [the YouTube credentials](#the-youtube-credentials). It replaces
-   the one before, if any. When it's refused, the one before stays as it was, and nothing is revoked at Google, which
-   could take the one before away too (see [Disconnecting](#disconnecting)).
+   the one before, if any. When it's refused, the one before stays as it was. Either way, nothing is revoked at Google,
+   which could take away the login that's kept too (see [Disconnecting](#disconnecting)). So to change Google accounts,
+   an admin disconnects the channel first: otherwise, the access of the account before lasts until it's removed in that
+   account.
 
 The `state` is random, and lasts 15 minutes. It only works for the admin it was given to, so that no one can have an
 admin connect an account of someone else's by sending them a link. It's kept in memory, with the PKCE verifier
@@ -227,9 +232,9 @@ secret for the same client doesn't affect it. Otherwise, an admin connects the c
 The server checks the login with Google by getting a new access token: when it starts, then once a day, which also keeps
 Google from ending it, or its client, for not being used in 6 months, and costs none of the key's quota. It also does
 when the login is asked for (see [`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login)), at most once a
-minute. When Google refuses, it's logged as an error, once a day for as long as it lasts, so that someone is alerted
-(see [Alerts](../../deployment.md#alerts)). When Google can't be reached, or refuses requests for now, what was known of
-the login doesn't change, and the server tries again an hour later.
+minute. When Google refuses, it's logged as an error when it's found, then once a day for as long as it lasts, so that
+someone is alerted (see [Alerts](../../deployment.md#alerts)). When Google can't be reached, or refuses requests for
+now, what was known of the login doesn't change, and the server tries again an hour later.
 
 What the server does as the channel uses an access token that it gets as needed. When YouTube refuses one, the server
 gets another, which finds out whether the login still works.
