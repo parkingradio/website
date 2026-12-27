@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatMonth, monthOf, quebecDayAndTime } from '../../client/src/quebec-time.ts'
-import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
+import { test, expect, artistOf, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, playedTo, playerAudio, scrollsSideways, setVideo, standInMedia, streamOf, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
+import type { Schemas } from './fixtures.ts'
 
 // Archives, with the `nouvelles-archives` flag on, which lists the recorded sets of the announced sessions, with the
 // seeded sessions (see seed-data.ts), and plays them in the player. Other tests announce sessions of their own, so these
@@ -13,7 +14,7 @@ import { test, expect, boxOf, expectFadesAsItScrolls, follow, GUTTER, longDay, p
 const lineOf = (page: Page, artist: string) => page.locator('.month .set').filter({ has: page.locator('.artist').getByText(artist, { exact: true }) })
 const cardOf = (page: Page, artist: string) => page.locator('.month .card').filter({ has: page.locator('.artist').getByText(artist, { exact: true }) })
 
-// The day `days` days from today, in Québec, as screen readers hear it in the names of links, e.g. "dimanche 22
+// The day `days` days from today, in Québec, as screen readers hear it in the names of buttons, e.g. "dimanche 22
 // novembre 2026".
 const dayAgo = (days: number) => longDay(addDays(quebecDayAndTime(new Date()).day, -days))
 
@@ -24,21 +25,16 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/archives')
 })
 
-test('Archives lists the recorded sets by month, those on SoundCloud with their ▶, and their tracks', async ({ page, isMobile }) => {
-  // Two artists back to back, on YouTube and SoundCloud, whose video isn't linked to.
+test('Archives lists the recorded sets by month, those on SoundCloud with their ▶', async ({ page, isMobile }) => {
+  // Two artists back to back, on YouTube and SoundCloud.
   const together = lineOf(page, 'NUIT BLANCHE / Œillet')
   await expect(together.getByRole('button', { name: `écouter : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
-  await expect(together.getByRole('link')).toHaveCount(1)
-  const track = together.getByRole('link', { name: `soundcloud : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })
-  await expect(track).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio/mayb')
-  await expect(track).toHaveText('soundcloud ↗', { useInnerText: true })
   await expect(together.locator('.artist')).toHaveCSS('text-transform', 'uppercase')
   await expect(together.getByRole('button', { name: 'jungle' })).toBeVisible()
 
   // Only on SoundCloud: a placeholder in place of its cover.
   const soundcloudOnly = lineOf(page, 'COMÈTE')
   await expect(soundcloudOnly.locator('.cover .cover-placeholder')).toBeVisible()
-  await expect(soundcloudOnly.getByRole('link')).toHaveCount(1)
   await expect(soundcloudOnly.getByRole('button', { name: /^écouter : COMÈTE,/ })).toBeVisible()
 
   // A takeover's, which shows its event, in lowercase. Without a cover, since YouTube has no thumbnail for its video: the
@@ -53,7 +49,6 @@ test('Archives lists the recorded sets by month, those on SoundCloud with their 
   // Only on YouTube: it can't be played, and its cover is only a picture.
   const videoOnly = lineOf(page, 'ARGILE')
   await expect(videoOnly.getByRole('button', { name: /^écouter/ })).toHaveCount(0)
-  await expect(videoOnly.getByRole('link')).toHaveCount(0)
 
   // On desktops, only the most common genres show, and on phones, they all do, in a row that scrolls sideways, while
   // the page doesn't.
@@ -171,6 +166,8 @@ test('Archives plays a set in the player, which moves through it, until the radi
   await page.goto('/archives')
   const radioHeight = (await bar(page).boundingBox())!.height
   const together = lineOf(page, 'NUIT BLANCHE / Œillet')
+  const icon = together.locator('.cover-play')
+  await expect(icon).toBeHidden()
   await together.getByRole('button', { name: `écouter : NUIT BLANCHE / Œillet, ${dayAgo(24)}` }).click()
 
   // The bar shows it, as high as the radio's, with its progress once its stream has said how long it lasts.
@@ -183,6 +180,8 @@ test('Archives plays a set in the player, which moves through it, until the radi
   await expect(player.locator('.player-time').last()).toHaveText('1:00:00')
   expect((await player.boundingBox())!.height).toBe(radioHeight)
   await expect(together.locator('.equalizer')).toBeVisible()
+  // What its cover does shows over it, though it's neither hovered nor focused, but never on phones, which can't hover.
+  await expect(icon).toBeVisible({ visible: !isMobile })
   await expect(together.getByRole('button', { name: `pause : NUIT BLANCHE / Œillet, ${dayAgo(24)}` })).toBeVisible()
   // On phones, only its play button, "archives" and the artist, with its progress, « radio » and the speaker.
   for (const part of ['.player-cover', '.player-session', '.player-link']) await expect(player.locator(part)).toBeVisible({ visible: !isMobile })
@@ -218,19 +217,18 @@ test('Archives plays a set in the player, which moves through it, until the radi
   await expect(together.locator('.equalizer')).toHaveCount(0)
 })
 
-test('Archives plays a set from its card, in the grid and in ℗picks, with its video if it has one, its icon shown on screens that can’t hover', async ({ page }) => {
+test('Archives plays a set from its card, in the grid and in ℗picks, with its video if it has one', async ({ page, isMobile }) => {
   await withStreams(page)
   await page.goto('/archives')
   const pick = page.locator('.picks .card').filter({ has: page.locator('.artist').getByText('Talia', { exact: true }) })
   const cover = pick.getByRole('button', { name: /^voir la vidéo : Talia,/ })
-  // As the browser says, since Playwright's WebKit says its phones can hover, unlike Safari on iPhones.
-  const canHover = await page.evaluate(() => matchMedia('(hover: hover)').matches)
-  await expect(cover.locator('.cover-play')).toBeVisible({ visible: !canHover })
+  await expect(cover).toBeVisible()
+  await expect(cover.locator('.cover-play')).toBeHidden()
   await cover.click()
   await expect(bar(page).locator('.player-artist')).toHaveText('Talia')
   await expect(setVideo(page)).toBeVisible()
   await videoPlays(page)
-  await expect(pick.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ }).locator('.cover-play')).toBeVisible()
+  await expect(pick.getByRole('button', { name: /^mettre la vidéo en pause : Talia,/ }).locator('.cover-play')).toBeVisible({ visible: !isMobile })
   await expect(pick.locator('.equalizer')).toBeVisible()
 
   // In the grid, a set without a video plays without one, in its place.
@@ -247,18 +245,18 @@ test('Archives plays a set from its card, in the grid and in ℗picks, with its 
   expect(await scrollsSideways(page)).toBe(false)
 })
 
-test('Archives plays a set’s video from its cover in the list, from the keyboard too, floating from page to page, and closes it', async ({ page, hasDrawer }) => {
+test('Archives plays a set’s video from its cover in the list, from the keyboard too, floating from page to page, and closes it', async ({ page, hasDrawer, isMobile }) => {
   await withStreams(page)
   await page.goto('/archives')
   const line = lineOf(page, 'Talia')
   const play = line.getByRole('button', { name: /^écouter : Talia,/ })
   await expect(play).toBeVisible()
-  // The cover is a button of its own, right after ▶, whose icon shows once it has the focus.
+  // The cover is a button of its own, right after ▶, whose icon shows once it has the focus, except on phones.
   await play.focus()
   await tabToNext(page)
   const cover = line.getByRole('button', { name: `voir la vidéo : Talia, ${dayAgo(33)}` })
   await expect(cover).toBeFocused()
-  await expect(cover.locator('.cover-play')).toBeVisible()
+  await expect(cover.locator('.cover-play')).toBeVisible({ visible: !isMobile })
   await page.keyboard.press('Enter')
   const video = page.locator('.youtube-stand-in')
   await expect(setVideo(page)).toBeVisible()
@@ -291,19 +289,63 @@ test('Archives plays a set’s video from its cover in the list, from the keyboa
   await expect(setVideo(page)).toHaveCount(0)
 })
 
-test('Archives has each set’s ▶ on the right of its line on narrow screens, large enough to tap, clear of its cover', async ({ page, isMobile }) => {
+test('Archives has each set’s ▶ before its artist on narrow screens, with its event and genres under both, and room to tap around it', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'larger screens have it before the cover')
-  const line = lineOf(page, 'Talia')
-  const play = await boxOf(line.getByRole('button', { name: /^écouter : Talia,/ }))
-  const cover = await boxOf(line.getByRole('button', { name: /^voir la vidéo : Talia,/ }))
-  const artist = await boxOf(line.locator('.artist'))
-  expect(play.width).toBeGreaterThanOrEqual(40)
-  expect(play.height).toBeGreaterThanOrEqual(40)
-  expect(play.left).toBeGreaterThan(artist.right)
-  expect(play.right).toBe((await boxOf(line)).right)
-  expect(cover.right).toBeLessThan(artist.left)
-  // The columns line up on the lines without ▶ too.
-  expect((await boxOf(lineOf(page, 'ARGILE').locator('.artist'))).left).toBe(artist.left)
+  await withStreams(page)
+  const long = 'Clémentine Brûlée-Desrochers et les Très Longues Marées du Fleuve'
+  await page.route(
+    (url) => url.pathname === '/api/sets',
+    async (route) => {
+      const response = await route.fetch()
+      const body: { sets: Schemas['PublicSet'][] } = await response.json()
+      body.sets.find((set) => artistOf(set) === 'COMÈTE')!.performers[0].name = long
+      await route.fulfill({ response, json: body })
+    },
+  )
+  await page.goto('/archives')
+  const [talia, wrapped] = [lineOf(page, 'Talia'), lineOf(page, long)]
+  const button = talia.getByRole('button', { name: /^(écouter|pause) : Talia,/ })
+
+  // The phone's own width, then a very narrow one.
+  for (const viewport of [page.viewportSize()!, { width: 320, height: 700 }]) {
+    await page.setViewportSize(viewport)
+    const play = await boxOf(button)
+    const artist = await boxOf(talia.locator('.artist'))
+    const tags = await boxOf(talia.locator('.tags'))
+    expect(play.left).toBeGreaterThan((await boxOf(talia.locator('.cover'))).right)
+    expect(play.right).toBeLessThan(artist.left)
+    expect(tags.left).toBe(play.left)
+    expect(tags.top).toBeGreaterThanOrEqual(Math.max(play.bottom, artist.bottom))
+
+    // A name that takes several lines wraps next to ▶, which is on its first line.
+    const besideWrapped = await boxOf(wrapped.getByRole('button', { name: /^écouter/ }))
+    const wrappedArtist = await boxOf(wrapped.locator('.artist'))
+    expect(wrappedArtist.height).toBeGreaterThan(1.5 * artist.height)
+    expect(wrappedArtist.left).toBe(artist.left)
+    expect(Math.abs(besideWrapped.top - wrappedArtist.top - (play.top - artist.top))).toBeLessThanOrEqual(1)
+    expect((await boxOf(wrapped.locator('.tags'))).top).toBeGreaterThanOrEqual(wrappedArtist.bottom)
+
+    // Without ▶, the artist takes its place.
+    expect((await boxOf(lineOf(page, 'ARGILE').locator('.artist'))).left).toBe(play.left)
+    expect(await scrollsSideways(page)).toBe(false)
+
+    // Near ▶, the cover and the first of the event and genres still get their own taps, just inside their edges, and a
+    // tap above ▶ and on its left, outside of its border, plays the set, without its video.
+    await talia.scrollIntoViewIfNeeded()
+    expect(
+      await talia.evaluate((line) => {
+        const [play, cover, tag] = [line.querySelector('button.play')!, line.querySelector('.cover')!, line.querySelector('.tags')!.firstElementChild!]
+        const gets = (element: Element, x: number, y: number) => element.contains(document.elementFromPoint(x, y))
+        const { right, top } = cover.getBoundingClientRect()
+        return { cover: gets(cover, right - 3, top + 3), tag: gets(tag, play.getBoundingClientRect().left + 3, tag.getBoundingClientRect().top + 3) }
+      }),
+    ).toEqual({ cover: true, tag: true })
+    await button.tap({ position: { x: -8, y: -8 } })
+    await expect(button).toHaveAccessibleName(/^pause/)
+    await expect(setVideo(page)).toHaveCount(0)
+    await button.tap()
+    await expect(button).toHaveAccessibleName(/^écouter/)
+  }
 })
 
 test('Archives says when a set can’t be played, for now or at all', async ({ page }) => {

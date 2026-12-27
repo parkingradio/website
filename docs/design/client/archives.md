@@ -1,9 +1,9 @@
 # Archives
 
-This page lets visitors browse the radio's recorded sets, play them in the [player](player.md), and find them on
-SoundCloud: the public sets (see [Public sets](../server/events.md#public-sets)) that are recorded and aren't cancelled,
-as [`GET /api/sets`](../server/events.md#get-apisets) gives them, in its order: those of the most recent event first,
-and each event's in their order. It's the page shown while the `nouvelles-archives` feature flag is on, and
+This page lets visitors browse the radio's recorded sets, and play them in the [player](player.md): the public sets (see
+[Public sets](../server/events.md#public-sets)) that are recorded and aren't cancelled, as
+[`GET /api/sets`](../server/events.md#get-apisets) gives them, in its order: those of the most recent event first, and
+each event's in their order. It's the page shown while the `nouvelles-archives` feature flag is on, and
 [Archives (legacy)](archives-legacy.md) while it's off (see [Features](../server/features.md)).
 
 Until it knows whether the flag is on, the page only says that it's loading, without a title or anything else of either
@@ -31,17 +31,14 @@ Wherever the page shows a set, it shows:
   list under the visitor.
 - Its cover (see [Covers, in Sessions](../server/sessions.md#covers)), as a square cropped from its middle, downloaded
   once it's about to come into view, or, when it has none, a plain placeholder.
-- In the list, "soundcloud ↗", a link to its track on SoundCloud, which opens in a new tab, and which screen readers
-  name after the set, with its artist as written rather than in capitals, e.g. "soundcloud : Talia, vendredi 13
-  novembre 2026". A set that has no track has none. Cards, in ℗picks and in the grid, have no "soundcloud ↗".
 
 A set that has a track on SoundCloud can be played: the player plays it from its start, as a set from Archives (see
 [A set from Archives, in Player](player.md#a-set-from-archives)). A set that has none can't be: its cover, or its
 placeholder, is only a picture, which screen readers skip.
 
 - **Its ▶**, only in the list, plays it, without opening its video, and while it plays, is a pause button, which pauses
-  it. Screen readers name it after the set, as "soundcloud ↗", e.g. "écouter : Talia, vendredi 13 novembre 2026", or
-  "pause : …".
+  it. Screen readers name it after the set, with its artist as written rather than in capitals, e.g. "écouter : Talia,
+  vendredi 13 novembre 2026", or "pause : …".
 - **Its cover**, when it has a video, is a button which plays it with its video (see
   [The video of a set from Archives, in Player](player.md#the-video-of-a-set-from-archives)), and pauses it while its
   video plays, e.g. "voir la vidéo : Talia, vendredi 13 novembre 2026", or "mettre la vidéo en pause : …". It has a ▶ in
@@ -49,7 +46,7 @@ placeholder, is only a picture, which screen readers skip.
 - **Its cover, when it has no video**, does as ▶ does. On cards, it's a button, named as ▶ is, with ▶ over it, or pause
   while the set plays. In the list, it's only for a click, without being named apart, nor anything over it.
 
-What's over a cover shows while it's hovered or has the focus, while the player holds the set, and always on screens
+What's over a cover shows while it's hovered or has the focus, and while the player holds the set, but never on screens
 that can't hover, like phones. While the player holds the set, a small equalizer is also shown before its artist, which
 moves while it plays, except for visitors who asked for less motion. When the player says the set's track can't be
 played at all, what plays it from SoundCloud can't be pressed: its ▶, unless its video is open, or its cover when it has
@@ -102,9 +99,11 @@ nothing says which sets are staff picks.
 The sets that the filters keep, in the server's order, grouped by month, e.g. "novembre 2026", either:
 
 - In "liste": each on one line, with its date, e.g. "mer 14", on the first line of its day, which the other lines of the
-  day leave out, then its ▶, if it can be played, its cover, its artist, its event and genres, and "soundcloud ↗". On
-  narrow screens like phones, the cover goes under the date, the event and genres under the artist, as on Programmation,
-  and its ▶ on the right of the line, large enough to tap.
+  day leave out, then its ▶, if it can be played, its cover, its artist, and its event and genres. On narrow screens like
+  phones, the cover goes under the date, as on Programmation, and next to them, its ▶ is before its artist, or before
+  the first line of one that takes several, with its event and genres under both. The artist of a set that has no ▶
+  takes its place. ▶ is as small as on wider screens, but taps right around it are for it too, so that it's large enough
+  to tap, except on the cover, the event and genres, and the other sets' lines.
 - In "grille": as cards, as many columns as the width allows, 4 on phones, each with the set's cover, its artist, on up
   to two lines, its date, e.g. "mer 14", and its event and genres, on one line, cut at the card's edge, which doesn't
   scroll. The artist takes two lines' room even when it fits on one, so that the cards' dates, events and genres line

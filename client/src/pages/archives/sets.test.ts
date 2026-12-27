@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { searchedWords } from '../../public-lists'
 import { recordedSet } from '../../test-utils'
-import { FIRST_GENRES, dateOf, filtered, genresOf, linkLabel, shownGenres } from './sets'
+import { FIRST_GENRES, buttonLabel, dateOf, filtered, genresOf, shownGenres } from './sets'
 import type { PublicSet } from './sets'
 
 // What Archives does with the sets (see docs/design/client/archives.md), which archives.test.tsx shows.
@@ -10,11 +10,11 @@ const TAKEOVER = { title: 'HAUTE RIVE TAKEOVER', takeover: { id: 'haute-rive', n
 const ids = (sets: PublicSet[]) => sets.map((set) => set.id)
 
 describe('what is shown of a set', () => {
-  it("gives the date as the player writes it, the session's day in Québec, and names its links and buttons after the set", () => {
+  it("gives the date as the player writes it, the session's day in Québec, and names its buttons after the set", () => {
     // 23 h 30 on October 31 in Québec, which is November 1 in UTC.
     const set = recordedSet('a', ['Écume', 'Brume'], '2026-10-31T23:30:00-04:00')
     expect(dateOf(set)).toBe('31 octobre 2026')
-    expect(linkLabel('soundcloud', set)).toBe('soundcloud : Écume / Brume, samedi 31 octobre 2026')
+    expect(buttonLabel('écouter', set)).toBe('écouter : Écume / Brume, samedi 31 octobre 2026')
   })
 })
 

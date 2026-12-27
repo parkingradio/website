@@ -59,7 +59,7 @@ design: when they disagree, these documents still win.
 | [Player](client/player.md) | The audio player shared by every page, which plays the radio and recorded sets on their own, with their videos, and the radio's picture: their states, and what changes them |
 | [Home](client/home.md) | The main page: the rotation's artists in a band, the radio's picture and the chat, « Aujourd'hui », the rotation's sets of the next 24 hours, ℗picks, the week's staff picks, and links to À propos and Appliquer |
 | [Home (legacy)](client/home-legacy.md) | Home while the `nouvel-accueil` feature flag is off |
-| [Archives](client/archives.md) | The recorded sets, which the player plays, with or without their video, with their links to SoundCloud |
+| [Archives](client/archives.md) | The recorded sets, which the player plays, with or without their video |
 | [Archives (legacy)](client/archives-legacy.md) | Archives while the `nouvelles-archives` feature flag is off: SoundCloud's player |
 | [Programmation](client/programmation.md) | Parking Radio's events |
 | [Programmation (legacy)](client/programmation-legacy.md) | Programmation while the `nouvelle-programmation` feature flag is off |

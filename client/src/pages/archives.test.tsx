@@ -149,7 +149,7 @@ describe('the list', () => {
     expect([...lineOf('Aurore / Brume').querySelectorAll('.genre')].map((button) => button.textContent)).toEqual(['techno', 'acid'])
   })
 
-  it('has a ▶ and a cover, which plays its video, named after the set, and only « soundcloud ↗ » as a link, in a new tab', () => {
+  it('has a ▶ and a cover, which plays its video, named after the set, and no link', () => {
     renderList()
     const line = lineOf('Aurore / Brume')
     expect(within(line).getByRole('button', { name: 'écouter : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('play')
@@ -157,15 +157,10 @@ describe('the list', () => {
     expect(cover).toHaveClass('cover')
     expect(cover.querySelector('img')).toHaveAttribute('src', 'https://i.ytimg.com/vi/aurore-video/maxresdefault.jpg')
     expect(cover.querySelector('img')).toHaveAttribute('loading', 'lazy')
-    const [soundcloud] = within(line).getAllByRole('link')
-    expect(within(line).getAllByRole('link')).toHaveLength(1)
-    expect(soundcloud).toHaveTextContent('soundcloud ↗')
-    expect(soundcloud).toHaveAccessibleName('soundcloud : Aurore / Brume, samedi 14 novembre 2026')
-    expect(soundcloud).toHaveAttribute('href', 'https://soundcloud.com/parkingdotradio/aurore')
-    expect(soundcloud).toHaveAttribute('target', '_blank')
+    expect(within(line).queryAllByRole('link')).toHaveLength(0)
   })
 
-  it("shows a placeholder for a set without a cover, and no link nor ▶ without a track", () => {
+  it("shows a placeholder for a set without a cover, and no ▶ without a track", () => {
     renderList()
     expect(lineOf('Écume').querySelector('.cover .cover-placeholder')).toBeInTheDocument()
     // Without a video, only its ▶ is a button: its cover plays it with a click, which screen readers skip.
@@ -174,7 +169,6 @@ describe('the list', () => {
     expect(lineOf('Écume').querySelector('.cover')).toHaveAttribute('aria-hidden', 'true')
     // Without a track, its cover is only a picture, which screen readers skip.
     const orphan = lineOf('GUEST MIXES')
-    expect(within(orphan).queryAllByRole('link')).toHaveLength(0)
     expect(within(orphan).queryByRole('button', { name: /^écouter/ })).toBeNull()
     expect(orphan.querySelector('.cover')).toHaveAttribute('aria-hidden', 'true')
     expect(orphan.querySelector('.cover')).not.toHaveClass('playable')
@@ -188,7 +182,7 @@ describe('the list', () => {
 })
 
 describe('the grid', () => {
-  it('shows each set as a card, with its day, its event and genres, but without « soundcloud ↗ »', () => {
+  it('shows each set as a card, with its day, its event and genres', () => {
     renderList()
     fireEvent.click(screen.getByRole('button', { name: 'grille' }))
     expect(screen.getByRole('button', { name: 'grille' })).toHaveAttribute('aria-pressed', 'true')
@@ -197,8 +191,7 @@ describe('the grid', () => {
     const [aurore] = cards()
     expect(spaced(aurore.querySelector('.date')!.textContent)).toBe('sam 14')
     expect(within(aurore).getByText('HAUTE RIVE TAKEOVER')).toBeInTheDocument()
-    // Its cover plays its video, or is its ▶ when it has none, and it has no link.
-    expect(within(aurore).queryAllByRole('link')).toHaveLength(0)
+    // Its cover plays its video, or is its ▶ when it has none.
     expect(within(aurore).getByRole('button', { name: 'voir la vidéo : Aurore / Brume, samedi 14 novembre 2026' })).toHaveClass('cover')
     expect(within(aurore).queryByRole('button', { name: /^écouter/ })).toBeNull()
     expect(within(cards()[2]).getByRole('button', { name: /^écouter : Écume,/ })).toHaveClass('cover')
@@ -210,12 +203,11 @@ describe('the grid', () => {
 })
 
 describe('℗picks', () => {
-  it("shows the week's staff picks, in the server's order, with their whole date, but without « soundcloud ↗ », while the page is not filtering", () => {
+  it("shows the week's staff picks, in the server's order, with their whole date, while the page is not filtering", () => {
     renderList()
     expect(screen.getByRole('region', { name: '℗picks' })).toBeInTheDocument()
     expect(artists(picks())).toEqual(['Aurore / Brume', 'Cyan'])
     expect(picks()[0].querySelector('.date')).toHaveTextContent('14 novembre 2026')
-    expect(within(picks()[0]).queryAllByRole('link')).toHaveLength(0)
     expect(within(picks()[0]).getByRole('button', { name: /^voir la vidéo : Aurore \/ Brume,/ })).toHaveClass('cover')
   })
 

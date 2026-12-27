@@ -8,7 +8,7 @@ import { archivedSet } from '../../player/archive-playback'
 import { PAUSE_ICON, PLAY_ICON, VIDEO_ICON } from '../../player/icons'
 import { useArchivePlayer } from '../../player/player-context'
 import { setArtist, setEvent } from '../../player/radio'
-import { dateOf, linkLabel } from './sets'
+import { buttonLabel, dateOf } from './sets'
 import type { PublicSet } from './sets'
 import '../../scroll-fades.css'
 import './set-parts.css'
@@ -33,13 +33,13 @@ function usePlayback(set: PublicSet) {
   const videoOpen = isHeld && video
   const videoPlays = videoOpen && playing
   const play: Action = {
-    label: linkLabel(isPlaying ? 'pause' : 'écouter', set),
+    label: buttonLabel(isPlaying ? 'pause' : 'écouter', set),
     icon: isPlaying ? PAUSE_ICON : PLAY_ICON,
     usable: videoOpen || !unplayable.has(set.id),
     toggle: () => playArchive(archivedSet(set)),
   }
   const playVideo: Action | null = set.youtubeVideo && {
-    label: linkLabel(videoPlays ? 'mettre la vidéo en pause' : 'voir la vidéo', set),
+    label: buttonLabel(videoPlays ? 'mettre la vidéo en pause' : 'voir la vidéo', set),
     icon: videoPlays ? PAUSE_ICON : VIDEO_ICON,
     usable: true,
     toggle: () => playArchiveVideo(archivedSet(set)),
@@ -120,16 +120,6 @@ function Tags({ set, genres }: { set: PublicSet; genres?: GenreFilter }) {
   )
 }
 
-// "soundcloud ↗", in the list, for a set that has a track.
-function SoundcloudLink({ set }: { set: PublicSet }) {
-  if (!set.soundcloudTrack) return null
-  return (
-    <a className="soundcloud" href={set.soundcloudTrack.url} target="_blank" rel="noreferrer" aria-label={linkLabel('soundcloud', set)}>
-      soundcloud&nbsp;↗
-    </a>
-  )
-}
-
 // The set's line in the list, with its date on the first line of its day.
 export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDay: boolean; genres: GenreFilter }) {
   const playback = usePlayback(set)
@@ -140,9 +130,6 @@ export function SetLine({ set, firstOfDay, genres }: { set: PublicSet; firstOfDa
       <SetCover set={set} playback={playback} card={false} />
       <Artist set={set} playback={playback} />
       <Tags set={set} genres={genres} />
-      <span className="links">
-        <SoundcloudLink set={set} />
-      </span>
     </li>
   )
 }
