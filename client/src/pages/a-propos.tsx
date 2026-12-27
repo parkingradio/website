@@ -37,7 +37,7 @@ export function APropos() {
       <article className="content" lang={shown.language}>
         <header>
           <h1>{shown.title}</h1>
-          {/* Its own name is in French, like the rest of the site, whatever the page's language. */}
+          {/* The switch's name, « langue », is in French, like the rest of the site, whatever the page's language. */}
           <div className="languages" role="group" aria-label="langue" lang="fr">
             {LANGUAGES.map(({ language, to, name }) => (
               // Not a NavLink, which would take both for the current page, since it ignores the query.
