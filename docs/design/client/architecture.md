@@ -4,8 +4,9 @@ The site is a single-page application: changing to another page does not require
 opens at its top, except when going back or forward in the browser's history, or when the page says otherwise (see
 [From an application](admin/sessions.md#from-an-application)).
 
-The site declares French as its language. Pages' paths are in French, like everything visitors and the team read, while
-their query parameters, and the values in them, are in English, [like the API's](../server/README.md#conventions).
+The site declares French as its language. Pages' paths are in French, like everything visitors and the team read, except
+[À propos](a-propos.md#languages)'s text, which is in English too, while their query parameters, and the values in them,
+are in English, [like the API's](../server/README.md#conventions).
 
 ## Dates, times and durations
 
@@ -49,15 +50,15 @@ that can't draw them cut what scrolls sharply instead.
 ## Navigation bar
 
 All pages share a common navigation bar at the top, from which all pages can be reached, except
-[À propos](a-propos.md), which only [Home](home.md#à-propos-and-appliquer) links to, and
-[Confidentialité](confidentialite.md), which every page links to from its footer (see [Footer](#footer)). It stays at
-the top of the screen as the page scrolls, like the [player](player.md)'s bar at the bottom, except on very short
-screens, like a phone held sideways, where it scrolls away to leave the page room. The navigation bar and the player's
-bar stay over the page: nothing a page shows, like the suggestions under a field, is drawn over them, except what covers
-the whole screen on purpose, like the Synth Meetups lightbox, or the navigation bar's own menu on narrow screens. What a
-page scrolls to stops clear of the bars that stay on screen, as far as there's room. While the radio's picture floats,
-or the video of a set from Archives, it's drawn over whatever the pages show, but clear of both bars, and under what
-covers the whole screen on purpose (see [The floating picture](home.md#the-floating-picture)).
+[Confidentialité](confidentialite.md), which every page links to from its footer (see [Footer](#footer)), and, from the
+[legacy version](navigation-bar-legacy.md) of the bar, [À propos](a-propos.md). It stays at the top of the screen as the
+page scrolls, like the [player](player.md)'s bar at the bottom, except on very short screens, like a phone held
+sideways, where it scrolls away to leave the page room. The navigation bar and the player's bar stay over the page:
+nothing a page shows, like the suggestions under a field, is drawn over them, except what covers the whole screen on
+purpose, like the Synth Meetups lightbox, or the navigation bar's own menu on narrow screens. What a page scrolls to
+stops clear of the bars that stay on screen, as far as there's room. While the radio's picture floats, or the video of a
+set from Archives, it's drawn over whatever the pages show, but clear of both bars, and under what covers the whole
+screen on purpose (see [The floating picture](home.md#the-floating-picture)).
 
 On narrow screens, like phones, most tablets held upright and narrow windows, the navigation links are behind a menu
 button, which opens them in a menu of their own. When the window is widened until it's no longer a narrow screen, that
@@ -77,15 +78,15 @@ and [Navigation bar (legacy)](navigation-bar-legacy.md) while it's off. Until th
 bar is empty, as high as it is otherwise, so that the page doesn't move when it shows (see
 [Feature flags](#feature-flags)).
 
-The bar is a single row: the spinning P on the left, which leads to the main page, and the links, centred on the bar,
-in lowercase bold Helvetica, in this order: « parking.radio » (the main page), « programmation », « archives »,
-« synth meetups », « appliquer », « contribuer » and « merch ↗ ». The current page's link is white on black. The
+The bar is a single row: the spinning P on the left, which leads to the main page, and the links, centred on the bar, in
+lowercase bold Helvetica, in this order: « parking.radio » (the main page), « programmation », « archives », « synth
+meetups », « appliquer », « contribuer », « à propos » and « merch ↗ ». The current page's link is white on black. The
 environment's stamp is at the P's lower right corner.
 
 On narrow screens, the P gives way to « parking.radio » in text, followed by the environment's stamp, and the links move
 behind a « menu » button on the right of the bar, which opens them full screen: white on black, one under the other,
 centred, in large uppercase Helvetica, but for « parking.radio », which keeps its case, each with its number, « 01 » to
-« 07 », in small grey type before it, which screen readers skip. The current page's name, but not its number, is black
+« 08 », in small grey type before it, which screen readers skip. The current page's name, but not its number, is black
 on white. While the menu is open, the bar's row stays over it, « parking.radio » in white and its button reading
 « fermer » in black on white, with the stamp as it is, and stays whole at the top of the screen, even where the bar
 otherwise scrolls away. The same button

@@ -5,7 +5,7 @@ import { centerOf, nextFrames, pressInPlace } from './drag.ts'
 // The site's navigation: the bar at the top of every page, whose links phones get in the drawer, whichever the bar's,
 // and unknown URLs.
 
-// The pages the navigation bar links to, with what shows that each one is there: their heading, or what they embed. The
+// The pages both navigation bars link to, with what shows that each one is there: their heading, or what they embed. The
 // home page comes last, since the tests start there. The merch link opens another site, so it isn't here.
 //
 // What the pages embed is blocked (see fixtures.ts), but the frame is still there.
@@ -17,6 +17,13 @@ const PAGES: { link: string; path: string; content: (page: Page) => Locator }[] 
   { link: 'contribuer', path: '/contribuer', content: (page) => page.getByTitle('Parking Radio Contribuer') },
   { link: 'parking.radio', path: '/', content: (page) => page.getByTitle('Parking Radio Discord') },
 ]
+
+// Only the new bar links to it.
+const A_PROPOS: (typeof PAGES)[number] = {
+  link: 'à propos',
+  path: '/a-propos',
+  content: (page) => page.getByRole('heading', { name: 'À propos' }),
+}
 
 // The two navigation bars: the new one, while the `nouveau-menu` flag is on, and the legacy one, while it's off (see
 // docs/design/client/navigation-bar-legacy.md). The tests about the bar check both, and the others the legacy one.
@@ -34,7 +41,7 @@ for (const { bar, flag } of BARS) {
       // Gone if the page reloads.
       await page.evaluate(() => Object.assign(window, { notReloaded: true }))
 
-      for (const { link, path, content } of PAGES) {
+      for (const { link, path, content } of flag ? [A_PROPOS, ...PAGES] : PAGES) {
         await follow(page, hasDrawer, link)
         await expect(page).toHaveURL(path)
         await expect(navLink(page, link)).toHaveAttribute('aria-current', 'page')
@@ -197,7 +204,7 @@ test.describe('with the new bar', () => {
       // On a single line.
       const tops = await links.getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top))
       expect(new Set(tops).size).toBe(1)
-      expect(tops).toHaveLength(7)
+      expect(tops).toHaveLength(8)
       const logo = (await bar.getByRole('link', { name: 'parking.radio' }).first().boundingBox())!
       expect(logo.x + logo.width).toBeLessThan(linksBox.x)
       const colors = (name: string) =>
@@ -229,7 +236,7 @@ test.describe('with the new bar', () => {
     expect(await drawer.evaluate((drawer) => getComputedStyle(drawer).backgroundColor)).toBe('rgb(0, 0, 0)')
     // The links, numbered, one under the other, the current page's name black on white.
     const links = drawer.getByRole('link')
-    await expect(links).toHaveText(['01parking.radio', '02programmation', '03archives', '04synth meetups', '05appliquer', '06contribuer', '07merch↗\ufe0e'])
+    await expect(links).toHaveText(['01parking.radio', '02programmation', '03archives', '04synth meetups', '05appliquer', '06contribuer', '07à propos', '08merch↗\ufe0e'])
     const tops = await links.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top))
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
     expect(await navLink(page, 'appliquer').locator('.nav-name').evaluate((name) => getComputedStyle(name).backgroundColor)).toBe('rgb(249, 249, 249)')

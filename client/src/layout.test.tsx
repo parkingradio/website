@@ -170,9 +170,10 @@ describe('Layout menu, with the new bar', () => {
       '04synth meetups',
       '05appliquer',
       '06contribuer',
-      '07merch↗\ufe0e',
+      '07à propos',
+      '08merch↗\ufe0e',
     ])
-    const names = ['parking.radio', 'programmation', 'archives', 'synth meetups', 'appliquer', 'contribuer', 'merch']
+    const names = ['parking.radio', 'programmation', 'archives', 'synth meetups', 'appliquer', 'contribuer', 'à propos', 'merch']
     links.forEach((link, index) => expect(link).toHaveAccessibleName(names[index]))
     const merch = links.at(-1)!
     expect(merch).toHaveAttribute('href', 'https://parkingdotradio.bigcartel.com/products')
