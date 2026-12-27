@@ -23,8 +23,8 @@ type Mode = 'closed' | 'starting' | 'playing' | 'paused'
 /**
  * The videos of the sets from Archives, through a YouTube player of their own (see ArchiveVideoSource in
  * player/archive-video.ts). The player is made ahead of time, unseen, so that the click that opens a video starts it at
- * once, as iPhones require, and is only made again once the page has been hidden. It knows nothing of React:
- * ArchiveVideoWindow (archive-video-window.tsx) shows its window.
+ * once, as iPhones require, and is only made again once the page has been hidden, if it was used by then. It knows nothing
+ * of React: ArchiveVideoWindow (archive-video-window.tsx) shows its window.
  */
 export class YouTubeArchiveVideo implements ArchiveVideoSource {
   private mode: Mode = 'closed'
@@ -242,9 +242,10 @@ export class YouTubeArchiveVideo implements ArchiveVideoSource {
   }
 
   // YouTube doesn't let a video play where it can't be seen: once the page is hidden, it closes. The player is destroyed
-  // then, if it has played, so that the system's controls, e.g. on the lock screen, show the set rather than the video. If
-  // the video was playing, a pause that hasn't lasted included, since iOS pauses it itself just before, that's once the
-  // set's stream plays (see `release`). Another one is made once the page is shown.
+  // then, if it has played, or its first video was starting, so that the system's controls, e.g. on the lock screen, show
+  // the set rather than the video. If the video was starting or playing, a pause that hasn't lasted included, since iOS
+  // pauses it itself just before, that's once the set's stream plays (see `release`). Another one is made once the page is
+  // shown.
   private onVisibilityChange = () => {
     if (!document.hidden) {
       this.framed.destroyReleased()

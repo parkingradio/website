@@ -408,6 +408,15 @@ describe('its volume', () => {
 })
 
 describe('closing', () => {
+  // Hides and shows the page, which keeps the player that was just made, though the one before it had played.
+  function keepsUnplayed() {
+    const unplayed = player()
+    tabShown('hidden')
+    tabShown('visible')
+    expect(player()).toBe(unplayed)
+    expect(unplayed.destroyed).toBe(false)
+  }
+
   it('keeps the player, unseen, with nothing playing, and says nothing more', async () => {
     await playing()
     source.close()
@@ -456,6 +465,7 @@ describe('closing', () => {
     expect(FakePlayer.players).toHaveLength(2)
     expect(player().calls).toEqual([])
     expect(source.getShown()).toBe(false)
+    keepsUnplayed()
   })
 
   it('destroys the player it let go of once the page is shown again, if the stream hasn’t played, and not the next one', async () => {
@@ -495,5 +505,7 @@ describe('closing', () => {
     tabShown('hidden')
     expect(FakePlayer.players.map(({ destroyed }) => destroyed)).toEqual([true, true])
     expect(events.closed).toHaveBeenCalledOnce()
+    tabShown('visible')
+    keepsUnplayed()
   })
 })
