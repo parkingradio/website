@@ -142,6 +142,10 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
+It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.
+`stand-in.apps.googleusercontent.com`, and connecting comes straight back, without Google's page, always as the channel
+the seed enters. Entering another channel's id tries what happens when the wrong one is connected.
+
 ### Turnstile
 
 `TURNSTILE_STAND_IN=true` has the server check Turnstile tokens itself, without Cloudflare: it only accepts

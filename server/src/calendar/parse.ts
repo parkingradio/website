@@ -1,4 +1,5 @@
 import { fork } from 'node:child_process'
+import { turns } from '../core/turns.js'
 import type { CalendarEvent } from './events.js'
 import { FeedReadError, ReadAborted, refused } from './fetch.js'
 
@@ -28,7 +29,7 @@ type Read = { events: CalendarEvent[]; skipped: number }
 
 // The feeds are gone through one at a time, whoever reads them, each once the process of the one before has ended, so
 // that there's never more than one process next to the server, with its memory.
-let queue: Promise<void> = Promise.resolve()
+const inTurn = turns()
 
 // The events of a feed, from its text, that take some of the time from `from` to `to`, as calendarEvents
 // gives them, once the feeds before it were gone through. Throws a FeedReadError when the text isn't a calendar, has too
@@ -40,8 +41,7 @@ export function parseFeed(toParse: ToParse, options: Options = {}): Promise<Read
     if (signal?.aborted) return reject(new ReadAborted())
     const aborted = () => reject(new ReadAborted())
     signal?.addEventListener('abort', aborted, { once: true })
-    const turn = queue.then(() => new Promise<void>((ended) => goThrough(toParse, options, { resolve, reject }, ended)))
-    queue = turn.catch(() => {})
+    const turn = inTurn(() => new Promise<void>((ended) => goThrough(toParse, options, { resolve, reject }, ended)))
     turn.catch(reject).finally(() => signal?.removeEventListener('abort', aborted))
   })
 }

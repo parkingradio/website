@@ -318,6 +318,41 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
 4. Get the channel's id: with Discord open in a browser, it's the second number in the channel's address,
    `https://discord.com/channels/<server id>/<channel id>`. Enter it with the token on the admin pages.
 
+## YouTube
+
+The server reads Parking Radio's YouTube channel with an API key, and acts as it with a Google login, which an admin
+makes on the admin pages (see [Video](design/server/video.md) and
+[Configuration](design/client/admin/configuration.md#connexion-youtube)). Each deployment has its own, and only
+production's are for Parking Radio's channel: the test deployment and development connect a test channel, on another
+Google account of the `parking.radio` organization, so that they never act as the real one.
+
+On [Google Cloud](https://console.cloud.google.com), in the project of the API key, where the YouTube Data API v3 is
+enabled:
+
+1. Configure the OAuth consent screen, once for the project, with "Internal" as its audience. Only accounts of the
+   organization can then log in, Google doesn't have to verify the app, and logins don't expire after 7 days.
+2. Create two OAuth clients, of type "Web application": one for production, and one for the test deployment and
+   development, so that production's never accepts another redirect address, and its secret isn't shared. Their
+   "Authorized redirect URIs", exactly:
+
+   | Client | Redirect URIs |
+   |---|---|
+   | Production | `https://parking.radio/admin/configuration/youtube` |
+   | Test and development | `https://beta.parking.radio/admin/configuration/youtube` and `http://localhost:5173/admin/configuration/youtube` |
+
+   Development only needs its own without the stand-in for YouTube (see "YouTube" in the
+   [README](../README.md#youtube)), on the default port.
+3. Google shows a client's secret once, when it's created. Enter it with the client's ID on the admin pages of its
+   deployment, along with the channel's id and the API key.
+
+Then connect the channel, from a private window, or log out of Google afterwards, so that the browser doesn't stay
+logged in to the channel's account. The login is checked every day: the `errors` alarm says when it stops working (see
+[Alerts](#alerts)), and the admin pages say why.
+
+Disconnecting the channel has Google end the project's access to the account, whichever client it was given through. So
+if another deployment is connected with the same Google account, its login stops working too, and it has to be connected
+again.
+
 ## Email
 
 The app sends emails as `noreply@<domain>` (e.g. team invites) through SES. Terraform verifies the domain as an SES

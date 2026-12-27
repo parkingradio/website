@@ -85,6 +85,8 @@ are shown this week, except:
   [The Discord credentials](chat.md#the-discord-credentials)), so that secrets aren't sent to the model's provider.
   `GET /api/admin/radio/credentials` and `GET /api/admin/video/credentials`, which don't give the secrets, are tools, but
   `GET /api/admin/chat/discord` isn't, since apps don't need it.
+- The endpoints of [the YouTube channel's Google login](video.md#the-channels-google-login): connecting it takes secrets,
+  and a browser where its owner logs in, and disconnecting it can only be undone by logging in again.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
   its link, which is a secret, and a feed that's removed can only be added again with its link.
   `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.

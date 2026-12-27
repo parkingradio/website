@@ -69,7 +69,8 @@ moving along the radio's rotation, is done once.
   radio's own accounts and calendars, e.g. a YouTube or Discord channel's id, or a calendar feed's name. Bodies, tokens,
   and tools' arguments other than the ids in their paths are never logged. When a request to SoundCloud fails, what's
   known of it is logged: its path, and SoundCloud's status, with its rate limit's headers for a 429, the network error's
-  code, or what was unexpected about the answer, which isn't quoted, since it can have secrets. What someone should look
+  code, or what was unexpected about the answer, which isn't quoted, since it can have secrets. Likewise for the requests
+  of [the channel's Google login](video.md#the-channels-google-login), with Google's error code. What someone should look
   into is logged as an error, and failures that are retried on their own as warnings. In production, nginx logs each
   request too, except those to `/healthz` and those it refuses for being for another hostname: the visitor's address
   (`CF-Connecting-IP`), the time, its method and path without the query string, its status and size, and the browser
@@ -251,6 +252,12 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, its handle, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
+| [`GET /api/admin/video/google-login`](video.md#get-apiadminvideogoogle-login) | admin | The channel's Google login, with which the server acts as it, and why it doesn't work, if it doesn't, and the OAuth client it's made with |
+| [`PUT /api/admin/video/google-client`](video.md#put-apiadminvideogoogle-client) | admin | Entering the OAuth client, once Google accepts it |
+| [`POST /api/admin/video/google-client/check`](video.md#post-apiadminvideogoogle-clientcheck) | admin | Whether Google accepts an OAuth client, without saving it |
+| [`POST /api/admin/video/google-login/start`](video.md#post-apiadminvideogoogle-loginstart) | admin | Starting to connect the channel, which gives the address of Google's page |
+| [`POST /api/admin/video/google-login`](video.md#post-apiadminvideogoogle-login) | admin | Connecting the channel, with what Google sent the browser back with |
+| [`DELETE /api/admin/video/google-login`](video.md#delete-apiadminvideogoogle-login) | admin | Disconnecting the channel, which revokes the login at Google |
 | [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
 | [`GET /api/admin/video/youtube-videos`](video.md#get-apiadminvideoyoutube-videos) | team | The YouTube channel's public videos, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, a time range |
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid) | team | Every artist, or a collective's |

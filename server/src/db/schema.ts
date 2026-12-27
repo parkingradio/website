@@ -91,6 +91,36 @@ export const youtubeCredentials = pgTable(
   (table) => [check('youtube_credentials_single_row', sql`${table.id} = 1`)],
 )
 
+// The OAuth client that the server logs in to Google with, as entered on the admin pages. There is only ever one row, and
+// none until it's been entered.
+export const googleClient = pgTable(
+  'google_client',
+  {
+    id: smallint('id').primaryKey().default(1),
+    clientId: text('client_id').notNull(),
+    clientSecret: text('client_secret').notNull(),
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed it
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [check('google_client_single_row', sql`${table.id} = 1`)],
+)
+
+// The Google login with which the server acts as the YouTube channel. There is only ever one row, and none while the
+// channel isn't connected.
+export const youtubeLogin = pgTable(
+  'youtube_login',
+  {
+    id: smallint('id').primaryKey().default(1),
+    refreshToken: text('refresh_token').notNull(),
+    channelId: text('channel_id').notNull(), // the channel of the account that logged in
+    handle: text('handle'), // its handle then, e.g. @parkingdotradio, or null when it had none
+    clientId: text('client_id').notNull(), // the ID of the client it was made with, the only one it works with
+    connectedBy: text('connected_by').notNull(), // the email of the team member who made it
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [check('youtube_login_single_row', sql`${table.id} = 1`)],
+)
+
 // The token of the Discord bot the server reaches the chat through, and the channel it reaches, as entered on the admin
 // pages. There is only ever one row, and none until they've been entered.
 export const discordCredentials = pgTable(
