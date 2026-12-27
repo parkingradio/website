@@ -2,7 +2,7 @@ import type { Schema } from '../api/client'
 import { formatLongQuebecDay } from '../quebec-time'
 import { playStream, resumeStream } from './hls'
 import type { ArchiveVideoEvents, ArchiveVideoSource } from './archive-video'
-import { MAX_STREAM_RETRIES, setArtist, setVideo } from './radio'
+import { setArtist, setVideo } from './radio'
 import type { SetVideo } from './radio'
 import type { Volume } from './volume'
 
@@ -13,6 +13,9 @@ export type ArchivedSet = { id: string; artist: string; session: string; start: 
 
 // How far from where it was the video is, in seconds, about half a second later, once the visitor has moved it.
 const JUMP_S = 2
+// How many times in a row a stream that stops working is asked for again, e.g. because its URL expired, before the set is
+// paused.
+const MAX_STREAM_RETRIES = 2
 
 /** What screen readers name a link or a button of a set, e.g. "soundcloud : MIRO VELANE, samedi 26 septembre 2026". */
 export const setLabel = (what: string, artist: string, start: string) => `${what} : ${artist}, ${formatLongQuebecDay(start)}`
@@ -31,7 +34,7 @@ export type ArchiveFailure = 'unplayable' | 'unavailable'
 export type Stream = Schema<'SetStream'>
 export type FetchedStream = Stream | ArchiveFailure
 
-// What the player shows of the set it holds: whether it plays, or is about to, whether it waits for its sound, whether its
+// What the player shows of the set it holds: whether it plays, or is about to, whether it's loading its sound, whether its
 // video is open, its length, in seconds, once its stream or its video has said it, and why it can't be played, if it
 // couldn't be, unless its video is open.
 export type ArchiveState = {

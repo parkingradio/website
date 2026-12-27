@@ -660,9 +660,11 @@ test("a collective's takeover is added from its page, overnight, with its sets",
   // The end's date starts as the start's.
   await expect(dayInput(page, 'Fin')).toHaveValue(day)
   await fillTime(timeField(page, 'Fin'), '01:30')
-  await expect(page.getByRole('status')).toHaveCount(0)
+  // The form's, since the player's bar has one too, on every page.
+  const hint = page.getByRole('main').getByRole('status')
+  await expect(hint).toHaveCount(0)
   await dayInput(page, 'Fin').fill(addDays(day, 1))
-  await expect(page.getByRole('status')).toHaveText('Dure 2 h 30.')
+  await expect(hint).toHaveText('Dure 2 h 30.')
   await page.getByLabel('Nom').fill(name)
   // Its event on RA, found by its number, exactly.
   await page.getByRole('combobox', { name: 'Événement RA' }).fill('1234567')
