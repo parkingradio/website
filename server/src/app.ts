@@ -42,6 +42,8 @@ import type { CoverChecks } from './sessions/covers.js'
 import { sessionsRoutes } from './sessions/routes.js'
 import { channelVideosRoutes } from './video/channel-videos.js'
 import type { YouTubeCredentialsStore } from './video/credentials.js'
+import type { GoogleLogin } from './video/google-login.js'
+import { googleLoginRoutes } from './video/google-login-routes.js'
 import type { VideoReads } from './video/reads.js'
 import { videoRoutes } from './video/routes.js'
 import type { YouTube } from './video/youtube.js'
@@ -78,6 +80,8 @@ export type Dependencies = {
   youtubeCredentials: YouTubeCredentialsStore
   // What's read from YouTube, the video and the lives.
   videoReads: VideoReads
+  // The Google login with which the server acts as the YouTube channel.
+  googleLogin: GoogleLogin
   // The checks of whether YouTube has the thumbnails of sets' videos, for their covers.
   coverChecks: CoverChecks
   artists: ArtistsStore
@@ -123,6 +127,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(soundCloudTracksRoutes, { soundcloud: deps.soundcloud, sessions: deps.sessions })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
   await app.register(videoRoutes, { youtube: deps.youtube, credentials: deps.youtubeCredentials, reads: deps.videoReads })
+  await app.register(googleLoginRoutes, { login: deps.googleLogin })
   await app.register(channelVideosRoutes, { youtube: deps.youtube, reads: deps.videoReads, sessions: deps.sessions })
   await app.register(artistsRoutes, { store: deps.artists, photos: deps.photos })
   await app.register(collectivesRoutes, { store: deps.collectives, photos: deps.photos })

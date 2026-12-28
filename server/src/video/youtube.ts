@@ -12,7 +12,7 @@ import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
 //
 // YouTube's answers are checked against these schemas rather than trusted, and anything unexpected fails the request with
 // an error that says what was wrong.
-const API = 'https://www.googleapis.com/youtube/v3'
+export const API = 'https://www.googleapis.com/youtube/v3'
 const REQUEST_TIMEOUT_MS = 10_000
 
 // The characters Google's API keys are made of, and the only ones a key is sent with: Node's fetch refuses a header
@@ -24,6 +24,11 @@ export const NOT_AN_API_KEY = 'Not a YouTube API key, which only has letters, di
 // A channel's handle, e.g. "@parkingdotradio", which can be in any script, as its `customUrl` gives it. One that doesn't
 // start with "@" is an older custom address of the channel's, rather than a handle.
 const HANDLE = /^@[^\s/?#]+$/
+
+// A channel's handle, from its `customUrl`, or null when it has none.
+export function handleOf(customUrl: string | undefined): string | null {
+  return customUrl && HANDLE.test(customUrl) ? customUrl : null
+}
 
 const Channels = z.object({
   // Without any, when there's no such channel. There can only be one, since the request names one.
@@ -100,7 +105,7 @@ const ErrorAnswer = z.object({
 })
 
 // The reasons YouTube gives for refusing requests for now, rather than refusing the key.
-const QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])
+export const QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])
 
 // The key was refused: by YouTube, e.g. because it isn't valid, or the YouTube Data API isn't enabled for its project, or
 // before asking YouTube, because it isn't in the format of Google's API keys (see `API_KEY`).
@@ -214,8 +219,7 @@ export const youtube: YouTube = {
     const { items } = await get(apiKey, 'channels', query, Channels)
     const channel = items?.[0]
     if (!channel) return null
-    const customUrl = channel.snippet?.customUrl
-    return { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads, handle: customUrl && HANDLE.test(customUrl) ? customUrl : null }
+    return { uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads, handle: handleOf(channel.snippet?.customUrl) }
   },
 
   async uploads(apiKey, uploadsPlaylistId, signal) {

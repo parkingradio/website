@@ -26,7 +26,7 @@ export type StandInLive = { id: string; title: string }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-const STAND_IN_HANDLE = '@parkingdotradio'
+export const STAND_IN_HANDLE = '@parkingdotradio'
 
 // The videos of STAND_IN_VIDEOS, as `videos` gives them.
 const KNOWN: readonly ChannelVideo[] = STAND_IN_VIDEOS.map(({ id, title, publishedAt, liveStartedAt }) => ({

@@ -11,7 +11,8 @@ Every team member is an admin, staff or a resident:
 
 - **Admins** can do everything, including managing the team, i.e. inviting team members, revoking them, and changing
   their role, whatever it is, and the configuration, which they see and change: the credentials of the SoundCloud app,
-  of YouTube and of the chat's Discord bot, the calendar feeds, the feature flags, and who applications are emailed to.
+  of YouTube and of the chat's Discord bot, the YouTube channel's Google login, the calendar feeds, the feature flags,
+  and who applications are emailed to.
 - **Staff** do everything but manage the team and the configuration, e.g. add, change and delete artists, collectives
   and applications, and artists' and collectives' photos, change the radio's rotation, and see the YouTube channel's
   lives. They see the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though

@@ -251,6 +251,12 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, its handle, and why the last read failed, if it did |
 | [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
 | [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
+| [`GET /api/admin/video/google-login`](video.md#get-apiadminvideogoogle-login) | admin | The YouTube channel's Google login, why it doesn't work, if it doesn't, and the OAuth client it's made with |
+| [`PUT /api/admin/video/google-client`](video.md#put-apiadminvideogoogle-client) | admin | Entering the OAuth client, once Google accepts it |
+| [`POST /api/admin/video/google-client/check`](video.md#post-apiadminvideogoogle-clientcheck) | admin | Whether Google accepts an OAuth client, without saving it |
+| [`POST /api/admin/video/google-login/start`](video.md#post-apiadminvideogoogle-loginstart) | admin | Starting to connect the channel, which gives the address of Google's page |
+| [`POST /api/admin/video/google-login`](video.md#post-apiadminvideogoogle-login) | admin | Connecting the channel, with what Google sent the browser back with |
+| [`DELETE /api/admin/video/google-login`](video.md#delete-apiadminvideogoogle-login) | admin | Disconnecting the channel, which revokes the login at Google |
 | [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
 | [`GET /api/admin/video/youtube-videos`](video.md#get-apiadminvideoyoutube-videos) | team | The YouTube channel's public videos, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, a time range |
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid) | team | Every artist, or a collective's |

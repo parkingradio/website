@@ -1,5 +1,6 @@
 import sharp from 'sharp'
 import type { Sharp } from 'sharp'
+import { turns } from '../core/turns.js'
 import { PHOTO_MAX_PIXELS } from './profile.js'
 import { PHOTO_WIDTHS } from './sizes.js'
 import type { PhotoWidth } from './sizes.js'
@@ -17,15 +18,7 @@ import type { PhotoWidth } from './sizes.js'
 // the server has little of.
 sharp.cache(false)
 
-// Settles once the last image asked for is read, without its result, which it would otherwise keep.
-let queue: Promise<void> = Promise.resolve()
-
-// Runs `work` once everything asked before it is done, whether that succeeded or failed.
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const turn = queue.then(work)
-  queue = turn.then(() => {}, () => {})
-  return turn
-}
+const inTurn = turns()
 
 // The largest width or height a WebP image can have.
 const WEBP_MAX_DIMENSION = 16383

@@ -18,6 +18,10 @@ import { soundCloudCredentialsStore } from './radio/soundcloud-credentials.js'
 import { rotationStore } from './radio/rotation-store.js'
 import { trackReads } from './radio/track-reads.js'
 import { youTubeCredentialsStore } from './video/credentials.js'
+import { google } from './video/google.js'
+import { googleLogin } from './video/google-login.js'
+import { googleLoginStore } from './video/google-login-store.js'
+import { googleStandIn } from './video/google-stand-in.js'
 import { videoReads } from './video/reads.js'
 import { youtube } from './video/youtube.js'
 import { youTubeStandIn } from './video/youtube-stand-in.js'
@@ -73,9 +77,17 @@ const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
 const youtubeCredentials = youTubeCredentialsStore(db)
 const youtubeClient = youtubeStandIn ?? youtube
 const youtubeReads = videoReads({ youtube: youtubeClient, credentials: youtubeCredentials, log: app.log })
+// And for the checks of the channel's Google login, with Google, or its stand-in.
+const youtubeLogin = googleLogin({
+  google: config.youtubeStandIn ? googleStandIn : google,
+  store: googleLoginStore(db),
+  credentials: youtubeCredentials,
+  siteOrigin: config.siteOrigin,
+  log: app.log,
+})
 // And for the checks of the thumbnails of sets' videos, for their covers, on YouTube, or its stand-in.
 const covers = coverChecks({ store: coversStore(db), youtube: youtubeClient, log: app.log })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, covers]
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, youtubeLogin, covers]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the
@@ -114,6 +126,7 @@ await registerRoutes(app, {
   youtube: youtubeClient,
   youtubeCredentials,
   videoReads: youtubeReads,
+  googleLogin: youtubeLogin,
   coverChecks: covers,
   artists: artistsStore(db),
   collectives: collectivesStore(db),

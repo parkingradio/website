@@ -34,7 +34,7 @@ design: when they disagree, these documents still win.
 |---|---|
 | [README](server/README.md) | Conventions every endpoint follows, how the server serves the client, `/healthz`, `/api/config`, emails, and the index of every endpoint |
 | [Radio](server/radio.md) | The radio's rotation of sets, which the team chooses and orders, the SoundCloud app its tracks are read through, and Parking Radio's tracks on SoundCloud |
-| [Video](server/video.md) | The YouTube channel's lives, which the server detects, its videos, and the credentials they're read with |
+| [Video](server/video.md) | The YouTube channel's lives, which the server detects, its videos, the credentials they're read with, and the Google login with which the server acts as the channel |
 | [Artists](server/artists.md) | Artists, their photos, and their public profiles |
 | [Collectives](server/collectives.md) | Collectives, their members, their photos, and their public profiles |
 | [Applications](server/applications.md) | Artists' and collectives' applications, applying through the form, and the emails about them |
