@@ -116,8 +116,9 @@ test('the seeded sessions are listed, searched and filtered, and on the pages of
   await expect(page.getByRole('button', { name: 'supprimer le collectif' })).toHaveAttribute('aria-disabled', 'true')
 })
 
-// With the seeded sessions of Ondine: the planned ones that aren't announced, and the live performance, which is.
-test("a session's page goes through the list it was opened from, with its status, its announcement, its search and its order", async ({ page }) => {
+// With the seeded sessions of Ondine: the planned ones that aren't announced, two of which are the colleague's and one no
+// one's, and the live performance, which is.
+test("a session's page goes through the list it was opened from, with its status, its announcement, its assignee, its search and its order", async ({ page, isMobile }) => {
   await logIn(page, { at: '/admin/sessions' })
   const search = page.getByRole('searchbox', { name: 'Rechercher' })
   await search.fill('ondine')
@@ -154,6 +155,26 @@ test("a session's page goes through the list it was opened from, with its status
   await page.getByRole('link', { name: '← sessions' }).click()
   await expect(search).toHaveValue('ondine')
   await expect(names).toHaveText(listed)
+
+  // Only the colleague's, then those without an assignee.
+  const assignee = page.getByRole('combobox', { name: 'Responsable' })
+  await assignee.selectOption(colleague)
+  await expect(names).toHaveText(['LES SŒURS ONDES TAKEOVER', 'SOIRÉE À REVOIR'])
+  await rowsOf(page, 'LES SŒURS ONDES TAKEOVER').getByRole('link').first().click()
+  await title('LES SŒURS ONDES TAKEOVER')
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  await page.getByRole('link', { name: 'suivante →' }).click()
+  await title('SOIRÉE À REVOIR')
+  await page.getByRole('link', { name: '← sessions' }).click()
+  await expect(assignee.locator('option:checked')).toHaveText(colleague)
+  await expect(names).toHaveText(['LES SŒURS ONDES TAKEOVER', 'SOIRÉE À REVOIR'])
+  await assignee.selectOption('sans responsable')
+  await expect(names).toHaveText(['MARATHON MODULAIRE'])
+  // The dropdown, as wide as the longest email, stays within the screen of the narrowest phones.
+  if (isMobile) {
+    await page.setViewportSize(NARROW)
+    expect(await scrollsSideways(page)).toBe(false)
+  }
 
   // Without the list's parameters, e.g. from Calendrier, there's no list to go through.
   await page.goto(sessionPage)

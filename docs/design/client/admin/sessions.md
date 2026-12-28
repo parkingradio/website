@@ -74,7 +74,12 @@ It opens on "planifiées", its default view (see [Searching lists](layout.md#sea
 first, past ones included, then those without a date, the first added first. With another status or "toutes", those
 without a date come first, the most recently added first, then the others, the latest first. Another group of buttons,
 "Annonce", shows only the sessions that are announced ("annoncées"), or those that aren't ("non annoncées"), or both
-("toutes"), which it opens on, and which its address leaves out (`announced=true`, `announced=false`, or nothing).
+("toutes"), which it opens on, and which its address leaves out (`announced=true`, `announced=false`, or nothing). Next
+to them, a dropdown, "Responsable", shows only the sessions assigned to one team member (see
+[Assignees](../../server/sessions.md#assignees)), or those without an assignee ("sans responsable"), or all of them
+("tous"), which it opens on, and which the address leaves out (`assignee=<id>`, `assignee=none`, or nothing). After
+"tous", it offers the logged-in team member, even when they have no session, then the other assignees, by email, whatever
+the other filters show, then "sans responsable".
 A session whose status, or whether it's announced, no longer matches what the buttons show leaves the list as soon as
 that's saved. With "toutes", it stays. Only the dropdown that changed is locked while it's saved. When a session's
 status, or whether it's announced, can't be changed, the list says why under its row, naming the session (see
@@ -87,7 +92,7 @@ type, their takeover's collective, their sets' performers, and their day, writte
 which "14 nov" finds), or "date à déterminer". Clicking "Date" (`date`, by start, sessions without a date being later
 than any other, then by when they were added), "Nom" (`name`, by title) or "Statut" (`status`: planifiée, jouée, then
 annulée) sorts the list by that column, and clicking it again sorts it the other way around. The buttons of each group
-count the sessions that the search, and the other group's buttons, find.
+count the sessions that the search and the other filters find.
 
 ## A session's page
 

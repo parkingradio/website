@@ -727,14 +727,35 @@
   margin-top: 1.5rem;
 }
 
-/* Status buttons followed by another filter, e.g. the list of sets' toggles, on the same row, set apart from them,
-   or under them when there's no room. */
+/* Buttons that filter a list followed by another filter, e.g. the list of sets' toggles, or the list of sessions'
+   « Responsable », on the same row, set apart from them, or under them when there's no room. */
 .admin-filter-row {
   column-gap: 1.25rem;
 }
 
 .admin-filter-row > .admin-filters {
   margin-top: 0;
+}
+
+/* Under them, the dropdown's label would otherwise read as one of their lines. */
+.admin-filter-row:has(.admin-filter-label) {
+  row-gap: 1.5rem;
+}
+
+/* A dropdown that filters a list, next to its label, or under it when there's no room, e.g. for an email on a phone, and
+   cut short when it's still too wide. */
+.admin-filter-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-filter-row .admin-status-select {
+  max-width: 100%;
+  margin-block: 0;
+  text-overflow: ellipsis;
 }
 
 /* At the other end of the toolbar from its button, and looking like the forms' inputs, only as tall as the button. */
@@ -907,7 +928,8 @@
    pill, with its own arrow, in the color and the weight of the row's text, which overflows into its cell's padding (see
    `.admin-table-controls`). Its line height is set since, otherwise, Chrome makes it a pixel taller the first time it's
    hovered or focused. The button that stands in for one that can't be used (see list-controls.tsx) looks the same,
-   rather than like the pills that `.admin button` makes, even when hovered, since it's greyed out. */
+   rather than like the pills that `.admin button` makes, even when hovered, since it's greyed out. The dropdown that
+   filters the list of sessions looks the same too, above it (see `.admin-filter-row`). */
 .admin-status-select,
 .admin button.admin-status-select,
 .admin button.admin-status-select[aria-disabled='true']:hover {

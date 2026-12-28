@@ -20,7 +20,7 @@ import {
   sessionFormValues,
   setValuesFromApplication,
 } from '../../session-fields'
-import type { ListedSet, Session, SessionFields, SessionStatus, StudioSet } from '../../session-fields'
+import type { ListedSet, Session, SessionFields, SessionStatus, StudioSet, TeamMemberReference } from '../../session-fields'
 import type { Artist } from '../../artist-profile'
 import { ApplicationWishes } from './application-wishes'
 import { Button } from './button'
@@ -96,8 +96,8 @@ function BackToSessions({ to = '/admin/sessions' }: { to?: string }) {
 // What the list of sessions opens on.
 const DEFAULT_STATUS: SessionStatus = 'planned'
 
-// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced`.
-const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced'])
+// The list of sessions as the address says (see `useListAddress`), whose filters also include `announced` and `assignee`.
+const useSessionsAddress = () => useListAddress('/admin/sessions', STATUSES, DEFAULT_STATUS, ['announced', 'assignee'])
 
 // The list's filters of announced sessions, after "toutes", and the buttons that announce a session or un-announce it.
 const ANNOUNCED_FILTERS: readonly Announced[] = ['true', 'false']
@@ -106,6 +106,21 @@ const announcedOf = (session: Session): Announced => (session.announced ? 'true'
 // Those of `sessions` that are `announced` or not, or all of them for null.
 const withAnnounced = (sessions: Session[], announced: Announced | null) =>
   announced ? sessions.filter((session) => announcedOf(session) === announced) : sessions
+// The team members the list can be filtered by: `you`, the logged-in one, if any, even without a session, then the others
+// that `sessions` are assigned to, by email.
+function assigneesOf(sessions: Session[], you: TeamMemberReference | null): TeamMemberReference[] {
+  const others = new Map(sessions.flatMap(({ assignees }) => assignees).map((assignee) => [assignee.id, assignee]))
+  if (you) others.delete(you.id)
+  return [...(you ? [you] : []), ...[...others.values()].toSorted((a, b) => compareText(a.email, b.email))]
+}
+// What the list is filtered by, instead of a team member's id, to show the sessions without an assignee.
+const UNASSIGNED = 'none'
+// Those of `sessions` assigned to the team member whose id is `assignee`, or to no one for UNASSIGNED, or all of them for
+// null.
+function withAssignee(sessions: Session[], assignee: string | null): Session[] {
+  if (assignee === null) return sessions
+  return sessions.filter((session) => (assignee === UNASSIGNED ? session.assignees.length === 0 : isAssigned(session, assignee)))
+}
 // Why a session can't be announced, if it can't (see "Announced" in docs/design/server/sessions.md).
 const cantAnnounce = (session: Session): string | null => (session.start === null ? "La session n'a pas de date." : null)
 
@@ -350,33 +365,38 @@ export function SessionsPage() {
 }
 
 // The sessions, to list them as the address says, which the list and the sessions' pages share: `list` gives those of
-// `all` that the search finds, and those of them that the list shows, in its order, with `kept` among them (see
-// `listedWith`).
+// `all` that the search finds among those of the assignee picked, and those of them that the list shows, in its order,
+// with `kept` among them (see `listedWith`). `assignees` are the team members who can be picked.
 function useSessionList() {
   const sessions = useApi('/api/admin/sessions')
   const { query } = useSearchQuery()
   const address = useSessionsAddress()
   const [announced, setAnnounced] = useQueryFilter('announced', ANNOUNCED_FILTERS)
+  // From the sessions as they were loaded, so that changing one in the list doesn't take the one picked away.
+  const assignees = assigneesOf(loadedValue(sessions)?.sessions ?? [], useLoggedInUser())
+  const [assignee, setAssignee] = useQueryFilter('assignee', [...assignees.map(({ id }) => id), UNASSIGNED])
   const sorting = useSort(sessionColumns(address.status), 'date')
   return {
     sessions,
     address,
     announced,
     setAnnounced,
+    assignees,
+    assignee,
+    setAssignee,
     sorting,
     list(all: Session[], kept?: Session) {
-      const found = search(all, query, sessionSearchFields)
+      const found = search(withAssignee(all, assignee), query, sessionSearchFields)
       const shown = new Set(withStatus(withAnnounced(found, announced), address.status))
       return { found, listed: listedWith(all, shown, sorting.sorted, kept) }
     },
   }
 }
 
-// The sessions with the status in the `status` query parameter, the default view without one, or every session, and
-// those that are announced, or not, as the `announced` query parameter says, or those of them that the search finds. Each
-// filter's buttons count the sessions that the search and the other filter find.
+// The sessions that the `status`, `announced` and `assignee` query parameters, and the search, leave (see
+// `useSessionList`). Each group of buttons counts those that the search and the other filters find.
 function SessionsList() {
-  const { sessions, address, announced, setAnnounced, sorting, list } = useSessionList()
+  const { sessions, address, announced, setAnnounced, assignees, assignee, setAssignee, sorting, list } = useSessionList()
   const changes = useSessionChanges()
 
   if (sessions.kind === 'error') return <SessionsFailure message={sessions.message} />
@@ -384,13 +404,13 @@ function SessionsList() {
 
   const all = changes.current(sessions.value.sessions)
   const { found, listed } = list(all)
-  // What the search finds with each filter, which the other one's buttons count.
+  // What the search finds with each group's filter, which the other one's buttons count.
   const foundAnnounced = withAnnounced(found, announced)
   const foundWithStatus = withStatus(found, address.status)
   let empty = 'Aucune session ne correspond à la recherche.'
   if (all.length === 0) empty = 'Aucune session.'
-  else if (listed.length === 0 && withStatus(withAnnounced(all, announced), address.status).length === 0)
-    empty = announced ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
+  else if (listed.length === 0 && withStatus(withAnnounced(withAssignee(all, assignee), announced), address.status).length === 0)
+    empty = announced || assignee ? 'Aucune session ne correspond à ces filtres.' : 'Aucune session avec ce statut.'
   return (
     <>
       <StatusFilters
@@ -401,15 +421,18 @@ function SessionsList() {
         count={(status) => withStatus(foundAnnounced, status).length}
         onChange={address.setStatus}
       />
-      <StatusFilters
-        label="Annonce"
-        all="toutes"
-        statuses={ANNOUNCED_FILTERS}
-        labels={ANNOUNCED_PLURALS}
-        status={announced}
-        count={(announced) => withAnnounced(foundWithStatus, announced).length}
-        onChange={setAnnounced}
-      />
+      <div className="admin-filter-row">
+        <StatusFilters
+          label="Annonce"
+          all="toutes"
+          statuses={ANNOUNCED_FILTERS}
+          labels={ANNOUNCED_PLURALS}
+          status={announced}
+          count={(announced) => withAnnounced(foundWithStatus, announced).length}
+          onChange={setAnnounced}
+        />
+        <AssigneeFilter assignees={assignees} assignee={assignee} onChange={setAssignee} />
+      </div>
       <ErrorMessage error={errorAboveList(changes.error, listed)} />
       {listed.length === 0 ? (
         <p className="admin-placeholder">{empty}</p>
@@ -417,6 +440,34 @@ function SessionsList() {
         <SessionsTable sessions={listed} sorting={sorting} changes={changes} linkQuery={address.query} />
       )}
     </>
+  )
+}
+
+// The dropdown that shows only the sessions of one of the `assignees`, by their id, or those without one (UNASSIGNED), or
+// all of them (null).
+function AssigneeFilter({
+  assignees,
+  assignee,
+  onChange,
+}: {
+  assignees: TeamMemberReference[]
+  assignee: string | null
+  onChange: (assignee: string | null) => void
+}) {
+  const you = useLoggedInUser()
+  return (
+    <label className="admin-filter-label">
+      Responsable
+      <select className="admin-status-select" value={assignee ?? ''} onChange={(event) => onChange(event.target.value || null)}>
+        <option value="">tous</option>
+        {assignees.map((each) => (
+          <option key={each.id} value={each.id}>
+            {teamMemberName(each, you?.id)}
+          </option>
+        ))}
+        <option value={UNASSIGNED}>sans responsable</option>
+      </select>
+    </label>
   )
 }
 
