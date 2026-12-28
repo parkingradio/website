@@ -125,8 +125,9 @@
   cursor: default;
 }
 
-/* Cette semaine, or another week: one column per day, on a grey background when it has no events, with today's number in
-   a black box. The numbers of the days before it, and the past events, are greyed out as in the calendar, below. */
+/* Cette semaine, or another week: one column per day, or one row on narrow screens (see below), on a grey background when
+   it has no events, with today's number in a black box. The numbers of the days before it, and the past events, are
+   greyed out as in the calendar, below. */
 .programmation .week {
   margin-top: 2.5rem;
 }
@@ -210,7 +211,7 @@
 }
 
 .programmation .week .times {
-  /* Only after the "–", in the week's narrow columns. */
+  /* Only after the "–", in narrow columns. */
   white-space: normal;
 }
 
@@ -465,31 +466,81 @@
   display: none;
 }
 
-/* Narrower, the days of the week scroll sideways, and each event's line has its date, with its flyer under it, then three
-   rows: its lineup, with its link next to it, its tags, and its times. The calendar follows this width with a query that
-   has to stay equal to it (NARROW in programmation/calendar.tsx). */
+/* Narrower, the days of the week are rows, and each event's line has its date, with its flyer under it, then three rows:
+   its lineup, with its link next to it, its tags, and its times. The calendar follows this width with a query that has to
+   stay equal to it (NARROW in programmation/calendar.tsx). */
 @media (max-width: 800px) {
+  /* Each day has its number and its name on the left, in a column that fits "demain", even with the text enlarged, and its
+     events on the right. */
   .programmation .week > ol {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    --fades: block;
-    --fade: 1.5rem;
-  }
-
-  /* Only over the days' padding, so that the day the row starts at stays whole. */
-  .programmation .week > ol::before {
-    --length: 10px;
-  }
-
-  /* The boxes aren't links, the lists' lines having theirs. */
-  .programmation .week .box-link {
-    display: none;
+    display: block;
   }
 
   .programmation .week > ol > li {
-    flex: 0 0 max(9rem, 25%);
-    scroll-snap-align: start;
+    display: grid;
+    grid-template-columns: minmax(4.8rem, max-content) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: baseline;
+    min-height: 0;
+    padding: 5px 8px;
+    border-left: none;
+  }
+
+  .programmation .week > ol > li + li {
+    border-top: 1px solid #ddd;
+  }
+
+  .programmation .week-day {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  /* As wide for one digit as for two, so that the names line up. */
+  .programmation .week-day .day {
+    min-width: 2ch;
+    padding: 0 3px;
+    font-size: 18px;
+    text-align: right;
+  }
+
+  .programmation .week :is(.nothing, ul) {
+    margin: 0;
+  }
+
+  .programmation .week ul {
+    gap: 6px;
+  }
+
+  /* The times, the title and "annulé", as far as they fit on a line, then the lineup. */
+  .programmation .week ul li {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 1ch;
+    padding-block: 5px;
+  }
+
+  .programmation .week .lineup {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  /* The link is as large as its box, for the page to scroll to the whole box when the keyboard focuses it. */
+  .programmation .week .box-link {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The arrow in the corner of a box linking to RA, and its room. */
+  .programmation .week li:has(> .box-link) {
+    padding-right: 24px;
+  }
+
+  .programmation .week .box-link::before {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    content: '↗';
   }
 
   .programmation .event {

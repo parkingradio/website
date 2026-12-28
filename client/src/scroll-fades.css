@@ -19,8 +19,7 @@
     :is(.scroll-fades-x, .scroll-fades-y)::after {
       content: '';
       display: var(--fades, none);
-      --length: var(--fade);
-      --pull: calc(-1 * (var(--length) + var(--gap, 0px)));
+      --pull: calc(-1 * (var(--fade) + var(--gap, 0px)));
       flex: none;
       position: sticky;
       z-index: 1;
@@ -38,7 +37,7 @@
 
     .scroll-fades-x::before,
     .scroll-fades-x::after {
-      width: var(--length);
+      width: var(--fade);
       margin-block: calc(-1 * var(--padding, 0px));
       animation-timeline: scroll(nearest inline);
     }
@@ -57,7 +56,7 @@
 
     .scroll-fades-y::before,
     .scroll-fades-y::after {
-      height: var(--length);
+      height: var(--fade);
       animation-timeline: scroll(nearest block);
     }
 
